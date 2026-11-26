@@ -1,6 +1,56 @@
 #!/bin/sh
-# Runs the test suite before every push, printing its output only when
+# Runs the test suite before every push. It says what it's checking and
+# how far the tests have got, and prints the runners' output only when
 # something fails. Skip once with `git push --no-verify`.
+
+started=$(date +%s)
+
+# How long since the hook started, as `2m05s`.
+elapsed() {
+    seconds=$(($(date +%s) - started))
+    printf '%dm%02ds' $((seconds / 60)) $((seconds % 60))
+}
+
+# One line of progress: on a terminal it rewrites itself in place, and
+# elsewhere (an IDE's git pane, a log) each is a line of its own.
+say_progress() {
+    if [ -t 2 ]; then
+        printf '\r\033[Kpre-push: %s' "$1" >&2
+    else
+        printf 'pre-push: %s\n' "$1" >&2
+    fi
+}
+
+# Until it's killed, says how far the run logged in $1 has got: building,
+# then nextest's count of finished tests (its `(n/total)` on each line),
+# then the doc tests. Every 2 seconds on a terminal, every 30 elsewhere.
+report_progress() {
+    if [ -t 2 ]; then pause=2; else pause=30; fi
+    while sleep "$pause"; do
+        if grep -q '^ *Summary \[' "$1" 2>/dev/null; then
+            say_progress "running the doc tests ($(elapsed))"
+        else
+            count=$(grep -oE '\([0-9]+/[0-9]+\)' "$1" 2>/dev/null | tail -n 1 | tr -d '()')
+            if [ -n "$count" ]; then
+                say_progress "tests: $count done ($(elapsed))"
+            else
+                say_progress "building the tests ($(elapsed))"
+            fi
+        fi
+    done
+}
+
+# Ends a progress line before anything else is printed.
+end_progress() {
+    if [ -n "${reporter-}" ]; then
+        kill "$reporter" 2>/dev/null
+        wait "$reporter" 2>/dev/null
+        reporter=
+        [ -t 2 ] && printf '\n' >&2
+    fi
+}
+trap 'end_progress' EXIT
+trap 'end_progress; exit 130' INT TERM
 
 # The tests below run against the **working tree**, not the commits being
 # pushed, so a dirty tree means testing code that isn't going out -- and
@@ -38,8 +88,20 @@ else
     }
     mkdir -p target
     log="$(pwd)/target/pre-push.log"
+    : >"$log"
+    printf 'pre-push: running the tests, a few minutes (the whole run goes to %s;\n' "target/pre-push.log" >&2
+    printf '  skip once with `git push --no-verify`)\n' >&2
+    report_progress "$log" &
+    reporter=$!
     { cargo nextest run --cargo-quiet --workspace --lib --bins --tests --examples &&
-        cargo test --quiet --workspace --doc; } >"$log" 2>&1 || {
+        cargo test --quiet --workspace --doc; } >"$log" 2>&1
+    tested=$?
+    end_progress
+    if [ "$tested" -eq 0 ]; then
+        summary=$(grep -E '^ *Summary \[' "$log" | tail -n 1 | sed 's/^ *Summary \[[^]]*\] *//')
+        printf 'pre-push: tests passed: %s (%s)\n' "$summary" "$(elapsed)" >&2
+    fi
+    [ "$tested" -eq 0 ] || {
         # What failed and where, from the runners' own output: each
         # failing test's status line (nextest repeats them in its
         # summary, hence once each) and where it panicked, indented as
@@ -60,6 +122,7 @@ fi
 # without errors, and every query must compile against the grammar.
 grammar=editors/tree-sitter-skate
 if [ -d "$grammar/node_modules" ]; then
+    printf 'pre-push: checking the tree-sitter grammar\n' >&2
     (
         cd "$grammar" &&
             npx tree-sitter generate >/dev/null 2>&1 &&
@@ -83,6 +146,7 @@ fi
 # editors/vscode): it must type-check and the grammar tests must pass.
 vscode=editors/vscode
 if [ -d "$vscode/node_modules" ]; then
+    printf 'pre-push: checking the VS Code extension\n' >&2
     output=$(cd "$vscode" && npm test 2>&1) || {
         printf '%s\n' "$output" >&2
         printf '\npre-push: the VS Code extension is failing (see above).\n' >&2
@@ -94,3 +158,4 @@ fi
 
 # Every check passed: remember the tree, keeping the last hundred.
 { tail -n 99 "$passed" 2>/dev/null; printf '%s\n' "$tree"; } > "$passed.new" && mv "$passed.new" "$passed"
+printf 'pre-push: every check passed (%s); pushing\n' "$(elapsed)" >&2
