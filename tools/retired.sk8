@@ -20,10 +20,9 @@
 // `make retired` runs it. A file that isn't there is skipped, so it
 // works in a checkout without the private planning notes.
 
-import @skate.errors [SimpleError];
-import @skate.io [FileReader, OpenError, print];
+import @skate.errors [ScriptExit];
+import @skate.io [File, OpenError, print];
 import @skate.regex [regex, Regex];
-import @skate.toml [Toml];
 
 /// A retired spelling, and what replaced it, shown in the report so the
 /// fix is in the failure. A pattern can't look behind a match, so
@@ -124,58 +123,23 @@ export constant findOffers = (text: string): Offer[] => {
     return offers;
 };
 
-/// Orders two paths folder by folder, as Python's `pathlib` sorts them:
-/// `std/http/status.md` before `std/http.md`, since the folder `http`
-/// comes before the file `http.md`.
-export constant comparePaths = (a: string, b: string): Ordering => {
-    constant left = a.split('/');
-    constant right = b.split('/');
-    mutable at = 0;
-    while (at < left.length && at < right.length) {
-        constant order: Ordering = (left[at] ?? '').compare(right[at] ?? '');
-        if (order != 'equal') {
-            return order;
-        }
-        at += 1;
-    }
-    return left.length.compare(right.length);
-};
-
-// The parts of `docs/<minor>/contents.toml` that list its pages, which
-// the conformance tests keep to exactly the pages in its folder.
-type Group = { pages: string[] };
-type Part = { groups: Group[] };
-type Contents = { introduction: string, parts: Part[] };
-
-// Every page of `minor`'s docs, by path, sorted, then the decisions log.
-// `@skate.io` can't list a folder yet, so the pages are the ones its
-// contents list.
+// Every page of `minor`'s docs, by path, then the decisions log. The
+// listing puts a folder's pages straight after it, as Python's `pathlib`
+// sorts them, so the report comes in the Python's order.
 constant listFiles = (minor: string): Result<string[], Error> => {
-    constant path = `docs/{minor}/contents.toml`;
-    constant text = (try readText(path)) ?? fail SimpleError({ reason: `there's no {path}` });
-    constant contents = try Toml.decode(Contents, text);
-    mutable pages = [`docs/{minor}/{contents.introduction}.md`];
-    for (constant part in contents.parts) {
-        for (constant group in part.groups) {
-            for (constant page in group.pages) {
-                pages.push(`docs/{minor}/{page}.md`);
-            }
-        }
-    }
-    pages.sort(comparePaths);
-    pages.push('docs/planning/decisions.md');
-    return ok(pages);
+    constant folder = `docs/{minor}/`;
+    constant names = try File.list(folder, recursive = true);
+    constant pages = names.filter((name) => name.endsWith('.md')).map((name) => `{folder}{name}`);
+    return ok([...pages, 'docs/planning/decisions.md']);
 };
 
 // The text of the file at `path`, or `null` when there's no such file.
 constant readText = (path: string): Result<string | null, Error> => {
-    constant opened = FileReader.open(path);
-    if (opened is OpenError && opened.reason == 'there\'s no such file') {
+    constant read = File.read(path);
+    if (read is OpenError && read.problem == 'missing') {
         return ok(null);
     }
-    constant reader = try opened;
-    defer reader.close();
-    return string(try reader.readAll());
+    return string(try read);
 };
 
 /// Refuses a retired name offered as live in the pages of `minor`'s
@@ -202,7 +166,7 @@ export constant main = (minor: string): Result<void, Error> => {
         print(
             `{offers} retired name(s) offered as live. Either use the live form, or say in the same sentence that it was cut or superseded.`,
         );
-        fail SimpleError({ reason: `{offers} retired name(s) offered as live` });
+        fail ScriptExit({ status: 1, reason: '' });
     }
     print(`no retired names offered as live in {read} file(s)`);
 };

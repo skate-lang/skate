@@ -1,10 +1,9 @@
 // Tests for `retired.sk8`'s report: which mentions of a retired name it
-// counts as offered live, and the order it reads the files in. Each
-// offer is written as `<line> <name>`, with its context where a test is
-// about where the window ends.
+// counts as offered live. Each offer is written as `<line> <name>`,
+// with its context where a test is about where the window ends.
 
 import @skate.test [assertEqual, describe, test];
-import retired [comparePaths, findOffers, window];
+import retired [findOffers, window];
 
 // Each offer in `text` as `<line> <name>`.
 constant list = (text: string): string[] =>
@@ -73,19 +72,5 @@ describe('findOffers', () => {
 
     test('reports `page(` at the very start of a line', () => {
         assertEqual(list('page(favicon'), ['1 page(favicon']);
-    });
-});
-
-describe('comparePaths', () => {
-    test('orders folder by folder, so a folder comes before a file named as it with `.md`', () => {
-        mutable paths = ['std/http.md', 'std/http/status.md', 'std/html.md', 'learn/index.md'];
-        paths.sort(comparePaths);
-        assertEqual(paths, ['learn/index.md', 'std/html.md', 'std/http/status.md', 'std/http.md']);
-    });
-
-    test('orders a path before one that goes on below it', () => {
-        assertEqual(comparePaths('std/http', 'std/http/status.md'), 'less');
-        assertEqual(comparePaths('std/http/status.md', 'std/http'), 'greater');
-        assertEqual(comparePaths('std/http.md', 'std/http.md'), 'equal');
     });
 });
