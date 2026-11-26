@@ -854,6 +854,40 @@ fn a_library_is_added_by_its_path() {
     assert!(!world.lock().contains("@local.shared"));
 }
 
+/// A package embeds files from its own folder, so checking its code
+/// before it's locked finds them there: a library read by its path and
+/// a package from git, each embedding a file only its folder holds.
+#[test]
+fn a_package_that_embeds_a_file_is_added() {
+    const EMBEDS: &str =
+        "import @skate.embed [embedFile];\nexport constant badge = embedFile('src/badge.svg');\n";
+    let world = World::new();
+    let dir = world.library("shared", "@local.shared", &[("index.sk8", EMBEDS)], "");
+    std::fs::write(dir.join("src/badge.svg"), "<svg>library</svg>\n").unwrap();
+    let output = world.run(&["add", "@local.shared", "--path", "../shared"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        world.lock().contains("\"path\": \"../shared\""),
+        "{}",
+        world.lock()
+    );
+
+    let url = world.publish(
+        "@acme.ui",
+        "1.0.0",
+        OLD,
+        &[("index.sk8", EMBEDS), ("badge.svg", "<svg>package</svg>\n")],
+        "",
+    );
+    let output = world.run(&["add", "@acme.ui", &url, "1.0.0"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        world.lock().contains("\"name\": \"@acme.ui\""),
+        "{}",
+        world.lock()
+    );
+}
+
 /// The name given has to be the library's own, and the error shows both.
 #[test]
 fn a_library_is_added_by_its_own_name() {

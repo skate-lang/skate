@@ -19,6 +19,9 @@ do for you.
   describes.
 - **The VS Code extension carries Skate's version** (0.4.0, building
   `skate-0.4.0.vsix`), as the Prism grammar does.
+- **`skate package add` and `fetch` accept a package that embeds a
+  file**: they checked its code without its folder, so every
+  `embedFile` in it was refused (E0651).
 
 ## 0.3 (2026-11-26)
 

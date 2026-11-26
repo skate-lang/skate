@@ -610,6 +610,8 @@ fn infer(
                 .collect(),
             capabilities: manifest.capabilities.clone(),
         });
+        // A package's `embedFile` paths start from its own folder.
+        program.package_roots.push((name.clone(), dir.clone()));
         let source = dir.join(&package_config.project.source);
         let mut files = Vec::new();
         collect(&source, &mut files)?;
