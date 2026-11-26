@@ -537,7 +537,9 @@ struct NamedVersion {
 /// - `"skate": "0.3"`, the same in JSON, as a lock records it;
 /// - `skate 0.3.0` or `Skate 0.4.0`, a whole release, as `skate
 ///   --version` prints it: the workspace's own;
-/// - `version 0.3`, as the introduction says which version it describes.
+/// - `version 0.3`, as the introduction says which version it describes;
+/// - `skate-0.4.0.vsix`, the VS Code extension's package, which carries
+///   the version of the Skate it comes with.
 ///
 /// History is written `Skate 0.2`, without the patch number ("Skate 0.2
 /// made `[files]` strict"), and isn't looked at, nor is a package's own
@@ -552,6 +554,7 @@ const VERSION_FORMS: &[(&str, &str, bool)] = &[
     ("skate ", "", true),
     ("Skate ", "", true),
     ("version ", "", false),
+    ("skate-", ".vsix", true),
 ];
 
 /// The version at the start of `text`: `0.3`, or with `whole`, `0.3.0`.
@@ -586,8 +589,8 @@ fn find_versions(text: &str) -> Vec<NamedVersion> {
     for (number, line) in text.lines().enumerate() {
         for &(form, after, whole) in VERSION_FORMS {
             for (at, _) in line.match_indices(form) {
-                // The form starts a word: `skate-0.1.0.vsix` is a file's
-                // name, and `subversion 1.2` something else's version.
+                // The form starts a word: `tree-sitter-skate 0.1` is a
+                // package's version, and `subversion 1.2` something else's.
                 let previous = line[..at].chars().next_back();
                 if previous.is_some_and(|c| c.is_alphanumeric() || "-_.@".contains(c)) {
                     continue;
@@ -690,12 +693,13 @@ fn a_page_naming_another_version_is_refused() {
         "prints `skate 0.2.0`, and",
         "Releasing Skate 0.2.0 today",
         "these pages describe version 0.2. Before 1.0,",
-        // History, a package's version, an editor extension's file and
+        "This writes `skate-0.2.0.vsix`.",
+        // History, a package's version, another program's file and
         // numbers that aren't a version.
         "**Skate 0.1 made `[files]` strict**",
         "written by Skate 0.1; this Skate reads only 2.",
         "version = '1.4.0'",
-        "This writes `skate-0.1.0.vsix`.",
+        "This writes `skate-run-0.1.0.tar.gz`.",
         "has version `6`, and version 1 keeps serving",
     ] {
         assert_eq!(check(right), Vec::<String>::new(), "{right}");
@@ -708,6 +712,8 @@ fn a_page_naming_another_version_is_refused() {
         ("prints `skate 0.2.1`, and", 1),
         ("Releasing Skate 0.1.0 today", 1),
         ("these pages describe version 0.1. Before 1.0,", 1),
+        ("This writes `skate-0.1.0.vsix`.", 1),
+        ("install skate-0.2.1.vsix", 1),
     ] {
         let problems = check(wrong);
         assert_eq!(problems.len(), 1, "{wrong}: {problems:?}");

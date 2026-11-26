@@ -69,8 +69,9 @@ from your `PATH`.
    npm run package
    ```
 
-   This writes `skate-0.1.0.vsix`.
-2. **Install it:** `code --install-extension skate-0.1.0.vsix`, or run
+   This writes `skate-0.4.0.vsix`: the extension carries the version of
+   the Skate it comes with.
+2. **Install it:** `code --install-extension skate-0.4.0.vsix`, or run
    `Extensions: Install from VSIX...` in VS Code.
 
 SQL and HTML inside templates use the grammars that ship with VS Code, so
