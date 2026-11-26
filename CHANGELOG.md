@@ -109,6 +109,12 @@ do for you.
   project in a folder with one of those names is served as
   `skate serve ./stop`; a bare `skate serve stop` there is refused as
   ambiguous.
+- **`skate serve`, `skate build` and `skate test` take the project as
+  a path**, told by its form as `skate run` tells a script: one with a
+  `/`, starting with `.`, or ending in `.toml`, `.sk8r` or `.sk8`. A
+  bare word is refused, kept for naming an app later: write
+  `skate serve guestbook` as `skate serve ./guestbook`, and
+  `skate serve stop guestbook` as `skate serve stop ./guestbook`.
 - **SIGHUP reloads a server in the foreground instead of stopping it.**
   Stop one with SIGTERM (or Ctrl-C). Under systemd, `ExecReload=/bin/kill
   -HUP $MAINPID` makes `systemctl reload` reload it.
