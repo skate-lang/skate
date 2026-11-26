@@ -1,6 +1,8 @@
 /* The documentation site's one stylesheet, written by hand: colours and
    spacing as custom properties, light and dark by the reader's setting,
-   the system's fonts, and a text column of about 70 characters. */
+   the system's fonts, and a text column of about 70 characters. The
+   code colours are for Prism's tokens; each is at least 4.5:1 against
+   the code's background, `--surface`, in its theme. */
 
 :root {
     color-scheme: light dark;
@@ -12,6 +14,16 @@
     --link: #0b5cad;
     --notice: #fff4d6;
     --notice-border: #e3b341;
+    --code-comment: #5c6670;
+    --code-keyword: #7a3e9d;
+    --code-string: #2d6a1f;
+    --code-number: #9c4200;
+    --code-type: #0a6577;
+    --code-function: #1a5aa6;
+    --code-punctuation: #4b545d;
+    --code-hole: #a3266a;
+    --code-tag: #a12f2f;
+    --code-attribute: #7a5600;
     --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --gap: 1rem;
@@ -29,6 +41,16 @@
         --link: #7cb8f5;
         --notice: #3a3120;
         --notice-border: #9b7a2a;
+        --code-comment: #9aa4ae;
+        --code-keyword: #d2a6f0;
+        --code-string: #a5d68c;
+        --code-number: #f0a36b;
+        --code-type: #72cfdf;
+        --code-function: #82b9f2;
+        --code-punctuation: #b4bcc4;
+        --code-hole: #f190c4;
+        --code-tag: #f28b82;
+        --code-attribute: #e3c36f;
     }
 }
 
@@ -186,6 +208,75 @@ pre {
 
 pre code {
     font-size: 0.875rem;
+}
+
+/* Code colours, once Prism has split a block into tokens; without it a
+   block is plain text. Names, operators' operands and anything else
+   untagged keep the text colour. */
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+    color: var(--code-comment);
+}
+
+.token.keyword,
+.token.atrule,
+.token.important {
+    color: var(--code-keyword);
+}
+
+.token.string,
+.token.char,
+.token.regex,
+.token.attr-value,
+.token.url {
+    color: var(--code-string);
+}
+
+.token.number,
+.token.boolean,
+.token.constant,
+.token.date {
+    color: var(--code-number);
+}
+
+.token.class-name,
+.token.builtin {
+    color: var(--code-type);
+}
+
+.token.function {
+    color: var(--code-function);
+}
+
+.token.punctuation,
+.token.operator {
+    color: var(--code-punctuation);
+}
+
+/* A template's holes and placeholders (`{name}`, `{$name}`), escapes,
+   and a shell's variables. */
+
+.token.interpolation-punctuation,
+.token.placeholder,
+.token.escape,
+.token.variable {
+    color: var(--code-hole);
+}
+
+/* HTML's tags and attributes, CSS's selectors and properties, and the
+   keys of JSON and TOML. */
+
+.token.tag,
+.token.selector {
+    color: var(--code-tag);
+}
+
+.token.attr-name,
+.token.property {
+    color: var(--code-attribute);
 }
 
 /* A table scrolls sideways inside the column. */
