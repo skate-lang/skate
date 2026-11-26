@@ -16,6 +16,7 @@
 #   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
 #   make prism                       checks the Prism grammar
+#   make prism-site                  rewrites the Prism the docs site serves
 #   make retired                     refuses a cut name offered as a live one
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
@@ -33,7 +34,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint docs book site hooks release grammar prism retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint docs book site hooks release grammar prism prism-site retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -98,11 +99,21 @@ grammar:
 # names left untokenized, every keyword from the lexer's table a
 # keyword, every string, template and comment ending where it should,
 # and every html, sql and regex template in its language; then the
-# hand-written expectations, and the minified build against the source.
+# hand-written expectations, the minified build against the source, and
+# docs/site/prism.js against what prism-site writes.
 #
 # Needs `npm install` in editors/prism.
 prism:
 	cd editors/prism && npm test --silent
+
+# Rewrites docs/site/prism.js, the Prism core and languages the docs site
+# serves, from the prismjs editors/prism pins. It's committed, so the
+# site builds with no npm; `make prism` fails when it's out of date.
+# The site serves the Skate grammar from editors/prism itself.
+#
+# Needs `npm install` in editors/prism.
+prism-site:
+	cd editors/prism && npm run --silent site
 
 # The docs in `docs/<minor>/` have an oracle -- the documentation test
 # runs every block and refuses a type that doesn't exist -- and so does

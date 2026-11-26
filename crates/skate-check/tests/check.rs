@@ -446,7 +446,8 @@ fn a_compiled_file_lists_the_files_a_pattern_embedded() {
 /// The documentation site, `docs/skate.toml`, builds into one `.sk8r`
 /// that `skate check` passes: it serves `app`, opens no file, since
 /// every version's pages are embedded, and embeds only the version
-/// folders and its stylesheet, never `docs/books/`. Its own tests are
+/// folders, its stylesheet and Prism, and the Skate grammar from
+/// `editors/prism`, never `docs/books/`. Its own tests are
 /// `skate-test`'s `the_docs_site_passes`.
 #[test]
 fn the_docs_site_builds_and_checks() {
@@ -475,13 +476,17 @@ fn the_docs_site_builds_and_checks() {
         "0.3/index.md",
         "0.3/std/http/status.md",
         "site/site.css",
+        "site/prism.js",
+        // The grammar, by its path in `editors/prism`, the package's
+        // folder.
+        "prism-skate.js",
     ] {
         assert!(embedded.contains(&path), "{path} isn't embedded:\n{text}");
     }
     // A version's folder is named `<major>.<minor>`.
     let folders = |path: &&str| {
-        let folder = path.split('/').next().unwrap_or_default();
-        folder == "site" || folder.contains('.')
+        let (folder, _) = path.split_once('/').unwrap_or_default();
+        *path == "prism-skate.js" || folder == "site" || folder.contains('.')
     };
     assert!(embedded.iter().all(folders), "{embedded:?}");
 }

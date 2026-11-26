@@ -89,4 +89,38 @@ describe('the docs site', () => {
         assertEqual(sent.headers.get('cache-control'), 'no-cache');
         assert(readText(sent).contains('@media (prefers-color-scheme: dark)'));
     });
+    test('loads Prism and the Skate grammar, in that order, after the page', () => {
+        constant text = readText(get('/0.3/'));
+        assert(
+            text.contains(
+                '<script src="/prism.js" defer></script>\n<script src="/prism-skate.js" defer></script>\n',
+            ),
+        );
+        // Only the two scripts, both by their address.
+        assertEqual(text.split('<script').length, 3);
+    });
+    test('serves Prism with the languages the pages use', () => {
+        constant sent = get('/prism.js');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
+        assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        assert(sent.headers.get('etag') != null);
+        constant text = readText(sent);
+        // What `make prism-site` writes, with the licence at the top.
+        assert(
+            text.startsWith(
+                '/*\n * PrismJS 1.30.0, https://prismjs.com/: core, markup, css, clike, javascript, bash, json, sql, regex, toml.\n',
+            ),
+        );
+        assert(text.contains('Permission is hereby granted'));
+    });
+    test('serves the Skate grammar editors/prism holds', () => {
+        constant sent = get('/prism-skate.js');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
+        assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        constant text = readText(sent);
+        assert(text.contains('Prism.languages.skate = skate;'));
+        assert(text.contains('Prism.languages.sk8 = skate;'));
+    });
 });

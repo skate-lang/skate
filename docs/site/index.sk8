@@ -7,6 +7,7 @@
 import @skate.embed [embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
 import @skate.http.status [Status];
+import @local.prismskate [grammar];
 import layout [renderPage];
 import site [buildSite, PageText, Site, Source];
 
@@ -15,6 +16,9 @@ import site [buildSite, PageText, Site, Source];
 constant contentsFiles = embedFiles('*.*/contents.toml');
 constant pageFiles = embedFiles('*.*/**/*.md');
 constant stylesheet = embedFile('site/site.css');
+// Prism and the Skate grammar, which each page loads to highlight its
+// code blocks: `prism.js` is written by `make prism-site`.
+constant prism = embedFile('site/prism.js');
 
 // Each version's folder: its name, its contents and its pages, each by
 // its path in the folder without `.md`.
@@ -86,6 +90,8 @@ constant handlePage = (
 
 constant routes = Routes.create(Site)
     .addFile('/site.css', stylesheet)
+    .addFile('/prism.js', prism)
+    .addFile('/prism-skate.js', grammar)
     .add('GET', '/', handleHome)
     .add('GET', '/*', handlePage);
 

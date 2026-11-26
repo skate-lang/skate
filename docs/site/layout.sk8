@@ -2,15 +2,23 @@
 //! picker, the contents on the left with the page marked, the page's
 //! headings on the right, and previous and next links below a page in a
 //! sequence. On a narrow screen it's one column, the contents folded in
-//! a `<details>`. Plain HTML: `site.css` does the rest, and there's no
-//! script.
+//! a `<details>`. Plain HTML: `site.css` does the rest, and the one
+//! script, Prism, only colours the code blocks, so a page reads the same
+//! without it.
 
 import @skate.html [Html, html, Page];
 import site [Anchor, compareMinors, findVersion, PageRef, Served, Site, Version, writePath];
 
 // What every page shares: the document around it, linking the
-// stylesheet.
-constant page = Page.create().addStylesheet('/site.css');
+// stylesheet, and Prism with the Skate grammar after it. Both scripts
+// are deferred and run in order; Prism then highlights every block a
+// fence names a language for (`<code class="language-sk8">`) once the
+// page has loaded. No script is written inline, so a strict
+// Content-Security-Policy can allow them by their address.
+constant page = Page.create()
+    .addStylesheet('/site.css')
+    .addScript('/prism.js')
+    .addScript('/prism-skate.js');
 
 // `'page'` for the link to the page being read, which is marked, and
 // `null`, which leaves the attribute out, for any other.
