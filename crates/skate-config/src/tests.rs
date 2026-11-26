@@ -144,17 +144,19 @@ fn a_malformed_skate_is_refused_saying_why() {
 
 #[test]
 fn an_older_skate_refuses_the_project_naming_the_version_it_needs() {
-    let text = "[project]\nskate = '0.4'\n";
+    // A version before the one main carries, which the release's move
+    // to the next one never rewrites, though still newer than 0.2.
+    let text = "[project]\nskate = '0.3'\n";
     let mut files = Files::new();
     let file = files.add(FILE_NAME, text);
     let (_, diagnostics) = parse_as(text, file, SkateVersion { major: 0, minor: 2 });
     let shown = render_human(&diagnostics, &files, false);
     assert!(
         shown
-            .contains("error[E0717]: this project needs Skate 0.4 or later, and this is Skate 0.2"),
+            .contains("error[E0717]: this project needs Skate 0.3 or later, and this is Skate 0.2"),
         "{shown}"
     );
-    assert!(shown.contains("install Skate 0.4 or later"), "{shown}");
+    assert!(shown.contains("install Skate 0.3 or later"), "{shown}");
     // No fix: lowering the version would claim what isn't so.
     assert!(diagnostics[0].help.iter().all(|h| h.edits.is_empty()));
     // From 1.0 too.
