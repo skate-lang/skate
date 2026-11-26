@@ -9,6 +9,7 @@
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make docs                        writes the std pages `skate doc` writes
 #   make book                        writes the docs as one Markdown file
+#   make site                        serves the docs site at http://127.0.0.1:8080
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make release [DRY_RUN=1]         releases the version main carries
 #                                    (see tools/release.sh)
@@ -31,7 +32,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint docs book hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint docs book site hooks release grammar retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -133,6 +134,13 @@ book:
 	cargo build --quiet --bin skate --bin skate-run --bin skate-explain
 	mkdir -p target/book
 	cd tools/docs && PATH="$(CURDIR)/target/debug:$$PATH" skate-run book $(DOCS_MINOR)
+
+# Serves the documentation site, docs/skate.toml, under the development
+# profile: every version's folder in docs/, rebuilt as a page, a
+# contents.toml or the site's code in docs/site/ changes.
+site:
+	cargo build --quiet --bin skate --bin skate-serve
+	PATH="$(CURDIR)/target/debug:$$PATH" skate serve --profile development docs/skate.toml
 
 hooks:
 	git config core.hooksPath .githooks
