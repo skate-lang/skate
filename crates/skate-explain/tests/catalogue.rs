@@ -60,6 +60,116 @@ fn every_emitted_code_is_documented() {
     );
 }
 
+/// The codes once given and no longer, from `codes/retired.toml`, each
+/// with the date it was retired and why.
+fn retired() -> Vec<(String, String, String)> {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../skate-diagnostics/codes/retired.toml");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let table: toml::Table = text.parse().unwrap();
+    table
+        .into_iter()
+        .map(|(code, entry)| {
+            let field = |name: &str| {
+                entry
+                    .get(name)
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or_else(|| panic!("{code} in retired.toml has no `{name}`"))
+                    .to_string()
+            };
+            let (retired, reason) = (field("retired"), field("reason"));
+            (code, retired, reason)
+        })
+        .collect()
+}
+
+/// The next number in `code`'s series (its letter and first two digits,
+/// `E07`) that no page and no retired code has: `E0777` for `E0732`
+/// while `E0776` is the highest.
+fn next_free(code: &str, retired: &[(String, String, String)]) -> String {
+    let series = &code[..3];
+    let taken = CATALOGUE
+        .iter()
+        .map(|(code, _)| *code)
+        .chain(retired.iter().map(|(code, _, _)| code.as_str()))
+        .filter(|taken| taken.starts_with(series))
+        .filter_map(|taken| taken[1..].parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    format!("{}{:04}", &code[..1], taken + 1)
+}
+
+/// A retired code is never given again: one with a page, or written in
+/// the compiler's source, is refused, naming the next free number. The
+/// list is the record, so this needs no git history.
+#[test]
+fn no_retired_code_is_given_again() {
+    let retired = retired();
+    let in_source = codes_in_source();
+    let mut reused = Vec::new();
+    for (code, _, _) in &retired {
+        let used = in_source
+            .iter()
+            .find(|(used, _)| used == code)
+            .map(|(_, file)| format!(" (used in {file})"));
+        if catalogue::explain(code).is_some() || used.is_some() {
+            reused.push(format!(
+                "{code}{}: it's retired, so give the next free code, {}, instead",
+                used.unwrap_or_default(),
+                next_free(code, &retired)
+            ));
+        }
+    }
+    assert!(
+        reused.is_empty(),
+        "crates/skate-diagnostics/codes/retired.toml lists codes that are in use again:\n{}",
+        reused.join("\n")
+    );
+}
+
+/// Each retired code is a code, with the date it went as `YYYY-MM-DD`
+/// and a reason, so the list stays a record a person can read.
+#[test]
+fn every_retired_code_says_when_and_why() {
+    let retired = retired();
+    assert!(!retired.is_empty());
+    for (code, date, reason) in &retired {
+        let bytes = code.as_bytes();
+        assert!(
+            bytes.len() == 5
+                && matches!(bytes[0], b'E' | b'L' | b'N')
+                && bytes[1..].iter().all(u8::is_ascii_digit),
+            "`{code}` in retired.toml isn't a code"
+        );
+        let parts: Vec<&str> = date.split('-').collect();
+        assert!(
+            matches!(parts.as_slice(), [y, m, d] if y.len() == 4 && m.len() == 2 && d.len() == 2
+                && parts.iter().all(|p| p.bytes().all(|b| b.is_ascii_digit()))),
+            "{code}'s `retired` is `{date}`, not a date such as '2026-11-26'"
+        );
+        assert!(!reason.trim().is_empty(), "{code} has an empty `reason`");
+    }
+    // The witness for `next_free`: past the series' highest number,
+    // whether a page or a retired code holds it.
+    let highest = CATALOGUE
+        .iter()
+        .map(|(code, _)| *code)
+        .filter(|code| code.starts_with("E07"))
+        .max()
+        .unwrap();
+    let expected = format!("E{:04}", highest[1..].parse::<u32>().unwrap() + 1);
+    assert_eq!(next_free("E0732", &retired), expected);
+    let with_one_more = [(
+        format!("E{:04}", highest[1..].parse::<u32>().unwrap() + 5),
+        String::new(),
+        String::new(),
+    )];
+    assert_eq!(
+        next_free("E0732", &with_one_more),
+        format!("E{:04}", highest[1..].parse::<u32>().unwrap() + 6)
+    );
+}
+
 #[test]
 fn every_entry_is_complete() {
     for (code, explanation) in CATALOGUE {

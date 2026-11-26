@@ -3,6 +3,12 @@
 //! Each code has a Markdown file in `codes/` (embedded at build time): a
 //! title line `# CODE: title`, what it means, why the rule exists, a
 //! wrong and a right example, and how to fix it.
+//!
+//! A code is never given twice. One that's no longer given loses its
+//! page and goes in `codes/retired.toml`, with the date and why; a new
+//! code takes the next number in its series that neither a page nor that
+//! list holds, and `skate-explain`'s catalogue tests refuse a retired
+//! code given again, naming the next free one.
 
 include!(concat!(env!("OUT_DIR"), "/catalogue.rs"));
 
