@@ -1232,6 +1232,63 @@ fn serves_a_compiled_file_without_the_source_or_its_settings() {
     server.stop();
 }
 
+/// The project is written as a path, decided by its form and never by
+/// what's on disk: a bare word is refused even with a project folder of
+/// that name beside it, before a server or the commands for one, since
+/// a bare word will name an app once projects can declare several.
+/// `skate build`'s and `skate test`'s cases are the same; the commands'
+/// own words are `daemon.rs`'s
+/// `a_project_named_like_a_command_is_written_with_a_path`.
+#[test]
+fn a_bare_word_is_refused_and_a_path_is_served() {
+    let parent = tempfile::tempdir().unwrap();
+    let app = parent.path().join("guestbook");
+    project(
+        &app,
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    for (args, fix) in [
+        (&["guestbook"][..], "skate serve ./guestbook"),
+        (&["stop", "guestbook"][..], "skate serve stop ./guestbook"),
+        (
+            &["status", "guestbook"][..],
+            "skate serve status ./guestbook",
+        ),
+        (
+            &["reload", "guestbook"][..],
+            "skate serve reload ./guestbook",
+        ),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+            .args(args)
+            .current_dir(parent.path())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(2), "{args:?}: {stderr}");
+        assert_eq!(
+            stderr,
+            format!(
+                "error: `guestbook` would name an app, which projects don't declare yet; to use the folder, write `{fix}`\n"
+            )
+        );
+    }
+    // A folder with a `/`, `skate.toml` with none, and a `.sk8r` with
+    // none: each is served.
+    let file = build(&app);
+    for (given, cwd) in [
+        ("./guestbook", parent.path()),
+        ("skate.toml", app.as_path()),
+        ("app.sk8r", app.as_path()),
+    ] {
+        let server = start_from(Path::new(given), &[], cwd);
+        assert_eq!(server.get("/signed"), (200, "\"/signed\"".to_string()));
+        server.stop();
+    }
+    assert!(file.is_file());
+}
+
 /// A `skate.toml` beside a `.sk8r` that says something else is ignored,
 /// and the log says so and why: a new build copied over an old folder
 /// must not run under the old folder's settings.

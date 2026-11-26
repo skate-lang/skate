@@ -23,7 +23,15 @@ const MARGIN: Duration = Duration::from_secs(10);
 pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode {
     let name = control.name();
     let project = match &control.target().project {
-        Some(project) => project.clone(),
+        Some(project) => {
+            if let Some(message) =
+                skate_cli::refuse_bare_word(&format!("skate serve {name}"), project)
+            {
+                eprintln!("error: {message}");
+                return ExitCode::from(exit::USAGE);
+            }
+            project.clone()
+        }
         None => {
             // `skate serve stop` in a folder holding a project called
             // `stop` could mean either: neither is guessed.

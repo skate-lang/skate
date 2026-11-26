@@ -204,6 +204,46 @@ fn a_bare_skate_toml_is_the_project_in_the_current_directory() {
     }
 }
 
+/// The project is written as a path, decided by its form and never by
+/// what's on disk: a bare word is refused even with a project folder of
+/// that name beside it, since a bare word will name an app once projects
+/// can declare several; `skate build`'s and `skate serve`'s cases are
+/// the same. A `.sk8r` is a path, but holds no tests, so it's refused
+/// too, saying what to give instead.
+#[test]
+fn a_bare_word_is_refused_and_a_path_is_tested() {
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test");
+    let test = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+            .args(args)
+            .current_dir(&corpus)
+            .env_remove("CI")
+            .output()
+            .expect("skate-test runs");
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        (output.status.code(), stdout, stderr)
+    };
+    let (code, stdout, stderr) = test(&["passing"]);
+    assert_eq!(code, Some(2), "{stdout}{stderr}");
+    assert_eq!(
+        stderr,
+        "error: `passing` would name an app, which projects don't declare yet; to use the folder, write `skate test ./passing`\n"
+    );
+    assert!(stdout.is_empty(), "{stdout}");
+    for given in ["./passing", "passing/skate.toml"] {
+        let (code, stdout, stderr) = test(&[given]);
+        assert_eq!(code, Some(0), "`skate test {given}`:\n{stdout}{stderr}");
+        assert!(stdout.contains("passed, 0 failed"), "{stdout}");
+    }
+    let (code, _, stderr) = test(&["app.sk8r"]);
+    assert_eq!(code, Some(2), "{stderr}");
+    assert_eq!(
+        stderr,
+        "error: `skate test` runs a project's tests from its source, and app.sk8r holds none: give the `skate.toml` it was built from, or that file's folder (`skate test ./guestbook`)\n"
+    );
+}
+
 /// The `[files]` cases pass, and the statements refused there made no
 /// file: a refusal that came only after SQLite had created the file
 /// would pass the messages and fail this. (A read-only database's

@@ -992,7 +992,7 @@ fn a_project_named_like_a_command_is_written_with_a_path() {
     for (args, says) in [
         (
             ["app", "stop"],
-            "error: the project goes after the command: `skate serve stop app`\n",
+            "error: the project goes after the command: `skate serve stop ./app`\n",
         ),
         (
             ["-d", "stop"],

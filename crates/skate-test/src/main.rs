@@ -25,7 +25,8 @@ use skate_vm::Limits;
     disable_help_flag = true
 )]
 struct Args {
-    /// The project's `skate.toml` (or its directory)
+    /// The project's `skate.toml` (or its directory), written as a path
+    /// (`./guestbook`, not `guestbook`)
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
@@ -50,6 +51,17 @@ const LIMITS: Limits = Limits {
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);
+    if let Some(message) = skate_cli::refuse_bare_word("skate test", &args.project) {
+        eprintln!("error: {message}");
+        return ExitCode::from(exit::USAGE);
+    }
+    if args.project.extension().is_some_and(|e| e == "sk8r") {
+        eprintln!(
+            "error: `skate test` runs a project's tests from its source, and {} holds none: give the `skate.toml` it was built from, or that file's folder (`skate test ./guestbook`)",
+            args.project.display()
+        );
+        return ExitCode::from(exit::USAGE);
+    }
     let config = if args.project.is_dir() {
         args.project.join("skate.toml")
     } else {

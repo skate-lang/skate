@@ -214,6 +214,35 @@ pub fn sk8_files(paths: &[std::path::PathBuf]) -> Result<Vec<std::path::PathBuf>
     Ok(all)
 }
 
+/// Whether a command-line argument naming a project is written as a
+/// path. As `skate run` does, `skate serve`, `skate build` and `skate
+/// test` decide what an argument is by its form, never by what's on
+/// disk: a path has a `/`, starts with `.`, or ends in `.toml`, `.sk8r`
+/// or `.sk8`. Anything else is a bare word (`guestbook`), kept for
+/// naming an app, so that a project declaring several apps can't change
+/// what a command line already means.
+pub fn is_written_as_path(given: &std::path::Path) -> bool {
+    let text = given.to_string_lossy();
+    text.chars().any(std::path::is_separator)
+        || text.starts_with('.')
+        || given
+            .extension()
+            .is_some_and(|extension| ["toml", "sk8r", "sk8"].iter().any(|e| extension == *e))
+}
+
+/// Why `given`, the project argument of `command` (`skate serve`,
+/// `skate serve stop`, `skate build`, `skate test`), is refused, when
+/// it isn't [written as a path](is_written_as_path): the message, with
+/// the command line to type instead.
+pub fn refuse_bare_word(command: &str, given: &std::path::Path) -> Option<String> {
+    (!is_written_as_path(given)).then(|| {
+        let text = given.to_string_lossy();
+        format!(
+            "`{text}` would name an app, which projects don't declare yet; to use the folder, write `{command} ./{text}`"
+        )
+    })
+}
+
 /// What a stub program prints until its command is implemented.
 pub fn not_implemented(command: &str) -> ExitCode {
     eprintln!("skate {command}: not implemented yet");
@@ -269,6 +298,34 @@ mod tests {
     fn dumb_terminal_gets_no_colour() {
         let output = resolve(&CommonArgs::default(), true, &[("TERM", "dumb")]);
         assert!(!output.color);
+    }
+
+    #[test]
+    fn a_bare_word_is_refused_with_the_path_to_write() {
+        let refused = |given: &str| refuse_bare_word("skate serve", std::path::Path::new(given));
+        assert_eq!(
+            refused("guestbook").as_deref(),
+            Some(
+                "`guestbook` would name an app, which projects don't declare yet; to use the folder, write `skate serve ./guestbook`"
+            )
+        );
+        // A word that reads like a file but isn't one of the three.
+        assert!(refused("guestbook.txt").is_some());
+        for path in [
+            "./guestbook",
+            "apps/guestbook",
+            "guestbook/",
+            "/srv/guestbook",
+            ".",
+            "..",
+            ".hidden",
+            "skate.toml",
+            "wiki.toml",
+            "guestbook.sk8r",
+            "index.sk8",
+        ] {
+            assert_eq!(refused(path), None, "{path} is written as a path");
+        }
     }
 
     #[test]

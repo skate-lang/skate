@@ -37,7 +37,8 @@ use skate_semantics::Project;
     disable_help_flag = true
 )]
 struct Args {
-    /// The project (its directory or `skate.toml`), or a `.sk8r` to list
+    /// The project (its directory or `skate.toml`), or a `.sk8r` to list,
+    /// written as a path (`./guestbook`, not `guestbook`)
     #[arg(default_value = ".")]
     input: PathBuf,
 
@@ -115,6 +116,9 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
         )));
     }
     let input = &args.input;
+    if let Some(message) = skate_cli::refuse_bare_word("skate build", input) {
+        return Err(Stop::Usage(message));
+    }
     let extension = input.extension().and_then(|e| e.to_str());
     let (text_or_bytes, default) = match extension {
         Some("sk8r") => from_bytecode(input, emit, args.only.as_deref())?,

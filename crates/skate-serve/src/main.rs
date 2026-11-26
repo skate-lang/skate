@@ -81,8 +81,9 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// would, and sends SIGHUP only when it finds nothing wrong. `status`
 /// exits with 0 when the server is running, 3 when it isn't (as LSB
 /// init scripts do), and 1 when it can't tell; `reload` exits with 3
-/// too when there's no server to reload. A project folder named like
-/// one of them is written `./stop`.
+/// too when there's no server to reload. The project is written as a
+/// path (`./guestbook`, `./stop`): a bare word is one of these commands
+/// or refused, kept for naming an app later.
 #[derive(Parser)]
 #[command(
     name = "skate serve",
@@ -341,9 +342,14 @@ fn main() -> ExitCode {
         Some(control) => {
             let name = control.name();
             if let Some(project) = &args.project {
+                // Shown as a path, since a bare word is refused there too.
+                let shown = if skate_cli::is_written_as_path(project) {
+                    project.display().to_string()
+                } else {
+                    format!("./{}", project.display())
+                };
                 eprintln!(
-                    "error: the project goes after the command: `skate serve {name} {}`",
-                    project.display()
+                    "error: the project goes after the command: `skate serve {name} {shown}`"
                 );
                 return ExitCode::from(exit::USAGE);
             }
@@ -356,6 +362,14 @@ fn main() -> ExitCode {
             control::run(control, &args.profile, &output)
         }
         None => {
+            if let Some(message) = args
+                .project
+                .as_deref()
+                .and_then(|project| skate_cli::refuse_bare_word("skate serve", project))
+            {
+                eprintln!("error: {message}");
+                return ExitCode::from(exit::USAGE);
+            }
             let project = args
                 .project
                 .clone()

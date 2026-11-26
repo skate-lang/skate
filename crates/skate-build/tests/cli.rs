@@ -535,3 +535,32 @@ fn later_skate() -> skate_config::SkateVersion {
         ..running
     }
 }
+
+/// The project is written as a path, decided by its form and never by
+/// what's on disk: a bare word is refused even with a project folder of
+/// that name beside it, with the path to write instead, since a bare
+/// word will name an app once projects can declare several. The same
+/// rule, and the same cases, are `skate serve`'s and `skate test`'s.
+#[test]
+fn a_bare_word_is_refused_and_a_path_is_built() {
+    let (dir, app) = project("semantic/ok/app");
+    let parent = dir.path();
+    assert_eq!(
+        refused(parent, &["app"]),
+        "error: `app` would name an app, which projects don't declare yet; to use the folder, write `skate build ./app`\n"
+    );
+    assert!(!app.join("app.sk8r").exists());
+    // A folder with a `/`, then `skate.toml` with none: each builds the
+    // project.
+    for (folder, given) in [(parent, "./app"), (app.as_path(), "skate.toml")] {
+        let output = build(folder, &[given]);
+        assert!(output.status.success(), "{given}: {}", stderr(&output));
+        assert!(app.join("app.sk8r").is_file(), "{given}");
+        std::fs::remove_file(app.join("app.sk8r")).unwrap();
+    }
+    // A `.sk8r` with no `/` is a path too: its listing is written.
+    assert!(build(&app, &[]).status.success());
+    let output = build(&app, &["app.sk8r", "--emit", "listing", "-o", "-"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(!stdout(&output).is_empty());
+}
