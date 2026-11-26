@@ -160,18 +160,20 @@ fn only_released_versions_say_when() {
 /// The check's cases, each beside the nearest one it must tell apart.
 #[test]
 fn a_released_line_is_required_refused_or_checked_by_version() {
+    // Versions before any main carries again, which `make release`'s move
+    // to the next one never rewrites.
     let day = |text: &str| Some(toml::Value::String(text.to_string()));
     // An older version with its day, and main's without one: accepted.
     assert_eq!(
-        check_released("0.2", day("2026-11-16").as_ref(), "0.3"),
+        check_released("0.1", day("2026-11-16").as_ref(), "0.2"),
         Ok(())
     );
-    assert_eq!(check_released("0.3", None, "0.3"), Ok(()));
+    assert_eq!(check_released("0.2", None, "0.2"), Ok(()));
     // Main's with one: refused.
     assert_eq!(
-        check_released("0.3", day("2026-11-25").as_ref(), "0.3"),
+        check_released("0.2", day("2026-11-25").as_ref(), "0.2"),
         Err(
-            "docs/0.3/contents.toml says `released = '2026-11-25'`, but 0.3 is the version \
+            "docs/0.2/contents.toml says `released = '2026-11-25'`, but 0.2 is the version \
              main carries, which isn't released yet: take the line out. `make release` writes \
              it on the day."
                 .to_string()
@@ -179,11 +181,11 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
     );
     // An older one without: required.
     assert_eq!(
-        check_released("0.2", None, "0.3"),
+        check_released("0.1", None, "0.2"),
         Err(
-            "docs/0.2/contents.toml has no `released` line, but 0.2 is older than 0.3, the \
+            "docs/0.1/contents.toml has no `released` line, but 0.1 is older than 0.2, the \
              version main carries, so it was released: add `released = 'YYYY-MM-DD'` below \
-             `skate = \"0.2\"`, with the date of CHANGELOG.md's `## 0.2` entry."
+             `skate = \"0.1\"`, with the date of CHANGELOG.md's `## 0.1` entry."
                 .to_string()
         )
     );
@@ -199,16 +201,16 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
         "yesterday",
     ] {
         assert!(
-            check_released("0.2", day(wrong).as_ref(), "0.3")
+            check_released("0.1", day(wrong).as_ref(), "0.2")
                 .is_err_and(|message| message.contains(&format!("'{wrong}'"))),
             "{wrong}"
         );
     }
     let table: toml::Table = toml::from_str("released = 2026-11-16").unwrap();
     assert_eq!(
-        check_released("0.2", table.get("released"), "0.3"),
+        check_released("0.1", table.get("released"), "0.2"),
         Err(
-            "docs/0.2/contents.toml says `released = 2026-11-16`, a TOML date, which \
+            "docs/0.1/contents.toml says `released = 2026-11-16`, a TOML date, which \
              `@skate.toml` doesn't read: quote it, `released = '2026-11-16'`."
                 .to_string()
         )

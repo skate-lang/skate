@@ -101,13 +101,15 @@ fn skate_is_required_and_the_fix_adds_this_version() {
     assert_eq!(fixed, "[project]\nskate = '0.1'\nsource = 'app'\n");
     assert_eq!(read_as(&fixed, "0.1").0, Vec::<String>::new());
 
-    let (codes, fixed) = read_as("[network]\ndestinations = []\n", "0.3");
+    // A past version: `make release` rewrites the current one's
+    // `skate = 'X.Y'` everywhere, and this expectation with it.
+    let (codes, fixed) = read_as("[network]\ndestinations = []\n", "0.2");
     assert_eq!(codes, ["E0718"]);
     assert_eq!(
         fixed,
-        "[project]\nskate = '0.3'\n\n[network]\ndestinations = []\n"
+        "[project]\nskate = '0.2'\n\n[network]\ndestinations = []\n"
     );
-    assert_eq!(read_as(&fixed, "0.3").0, Vec::<String>::new());
+    assert_eq!(read_as(&fixed, "0.2").0, Vec::<String>::new());
 
     let (codes, fixed) = read_as("", "0.1");
     assert_eq!(codes, ["E0718"]);
