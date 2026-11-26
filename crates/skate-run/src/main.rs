@@ -119,8 +119,9 @@ struct Found {
     /// Where relative paths start by default: the project's folder, or
     /// the one holding the `.sk8r`.
     folder: PathBuf,
-    /// No `skate.toml` above it: no grants and no working directory.
-    standalone: bool,
+    /// No project claims it: no grants and no working directory, and
+    /// what a refusal to open a file says of where it is.
+    unclaimed: Option<skate_std::Unclaimed>,
 }
 
 fn run(args: &Args, output: &Output) -> Result<(), Stop> {
@@ -367,7 +368,7 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
         invoked: named.to_string(),
         config: read.config,
         folder: project.root,
-        standalone: false,
+        unclaimed: None,
     })
 }
 
@@ -391,8 +392,64 @@ fn standalone(path: &Path, named: &str, output: &Output) -> Result<Found, Stop> 
         invoked: named.to_string(),
         config,
         folder: path.parent().map(PathBuf::from).unwrap_or_default(),
-        standalone: true,
+        unclaimed: Some(unclaimed(path, named)),
     })
+}
+
+/// Where a file no project claims is, for a refusal to say how to give
+/// it one: the nearest `skate.toml` above it, whose `source` doesn't
+/// hold it, and that source folder, as paths from the shell's folder.
+fn unclaimed(path: &Path, named: &str) -> skate_std::Unclaimed {
+    let nearest = Project::find_nearest_config(path)
+        .ok()
+        .flatten()
+        .and_then(|config| {
+            let source = skate_config::read(&config).ok()?.config.project.source;
+            let folder = config.parent()?;
+            let source = folder.join(source);
+            let source = source.canonicalize().unwrap_or(source);
+            let cwd = std::env::current_dir().ok()?.canonicalize().ok()?;
+            let config = match relative(&cwd, &config) {
+                shown if shown.contains('/') => shown,
+                shown => format!("./{shown}"),
+            };
+            let source = match relative(&cwd, &source) {
+                shown if shown == "." => "./".to_string(),
+                shown => format!("{shown}/"),
+            };
+            Some((config, source))
+        });
+    skate_std::Unclaimed {
+        file: named.to_string(),
+        nearest,
+    }
+}
+
+/// `to` as a path from `from`, both absolute: `.`, `src`, `../tools`;
+/// `to` itself when they share nothing but the root.
+fn relative(from: &Path, to: &Path) -> String {
+    use std::path::Component;
+    let from: Vec<Component> = from.components().collect();
+    let to_parts: Vec<Component> = to.components().collect();
+    let common = from
+        .iter()
+        .zip(&to_parts)
+        .take_while(|(a, b)| a == b)
+        .count();
+    if common <= 1 && from.len() > 1 {
+        return to.display().to_string();
+    }
+    let mut parts: Vec<String> = vec!["..".to_string(); from.len() - common];
+    parts.extend(
+        to_parts[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+    );
+    if parts.is_empty() {
+        ".".to_string()
+    } else {
+        parts.join("/")
+    }
 }
 
 /// A script built into a `.sk8r`, by its name.
@@ -440,7 +497,7 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
             .ok()
             .and_then(|p| p.parent().map(PathBuf::from))
             .unwrap_or_else(|| PathBuf::from(".")),
-        standalone: false,
+        unclaimed: None,
     })
 }
 
@@ -535,7 +592,7 @@ fn execute(
     output: &Output,
     background: Option<Background>,
 ) -> Result<(), Stop> {
-    let directory = if found.standalone {
+    let directory = if found.unclaimed.is_some() {
         found.folder.clone()
     } else {
         profile
@@ -544,10 +601,11 @@ fn execute(
     };
     skate_std::set_destinations(profile.destinations.clone(), false);
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
-    skate_std::set_files(
-        skate_std::Files::of_profile(&found.config, profile, &directory),
-        false,
-    );
+    let mut files = skate_std::Files::of_profile(&found.config, profile, &directory);
+    if let Some(unclaimed) = found.unclaimed.clone() {
+        files.set_unclaimed(unclaimed);
+    }
+    skate_std::set_files(files, false);
     // Each program it may run is found now, and never looked up again.
     let (commands, found_programs) = skate_std::Commands::resolve(&found.config, profile)
         .map_err(|reason| Stop::Failed(format!("{} wasn't run: {reason}", found.script.file)))?;

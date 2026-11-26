@@ -48,6 +48,22 @@ pub struct Files {
     /// others', for [`Files::moved_to`].
     grants: FileGrants,
     others: Vec<FileGrants>,
+    /// When no project claims the program: a refusal says so, rather
+    /// than offering a `[files]` line it has no `skate.toml` to add to.
+    unclaimed: Option<Unclaimed>,
+}
+
+/// A program no project claims (a file in no project's `source`, run on
+/// its own), for a refusal to say why it may open no file and how to
+/// let it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unclaimed {
+    /// The program's file, as the command line named it.
+    pub file: String,
+    /// The nearest `skate.toml` above the file and that project's source
+    /// folder (ending in `/`), as paths from the shell's folder, when
+    /// there is one.
+    pub nearest: Option<(String, String)>,
 }
 
 #[derive(Debug, Clone)]
@@ -91,7 +107,14 @@ impl Files {
             elsewhere: Vec::new(),
             grants: grants.clone(),
             others: Vec::new(),
+            unclaimed: None,
         }
+    }
+
+    /// Marks these as the grants of a program no project claims, which
+    /// has none: each refusal says how to give it a project instead.
+    pub fn set_unclaimed(&mut self, unclaimed: Unclaimed) {
+        self.unclaimed = Some(unclaimed);
     }
 
     /// The same grants with relative entries, and relative paths, starting
@@ -469,6 +492,14 @@ pub(crate) fn check_folder(text: &str) -> Result<PathBuf, String> {
         .any(|entry| listed(entry, &entry.lexical, &asked))
     {
         let entry = format!("{}/", text.trim_end_matches('/'));
+        if let Some(refusal) = refuse_unclaimed(
+            &files,
+            &format!("start a program in `{text}`"),
+            &entry,
+            Access::Read,
+        ) {
+            return Err(refusal);
+        }
         return Err(if files.any {
             format!(
                 "`{text}` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: add `'{entry}'` to `[files] read`, or to `write` if the program writes there"
@@ -719,6 +750,11 @@ fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
             )));
         }
         let entry = format!("{}/", text.trim_start_matches("./").trim_end_matches('/'));
+        if let Some(refusal) =
+            refuse_unclaimed(&files, &format!("list `{text}`"), &entry, Access::Read)
+        {
+            return Err(Failure::not_allowed(refusal));
+        }
         return Err(Failure::not_allowed(if files.any {
             format!(
                 "`{text}` isn't a folder in `skate.toml`'s `[files] read`, so the program may not list it: add `'{entry}'` there"
@@ -909,6 +945,9 @@ fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
     } else {
         text.trim_start_matches("./").to_string()
     };
+    if let Some(refusal) = refuse_unclaimed(files, &format!("{open} `{text}`"), &listed, wanted) {
+        return Refused(refusal);
+    }
     let asked = clean(&files.directory.join(text));
     let other = files
         .elsewhere
@@ -930,6 +969,31 @@ fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
             "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it: add a `[files]` section with `{key} = ['{listed}']`"
         )
     })
+}
+
+/// The refusal for a program no project claims, which may open no file:
+/// it can't be granted one where it is, so the help moves it into a
+/// project, naming the nearest one above it when there is one. `doing`
+/// is what it was refused (`read \`notes.txt\``), and `listed` the entry
+/// that would allow it, under `[files] <wanted>`.
+fn refuse_unclaimed(files: &Files, doing: &str, listed: &str, wanted: Access) -> Option<String> {
+    let Unclaimed { file, nearest } = files.unclaimed.as_ref()?;
+    let key = wanted.key();
+    Some(match nearest {
+        Some((config, source)) => format!(
+            "`{file}` is outside `{source}`, the source folder of `{config}`, so it's in no project and may open no files: to let it {doing}, move it under `{source}` and add `'{listed}'` to `[files] {key}` in `{config}`"
+        ),
+        None => format!(
+            "`{file}` is in no project (there's no `skate.toml` in its folder or one above it), so it may open no files: to let it {doing}, put it in a project's source folder and add `'{listed}'` to that project's `[files] {key}`; `skate init` starts a project, whose source folder is `src/`"
+        ),
+    })
+}
+
+/// Whether the program has no project, so may open no file: a refusal
+/// of its own then gives [`check`]'s reason, which says how to give it
+/// one, rather than a `[files]` line.
+pub(crate) fn is_unclaimed() -> bool {
+    files().unclaimed.is_some()
 }
 
 /// Whether an entry at `entry` (a folder or one file) covers `path`, by
@@ -1094,6 +1158,61 @@ mod tests {
         assert_eq!(
             says(check("guestbook.sqlite", Access::Write)),
             "`guestbook.sqlite` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add a `[files]` section with `write = ['guestbook.sqlite']`"
+        );
+    }
+
+    /// A program no project claims has no `skate.toml` to add a line to,
+    /// so every refusal says to give it a project instead, naming the
+    /// nearest one above it when there is one, and the entry that
+    /// project's `[files]` would need: opening, reading, listing and
+    /// starting a program in a folder alike. The `skate run` side, which
+    /// says where the file is, is `skate-run`'s `cli.rs`.
+    // describes: "tools/run"
+    #[test]
+    fn a_program_in_no_project_is_told_to_move_into_one() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut files = Files::new(&FileGrants::default(), dir.path());
+        files.set_unclaimed(Unclaimed {
+            file: "bin/import.sk8".to_string(),
+            nearest: Some(("./skate.toml".to_string(), "tools/".to_string())),
+        });
+        set_files(files, true);
+        assert_eq!(
+            says(check("./rows.sqlite", Access::Write)),
+            "`bin/import.sk8` is outside `tools/`, the source folder of `./skate.toml`, so it's in no project and may open no files: to let it open `./rows.sqlite`, move it under `tools/` and add `'rows.sqlite'` to `[files] write` in `./skate.toml`"
+        );
+        assert_eq!(
+            says(check("rows.csv", Access::Read)),
+            "`bin/import.sk8` is outside `tools/`, the source folder of `./skate.toml`, so it's in no project and may open no files: to let it read `rows.csv`, move it under `tools/` and add `'rows.csv'` to `[files] read` in `./skate.toml`"
+        );
+        let refused = listed_folder("exports").expect_err("refused").reason;
+        assert!(
+            refused.contains("to let it list `exports`, move it under `tools/` and add `'exports/'` to `[files] read`"),
+            "{refused}"
+        );
+        let refused = check_folder("exports").expect_err("refused");
+        assert!(
+            refused.contains(
+                "to let it start a program in `exports`, move it under `tools/` and add `'exports/'` to `[files] read`"
+            ),
+            "{refused}"
+        );
+        // No `skate.toml` above it at all.
+        let mut files = Files::new(&FileGrants::default(), dir.path());
+        files.set_unclaimed(Unclaimed {
+            file: "import.sk8".to_string(),
+            nearest: None,
+        });
+        set_files(files, true);
+        assert_eq!(
+            says(check("rows.csv", Access::Read)),
+            "`import.sk8` is in no project (there's no `skate.toml` in its folder or one above it), so it may open no files: to let it read `rows.csv`, put it in a project's source folder and add `'rows.csv'` to that project's `[files] read`; `skate init` starts a project, whose source folder is `src/`"
+        );
+        // A program with a project keeps the line to add.
+        set_files(Files::new(&FileGrants::default(), dir.path()), true);
+        assert_eq!(
+            says(check("rows.csv", Access::Read)),
+            "`rows.csv` isn't in `skate.toml`'s `[files] read`, so the program may not read it: add a `[files]` section with `read = ['rows.csv']`"
         );
     }
 

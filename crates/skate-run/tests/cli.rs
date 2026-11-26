@@ -1160,10 +1160,22 @@ export constant main = (path: string): Result<void, Error> => {
 };
 ";
 
+/// The message of the failure a run's log reports, after the script's
+/// name.
+fn failure(output: &Output) -> String {
+    messages(&stderr(output))
+        .into_iter()
+        .find_map(|line| line.split_once(" failed: ").map(|(_, why)| why.to_string()))
+        .unwrap_or_else(|| panic!("no failure in {}", stderr(output)))
+}
+
 /// A file outside its project's `source` is no project's, so it runs on
 /// its own, as a file with no `skate.toml` above it does: it opens the
 /// database the project grants, by the same full path, no more than a
-/// file in no project can, while a script under `src/` opens it.
+/// file in no project can, while a script under `src/` opens it. The
+/// refusal says how to grant it: move it under that project's `source`,
+/// named from the shell's folder, and list the file there, since it has
+/// no `skate.toml` of its own to add a line to.
 // describes: "tools/run"
 #[test]
 fn a_file_outside_its_projects_source_runs_on_its_own() {
@@ -1176,10 +1188,19 @@ fn a_file_outside_its_projects_source_runs_on_its_own() {
     let output = run(dir.path(), &["bin/open.sk8", database]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert_eq!(stdout(&output), "");
-    assert!(
-        stderr(&output).contains("so the program may not open it"),
-        "{}",
-        stderr(&output)
+    assert_eq!(
+        failure(&output),
+        format!(
+            "`bin/open.sk8` is outside `src/`, the source folder of `./skate.toml`, so it's in no project and may open no files: to let it open `{database}`, move it under `src/` and add `'{database}'` to `[files] write` in `./skate.toml`"
+        )
+    );
+    // From below, the paths lead up.
+    let output = run(&dir.path().join("bin"), &["./open.sk8", database]);
+    assert_eq!(
+        failure(&output),
+        format!(
+            "`./open.sk8` is outside `../src/`, the source folder of `../skate.toml`, so it's in no project and may open no files: to let it open `{database}`, move it under `../src/` and add `'{database}'` to `[files] write` in `../skate.toml`"
+        )
     );
     assert!(!dir.path().join("notes.sqlite").exists());
     let output = run(dir.path(), &["src/scripts/open.sk8", database]);
@@ -1213,6 +1234,36 @@ fn a_file_runs_in_the_project_whose_source_holds_it() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "opened\n");
     assert!(dir.path().join("notes.sqlite").is_file());
+}
+
+/// A file with no `skate.toml` above it that opens a file is refused,
+/// told to put it in a project, since there's no `skate.toml` to add
+/// the line to; a project's own script is still given the line.
+// describes: "tools/run"
+#[test]
+fn a_file_with_no_project_is_told_to_move_into_one() {
+    const READ: &str = "import @skate.io [print, File];
+
+export constant main = (): Result<void, Error> => {
+    constant text = try string(try File.read('rows.csv'));
+    print(text);
+};
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("import.sk8"), READ).unwrap();
+    std::fs::write(dir.path().join("rows.csv"), "a,b\n").unwrap();
+    let output = run(dir.path(), &["import.sk8"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert_eq!(
+        failure(&output),
+        "couldn't open `rows.csv`: `import.sk8` is in no project (there's no `skate.toml` in its folder or one above it), so it may open no files: to let it read `rows.csv`, put it in a project's source folder and add `'rows.csv'` to that project's `[files] read`; `skate init` starts a project, whose source folder is `src/`"
+    );
+    let dir = project("", &[("src/import.sk8", READ)]);
+    let output = run(dir.path(), &["src/import.sk8"]);
+    assert_eq!(
+        failure(&output),
+        "couldn't open `rows.csv`: `rows.csv` isn't in `skate.toml`'s `[files] read`, so the program may not read it: add a `[files]` section with `read = ['rows.csv']`"
+    );
 }
 
 /// A file with no `skate.toml` above it runs on its own, with no grants.

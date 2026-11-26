@@ -210,7 +210,10 @@ pub(crate) fn postgres_refusal(url: &str) -> Option<String> {
             }
             Endpoint::Socket(socket) => {
                 let shown = socket.display().to_string();
-                if let Err(files::Refused(_)) = files::check(&shown, Access::Write) {
+                if let Err(files::Refused(reason)) = files::check(&shown, Access::Write) {
+                    if files::is_unclaimed() {
+                        return Some(reason);
+                    }
                     return Some(format!(
                         "the socket `{shown}` isn't in `skate.toml`'s `[files] write`, so the program may not connect to it: add `'{shown}'` there"
                     ));

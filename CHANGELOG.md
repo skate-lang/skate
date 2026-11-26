@@ -57,6 +57,13 @@ do for you.
   at its `source`: the outer project would list every file there while
   the inner one claimed them.
 
+- **A script in no project that opens a file is told how to grant it.**
+  It has no `skate.toml` to add a `[files]` line to, so the refusal
+  says it's in no project and to move it under a project's source
+  folder, naming the nearest `skate.toml` above it and that project's
+  `source` when there is one, then list the file in that project's
+  `[files]`, rather than offering a line for a file that isn't there.
+
 - **`File.list(path, recursive = false)` in `@skate.io` lists a
   folder**, each name as its path from the folder and a folder's ending
   in `/`, in an order that's the same on every computer; a symbolic

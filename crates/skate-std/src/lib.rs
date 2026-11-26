@@ -20,7 +20,7 @@ pub mod command;
 pub use command::{Commands, set_commands};
 mod errors;
 pub mod files;
-pub use files::{Files, set_files};
+pub use files::{Files, Unclaimed, set_files};
 pub mod groups;
 pub mod http;
 mod i18n;
