@@ -700,16 +700,29 @@ impl Project {
         Ok(paths)
     }
 
-    /// The project's own files a build holds, read from disk now: what
-    /// the entrypoint and the declared scripts reach by import. Watching rebuilds when one of
+    /// The project's own files a build holds, and those of the libraries
+    /// it reads in place, read from disk now: what the entrypoint and the
+    /// declared scripts reach by import. Watching rebuilds when one of
     /// these changes, and never for a file nothing imports.
     pub fn reachable_files(&self) -> Result<Vec<PathBuf>, String> {
         let program = Program::load(self)?;
         let reached = program.reached(&program.roots(false));
+        // A library read in place is edited beside the project, so its
+        // files are watched too; they're named from the project's folder
+        // (`../shared/index.sk8`). A package from the cache never changes.
+        let in_place = |name: &String| {
+            self.packages
+                .iter()
+                .any(|p| &p.info.name == name && p.path.is_some())
+        };
         Ok(program
             .infos
             .iter()
-            .filter(|info| !info.is_std && info.package.is_none() && reached.contains(&info.id))
+            .filter(|info| {
+                !info.is_std
+                    && info.package.as_ref().is_none_or(in_place)
+                    && reached.contains(&info.id)
+            })
             .map(|info| self.root.join(&program.files.get(info.id).name))
             .collect())
     }

@@ -341,6 +341,31 @@ fn a_project_inside_another_is_its_own() {
     assert!(!output.status.success());
 }
 
+/// The development server watches what a build holds: the library's
+/// files it reaches too, since they're edited beside the app, and not a
+/// library file nothing imports. (The watcher itself is
+/// `skate-serve`'s `watch.rs`; this is the list it's given.)
+// describes: "tools/serve"
+#[test]
+fn a_library_read_in_place_is_watched() {
+    let repository = Repository::new(DOUBLE, USES_DOUBLE);
+    repository.write("shared/unused.sk8", "export constant one = 1;\n");
+    let project =
+        skate_semantics::Project::from_config(&repository.app().join("skate.toml")).unwrap();
+    let watched: Vec<String> = project
+        .reachable_files()
+        .unwrap()
+        .iter()
+        .map(|path| {
+            path.strip_prefix(repository.app())
+                .unwrap()
+                .display()
+                .to_string()
+        })
+        .collect();
+    assert_eq!(watched, ["../shared/index.sk8", "src/index.sk8"]);
+}
+
 /// A program built from an app with a path dependency holds the
 /// library's code, so `skate check app.sk8r` passes with nothing beside
 /// it; it records the library with no hash, and what its code needs.
