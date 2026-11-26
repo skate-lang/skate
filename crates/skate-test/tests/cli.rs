@@ -153,6 +153,7 @@ fn the_repository_s_tools_pass() {
     let (report, code) = run(&config, &[]);
     assert_eq!(code, 0, "{}:\n{report}", config.display());
     assert!(report.contains("tools/docs/book.test.sk8"), "{report}");
+    assert!(report.contains("tools/retired.test.sk8"), "{report}");
     assert!(!report.contains("links/index.test.sk8"), "{report}");
 }
 

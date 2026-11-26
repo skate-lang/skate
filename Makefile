@@ -124,9 +124,13 @@ DOCS_MINOR := $(shell sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$$/\1/p' 
 # the diagnostic catalogue. The decisions log, which is the source of
 # truth, has none, because it isn't committed and no test can read it.
 # This is its oracle: a cut or renamed name has to say that it was cut,
-# near enough to the mention to be about it. See tools/retired-names.py.
+# near enough to the mention to be about it. It's tools/retired.sk8
+# (`retired` in the root skate.toml), run as `docs` runs its script;
+# tools/retired-names.py is the Python it was ported from, kept beside it
+# to compare, and gives the same report: `python3 -I tools/retired-names.py`.
 retired:
-	python3 -I tools/retired-names.py
+	cargo build --quiet --bin skate --bin skate-run
+	PATH="$(CURDIR)/target/debug:$$PATH" skate-run retired $(DOCS_MINOR)
 
 # Writes the standard library's pages that `skate doc` writes: one for
 # each file of packages/skate/ with a `//!` comment, in the current

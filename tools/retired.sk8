@@ -1,0 +1,208 @@
+#!/usr/bin/env skate-run
+// Refuses a retired name offered as a live one in the design docs: a
+// port of `retired-names.py`, beside it, which gives the same report.
+//
+// The current version's pages, `docs/<minor>/`, have an oracle: the
+// documentation conformance test runs every block and refuses a type
+// that doesn't exist. The diagnostics catalogue has one too.
+// `docs/planning/decisions.md`, the source of truth, has none, because
+// it isn't committed, so nothing in the test suite can read it. That
+// asymmetry is why a 2026-10-30 sweep found twelve rows describing cut
+// features as live, and why seven more survived it: a reversal updates
+// the rows it is *about*, while a passing mention somewhere else keeps
+// the old text. A stale row is a live promise.
+//
+// So every mention of a retired name must carry a marker saying it is
+// retired. Proximity, not line membership, is the test: a row in
+// decisions.md is one enormous line, and a `cut` at one end of it must
+// not excuse a live spelling at the other.
+//
+// `make retired` runs it. A file that isn't there is skipped, so it
+// works in a checkout without the private planning notes.
+
+import @skate.errors [SimpleError];
+import @skate.io [FileReader, OpenError, print];
+import @skate.regex [regex, Regex];
+import @skate.toml [Toml];
+
+/// A retired spelling, and what replaced it, shown in the report so the
+/// fix is in the failure. A pattern can't look behind a match, so
+/// `notAfter` is what the character before it mustn't be.
+export type Retired = { name: Regex<{}>, live: string, notAfter: Regex<{}> | null = null };
+
+/// Every retired spelling.
+export constant retired: Retired[] = [
+    Retired({
+        name: regex`@validate\b`,
+        live: 'a validated type built by an associated function returning a Result',
+    }),
+    Retired({ name: regex`@encode\b`, live: 'explicit conversion, and later the codec protocols' }),
+    Retired({ name: regex`@decode\b`, live: 'explicit conversion, and later the codec protocols' }),
+    Retired({ name: regex`\bValidationError\b`, live: 'DecodeError' }),
+    Retired({ name: regex`@from\b`, live: 'TypeName(value) construction only' }),
+    Retired({ name: regex`\bMap\(pairs\)`, live: 'Map() filled with set' }),
+    Retired({ name: regex`\brequest\.json\(`, live: 'request.decodeJson(' }),
+    // Renamed 2026-11-05 by *Decoding names one verb: `decode`*.
+    Retired({ name: regex`\bgetJson\b`, live: 'decodeJson' }),
+    Retired({ name: regex`\bgetForm\b`, live: 'decodeForm' }),
+    Retired({
+        name: regex`\bResponse\.(?:html|json|text|status|redirect|notFound)\(`,
+        live: 'response.<name>(…), a self function on the response held',
+    }),
+    Retired({ name: regex`\boutput\.send\(`, live: 'returning the response' }),
+    Retired({ name: regex`\bTestContext\b`, live: 'a test builds what it needs' }),
+    // Renamed 2026-11-13: the page template is made by `Page.create` and
+    // finished by `finish({ title, body })`, which fills both. Not part
+    // of a longer name (`homepage(`) or a member (`Page.page(`).
+    Retired({
+        name: regex`page\((?:\)|language|favicon)`,
+        live: 'Page.create(…)',
+        notAfter: regex`[\w.]`,
+    }),
+    Retired({ name: regex`\.finish\(\)`, live: 'finish({ title, body })' }),
+    // Replaced 2026-11-14 by `addMeta(name, content)`, whose `name` is
+    // an `AllowedMetaName`.
+    Retired({ name: regex`\baddDescription\b`, live: 'addMeta(\'description\', text)' }),
+    // Renamed 2026-11-14: making a session store does no I/O, so it is
+    // created, not opened; the backend's table is made on first use.
+    Retired({ name: regex`\bSessionStore\.open\b`, live: 'SessionStore.create(…)' }),
+    Retired({ name: regex`\bDatabaseBackend\.open\b`, live: 'DatabaseBackend({ db })' }),
+    // The `std.` import era, superseded 2026-10-28 by *Package imports
+    // and the standard library*. The files are spelled out rather than
+    // `std\.\w+` because other languages' standard libraries are
+    // legitimate evidence in these notes: Zig's `std.process.Child` is
+    // cited by the environment-variables row, and `process` is left out
+    // on purpose.
+    Retired({
+        name: regex`\bstd\.(?:sql|http|html|test|string|text|array|map|set|number|result|iterator|errors|json|timestamp|typing)\b`,
+        live: 'the `@skate` packages: `@skate.sql`, `@skate.http`, …',
+    }),
+    // A bare backticked `std.` is the prose form, and the one that
+    // survived to 2026-11-06 in *Import paths* ("Stdlib under `std.`").
+    // Spelled with the closing backtick so that another language's
+    // `std.process.Child` can't match it.
+    Retired({ name: regex`\`std\.\``, live: 'the `@skate` namespace' }),
+];
+
+// Words that mark a mention as a record rather than an offer. "stale"
+// counts: a row flagged for review is not silently promising anything.
+constant marker = regex`(?i)cut|supersed|retired|delet|renam|replac|remov|drop|reject|never|unused|used to name|no longer|went with|instead of|stale|revers|revised|there is no|no \`|not adopted|not now|future idea|future feature`;
+
+/// How far either side of a mention, in characters, the marker may sit.
+/// A decisions.md row is one line of several thousand characters, so
+/// this is the whole test.
+export constant window = 240;
+
+/// A retired name offered as live: its line, counted from 1, the name
+/// as written, what replaced it, and the text either side of it that
+/// holds no marker.
+export type Offer = { line: integer, name: string, live: string, context: string };
+
+/// Every retired name in `text` with no marker within [window]
+/// characters of it, in the order of its lines, then of [retired], then
+/// of where each is on the line.
+export constant findOffers = (text: string): Offer[] => {
+    mutable offers: Offer[] = [];
+    mutable number = 0;
+    for (constant line in text.split('\n')) {
+        number += 1;
+        for (constant name in retired) {
+            for (constant found in name.name.matchAll(line)) {
+                constant start = (found.start > window) ? found.start - window : 0;
+                constant end = found.start + found.text.length + window;
+                constant context = line.slice(start, end);
+                constant before = line.slice((found.start > 0) ? found.start - 1 : 0, found.start);
+                constant follows = name.notAfter?.matches(before) ?? false;
+                if (follows == false && marker.matchFirst(context) == null) {
+                    offers.push(
+                        Offer({ line: number, name: found.text, live: name.live, context }),
+                    );
+                }
+            }
+        }
+    }
+    return offers;
+};
+
+/// Orders two paths folder by folder, as Python's `pathlib` sorts them:
+/// `std/http/status.md` before `std/http.md`, since the folder `http`
+/// comes before the file `http.md`.
+export constant comparePaths = (a: string, b: string): Ordering => {
+    constant left = a.split('/');
+    constant right = b.split('/');
+    mutable at = 0;
+    while (at < left.length && at < right.length) {
+        constant order: Ordering = (left[at] ?? '').compare(right[at] ?? '');
+        if (order != 'equal') {
+            return order;
+        }
+        at += 1;
+    }
+    return left.length.compare(right.length);
+};
+
+// The parts of `docs/<minor>/contents.toml` that list its pages, which
+// the conformance tests keep to exactly the pages in its folder.
+type Group = { pages: string[] };
+type Part = { groups: Group[] };
+type Contents = { introduction: string, parts: Part[] };
+
+// Every page of `minor`'s docs, by path, sorted, then the decisions log.
+// `@skate.io` can't list a folder yet, so the pages are the ones its
+// contents list.
+constant listFiles = (minor: string): Result<string[], Error> => {
+    constant path = `docs/{minor}/contents.toml`;
+    constant text = (try readText(path)) ?? fail SimpleError({ reason: `there's no {path}` });
+    constant contents = try Toml.decode(Contents, text);
+    mutable pages = [`docs/{minor}/{contents.introduction}.md`];
+    for (constant part in contents.parts) {
+        for (constant group in part.groups) {
+            for (constant page in group.pages) {
+                pages.push(`docs/{minor}/{page}.md`);
+            }
+        }
+    }
+    pages.sort(comparePaths);
+    pages.push('docs/planning/decisions.md');
+    return ok(pages);
+};
+
+// The text of the file at `path`, or `null` when there's no such file.
+constant readText = (path: string): Result<string | null, Error> => {
+    constant opened = FileReader.open(path);
+    if (opened is OpenError && opened.reason == 'there\'s no such file') {
+        return ok(null);
+    }
+    constant reader = try opened;
+    defer reader.close();
+    return string(try reader.readAll());
+};
+
+/// Refuses a retired name offered as live in the pages of `minor`'s
+/// docs, `docs/<minor>/`, and in the decisions log, printing each with
+/// what replaced it. `make retired` runs it with the workspace's minor.
+export constant main = (minor: string): Result<void, Error> => {
+    mutable offers = 0;
+    mutable read = 0;
+    for (constant path in try listFiles(minor)) {
+        constant text = try readText(path);
+        if (text != null) {
+            read += 1;
+            for (constant offer in findOffers(text)) {
+                offers += 1;
+                print(
+                    `{path}:{offer.line}: \`{offer.name}\` is retired; the live form is {offer.live}`,
+                );
+                print(`    …{offer.context.trim()}…`);
+                print('');
+            }
+        }
+    }
+    if (offers > 0) {
+        print(
+            `{offers} retired name(s) offered as live. Either use the live form, or say in the same sentence that it was cut or superseded.`,
+        );
+        fail SimpleError({ reason: `{offers} retired name(s) offered as live` });
+    }
+    print(`no retired names offered as live in {read} file(s)`);
+};
