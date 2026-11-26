@@ -13,7 +13,7 @@ use skate_doc::Refusal;
 /// The page is written from the file's doc comments: `//!` describes the
 /// file and holds its recipes, and `///` each item. Its title is the
 /// file's import path in its project (the nearest `skate.toml` above
-/// it), and the whole project is checked first. It's printed on
+/// it whose source folder holds it), and the whole project is checked first. It's printed on
 /// standard output.
 ///
 ///   skate doc src/lib/users.sk8

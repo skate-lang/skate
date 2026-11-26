@@ -584,8 +584,8 @@ fn collect(dir: &Path, found: &mut Vec<PathBuf>) -> Result<(), String> {
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            // A folder with a `skate.toml` of its own is another project:
-            // a file belongs to the nearest one above it.
+            // A folder with a `skate.toml` of its own is another project,
+            // which claims what's under its own `source` (`find_config`).
             if !entry.file_name().to_string_lossy().starts_with('.')
                 && !path.join("skate.toml").is_file()
             {
@@ -736,24 +736,31 @@ impl Project {
         }
     }
 
-    /// The `skate.toml` governing `start`: in it or its nearest parent.
+    /// The `skate.toml` of the project `start` belongs to, a file or a
+    /// folder: the one that [claims](skate_config::find_claiming_config)
+    /// it, except that a folder holding a `skate.toml` is that project's,
+    /// whatever its `source`, since that's how a command names a project.
+    /// `Ok(None)` when no project claims it.
     pub fn find_config(start: &Path) -> Result<Option<PathBuf>, String> {
-        let start = start
-            .canonicalize()
-            .map_err(|error| format!("couldn't read {}: {error}", start.display()))?;
-        let mut dir = if start.is_dir() {
-            Some(start.as_path())
-        } else {
-            start.parent()
-        };
-        while let Some(current) = dir {
-            let config = current.join("skate.toml");
-            if config.is_file() {
-                return Ok(Some(config));
-            }
-            dir = current.parent();
+        let start = canonical(start)?;
+        let named = start.join(skate_config::FILE_NAME);
+        if start.is_dir() && named.is_file() {
+            return Ok(Some(named));
         }
-        Ok(None)
+        skate_config::find_claiming_config(&start)
+    }
+
+    /// The nearest `skate.toml` in `start` or a folder above it, whatever
+    /// its `source` holds: the project a command means when it's run in
+    /// a folder and names none (`skate run <name>`, `skate package`), as
+    /// git and cargo find theirs.
+    pub fn find_nearest_config(start: &Path) -> Result<Option<PathBuf>, String> {
+        let start = canonical(start)?;
+        // A file's own path is no folder to look in.
+        let folders = start.ancestors().skip(usize::from(!start.is_dir()));
+        Ok(folders
+            .map(|folder| folder.join(skate_config::FILE_NAME))
+            .find(|config| config.is_file()))
     }
 
     /// Reads a `skate.toml` for where the code is (`[project] source` and
@@ -834,6 +841,13 @@ impl Project {
     }
 }
 
+/// `path` followed through any symbolic links, so a project is found
+/// wherever it really is.
+fn canonical(path: &Path) -> Result<PathBuf, String> {
+    path.canonicalize()
+        .map_err(|error| format!("couldn't read {}: {error}", path.display()))
+}
+
 /// A refusal as one line, for a command that has no file to show it in:
 /// what's wrong, and what to do.
 fn refused(config: &Path, refusal: &skate_diagnostics::Diagnostic) -> String {
@@ -886,5 +900,141 @@ mod tests {
             module_paths(root, &paths).unwrap(),
             ["lib.caf\u{e9}", "lib.cafe"]
         );
+    }
+
+    /// A folder of `skate.toml`s and `.sk8` files, each written as
+    /// `path` and its text.
+    fn layout(files: &[(&str, &str)]) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        for (path, text) in files {
+            let at = dir.path().join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        dir
+    }
+
+    /// A `skate.toml` whose `source` is `folder`.
+    fn manifest(folder: &str) -> String {
+        format!(
+            "[project]\nskate = '{}'\nsource = '{folder}'\n",
+            skate_config::toolchain()
+        )
+    }
+
+    /// The `skate.toml` claiming `path`, as a path under `dir`.
+    fn claimed(dir: &tempfile::TempDir, path: &str) -> Option<String> {
+        let root = dir.path().canonicalize().unwrap();
+        Project::find_config(&dir.path().join(path))
+            .unwrap()
+            .map(|config| {
+                config
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+    }
+
+    /// A project claims only the files under its `source` folder: a file
+    /// just outside it, beside one inside, belongs to no project, though
+    /// the `skate.toml` is the nearest above both.
+    // describes: "tools/skate-toml#which-project"
+    #[test]
+    fn a_project_claims_only_its_source_folder() {
+        let dir = layout(&[
+            ("skate.toml", &manifest("tools")),
+            ("tools/index.sk8", ""),
+            ("tools/lib/names.sk8", ""),
+            ("corpus/case.sk8", ""),
+            ("top.sk8", ""),
+        ]);
+        assert_eq!(
+            claimed(&dir, "tools/index.sk8").as_deref(),
+            Some("skate.toml")
+        );
+        assert_eq!(
+            claimed(&dir, "tools/lib/names.sk8").as_deref(),
+            Some("skate.toml")
+        );
+        assert_eq!(claimed(&dir, "corpus/case.sk8"), None);
+        assert_eq!(claimed(&dir, "top.sk8"), None);
+        // A folder is claimed as a file in it would be, except that a
+        // folder holding a `skate.toml` names that project.
+        assert_eq!(claimed(&dir, "tools/lib").as_deref(), Some("skate.toml"));
+        assert_eq!(claimed(&dir, "corpus"), None);
+        assert_eq!(claimed(&dir, ".").as_deref(), Some("skate.toml"));
+        // Which project a command run there means is another question:
+        // the nearest `skate.toml`, whatever its `source`.
+        let nearest = Project::find_nearest_config(&dir.path().join("corpus")).unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        assert_eq!(nearest, Some(root.join("skate.toml")));
+    }
+
+    /// A folder holding a `skate.toml` inside another project's `source`
+    /// is another project: a file under it that its own `source` doesn't
+    /// hold belongs to neither, rather than to the outer one.
+    // describes: "tools/skate-toml#which-project"
+    #[test]
+    fn a_nested_project_s_folder_is_left_out() {
+        let dir = layout(&[
+            ("skate.toml", &manifest(".")),
+            ("index.sk8", ""),
+            ("app/skate.toml", &manifest("src")),
+            ("app/src/index.sk8", ""),
+            ("app/notes/draft.sk8", ""),
+        ]);
+        assert_eq!(claimed(&dir, "index.sk8").as_deref(), Some("skate.toml"));
+        assert_eq!(
+            claimed(&dir, "app/src/index.sk8").as_deref(),
+            Some("app/skate.toml")
+        );
+        assert_eq!(claimed(&dir, "app/notes/draft.sk8"), None);
+        assert_eq!(claimed(&dir, "app/notes"), None);
+        assert_eq!(claimed(&dir, "app").as_deref(), Some("app/skate.toml"));
+    }
+
+    /// The search goes on past a `skate.toml` whose `source` doesn't hold
+    /// the file, to one further up whose `source` does.
+    // describes: "tools/skate-toml#which-project"
+    #[test]
+    fn the_search_carries_on_past_a_project_that_doesn_t_claim_the_file() {
+        let dir = layout(&[
+            ("skate.toml", &manifest("site/pages")),
+            ("site/skate.toml", &manifest("src")),
+            ("site/src/index.sk8", ""),
+            ("site/pages/home.sk8", ""),
+        ]);
+        assert_eq!(
+            claimed(&dir, "site/pages/home.sk8").as_deref(),
+            Some("skate.toml")
+        );
+        assert_eq!(
+            claimed(&dir, "site/src/index.sk8").as_deref(),
+            Some("site/skate.toml")
+        );
+    }
+
+    /// A `skate.toml` with an error claims every file under it, as the
+    /// nearest did, so the command that loads it says what's wrong
+    /// instead of treating its files as no project's.
+    #[test]
+    fn a_broken_skate_toml_claims_what_s_under_it() {
+        let broken = format!(
+            "[project]\nskate = '{}'\nsource = 7\n",
+            skate_config::toolchain()
+        );
+        let dir = layout(&[
+            ("skate.toml", &broken),
+            ("src/index.sk8", ""),
+            ("elsewhere/other.sk8", ""),
+        ]);
+        assert_eq!(
+            claimed(&dir, "elsewhere/other.sk8").as_deref(),
+            Some("skate.toml")
+        );
+        // Mended, it claims only its `source`.
+        std::fs::write(dir.path().join("skate.toml"), manifest("src")).unwrap();
+        assert_eq!(claimed(&dir, "elsewhere/other.sk8"), None);
     }
 }

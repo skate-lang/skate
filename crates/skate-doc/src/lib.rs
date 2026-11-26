@@ -4,13 +4,14 @@
 //! `docs/<minor>/std/<file>.md` (`std/http/status.md` for a nested file,
 //! `packages/skate/http/status.sk8`).
 //!
-//! A project's file is found in the project its nearest `skate.toml`
-//! makes, and analysed as part of it, as `skate check` analyses it. Its
+//! A project's file is found in the project that claims it, the nearest
+//! `skate.toml` above it whose source folder holds it, and analysed as
+//! part of it, as `skate check` analyses it. Its
 //! name is its import path from the project's source folder
 //! (`src/lib/users.sk8` is `lib.users`), and a library's is what a
 //! dependent imports it by (`@acme.billing`, `@acme.billing.money`). A
-//! file with no `skate.toml` above it is the standard library's when it
-//! is one of `packages/skate/`'s, read in place of the copy built in.
+//! file no project claims is the standard library's when it is one of
+//! `packages/skate/`'s, read in place of the copy built in.
 //!
 //! Every file's page has the same shape:
 //!
@@ -87,8 +88,8 @@ pub enum Refusal {
     },
 }
 
-/// The page of the file at `path`: a project's, found by the nearest
-/// `skate.toml` above it, or the standard library's, under
+/// The page of the file at `path`: a project's, the one that claims it,
+/// or the standard library's, under
 /// `packages/skate/`. Its title is a heading of level `top_heading` (1
 /// to 6), and every heading below it is shifted by as much, stopping at
 /// `######`.
@@ -125,12 +126,7 @@ pub fn render_page(path: &Path, top_heading: usize) -> Result<String, Refusal> {
                  `{module}`: build Skate again (`cargo build`) and run `skate doc` with the new \
                  one"
             ))),
-            None => Err(Refusal::Path(format!(
-                "`{shown}` isn't in a project: no folder above it has a `skate.toml`, and a page \
-                 is named by its file's import path, which starts at a project's source folder. \
-                 Document a file inside a project, or start one around this file with `skate \
-                 init <folder>`."
-            ))),
+            None => Err(Refusal::Path(describe_unclaimed(&shown, path)?)),
         },
     }
 }
@@ -446,8 +442,30 @@ fn describe_folder(path: &Path) -> String {
     }
 }
 
-/// What to say about a file in a project that isn't one of the files it
-/// loads: outside its source folder, or in a folder starting with `.`.
+/// What to say about a file no project claims: there's no `skate.toml`
+/// above it, or the nearest one's source folder doesn't hold it.
+fn describe_unclaimed(shown: &str, path: &Path) -> Result<String, Refusal> {
+    let Some(config) = Project::find_nearest_config(path).map_err(Refusal::Unreadable)? else {
+        return Ok(format!(
+            "`{shown}` isn't in a project: no folder above it has a `skate.toml`, and a page is \
+             named by its file's import path, which starts at a project's source folder. \
+             Document a file inside a project, or start one around this file with `skate init \
+             <folder>`."
+        ));
+    };
+    let read = skate_config::read(&config).map_err(Refusal::Unreadable)?;
+    let folder = config.parent().unwrap_or(Path::new("."));
+    Ok(format!(
+        "`{shown}` isn't in a project: the `skate.toml` above it, in `{}`, claims only the \
+         `.sk8` files under its source folder, `{}/`, and a page is named by its file's import \
+         path, which starts there. Move it there, or document a file that is.",
+        folder.display(),
+        read.config.project.source.trim_end_matches('/'),
+    ))
+}
+
+/// What to say about a file under a project's source folder that isn't
+/// one of the files it loads: in a folder starting with `.`.
 fn describe_stray(shown: &str, project: &Project) -> String {
     let source = project
         .source_root

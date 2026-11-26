@@ -250,6 +250,56 @@ fn diagnostics_formatting_definition_and_symbols() {
     assert!(status.success());
 }
 
+/// A file outside its nearest project's `source` belongs to no project,
+/// so the editor checks it on its own, as a file with no `skate.toml`
+/// above it: a corpus case beside a repository's root project of tools
+/// gets its syntax error shown, where the root project, which doesn't
+/// load it, would have shown nothing. A file under `tools/` is checked
+/// with the project, names and all.
+// describes: "tools/skate-toml#which-project"
+#[test]
+fn a_file_outside_the_source_folder_is_checked_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("tools")).unwrap();
+    std::fs::create_dir_all(root.join("corpus")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\nsource = 'tools'\n",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    let case = root.join("corpus/case.sk8");
+    std::fs::write(&case, "").unwrap();
+    let tool = root.join("tools/index.sk8");
+    std::fs::write(&tool, "").unwrap();
+
+    let mut client = Client::start();
+    client.request("initialize", json!({ "capabilities": {} }));
+    client.notify("initialized", json!({}));
+    let uri = file_uri(&case);
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": "constant a = ;\n" } }),
+    );
+    let diagnostics = client.diagnostics_for(&uri);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+    assert_eq!(
+        diagnostics[0]["range"]["start"],
+        json!({ "line": 0, "character": 13 })
+    );
+    let uri = file_uri(&tool);
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": "export constant a = missing;\n" } }),
+    );
+    let diagnostics = client.diagnostics_for(&uri);
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:#?}");
+    assert_eq!(diagnostics[0]["code"], "E0206");
+}
+
 /// Hover shows an item's doc comment under its signature: on its
 /// declaration's name, on a use of it in another file, and on a member read
 /// from a value. The nearest wrong answers: no doc on a use (the

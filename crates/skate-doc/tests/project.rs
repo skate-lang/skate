@@ -371,7 +371,7 @@ fn a_link_to_another_files_private_item_is_refused() {
 }
 
 /// The standard library's file is found by its path under
-/// `packages/skate/` when no `skate.toml` is above it, and read in place
+/// `packages/skate/` when no project claims it, and read in place
 /// of the copy built in: the page `render_std_page` writes.
 #[test]
 fn a_standard_library_file_is_found_by_its_path() {
@@ -465,12 +465,56 @@ fn a_file_outside_the_source_folder_is_refused() {
     assert_eq!(
         describe(refusal),
         format!(
+            "`{}` isn't in a project: the `skate.toml` above it, in `{}`, claims only the `.sk8` \
+             files under its source folder, `src/`, and a page is named by its file's import \
+             path, which starts there. Move it there, or document a file that is.",
+            path.display(),
+            folder.canonicalize().unwrap().display()
+        )
+    );
+    // One under the source folder but in a folder starting with `.` is
+    // the project's, and left out of it.
+    write(
+        &folder,
+        "src/.drafts/seed.sk8",
+        "export constant one = 1;\n",
+    );
+    let path = folder.join("src/.drafts/seed.sk8");
+    assert_eq!(
+        describe(render_page(&path, 1).unwrap_err()),
+        format!(
             "`{}` isn't one of its project's files, so it has no import path to name its page \
              by: a project's files are the `.sk8` files under its source folder, `src/`, leaving \
              out folders whose names start with `.`. Move it there, or document a file that is.",
             path.display()
         )
     );
+}
+
+/// A standard-library file under a project that doesn't claim it, as in
+/// Skate's own repository, whose root `skate.toml` has `source =
+/// 'tools'`: the file's page is the standard library's, not refused as
+/// outside the project's source folder.
+// describes: "tools/doc#standard-library"
+#[test]
+fn a_standard_library_file_under_a_root_project_is_still_the_standard_library_s() {
+    let folder = make_folder("root-project");
+    write(
+        &folder,
+        "skate.toml",
+        &format!(
+            "[project]\nskate = '{}'\nsource = 'tools'\n",
+            skate_config::toolchain()
+        ),
+    );
+    write(&folder, "tools/index.sk8", "export constant one = 1;\n");
+    let fixture = include_str!("fixtures/badges.sk8");
+    write(&folder, "packages/skate/qr.sk8", fixture);
+    let path = folder.join("packages/skate/qr.sk8");
+    let page = render(&path);
+    let expected = render_std_page("@skate.qr", &path.display().to_string(), fixture, 1)
+        .expect("the fixture's page");
+    assert_eq!(page, expected);
 }
 
 /// A file in a `packages/skate/` folder that this Skate wasn't built

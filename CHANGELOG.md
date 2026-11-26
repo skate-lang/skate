@@ -11,6 +11,19 @@ do for you.
 
 ### Other changes
 
+- **A project claims only the files under its `source` folder.** A
+  `.sk8` file outside it belongs to no project, though the
+  `skate.toml` is the nearest above it, and the search for its project
+  carries on above that `skate.toml`. So a `skate.toml` at a
+  repository's root, for its scripts (`source = 'tools'`), leaves the
+  apps and files beside `tools/` alone: `skate check`, `skate doc` and
+  editors treat a file there as no project's, and `skate init` refuses
+  only inside a project's source folder. `skate check` of a project, or
+  of a folder, leaves out a folder holding a `skate.toml` of its own,
+  which is another project, and `--write` no longer formats its files.
+  `skate run <name>` and `skate package` still mean the nearest
+  `skate.toml` above the folder they're run in.
+
 - **Skate is licensed under MIT OR Apache-2.0**, at your option; the
   editor packages in `editors/` are MIT.
 - **A Prism grammar for Skate**, `editors/prism`, for sites that show

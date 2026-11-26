@@ -1027,6 +1027,48 @@ pub struct Read {
     pub diagnostics: Vec<Diagnostic>,
 }
 
+/// The `skate.toml` of the project that claims `path`, a file or a
+/// folder, if any. **A project claims only the files under its `source`
+/// folder**, leaving out a folder there holding a `skate.toml` of its
+/// own, which is another project; so the search goes up from `path` past
+/// every `skate.toml` whose `source` doesn't hold it. `path` is
+/// absolute, its symbolic links followed, and needn't exist yet (`skate
+/// init` asks about a folder it would make).
+pub fn find_claiming_config(path: &Path) -> Result<Option<PathBuf>, String> {
+    // The project folders passed on the way up, which leave what's under
+    // them out of any project whose `source` holds them.
+    let mut passed: Vec<&Path> = Vec::new();
+    for folder in path.ancestors() {
+        let config = folder.join(FILE_NAME);
+        if !config.is_file() {
+            continue;
+        }
+        let read = read(&config)?;
+        if read
+            .diagnostics
+            .iter()
+            .any(|d| d.level == skate_diagnostics::Level::Error)
+        {
+            // Its `source` may be what's wrong: it claims what's under
+            // it, so the command that loads it says why.
+            return Ok(Some(config));
+        }
+        let source = folder.join(&read.config.project.source);
+        let source = source.canonicalize().unwrap_or(source);
+        // As a project lists its files: a project folder below the source
+        // folder is left out, and one at it isn't looked for.
+        let held = path.starts_with(&source)
+            && !passed
+                .iter()
+                .any(|inner| inner.starts_with(&source) && *inner != source);
+        if held {
+            return Ok(Some(config));
+        }
+        passed.push(folder);
+    }
+    Ok(None)
+}
+
 /// Reads and checks the `skate.toml` at `path`.
 pub fn read(path: &Path) -> Result<Read, String> {
     let text = std::fs::read_to_string(path)
