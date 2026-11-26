@@ -151,6 +151,19 @@ fn the_docs_tools_pass() {
     assert_eq!(code, 0, "{}:\n{report}", config.display());
 }
 
+/// The documentation site, `docs/skate.toml`, has tests of its own:
+/// what it serves from the embedded version folders, and from versions
+/// its tests write. Run here so the suite fails when they do; that the
+/// site builds into a `.sk8r` that `skate check` passes is
+/// `skate-check`'s `the_docs_site_builds_and_checks`.
+#[test]
+fn the_docs_site_passes() {
+    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/skate.toml");
+    let (report, code) = run(&config, &[]);
+    assert_eq!(code, 0, "{}:\n{report}", config.display());
+    assert!(report.contains(" passed, 0 failed"), "{report}");
+}
+
 /// `skate test` runs only the project's own tests: a library it reads
 /// through a path dependency has tests of its own, here one that fails,
 /// which its own `skate test` runs and its dependent's doesn't.

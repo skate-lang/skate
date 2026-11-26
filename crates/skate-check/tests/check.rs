@@ -443,6 +443,49 @@ fn a_compiled_file_lists_the_files_a_pattern_embedded() {
     );
 }
 
+/// The documentation site, `docs/skate.toml`, builds into one `.sk8r`
+/// that `skate check` passes: it serves `app`, opens no file, since
+/// every version's pages are embedded, and embeds only the version
+/// folders and its stylesheet, never `docs/books/`. Its own tests are
+/// `skate-test`'s `the_docs_site_passes`.
+#[test]
+fn the_docs_site_builds_and_checks() {
+    let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/skate.toml");
+    let project = skate_semantics::Project::from_config(&config).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("docs.sk8r");
+    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+
+    let output = check(&[file.as_os_str()]);
+    assert!(output.status.success(), "{}", read_stderr(&output));
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        text.contains("Runs           site/index.sk8, serving its `app`"),
+        "{text}"
+    );
+    assert!(text.contains("Files          read    nothing"), "{text}");
+    let embedded: Vec<&str> = text
+        .lines()
+        .skip_while(|line| !line.starts_with("Embedded"))
+        .take_while(|line| !line.is_empty())
+        .filter_map(|line| line.split_whitespace().rev().nth(4))
+        .collect();
+    for path in [
+        "0.3/contents.toml",
+        "0.3/index.md",
+        "0.3/std/http/status.md",
+        "site/site.css",
+    ] {
+        assert!(embedded.contains(&path), "{path} isn't embedded:\n{text}");
+    }
+    // A version's folder is named `<major>.<minor>`.
+    let folders = |path: &&str| {
+        let folder = path.split('/').next().unwrap_or_default();
+        folder == "site" || folder.contains('.')
+    };
+    assert!(embedded.iter().all(folders), "{embedded:?}");
+}
+
 /// `skate check` checks every file in the project, imported or not, so
 /// a type error in a file nothing imports is reported while editing;
 /// the same project still builds, and the `.sk8r` lists only the files
