@@ -69,6 +69,74 @@ next:
     );
 }
 
+/// Inside another project's source folder, the note says the new one is
+/// separate, naming the project around it as the reader would reach it,
+/// from inside it and from outside it.
+// describes: "tools/init"
+#[test]
+fn says_a_project_inside_another_is_separate() {
+    let cwd = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(cwd.path().join("site/tools/docs")).unwrap();
+    std::fs::write(
+        cwd.path().join("site/skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\nsource = 'tools'\n",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    let output = init(
+        &cwd.path().join("site/tools/docs"),
+        &["links", "--kind", "library", "--name", "@acme.links"],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "created the library @acme.links in links, on Skate {}
+  skate.toml
+  README.md
+  .gitignore
+  src/index.sk8
+  src/index.test.sk8
+
+note: links is a project of its own, apart from the project in ../.., whose files leave it out
+  to use the library there, add it under `[dependencies]` in ../../skate.toml, read from its folder as a path dependency:
+    '@acme.links' = {{ path = 'tools/docs/links' }}
+
+next:
+  cd links
+  skate test
+  skate check
+",
+            skate_config::toolchain()
+        )
+    );
+    let output = init(cwd.path(), &["site/tools/blog"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "created a web app in site/tools/blog, on Skate {}
+  skate.toml
+  README.md
+  .gitignore
+  src/index.sk8
+  src/index.test.sk8
+  assets/site.css
+
+note: site/tools/blog is a project of its own, apart from the project in site, whose files leave it out
+
+next:
+  cd site/tools/blog
+  skate serve --profile development    # http://127.0.0.1:8080
+  skate test
+",
+            skate_config::toolchain()
+        )
+    );
+}
+
 /// In the current directory there's no `cd`, and a README and a
 /// `.gitignore` already there are left, the lines the `.gitignore`
 /// lacks listed to add.
@@ -174,7 +242,6 @@ fn refusals(cwd: &Path) -> Vec<(Vec<&'static str>, &'static str)> {
     vec![
         (vec!["guestbook"], "E0730"),
         (vec!["blog"], "E0731"),
-        (vec!["guestbook/src/admin"], "E0732"),
         (vec!["notes.txt"], "E0733"),
         (vec!["notes.txt/app"], "E0733"),
         (

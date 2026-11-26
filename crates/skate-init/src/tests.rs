@@ -253,35 +253,62 @@ fn a_file_it_would_write_exists() {
     );
 }
 
+/// A project started inside another's source folder is allowed, since
+/// a folder holding a `skate.toml` is left out of the project above it,
+/// and the note says so, naming that project from where it's run.
+// describes: "tools/init"
 #[test]
-fn inside_a_project() {
+fn inside_a_project_is_another_project() {
     let cwd = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(cwd.path().join("shop/src")).unwrap();
     std::fs::write(cwd.path().join("shop/skate.toml"), "").unwrap();
+    let plan = plan_in(cwd.path(), "shop/src/admin", &Kind::Web).unwrap();
+    assert_eq!(paths(&plan), WEB_FILES);
     assert_eq!(
-        said(&refusal(cwd.path(), "shop/src/admin", &Kind::Web)),
-        "E0732: `shop/src/admin` is inside the Skate project in `shop`\n\
-         note: The project in `shop` claims every `.sk8` file under its source folder, `shop/src/`, so a project started there would sit among its files.\n\
-         help: start it beside that project instead: `skate init shop-admin`"
+        plan.separate.as_deref(),
+        Some(
+            "shop/src/admin is a project of its own, apart from the project in shop, whose files leave it out"
+        )
     );
-    // From inside the project, the suggestion leads out of it.
+    // From inside the project, it's this directory's; a library is used
+    // there by its folder, relative to that project's `skate.toml`.
     let shop = cwd.path().join("shop");
+    let plan = plan_in(&shop, "src/admin", &library("@acme.admin")).unwrap();
     assert_eq!(
-        said(&refusal(&shop, "src/admin", &Kind::Web)),
-        "E0732: `src/admin` is inside the Skate project in this directory\n\
-         note: The project in this directory claims every `.sk8` file under its source folder, `src/`, so a project started there would sit among its files.\n\
-         help: start it beside that project instead: `skate init ../shop-admin`"
+        plan.separate.as_deref(),
+        Some(
+            "src/admin is a project of its own, apart from the project in this directory, whose files leave it out\n  \
+             to use the library there, add it under `[dependencies]` in skate.toml, read from its folder as a path dependency:\n    \
+             '@acme.admin' = { path = 'src/admin' }"
+        )
+    );
+    // From below it, the way up.
+    std::fs::create_dir_all(cwd.path().join("shop/src/lib")).unwrap();
+    let plan = plan_in(
+        &cwd.path().join("shop/src/lib"),
+        "links",
+        &library("@acme.links"),
+    )
+    .unwrap();
+    assert_eq!(
+        plan.separate.as_deref(),
+        Some(
+            "links is a project of its own, apart from the project in ../.., whose files leave it out\n  \
+             to use the library there, add it under `[dependencies]` in ../../skate.toml, read from its folder as a path dependency:\n    \
+             '@acme.links' = { path = 'src/lib/links' }"
+        )
     );
 }
 
-/// Inside a project means inside its source folder: beside it, a new
-/// project is no other project's files. The witnesses are a folder just
-/// outside `source` beside one just inside it, in a repository whose
-/// root `skate.toml` claims only `tools/`, and a folder beside an app's
-/// `src/`.
+/// The note is for a project inside another's source folder only: one
+/// beside it, as in a repository whose root `skate.toml` claims only
+/// `tools/`, was never that project's, and the source folder itself
+/// is still listed by the project above it, so isn't left out. The
+/// witnesses are a folder just outside `source` beside one just inside
+/// it, and a folder beside an app's `src/` beside one in it.
 // describes: "tools/init"
 #[test]
-fn only_a_source_folder_is_inside_a_project() {
+fn only_a_source_folder_gets_the_note() {
     let cwd = tempfile::tempdir().unwrap();
     let manifest = |source: &str| {
         format!(
@@ -291,20 +318,24 @@ fn only_a_source_folder_is_inside_a_project() {
     };
     std::fs::create_dir_all(cwd.path().join("tools")).unwrap();
     std::fs::write(cwd.path().join("skate.toml"), manifest("tools")).unwrap();
-    assert!(plan_in(cwd.path(), "examples/blog", &Kind::Web).is_ok());
+    let separate =
+        |cwd: &Path, directory: &str| plan_in(cwd, directory, &Kind::Web).unwrap().separate;
+    assert_eq!(separate(cwd.path(), "examples/blog"), None);
+    assert_eq!(separate(cwd.path(), "tools"), None);
     assert_eq!(
-        said(&refusal(cwd.path(), "tools/blog", &Kind::Web)),
-        "E0732: `tools/blog` is inside the Skate project in this directory\n\
-         note: The project in this directory claims every `.sk8` file under its source folder, `tools/`, so a project started there would sit among its files.\n\
-         help: start it beside that project instead: `skate init ../tmp-blog`"
-            .replace("tmp", &cwd.path().file_name().unwrap().to_string_lossy())
+        separate(cwd.path(), "tools/blog").as_deref(),
+        Some(
+            "tools/blog is a project of its own, apart from the project in this directory, whose files leave it out"
+        )
     );
     std::fs::create_dir_all(cwd.path().join("examples/shop/src")).unwrap();
     std::fs::write(cwd.path().join("examples/shop/skate.toml"), manifest("src")).unwrap();
-    assert!(plan_in(cwd.path(), "examples/shop/tools/seed", &Kind::Web).is_ok());
+    assert_eq!(separate(cwd.path(), "examples/shop/tools/seed"), None);
     assert_eq!(
-        refusal(cwd.path(), "examples/shop/src/admin", &Kind::Web).code,
-        "E0732"
+        separate(cwd.path(), "examples/shop/src/admin").as_deref(),
+        Some(
+            "examples/shop/src/admin is a project of its own, apart from the project in examples/shop, whose files leave it out"
+        )
     );
 }
 
@@ -419,7 +450,7 @@ fn writes_what_was_planned() {
     }
 }
 
-/// The five refusals as a reader sees them.
+/// The refusals as a reader sees them.
 #[test]
 fn rendered_refusals() {
     let cwd = tempfile::tempdir().unwrap();
@@ -432,7 +463,6 @@ fn rendered_refusals() {
     let refusals = [
         refusal(cwd.path(), "guestbook", &Kind::Web),
         refusal(cwd.path(), "blog", &Kind::Web),
-        refusal(cwd.path(), "guestbook/src/admin", &Kind::Web),
         refusal(cwd.path(), "notes.txt", &Kind::Web),
         refusal(cwd.path(), "billing", &library("Billing")),
     ];

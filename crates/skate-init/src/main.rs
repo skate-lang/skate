@@ -192,6 +192,9 @@ fn report(directory: &Path, kind: &Kind, plan: &Plan, output: &Output) {
             }
         }
     }
+    if let Some(separate) = &plan.separate {
+        text.push_str(&format!("\nnote: {separate}\n"));
+    }
     text.push_str("\nnext:\n");
     if shown != "." {
         text.push_str(&format!("  cd {}\n", skate_init::shell_word(shown)));

@@ -595,7 +595,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // A declared script, against its file.
         let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
-        let init = matches!(&code[..], "E0730" | "E0731" | "E0732" | "E0733" | "E0734");
+        let init = matches!(&code[..], "E0730" | "E0731" | "E0733" | "E0734");
         // A message file's own, from its text alone.
         let message_file = matches!(&code[..], "E0740" | "E0741" | "E0742" | "E0743" | "E0744");
         // `skate doc`'s, from a standard-library file's doc comments.

@@ -141,6 +141,10 @@ pub struct Plan {
     pub directory: PathBuf,
     pub files: Vec<File>,
     pub left: Vec<Left>,
+    /// When the directory is inside another project's source folder,
+    /// what to tell the reader: the new project is separate from it, and
+    /// how to use the new one there. Lines, without the `note: `.
+    pub separate: Option<String>,
 }
 
 /// The starter's files for a project in a directory called
@@ -185,20 +189,13 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
     if real.join(skate_config::FILE_NAME).exists() {
         return Err(Box::new(said.already_a_project()));
     }
-    // Inside a project means inside its source folder: beside `src/`, or
-    // in a folder of a repository whose root project claims only
-    // `tools/`, a new project is no other project's files. A `skate.toml`
-    // that can't be read is taken to claim everything under it.
-    let claiming = skate_config::find_claiming_config(&real).unwrap_or_else(|_| {
-        real.ancestors()
-            .skip(1)
-            .map(|dir| dir.join(skate_config::FILE_NAME))
-            .find(|config| config.is_file())
-    });
-    if let Some(config) = claiming {
-        let outer = config.parent().unwrap_or(Path::new("/"));
-        return Err(Box::new(said.inside_a_project(&real, outer, &config)));
-    }
+    // Inside another project's source folder, the new project is that
+    // project's no longer: a folder holding a `skate.toml` of its own is
+    // left out of it. A `skate.toml` that can't be read says nothing.
+    let separate = skate_config::find_claiming_config(&real)
+        .ok()
+        .flatten()
+        .and_then(|config| said.separate(&real, &config));
 
     let directory_name = real
         .file_name()
@@ -261,6 +258,7 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
         directory: real,
         files,
         left,
+        separate,
     })
 }
 
@@ -479,47 +477,40 @@ impl<'a> Said<'a> {
         relative(&real(self.request.cwd), &real(path))
     }
 
-    fn inside_a_project(&self, target: &Path, outer: &Path, config: &Path) -> Diagnostic {
+    /// The note for a project started inside the source folder of the
+    /// one whose `skate.toml` is `config`: that one leaves it out, and a
+    /// library is used there as a path dependency. `None` for the source
+    /// folder itself, which the outer project still lists.
+    fn separate(&self, target: &Path, config: &Path) -> Option<String> {
+        let outer = config.parent().unwrap_or(Path::new("/"));
+        let source = skate_config::read(config).ok()?.config.project.source;
+        let source = outer.join(source);
+        let source = std::fs::canonicalize(&source).unwrap_or(source);
+        if source == target {
+            return None;
+        }
         let outer_shown = self.shown_from_cwd(outer);
-        let source = skate_config::read(config)
-            .map(|read| read.config.project.source)
-            .unwrap_or_default();
-        let source = format!(
-            "`{}/`",
-            self.shown_from_cwd(&outer.join(source))
-                .trim_end_matches('/')
-        );
         let project = if outer_shown == "." {
             "this directory".to_string()
         } else {
-            format!("`{outer_shown}`")
+            outer_shown.clone()
         };
-        let name = |path: &Path| {
-            path.file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "project".to_string())
-        };
-        let file = format!("{}-{}", name(outer), name(target));
-        let beside = match outer.parent().map(|parent| self.shown_from_cwd(parent)) {
-            Some(parent) if parent != "." => format!("{}/{file}", parent.trim_end_matches('/')),
-            _ => file,
-        };
-        let subject = if self.is_here() {
-            "This directory".to_string()
-        } else {
-            self.the_directory()
-        };
-        Diagnostic::error(
-            "E0732",
-            format!("{subject} is inside the Skate project in {project}"),
-        )
-        .note(format!(
-            "The project in {project} claims every `.sk8` file under its source folder, {source}, so a project started there would sit among its files."
-        ))
-        .help(format!(
-            "start it beside that project instead: `{}`",
-            self.command(&beside)
-        ))
+        let mut note = format!(
+            "{} is a project of its own, apart from the project in {project}, whose files leave it out",
+            self.directory
+        );
+        if let Kind::Library(name) = self.request.kind {
+            let toml = if outer_shown == "." {
+                skate_config::FILE_NAME.to_string()
+            } else {
+                format!("{outer_shown}/{}", skate_config::FILE_NAME)
+            };
+            note.push_str(&format!(
+                "\n  to use the library there, add it under `[dependencies]` in {toml}, read from its folder as a path dependency:\n    '{name}' = {{ path = {} }}",
+                toml_string(&relative(outer, target))
+            ));
+        }
+        Some(note)
     }
 
     /// `file` is in the way: the directory named, or a folder on the way
@@ -576,6 +567,16 @@ pub fn command(directory: &str, kind: &Kind) -> String {
         command.push_str(&format!(" --kind library --name {}", shell_word(name)));
     }
     command
+}
+
+/// `text` as a TOML string, single-quoted as `skate.toml` writes them
+/// unless it holds a quote of its own.
+fn toml_string(text: &str) -> String {
+    if text.contains('\'') {
+        format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        format!("'{text}'")
+    }
 }
 
 /// `a`, `a and b`, `a, b and c`.

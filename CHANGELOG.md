@@ -17,12 +17,14 @@ do for you.
   carries on above that `skate.toml`. So a `skate.toml` at a
   repository's root, for its scripts (`source = 'tools'`), leaves the
   apps and files beside `tools/` alone: `skate check`, `skate doc` and
-  editors treat a file there as no project's, `skate run <path>` runs
-  it on its own, with no grants, where it refused it, and `skate init` refuses
-  only inside a project's source folder. `skate check` of a project, or
-  of a folder, leaves out a folder holding a `skate.toml` of its own,
-  which is another project, and `--write` no longer formats its files.
-  `skate run <name>` and `skate package` still mean the nearest
+  editors treat a file there as no project's, and `skate run <path>`
+  runs it on its own, with no grants, where it refused it. `skate
+  check` of a project, or of a folder, leaves out a folder holding a
+  `skate.toml` of its own, which is another project, and `--write` no
+  longer formats its files. `skate init` starts a project inside
+  another's source folder, where it refused (E0732, now retired),
+  saying in a note that the new one is separate, with the
+  `[dependencies]` line that uses a library there. `skate run <name>` and `skate package` still mean the nearest
   `skate.toml` above the folder they're run in.
 
 - **Skate is licensed under MIT OR Apache-2.0**, at your option; the
