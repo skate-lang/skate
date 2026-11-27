@@ -36,6 +36,14 @@ do for you.
   `enumerate()`. Stepped last after a `continue`, the counter falls
   behind, and the warning says so. A tally (stepped in an `if` or an
   inner loop, or read after the loop) isn't reported.
+- **Errors that meet a habit for positions and counting say what
+  Skate writes.** `for (constant i, line in lines)` is E0173, and
+  `for (constant [i, line] in lines)` E0345, each with the loop over
+  `lines.enumerate()` as its fix; `withIndex`, `entries` and
+  `enumerated` are renamed to `enumerate`. `xs.count(test)` is fixed
+  to `xs.filter(test).length`, not `length`. `reduce(…, 0)` over
+  decimals points at the `0` and starts it from `0.00`. `0..3` says
+  Skate has no ranges yet, where its fix wrote `0.0.3`.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The
