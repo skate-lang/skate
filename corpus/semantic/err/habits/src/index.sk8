@@ -30,6 +30,10 @@ constant arrayHabits = (items: integer[], words: string, seen: Set<integer>): vo
     constant blank = words.isEmpty();
     constant none = seen.isEmpty();
     constant found = items.includes(3);
+    // JavaScript's copying sort, and Swift's and Kotlin's: Skate's
+    // `sort` already gives a new array.
+    constant ordered = items.toSorted();
+    constant inOrder = items.sorted();
     mutable list = items;
     list.unshift(0);
     list.splice(1, 1);
@@ -57,20 +61,20 @@ type Tagged = { tags: string[] };
 
 constant sortHabits = (products: Product[], tagged: Tagged[]): void => {
     mutable list = products;
-    list.sort();
-    list.sort((a, b) => a.price - b.price);
+    list = list.sort();
+    list = list.sort((a, b) => a.price - b.price);
     // Writing the comparison's own default out, and passing a
     // comparison whose type is the parameter's declared type. Both used
     // to type-check and then trap in the VM with "sorted items with no
     // built-in order (a compiler bug)", because the check counted the
     // arguments instead of reading the comparison's type. The fix
     // replaces the comparison rather than adding a second one.
-    list.sort(null);
+    list = list.sort(null);
     constant maybe: ((a: Product, b: Product) => Ordering) | null = null;
-    list.sort(maybe);
-    list.sort(compare = null);
+    list = list.sort(maybe);
+    list = list.sort(compare = null);
     mutable others = tagged;
-    others.sort();
+    others = others.sort();
     return response;
 };
 

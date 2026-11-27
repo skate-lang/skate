@@ -357,6 +357,10 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         (Array, "contains" | "includes") => {
             renamed("Arrays, `Map`s and `Set`s are searched with `has`.", "has")
         }
+        (Array, "toSorted" | "sorted") => renamed(
+            "An array is sorted with `sort`, which gives the items in order as a new array and leaves the one it reads alone.",
+            "sort",
+        ),
         (Array, "unshift" | "prepend") => instead(
             "An item is added at the start with `insert`.",
             "insert it at index 0: `items.insert(0, item)`",

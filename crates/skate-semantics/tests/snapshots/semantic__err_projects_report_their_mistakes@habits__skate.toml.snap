@@ -288,10 +288,38 @@ help: use `has`
 32 +     constant found = items.has(3);
    ╰╴
 
-error[E0325]: `integer[]` has no field, property or function `unshift`
-   ╭▸ src/index.sk8:34:10
+error[E0325]: `integer[]` has no field, property or function `toSorted`
+   ╭▸ src/index.sk8:35:30
    │
-34 │     list.unshift(0);
+35 │     constant ordered = items.toSorted();
+   │                              ━━━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `enumerate`, `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
+   ╰ note: An array is sorted with `sort`, which gives the items in order as a new array and leaves the one it reads alone.
+help: use `sort`
+   ╭╴
+35 -     constant ordered = items.toSorted();
+35 +     constant ordered = items.sort();
+   ╰╴
+
+error[E0325]: `integer[]` has no field, property or function `sorted`
+   ╭▸ src/index.sk8:36:30
+   │
+36 │     constant inOrder = items.sorted();
+   │                              ━━━━━━ not a member of `integer[]`
+   │
+   ├ note: What `integer[]` has: `enumerate`, `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
+   ╰ note: An array is sorted with `sort`, which gives the items in order as a new array and leaves the one it reads alone.
+help: use `sort`
+   ╭╴
+36 -     constant inOrder = items.sorted();
+36 +     constant inOrder = items.sort();
+   ╰╴
+
+error[E0325]: `integer[]` has no field, property or function `unshift`
+   ╭▸ src/index.sk8:38:10
+   │
+38 │     list.unshift(0);
    │          ━━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `enumerate`, `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
@@ -299,9 +327,9 @@ error[E0325]: `integer[]` has no field, property or function `unshift`
    ╰ help: insert it at index 0: `items.insert(0, item)`
 
 error[E0325]: `integer[]` has no field, property or function `splice`
-   ╭▸ src/index.sk8:35:10
+   ╭▸ src/index.sk8:39:10
    │
-35 │     list.splice(1, 1);
+39 │     list.splice(1, 1);
    │          ━━━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `enumerate`, `every`, `filter`, `find`, `findIndex`, `ghost`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
@@ -309,36 +337,36 @@ error[E0325]: `integer[]` has no field, property or function `splice`
    ╰ help: use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`
 
 error[E0206]: unknown name `chr`
-   ╭▸ src/index.sk8:41:23
+   ╭▸ src/index.sk8:45:23
    │
-41 │     constant letter = chr(65);
+45 │     constant letter = chr(65);
    │                       ━━━ not declared or imported
    │
    ├ note: Text is made from Unicode code points with `string.fromCodePoints([0x41])`, for one character or many. It returns a `Result`, since a number may not be a character.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 
 error[E0206]: unknown name `ord`
-   ╭▸ src/index.sk8:42:22
+   ╭▸ src/index.sk8:46:22
    │
-42 │     constant point = ord('a');
+46 │     constant point = ord('a');
    │                      ━━━ not declared or imported
    │
    ├ note: A character's Unicode code point is one of `text.toCodePoints()`, which gives every character's, in order.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 
 error[E0206]: unknown name `fromCharCode`
-   ╭▸ src/index.sk8:43:21
+   ╭▸ src/index.sk8:47:21
    │
-43 │     constant made = fromCharCode(65);
+47 │     constant made = fromCharCode(65);
    │                     ━━━━━━━━━━━━ not declared or imported
    │
    ├ note: Text is made from Unicode code points with `string.fromCodePoints([0x41])`, for one character or many. It returns a `Result`, since a number may not be a character.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 
 error[E0325]: `string` has no field, property or function `codePointAt`
-   ╭▸ src/index.sk8:44:27
+   ╭▸ src/index.sk8:48:27
    │
-44 │     constant first = text.codePointAt(0);
+48 │     constant first = text.codePointAt(0);
    │                           ━━━━━━━━━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `ghost`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `shout`, `slice`, `split`, `startsWith`, `toCodePoints`, `toLowerCase`, `toUpperCase`, `trim`.
@@ -346,27 +374,27 @@ error[E0325]: `string` has no field, property or function `codePointAt`
    ╰ help: write `text.toCodePoints()`, and index it for one character's: `text.toCodePoints()[0]`
 
 error[E0206]: unknown name `hex`
-   ╭▸ src/index.sk8:45:24
+   ╭▸ src/index.sk8:49:24
    │
-45 │     constant written = hex(255);
+49 │     constant written = hex(255);
    │                        ━━━ not declared or imported
    │
    ├ note: An integer is written in hexadecimal with `n.toHex()`, in lowercase: `255.toHex()` is `'ff'`.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 
 error[E0206]: unknown name `parseInt`
-   ╭▸ src/index.sk8:46:21
+   ╭▸ src/index.sk8:50:21
    │
-46 │     constant read = parseInt('ff', 16);
+50 │     constant read = parseInt('ff', 16);
    │                     ━━━━━━━━ not declared or imported
    │
    ├ note: Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number: `integer.parse(text)` for decimal digits, `integer.fromHex(text)` for hexadecimal.
    ╰ note: Every name in a file is declared in it, imported by name, or built in.
 
 error[E0325]: `string` has no field, property or function `toInt`
-   ╭▸ src/index.sk8:47:28
+   ╭▸ src/index.sk8:51:28
    │
-47 │     constant number = text.toInt();
+51 │     constant number = text.toInt();
    │                            ━━━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `ghost`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `shout`, `slice`, `split`, `startsWith`, `toCodePoints`, `toLowerCase`, `toUpperCase`, `trim`.
@@ -374,91 +402,91 @@ error[E0325]: `string` has no field, property or function `toInt`
    ╰ help: write `integer.parse(text)`, `integer.fromHex(text)` for hexadecimal, or `decimal.parse(text)` for a decimal
 
 error[E0340]: `has` can't compare the items of `((n: integer) => integer)[]`
-   ╭▸ src/index.sk8:53:15
+   ╭▸ src/index.sk8:57:15
    │
-53 │ ): boolean => handlers.has(handler);
+57 │ ): boolean => handlers.has(handler);
    │               ━━━━━━━━━━━━━━━━━━━━━ `(n: integer) => integer` can't be compared
    │
    ├ note: `has` looks for an item equal to the one given, with `==`, and `(n: integer) => integer` can't be compared: functions and iterators can't.
    ╰ help: look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:60:5
+   ╭▸ src/index.sk8:64:12
    │
-60 │     list.sort();
-   │     ━━━━━━━━━━━ `Product` has no built-in order
+64 │     list = list.sort();
+   │            ━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-60 │     list.sort((a, b) => a.name.compare(b.name));
-   ╰╴              ++++++++++++++++++++++++++++++++
+64 │     list = list.sort((a, b) => a.name.compare(b.name));
+   ╰╴                     ++++++++++++++++++++++++++++++++
 
 error[E0304]: expected `Ordering`, found `decimal`
-   ╭▸ src/index.sk8:61:25
+   ╭▸ src/index.sk8:65:32
    │
-61 │     list.sort((a, b) => a.price - b.price);
-   │                         ━━━━━━━━━━━━━━━━━ this is `decimal`
+65 │     list = list.sort((a, b) => a.price - b.price);
+   │                                ━━━━━━━━━━━━━━━━━ this is `decimal`
    │
    ╰ note: A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.
 help: compare them with `compare`
    ╭╴
-61 -     list.sort((a, b) => a.price - b.price);
-61 +     list.sort((a, b) => a.price.compare(b.price));
+65 -     list = list.sort((a, b) => a.price - b.price);
+65 +     list = list.sort((a, b) => a.price.compare(b.price));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:68:5
+   ╭▸ src/index.sk8:72:12
    │
-68 │     list.sort(null);
-   │     ━━━━━━━━━━━━━━━ `Product` has no built-in order
+72 │     list = list.sort(null);
+   │            ━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-68 -     list.sort(null);
-68 +     list.sort((a, b) => a.name.compare(b.name));
+72 -     list = list.sort(null);
+72 +     list = list.sort((a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:70:5
+   ╭▸ src/index.sk8:74:12
    │
-70 │     list.sort(maybe);
-   │     ━━━━━━━━━━━━━━━━ `Product` has no built-in order
+74 │     list = list.sort(maybe);
+   │            ━━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-70 -     list.sort(maybe);
-70 +     list.sort((a, b) => a.name.compare(b.name));
+74 -     list = list.sort(maybe);
+74 +     list = list.sort((a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:71:5
+   ╭▸ src/index.sk8:75:12
    │
-71 │     list.sort(compare = null);
-   │     ━━━━━━━━━━━━━━━━━━━━━━━━━ `Product` has no built-in order
+75 │     list = list.sort(compare = null);
+   │            ━━━━━━━━━━━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-71 -     list.sort(compare = null);
-71 +     list.sort(compare = (a, b) => a.name.compare(b.name));
+75 -     list = list.sort(compare = null);
+75 +     list = list.sort(compare = (a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Tagged` on its own
-   ╭▸ src/index.sk8:73:5
+   ╭▸ src/index.sk8:77:14
    │
-73 │     others.sort();
-   │     ━━━━━━━━━━━━━ `Tagged` has no built-in order
+77 │     others = others.sort();
+   │              ━━━━━━━━━━━━━ `Tagged` has no built-in order
    │
    ├ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
    ╰ help: pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items
 
 error[E0206]: unknown name `response`
-   ╭▸ src/index.sk8:74:12
+   ╭▸ src/index.sk8:78:12
    │
-74 │     return response;
+78 │     return response;
    │            ━━━━━━━━ not declared or imported
    │
    ├ note: Every name in a file is declared in it, imported by name, or built in.
