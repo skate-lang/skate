@@ -196,6 +196,88 @@ fn doc_links_that_name_nothing_are_reported() {
     assert_eq!(found, expected);
 }
 
+/// L0025 (`crates/skate-diagnostics/codes/L0025.md`) names a position
+/// kept by hand beside a `for` over an array, and no tally. The
+/// nearest wrong answers: flagging any counter stepped in a loop (would
+/// add `clean`'s `offers` and `read`, which count some rounds, and
+/// `seen`, read only after the loop), a rule looser in any one of its
+/// conditions (each other counter in `tallies` breaks exactly one),
+/// `index` where the step comes first (the fix would number lines from
+/// 0), or offering a rewrite after a `continue`, where only the reader
+/// knows which number was meant.
+#[test]
+fn a_position_kept_by_hand_is_reported_and_a_tally_is_not() {
+    let read = |project: &str| {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/lint")
+            .join(project);
+        let (report, _) = run(&project, &["--format=json", "--quiet"]);
+        let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+        let source = std::fs::read_to_string(project.join("src/index.sk8")).expect("source");
+        report["diagnostics"]
+            .as_array()
+            .expect("diagnostics")
+            .iter()
+            .filter(|d| d["code"] == "L0025")
+            .map(|d| {
+                let help = &d["help"][0];
+                let mut fixed = source.clone();
+                let mut edits: Vec<&serde_json::Value> =
+                    help["edits"].as_array().into_iter().flatten().collect();
+                edits.sort_by_key(|edit| edit["span"]["start"].as_u64());
+                for edit in edits.iter().rev() {
+                    let start = edit["span"]["start"].as_u64().unwrap() as usize;
+                    let end = edit["span"]["end"].as_u64().unwrap() as usize;
+                    fixed.replace_range(start..end, edit["replacement"].as_str().unwrap());
+                }
+                (
+                    d["message"].as_str().unwrap_or("").to_string(),
+                    help["message"].as_str().unwrap_or("").to_string(),
+                    (!edits.is_empty()).then_some(fixed),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let found = read("findings");
+    let [(numbered, renumber, Some(fixed)), (kept, both, None)] = &found[..] else {
+        panic!("two L0025 warnings, the first with a fix: {found:?}");
+    };
+    assert_eq!(
+        numbered,
+        "`number` is kept by hand as each item's position: use `text.split('\\n').enumerate()`"
+    );
+    assert_eq!(
+        renumber,
+        "loop over `text.split('\\n').enumerate()` and read `index + 1` for `number`"
+    );
+    let start = fixed
+        .find("export constant numberLines")
+        .expect("numberLines");
+    let end = start + fixed[start..].find("\n};\n").expect("its end") + 4;
+    assert_eq!(
+        &fixed[start..end],
+        "export constant numberLines = (text: string): Numbered[] => {
+    mutable kept: Numbered[] = [];
+    for (constant { index, item as line } in text.split('\\n').enumerate()) {
+        if (line.length > 0) {
+            kept.push(Numbered({ line: index + 1, text: line }));
+        }
+    }
+    return kept;
+};
+"
+    );
+    assert_eq!(
+        kept,
+        "`at` falls behind each item's position after a `continue`: use `rows.enumerate()`"
+    );
+    assert_eq!(
+        both,
+        "for each item's position, loop over `for (constant { index, item as line } in rows.enumerate())` and read `index` for `at`; to number only the items that aren't skipped, filter them first: `for (constant { index, item as line } in rows.filter((line) => line != 'bb').enumerate())`"
+    );
+    assert_eq!(read("clean"), []);
+}
+
 #[test]
 fn a_project_with_errors_isnt_linted() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/err/types");

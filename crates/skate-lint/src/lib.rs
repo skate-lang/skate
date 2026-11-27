@@ -8,6 +8,7 @@
 //!
 //! Codes: `L0001…` for warnings, `N0001…` for notices.
 
+mod positions;
 mod purity;
 mod recursion;
 mod suppress;
@@ -51,6 +52,7 @@ pub fn lint(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
         found.extend(unused::locals(analysis, *file, root));
         found.extend(unused::loop_variables(analysis, *file, root));
         found.extend(templates::dollar_before_hole(*file, root));
+        found.extend(positions::counters(analysis, *file, root));
     }
     found.extend(unused::top_level(program, analysis));
     found.extend(recursion::unconditional(program, analysis));

@@ -29,6 +29,13 @@ do for you.
   `index + 1` for a line number. It works in a chain too
   (`.enumerate().filter(({ index }) => index % 2 == 0)`), where a
   counter kept by hand can't go.
+- **A position kept by hand beside a `for` is a warning, L0025.** A
+  `mutable` counter declared just before a loop over an array, stepped
+  by one as the body's first or last statement and read only in the
+  body is the item's position, and the help rewrites the loop over
+  `enumerate()`. Stepped last after a `continue`, the counter falls
+  behind, and the warning says so. A tally (stepped in an `if` or an
+  inner loop, or read after the loop) isn't reported.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The

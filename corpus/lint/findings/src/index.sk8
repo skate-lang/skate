@@ -158,3 +158,29 @@ export constant numbered = (payment: Card | Transfer): boolean => payment is { l
 // L0024: `\n`, `\t` and `\r` in a bare template are a backslash and a
 // letter, each reported where it is; `\\n` after them is meant.
 export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
+
+// L0025: a position kept by hand beside a `for` over an array. Stepped
+// first, so the line number is `index + 1`; and stepped last after a
+// `continue`, which leaves `at` one behind for every item after `bb`.
+type Numbered = { line: integer, text: string };
+export constant numberLines = (text: string): Numbered[] => {
+    mutable kept: Numbered[] = [];
+    mutable number = 0;
+    for (constant line in text.split('\n')) {
+        number += 1;
+        if (line.length > 0) {
+            kept.push(Numbered({ line: number, text: line }));
+        }
+    }
+    return kept;
+};
+export constant showKept = (rows: string[]): string[] => {
+    mutable shown: string[] = [];
+    mutable at = 0;
+    for (constant line in rows) {
+        continue if (line == 'bb');
+        shown.push(`{at}: {line}`);
+        at += 1;
+    }
+    return shown;
+};
