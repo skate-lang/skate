@@ -308,92 +308,157 @@ error[E0325]: `integer[]` has no field, property or function `splice`
    ├ note: Arrays have no `splice`: `remove` takes one item out, `insert` adds one, and `slice` copies a range.
    ╰ help: use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`
 
-error[E0340]: `has` can't compare the items of `((n: integer) => integer)[]`
-   ╭▸ src/index.sk8:41:15
+error[E0206]: unknown name `chr`
+   ╭▸ src/index.sk8:41:23
    │
-41 │ ): boolean => handlers.has(handler);
+41 │     constant letter = chr(65);
+   │                       ━━━ not declared or imported
+   │
+   ├ note: Text is made from Unicode code points with `string.fromCodePoints([0x41])`, for one character or many. It returns a `Result`, since a number may not be a character.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `ord`
+   ╭▸ src/index.sk8:42:22
+   │
+42 │     constant point = ord('a');
+   │                      ━━━ not declared or imported
+   │
+   ├ note: A character's Unicode code point is one of `text.toCodePoints()`, which gives every character's, in order.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `fromCharCode`
+   ╭▸ src/index.sk8:43:21
+   │
+43 │     constant made = fromCharCode(65);
+   │                     ━━━━━━━━━━━━ not declared or imported
+   │
+   ├ note: Text is made from Unicode code points with `string.fromCodePoints([0x41])`, for one character or many. It returns a `Result`, since a number may not be a character.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0325]: `string` has no field, property or function `codePointAt`
+   ╭▸ src/index.sk8:44:27
+   │
+44 │     constant first = text.codePointAt(0);
+   │                           ━━━━━━━━━━━ not a member of `string`
+   │
+   ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `ghost`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `shout`, `slice`, `split`, `startsWith`, `toCodePoints`, `toLowerCase`, `toUpperCase`, `trim`.
+   ├ note: A character's Unicode code point is one of `toCodePoints()`, which gives every character's, in order.
+   ╰ help: write `text.toCodePoints()`, and index it for one character's: `text.toCodePoints()[0]`
+
+error[E0206]: unknown name `hex`
+   ╭▸ src/index.sk8:45:24
+   │
+45 │     constant written = hex(255);
+   │                        ━━━ not declared or imported
+   │
+   ├ note: An integer is written in hexadecimal with `n.toHex()`, in lowercase: `255.toHex()` is `'ff'`.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0206]: unknown name `parseInt`
+   ╭▸ src/index.sk8:46:21
+   │
+46 │     constant read = parseInt('ff', 16);
+   │                     ━━━━━━━━ not declared or imported
+   │
+   ├ note: Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number: `integer.parse(text)` for decimal digits, `integer.fromHex(text)` for hexadecimal.
+   ╰ note: Every name in a file is declared in it, imported by name, or built in.
+
+error[E0325]: `string` has no field, property or function `toInt`
+   ╭▸ src/index.sk8:47:28
+   │
+47 │     constant number = text.toInt();
+   │                            ━━━━━ not a member of `string`
+   │
+   ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `ghost`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `shout`, `slice`, `split`, `startsWith`, `toCodePoints`, `toLowerCase`, `toUpperCase`, `trim`.
+   ├ note: Text is read as a number on the number's type, as `Timestamp.parse` reads a time, and it returns a `Result`, since the text may not be a number.
+   ╰ help: write `integer.parse(text)`, `integer.fromHex(text)` for hexadecimal, or `decimal.parse(text)` for a decimal
+
+error[E0340]: `has` can't compare the items of `((n: integer) => integer)[]`
+   ╭▸ src/index.sk8:53:15
+   │
+53 │ ): boolean => handlers.has(handler);
    │               ━━━━━━━━━━━━━━━━━━━━━ `(n: integer) => integer` can't be compared
    │
    ├ note: `has` looks for an item equal to the one given, with `==`, and `(n: integer) => integer` can't be compared: functions and iterators can't.
    ╰ help: look for the item with a test instead: `items.findIndex((item) => item.id == wanted.id)`
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:48:5
+   ╭▸ src/index.sk8:60:5
    │
-48 │     list.sort();
+60 │     list.sort();
    │     ━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-48 │     list.sort((a, b) => a.name.compare(b.name));
+60 │     list.sort((a, b) => a.name.compare(b.name));
    ╰╴              ++++++++++++++++++++++++++++++++
 
 error[E0304]: expected `Ordering`, found `decimal`
-   ╭▸ src/index.sk8:49:25
+   ╭▸ src/index.sk8:61:25
    │
-49 │     list.sort((a, b) => a.price - b.price);
+61 │     list.sort((a, b) => a.price - b.price);
    │                         ━━━━━━━━━━━━━━━━━ this is `decimal`
    │
    ╰ note: A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.
 help: compare them with `compare`
    ╭╴
-49 -     list.sort((a, b) => a.price - b.price);
-49 +     list.sort((a, b) => a.price.compare(b.price));
+61 -     list.sort((a, b) => a.price - b.price);
+61 +     list.sort((a, b) => a.price.compare(b.price));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:56:5
+   ╭▸ src/index.sk8:68:5
    │
-56 │     list.sort(null);
+68 │     list.sort(null);
    │     ━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-56 -     list.sort(null);
-56 +     list.sort((a, b) => a.name.compare(b.name));
+68 -     list.sort(null);
+68 +     list.sort((a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:58:5
+   ╭▸ src/index.sk8:70:5
    │
-58 │     list.sort(maybe);
+70 │     list.sort(maybe);
    │     ━━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-58 -     list.sort(maybe);
-58 +     list.sort((a, b) => a.name.compare(b.name));
+70 -     list.sort(maybe);
+70 +     list.sort((a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Product` on its own
-   ╭▸ src/index.sk8:59:5
+   ╭▸ src/index.sk8:71:5
    │
-59 │     list.sort(compare = null);
+71 │     list.sort(compare = null);
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━ `Product` has no built-in order
    │
    ╰ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
 help: compare them by `name`
    ╭╴
-59 -     list.sort(compare = null);
-59 +     list.sort(compare = (a, b) => a.name.compare(b.name));
+71 -     list.sort(compare = null);
+71 +     list.sort(compare = (a, b) => a.name.compare(b.name));
    ╰╴
 
 error[E0341]: `sort` can't order `Tagged` on its own
-   ╭▸ src/index.sk8:61:5
+   ╭▸ src/index.sk8:73:5
    │
-61 │     others.sort();
+73 │     others.sort();
    │     ━━━━━━━━━━━━━ `Tagged` has no built-in order
    │
    ├ note: Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.
    ╰ help: pass a comparison: `items.sort((a, b) => …)`, using `.compare` on a number or string inside the items
 
 error[E0206]: unknown name `response`
-   ╭▸ src/index.sk8:62:12
+   ╭▸ src/index.sk8:74:12
    │
-62 │     return response;
+74 │     return response;
    │            ━━━━━━━━ not declared or imported
    │
    ├ note: Every name in a file is declared in it, imported by name, or built in.

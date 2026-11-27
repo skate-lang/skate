@@ -67,6 +67,10 @@ do for you.
   `chr` for one character. A number that isn't a character (negative,
   past `0x10FFFF` or a surrogate) is an `InvalidCodePoint` from
   `@skate.errors`, naming the first one and where it is.
+- **`chr`, `ord`, `fromCharCode`, `codePointAt`, `hex` and
+  `parseInt`**, written as Python, PHP or JavaScript spell them, are
+  pointed at `string.fromCodePoints`, `toCodePoints`, `toHex` and
+  `integer.fromHex`.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The

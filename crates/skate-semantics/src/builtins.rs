@@ -109,6 +109,25 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "require" | "include" => ("Import names with `import lib.users [User];`.", None),
+        // Characters and code points: one pair, for one character or
+        // many, in `@skate.string`.
+        "chr" | "unichr" | "mb_chr" | "fromCharCode" | "fromCodePoint" => (
+            "Text is made from Unicode code points with `string.fromCodePoints([0x41])`, for one character or many. It returns a `Result`, since a number may not be a character.",
+            None,
+        ),
+        "ord" | "mb_ord" | "codePointAt" | "charCodeAt" => (
+            "A character's Unicode code point is one of `text.toCodePoints()`, which gives every character's, in order.",
+            None,
+        ),
+        // Hexadecimal: on the integer, as on `bytes`.
+        "hex" | "dechex" => (
+            "An integer is written in hexadecimal with `n.toHex()`, in lowercase: `255.toHex()` is `'ff'`.",
+            None,
+        ),
+        "parseInt" | "hexdec" | "intval" => (
+            "Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number: `integer.parse(text)` for decimal digits, `integer.fromHex(text)` for hexadecimal.",
+            None,
+        ),
         // Digests: one `hash` with the algorithm named, in `@skate.crypto`.
         "md5" | "MD5" | "md5sum" => (
             "Skate has no MD5: it's broken for anything an attacker can touch. For a checksum or fingerprint, `hash(data, 'sha512')` from `@skate.crypto`.",
@@ -306,11 +325,15 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         (Text, "includes") => renamed("Text is searched with `contains`.", "contains"),
         (Text, "toInt" | "parseInt" | "toInteger" | "toNumber") => instead(
             "Text is read as a number on the number's type, as `Timestamp.parse` reads a time, and it returns a `Result`, since the text may not be a number.",
-            "write `integer.parse(text)`, or `decimal.parse(text)` for a decimal",
+            "write `integer.parse(text)`, `integer.fromHex(text)` for hexadecimal, or `decimal.parse(text)` for a decimal",
         ),
         (Text, "toDecimal" | "parseFloat" | "toFloat") => instead(
             "Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number.",
             "write `decimal.parse(text)`, or `integer.parse(text)` for a whole number",
+        ),
+        (Text, "codePointAt" | "charCodeAt" | "codePoints" | "ord") => instead(
+            "A character's Unicode code point is one of `toCodePoints()`, which gives every character's, in order.",
+            "write `text.toCodePoints()`, and index it for one character's: `text.toCodePoints()[0]`",
         ),
         (Map | Set, "contains" | "includes" | "containsKey" | "hasKey") => {
             renamed("`Map`s and `Set`s are searched with `has`.", "has")
