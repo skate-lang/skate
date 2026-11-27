@@ -556,6 +556,9 @@ fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker, start: usize) -> Comple
                 append_habit(p);
                 return lhs;
             }
+            // `0..count`: a range, which Skate doesn't have. (`0..3` is
+            // the lexer's, which reads `.3` as a number.)
+            DOT if p.nth(1) == DOT && touching(p, 0, 1) => return range_habit(p, lhs),
             // PHP's `'a' . 'b'` and `greeting . name`: a value after the
             // `.`, or spaces on both sides (a member read never has them;
             // a chain broken across lines has the `.` touching the name).
@@ -571,7 +574,13 @@ fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker, start: usize) -> Comple
             DOT | QUESTION_DOT => {
                 let m = lhs.precede(p);
                 p.bump_any();
-                if !name_or_keyword(p, NAME_REF) {
+                // `0..3`: the lexer reported the range, whose second
+                // `.` it read as the start of a number.
+                if p.at(FRACTION_NUMBER) && p.nth_text(0).starts_with('.') {
+                    let junk = p.start();
+                    p.bump_any();
+                    junk.complete(p, ERROR);
+                } else if !name_or_keyword(p, NAME_REF) {
                     p.error_expected("a field or function name");
                 }
                 m.complete(p, FIELD_EXPR)
@@ -1859,6 +1868,40 @@ fn member_operator_habit(p: &mut Parser<'_>, lhs: CompletedMarker) -> CompletedM
         p.error_expected("a field or function name");
     }
     m.complete(p, FIELD_EXPR)
+}
+
+/// `0..count`: E0010, as the lexer reports `0..3`. The `..` and a name
+/// or number after it are kept in an `ERROR` node with the value before.
+fn range_habit(p: &mut Parser<'_>, lhs: CompletedMarker) -> CompletedMarker {
+    let start = p.nth_range(0).start;
+    let high = matches!(p.nth(2), IDENT | INT_NUMBER) && touching(p, 1, 2);
+    let end = if high {
+        p.nth_range(2).end
+    } else {
+        p.nth_range(1).end
+    };
+    let bound = if high {
+        p.nth_text(2).to_string()
+    } else {
+        "count".to_string()
+    };
+    p.error(
+        SyntaxError::new(
+            "E0010",
+            "Skate has no ranges yet, so `..` isn't a run of numbers",
+            start..end,
+            "a range",
+        )
+        .note(crate::lexer::RANGE_NOTE)
+        .help(crate::lexer::range_help("0", &bound)),
+    );
+    let m = lhs.precede(p);
+    p.bump_any();
+    p.bump_any();
+    if high {
+        p.bump_any();
+    }
+    m.complete(p, ERROR)
 }
 
 /// `s .= 'b'`: Skate appends with `+=`.

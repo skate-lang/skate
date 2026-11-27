@@ -251,6 +251,50 @@ fn missing_digits_around_the_point() {
     insta::assert_snapshot!(dump("1. + .5 x.5 f().5 a[0].5"));
 }
 
+/// `0..3` is a range, which Skate doesn't have, and not `.3` missing
+/// its `0`: the fix that added one wrote `0.0.3`. `0..count`, with no
+/// number for the lexer to see, is the parser's, and says the same,
+/// once: not also "expected a field or function name". The nearest
+/// wrong answer, `.5` alone, still gets its `0`.
+#[test]
+fn a_range_is_not_a_number_missing_a_digit() {
+    let parsed =
+        crate::parse("constant a = 1..3;\nconstant b = (n: integer) => 0..n;\nconstant c = .5;");
+    let errors: Vec<(&str, &str, Vec<String>, usize)> = parsed
+        .errors()
+        .iter()
+        .map(|e| (e.code, e.message.as_str(), e.helps.clone(), e.fixes.len()))
+        .collect();
+    let help = |low: &str, high: &str| {
+        vec![format!(
+            "count with a `while` loop: `mutable number = {low}; while (number < {high}) {{ …; number += 1; }}`; for an array's positions, loop over `items.enumerate()`, which gives each item with its index"
+        )]
+    };
+    assert_eq!(
+        errors,
+        [
+            (
+                "E0010",
+                "Skate has no ranges yet, so `1..3` isn't a run of numbers",
+                help("1", "3"),
+                0
+            ),
+            (
+                "E0010",
+                "Skate has no ranges yet, so `..` isn't a run of numbers",
+                help("0", "n"),
+                0
+            ),
+            (
+                "E0010",
+                "a number needs a digit before the decimal point",
+                vec![],
+                1
+            ),
+        ]
+    );
+}
+
 #[test]
 fn misplaced_underscores() {
     insta::assert_snapshot!(dump("1__000 1_ 0x_1f 1_.5"));

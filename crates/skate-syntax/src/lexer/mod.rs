@@ -50,6 +50,17 @@ enum Part {
 /// A part of a name and where it is.
 type Placed = (Range<usize>, Part);
 
+/// Why `0..3` and `0..count` are refused (E0010).
+pub(crate) const RANGE_NOTE: &str =
+    "`..` isn't an operator: how ranges are written is still to be decided.";
+
+/// What to write for the range `low..high` instead (E0010).
+pub(crate) fn range_help(low: &str, high: &str) -> String {
+    format!(
+        "count with a `while` loop: `mutable number = {low}; while (number < {high}) {{ …; number += 1; }}`; for an array's positions, loop over `items.enumerate()`, which gives each item with its index"
+    )
+}
+
 mod brackets;
 mod hidden;
 #[cfg(test)]
@@ -1421,6 +1432,27 @@ impl<'a> Lexer<'a> {
         self.bump(); // .
         self.eat_while(|c| c.is_ascii_digit() || c == '_');
         let text = &self.text[start..self.pos];
+        // `0..3`: the `.3` follows a `.`, so this is a range, which
+        // Skate doesn't have, and a `0` before `.3` would make `0.0.3`.
+        if let Some(before) = self.text[..start].strip_suffix('.') {
+            let from = before.trim_end_matches(is_wordlike);
+            let low = &before[from.len()..];
+            let range = &self.text[from.len()..self.pos];
+            let high = &text[1..];
+            let low = if low.is_empty() { "0" } else { low };
+            self.error(
+                SyntaxError::new(
+                    "E0010",
+                    format!("Skate has no ranges yet, so `{range}` isn't a run of numbers"),
+                    from.len()..self.pos,
+                    "a range",
+                )
+                .note(RANGE_NOTE)
+                .help(range_help(low, high)),
+            );
+            self.push(FRACTION_NUMBER, start);
+            return;
+        }
         self.error(
             SyntaxError::new(
                 "E0010",

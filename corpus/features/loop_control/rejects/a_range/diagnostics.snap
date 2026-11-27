@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "Skate has no ranges yet, and a `for` over one is told to count with `while` or to use `enumerate()`"
+---
+error[E0010]: Skate has no ranges yet, so `1..3` isn't a run of numbers
+   ╭▸ src/index.sk8:10:29
+   │
+10 │     for (constant number in 1..3) {
+   │                             ━━━━ a range
+   │
+   ├ note: `..` isn't an operator: how ranges are written is still to be decided.
+   ╰ help: count with a `while` loop: `mutable number = 1; while (number < 3) { …; number += 1; }`; for an array's positions, loop over `items.enumerate()`, which gives each item with its index
+
+error[E0010]: Skate has no ranges yet, so `..` isn't a run of numbers
+   ╭▸ src/index.sk8:13:30
+   │
+13 │     for (constant number in 0..count) {
+   │                              ━━━━━━━ a range
+   │
+   ├ note: `..` isn't an operator: how ranges are written is still to be decided.
+   ╰ help: count with a `while` loop: `mutable number = 0; while (number < count) { …; number += 1; }`; for an array's positions, loop over `items.enumerate()`, which gives each item with its index

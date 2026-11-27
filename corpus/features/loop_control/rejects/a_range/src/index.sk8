@@ -1,0 +1,17 @@
+// feature: Skate has no ranges yet, and a `for` over one is told to count with `while` or to use `enumerate()`
+// describes: "language/control-flow"
+// expect: error E0010
+
+// `0..3` lexes as `0`, `.` and `.3`, a number missing its `0`, whose
+// old fix wrote `0.0.3`; `0..count` has no number after the `..` at
+// all. Neither is a number, and neither gets a fix that adds a digit.
+export constant main = (count: integer): integer => {
+    mutable total = 0;
+    for (constant number in 1..3) {
+        total += number;
+    }
+    for (constant number in 0..count) {
+        total += number;
+    }
+    return total;
+};

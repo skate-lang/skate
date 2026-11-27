@@ -1,0 +1,148 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "Skate has no ranges yet, and a `for` over one is told to count with `while` or to use `enumerate()`"
+---
+SOURCE_FILE
+  COMMENT "// feature: Skate has no ranges yet, and a `for` over one is told to count with `while` or to use `enumerate()`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/control-flow\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0010"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `0..3` lexes as `0`, `.` and `.3`, a number missing its `0`, whose"
+    WHITESPACE "\n"
+    COMMENT "// old fix wrote `0.0.3`; `0..count` has no number after the `..` at"
+    WHITESPACE "\n"
+    COMMENT "// all. Neither is a number, and neither gets a fix that adds a digit."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "total"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "number"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          FIELD_EXPR
+            LITERAL
+              INT_NUMBER "1"
+            DOT "."
+            ERROR
+              FRACTION_NUMBER ".3"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "total"
+              WHITESPACE " "
+              PLUSEQ "+="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "number"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "number"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          ERROR
+            LITERAL
+              INT_NUMBER "0"
+            DOT "."
+            DOT "."
+            IDENT "count"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "total"
+              WHITESPACE " "
+              PLUSEQ "+="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "number"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "total"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

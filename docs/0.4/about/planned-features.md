@@ -155,6 +155,11 @@ language as currently designed; this file lists what comes after it.
 
 ## Possible {#possible}
 
+- **Ranges**, for a loop that runs a number of times. Whether they are
+  syntax (`0..3`) or a function, and whether the end is included, is
+  still to be decided; `0..3` is refused today (E0010). A `while` loop
+  counts, and an array's positions come from `enumerate()`
+  ([*Collections and lookup*](../language/collections.md)).
 - **Shaping Markdown's elements.** Like react-markdown's `components`:
   `renderMarkdown(text, elements = { link: html`<a class="x" href="{$href}">{$content}</a>` })`,
   each element an `Html` template with typed holes (`content`, plus
