@@ -788,6 +788,66 @@ fn a_total_started_from_zero_is_fixed_where_it_starts() {
     );
 }
 
+/// `for (constant [i, line] in lines)` is an index and an item, so its
+/// fix is `enumerate()` with each field renamed to the name written, and
+/// none renamed when the names are the fields'. Items that are arrays
+/// were more likely meant to be taken apart, so they get the `match`,
+/// inside the loop. The nearest wrong answer, which it was: a `match`
+/// on `items` for every loop, of no use in a header.
+#[test]
+fn a_loop_destructuring_by_position_is_told_about_enumerate() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/array_patterns/rejects/destructured_in_a_loop/skate.toml");
+    let (program, analysis) = analyse(&config);
+    let text = &program
+        .files
+        .get(analysis.diagnostics[0].primary_span().unwrap().file)
+        .text;
+    let found: Vec<(&str, &str, Option<String>)> = analysis
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let help = &d.help[0];
+            let fixed = (!help.edits.is_empty()).then(|| {
+                let mut fixed = text.clone();
+                for edit in help.edits.iter().rev() {
+                    fixed.replace_range(edit.span.start..edit.span.end, &edit.replacement);
+                }
+                let line = d.primary_span().unwrap().start;
+                let start = fixed[..line].rfind('\n').unwrap() + 1;
+                let end = start + fixed[start..].find('\n').unwrap();
+                fixed[start..end].trim().to_string()
+            });
+            (d.message.as_str(), help.message.as_str(), fixed)
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "a `for` takes its items one at a time: for each item's index, loop over `lines.enumerate()`",
+                "write `for (constant { index as i, item as line } in lines.enumerate())`",
+                Some(
+                    "for (constant { index as i, item as line } in lines.enumerate()) {"
+                        .to_string()
+                )
+            ),
+            (
+                "a `for` takes its items one at a time: for each item's index, loop over `lines.slice(0, 1).enumerate()`",
+                "write `for (constant { index, item } in lines.slice(0, 1).enumerate())`",
+                Some(
+                    "for (constant { index, item } in lines.slice(0, 1).enumerate()) {".to_string()
+                )
+            ),
+            (
+                "`string[]` has no length until it runs, so a `for` can't destructure it by position",
+                "bind each item whole, `for (constant item in pairs)`, and test its shape inside the loop: `match (item) { [first, second, ...rest] => …, else => … }`",
+                None
+            ),
+        ]
+    );
+}
+
 /// lz4 is chosen for speed, so its fix keeps that: `'zstd'` alone would
 /// compress at the default `'balanced'`. A level the call already
 /// writes is the user's choice, and stays.

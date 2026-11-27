@@ -1,0 +1,21 @@
+// feature: a `for` header doesn't destructure by position: an index and an item come from `enumerate()`
+// describes: "language/values" "language/collections"
+// expect: error E0345
+
+// `[i, line]` is Go's and Python's index and item, and the fix is
+// `enumerate()`, renaming each field to the name written (or keeping
+// it, for `[index, item]`). Items that are arrays themselves were more
+// likely meant to be taken apart, which is a `match` inside the loop.
+export constant main = (lines: string[], pairs: string[][]): integer => {
+    mutable total = 0;
+    for (constant [i, line] in lines) {
+        total += i + line.length;
+    }
+    for (constant [index, item] in lines.slice(0, 1)) {
+        total += index + item.length;
+    }
+    for (constant [first, second] in pairs) {
+        total += first.length + second.length;
+    }
+    return total;
+};

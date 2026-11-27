@@ -821,6 +821,62 @@ pub(crate) fn array_destructured(
     ))
 }
 
+/// E0345 in a `for` header over an array, `for (constant [i, x] in
+/// lines)`: the index and the item, as Go and Python write them, come
+/// from `enumerate()`. `items` is where the array is written, then the
+/// call of `enumerate()` on it, and whether its items are arrays
+/// themselves, when the pattern was more likely meant to take each one
+/// apart.
+pub(crate) fn array_destructured_in_loop(
+    file: FileId,
+    at: Range<usize>,
+    found: &str,
+    names: &[String],
+    rest: bool,
+    (items_at, enumerated, nested): (Range<usize>, &str, bool),
+) -> Diagnostic {
+    let items = enumerated.trim_end_matches(".enumerate()");
+    if nested || rest || names.len() != 2 {
+        let arm: String = names.iter().map(|name| format!("{name}, ")).collect();
+        return Diagnostic::error(
+            "E0345",
+            format!("`{found}` has no length until it runs, so a `for` can't destructure it by position"),
+        )
+        .primary(span(file, at), format!("this expects {} items", names.len()))
+        .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. A `match` arm asks the shape first.")
+        .help(format!(
+            "bind each item whole, `for (constant item in {items})`, and test its shape inside the loop: `match (item) {{ [{arm}...rest] => …, else => … }}`"
+        ));
+    }
+    let field = |field: &str, name: &str| {
+        if field == name {
+            field.to_string()
+        } else {
+            format!("{field} as {name}")
+        }
+    };
+    let record = format!(
+        "{{ {}, {} }}",
+        field("index", &names[0]),
+        field("item", &names[1])
+    );
+    let header = format!("for (constant {record} in {enumerated})");
+    Diagnostic::error(
+        "E0345",
+        format!("a `for` takes its items one at a time: for each item's index, loop over `{enumerated}`"),
+    )
+    .primary(span(file, at.clone()), format!("takes each `{found}` apart by position"))
+    .note("`enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name.")
+    .suggest(
+        format!("write `{header}`"),
+        [
+            Edit::replace(span(file, at), record),
+            Edit::replace(span(file, items_at), enumerated),
+        ],
+        Applicability::NeedsReview,
+    )
+}
+
 /// E0347: `/=`, which Skate doesn't have.
 pub(crate) fn no_slash_eq(
     file: FileId,

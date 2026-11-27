@@ -1,0 +1,38 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `for` header doesn't destructure by position: an index and an item come from `enumerate()`"
+---
+error[E0345]: a `for` takes its items one at a time: for each item's index, loop over `lines.enumerate()`
+   ╭▸ src/index.sk8:11:19
+   │
+11 │     for (constant [i, line] in lines) {
+   │                   ━━━━━━━━━ takes each `string` apart by position
+   │
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name.
+help: write `for (constant { index as i, item as line } in lines.enumerate())`
+   ╭╴
+11 -     for (constant [i, line] in lines) {
+11 +     for (constant { index as i, item as line } in lines.enumerate()) {
+   ╰╴
+
+error[E0345]: a `for` takes its items one at a time: for each item's index, loop over `lines.slice(0, 1).enumerate()`
+   ╭▸ src/index.sk8:14:19
+   │
+14 │     for (constant [index, item] in lines.slice(0, 1)) {
+   │                   ━━━━━━━━━━━━━ takes each `string` apart by position
+   │
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name.
+help: write `for (constant { index, item } in lines.slice(0, 1).enumerate())`
+   ╭╴
+14 -     for (constant [index, item] in lines.slice(0, 1)) {
+14 +     for (constant { index, item } in lines.slice(0, 1).enumerate()) {
+   ╰╴
+
+error[E0345]: `string[]` has no length until it runs, so a `for` can't destructure it by position
+   ╭▸ src/index.sk8:17:19
+   │
+17 │     for (constant [first, second] in pairs) {
+   │                   ━━━━━━━━━━━━━━━ this expects 2 items
+   │
+   ├ note: An array can hold any number of items, so a binding for each position would have no value when there are fewer. A `match` arm asks the shape first.
+   ╰ help: bind each item whole, `for (constant item in pairs)`, and test its shape inside the loop: `match (item) { [first, second, ...rest] => …, else => … }`

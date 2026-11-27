@@ -1331,14 +1331,46 @@ impl Checker<'_> {
                     .filter(|p| p.kind() == BINDING_DECL)
                     .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last())
                     .map(|value| value.text().to_string().trim().to_string());
-                self.analysis.diagnostics.push(errors::array_destructured(
-                    file,
-                    trimmed_range(pattern),
-                    &found,
-                    &names,
-                    written.as_deref(),
-                    rest.as_deref(),
-                ));
+                // `for (constant [i, x] in lines)`, Go's or Python's index
+                // and item: the loop over the array as it's written, and
+                // whether each item could itself be taken apart.
+                let looped = pattern
+                    .parent()
+                    .filter(|p| p.kind() == FOR_STMT)
+                    .and_then(|stmt| stmt.children().find(|c| is_expr(c.kind())))
+                    .filter(|items| {
+                        let at = trimmed_range(items);
+                        self.expr_types
+                            .iter()
+                            .rev()
+                            .find(|(f, range, _)| *f == file && *range == at)
+                            .is_some_and(|(_, _, ty)| {
+                                matches!(self.sig.types.kind(*ty), TypeKind::Array(_))
+                            })
+                    });
+                let diagnostic = match looped {
+                    Some(items) => errors::array_destructured_in_loop(
+                        file,
+                        trimmed_range(pattern),
+                        &found,
+                        &names,
+                        rest.is_some(),
+                        (
+                            trimmed_range(&items),
+                            &enumerated(&items),
+                            matches!(self.sig.types.kind(ty), TypeKind::Array(_)),
+                        ),
+                    ),
+                    None => errors::array_destructured(
+                        file,
+                        trimmed_range(pattern),
+                        &found,
+                        &names,
+                        written.as_deref(),
+                        rest.as_deref(),
+                    ),
+                };
+                self.analysis.diagnostics.push(diagnostic);
                 self.poison();
                 for part in pattern.children() {
                     let Some(name) = part.children().find(|c| c.kind() == NAME) else {
@@ -7580,6 +7612,20 @@ impl Iteration {
 /// `'n=' + x` written as a template, `` `n={x}` ``: literal text inlined
 /// (numbers too) and the other operands in holes. `None` when an operand doesn't fit
 /// on one line or the text needs escapes a template can't write.
+/// `items.enumerate()` for the array `items` as written, in parentheses
+/// when a call on it would otherwise bind to its last part.
+fn enumerated(items: &SyntaxNode) -> String {
+    let written = items.text().to_string().trim().to_string();
+    if matches!(
+        items.kind(),
+        NAME_REF | CALL_EXPR | FIELD_EXPR | INDEX_EXPR | PAREN_EXPR | ARRAY_EXPR
+    ) {
+        format!("{written}.enumerate()")
+    } else {
+        format!("({written}).enumerate()")
+    }
+}
+
 /// When `operand` is the total of a `reduce` lambda started from a whole
 /// number literal, `items.reduce((total, item) => total + item, 0)`:
 /// that literal, and the total's name.
