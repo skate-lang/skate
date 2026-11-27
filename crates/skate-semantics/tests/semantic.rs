@@ -697,6 +697,52 @@ fn a_literal_outside_a_union_is_named_as_written() {
     assert_eq!(diagnostic.labels[0].message, "this is `string`");
 }
 
+/// `count` with an argument counts the items a test keeps, so its fix
+/// is `filter(…).length`, keeping the test: a lambda, a function named,
+/// or for a value, a test for the items equal to it. The nearest wrong
+/// answer, which it was: "use `length`", whose edit gave
+/// `lines.length((line) => line == 'a')`.
+#[test]
+fn count_with_an_argument_is_filter_then_length() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/collections/rejects/count_with_a_test/skate.toml");
+    let (_, analysis) = analyse(&config);
+    let found: Vec<(&str, &str, &str)> = analysis
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let help = &d.help[0];
+            (
+                d.message.as_str(),
+                help.message.as_str(),
+                help.edits[0].replacement.as_str(),
+            )
+        })
+        .collect();
+    let headline =
+        "`string[]` has no function `count`: count the items a test keeps with `filter(…).length`";
+    assert_eq!(
+        found,
+        [
+            (
+                headline,
+                "write `lines.filter((line) => line == 'a').length`",
+                "lines.filter((line) => line == 'a').length"
+            ),
+            (
+                headline,
+                "write `lines.filter(isLong).length`",
+                "lines.filter(isLong).length"
+            ),
+            (
+                headline,
+                "to count the items equal to `'bb'`, write `lines.filter((item) => item == 'bb').length`",
+                "lines.filter((item) => item == 'bb').length"
+            ),
+        ]
+    );
+}
+
 /// lz4 is chosen for speed, so its fix keeps that: `'zstd'` alone would
 /// compress at the default `'balanced'`. A level the call already
 /// writes is the user's choice, and stays.

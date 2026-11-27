@@ -394,6 +394,36 @@ impl Checker<'_> {
             _ => None,
         };
         let std = declared_in.is_some_and(|f| self.program.info(f).is_std);
+        // `items.count(test)` counts the items a test keeps, which is
+        // `filter(test).length`, not `length`.
+        if !fields_only
+            && name == "count"
+            && self.collection(receiver) == Some(Collection::Array)
+            && let Some((call, base, argument)) = counted_with(name_node)
+        {
+            // A lambda's type isn't recorded by a loose check.
+            let at = trimmed_range(&argument);
+            let function = argument.kind() == LAMBDA_EXPR
+                || self
+                    .expr_types
+                    .iter()
+                    .rev()
+                    .find(|(f, range, _)| *f == file && *range == at)
+                    .is_some_and(|(_, _, ty)| {
+                        matches!(self.sig.types.kind(*ty), TypeKind::Function(_))
+                    });
+            let text = |node: &SyntaxNode| node.text().to_string().trim().to_string();
+            self.analysis
+                .diagnostics
+                .push(crate::check_errors::count_with_argument(
+                    file,
+                    name_range(name_node),
+                    &type_name,
+                    (trimmed_range(&call), &text(&base)),
+                    (&text(&argument), function),
+                ));
+            return;
+        }
         let lookup = if fields_only {
             Lookup::Field
         } else if matches!(self.sig.types.kind(receiver), TypeKind::Record(_)) {
@@ -1712,8 +1742,15 @@ impl Checker<'_> {
             return self.call_value(node, callee, get, args);
         }
 
-        self.unknown_member_error(&name_node, receiver_ty, &name);
-        self.check_args_loosely(args);
+        if name == "count" {
+            // Checked first, so the error can tell a function argument
+            // (`filter(test).length`) from a value.
+            self.check_args_loosely(args);
+            self.unknown_member_error(&name_node, receiver_ty, &name);
+        } else {
+            self.unknown_member_error(&name_node, receiver_ty, &name);
+            self.check_args_loosely(args);
+        }
         self.error_expr(node)
     }
 
@@ -2603,4 +2640,22 @@ fn move_into_body(
         (close_at..close_at, entry),
         (start..end, String::new()),
     ])
+}
+
+/// `items.count(argument)`, called with one argument: the call, `items`
+/// and the argument.
+fn counted_with(name_node: &SyntaxNode) -> Option<(SyntaxNode, SyntaxNode, SyntaxNode)> {
+    let field = name_node.parent().filter(|p| p.kind() == FIELD_EXPR)?;
+    let call = field.parent().filter(|p| p.kind() == CALL_EXPR)?;
+    let base = field.children().find(|c| is_expr(c.kind()))?;
+    let arguments: Vec<SyntaxNode> = call
+        .children()
+        .find(|c| c.kind() == ARG_LIST)?
+        .children()
+        .filter(|c| is_expr(c.kind()))
+        .collect();
+    let [argument] = arguments.as_slice() else {
+        return None;
+    };
+    Some((call, base, argument.clone()))
 }

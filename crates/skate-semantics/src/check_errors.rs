@@ -2111,6 +2111,40 @@ pub(crate) fn json_member(
     }
 }
 
+/// E0325 for `items.count(argument)` on an array: the count of the items
+/// a test keeps is `filter(test).length`. `call` is the whole call and
+/// `items` its receiver as written; `function` says the argument is a
+/// function, so it's the test.
+pub(crate) fn count_with_argument(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    (call, items): (Range<usize>, &str),
+    (argument, function): (&str, bool),
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error(
+        "E0325",
+        format!("`{type_name}` has no function `count`: count the items a test keeps with `filter(…).length`"),
+    )
+    .primary(span(file, at), format!("not a function of `{type_name}`"))
+    .note("`filter` keeps the items its function returns `true` for, and `length` says how many there are; with no test, the count of all the items is `length` alone.");
+    let counted = format!("{items}.filter({argument}).length");
+    if function {
+        return diagnostic.suggest(
+            format!("write `{counted}`"),
+            [Edit::replace(span(file, call), counted.clone())],
+            Applicability::NeedsReview,
+        );
+    }
+    // `list.count(value)` is Python's: the items equal to it.
+    let counted = format!("{items}.filter((item) => item == {argument}).length");
+    diagnostic.suggest(
+        format!("to count the items equal to `{argument}`, write `{counted}`"),
+        [Edit::replace(span(file, call), counted.clone())],
+        Applicability::NeedsReview,
+    )
+}
+
 pub(crate) fn unknown_member(
     file: FileId,
     at: Range<usize>,

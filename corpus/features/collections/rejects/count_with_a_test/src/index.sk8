@@ -1,0 +1,16 @@
+// feature: counting the items a test keeps is `filter(…).length`, not a `count` function
+// describes: "language/collections"
+// expect: error E0325
+
+// `count` is Kotlin's, Swift's and Rust's word, and with a test it isn't
+// `length`: the fix keeps the test, as a lambda or as a function named.
+// Python's `list.count(value)` counts the items equal to the value.
+constant isLong = (line: string): boolean => line.length > 1;
+
+export constant main = (): integer => {
+    constant lines = ['a', 'bb', 'a'];
+    constant matching = lines.count((line) => line == 'a');
+    constant long = lines.count(isLong);
+    constant equal = lines.count('bb');
+    return matching + long + equal;
+};

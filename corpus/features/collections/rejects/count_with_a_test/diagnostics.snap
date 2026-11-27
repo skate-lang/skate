@@ -1,0 +1,42 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "counting the items a test keeps is `filter(…).length`, not a `count` function"
+---
+error[E0325]: `string[]` has no function `count`: count the items a test keeps with `filter(…).length`
+   ╭▸ src/index.sk8:12:31
+   │
+12 │     constant matching = lines.count((line) => line == 'a');
+   │                               ━━━━━ not a function of `string[]`
+   │
+   ╰ note: `filter` keeps the items its function returns `true` for, and `length` says how many there are; with no test, the count of all the items is `length` alone.
+help: write `lines.filter((line) => line == 'a').length`
+   ╭╴
+12 -     constant matching = lines.count((line) => line == 'a');
+12 +     constant matching = lines.filter((line) => line == 'a').length;
+   ╰╴
+
+error[E0325]: `string[]` has no function `count`: count the items a test keeps with `filter(…).length`
+   ╭▸ src/index.sk8:13:27
+   │
+13 │     constant long = lines.count(isLong);
+   │                           ━━━━━ not a function of `string[]`
+   │
+   ╰ note: `filter` keeps the items its function returns `true` for, and `length` says how many there are; with no test, the count of all the items is `length` alone.
+help: write `lines.filter(isLong).length`
+   ╭╴
+13 -     constant long = lines.count(isLong);
+13 +     constant long = lines.filter(isLong).length;
+   ╰╴
+
+error[E0325]: `string[]` has no function `count`: count the items a test keeps with `filter(…).length`
+   ╭▸ src/index.sk8:14:28
+   │
+14 │     constant equal = lines.count('bb');
+   │                            ━━━━━ not a function of `string[]`
+   │
+   ╰ note: `filter` keeps the items its function returns `true` for, and `length` says how many there are; with no test, the count of all the items is `length` alone.
+help: to count the items equal to `'bb'`, write `lines.filter((item) => item == 'bb').length`
+   ╭╴
+14 -     constant equal = lines.count('bb');
+14 +     constant equal = lines.filter((item) => item == 'bb').length;
+   ╰╴
