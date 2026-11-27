@@ -9,6 +9,8 @@ use crate::{Natives, panic};
 pub(crate) const NATIVES: Natives = &[
     ("@skate.number.integer.parse", parse_integer),
     ("@skate.number.decimal.parse", parse_decimal),
+    ("@skate.number.integer.fromHex", integer_from_hex),
+    ("@skate.number.integer.toHex", integer_to_hex),
     ("@skate.number.integer.divideWhole", divide_whole),
     ("@skate.number.decimal.round", round),
     ("@skate.number.decimal.toFixed", to_fixed),
@@ -154,6 +156,27 @@ fn parse_integer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Some(n) => Value::Int(n),
         None => invalid(vm, text, "integer"),
     })
+}
+
+/// `integer.fromHex(text)`: hex digits in either case, with an optional
+/// `-`. Checked here first, since Rust's reader also takes a `+`.
+fn integer_from_hex(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str();
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let parsed = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| i64::from_str_radix(text, 16).ok())
+        .flatten();
+    Ok(match parsed {
+        Some(n) => Value::Int(n),
+        None => invalid(vm, text, "integer"),
+    })
+}
+
+/// `n.toHex()`: lowercase, a `-` before the digits of a negative one.
+fn integer_to_hex(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let n = vm.arg(args, 0).as_int();
+    let sign = if n < 0 { "-" } else { "" };
+    Ok(Value::str(format!("{sign}{:x}", n.unsigned_abs())))
 }
 
 /// `decimal.parse(text)`: a decimal such as `12.50`, with an optional `-`.

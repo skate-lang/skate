@@ -302,7 +302,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.number.float.toFixed",
     "@skate.number.integer.clamp",
     "@skate.number.integer.compare",
+    "@skate.number.integer.fromHex",
     "@skate.number.integer.parse",
+    "@skate.number.integer.toHex",
     "@skate.number.integer.divideWhole",
     // @skate.process: timers and a shared value are memory of this one
     // process, kept for the program's own later runs. They reach nothing

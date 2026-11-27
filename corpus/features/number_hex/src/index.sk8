@@ -1,0 +1,68 @@
+// feature: `integer.fromHex` reads hex digits in either case with an optional `-`, and `toHex` writes them in lowercase with no leading zeros; anything else, or a number too big for an `integer`, is an `InvalidNumber`
+// describes: "@skate.number.sk8"
+// expect: { codePoint: '200B 00A0', extremes: '7fffffffffffffff -8000000000000000', message: '\'0x1f\' isn\'t a valid `integer`', read: '8203 8203 2748 -255 255 0 9223372036854775807 -9223372036854775808', refused: 'refused refused refused refused refused refused refused refused refused', roundTrip: 'same', written: '0 ff -ff abcdef 10 f00 1' }
+
+import @skate.errors [InvalidNumber];
+
+constant read = (text: string): string => match (integer.fromHex(text)) {
+    InvalidNumber => 'refused',
+    n: integer => `{n}`,
+};
+
+// The smallest `integer`: its digits are one more than the largest's.
+constant smallest = (): integer => -9223372036854775807 - 1;
+
+export constant main = (): {
+    codePoint: string,
+    extremes: string,
+    message: string,
+    read: string,
+    refused: string,
+    roundTrip: string,
+    written: string,
+} => {
+    // Digits a to f, a zero kept at the end and in the middle, and none
+    // added at the start.
+    constant written = [0, 255, -255, 0xABCDEF, 0x10, 0xF00, 1].map((n) => n.toHex());
+    // Either case, mixed in one text too; leading zeros are read.
+    constant readBack = [
+        '200B',
+        '200b',
+        'aBc',
+        '-ff',
+        '00ff',
+        '0',
+        '7fffffffffffffff',
+        '-8000000000000000',
+    ].map(read);
+    // One past the largest, nothing, a sign alone, `0x`, whitespace, a
+    // `+`, a letter past `f`, two signs, and a sign after the digits.
+    constant refused = [
+        '8000000000000000',
+        '',
+        '-',
+        '0x1f',
+        ' 1f',
+        '+1f',
+        '1g',
+        '--1',
+        '1-',
+    ].map(read);
+    constant samples = [0, 1, -1, 4096, -0xBEEF, 9223372036854775807, smallest()];
+    constant kept = samples.every((n) => integer.fromHex(n.toHex()) == ok(n));
+    constant message = match (integer.fromHex('0x1f')) {
+        error: InvalidNumber => error.message,
+        n: integer => `read {n}`,
+    };
+    return {
+        written: written.join(' '),
+        read: readBack.join(' '),
+        refused: refused.join(' '),
+        extremes: `{(9223372036854775807).toHex()} {smallest().toHex()}`,
+        roundTrip: (kept) ? 'same' : 'changed',
+        message,
+        // How a code point is usually written.
+        codePoint: [0x200B, 0xA0].map((point) =>
+            point.toHex().toUpperCase().padStart(4, '0')).join(' '),
+    };
+};

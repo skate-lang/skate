@@ -1,0 +1,57 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`integer.fromHex` reads hex digits in either case with an optional `-`, and `toHex` writes them in lowercase with no leading zeros; anything else, or a number too big for an `integer`, is an `InvalidNumber`"
+---
+fn index.read(text%0: string): string {
+    return {
+        let matched%1: Result<integer, InvalidNumber> = call @skate.number.integer.fromHex(text%0)
+        if(test(matched%1 is InvalidNumber), "refused", if(test(matched%1 is integer), {
+            let n%2: integer = downcast(matched%1 to integer)
+            to_text(n%2)
+        }, unreachable))
+    }
+}
+
+fn index.smallest(): integer {
+    return subtract(-9223372036854775807: integer, 1: integer)
+}
+
+fn index.main(): { codePoint: string, extremes: string, message: string, read: string, refused: string, roundTrip: string, written: string } {
+    let written%0: string[] = call @skate.array.$Item[].map([0: integer, 255: integer, -255: integer, 11259375: integer, 16: integer, 3840: integer, 1: integer]: integer[], coerce(closure index.main#1 [] to (item: integer) => string))
+    let readBack%1: string[] = call @skate.array.$Item[].map(["200B", "200b", "aBc", "-ff", "00ff", "0", "7fffffffffffffff", "-8000000000000000"]: string[], coerce(index.read to (item: string) => string))
+    let refused%2: string[] = call @skate.array.$Item[].map(["8000000000000000", "", "-", "0x1f", " 1f", "+1f", "1g", "--1", "1-"]: string[], coerce(index.read to (item: string) => string))
+    let samples%3: integer[] = [0: integer, 1: integer, -1: integer, 4096: integer, -48879: integer, 9223372036854775807: integer, call index.smallest()]: integer[]
+    let kept%4: boolean = call @skate.array.$Item[].every(samples%3, coerce(closure index.main#2 [] to (item: integer) => boolean))
+    let message%8: string = {
+        let matched%5: Result<integer, InvalidNumber> = call @skate.number.integer.fromHex("0x1f")
+        if(test(matched%5 is InvalidNumber), {
+            let error%6: InvalidNumber = downcast(matched%5 to InvalidNumber)
+            call @skate.errors.InvalidNumber.message(error%6)
+        }, if(test(matched%5 is integer), {
+            let n%7: integer = downcast(matched%5 to integer)
+            add("read ", to_text(n%7))
+        }, unreachable))
+    }
+    return {
+        let written%9: string = call @skate.array.string[].join(written%0, " ")
+        let written%10: string = call @skate.array.string[].join(readBack%1, " ")
+        let written%11: string = call @skate.array.string[].join(refused%2, " ")
+        let written%12: string = add(add(call @skate.number.integer.toHex(9223372036854775807: integer), " "), call @skate.number.integer.toHex(call index.smallest()))
+        let written%13: string = if(kept%4, "same", "changed")
+        let written%14: string = message%8
+        let written%15: string = call @skate.array.string[].join(call @skate.array.$Item[].map([8203: integer, 160: integer]: integer[], coerce(closure index.main#3 [] to (item: integer) => string)), " ")
+        record { written%15, written%12, written%14, written%10, written%11, written%13, written%9 }
+    }
+}
+
+fn index.main#1(n%0: integer): string {
+    return call @skate.number.integer.toHex(n%0)
+}
+
+fn index.main#2(n%0: integer): boolean {
+    return equal(call @skate.number.integer.fromHex(call @skate.number.integer.toHex(n%0)), ok(n%0))
+}
+
+fn index.main#3(point%0: integer): string {
+    return call @skate.string.string.padStart(call @skate.string.string.toUpperCase(call @skate.number.integer.toHex(point%0)), 4: integer, "0")
+}

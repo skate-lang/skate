@@ -54,6 +54,13 @@ do for you.
   to `xs.filter(test).length`, not `length`. `reduce(…, 0)` over
   decimals points at the `0` and starts it from `0.00`. `0..3` says
   Skate has no ranges yet, where its fix wrote `0.0.3`.
+- **`integer.fromHex(text)` and `n.toHex()`** read and write an
+  `integer` in hexadecimal, as `bytes.fromHex` and `toHex` do bytes:
+  `integer.fromHex('200B')` is `8203`, and `(-255).toHex()` is `'-ff'`.
+  `fromHex` takes either case and an optional `-`, but no `0x` and no
+  whitespace; anything else, or a number too big for an `integer`, is
+  an `InvalidNumber`. `toHex` writes lowercase with no leading zeros,
+  so a code point is `point.toHex().toUpperCase().padStart(4, '0')`.
 - **`text.toCodePoints()` and `string.fromCodePoints(points)`** turn
   text into its characters' Unicode code points and back:
   `'é!'.toCodePoints()` is `[233, 33]`, where Python writes `ord` and

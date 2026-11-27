@@ -5,11 +5,12 @@ Built in: never imported.
 Needs no [grants](../tools/grants.md).
 
 Numbers: the `self` functions of the number types, and reading one
-from text: `integer.parse('42')`, `price.toFixed(2)`.
+from text: `integer.parse('42')`, `price.toFixed(2)`,
+`integer.fromHex('ff')`.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
-**All names:** [`decimal.clamp`](#decimal.clamp) · [`decimal.compare`](#decimal.compare) · [`decimal.parse`](#decimal.parse) · [`decimal.round`](#decimal.round) · [`decimal.toFixed`](#decimal.toFixed) · [`float.clamp`](#float.clamp) · [`float.compare`](#float.compare) · [`float.toFixed`](#float.toFixed) · [`integer.clamp`](#integer.clamp) · [`integer.compare`](#integer.compare) · [`integer.divideWhole`](#integer.divideWhole) · [`integer.parse`](#integer.parse)
+**All names:** [`decimal.clamp`](#decimal.clamp) · [`decimal.compare`](#decimal.compare) · [`decimal.parse`](#decimal.parse) · [`decimal.round`](#decimal.round) · [`decimal.toFixed`](#decimal.toFixed) · [`float.clamp`](#float.clamp) · [`float.compare`](#float.compare) · [`float.toFixed`](#float.toFixed) · [`integer.clamp`](#integer.clamp) · [`integer.compare`](#integer.compare) · [`integer.divideWhole`](#integer.divideWhole) · [`integer.fromHex`](#integer.fromHex) · [`integer.parse`](#integer.parse) · [`integer.toHex`](#integer.toHex)
 
 Arithmetic and comparison are built into the language, as are the
 number types themselves and the conversions between them
@@ -28,6 +29,18 @@ constant integer.parse = (text: string): Result<integer, InvalidNumber>
 A whole number written in decimal digits, with an optional `-`:
 `integer.parse('42')`. Anything else is an [`InvalidNumber`](errors.md#InvalidNumber).
 
+### integer.fromHex {#integer.fromHex}
+
+```sk8
+constant integer.fromHex = (text: string): Result<integer, InvalidNumber>
+```
+
+A whole number written in hexadecimal digits, in either case, with
+an optional `-`: `integer.fromHex('200B')` is `8203`, as is
+`integer.fromHex('200b')`. There's no `0x` and no whitespace, and
+anything else, or a number too big for an `integer`, is an
+[`InvalidNumber`](errors.md#InvalidNumber). [`toHex`](#integer.toHex) writes one.
+
 ### decimal.parse {#decimal.parse}
 
 ```sk8
@@ -45,6 +58,17 @@ constant divideWhole = (self: integer, divisor: integer): integer
 
 Division rounded towards zero: `7.divideWhole(2)` is `3` (`7 / 2` is
 the `decimal` `3.5`).
+
+### integer.toHex {#integer.toHex}
+
+```sk8
+constant toHex = (self: integer): string
+```
+
+Written in hexadecimal, in lowercase with no `0x` and no leading
+zeros: `8203.toHex()` is `'200b'`, `(-255).toHex()` is `'-ff'` and
+`0.toHex()` is `'0'`. A code point is usually written as
+`point.toHex().toUpperCase().padStart(4, '0')`, `200B`.
 
 ### decimal.round {#decimal.round}
 

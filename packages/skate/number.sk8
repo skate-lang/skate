@@ -1,5 +1,6 @@
 //! Numbers: the `self` functions of the number types, and reading one
-//! from text: `integer.parse('42')`, `price.toFixed(2)`.
+//! from text: `integer.parse('42')`, `price.toFixed(2)`,
+//! `integer.fromHex('ff')`.
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
@@ -14,6 +15,12 @@ import @skate.errors [InvalidNumber];
 /// A whole number written in decimal digits, with an optional `-`:
 /// `integer.parse('42')`. Anything else is an [InvalidNumber].
 export constant integer.parse = (text: string): Result<integer, InvalidNumber> => native;
+/// A whole number written in hexadecimal digits, in either case, with
+/// an optional `-`: `integer.fromHex('200B')` is `8203`, as is
+/// `integer.fromHex('200b')`. There's no `0x` and no whitespace, and
+/// anything else, or a number too big for an `integer`, is an
+/// [InvalidNumber]. [`toHex`](#integer.toHex) writes one.
+export constant integer.fromHex = (text: string): Result<integer, InvalidNumber> => native;
 /// A decimal number such as `12.50`, with an optional `-`. Anything else
 /// is an [InvalidNumber].
 export constant decimal.parse = (text: string): Result<decimal, InvalidNumber> => native;
@@ -21,6 +28,12 @@ export constant decimal.parse = (text: string): Result<decimal, InvalidNumber> =
 /// Division rounded towards zero: `7.divideWhole(2)` is `3` (`7 / 2` is
 /// the `decimal` `3.5`).
 export constant divideWhole = (self: integer, divisor: integer): integer => native;
+
+/// Written in hexadecimal, in lowercase with no `0x` and no leading
+/// zeros: `8203.toHex()` is `'200b'`, `(-255).toHex()` is `'-ff'` and
+/// `0.toHex()` is `'0'`. A code point is usually written as
+/// `point.toHex().toUpperCase().padStart(4, '0')`, `200B`.
+export constant toHex = (self: integer): string => native;
 
 /// Rounded to `places` decimal places (halves away from zero).
 export constant round = (self: decimal, places: integer): decimal => native;
