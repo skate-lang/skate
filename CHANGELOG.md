@@ -11,6 +11,16 @@ do for you.
 
 ### Needs doing by hand
 
+- **`items.sort()` gives the sorted items as a new array and leaves
+  `items` as it was**, as every array function but `push`, `pop`,
+  `shift`, `insert` and `remove` does; it no longer needs a `mutable`
+  binding. So `items.sort();` on its own line now changes nothing:
+  write `items = items.sort();`, or `constant sorted = items.sort();`
+  for a binding that wasn't `mutable` only to be sorted. Each one left
+  is a warning (L0003) whose fix is that line. It costs no copy when
+  nothing else holds the array. L0003 also now finds a dropped call
+  that leaves an argument to its default, which it used to miss, and
+  `toSorted` and `sorted` get `sort` as their fix.
 - **A binding with no annotation keeps its value's type; only a
   literal's widens.** `constant order = a.compare(b)` is an `Ordering`,
   where it was a `string`, so it can be returned as an `Ordering` and
