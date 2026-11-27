@@ -1,11 +1,14 @@
 // The site as it's served, from the embedded folders. Nothing here
-// depends on which versions are released, so a release doesn't change
-// these: `0.3/` is always there, released or not. What a release
-// changes (the banner, `noindex`, `/latest/`, where `/` goes) is in
+// depends on which version is the newest released or the one main
+// carries, so a release doesn't change these: `0.3/` is always there,
+// and released. What a release changes (the banner, `noindex`,
+// `/latest/`, where `/` goes, which grammar a page loads) is in
 // `site.test.sk8`, from versions written there.
 
+import @skate.embed [embedFile];
 import @skate.http [Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
+import @local.prismskate [grammar];
 import index [app];
 
 constant get = (path: string): Response =>
@@ -100,7 +103,7 @@ describe('the docs site', () => {
         constant text = readText(get('/0.3/'));
         assert(
             text.contains(
-                '<script src="/prism.js" defer></script>\n<script src="/prism-skate.js" defer></script>\n',
+                '<script src="/prism.js" defer></script>\n<script src="/0.3/prism-skate.js" defer></script>\n',
             ),
         );
         // Only the two scripts, both by their address.
@@ -121,13 +124,32 @@ describe('the docs site', () => {
         );
         assert(text.contains('Permission is hereby granted'));
     });
-    test('serves the Skate grammar editors/prism holds', () => {
-        constant sent = get('/prism-skate.js');
+    // Today `docs/0.3/prism-skate.js` is a copy of `editors/prism`'s,
+    // so these can't tell one from the other: `site.test.sk8` does,
+    // with grammars that differ.
+    test('serves 0.3\'s Skate grammar from its folder', () => {
+        constant sent = get('/0.3/prism-skate.js');
         assertEqual(sent.status, 200);
         assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
         assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        assertEqual(sent.body, embedFile('0.3/prism-skate.js').contents);
         constant text = readText(sent);
         assert(text.contains('Prism.languages.skate = skate;'));
         assert(text.contains('Prism.languages.sk8 = skate;'));
+    });
+    test('serves the unreleased version the grammar editors/prism holds', () => {
+        constant next = app.context.next ?? panic('main carries an unreleased version');
+        assert(
+            readText(
+                get('/next/'),
+            ).contains(`<script src="/{next}/prism-skate.js" defer></script>`),
+        );
+        constant sent = get(`/{next}/prism-skate.js`);
+        assertEqual(sent.status, 200);
+        assertEqual(sent.body, grammar.contents);
+    });
+    test('serves no grammar but a version\'s', () => {
+        assertEqual(get('/prism-skate.js').status, 404);
+        assertEqual(get('/latest/prism-skate.js').status, 404);
     });
 });

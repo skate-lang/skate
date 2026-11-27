@@ -2,8 +2,10 @@
 //! loads: every page's links rewritten to the site's URLs, its Markdown
 //! rendered, its title and headings read, its previous and next pages
 //! found, and the lot put in one table by the URL path each page is
-//! served at. `index.sk8` gives it the embedded folders; the tests give
-//! it versions of their own.
+//! served at; and each version's Prism grammar for Skate, the one it
+//! was released with or, for the version main carries, the live one.
+//! `index.sk8` gives it the embedded folders; the tests give it
+//! versions of their own.
 
 import @skate.crypto [hash];
 import @skate.html [Html];
@@ -30,8 +32,13 @@ export type Contents = {
 export type PageText = { id: string, text: string };
 
 /// One version's folder: its minor version (`0.3`), the text of its
-/// `contents.toml`, and its pages.
-export type Source = { minor: string, contents: string, pages: PageText[] };
+/// `contents.toml`, its pages, and its `prism-skate.js`, the grammar
+/// `make release` froze into it, or `null` where there's none.
+export type Source = { minor: string, contents: string, pages: PageText[], grammar: bytes | null };
+
+/// A script the site serves, with the `ETag` it's sent with: the first
+/// 16 bytes of its hash, in hexadecimal and quotes, as `addFile` sends.
+export type Script = { contents: bytes, etag: string };
 
 /// A page named by its id and title, for a previous or next link.
 export type PageRef = { id: string, title: string };
@@ -51,7 +58,8 @@ export type RenderedPage = {
 
 /// A version of the docs: its minor, the day it was released or `null`
 /// for the one main carries, its contents, the ids of its written pages
-/// in the contents' order, each one's title, and the pages rendered.
+/// in the contents' order, each one's title, the pages rendered, and
+/// the Skate grammar its pages load.
 export type Version = {
     minor: string,
     released: string | null,
@@ -59,6 +67,7 @@ export type Version = {
     written: string[],
     titles: Map<string, string>,
     pages: RenderedPage[],
+    grammar: Script,
 };
 
 /// A page at one of its addresses: the version it belongs to, the
@@ -101,6 +110,25 @@ export type PageUntitled extends Error = {
     getter message: string = (self) =>
         `docs/{self.minor}/{self.page}.md has no \`#\` heading, which is its title: start it with one`,
 };
+
+/// A released version's folder with no grammar of its own.
+export type GrammarMissing extends Error = {
+    minor: string,
+    getter message: string = (self) =>
+        `docs/{self.minor}/ is released, so its pages load the grammar it was released with, docs/{self.minor}/prism-skate.js, but there's none: copy it there from the release's tag, \`git show v{self.minor}.0:editors/prism/prism-skate.js > docs/{self.minor}/prism-skate.js\``,
+};
+
+/// A grammar in the folder of the version main carries, whose pages
+/// load the live one.
+export type GrammarBeforeRelease extends Error = {
+    minor: string,
+    getter message: string = (self) =>
+        `docs/{self.minor}/prism-skate.js is a released version's grammar, but {self.minor} isn't released, so its pages load the live one from editors/prism: remove the file, which \`make release\` writes when {self.minor} is released`,
+};
+
+// The first 16 bytes of `contents`' hash, in hexadecimal and quotes.
+constant writeTag = (contents: bytes): string =>
+    `"{hash(contents, 'sha256').slice(0, 16).toHex()}"`;
 
 // The two numbers of a minor version, `0.3` as `[0, 3]`, or `null` for
 // a name that isn't one.
@@ -221,10 +249,28 @@ constant findNeighbours = (sequences: string[][], page: string): Neighbours => {
     return Neighbours({ previous: null, next: null });
 };
 
-// One version's pages, rendered.
-constant readVersion = (source: Source): Result<Version, Error> => {
+// The grammar a version's pages load: the one in its folder once it's
+// released, and `live` before.
+constant chooseGrammar = (
+    source: Source,
+    released: string | null,
+    live: bytes,
+): Result<Script, Error> => {
+    constant frozen = source.grammar;
+    if (released == null) {
+        fail GrammarBeforeRelease({ minor: source.minor }) if (frozen != null);
+        return ok(Script({ contents: live, etag: writeTag(live) }));
+    }
+    constant contents = frozen ?? fail GrammarMissing({ minor: source.minor });
+    return ok(Script({ contents, etag: writeTag(contents) }));
+};
+
+// One version's pages, rendered, and its grammar, `live` if it isn't
+// released.
+constant readVersion = (source: Source, live: bytes): Result<Version, Error> => {
     fail NotAVersion({ folder: source.minor }) if (readNumbers(source.minor) == null);
     constant contents = try Toml.decode(Contents, source.contents);
+    constant grammar = try chooseGrammar(source, contents.released, live);
     constant written = listWritten(contents);
     mutable texts: Map<string, string> = Map();
     for (constant page in source.pages) {
@@ -276,25 +322,29 @@ constant readVersion = (source: Source): Result<Version, Error> => {
             written,
             titles,
             pages,
+            grammar,
         }),
     );
 };
 
 /// The site made from `sources`, one per version's folder, with
+/// `liveGrammar`, `editors/prism`'s, for the version main carries, and
 /// `fillLayout` putting a page in the layout for each request. Each
 /// page is put in it once here too, to hash: its `ETag` is that hash,
 /// so it changes whenever the document sent does, whatever changed it:
 /// a page, the site's code, the link rewriter, or the Markdown or HTML
 /// of a new Skate. A version whose folder isn't a minor version, a page
-/// listed and missing, one with no title, or a link to a page that
-/// isn't written stops the load.
+/// listed and missing, one with no title, a link to a page that isn't
+/// written, a released version with no grammar, or one not released
+/// with a grammar of its own stops the load.
 export constant buildSite = (
     sources: Source[],
+    liveGrammar: bytes,
     fillLayout: (site: Site, served: Served) => Html,
 ): Result<Site, Error> => {
     mutable versions: Version[] = [];
     for (constant source in sources) {
-        versions.push(try readVersion(source));
+        versions.push(try readVersion(source, liveGrammar));
     }
     // Newest first.
     versions = versions.sort((a, b) => compareMinors(b.minor, a.minor));
@@ -320,16 +370,8 @@ export constant buildSite = (
             for (constant page in version.pages) {
                 constant path = writePath(prefix, page.id, version.contents.introduction);
                 constant untagged = Served({ minor: version.minor, prefix, page, etag: '' });
-                constant digest = hash(bytes(`{fillLayout(laidOut, untagged)}`), 'sha256');
-                pages.set(
-                    path,
-                    Served({
-                        minor: version.minor,
-                        prefix,
-                        page,
-                        etag: `"{digest.slice(0, 16).toHex()}"`,
-                    }),
-                );
+                constant etag = writeTag(bytes(`{fillLayout(laidOut, untagged)}`));
+                pages.set(path, Served({ minor: version.minor, prefix, page, etag }));
             }
         }
     }

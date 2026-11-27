@@ -2,7 +2,9 @@
 // named as a minor version (`0.3/`), found by its `contents.toml`, so a
 // new version's folder is served with no change here. The pages are
 // rendered once, as the program loads, and each request finds its page
-// and puts it in the layout.
+// and puts it in the layout. Each page loads its own version's Skate
+// grammar: a released version's from its folder, frozen by `make
+// release`, and the unreleased one's from `editors/prism`, live.
 
 import @skate.embed [embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
@@ -18,12 +20,14 @@ constant pageFiles = embedFiles('*.*/**/*.md');
 constant stylesheet = embedFile('site/site.css');
 // The skateboard mark every page shows in its tab.
 constant favicon = embedFile('site/favicon.svg');
-// Prism and the Skate grammar, which each page loads to highlight its
-// code blocks: `prism.js` is written by `make prism-site`.
+// Prism, which each page loads to highlight its code blocks, written by
+// `make prism-site`; then its version's Skate grammar, one of these
+// frozen copies or `editors/prism`'s.
 constant prism = embedFile('site/prism.js');
+constant grammarFiles = embedFiles('*.*/prism-skate.js');
 
-// Each version's folder: its name, its contents and its pages, each by
-// its path in the folder without `.md`.
+// Each version's folder: its name, its contents, its pages, each by its
+// path in the folder without `.md`, and its grammar, if it has one.
 constant readSources = (): Source[] => {
     mutable sources: Source[] = [];
     for (constant file in contentsFiles) {
@@ -32,18 +36,20 @@ constant readSources = (): Source[] => {
             id: page.path.slice(minor.length + 1, page.path.length - 3),
             text: string(page.contents) ?? panic(`{page.path} is UTF-8`),
         }));
+        constant frozen = grammarFiles.find((script) => script.path == `{minor}/prism-skate.js`);
         sources.push(
             Source({
                 minor,
                 contents: string(file.contents) ?? panic(`{file.path} is UTF-8`),
                 pages,
+                grammar: frozen?.contents,
             }),
         );
     }
     return sources;
 };
 
-constant site = try buildSite(readSources(), renderPage);
+constant site = try buildSite(readSources(), grammar.contents, renderPage);
 
 // Whether a request's `If-None-Match` names `etag`: one of the tags it
 // lists, weak (`W/"…"`) or not, or `*`.
@@ -70,6 +76,29 @@ constant handleHome = (
 ): Result<Response, Error> =>
     ok(response.redirect(context.home, status = Status.permanentRedirect));
 
+// `GET /0.3/prism-skate.js`: the Skate grammar a version's pages load,
+// sent as `addFile` sends a file. There's one per version, at its
+// number only: a page under `/latest/` or `/next/` loads its version's
+// by number too.
+constant handleGrammar = (
+    request: Request<{ minor: string }>,
+    response: Response,
+    context: Site,
+): Result<Response, Error> => {
+    constant minor = request.params.minor;
+    constant version = context.versions.find((each) => each.minor == minor) ??
+        fail NotFound({ reason: `no version {minor}` });
+    constant script = version.grammar;
+    constant cached = response.setHeader(
+        'etag',
+        script.etag,
+    ).setHeader('cache-control', 'no-cache');
+    if (matchesTag(request.headers.get('if-none-match'), script.etag)) {
+        return ok(cached.setStatus(Status.notModified));
+    }
+    return ok(cached.setBody(script.contents, 'text/javascript; charset=utf-8'));
+};
+
 // Every other `GET`: the page at exactly the path asked for, or a 404,
 // with no redirect or suggestion for a near miss (`/0.3/index`,
 // `/0.3/std/http/`, `/0.3/std/http.md`).
@@ -94,8 +123,8 @@ constant routes = Routes.create(Site)
     .addFile('/site.css', stylesheet)
     .addFile('/favicon.svg', favicon)
     .addFile('/prism.js', prism)
-    .addFile('/prism-skate.js', grammar)
     .add('GET', '/', handleHome)
+    .add('GET', '/:minor/prism-skate.js', handleGrammar)
     .add('GET', '/*', handlePage);
 
 /// Answers one request from `site`: the site built from the embedded

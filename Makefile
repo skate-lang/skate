@@ -109,7 +109,8 @@ prism:
 # Rewrites docs/site/prism.js, the Prism core and languages the docs site
 # serves, from the prismjs editors/prism pins. It's committed, so the
 # site builds with no npm; `make prism` fails when it's out of date.
-# The site serves the Skate grammar from editors/prism itself.
+# The site serves the Skate grammar from editors/prism itself to the
+# unreleased version's pages, and each released version's from its folder.
 #
 # Needs `npm install` in editors/prism.
 prism-site:

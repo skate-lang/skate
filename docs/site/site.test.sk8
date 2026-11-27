@@ -1,8 +1,9 @@
 // The site made from versions written here, not the embedded folders,
 // so every state a release moves it through is covered whatever the
 // repository holds today: no version released yet, then a released
-// one, an older one and an unreleased one. `index.test.sk8` serves the
-// real folders, with nothing a release changes.
+// one, an older one and an unreleased one, each released one with a
+// grammar of its own. `index.test.sk8` serves the real folders, with
+// nothing a release changes.
 
 import @skate.crypto [hash];
 import @skate.html [Html, html];
@@ -56,6 +57,13 @@ constant writePages = (): PageText[] => [
     PageText({ id: 'reference/b', text: '# B' }),
 ];
 
+// The Skate grammars: `editors/prism`'s, live, and the ones frozen into
+// two released versions' folders, each different, so a page that loads
+// another version's, or the live one, is told apart.
+constant liveGrammar = bytes('Prism.languages.skate = { live: true };');
+constant olderGrammar = bytes('Prism.languages.skate = { frozen: "0.2" };');
+constant latestGrammar = bytes('Prism.languages.skate = { frozen: "0.9" };');
+
 // Three versions: 0.2, released and older; 0.9, the newest released;
 // and 0.10, the one main carries, which `0.10` written as text would
 // put before `0.9`. 0.2 has `reference/old` in place of `reference/b`.
@@ -72,18 +80,22 @@ constant createSite = (fillLayout: (site: Site, served: Served) => Html = render
             PageText({ id: 'reference/a', text: '# A' }),
             PageText({ id: 'reference/old', text: '# Old' }),
         ],
+        grammar: olderGrammar,
     });
     constant latest = Source({
         minor: '0.9',
         contents: writeContents('0.9', '2026-09-01'),
         pages: writePages(),
+        grammar: latestGrammar,
     });
     constant unreleased = Source({
         minor: '0.10',
         contents: writeContents('0.10', null),
         pages: writePages(),
+        grammar: null,
     });
-    return buildSite([older, unreleased, latest], fillLayout) ?? panic('the site builds');
+    return buildSite([older, unreleased, latest], liveGrammar, fillLayout) ??
+        panic('the site builds');
 };
 
 constant get = (site: Site, path: string, ifNoneMatch: string = ''): Response => {
@@ -114,8 +126,9 @@ constant createUnreleasedSite = (): Site => {
         minor: '0.10',
         contents: writeContents('0.10', null),
         pages: writePages(),
+        grammar: null,
     });
-    return buildSite([only], renderPage) ?? panic('the site builds');
+    return buildSite([only], liveGrammar, renderPage) ?? panic('the site builds');
 };
 
 describe('/', () => {
@@ -327,7 +340,9 @@ describe('a page', () => {
 });
 
 // The message the load stops with.
-constant readRefusal = (sources: Source[]): string => match (buildSite(sources, renderPage)) {
+constant readRefusal = (
+    sources: Source[],
+): string => match (buildSite(sources, liveGrammar, renderPage)) {
     built: Site => panic(`built, with {built.pages.length} pages`),
     failed: Error => failed.message,
 };
@@ -339,14 +354,28 @@ describe('a site that can\'t be built', () => {
             ...writePages().filter((page) => page.id != 'index'),
         ];
         assertEqual(
-            readRefusal([Source({ minor: '0.9', contents: writeContents('0.9', null), pages })]),
+            readRefusal([
+                Source({
+                    minor: '0.9',
+                    contents: writeContents('0.9', null),
+                    pages,
+                    grammar: null,
+                }),
+            ]),
             'index.md links to guide/later.md, but guide/later isn\'t one of the written pages: correct the link, or write guide/later.md and list it in contents.toml',
         );
     });
     test('refuses a page the contents list with no file', () => {
         constant pages = writePages().filter((page) => page.id != 'guide/three');
         assertEqual(
-            readRefusal([Source({ minor: '0.9', contents: writeContents('0.9', null), pages })]),
+            readRefusal([
+                Source({
+                    minor: '0.9',
+                    contents: writeContents('0.9', null),
+                    pages,
+                    grammar: null,
+                }),
+            ]),
             'docs/0.9/contents.toml lists guide/three, but there\'s no docs/0.9/guide/three.md: write it, or add it to unwritten',
         );
     });
@@ -357,9 +386,118 @@ describe('a site that can\'t be built', () => {
                     minor: '0.9.1',
                     contents: writeContents('0.9', null),
                     pages: writePages(),
+                    grammar: null,
                 }),
             ]),
             'docs/0.9.1/ holds a contents.toml, but 0.9.1 isn\'t a minor version such as 0.3: rename the folder, or move its contents.toml out of it',
         );
+    });
+    test('refuses a released version with no grammar of its own', () => {
+        assertEqual(
+            readRefusal([
+                Source({
+                    minor: '0.9',
+                    contents: writeContents('0.9', '2026-09-01'),
+                    pages: writePages(),
+                    grammar: null,
+                }),
+            ]),
+            'docs/0.9/ is released, so its pages load the grammar it was released with, docs/0.9/prism-skate.js, but there\'s none: copy it there from the release\'s tag, `git show v0.9.0:editors/prism/prism-skate.js > docs/0.9/prism-skate.js`',
+        );
+    });
+    test('refuses a grammar in the folder of a version not released', () => {
+        assertEqual(
+            readRefusal([
+                Source({
+                    minor: '0.10',
+                    contents: writeContents('0.10', null),
+                    pages: writePages(),
+                    grammar: latestGrammar,
+                }),
+            ]),
+            'docs/0.10/prism-skate.js is a released version\'s grammar, but 0.10 isn\'t released, so its pages load the live one from editors/prism: remove the file, which `make release` writes when 0.10 is released',
+        );
+    });
+});
+
+// The grammar a page loads, as its `<script>` tag is written, right
+// after Prism's; and how many grammars a page names.
+constant writeGrammarTag = (minor: string): string =>
+    `<script src="/prism.js" defer></script>{'\n'}<script src="/{minor}/prism-skate.js" defer></script>{'\n'}`;
+constant countGrammars = (text: string): integer => text.split('prism-skate.js').length - 1;
+
+describe('the Skate grammar', () => {
+    test('is a released version\'s own on its pages, after Prism', () => {
+        constant site = createSite();
+        for (constant path in ['/0.9/', '/0.9/guide/one', '/0.9/reference/b']) {
+            constant text = readText(get(site, path));
+            assert(text.contains(writeGrammarTag('0.9')));
+            assertEqual(countGrammars(text), 1);
+        }
+        constant older = readText(get(site, '/0.2/guide/one'));
+        assert(older.contains(writeGrammarTag('0.2')));
+        assertEqual(countGrammars(older), 1);
+    });
+    test('is served for a released version as frozen in its folder', () => {
+        constant site = createSite();
+        constant sent = get(site, '/0.9/prism-skate.js');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
+        assertEqual(sent.headers.get('cache-control'), 'no-cache');
+        assertEqual(readText(sent), 'Prism.languages.skate = { frozen: "0.9" };');
+        assertEqual(
+            readText(get(site, '/0.2/prism-skate.js')),
+            'Prism.languages.skate = { frozen: "0.2" };',
+        );
+    });
+    test('is the newest release\'s on its pages under /latest/', () => {
+        constant text = readText(get(createSite(), '/latest/guide/one'));
+        assert(text.contains(writeGrammarTag('0.9')));
+        assertEqual(countGrammars(text), 1);
+    });
+    test('is the live one on the unreleased version\'s pages, at its number', () => {
+        constant site = createSite();
+        for (constant path in ['/0.10/guide/one', '/next/guide/one', '/next/']) {
+            constant text = readText(get(site, path));
+            assert(text.contains(writeGrammarTag('0.10')));
+            assertEqual(countGrammars(text), 1);
+        }
+        constant sent = get(site, '/0.10/prism-skate.js');
+        assertEqual(sent.status, 200);
+        assertEqual(readText(sent), 'Prism.languages.skate = { live: true };');
+    });
+    test('is the live one while no version is released', () => {
+        constant site = createUnreleasedSite();
+        assert(readText(get(site, '/next/guide/one')).contains(writeGrammarTag('0.10')));
+        assertEqual(
+            readText(get(site, '/0.10/prism-skate.js')),
+            'Prism.languages.skate = { live: true };',
+        );
+    });
+    test('has one address per version, its number', () => {
+        constant site = createSite();
+        for (constant path in [
+            '/prism-skate.js',
+            '/latest/prism-skate.js',
+            '/next/prism-skate.js',
+            '/0.11/prism-skate.js',
+            '/0.9/guide/prism-skate.js',
+        ]) {
+            constant sent = get(site, path);
+            assertEqual(sent.status, 404);
+            assertEqual(sent.headers.get('location'), null);
+        }
+    });
+    test('is sent with an ETag, a hash of its bytes, and not again while it matches', () => {
+        constant site = createSite();
+        constant sent = get(site, '/0.9/prism-skate.js');
+        constant digest = hash(latestGrammar, 'sha256').slice(0, 16).toHex();
+        constant etag = sent.headers.get('etag') ?? panic('an ETag');
+        assertEqual(etag, `"{digest}"`);
+        assert(get(site, '/0.2/prism-skate.js').headers.get('etag') != etag);
+        constant again = get(site, '/0.9/prism-skate.js', ifNoneMatch = etag);
+        assertEqual(again.status, 304);
+        assertEqual(again.body.length, 0);
+        assertEqual(get(site, '/0.9/prism-skate.js', ifNoneMatch = '"other"').status, 200);
     });
 });

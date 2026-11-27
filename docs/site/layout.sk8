@@ -10,15 +10,15 @@ import @skate.html [Html, html, Page];
 import site [Anchor, compareMinors, findVersion, PageRef, Served, Site, Version, writePath];
 
 // What every page shares: the document around it, its favicon, the
-// stylesheet, and Prism with the Skate grammar after it. Both scripts
-// are deferred and run in order; Prism then highlights every block a
-// fence names a language for (`<code class="language-sk8">`) once the
-// page has loaded. No script is written inline, so a strict
-// Content-Security-Policy can allow them by their address.
+// stylesheet, and Prism, which `renderPage` follows with the page's own
+// version's Skate grammar. Both scripts are deferred and run in order;
+// Prism then highlights every block a fence names a language for
+// (`<code class="language-sk8">`) once the page has loaded. No script
+// is written inline, so a strict Content-Security-Policy can allow them
+// by their address.
 constant page = Page.create(favicon = '/favicon.svg')
     .addStylesheet('/site.css')
-    .addScript('/prism.js')
-    .addScript('/prism-skate.js');
+    .addScript('/prism.js');
 
 // `'page'` for the link to the page being read, which is marked, and
 // `null`, which leaves the attribute out, for any other.
@@ -116,14 +116,16 @@ constant renderNotice = (site: Site, version: Version, served: Served): Html => 
     return html`<p class="notice">This is the documentation of Skate {version.minor}. The newest release, {latest}, has no page with this address: <a href="/latest/">its documentation starts here</a>.</p>`;
 };
 
-/// `served` in the layout, as a whole HTML document. A page of the
-/// newest release names its `/latest/` copy as canonical, and a page of
-/// the unreleased version asks search engines not to index it.
+/// `served` in the layout, as a whole HTML document, loading the Skate
+/// grammar of the version it belongs to, at that version's number
+/// whatever prefix it's served under. A page of the newest release
+/// names its `/latest/` copy as canonical, and a page of the unreleased
+/// version asks search engines not to index it.
 export constant renderPage = (site: Site, served: Served): Html => {
     constant version = findVersion(site, served.minor);
     constant introduction = version.contents.introduction;
     constant rendered = served.page;
-    mutable head = page;
+    mutable head = page.addScript(`/{served.minor}/prism-skate.js`);
     if (served.minor == site.latest) {
         constant canonical = writePath('latest', rendered.id, introduction);
         head = head.addToHead(html`<link rel="canonical" href="{canonical}" />`);
