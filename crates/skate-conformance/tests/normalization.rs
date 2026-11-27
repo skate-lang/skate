@@ -72,7 +72,12 @@ fn copy(from: &Path, to: &Path) -> bool {
         let decomposed: String = name.nfd().collect();
         changed |= decomposed != name;
         let target = to.join(decomposed);
-        if path.is_dir() {
+        // A symbolic link is copied as one, leading where it led: a case
+        // can hold one whose target is gone, or one into a folder.
+        if entry.file_type().is_ok_and(|t| t.is_symlink()) {
+            let leads = std::fs::read_link(&path).expect("the link's target");
+            std::os::unix::fs::symlink(leads, &target).expect("a copy of the link");
+        } else if path.is_dir() {
             // A rejection beside the feature is a case of its own.
             if entry.file_name() != "rejects" {
                 changed |= copy(&path, &target);

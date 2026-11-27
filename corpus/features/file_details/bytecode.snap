@@ -1,0 +1,367 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`File.inspect` on a file, a folder, a missing path and links inside and outside the grant, a path `[files]` doesn't list refused without looking at the disk; and `File.write` in each mode"
+---
+global g15 secret = index.secret
+global g16 nowhere = index.nowhere
+global g17 notes = index.notes
+global g18 climbing = index.climbing
+global g19 readOnly = index.readOnly
+
+fn index.described (src/index.sk8) params=1 captures=0 frame=26
+    ; r0=path r1=matched r2=found r3=error
+    0  Move r5, r0                          ; 10:68
+    1  Call r5, @skate.io.File.inspect      ; 10:55
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 10:48
+    4  LoadBool r6, false
+    5  JumpIfTrue r7, -> 8
+    6  UnwrapOk r8, r1
+    7  IsTag r6, r8, FileDetails
+    8  JumpIfFalse r6, -> 18
+    9  UnwrapOk r2, r1
+   10  GetField r11, r2, .kind, #0          ; 11:29
+   11  ToText r10, r11, s64
+   12  LoadConst r12, " "                   ; 11:27
+   13  ConcatStr r9, r10, r12
+   14  GetField r14, r2, .size, #1          ; 11:42
+   15  ToText r13, r14, s64
+   16  ConcatStr r4, r9, r13                ; 11:27
+   17  Jump -> 41                           ; 10:48
+   18  IsFailure r16, r1
+   19  LoadBool r15, false
+   20  JumpIfTrue r16, -> 23
+   21  UnwrapOk r17, r1
+   22  IsNull r15, r17
+   23  JumpIfFalse r15, -> 26
+   24  LoadConst r4, "nothing"              ; 12:13
+   25  Jump -> 41                           ; 10:48
+   26  IsFailure r19, r1
+   27  LoadBool r18, false
+   28  JumpIfFalse r19, -> 31
+   29  UnwrapFailure r20, r1
+   30  IsTag r18, r20, FileError
+   31  JumpIfFalse r18, -> 40
+   32  UnwrapFailure r3, r1
+   33  GetField r23, r3, .problem, #1       ; 13:27
+   34  ToText r22, r23, s64
+   35  LoadConst r24, ": "                  ; 13:25
+   36  ConcatStr r21, r22, r24
+   37  GetField r25, r3, .reason, #2        ; 13:44
+   38  ConcatStr r4, r21, r25               ; 13:25
+   39  Jump -> 41                           ; 10:48
+   40  Unreachable
+   41  Return r4
+
+fn index.problemOf (src/index.sk8) params=1 captures=0 frame=11
+    ; r0=result r1=matched r2=error
+    0  Move r1, r0                          ; 18:89
+    1  IsFailure r5, r1                     ; 18:82
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, FileError
+    6  JumpIfFalse r4, -> 10
+    7  UnwrapFailure r2, r1
+    8  GetField r3, r2, .problem, #1        ; 19:25
+    9  Jump -> 23                           ; 18:82
+   10  IsFailure r8, r1
+   11  LoadBool r7, false
+   12  JumpIfFalse r8, -> 15
+   13  UnwrapFailure r9, r1
+   14  IsTag r7, r9, WriteError
+   15  JumpIfFalse r7, -> 18
+   16  LoadConst r3, "write"                ; 20:19
+   17  Jump -> 23                           ; 18:82
+   18  LoadBool r10, true
+   19  JumpIfFalse r10, -> 22
+   20  LoadConst r3, "worked"               ; 21:13
+   21  Jump -> 23                           ; 18:82
+   22  Unreachable
+   23  Return r3
+
+fn index.writing (src/index.sk8) params=1 captures=0 frame=16
+    ; r0=written r1=matched r2=error r3=error
+    0  Move r1, r0                          ; 25:86
+    1  IsFailure r6, r1                     ; 25:79
+    2  LoadBool r5, false
+    3  JumpIfTrue r6, -> 6
+    4  UnwrapOk r7, r1
+    5  LoadBool r5, true
+    6  JumpIfFalse r5, -> 9
+    7  LoadConst r4, "written"              ; 26:13
+    8  Jump -> 32                           ; 25:79
+    9  IsFailure r9, r1
+   10  LoadBool r8, false
+   11  JumpIfFalse r9, -> 14
+   12  UnwrapFailure r10, r1
+   13  IsTag r8, r10, FileError
+   14  JumpIfFalse r8, -> 20
+   15  UnwrapFailure r2, r1
+   16  Move r11, r2                         ; 27:25
+   17  Call r11, @skate.io.FileError.message
+   18  Move r4, r11
+   19  Jump -> 32                           ; 25:79
+   20  IsFailure r13, r1
+   21  LoadBool r12, false
+   22  JumpIfFalse r13, -> 25
+   23  UnwrapFailure r14, r1
+   24  IsTag r12, r14, WriteError
+   25  JumpIfFalse r12, -> 31
+   26  UnwrapFailure r3, r1
+   27  Move r15, r3                         ; 28:26
+   28  Call r15, @skate.io.WriteError.message
+   29  Move r4, r15
+   30  Jump -> 32                           ; 25:79
+   31  Unreachable
+   32  Return r4
+
+fn index.textOf (src/index.sk8) params=1 captures=0 frame=10
+    ; r0=path r1=result r2=result
+    0  Move r5, r0                          ; 33:22
+    1  Call r5, @skate.io.File.read         ; 33:12
+    2  Move r1, r5
+    3  IsFailure r6, r1
+    4  JumpIfFalse r6, -> 8
+    5  LoadConst r7, "read"                 ; 33:37
+    6  PanicWithCause r7, r1                ; 33:31
+    7  Jump -> 9                            ; 33:12
+    8  UnwrapOk r4, r1
+    9  CallNative r4, native text_from_bytes, 1 ; 33:5
+   10  Move r2, r4
+   11  IsFailure r8, r2
+   12  JumpIfFalse r8, -> 16
+   13  LoadConst r9, "UTF-8"                ; 33:55
+   14  PanicWithCause r9, r2                ; 33:49
+   15  Jump -> 17                           ; 33:5
+   16  UnwrapOk r3, r2
+   17  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=77
+    ; r0=before r1=result r2=after r3=result r4=made r5=slack r6=fresh r7=createAgain r8=keptAfterCreate r9=result r10=afterReplace r11=result r12=afterAppend r13=madeAll r14=result r15=matched r16=error
+    0  Call r17, @skate.timestamp.Timestamp.now ; 76:23
+    1  Move r0, r17
+    2  LoadConst r18, "out/a.txt"           ; 77:16
+    3  LoadConst r21, "first"               ; 77:35
+    4  CallNative r21, native bytes_from_text, 1 ; 77:29
+    5  Move r19, r21
+    6  LoadConst r20, "create"              ; 77:45
+    7  Call r18, @skate.io.File.write       ; 77:5
+    8  Move r1, r18
+    9  IsFailure r22, r1
+   10  JumpIfFalse r22, -> 14
+   11  LoadConst r23, "written"             ; 77:64
+   12  PanicWithCause r23, r1               ; 77:58
+   13  Jump -> 15                           ; 77:5
+   14  UnwrapOk r17, r1
+   15  Call r17, @skate.timestamp.Timestamp.now ; 78:22
+   16  Move r2, r17
+   17  LoadConst r17, "out/a.txt"           ; 79:34
+   18  Call r17, @skate.io.File.inspect     ; 79:21
+   19  Move r3, r17
+   20  IsFailure r18, r3
+   21  JumpIfFalse r18, -> 25
+   22  LoadConst r19, "inspected"           ; 79:56
+   23  PanicWithCause r19, r3               ; 79:50
+   24  Jump -> 26                           ; 79:21
+   25  UnwrapOk r4, r3
+   26  LoadInt r17, 1                       ; 80:43
+   27  Call r17, @skate.timestamp.Duration.fromSeconds ; 80:22
+   28  Move r5, r17
+   29  LoadNull r17                         ; 81:30
+   30  Ne r6, r4, r17                       ; 81:22
+   31  JumpIfFalse r6, -> 42
+   32  Copy r21, r4                         ; 81:38
+   33  GetField r19, r21, .modified, #2
+   34  Move r22, r0                         ; 81:55
+   35  Copy r23, r5                         ; 81:64
+   36  Call r22, @skate.timestamp.@subtract ; 81:55
+   37  Move r20, r22
+   38  Call r19, @skate.timestamp.@compare  ; 81:38
+   39  Move r18, r19
+   40  LoadConst r24, "less"
+   41  Ne r6, r18, r24
+   42  JumpIfFalse r6, -> 53                ; 81:22
+   43  Move r28, r4                         ; 82:9
+   44  GetField r26, r28, .modified, #2
+   45  Move r29, r2                         ; 82:26
+   46  Move r30, r5                         ; 82:34
+   47  Call r29, @skate.timestamp.@add      ; 82:26
+   48  Move r27, r29
+   49  Call r26, @skate.timestamp.@compare  ; 82:9
+   50  Move r25, r26
+   51  LoadConst r31, "greater"
+   52  Ne r6, r25, r31
+   53  LoadConst r18, "out/a.txt"           ; 84:47
+   54  LoadConst r21, "second"              ; 84:66
+   55  CallNative r21, native bytes_from_text, 1 ; 84:60
+   56  Move r19, r21
+   57  LoadConst r20, "create"              ; 84:77
+   58  Call r18, @skate.io.File.write       ; 84:36
+   59  Move r17, r18
+   60  Call r17, index.writing              ; 84:28
+   61  Move r7, r17
+   62  LoadConst r17, "out/a.txt"           ; 85:39
+   63  Call r17, index.textOf               ; 85:32
+   64  Move r8, r17
+   65  LoadConst r18, "out/a.txt"           ; 88:16
+   66  LoadConst r21, "ab"                  ; 88:35
+   67  CallNative r21, native bytes_from_text, 1 ; 88:29
+   68  Move r19, r21
+   69  LoadConst r20, "replace"             ; 88:42
+   70  Call r18, @skate.io.File.write       ; 88:5
+   71  Move r9, r18
+   72  IsFailure r22, r9
+   73  JumpIfFalse r22, -> 77
+   74  LoadConst r23, "written"             ; 88:62
+   75  PanicWithCause r23, r9               ; 88:56
+   76  Jump -> 78                           ; 88:5
+   77  UnwrapOk r17, r9
+   78  LoadConst r17, "out/a.txt"           ; 89:36
+   79  Call r17, index.textOf               ; 89:29
+   80  Move r10, r17
+   81  LoadConst r18, "out/a.txt"           ; 90:16
+   82  LoadConst r21, "cd"                  ; 90:35
+   83  CallNative r21, native bytes_from_text, 1 ; 90:29
+   84  Move r19, r21
+   85  LoadConst r20, "append"              ; 90:42
+   86  Call r18, @skate.io.File.write       ; 90:5
+   87  Move r11, r18
+   88  IsFailure r22, r11
+   89  JumpIfFalse r22, -> 93
+   90  LoadConst r23, "written"             ; 90:61
+   91  PanicWithCause r23, r11              ; 90:55
+   92  Jump -> 94                           ; 90:5
+   93  UnwrapOk r17, r11
+   94  LoadConst r17, "out/a.txt"           ; 91:35
+   95  Call r17, index.textOf               ; 91:28
+   96  Move r12, r17
+   97  LoadConst r17, "out/a.txt"           ; 92:34
+   98  Call r17, index.described            ; 92:24
+   99  Move r13, r17
+  100  LoadConst r18, "out/a.txt"           ; 93:17
+  101  Call r18, @skate.io.File.remove      ; 93:5
+  102  Move r14, r18
+  103  IsFailure r19, r14
+  104  JumpIfFalse r19, -> 108
+  105  LoadConst r20, "removed"             ; 93:39
+  106  PanicWithCause r20, r14              ; 93:33
+  107  Jump -> 109                          ; 93:5
+  108  UnwrapOk r17, r14
+  109  Move r18, r12                        ; 95:9
+  110  Move r19, r10                        ; 96:9
+  111  LoadGlobal r43, g18 climbing         ; 97:29
+  112  Call r43, index.described            ; 97:19
+  113  Move r20, r43
+  114  Move r21, r7                         ; 98:9
+  115  LoadConst r44, "shelf/dangling"      ; 99:29
+  116  Call r44, index.described            ; 99:19
+  117  Move r22, r44
+  118  LoadConst r45, "out"                 ; 101:32
+  119  Call r45, index.described            ; 101:22
+  120  Move r23, r45
+  121  LoadConst r46, "shelf/a.txt"         ; 103:25
+  122  Call r46, index.described            ; 103:15
+  123  Move r24, r46
+  124  LoadConst r47, "shelf/inner"         ; 105:27
+  125  Call r47, index.described            ; 105:17
+  126  Move r25, r47
+  127  Move r26, r6                         ; 106:9
+  128  Move r27, r8                         ; 107:9
+  129  LoadConst r48, "notes/today.txt"     ; 108:31
+  130  Call r48, index.described            ; 108:21
+  131  Move r28, r48
+  132  Move r29, r13                        ; 109:15
+  133  LoadConst r49, "shelf/a.txt/z"       ; 110:31
+  134  Call r49, index.described            ; 110:21
+  135  Move r30, r49
+  136  LoadConst r50, "shelf/none.txt"      ; 111:28
+  137  Call r50, index.described            ; 111:18
+  138  Move r31, r50
+  139  LoadConst r52, "out/none/a.txt"      ; 112:38
+  140  LoadConst r55, "x"                   ; 112:62
+  141  CallNative r55, native bytes_from_text, 1 ; 112:56
+  142  Move r53, r55
+  143  LoadConst r54, "create"              ; 112:68
+  144  Call r52, @skate.io.File.write       ; 112:27
+  145  Move r51, r52
+  146  Call r51, index.writing              ; 112:19
+  147  Move r32, r51
+  148  LoadGlobal r57, g17 notes            ; 113:39
+  149  Call r57, @skate.io.File.inspect     ; 113:26
+  150  Move r56, r57
+  151  Call r56, index.problemOf            ; 113:16
+  152  Move r33, r56
+  153  LoadGlobal r58, g17 notes            ; 114:43
+  154  Call r58, @skate.io.File.inspect     ; 114:30
+  155  Move r15, r58
+  156  IsFailure r60, r15                   ; 114:23
+  157  LoadBool r59, false
+  158  JumpIfFalse r60, -> 161
+  159  UnwrapFailure r61, r15
+  160  IsTag r59, r61, FileError
+  161  JumpIfFalse r59, -> 167
+  162  UnwrapFailure r16, r15
+  163  Move r62, r16                        ; 115:33
+  164  Call r62, @skate.io.FileError.message
+  165  Move r34, r62
+  166  Jump -> 172                          ; 114:23
+  167  LoadBool r63, true
+  168  JumpIfFalse r63, -> 171
+  169  LoadConst r34, "inspected"           ; 116:21
+  170  Jump -> 172                          ; 114:23
+  171  Unreachable
+  172  LoadGlobal r64, g16 nowhere          ; 118:28
+  173  Call r64, index.described            ; 118:18
+  174  Move r35, r64
+  175  LoadGlobal r66, g19 readOnly         ; 119:40
+  176  LoadConst r69, "x"                   ; 119:56
+  177  CallNative r69, native bytes_from_text, 1 ; 119:50
+  178  Move r67, r69
+  179  LoadConst r68, "replace"             ; 119:62
+  180  Call r66, @skate.io.File.write       ; 119:29
+  181  Move r65, r66
+  182  Call r65, index.problemOf            ; 119:19
+  183  Move r36, r65
+  184  LoadConst r70, "out/a.txt"           ; 120:28
+  185  Call r70, index.described            ; 120:18
+  186  Move r37, r70
+  187  LoadGlobal r71, g15 secret           ; 121:27
+  188  Call r71, index.described            ; 121:17
+  189  Move r38, r71
+  190  LoadConst r72, "shelf"               ; 122:26
+  191  Call r72, index.described            ; 122:16
+  192  Move r39, r72
+  193  LoadConst r73, "shelf/"              ; 123:31
+  194  Call r73, index.described            ; 123:21
+  195  Move r40, r73
+  196  LoadConst r74, "shelf/link"          ; 126:32
+  197  Call r74, index.described            ; 126:22
+  198  Move r41, r74
+  199  LoadConst r76, "shelf/out"           ; 127:48
+  200  Call r76, @skate.io.File.inspect     ; 127:35
+  201  Move r75, r76
+  202  Call r75, index.problemOf            ; 127:25
+  203  Move r42, r75
+  204  MakeRecord r17, { afterAppend: string, afterReplace: string, climbing: string, createAgain: string, dangling: string, entryFolder: string, file: string, folder: string, fresh: boolean, keptAfterCreate: string, listedFile: string, made: string, middleFile: string, missing: string, noFolder: string, notes: string, notesMessage: string, nowhere: string, readOnly: string, removed: string, secret: string, shelf: string, shelfSlash: string, throughLink: string, throughLinkOut: string }, r18 ; 94:12
+  205  Return r17
+
+fn index.secret (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "secret.txt"           ; 39:19
+    1  Return r0
+
+fn index.nowhere (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "nowhere.txt"          ; 40:20
+    1  Return r0
+
+fn index.notes (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "notes"                ; 43:18
+    1  Return r0
+
+fn index.climbing (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "shelf/../secret.txt"  ; 44:21
+    1  Return r0
+
+fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    0  LoadConst r0, "shelf/a.txt"          ; 45:21
+    1  Return r0

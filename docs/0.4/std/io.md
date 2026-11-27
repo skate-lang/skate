@@ -17,13 +17,14 @@ import @skate.io [
     FileReader,
     FileWriter,
     File,
+    FileDetails,
 ];
 ```
 
 Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
-[`File.list`](#File.list), and a file in `write` for [`FileWriter.open`](#FileWriter.open) and
-[`File.remove`](#File.remove).
+[`File.list`](#File.list), either for [`File.inspect`](#File.inspect), and a file in `write` for
+[`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove).
 
 Standard output and standard error, files, and `Writer` and `Reader`,
 the requirements anything written to or read from meets.
@@ -32,7 +33,7 @@ the requirements anything written to or read from meets.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`File`](#File) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+**All names:** [`File`](#File) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
 ## Recipes {#recipes}
 
@@ -76,19 +77,16 @@ constant save = (picture: bytes): Result<bytes, Error> => {
     // Never the name the visitor's browser sent: a random one, which
     // `'create'` refuses to write over.
     constant id = bytes.generateRandom(16).toHex();
-    constant file = try FileWriter.open(`uploads/{id}`, 'create');
-    defer file.close();
-    try file.write(picture);
-    try file.flush();
-
-    return (try FileReader.open(`uploads/{id}`)).readAll();
+    try File.write(`uploads/{id}`, picture, 'create');
+    return File.read(`uploads/{id}`);
 };
 ```
 
-- **[`FileWriter.open`](#FileWriter.open) says what happens to a file that's already
-  there**, with a [`WriteMode`](#WriteMode) that has no default, and each mode is
-  safe when two requests, or a request and a script, race for one
-  file.
+- **[`File.write`](#File.write) and [`FileWriter.open`](#FileWriter.open) say what happens to a file
+  that's already there**, with a [`WriteMode`](#WriteMode) that has no default, and
+  each mode is safe when two requests, or a request and a script,
+  race for one file. [`File.write`](#File.write) writes a whole file in one step;
+  a [`FileWriter`](#FileWriter) writes one a piece at a time.
 - **Files are bytes**, as a body is: `write(data: bytes)`, and a
   [`FileWriter`](#FileWriter) is a [`Writer`](#Writer), so `writeLine(text)` works too. A
   [`FileReader`](#FileReader) is a [`LineReader`](#LineReader), a requirement that extends
@@ -106,9 +104,14 @@ constant save = (picture: bytes): Result<bytes, Error> => {
 - **[`File.list`](#File.list) lists a folder**, in an order that's the same on
   every computer, and with `recursive = true`, everything under it.
 - **[`File.remove`](#File.remove)** removes a file by its path.
+- **[`File.inspect`](#File.inspect) says what's at a path**: a file, a folder, its
+  size and when it last changed, or `null` when nothing is there.
+  It says what was there when it looked, so never decide a write by
+  it: `'create'` refuses a file that's there in the same step.
 - **A failure says which kind it is**: a [`FileError`](#FileError)'s `problem` is
   `'missing'` for a file that isn't there, so a program can skip it
-  and still stop for anything else:
+  and still stop for anything else, with no moment between looking
+  and reading in which the file could go:
 
 ```sk8
 // The file's text, or `null` when there's no such file.
@@ -121,8 +124,8 @@ constant readIfThere = (path: string): Result<string | null, Error> => {
 };
 ```
 
-- **Opening, reading or removing a file by its path, or listing a
-  folder, needs the `files` capability** in a package
+- **Every `File` function, and opening a file by its path, needs the
+  `files` capability** in a package
   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
   `[files]`; reading or writing one the app opened needs nothing.
 - Making folders, renaming, and permissions other than the owner's
@@ -403,6 +406,28 @@ write`. A file that isn't there is a [`FileError`](#FileError) whose `problem` i
 `'missing'`, and a folder is one too. A symbolic link is removed
 itself, never what it points at.
 
+#### File.inspect {#File.inspect}
+
+```sk8
+constant File.inspect = (path: string): Result<FileDetails | null, FileError>
+```
+
+What's at `path`, or `null` when nothing is: opening it would say
+`'missing'`. `path` must be in `skate.toml`'s `[files] read` or
+`write`, as a file, a folder listed there, or anything in one; one
+that isn't is refused before the disk is looked at, so nothing is
+learnt about the rest of the disk.
+
+A symbolic link is followed as opening follows it, so this says what
+opening the path would find: one inside the grant is what it leads
+to, one whose target is gone is `null`, and one leading out of the
+grant is a [`FileError`](#FileError) whose `problem` is `'notAllowed'`.
+
+It says what was there when it looked. **Don't use it to decide a
+write**: something can come or go before the next call. Make a file
+with `'create'`, which refuses one that's there; and remove one with
+[`File.remove`](#File.remove), whose `problem` says `'missing'` when it's gone.
+
 #### File.read {#File.read}
 
 ```sk8
@@ -415,6 +440,21 @@ read to the end and closed, so there's nothing to close. Its text is
 needs, and is bounded only by the memory of the request or script
 reading; read a file too big to hold a line at a time, through a
 [`FileReader`](#FileReader).
+
+#### File.write {#File.write}
+
+```sk8
+constant File.write = (path: string, data: bytes, mode: WriteMode): Result<void, FileError | WriteError>
+```
+
+Writes `data` as the file at `path`, in one step: it's opened as
+[`FileWriter.open`](#FileWriter.open) opens it with `mode`, written and closed, so a
+`'replace'` is in place when this returns. Text is `bytes(text)`. It
+needs what [`FileWriter.open`](#FileWriter.open) needs, and the folder must exist.
+
+`mode` has no default, as for [`FileWriter.open`](#FileWriter.open), so writing over a
+file is never the quiet choice. A `'create'` write that fails part
+way removes the file it made, so no part of one is left behind.
 
 #### File.list {#File.list}
 
@@ -440,6 +480,23 @@ listing can't leave the folder; opening one follows it only inside a
 grant, as for any path. A folder that can't be read, or a name that
 isn't UTF-8, is a [`ReadError`](#ReadError) for the whole listing; a `path` that
 isn't a folder is a [`FileError`](#FileError) whose `problem` is `'other'`.
+
+### FileDetails {#FileDetails}
+
+```sk8
+type FileDetails = {
+    kind: 'file' | 'folder' | 'other',
+    size: integer,
+    modified: Timestamp,
+}
+```
+
+What's at a path, from [`File.inspect`](#File.inspect).
+
+- `kind: 'file' | 'folder' | 'other'`: `'file'`, `'folder'`, or `'other'` for anything else, such as a
+  socket or a device.
+- `size: integer`: How many bytes a file holds; 0 for anything else.
+- `modified: Timestamp`: When what it holds last changed.
 
 ## Functions and constants {#functions-and-constants}
 

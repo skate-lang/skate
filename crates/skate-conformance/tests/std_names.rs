@@ -70,6 +70,7 @@ const VERBS: &[&str] = &[
     "has",
     "hash",
     "insert",
+    "inspect",
     "intercept",
     "is",
     "join",

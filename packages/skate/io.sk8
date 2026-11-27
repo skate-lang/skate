@@ -5,8 +5,8 @@
 //!
 //! Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 //! for [FileReader.open] and [File.read], a folder there for
-//! [File.list], and a file in `write` for [FileWriter.open] and
-//! [File.remove].
+//! [File.list], either for [File.inspect], and a file in `write` for
+//! [FileWriter.open], [File.write] and [File.remove].
 //!
 //! ## Standard output and error {#standard-output}
 //!
@@ -48,19 +48,16 @@
 //!     // Never the name the visitor's browser sent: a random one, which
 //!     // `'create'` refuses to write over.
 //!     constant id = bytes.generateRandom(16).toHex();
-//!     constant file = try FileWriter.open(`uploads/{id}`, 'create');
-//!     defer file.close();
-//!     try file.write(picture);
-//!     try file.flush();
-//!
-//!     return (try FileReader.open(`uploads/{id}`)).readAll();
+//!     try File.write(`uploads/{id}`, picture, 'create');
+//!     return File.read(`uploads/{id}`);
 //! };
 //! ```
 //!
-//! - **[FileWriter.open] says what happens to a file that's already
-//!   there**, with a [WriteMode] that has no default, and each mode is
-//!   safe when two requests, or a request and a script, race for one
-//!   file.
+//! - **[File.write] and [FileWriter.open] say what happens to a file
+//!   that's already there**, with a [WriteMode] that has no default, and
+//!   each mode is safe when two requests, or a request and a script,
+//!   race for one file. [File.write] writes a whole file in one step;
+//!   a [FileWriter] writes one a piece at a time.
 //! - **Files are bytes**, as a body is: `write(data: bytes)`, and a
 //!   [FileWriter] is a [Writer], so `writeLine(text)` works too. A
 //!   [FileReader] is a [LineReader], a requirement that extends
@@ -78,9 +75,14 @@
 //! - **[File.list] lists a folder**, in an order that's the same on
 //!   every computer, and with `recursive = true`, everything under it.
 //! - **[File.remove]** removes a file by its path.
+//! - **[File.inspect] says what's at a path**: a file, a folder, its
+//!   size and when it last changed, or `null` when nothing is there.
+//!   It says what was there when it looked, so never decide a write by
+//!   it: `'create'` refuses a file that's there in the same step.
 //! - **A failure says which kind it is**: a [FileError]'s `problem` is
 //!   `'missing'` for a file that isn't there, so a program can skip it
-//!   and still stop for anything else:
+//!   and still stop for anything else, with no moment between looking
+//!   and reading in which the file could go:
 //!
 //! ```sk8
 //! // The file's text, or `null` when there's no such file.
@@ -93,12 +95,14 @@
 //! };
 //! ```
 //!
-//! - **Opening, reading or removing a file by its path, or listing a
-//!   folder, needs the `files` capability** in a package
+//! - **Every `File` function, and opening a file by its path, needs the
+//!   `files` capability** in a package
 //!   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
 //!   `[files]`; reading or writing one the app opened needs nothing.
 //! - Making folders, renaming, and permissions other than the owner's
 //!   are **(later)**.
+
+import @skate.timestamp [Timestamp];
 
 /// Writing failed: `target` is where the bytes were going (`'standard
 /// output'`), `reason` what the operating system said.
@@ -334,6 +338,34 @@ export type File = native;
 /// itself, never what it points at.
 export constant File.remove = (path: string): Result<void, FileError> => native;
 
+/// What's at a path, from [File.inspect].
+export type FileDetails = {
+    /// `'file'`, `'folder'`, or `'other'` for anything else, such as a
+    /// socket or a device.
+    kind: 'file' | 'folder' | 'other',
+    /// How many bytes a file holds; 0 for anything else.
+    size: integer,
+    /// When what it holds last changed.
+    modified: Timestamp,
+};
+
+/// What's at `path`, or `null` when nothing is: opening it would say
+/// `'missing'`. `path` must be in `skate.toml`'s `[files] read` or
+/// `write`, as a file, a folder listed there, or anything in one; one
+/// that isn't is refused before the disk is looked at, so nothing is
+/// learnt about the rest of the disk.
+///
+/// A symbolic link is followed as opening follows it, so this says what
+/// opening the path would find: one inside the grant is what it leads
+/// to, one whose target is gone is `null`, and one leading out of the
+/// grant is a [FileError] whose `problem` is `'notAllowed'`.
+///
+/// It says what was there when it looked. **Don't use it to decide a
+/// write**: something can come or go before the next call. Make a file
+/// with `'create'`, which refuses one that's there; and remove one with
+/// [File.remove], whose `problem` says `'missing'` when it's gone.
+export constant File.inspect = (path: string): Result<FileDetails | null, FileError> => native;
+
 /// The whole of the file at `path`, as bytes, in one step: it's opened,
 /// read to the end and closed, so there's nothing to close. Its text is
 /// `string(try File.read(path))`. It needs what [FileReader.open]
@@ -344,6 +376,38 @@ export constant File.read = (path: string): Result<bytes, FileError | ReadError>
     constant file = try FileReader.open(path);
     defer file.close();
     return file.readAll();
+};
+
+/// Writes `data` as the file at `path`, in one step: it's opened as
+/// [FileWriter.open] opens it with `mode`, written and closed, so a
+/// `'replace'` is in place when this returns. Text is `bytes(text)`. It
+/// needs what [FileWriter.open] needs, and the folder must exist.
+///
+/// `mode` has no default, as for [FileWriter.open], so writing over a
+/// file is never the quiet choice. A `'create'` write that fails part
+/// way removes the file it made, so no part of one is left behind.
+export constant File.write = (
+    path: string,
+    data: bytes,
+    mode: WriteMode,
+): Result<void, FileError | WriteError> => {
+    constant file = try FileWriter.open(path, mode);
+    defer file.close();
+    constant written = writeWhole(file, data);
+    if (written is WriteError && mode == 'create') {
+        // The file is this call's own, since `'create'` made it, and
+        // holds only part of `data`. Should removing it fail too, the
+        // write's failure is still the one to report.
+        File.remove(path) ?? fail written;
+        fail written;
+    }
+    return written;
+};
+
+// Writes all of `data` to `file`, then what it held back.
+constant writeWhole = (file: FileWriter, data: bytes): Result<void, WriteError> => {
+    try file.write(data);
+    return file.flush();
 };
 
 /// What's in the folder at `path`, which must be, or be in, a folder

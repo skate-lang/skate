@@ -1,7 +1,7 @@
 //! Every file the program opens whose path is written as a literal, read
 //! against `skate.toml`'s `[files]`: a `Database.configure('sqlite:…')`,
 //! refused when the program loads, and a `FileReader.open`,
-//! `FileWriter.open`, `File.read`, `File.remove` or `File.list`, refused
+//! `FileWriter.open` or a `File` function on a path, refused
 //! when it runs. Either refusal is certain once the path is in the code,
 //! so it's found on the laptop rather than in production.
 //!
@@ -23,10 +23,13 @@ enum Opener {
     /// A SQLite database: allowed under `read` too, and opened read-only.
     Database,
     Reader,
-    /// `FileWriter.open` or `File.remove`, which need `write`.
+    /// `FileWriter.open`, `File.write` or `File.remove`, which need `write`.
     Writer,
     /// `File.list`, which needs a folder entry.
     Lister,
+    /// `File.inspect`, which needs a file entry, or a folder entry that
+    /// is the folder or holds it, under `read` or `write`.
+    Inspector,
 }
 
 /// Each literal file path against each profile's `[files]`. `file` is
@@ -43,6 +46,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             FileUse::Read => Opener::Reader,
             FileUse::Write => Opener::Writer,
             FileUse::List => Opener::Lister,
+            FileUse::Inspect => Opener::Inspector,
         };
         (opened, opened.text.as_str(), opener)
     });
@@ -60,6 +64,10 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             .iter()
             .filter(|profile| {
                 let directory = profile.working_directory(base);
+                if opener == Opener::Inspector {
+                    return profile.files.allows(&directory, path).is_none()
+                        && !profile.files.allows_listing(&directory, path);
+                }
                 if opener == Opener::Lister {
                     return !profile.files.allows_listing(&directory, path);
                 }
@@ -73,7 +81,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         if refusing.is_empty() {
             continue;
         }
-        let key = if matches!(opener, Opener::Reader | Opener::Lister) {
+        let key = if matches!(opener, Opener::Reader | Opener::Lister | Opener::Inspector) {
             "read"
         } else {
             "write"
@@ -112,6 +120,9 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
             Opener::Lister => {
                 "A folder that isn't listed is refused when the program lists it, with a `FileError`."
             }
+            Opener::Inspector => {
+                "A path that isn't listed is refused when the program inspects it, with a `FileError`, before anything on the disk is looked at."
+            }
         };
         let (headline, label) = if opener == Opener::Lister {
             (
@@ -123,7 +134,11 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         } else {
             (
                 format!("`{listed}` isn't in `skate.toml`'s `[files] {key}` for {profiles}"),
-                "the program may not open this file",
+                if opener == Opener::Inspector {
+                    "the program may not inspect this path"
+                } else {
+                    "the program may not open this file"
+                },
             )
         };
         let diagnostic = Diagnostic::error("E0719", headline)

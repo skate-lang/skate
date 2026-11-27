@@ -106,6 +106,18 @@ do for you.
 - **`File.read(path)` reads a whole file in one step**, as bytes, with
   nothing to close: `string(try File.read(path))` for its text. It
   needs what `FileReader.open` needs.
+- **`File.write(path, data, mode)` writes a whole file in one step**,
+  opened, written and closed, with the `mode` `FileWriter.open` takes
+  and no default. It needs what `FileWriter.open` needs, and a
+  `'create'` write that fails part way removes the file it made.
+- **`File.inspect(path)` says what's at a path**: a `FileDetails` with
+  its `kind` (`'file'`, `'folder'` or `'other'`), `size` (0 unless a
+  file) and `modified` time as a `Timestamp`, or `null` when nothing is
+  there. A symbolic link is followed inside the grant, as opening
+  follows it. It needs the path under `[files] read` or `write`, as a
+  file or a folder entry that is it or holds it, and a path no entry
+  allows is refused before the disk is looked at; `skate check` reads
+  a path written in the call (E0719).
 - **A `FileError` says which kind of failure it is**, in `problem`:
   `'missing'`, `'exists'`, `'notAllowed'` or `'other'`, so a program
   can skip a file that isn't there without comparing `reason`'s text,

@@ -695,6 +695,152 @@ pub(crate) fn remove(text: &str) -> Result<(), Failure> {
     std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e))
 }
 
+/// What [`inspect`] found at a path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Details {
+    pub kind: Kind,
+    /// A file's length in bytes; 0 for anything else.
+    pub size: u64,
+    /// Microseconds since the Unix epoch: a `Timestamp`.
+    pub modified: i64,
+}
+
+/// What a path holds, for a `FileDetails`'s `kind`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
+    File,
+    Folder,
+    /// A socket, a device, a pipe.
+    Other,
+}
+
+impl Kind {
+    /// As the program reads it: `'folder'`.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Kind::File => "file",
+            Kind::Folder => "folder",
+            Kind::Other => "other",
+        }
+    }
+}
+
+/// What's at the path `text` names, which an entry of `[files]` (`read`
+/// or `write`) must allow: a file entry that file, a folder entry the
+/// folder itself and everything in it. Refused before the disk is
+/// touched otherwise, so a program can't learn what's on the rest of the
+/// disk. `None` when nothing is there: what opening it would call
+/// `'missing'`.
+///
+/// Symbolic links are followed as [`path`] follows them, so it says what
+/// opening the path would find: a link inside the grant is what it leads
+/// to, one whose target is gone is `None`, one leading out is refused.
+pub(crate) fn inspect(text: &str) -> Result<Option<Details>, Failure> {
+    let files = files();
+    let resolved = granted_or_folder(&files, text, Access::Read, "inspect")?;
+    match std::fs::symlink_metadata(&resolved) {
+        // A link [`resolve`] couldn't follow: its target is gone.
+        Ok(meta) if meta.file_type().is_symlink() => Ok(None),
+        Ok(meta) => Ok(Some(details(&meta))),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => Err(Failure::new(
+            Problem::Other,
+            "a part of it before the last is a file, not a folder",
+        )),
+        Err(e) => Err(os_failure(text, Access::Read, &e)),
+    }
+}
+
+/// `meta` as a [`Details`].
+fn details(meta: &std::fs::Metadata) -> Details {
+    let kind = if meta.is_file() {
+        Kind::File
+    } else if meta.is_dir() {
+        Kind::Folder
+    } else {
+        Kind::Other
+    };
+    let modified = meta
+        .modified()
+        .map_or(0, |at| match at.duration_since(std::time::UNIX_EPOCH) {
+            Ok(after) => i64::try_from(after.as_micros()).unwrap_or(i64::MAX),
+            Err(before) => -i64::try_from(before.duration().as_micros()).unwrap_or(i64::MAX),
+        });
+    Details {
+        kind,
+        size: if kind == Kind::File { meta.len() } else { 0 },
+        modified,
+    }
+}
+
+/// The path `text` names, checked for a function that works on a file
+/// or a folder alike ([`inspect`]): an entry for `wanted` or more must
+/// allow it, a file entry that file and a folder entry the folder itself
+/// and everything in it, first as written and then with the symbolic
+/// links in what exists followed. The path to look at, with no link in
+/// it but perhaps a dangling one at its end, or why not, in words for
+/// the program `doing` it (`inspect`).
+fn granted_or_folder(
+    files: &Files,
+    text: &str,
+    wanted: Access,
+    doing: &str,
+) -> Result<PathBuf, Failure> {
+    refuse_dot_dot(text)?;
+    let holds = |entry: &Granted, at: &Path, path: &Path| {
+        entry.access >= wanted
+            && if entry.folder {
+                path.starts_with(at)
+            } else {
+                path == at
+            }
+    };
+    let asked = clean(&files.directory.join(text));
+    let Some(by) = files
+        .entries
+        .iter()
+        .find(|entry| holds(entry, &entry.lexical, &asked))
+    else {
+        return Err(Failure::not_allowed(
+            not_listed_doing(files, text, wanted, doing).0,
+        ));
+    };
+    if let Some(stored) = misspelt(&files.directory, text) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    let resolved = resolve(&asked);
+    if !files
+        .entries
+        .iter()
+        .any(|entry| holds(entry, &entry.resolved, &resolved))
+    {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is allowed by `'{}'` in `skate.toml`'s `[files] {}`, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}'` to `[files] {}`",
+            by.text,
+            by.access.key(),
+            resolved.display(),
+            resolved.display(),
+            wanted.key(),
+        )));
+    }
+    Ok(resolved)
+}
+
+/// Refuses a path with a `..` part, which the gate never interprets.
+fn refuse_dot_dot(text: &str) -> Result<(), Failure> {
+    if Path::new(text)
+        .components()
+        .any(|c| c == Component::ParentDir)
+    {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` has a `..` part, which a path the program opens can't have: write the path without it"
+        )));
+    }
+    Ok(())
+}
+
 /// Why a folder couldn't be listed: it couldn't be opened, for a
 /// `FileError`, or what's in it couldn't be read, for a `ReadError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -935,11 +1081,17 @@ pub(crate) fn connect_socket(
 
 /// The refusal for a path no entry allows.
 fn not_listed(files: &Files, text: &str, wanted: Access) -> Refused {
-    let key = wanted.key();
     let open = match wanted {
         Access::Read => "read",
         Access::Write => "open",
     };
+    not_listed_doing(files, text, wanted, open)
+}
+
+/// The refusal for a path no entry allows for `wanted`, which the
+/// program was `open`ing (`read`, `inspect`).
+fn not_listed_doing(files: &Files, text: &str, wanted: Access, open: &str) -> Refused {
+    let key = wanted.key();
     let listed = if Path::new(text).is_absolute() {
         text.to_string()
     } else {
@@ -1427,6 +1579,49 @@ mod tests {
             refused.reason.starts_with("`uploads/out` is allowed by `'uploads/'` in `skate.toml`'s `[files] write`, but a symbolic link leads out of it to `"),
             "{}",
             refused.reason
+        );
+    }
+
+    /// Inspecting says what opening would find: a socket is `'other'`
+    /// with no size, a folder entry's own folder may be inspected, a link
+    /// out of the grant is refused naming where it leads, and a path no
+    /// entry allows is refused alike whether or not it's there.
+    #[test]
+    fn inspecting_says_what_opening_would_find() {
+        let dir = granted(&["notes/today.txt"], &["run/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::create_dir_all(dir.path().join("run")).expect("run/");
+        std::fs::create_dir_all(dir.path().join("notes")).expect("notes/");
+        std::fs::write(dir.path().join("notes/today.txt"), "today").expect("a file");
+        std::fs::write(dir.path().join("secret.txt"), "secret").expect("a file");
+        let _socket = std::os::unix::net::UnixListener::bind(dir.path().join("run/s.sock"))
+            .expect("a socket");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("run/out")).expect("a link");
+        let kind = |text: &str| inspect(text).map(|d| d.map(|d| (d.kind, d.size)));
+        assert_eq!(kind("run/s.sock"), Ok(Some((Kind::Other, 0))));
+        assert_eq!(kind("run"), Ok(Some((Kind::Folder, 0))));
+        assert_eq!(kind("notes/today.txt"), Ok(Some((Kind::File, 5))));
+        assert_eq!(kind("run/none"), Ok(None));
+        let refused = inspect("run/out").expect_err("refused");
+        assert_eq!(refused.problem, Problem::NotAllowed);
+        assert!(
+            refused.reason.starts_with("`run/out` is allowed by `'run/'` in `skate.toml`'s `[files] write`, but a symbolic link leads out of it to `"),
+            "{}",
+            refused.reason
+        );
+        for (text, there) in [("secret.txt", true), ("nowhere.txt", false)] {
+            assert_eq!(dir.path().join(text).exists(), there);
+            assert_eq!(
+                inspect(text).err(),
+                Some(Failure::not_allowed(format!(
+                    "`{text}` isn't in `skate.toml`'s `[files] read`, so the program may not inspect it: add `'{text}'` there"
+                )))
+            );
+        }
+        // A file's entry doesn't let its folder be inspected.
+        assert_eq!(
+            inspect("notes").map_err(|f| f.problem),
+            Err(Problem::NotAllowed)
         );
     }
 

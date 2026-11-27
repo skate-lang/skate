@@ -1,5 +1,6 @@
-//! `@skate.io`'s files: `FileReader`, `FileWriter`, `File.remove` and
-//! `File.list`. `File.read` is Skate, over `FileReader`.
+//! `@skate.io`'s files: `FileReader`, `FileWriter`, and the `File`
+//! functions on a path. `File.read` and `File.write` are Skate, over
+//! `FileReader` and `FileWriter`.
 //!
 //! Every path goes through the gate in [`crate::files`], so `[files]`
 //! decides what may be opened, and a relative path starts at the
@@ -33,6 +34,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.FileWriter.close", close),
     ("@skate.io.File.remove", remove),
     ("@skate.io.File.list", list),
+    ("@skate.io.File.inspect", inspect),
 ];
 
 /// How much a writer holds back, and a reader reads ahead for lines.
@@ -526,5 +528,25 @@ fn list(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Ok(names) => Value::ok(Value::array(names.into_iter().map(Value::str).collect())),
         Err(files::ListFailure::Open(failure)) => file_error(vm, "list", &folder, failure),
         Err(files::ListFailure::Read(reason)) => read_error(vm, &folder, reason),
+    })
+}
+
+/// `File.inspect(path)`: a `FileDetails`, or `null` when nothing is there.
+fn inspect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let path = vm.arg(args, 0).as_str().to_string();
+    Ok(match files::inspect(&path) {
+        Ok(None) => Value::ok(Value::Null),
+        Ok(Some(details)) => Value::ok(vm.std_record(
+            "FileDetails",
+            &[
+                ("kind", Value::str(details.kind.key())),
+                (
+                    "size",
+                    Value::Int(i64::try_from(details.size).unwrap_or(i64::MAX)),
+                ),
+                ("modified", Value::Int(details.modified)),
+            ],
+        )),
+        Err(failure) => file_error(vm, "inspect", &path, failure),
     })
 }

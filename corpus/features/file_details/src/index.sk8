@@ -1,0 +1,129 @@
+// feature: `File.inspect` on a file, a folder, a missing path and links inside and outside the grant, a path `[files]` doesn't list refused without looking at the disk; and `File.write` in each mode
+// describes: "@skate.io.sk8"
+// expect: { afterAppend: 'abcd', afterReplace: 'ab', climbing: 'notAllowed: `shelf/../secret.txt` has a `..` part, which a path the program opens can\'t have: write the path without it', createAgain: 'couldn\'t open `out/a.txt`: it already exists: choose another name, or open it with `\'replace\'` to write over it', dangling: 'nothing', entryFolder: 'folder 0', file: 'file 8', folder: 'folder 0', fresh: true, keptAfterCreate: 'first', listedFile: 'file 5', made: 'file 4', middleFile: 'other: a part of it before the last is a file, not a folder', missing: 'nothing', noFolder: 'couldn\'t open `out/none/a.txt`: there\'s no folder `out/none` to put it in: make the folder first', notes: 'notAllowed', notesMessage: 'couldn\'t inspect `notes`: `notes` isn\'t in `skate.toml`\'s `[files] read`, so the program may not inspect it: add `\'notes\'` there', nowhere: 'notAllowed: `nowhere.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not inspect it: add `\'nowhere.txt\'` there', readOnly: 'notAllowed', removed: 'nothing', secret: 'notAllowed: `secret.txt` isn\'t in `skate.toml`\'s `[files] read`, so the program may not inspect it: add `\'secret.txt\'` there', shelf: 'folder 0', shelfSlash: 'folder 0', throughLink: 'file 8', throughLinkOut: 'notAllowed' }
+
+import @skate.io [File, FileDetails, FileError, WriteError];
+import @skate.timestamp [Duration, Timestamp];
+
+// What inspecting `path` found: its kind and size, `'nothing'` for
+// `null`, or the failure's kind and reason.
+constant described = (path: string): string => match (File.inspect(path)) {
+    found: FileDetails => `{found.kind} {found.size}`,
+    null => 'nothing',
+    error: FileError => `{error.problem}: {error.reason}`,
+};
+
+// Only the kind of the failure, where the reason names a path on this
+// computer.
+constant problemOf = (result: Result<$Value, FileError | WriteError>): string => match (result) {
+    error: FileError => error.problem,
+    WriteError => 'write',
+    else => 'worked',
+};
+
+// What writing said: `'written'`, or its message.
+constant writing = (written: Result<void, FileError | WriteError>): string => match (written) {
+    void => 'written',
+    error: FileError => error.message,
+    error: WriteError => error.message,
+};
+
+// The text of `path`, which must be there.
+constant textOf = (path: string): string =>
+    string(File.read(path) ?? panic('read')) ?? panic('UTF-8');
+
+// Paths `skate.toml` doesn't allow, held in constants: written in the
+// call, `skate check` refuses them (E0719), and the case shows what
+// happens when they're used anyway. `secret.txt` is there and
+// `nowhere.txt` isn't, and both are refused alike.
+constant secret = 'secret.txt';
+constant nowhere = 'nowhere.txt';
+// `[files]` grants a file in it, which doesn't let the folder be
+// inspected.
+constant notes = 'notes';
+constant climbing = 'shelf/../secret.txt';
+constant readOnly = 'shelf/a.txt';
+
+export constant main = (): {
+    afterAppend: string,
+    afterReplace: string,
+    climbing: string,
+    createAgain: string,
+    dangling: string,
+    entryFolder: string,
+    file: string,
+    folder: string,
+    fresh: boolean,
+    keptAfterCreate: string,
+    listedFile: string,
+    made: string,
+    middleFile: string,
+    missing: string,
+    noFolder: string,
+    notes: string,
+    notesMessage: string,
+    nowhere: string,
+    readOnly: string,
+    removed: string,
+    secret: string,
+    shelf: string,
+    shelfSlash: string,
+    throughLink: string,
+    throughLinkOut: string,
+} => {
+    // The file's modified time is the clock's, within a second either
+    // side: a count in the wrong unit, or none, would be decades out.
+    constant before = Timestamp.now();
+    File.write('out/a.txt', bytes('first'), 'create') ?? panic('written');
+    constant after = Timestamp.now();
+    constant made = File.inspect('out/a.txt') ?? panic('inspected');
+    constant slack = Duration.fromSeconds(1);
+    constant fresh = made != null && made.modified >= before - slack &&
+        made.modified <= after + slack;
+    // `'create'` refuses a file that's there, and leaves it as it was.
+    constant createAgain = writing(File.write('out/a.txt', bytes('second'), 'create'));
+    constant keptAfterCreate = textOf('out/a.txt');
+    // Shorter than what it replaces, so a write over the old file that
+    // didn't empty it first would leave `abrst`.
+    File.write('out/a.txt', bytes('ab'), 'replace') ?? panic('written');
+    constant afterReplace = textOf('out/a.txt');
+    File.write('out/a.txt', bytes('cd'), 'append') ?? panic('written');
+    constant afterAppend = textOf('out/a.txt');
+    constant madeAll = described('out/a.txt');
+    File.remove('out/a.txt') ?? panic('removed');
+    return {
+        afterAppend,
+        afterReplace,
+        climbing: described(climbing),
+        createAgain,
+        dangling: described('shelf/dangling'),
+        // The folder a `write` entry names, itself.
+        entryFolder: described('out'),
+        // Eight bytes, where the link to it is five.
+        file: described('shelf/a.txt'),
+        // A folder's size is 0, never the operating system's own number.
+        folder: described('shelf/inner'),
+        fresh,
+        keptAfterCreate,
+        listedFile: described('notes/today.txt'),
+        made: madeAll,
+        middleFile: described('shelf/a.txt/z'),
+        missing: described('shelf/none.txt'),
+        noFolder: writing(File.write('out/none/a.txt', bytes('x'), 'create')),
+        notes: problemOf(File.inspect(notes)),
+        notesMessage: match (File.inspect(notes)) {
+            error: FileError => error.message,
+            else => 'inspected',
+        },
+        nowhere: described(nowhere),
+        readOnly: problemOf(File.write(readOnly, bytes('x'), 'replace')),
+        removed: described('out/a.txt'),
+        secret: described(secret),
+        shelf: described('shelf'),
+        shelfSlash: described('shelf/'),
+        // `link` leads to `a.txt`, inside the grant, so it's what it
+        // finds; `out` leads to `secret.txt`, which no entry allows.
+        throughLink: described('shelf/link'),
+        throughLinkOut: problemOf(File.inspect('shelf/out')),
+    };
+};

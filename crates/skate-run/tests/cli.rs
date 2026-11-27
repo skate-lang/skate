@@ -1328,3 +1328,57 @@ fn a_file_with_no_project_runs_on_its_own() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(stdout(&output), "42\n");
 }
+
+const BIG_WRITE: &str = "import @skate.io [File, FileDetails, FileError, WriteError, print];
+
+// Writes more than the process may put in a file, with `mode`, and says
+// how that went and what's left at the path.
+constant write = (path: string, mode: 'create' | 'append'): void => {
+    constant written = match (File.write(path, bytes.generateRandom(65536), mode)) {
+        void => 'written',
+        error: FileError => error.message,
+        error: WriteError => 'failed',
+    };
+    constant left = match (File.inspect(path)) {
+        found: FileDetails => (found.size > 0 && found.size < 65536) ? 'part of it' : `{found.size} bytes`,
+        null => 'nothing',
+        error: FileError => error.message,
+    };
+    print(`{mode}: {written}, leaving {left}`);
+};
+
+export constant main = (): void => {
+    write('out/created.bin', 'create');
+    write('out/appended.bin', 'append');
+};
+";
+
+/// A `File.write` with `'create'` that fails part way removes the file
+/// it made, so no part of one is left; one with `'append'` leaves what
+/// it wrote, as a writer does. The write fails at the file size limit
+/// (`ulimit -f 1`: 512 or 1024 bytes, by the shell), with the signal
+/// that would stop the process ignored, so the write is told `EFBIG`
+/// instead.
+// describes: "@skate.io.sk8"
+#[test]
+fn a_failed_create_write_leaves_no_part_of_a_file() {
+    let dir = project(
+        "[files]\nwrite = ['out/']\n",
+        &[("src/index.sk8", BIG_WRITE), ("out/.keep", "")],
+    );
+    let output = Command::new("sh")
+        .args([
+            "-c",
+            "trap '' XFSZ; ulimit -f 1; exec \"$0\" src/index.sk8",
+            env!("CARGO_BIN_EXE_skate-run"),
+        ])
+        .current_dir(dir.path())
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(
+        stdout(&output),
+        "create: failed, leaving nothing\nappend: failed, leaving part of it\n"
+    );
+}

@@ -147,10 +147,10 @@ pub struct Analysis {
     /// Each `Database.configure` in the program's own code whose URL is
     /// a literal: what `skate check` reads `[files]` against.
     pub database_urls: Vec<ClientDestination>,
-    /// Each `FileReader.open`, `FileWriter.open`, `File.read`,
-    /// `File.list` and `File.remove` in the program's own code whose path
-    /// is a literal, and what it does with the path: what `skate check`
-    /// reads `[files]` against too.
+    /// Each `FileReader.open`, `FileWriter.open` and `File` function on
+    /// a path in the program's own code whose path is a literal, and
+    /// what it does with the path: what `skate check` reads `[files]`
+    /// against too.
     pub file_paths: Vec<(ClientDestination, FileUse)>,
     /// Each `Command.configure` in the program's own code whose program is a
     /// literal: what `skate check` reads `[commands] run` against.
@@ -238,13 +238,15 @@ pub struct MessageUse {
 }
 
 /// What a call does with a literal path, for `[files]`'s check: reads a
-/// file, writes or removes one (which needs `write`), or lists a folder
-/// (which needs a folder entry).
+/// file, writes or removes one (which needs `write`), lists a folder
+/// (which needs a folder entry), or inspects either (which needs a file
+/// entry or a folder entry that is the folder or holds it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileUse {
     Read,
     Write,
     List,
+    Inspect,
 }
 
 /// A client's destination as the program writes it, and where.

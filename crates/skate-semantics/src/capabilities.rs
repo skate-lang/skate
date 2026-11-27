@@ -50,12 +50,14 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         // Naming a Redis server: a host it will reach, or a socket, which
         // is a file, so both, as for a database.
         "@skate.redis.Redis.configure" => &["network", "files"],
-        // Opening, reading or removing a file by its path, or listing a
-        // folder. Reading and writing one the app opened needs nothing,
+        // Every `File` function on a path, and opening a file by its
+        // path. Reading and writing one the app opened needs nothing,
         // as for a `Database`.
         "@skate.io.FileReader.open"
         | "@skate.io.FileWriter.open"
         | "@skate.io.File.read"
+        | "@skate.io.File.write"
+        | "@skate.io.File.inspect"
         | "@skate.io.File.list"
         | "@skate.io.File.remove" => &["files"],
         "@skate.process.Environment.read"
@@ -666,6 +668,8 @@ mod tests {
             "@skate.io.FileReader.open",
             "@skate.io.FileWriter.open",
             "@skate.io.File.read",
+            "@skate.io.File.write",
+            "@skate.io.File.inspect",
             "@skate.io.File.list",
             "@skate.io.File.remove",
         ] {
