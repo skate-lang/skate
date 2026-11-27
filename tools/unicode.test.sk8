@@ -1,0 +1,96 @@
+// Tests for `unicode.sk8`'s pieces: how a data file's lines become
+// fields, a field becomes code points or text, code points become
+// ranges, and text becomes a Rust literal.
+
+import @skate.test [assertEqual, describe, test];
+import unicode [Range, mergeRanges, quoteForRust, readCodePoints, readFields, readSequence];
+
+// Each range as `first-last`, in hex, so a test reads like the table.
+constant listRanges = (points: integer[]): string[] =>
+    mergeRanges(points).map((range) => `{range.first.toHex()}-{range.last.toHex()}`);
+
+describe('readFields', () => {
+    test('splits a line at each `;`, trimming every field', () => {
+        assertEqual(
+            readFields('00AD          ; Default_Ignorable_Code_Point # Cf       SOFT HYPHEN\n'),
+            [['00AD', 'Default_Ignorable_Code_Point']],
+        );
+        assertEqual(
+            readFields('0000;NULL;control\n0000;NUL;abbreviation'),
+            [['0000', 'NULL', 'control'], ['0000', 'NUL', 'abbreviation']],
+        );
+    });
+
+    test('skips a comment, a blank line and one of only spaces', () => {
+        assertEqual(
+            readFields('# Version: 17.0\n\n   \n200B ; Cf # ZERO WIDTH SPACE\n'),
+            [['200B', 'Cf']],
+        );
+    });
+
+    test('cuts a line at its first `#`, even inside a field', () => {
+        assertEqual(
+            readFields('0023 FE0F 20E3 ; Emoji_Keycap_Sequence ; keycap: # # E0.6'),
+            [['0023 FE0F 20E3', 'Emoji_Keycap_Sequence', 'keycap:']],
+        );
+    });
+
+    test('keeps an empty field', () => {
+        assertEqual(readFields('0041;;x'), [['0041', '', 'x']]);
+    });
+});
+
+describe('readCodePoints', () => {
+    test('reads one code point, in either case', () => {
+        assertEqual(readCodePoints('200B'), ok([0x200B]));
+        assertEqual(readCodePoints('fe0f'), ok([0xFE0F]));
+    });
+
+    test('reads an inclusive range', () => {
+        assertEqual(
+            readCodePoints('1F3FB..1F3FF'),
+            ok([0x1F3FB, 0x1F3FC, 0x1F3FD, 0x1F3FE, 0x1F3FF]),
+        );
+        assertEqual(readCodePoints('0041..0041'), ok([0x41]));
+    });
+
+    test('refuses a field that isn\'t hex', () => {
+        assertEqual(readCodePoints('U+200B') is Error, true);
+        assertEqual(readCodePoints('0041..x') is Error, true);
+    });
+});
+
+describe('readSequence', () => {
+    test('makes the text a sequence of code points spells', () => {
+        assertEqual(readSequence('1F44D 1F3FD'), ok('👍🏽'));
+        assertEqual(readSequence('0031 FE0F 20E3'), ok('1\u{FE0F}\u{20E3}'));
+        assertEqual(readSequence('2764'), ok('❤'));
+    });
+
+    test('refuses a surrogate, which no text can hold', () => {
+        assertEqual(readSequence('0041 D800') is Error, true);
+    });
+});
+
+describe('mergeRanges', () => {
+    test('joins neighbours, in any order, and keeps a gap of one apart', () => {
+        assertEqual(
+            listRanges([0x202, 0x200, 0x201, 0x204, 0xE0001]),
+            ['200-202', '204-204', 'e0001-e0001'],
+        );
+    });
+
+    test('gives a lone point a range of its own', () => {
+        assertEqual(mergeRanges([0xAD]), [Range({ first: 0xAD, last: 0xAD })]);
+        assertEqual(mergeRanges([]), []);
+    });
+});
+
+describe('quoteForRust', () => {
+    test('escapes every character as `\\u{…}`, in capitals and without padding', () => {
+        assertEqual(quoteForRust('👍🏽'), '"\\u{1F44D}\\u{1F3FD}"');
+        assertEqual(quoteForRust('❤\u{FE0F}'), '"\\u{2764}\\u{FE0F}"');
+        assertEqual(quoteForRust('#'), '"\\u{23}"');
+        assertEqual(quoteForRust(''), '""');
+    });
+});

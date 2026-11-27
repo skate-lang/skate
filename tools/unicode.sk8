@@ -1,0 +1,337 @@
+#!/usr/bin/env skate-run
+// Writes the compiler's Unicode tables, so it needs no crate for them:
+// a port of `unicode-tables.py`, beside it, which writes the same files
+// byte for byte (and still names itself in their first line).
+//
+// The lexer refuses an invisible character in code (E0018) and names it
+// by code point and Unicode name, since printing it would show nothing.
+// That needs two facts from the Unicode Character Database, which the
+// first table holds, `crates/skate-syntax/src/lexer/unicode.rs`:
+//
+// - which characters are invisible: `Default_Ignorable_Code_Point`
+//   (DerivedCoreProperties.txt) together with general category `Cf`
+//   (DerivedGeneralCategory.txt);
+// - the name of each one, and of each control character, which has no
+//   name of its own, only aliases (UnicodeData.txt, NameAliases.txt).
+//
+// A name may be made of emoji (`🚀`, `👍🏽`, `🇫🇷`), each one of
+// Unicode's recommended (RGI) emoji sequences, UTS #51. The second
+// table, `crates/skate-syntax/src/names/emoji.rs`, lists them, from
+// emoji-sequences.txt and emoji-zwj-sequences.txt, without two kinds:
+//
+// - the twelve keycaps (`1️⃣`), which begin with a digit, `#` or `*`;
+// - the five skin-tone modifiers on their own (`🏽`), which Unicode lists
+//   as emoji but which only colour the emoji before them.
+//
+// It also maps each short form emoji-test.txt lists (an emoji written
+// without one of its U+FE0F variation selectors, `❤` for `❤️`) to the
+// full form, which is how a name is compared and written. `ℹ` without
+// U+FE0F stays out: it's a letter, and a compatibility one (E0019).
+
+import @skate.errors [ScriptExit];
+import @skate.io [File, print];
+import @skate.regex [regex];
+
+/// The fields of each line of a Unicode data file that holds any: the
+/// text before a `#`, split at each `;`, every field trimmed.
+export constant readFields = (text: string): string[][] => {
+    mutable found: string[][] = [];
+    for (constant line in text.split('\n')) {
+        constant data = line.slice(0, line.indexOf('#') ?? line.length).trim();
+        if (data.length > 0) {
+            found.push(data.split(';').map((field) => field.trim()));
+        }
+    }
+    return found;
+};
+
+/// Every code point a field names: one, `200B`, or an inclusive range,
+/// `E0020..E007F`.
+export constant readCodePoints = (field: string): Result<integer[], Error> => {
+    constant ends = field.split('..', 2);
+    constant first = try integer.fromHex(ends[0] ?? field);
+    constant last = try integer.fromHex(ends[1] ?? ends[0] ?? field);
+    mutable points: integer[] = [];
+    mutable point = first;
+    while (point <= last) {
+        points.push(point);
+        point += 1;
+    }
+    return ok(points);
+};
+
+/// The text a field of code points in hex spells, separated by spaces:
+/// `1F44D 1F3FD` is `👍🏽`.
+export constant readSequence = (field: string): Result<string, Error> => {
+    constant words = field.split(' ').filter((word) => word.length > 0);
+    return ok(try string.fromCodePoints(try words.tryMap(integer.fromHex)));
+};
+
+/// A sorted, inclusive range of code points.
+export type Range = { first: integer, last: integer };
+
+/// `points`, in order, as the fewest ranges that hold them.
+export constant mergeRanges = (points: integer[]): Range[] => {
+    mutable sorted = points;
+    sorted.sort();
+    mutable ranges: Range[] = [];
+    for (constant point in sorted) {
+        constant last = ranges.pop();
+        if (last == null) {
+            ranges.push(Range({ first: point, last: point }));
+        } else if (last.last == point - 1) {
+            ranges.push(Range({ first: last.first, last: point }));
+        } else {
+            ranges.push(last);
+            ranges.push(Range({ first: point, last: point }));
+        }
+    }
+    return ranges;
+};
+
+/// A Rust string literal of `text`, every character escaped as
+/// `\u{…}`, so the table shows what each emoji is made of.
+export constant quoteForRust = (text: string): string => {
+    constant escaped = text.toCodePoints().map((point) => `\\u\{{point.toHex().toUpperCase()}}`);
+    return `"{escaped.join('')}"`;
+};
+
+// A code point as the tables write it: `0x200B`.
+constant formatCodePoint = (point: integer): string =>
+    `0x{point.toHex().toUpperCase().padStart(4, '0')}`;
+
+constant readText = (path: string): Result<string, Error> => string(try File.read(path));
+
+// The code points whose field 1 is `value` in the file at `path`.
+constant findWithProperty = (path: string, value: string): Result<Set<integer>, Error> => {
+    mutable found: Set<integer> = Set();
+    for (constant fields in readFields(try readText(path))) {
+        if (fields[1] == value) {
+            for (constant point in try readCodePoints(fields[0] ?? '')) {
+                found.add(point);
+            }
+        }
+    }
+    return ok(found);
+};
+
+// The C0 and C1 controls, and DEL.
+constant isControl = (point: integer): boolean =>
+    (point >= 0x00 && point < 0x20) || (point >= 0x7F && point < 0xA0);
+
+// Which alias of a control names it: `control` first, else `figment` (a
+// name used in a standard but never adopted), else `abbreviation`.
+constant aliasRanks = Map({ control: 0, figment: 1, abbreviation: 2 });
+
+type Alias = { rank: integer, alias: string };
+
+/// The lexer's table of invisible characters and their names, from the
+/// Unicode Character Database files in `folder`.
+export constant buildInvisibleTable = (folder: string): Result<string, Error> => {
+    constant properties = try readText(`{folder}/DerivedCoreProperties.txt`);
+    constant stamp = regex`-(?<version>\d+\.\d+\.\d+)\.txt`.matchFirst(
+        properties.split('\n', 2)[0] ?? '',
+    );
+    fail ScriptExit({
+        status: 1,
+        reason: 'DerivedCoreProperties.txt names no version',
+    }) if (stamp == null);
+    constant version = stamp.groups.version;
+
+    constant ignorable = try findWithProperty(
+        `{folder}/DerivedCoreProperties.txt`,
+        'Default_Ignorable_Code_Point',
+    );
+    constant invisible = ignorable.union(
+        try findWithProperty(`{folder}/DerivedGeneralCategory.txt`, 'Cf'),
+    );
+
+    mutable names: Map<integer, string> = Map();
+    for (constant fields in readFields(try readText(`{folder}/UnicodeData.txt`))) {
+        constant point = try integer.fromHex(fields[0] ?? '');
+        constant name = fields[1] ?? '';
+        if (invisible.has(point) && name.startsWith('<') == false) {
+            names.set(point, name);
+        }
+    }
+    mutable aliases: Map<integer, Alias> = Map();
+    for (constant fields in readFields(try readText(`{folder}/NameAliases.txt`))) {
+        constant point = try integer.fromHex(fields[0] ?? '');
+        constant rank = aliasRanks[fields[2] ?? ''];
+        if (isControl(point) && rank != null) {
+            constant best = aliases[point];
+            if (best == null || rank < best.rank) {
+                aliases.set(point, Alias({ rank, alias: fields[1] ?? '' }));
+            }
+        }
+    }
+    for (constant { key, value } in aliases) {
+        names.set(key, value.alias);
+    }
+    mutable missing: string[] = [];
+    mutable control = 0;
+    while (control < 0xA0) {
+        if (isControl(control) && names.has(control) == false) {
+            missing.push(`'0x{control.toHex()}'`);
+        }
+        control += 1;
+    }
+    if (missing.length > 0) {
+        missing.sort();
+        fail ScriptExit({ status: 1, reason: `no name for the controls [{missing.join(', ')}]` });
+    }
+
+    mutable points = names.keys.toArray();
+    points.sort();
+    constant out = [
+        `//! Generated by \`tools/unicode-tables.py\` from Unicode {version}. Don't`,
+        '//! edit it: run the script again.',
+        '',
+        '/// `Default_Ignorable_Code_Point` and general category `Cf`: the',
+        '/// characters that show as nothing. Sorted, inclusive ranges.',
+        'pub(super) const INVISIBLE: &[(u32, u32)] = &[',
+        ...mergeRanges(invisible.values.toArray()).map((range) =>
+            `    ({formatCodePoint(range.first)}, {formatCodePoint(range.last)}),`),
+        '];',
+        '',
+        '/// The name of each assigned character in `INVISIBLE` and of each',
+        '/// control character, sorted by code point. A control\'s is its alias.',
+        'pub(super) const NAMES: &[(u32, &str)] = &[',
+        ...points.map((point) => `    ({formatCodePoint(point)}, "{names[point] ?? ''}"),`),
+        '];',
+    ];
+    return ok(out.join('\n'));
+};
+
+// The skin-tone modifiers, U+1F3FB to U+1F3FF.
+constant skinTones = Set(['🏻', '🏼', '🏽', '🏾', '🏿']);
+
+// The keycap mark, which ends a keycap emoji (`1️⃣`).
+constant keycap = '\u{20E3}';
+
+// Text made only of characters an identifier may continue with, as
+// `ℹ` is: Python's `('a' + text).isidentifier()`.
+constant identifierLike = regex`\p\{XID_Continue}+`;
+
+/// The table of emoji a name may be made of, from the emoji files in
+/// `folder`.
+export constant buildEmojiTable = (folder: string): Result<string, Error> => {
+    constant sequences = try readText(`{folder}/emoji-sequences.txt`);
+    constant stamp = regex`# Version: (?<version>\d+\.\d+)`.matchFirst(sequences);
+    fail ScriptExit({
+        status: 1,
+        reason: 'emoji-sequences.txt names no version',
+    }) if (stamp == null);
+    constant version = stamp.groups.version;
+
+    mutable full: Set<string> = Set();
+    for (constant text in [sequences, try readText(`{folder}/emoji-zwj-sequences.txt`)]) {
+        for (constant fields in readFields(text)) {
+            continue if (fields[1] == 'Emoji_Keycap_Sequence');
+            constant field = fields[0] ?? '';
+            if (field.contains('..')) {
+                for (constant point in try readCodePoints(field)) {
+                    full.add(try string.fromCodePoints([point]));
+                }
+            } else {
+                full.add(try readSequence(field));
+            }
+        }
+    }
+    full = full.difference(skinTones);
+
+    // emoji-test.txt lists each emoji fully qualified, then its short
+    // forms, with the same name after the `#`.
+    mutable short: Map<string, string> = Map();
+    mutable latest: Map<string, string> = Map();
+    for (constant line in (try readText(`{folder}/emoji-test.txt`)).split('\n')) {
+        continue if (line.length == 0 || line.startsWith('#'));
+        constant hash = line.indexOf('#') ?? line.length;
+        constant fields = line.slice(0, hash).split(';').map((field) => field.trim());
+        constant points = fields[0] ?? '';
+        constant status = fields[1] ?? '';
+        constant name = regex`^\S+ E\d+\.\d+ `.replace(line.slice(hash + 1).trim(), '', limit = 1);
+        constant written = try readSequence(points);
+        if (status == 'fully-qualified' || status == 'component') {
+            latest.set(name, written);
+        } else if (status == 'minimally-qualified' || status == 'unqualified') {
+            // A keycap, and `ℹ`, which is a letter without its U+FE0F.
+            continue if (written.contains(keycap) || identifierLike.matches(written));
+            constant target = latest[name] ?? '';
+            if (written.replace('\u{FE0F}', '') != target.replace('\u{FE0F}', '')) {
+                fail ScriptExit({ status: 1, reason: `{points}: not a short form of '{target}'` });
+            }
+            short.set(written, target);
+        }
+    }
+    constant qualified = latest.values.toArray();
+    constant tested = Set(qualified).difference(
+        Set(qualified.filter((text) => text.contains(keycap))),
+    ).difference(skinTones);
+    constant disagree = [
+        ...tested.difference(full).values.toArray(),
+        ...full.difference(tested).values.toArray(),
+    ];
+    if (disagree.length > 0) {
+        mutable listed = disagree;
+        listed.sort();
+        fail ScriptExit({
+            status: 1,
+            reason: `emoji-test.txt and the sequence files disagree: [{listed.map((text) => `'{text}'`).join(', ')}]`,
+        });
+    }
+
+    mutable emoji = full.values.toArray();
+    emoji.sort();
+    mutable forms = short.keys.toArray();
+    forms.sort();
+    constant longest = [...emoji, ...forms].reduce(
+        (most, text) => (text.length > most) ? text.length : most,
+        0,
+    );
+    constant out = [
+        `//! Generated by \`tools/unicode-tables.py emoji\` from Unicode {version}'s`,
+        '//! emoji files. Don\'t edit it: run the script again.',
+        '',
+        `pub(super) const VERSION: &str = "{version}.0";`,
+        '',
+        '/// The most characters one emoji in either table is written with.',
+        `pub(super) const LONGEST: usize = {longest};`,
+        '',
+        '/// Every recommended (RGI) emoji but the keycaps and the lone',
+        '/// skin-tone modifiers, fully qualified. Sorted by their UTF-8 bytes.',
+        'pub(super) const EMOJI: &[&str] = &[',
+        ...emoji.map((text) => `    {quoteForRust(text)},`),
+        '];',
+        '',
+        '/// Each short form of an emoji, written without a U+FE0F its full',
+        '/// form has, and the full form. Sorted by the short form\'s bytes.',
+        'pub(super) const SHORT_FORMS: &[(&str, &str)] = &[',
+        ...forms.map((text) => `    ({quoteForRust(text)}, {quoteForRust(short[text] ?? '')}),`),
+        '];',
+    ];
+    return ok(out.join('\n'));
+};
+
+/// Writes the lexer's table of invisible characters and their names,
+/// from a folder of the Unicode Character Database, to standard output;
+/// with `--emoji` and a folder of Unicode's emoji files, the table of
+/// emoji a name may be made of. Use the same Unicode version for both.
+///
+/// The files go under `target/unicode/`, the one folder the script may
+/// read. For the first table, download DerivedCoreProperties.txt,
+/// NameAliases.txt and UnicodeData.txt from
+/// https://www.unicode.org/Public/<version>/ucd/, and
+/// DerivedGeneralCategory.txt from its `extracted/`, into
+/// `target/unicode/ucd/`, then:
+///
+///     skate run unicode target/unicode/ucd > crates/skate-syntax/src/lexer/unicode.rs
+///
+/// For the second, download emoji-sequences.txt, emoji-zwj-sequences.txt
+/// and emoji-test.txt from https://www.unicode.org/Public/<version>/emoji/
+/// into `target/unicode/emoji/`, then:
+///
+///     skate run unicode --emoji target/unicode/emoji > crates/skate-syntax/src/names/emoji.rs
+export constant main = (folder: string, emoji: boolean = false): Result<void, Error> => {
+    print((emoji) ? try buildEmojiTable(folder) : try buildInvisibleTable(folder));
+};

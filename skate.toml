@@ -53,3 +53,15 @@ entrypoint = 'retired.sk8'
 
 [scripts.retired.files]
 read = ['docs/0.4/', 'docs/planning/decisions.md']
+
+# Writes the compiler's Unicode tables, so it needs no crate for them:
+# `skate run unicode target/unicode/ucd` writes the lexer's table of
+# invisible characters, and `--emoji target/unicode/emoji` the table of
+# emoji a name may be made of, to standard output. `main`'s comment
+# says which files to download into those folders. The original,
+# `tools/unicode-tables.py`, stays beside it to compare.
+[scripts.unicode]
+entrypoint = 'unicode.sk8'
+
+[scripts.unicode.files]
+read = ['target/unicode/']
