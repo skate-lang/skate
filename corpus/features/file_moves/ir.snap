@@ -1,0 +1,185 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`File.move` onto an existing file with and without `replace`, of a folder, and never out of a read-only grant or of a listed folder; `File.copy` of a file, of a link, onto an existing file with and without `replace`, and never of a folder"
+---
+global g15 readOnly: string = index.readOnly
+global g16 entry: string = index.entry
+global g17 folder: string = index.folder
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.outcome(result%0: Result<void, FileError>): string {
+    return {
+        let matched%1: Result<void, FileError> = result%0
+        if(test(matched%1 is void), "done", if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            add(add(add(add(to_text(error%2.problem#1), " at "), error%2.path#0), ": "), call @skate.io.FileError.message(error%2))
+        }, unreachable))
+    }
+}
+
+fn index.problemOf(result%0: Result<void, FileError>): string {
+    return {
+        let matched%1: Result<void, FileError> = result%0
+        if(test(matched%1 is void), "done", if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            coerce(error%2.problem#1 to string)
+        }, unreachable))
+    }
+}
+
+fn index.holds(path%0: string): string {
+    return {
+        let matched%1: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(path%0)
+        if(test(matched%1 is FileDetails), {
+            let found%2: FileDetails = downcast(matched%1 to FileDetails)
+            if(equal(found%2.kind#0, "file"), {
+                let result%4: Result<string, InvalidUtf8> = text_from_bytes({
+                    let result%3: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+                    if(is_failure(result%3), panic("read", cause: result%3), unwrap_ok(result%3))
+                })
+                if(is_failure(result%4), panic("UTF-8", cause: result%4), unwrap_ok(result%4))
+            }, add("a ", to_text(found%2.kind#0)))
+        }, if(test(matched%1 is null), "nothing", if(test(matched%1 is FileError), {
+            let error%5: FileError = downcast(matched%1 to FileError)
+            call @skate.io.FileError.message(error%5)
+        }, unreachable)))
+    }
+}
+
+fn index.main(): { copied: string, copyAgain: string, copyFolder: string, copyLink: string, copyLinkKind: string, copyOut: string, copyReplaced: string, moveEntry: string, moveFolder: string, moveFolderLeft: string, moveMissing: string, moveOnto: string, moveOntoKept: string, moveReadOnly: string, moveReplace: string, moveReplaceLeft: string } {
+    {
+        let result%0: Result<void, WriteError | FileError> = call @skate.io.File.write("work/a.txt", bytes_from_text("first"), coerce("create" to WriteMode))
+        if(is_failure(result%0), panic("written", cause: result%0), unwrap_ok(result%0))
+    }
+    {
+        let result%1: Result<void, WriteError | FileError> = call @skate.io.File.write("work/b.txt", bytes_from_text("second"), coerce("create" to WriteMode))
+        if(is_failure(result%1), panic("written", cause: result%1), unwrap_ok(result%1))
+    }
+    let moveOnto%5: string = call index.outcome({
+        let arg0%2: string = "work/a.txt"
+        let arg1%3: string = "work/b.txt"
+        let arg2%4: boolean = call @skate.io.File.move#default.replace(arg0%2, arg1%3)
+        call @skate.io.File.move(arg0%2, arg1%3, arg2%4)
+    })
+    let moveOntoKept%6: string = add(add(call index.holds("work/a.txt"), " "), call index.holds("work/b.txt"))
+    let moveReplace%7: string = call index.outcome(call @skate.io.File.move("work/a.txt", "work/b.txt", true))
+    let moveReplaceLeft%8: string = add(add(call index.holds("work/a.txt"), " "), call index.holds("work/b.txt"))
+    {
+        let result%9: Result<void, FileError> = call @skate.io.File.createFolder("work/d/e")
+        if(is_failure(result%9), panic("made", cause: result%9), unwrap_ok(result%9))
+    }
+    {
+        let result%10: Result<void, WriteError | FileError> = call @skate.io.File.write("work/d/e/f.txt", bytes_from_text("deep"), coerce("create" to WriteMode))
+        if(is_failure(result%10), panic("written", cause: result%10), unwrap_ok(result%10))
+    }
+    let moveFolder%14: string = call index.outcome({
+        let arg0%11: string = "work/d"
+        let arg1%12: string = "work/moved"
+        let arg2%13: boolean = call @skate.io.File.move#default.replace(arg0%11, arg1%12)
+        call @skate.io.File.move(arg0%11, arg1%12, arg2%13)
+    })
+    let moveFolderLeft%15: string = add(add(call index.holds("work/d"), " "), call index.holds("work/moved/e/f.txt"))
+    let copied%19: string = add(add(call index.outcome({
+        let arg0%16: string = "shelf/a.txt"
+        let arg1%17: string = "work/c.txt"
+        let arg2%18: boolean = call @skate.io.File.copy#default.replace(arg0%16, arg1%17)
+        call @skate.io.File.copy(arg0%16, arg1%17, arg2%18)
+    }), ": "), call index.holds("work/c.txt"))
+    let copyAgain%23: string = call index.outcome({
+        let arg0%20: string = "work/b.txt"
+        let arg1%21: string = "work/c.txt"
+        let arg2%22: boolean = call @skate.io.File.copy#default.replace(arg0%20, arg1%21)
+        call @skate.io.File.copy(arg0%20, arg1%21, arg2%22)
+    })
+    let copyReplaced%24: string = add(add(call index.outcome(call @skate.io.File.copy("work/b.txt", "work/c.txt", true)), ": "), call index.holds("work/c.txt"))
+    let copyLink%28: string = add(add(call index.outcome({
+        let arg0%25: string = "shelf/link"
+        let arg1%26: string = "work/linked.txt"
+        let arg2%27: boolean = call @skate.io.File.copy#default.replace(arg0%25, arg1%26)
+        call @skate.io.File.copy(arg0%25, arg1%26, arg2%27)
+    }), ": "), call index.holds("work/linked.txt"))
+    let copyLinkKind%31: string = {
+        let matched%29: Result<FileDetails | null, FileError> = call @skate.io.File.inspect("work/linked.txt")
+        if(test(matched%29 is FileDetails), {
+            let found%30: FileDetails = downcast(matched%29 to FileDetails)
+            add(add(to_text(found%30.kind#0), " "), to_text(found%30.size#1))
+        }, if(true, "nothing", unreachable))
+    }
+    let result%47: { copied: string, copyAgain: string, copyFolder: string, copyLink: string, copyLinkKind: string, copyOut: string, copyReplaced: string, moveEntry: string, moveFolder: string, moveFolderLeft: string, moveMissing: string, moveOnto: string, moveOntoKept: string, moveReadOnly: string, moveReplace: string, moveReplaceLeft: string } = record { copied%19, copyAgain%23, call index.outcome({
+        let arg0%32: string = g17
+        let arg1%33: string = "work/inner"
+        let arg2%34: boolean = call @skate.io.File.copy#default.replace(arg0%32, arg1%33)
+        call @skate.io.File.copy(arg0%32, arg1%33, arg2%34)
+    }), copyLink%28, copyLinkKind%31, call index.problemOf({
+        let arg0%35: string = "shelf/out"
+        let arg1%36: string = "work/out.txt"
+        let arg2%37: boolean = call @skate.io.File.copy#default.replace(arg0%35, arg1%36)
+        call @skate.io.File.copy(arg0%35, arg1%36, arg2%37)
+    }), copyReplaced%24, call index.outcome({
+        let arg0%38: string = g16
+        let arg1%39: string = "work/inside"
+        let arg2%40: boolean = call @skate.io.File.move#default.replace(arg0%38, arg1%39)
+        call @skate.io.File.move(arg0%38, arg1%39, arg2%40)
+    }), moveFolder%14, moveFolderLeft%15, call index.outcome({
+        let arg0%41: string = "work/none"
+        let arg1%42: string = "work/x"
+        let arg2%43: boolean = call @skate.io.File.move#default.replace(arg0%41, arg1%42)
+        call @skate.io.File.move(arg0%41, arg1%42, arg2%43)
+    }), moveOnto%5, moveOntoKept%6, call index.outcome({
+        let arg0%44: string = g15
+        let arg1%45: string = "work/a.txt"
+        let arg2%46: boolean = call @skate.io.File.move#default.replace(arg0%44, arg1%45)
+        call @skate.io.File.move(arg0%44, arg1%45, arg2%46)
+    }), moveReplace%7, moveReplaceLeft%8 }
+    {
+        let result%50: Result<void, FileError> = {
+            let arg0%48: string = "work/b.txt"
+            let arg1%49: boolean = call @skate.io.File.remove#default.recursive(arg0%48)
+            call @skate.io.File.remove(arg0%48, arg1%49)
+        }
+        if(is_failure(result%50), panic("removed", cause: result%50), unwrap_ok(result%50))
+    }
+    {
+        let result%53: Result<void, FileError> = {
+            let arg0%51: string = "work/c.txt"
+            let arg1%52: boolean = call @skate.io.File.remove#default.recursive(arg0%51)
+            call @skate.io.File.remove(arg0%51, arg1%52)
+        }
+        if(is_failure(result%53), panic("removed", cause: result%53), unwrap_ok(result%53))
+    }
+    {
+        let result%56: Result<void, FileError> = {
+            let arg0%54: string = "work/linked.txt"
+            let arg1%55: boolean = call @skate.io.File.remove#default.recursive(arg0%54)
+            call @skate.io.File.remove(arg0%54, arg1%55)
+        }
+        if(is_failure(result%56), panic("removed", cause: result%56), unwrap_ok(result%56))
+    }
+    {
+        let result%57: Result<void, FileError> = call @skate.io.File.remove("work/moved", true)
+        if(is_failure(result%57), panic("removed", cause: result%57), unwrap_ok(result%57))
+    }
+    return result%47
+}
+
+fn index.readOnly(): string {
+    return "shelf/a.txt"
+}
+
+fn index.entry(): string {
+    return "work"
+}
+
+fn index.folder(): string {
+    return "shelf/inner"
+}

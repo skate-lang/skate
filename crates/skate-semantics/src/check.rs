@@ -5683,31 +5683,38 @@ impl Checker<'_> {
                 range: trimmed_range(literal),
             });
         }
-        let file_use = match name.as_str() {
-            "FileReader.open" | "File.read" => Some(crate::FileUse::Read),
-            "FileWriter.open" | "File.write" => Some(crate::FileUse::Write),
-            "File.remove" => Some(crate::FileUse::Remove),
-            "File.inspect" => Some(crate::FileUse::Inspect),
-            "File.createFolder" => Some(crate::FileUse::CreateFolder),
-            "File.list" => Some(crate::FileUse::List),
-            _ => None,
+        // What each path argument is used for: `File.move` and
+        // `File.copy` take two.
+        let file_uses: &[crate::FileUse] = match name.as_str() {
+            "FileReader.open" | "File.read" => &[crate::FileUse::Read],
+            "FileWriter.open" | "File.write" => &[crate::FileUse::Write],
+            "File.remove" => &[crate::FileUse::Remove],
+            "File.inspect" => &[crate::FileUse::Inspect],
+            "File.createFolder" => &[crate::FileUse::CreateFolder],
+            "File.list" => &[crate::FileUse::List],
+            "File.move" => &[crate::FileUse::Remove, crate::FileUse::Write],
+            "File.copy" => &[crate::FileUse::Read, crate::FileUse::Write],
+            _ => &[],
         };
-        if let Some(file_use) = file_use
+        if !file_uses.is_empty()
             && self.program.info(callee_def.file).module == "@skate.io"
             && !self.program.info(file).is_std
-            && let Some(literal) = args.first()
-            && literal.kind() == LITERAL
-            && !literal.text().to_string().contains('\\')
-            && let Some(text) = string_value(literal.text().to_string().trim())
         {
-            self.analysis.file_paths.push((
-                crate::ClientDestination {
-                    text,
-                    file,
-                    range: trimmed_range(literal),
-                },
-                file_use,
-            ));
+            for (literal, file_use) in args.iter().zip(file_uses) {
+                if literal.kind() == LITERAL
+                    && !literal.text().to_string().contains('\\')
+                    && let Some(text) = string_value(literal.text().to_string().trim())
+                {
+                    self.analysis.file_paths.push((
+                        crate::ClientDestination {
+                            text,
+                            file,
+                            range: trimmed_range(literal),
+                        },
+                        *file_use,
+                    ));
+                }
+            }
         }
         // A channel named `''` is refused every time it's configured, so
         // a literal one is refused here (decisions: *WebSockets and

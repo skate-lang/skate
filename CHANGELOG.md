@@ -133,6 +133,18 @@ do for you.
   The folder a `[files]` entry names is never removed: `skate check`
   says so for a path written in the call (E0719), with how to empty it
   instead.
+- **`File.move(from, to, replace = false)` moves or renames a file or
+  folder in one step.** Without `replace`, something at `to` is
+  `'exists'`, said by the operating system in the same step as the
+  move, so of two moving to one name exactly one wins. Across
+  filesystems it's refused, saying so, never done as a copy and a
+  removal. Both paths need `[files] write`.
+- **`File.copy(from, to, replace = false)` copies a file**, a piece at
+  a time, following a link at `from` inside the grant; the copy is its
+  owner's only. Without `replace` a file at `to` is `'exists'`; with it
+  the copy is put in place whole, as `'replace'` does. A folder is
+  refused. `from` needs `[files] read` or `write`, and `to` `write`.
+  `skate check` reads both paths written in a move or a copy (E0719).
 - **A `FileError` says which kind of failure it is**, in `problem`:
   `'missing'`, `'exists'`, `'notAllowed'` or `'other'`, so a program
   can skip a file that isn't there without comparing `reason`'s text,

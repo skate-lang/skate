@@ -36,6 +36,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.File.list", list),
     ("@skate.io.File.inspect", inspect),
     ("@skate.io.File.createFolder", create_folder),
+    ("@skate.io.File.move", move_path),
+    ("@skate.io.File.copy", copy),
 ];
 
 /// How much a writer holds back, and a reader reads ahead for lines.
@@ -257,7 +259,26 @@ fn opened(vm: &Vm<'_>, type_name: &str, path: String, state: State) -> Value {
 /// A `FileError` for `path`, met while doing `verb` to it (`open`,
 /// `remove`): its message says ``couldn't remove `notes.txt`: …``.
 fn file_error(vm: &Vm<'_>, verb: &str, path: &str, failure: Failure) -> Value {
-    let doing = format!("{verb} `{path}`");
+    failed_doing(vm, &format!("{verb} `{path}`"), path, failure)
+}
+
+/// A `FileError` met while doing `verb` from `from` to `to` (``move
+/// `a.txt` to `b.txt` ``), whose `path` is the one it's about.
+fn two_path_error(
+    vm: &Vm<'_>,
+    verb: &str,
+    from: &str,
+    to: &str,
+    (failure, side): (Failure, files::Side),
+) -> Value {
+    let path = match side {
+        files::Side::From => from,
+        files::Side::To => to,
+    };
+    failed_doing(vm, &format!("{verb} `{from}` to `{to}`"), path, failure)
+}
+
+fn failed_doing(vm: &Vm<'_>, doing: &str, path: &str, failure: Failure) -> Value {
     let error = vm.std_record(
         "FileError",
         &[
@@ -559,5 +580,27 @@ fn inspect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             ],
         )),
         Err(failure) => file_error(vm, "inspect", &path, failure),
+    })
+}
+
+/// `File.move(from, to, replace)`.
+fn move_path(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let from = vm.arg(args, 0).as_str().to_string();
+    let to = vm.arg(args, 1).as_str().to_string();
+    let replace = vm.arg(args, 2).as_bool();
+    Ok(match files::move_path(&from, &to, replace) {
+        Ok(()) => Value::ok(Value::Null),
+        Err(failed) => two_path_error(vm, "move", &from, &to, failed),
+    })
+}
+
+/// `File.copy(from, to, replace)`.
+fn copy(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let from = vm.arg(args, 0).as_str().to_string();
+    let to = vm.arg(args, 1).as_str().to_string();
+    let replace = vm.arg(args, 2).as_bool();
+    Ok(match files::copy_file(&from, &to, replace) {
+        Ok(()) => Value::ok(Value::Null),
+        Err(failed) => two_path_error(vm, "copy", &from, &to, failed),
     })
 }

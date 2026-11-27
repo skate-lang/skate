@@ -688,62 +688,16 @@ fn unique() -> String {
 /// a link swapped in while it runs on every system Skate builds for).
 pub(crate) fn remove(text: &str, recursive: bool) -> Result<(), Failure> {
     let files = files();
-    refuse_dot_dot(text)?;
-    let asked = clean(&files.directory.join(text));
-    if let Some(entry) = files
-        .entries
-        .iter()
-        .find(|entry| entry.folder && entry.lexical == asked)
-    {
-        return Err(listed_folder_kept(text, entry));
-    }
-    writable(text, Access::Write, "remove").map_err(Failure::not_allowed)?;
-    check(text, Access::Write).map_err(|r| Failure::not_allowed(r.0))?;
-    if let Some(stored) = misspelt(&files.directory, text) {
-        return Err(Failure::not_allowed(format!(
-            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
-        )));
-    }
-    // The folder it's in with its links followed, and the last part as
-    // it is: a link there is what's removed.
-    let (Some(parent), Some(name)) = (asked.parent(), asked.file_name()) else {
-        return Err(Failure::not_allowed(format!(
-            "`{text}` names no file or folder to remove"
-        )));
-    };
-    let target = resolve(parent).join(name);
-    if let Some(entry) = files
-        .entries
-        .iter()
-        .find(|entry| entry.folder && entry.resolved == target)
-    {
-        return Err(listed_folder_kept(text, entry));
-    }
-    let writable_entry = |folder_only: bool| {
-        files.entries.iter().any(|entry| {
-            entry.access == Access::Write
-                && (entry.folder || !folder_only)
-                && covers(&entry.resolved, entry.folder, &target)
-        })
-    };
-    if !writable_entry(false) {
-        return Err(Failure::not_allowed(format!(
-            "`{text}` is in a folder `skate.toml`'s `[files] write` lists, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] write`",
-            parent.display(),
-            resolve(parent).display(),
-        )));
-    }
-    match std::fs::symlink_metadata(&target) {
+    let place = unfollowed(&files, text, "remove")?;
+    match std::fs::symlink_metadata(&place.target) {
         Ok(meta) if meta.is_dir() => {
-            if !writable_entry(true) {
-                return Err(Failure::not_allowed(format!(
-                    "`{text}` is a folder, and `skate.toml`'s `[files] write` lists it as a file, which never lets a folder be removed: list the folder it's in, ending in `/`"
-                )));
+            if !place.in_folder {
+                return Err(file_entry_folder(text, "removed"));
             }
             let removed = if recursive {
-                std::fs::remove_dir_all(&target)
+                std::fs::remove_dir_all(&place.target)
             } else {
-                std::fs::remove_dir(&target)
+                std::fs::remove_dir(&place.target)
             };
             removed.map_err(|e| match e.kind() {
                 std::io::ErrorKind::DirectoryNotEmpty => Failure::new(
@@ -755,18 +709,263 @@ pub(crate) fn remove(text: &str, recursive: bool) -> Result<(), Failure> {
                 _ => os_failure(text, Access::Write, &e),
             })
         }
-        Ok(_) => std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e)),
+        Ok(_) => {
+            std::fs::remove_file(&place.target).map_err(|e| os_failure(text, Access::Write, &e))
+        }
         Err(e) => Err(os_failure(text, Access::Read, &e)),
     }
 }
 
-/// The refusal to remove the folder `entry` names, which `text` is.
-fn listed_folder_kept(text: &str, entry: &Granted) -> Failure {
+/// Where a path the program `verb`s itself (removes, moves) is, with the
+/// links in the folder it's in followed and its last part as it is, so a
+/// link there is what's acted on, never what it leads to; checked as
+/// [`open`] checks a path for writing. The folder an entry names is
+/// refused: the deployment put it there.
+struct Place {
+    target: PathBuf,
+    /// Whether a folder entry holds it, which a folder there needs: a
+    /// file entry never lets a folder be removed or moved.
+    in_folder: bool,
+}
+
+fn unfollowed(files: &Files, text: &str, verb: &str) -> Result<Place, Failure> {
+    refuse_dot_dot(text)?;
+    let asked = clean(&files.directory.join(text));
+    if let Some(entry) = files
+        .entries
+        .iter()
+        .find(|entry| entry.folder && entry.lexical == asked)
+    {
+        return Err(listed_folder_kept(text, entry, verb));
+    }
+    writable(text, Access::Write, verb).map_err(Failure::not_allowed)?;
+    check(text, Access::Write).map_err(|r| Failure::not_allowed(r.0))?;
+    if let Some(stored) = misspelt(&files.directory, text) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    let (Some(parent), Some(name)) = (asked.parent(), asked.file_name()) else {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` names no file or folder to {verb}"
+        )));
+    };
+    let target = resolve(parent).join(name);
+    if let Some(entry) = files
+        .entries
+        .iter()
+        .find(|entry| entry.folder && entry.resolved == target)
+    {
+        return Err(listed_folder_kept(text, entry, verb));
+    }
+    let writable_entry = |folder_only: bool| {
+        files.entries.iter().any(|entry| {
+            entry.access == Access::Write
+                && (entry.folder || !folder_only)
+                && covers(&entry.resolved, entry.folder, &target)
+        })
+    };
+    if !writable_entry(false) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is in a folder `skate.toml`'s `[files] write` lists, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] write`",
+            resolve(parent).display(),
+            resolve(parent).display(),
+        )));
+    }
+    Ok(Place {
+        in_folder: writable_entry(true),
+        target,
+    })
+}
+
+/// The refusal of a folder `text` names that a file entry, not a folder
+/// entry, allows: it can't be `done` (removed, moved).
+fn file_entry_folder(text: &str, done: &str) -> Failure {
     Failure::not_allowed(format!(
-        "`{text}` is the folder that `'{}'` in `skate.toml`'s `[files] {}` names, and the program may change what's in it but never remove it: to empty it, list it with `File.list` and remove each name",
+        "`{text}` is a folder, and `skate.toml`'s `[files] write` lists it as a file, which never lets a folder be {done}: list the folder it's in, ending in `/`"
+    ))
+}
+
+/// The refusal to `verb` the folder `entry` names, which `text` is.
+fn listed_folder_kept(text: &str, entry: &Granted, verb: &str) -> Failure {
+    Failure::not_allowed(format!(
+        "`{text}` is the folder that `'{}'` in `skate.toml`'s `[files] {}` names, and the program may change what's in it but never {verb} it: to empty it, list it with `File.list` and remove each name",
         entry.text,
         entry.access.key(),
     ))
+}
+
+/// Moves what's at `from` to `to`, in one step on one filesystem: a
+/// file, a folder, or a link itself (never what it leads to). Both must
+/// be allowed for writing, as [`remove`] allows `from` and as a new
+/// file is allowed at `to`; a folder needs a folder entry at both ends.
+/// Without `replace`, something at `to` is refused by the operating
+/// system in the same step (`renameat2` with `RENAME_NOREPLACE` on
+/// Linux, `renameatx_np` with `RENAME_EXCL` on macOS), so of two moving
+/// to one name exactly one wins. Across filesystems it's refused, never
+/// done as a copy and a removal. Why not, and which path it's about.
+pub(crate) fn move_path(from: &str, to: &str, replace: bool) -> Result<(), (Failure, Side)> {
+    let files = files();
+    let source = unfollowed(&files, from, "move").map_err(Side::from)?;
+    let meta = std::fs::symlink_metadata(&source.target)
+        .map_err(|e| (os_failure(from, Access::Read, &e), Side::From))?;
+    if meta.is_dir() && !source.in_folder {
+        return Err((file_entry_folder(from, "moved"), Side::From));
+    }
+    let destination = unfollowed(&files, to, "move to").map_err(Side::to)?;
+    if meta.is_dir() && !destination.in_folder {
+        return Err((
+            Failure::not_allowed(format!(
+                "`{from}` is a folder, and `skate.toml`'s `[files] write` lists `{to}` as a file, which never lets a folder be put there: move it into a folder `[files] write` lists"
+            )),
+            Side::To,
+        ));
+    }
+    let moved = if replace {
+        std::fs::rename(&source.target, &destination.target)
+            .map_err(|e| rustix::io::Errno::from_io_error(&e))
+    } else {
+        rustix::fs::renameat_with(
+            rustix::fs::CWD,
+            &source.target,
+            rustix::fs::CWD,
+            &destination.target,
+            rustix::fs::RenameFlags::NOREPLACE,
+        )
+        .map_err(Some)
+    };
+    moved.map_err(|errno| {
+        let errno = errno.unwrap_or(rustix::io::Errno::IO);
+        match errno {
+            rustix::io::Errno::NOTEMPTY | rustix::io::Errno::EXIST if replace => (
+                Failure::new(
+                    Problem::Exists,
+                    format!(
+                        "`{to}` is a folder with something in it, which a move never replaces: remove it first, or choose another name"
+                    ),
+                ),
+                Side::To,
+            ),
+            rustix::io::Errno::EXIST | rustix::io::Errno::NOTEMPTY => (
+                Failure::new(
+                    Problem::Exists,
+                    format!(
+                        "`{to}` is there already: choose another name, or pass `replace = true` to put `{from}` in its place"
+                    ),
+                ),
+                Side::To,
+            ),
+            rustix::io::Errno::XDEV => (
+                Failure::new(
+                    Problem::Other,
+                    format!(
+                        "`{from}` and `{to}` are on different filesystems, and a move is one step only on one: copy it with `File.copy` and then remove it, if a copy that isn't one step will do"
+                    ),
+                ),
+                Side::From,
+            ),
+            rustix::io::Errno::NOENT => (
+                os_failure(to, Access::Write, &std::io::Error::from(errno)),
+                Side::To,
+            ),
+            rustix::io::Errno::INVAL if !replace => (
+                Failure::new(
+                    Problem::Other,
+                    format!(
+                        "the filesystem `{to}` is on can't move a file without replacing one in a single step, or `{to}` is inside `{from}`"
+                    ),
+                ),
+                Side::To,
+            ),
+            rustix::io::Errno::INVAL => (
+                Failure::new(Problem::Other, format!("`{to}` is inside `{from}`")),
+                Side::To,
+            ),
+            other => (
+                os_failure(from, Access::Write, &std::io::Error::from(other)),
+                Side::From,
+            ),
+        }
+    })
+}
+
+/// Which of two paths a failure is about, for its `FileError`'s `path`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Side {
+    From,
+    To,
+}
+
+impl Side {
+    fn from(failure: Failure) -> (Failure, Side) {
+        (failure, Side::From)
+    }
+
+    fn to(failure: Failure) -> (Failure, Side) {
+        (failure, Side::To)
+    }
+}
+
+/// Copies the file at `from` to `to`, streamed rather than read whole:
+/// `from` is opened as [`open`] opens a file for reading, a link inside
+/// the grant followed, and `to` as it opens one for writing, its new
+/// file its owner's only. Without `replace`, a file at `to` is refused
+/// in the same step as making it (`O_EXCL`), and a copy that fails part
+/// way removes what it made; with it, the copy is written beside `to`
+/// and renamed over it, as `'replace'` does, so a reader never sees part
+/// of it. Only a file is copied. Why not, and which path it's about.
+pub(crate) fn copy_file(from: &str, to: &str, replace: bool) -> Result<(), (Failure, Side)> {
+    let Opened { file: mut source, .. } = open(from, Opening::Read).map_err(|failure| {
+        if failure == folder_failure() {
+            Failure::new(
+                Problem::Other,
+                "it's a folder, and `File.copy` copies one file: make the folder with `File.createFolder`, then copy each file in it",
+            )
+        } else {
+            failure
+        }
+    })
+    .map_err(Side::from)?;
+    let opening = if replace {
+        Opening::Replace
+    } else {
+        Opening::Create
+    };
+    let Opened {
+        file: mut copy,
+        replacing,
+    } = open(to, opening).map_err(|failure| {
+        if failure.problem == Problem::Exists {
+            Failure::new(
+                Problem::Exists,
+                format!(
+                    "`{to}` is there already: choose another name, or pass `replace = true` to write over it"
+                ),
+            )
+        } else {
+            failure
+        }
+    })
+    .map_err(Side::to)?;
+    let copied = std::io::copy(&mut source, &mut copy).and_then(|_| copy.sync_data());
+    match (copied, replacing) {
+        (Ok(()), Some(replacing)) => replacing
+            .finish()
+            .map_err(|e| (os_failure(to, Access::Write, &e), Side::To)),
+        (Ok(()), None) => Ok(()),
+        (Err(e), Some(replacing)) => {
+            replacing.abandon();
+            Err((os_failure(to, Access::Write, &e), Side::To))
+        }
+        (Err(e), None) => {
+            // The file is this copy's own, made by it: what's in it is
+            // only part of `from`.
+            if let Ok((made, _)) = path(to, Access::Write) {
+                let _ = std::fs::remove_file(made);
+            }
+            Err((os_failure(to, Access::Write, &e), Side::To))
+        }
+    }
 }
 
 /// Makes the folder `text` names, and every folder above it that's
@@ -1522,6 +1721,7 @@ mod tests {
             "std::fs::remove_dir_all",
             "std::fs::rename",
             "std::fs::copy",
+            "rustix::fs::renameat_with",
             "rusqlite::Connection::open_with_flags",
             "std::os::unix::net::UnixStream::connect",
         ] {
@@ -1925,6 +2125,160 @@ mod tests {
             Err(Problem::NotAllowed)
         );
         assert!(dir.path().join("listed").is_dir());
+    }
+
+    /// Of many runs moving a file each to one name without `replace`,
+    /// exactly one wins and every other is told it's there, with the
+    /// winner's file in place: the check and the move are one step. A
+    /// check-then-rename would let several win, each over the last.
+    #[test]
+    fn of_many_moves_to_one_name_exactly_one_wins() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let grants = FileGrants {
+            read: Vec::new(),
+            write: vec![entry("race/")],
+        };
+        let granted = Files::new(&grants, dir.path());
+        std::fs::create_dir(dir.path().join("race")).expect("race/");
+        const RUNS: usize = 16;
+        for run in 0..RUNS {
+            std::fs::write(dir.path().join(format!("race/{run}.txt")), format!("{run}"))
+                .expect("a file");
+        }
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(RUNS));
+        let outcomes: Vec<Result<(), Problem>> = (0..RUNS)
+            .map(|run| {
+                let granted = granted.clone();
+                let barrier = std::sync::Arc::clone(&barrier);
+                std::thread::spawn(move || {
+                    set_files(granted, true);
+                    barrier.wait();
+                    move_path(&format!("race/{run}.txt"), "race/won.txt", false).map_err(
+                        |(failure, side)| {
+                            assert_eq!(side, Side::To);
+                            failure.problem
+                        },
+                    )
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|thread| thread.join().expect("a run"))
+            .collect();
+        let won: Vec<usize> = (0..RUNS).filter(|run| outcomes[*run].is_ok()).collect();
+        assert_eq!(won.len(), 1, "{outcomes:?}");
+        assert!(
+            outcomes
+                .iter()
+                .all(|outcome| outcome.is_ok() || *outcome == Err(Problem::Exists))
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("race/won.txt")).expect("moved"),
+            format!("{}", won[0])
+        );
+        // Every loser's file is where it was.
+        for run in (0..RUNS).filter(|run| *run != won[0]) {
+            assert!(dir.path().join(format!("race/{run}.txt")).exists());
+        }
+    }
+
+    /// A link is moved itself, wherever it leads; a copy follows a link
+    /// inside the grant and is its owner's only whatever its source's
+    /// mode; and a copy that would replace a file without `replace` is
+    /// refused, leaving it.
+    #[test]
+    fn moving_takes_a_link_and_copying_makes_a_file_of_its_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = granted(&[], &["data/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::write(outside.path().join("kept.txt"), "kept").expect("a file");
+        std::fs::create_dir(dir.path().join("data")).expect("data/");
+        std::os::unix::fs::symlink(
+            outside.path().join("kept.txt"),
+            dir.path().join("data/away"),
+        )
+        .expect("a link");
+        move_path("data/away", "data/moved", false).expect("moved");
+        let moved = std::fs::symlink_metadata(dir.path().join("data/moved")).expect("there");
+        assert!(moved.file_type().is_symlink());
+        assert!(outside.path().join("kept.txt").exists());
+        std::fs::write(dir.path().join("data/open.txt"), "open").expect("a file");
+        std::fs::set_permissions(
+            dir.path().join("data/open.txt"),
+            std::fs::Permissions::from_mode(0o644),
+        )
+        .expect("readable by all");
+        copy_file("data/open.txt", "data/copy.txt", false).expect("copied");
+        let mode = std::fs::metadata(dir.path().join("data/copy.txt"))
+            .expect("copied")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::write(dir.path().join("data/open.txt"), "changed").expect("a file");
+        let refused = copy_file("data/open.txt", "data/copy.txt", false).expect_err("refused");
+        assert_eq!((refused.0.problem, refused.1), (Problem::Exists, Side::To));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("data/copy.txt")).expect("kept"),
+            "open"
+        );
+        // A link out of the grant isn't followed to copy what it leads to.
+        let refused = copy_file("data/moved", "data/secret.txt", false).expect_err("refused");
+        assert_eq!(
+            (refused.0.problem, refused.1),
+            (Problem::NotAllowed, Side::From)
+        );
+        assert!(!dir.path().join("data/secret.txt").exists());
+    }
+
+    /// A move across filesystems is refused, saying so, and leaves the
+    /// file where it was: never a copy and a removal. It needs a second
+    /// filesystem beside the temporary folder's: Linux's `/dev/shm`, or
+    /// macOS's read-only system volume (`/usr/share`, nothing written
+    /// there), and where there's none it says so and checks nothing.
+    #[test]
+    fn a_move_across_filesystems_is_refused() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = tempfile::tempdir().expect("a folder");
+        let shm = Path::new("/dev/shm")
+            .is_dir()
+            .then(|| tempfile::tempdir_in("/dev/shm").ok())
+            .flatten()
+            .filter(|other| {
+                std::fs::metadata(other.path()).map(|m| m.dev()).ok()
+                    != std::fs::metadata(dir.path()).map(|m| m.dev()).ok()
+            });
+        let other = match &shm {
+            Some(other) => other.path().to_path_buf(),
+            None if cfg!(target_os = "macos") => PathBuf::from("/usr/share"),
+            None => {
+                eprintln!("no second filesystem to move across: nothing checked");
+                return;
+            }
+        };
+        let here = format!("{}/", dir.path().display());
+        let there = format!("{}/", other.display());
+        let grants = FileGrants {
+            read: Vec::new(),
+            write: vec![entry(&here), entry(&there)],
+        };
+        set_files(Files::new(&grants, dir.path()), true);
+        let from = dir.path().join("a.txt");
+        std::fs::write(&from, "a").expect("a file");
+        let to = other.join(format!("skate-move-{}.txt", unique()));
+        let (failure, _) = move_path(
+            from.to_str().expect("UTF-8"),
+            to.to_str().expect("UTF-8"),
+            false,
+        )
+        .expect_err("refused");
+        assert_eq!(failure.problem, Problem::Other);
+        assert!(
+            failure.reason.contains("different filesystems"),
+            "{}",
+            failure.reason
+        );
+        assert!(from.exists());
+        assert!(!to.exists());
     }
 
     /// Removing a symbolic link inside the grant removes the link, never

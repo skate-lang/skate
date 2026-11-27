@@ -7,7 +7,8 @@
 //! for [FileReader.open] and [File.read], a folder there for
 //! [File.list], either for [File.inspect], and a file in `write` for
 //! [FileWriter.open], [File.write] and [File.remove], or a folder there
-//! for [File.createFolder].
+//! for [File.createFolder]. [File.move] needs both its paths in `write`,
+//! and [File.copy] its `from` in either and its `to` in `write`.
 //!
 //! ## Standard output and error {#standard-output}
 //!
@@ -78,7 +79,10 @@
 //! - **[File.createFolder] makes a folder**, with any missing above it,
 //!   and is happy with one that's there; **[File.remove]** removes a
 //!   file, an empty folder, or with `recursive = true` a folder and
-//!   everything in it, never following a symbolic link.
+//!   everything in it, never following a symbolic link. **[File.move]**
+//!   moves or renames one in a single step, and **[File.copy]** copies
+//!   a file; neither replaces what's at the new path without `replace =
+//!   true`.
 //! - **[File.inspect] says what's at a path**: a file, a folder, its
 //!   size and when it last changed, or `null` when nothing is there.
 //!   It says what was there when it looked, so never decide a write by
@@ -103,8 +107,8 @@
 //!   `files` capability** in a package
 //!   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
 //!   `[files]`; reading or writing one the app opened needs nothing.
-//! - Renaming, and permissions other than the owner's,
-//!   are **(later)**.
+//! - Permissions other than the owner's, and copying a folder, are
+//!   **(later)**.
 
 import @skate.timestamp [Timestamp];
 
@@ -365,6 +369,44 @@ export constant File.remove = (
 /// a missing folder above the entry's is one whose `problem` is
 /// `'missing'`.
 export constant File.createFolder = (path: string): Result<void, FileError> => native;
+
+/// Moves the file or folder at `from` to `to`, in one step: a reader
+/// sees it at one path or the other, never neither. A rename is a move
+/// within a folder. Both paths must be in `skate.toml`'s `[files]
+/// write`, as for [File.remove], and a folder needs a folder entry at
+/// both ends; the folder `to` goes in must exist. A symbolic link at
+/// `from` is moved itself, never what it points at.
+///
+/// Without `replace`, something already at `to` is a [FileError] whose
+/// `problem` is `'exists'`, said by the operating system in the same
+/// step as the move, so of two moving to one name exactly one wins.
+/// With it, a file at `to` is replaced, atomically. A move is one step
+/// only on one filesystem, so across two it's refused, saying so, and
+/// never done quietly as a copy and a removal.
+export constant File.move = (
+    from: string,
+    to: string,
+    replace: boolean = false,
+): Result<void, FileError> => native;
+
+/// Copies the file at `from` to `to`, read and written a piece at a
+/// time, so a big file isn't held whole. `from` must be in `skate.toml`'s
+/// `[files] read` or `write` and `to` in `write`, and the folder `to`
+/// goes in must exist. A symbolic link at `from` is followed inside the
+/// grant, as opening follows it. The copy is its owner's only. Only a
+/// file is copied: a folder is a [FileError] whose `problem` is
+/// `'other'`.
+///
+/// Without `replace`, a file already at `to` is a `FileError` whose
+/// `problem` is `'exists'`, refused in the same step as making the copy,
+/// and a copy that fails part way removes what it made. With it, the
+/// copy is written beside `to` and put in its place whole, as
+/// `'replace'` does, so a reader never sees part of it.
+export constant File.copy = (
+    from: string,
+    to: string,
+    replace: boolean = false,
+): Result<void, FileError> => native;
 
 /// What's at a path, from [File.inspect].
 export type FileDetails = {

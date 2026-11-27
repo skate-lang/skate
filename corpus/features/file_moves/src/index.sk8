@@ -1,0 +1,101 @@
+// feature: `File.move` onto an existing file with and without `replace`, of a folder, and never out of a read-only grant or of a listed folder; `File.copy` of a file, of a link, onto an existing file with and without `replace`, and never of a folder
+// describes: "@skate.io.sk8"
+// expect: { copied: 'done: alpha', copyAgain: 'exists at work/c.txt: couldn\'t copy `work/b.txt` to `work/c.txt`: `work/c.txt` is there already: choose another name, or pass `replace = true` to write over it', copyFolder: 'other at shelf/inner: couldn\'t copy `shelf/inner` to `work/inner`: it\'s a folder, and `File.copy` copies one file: make the folder with `File.createFolder`, then copy each file in it', copyLink: 'done: alpha', copyLinkKind: 'file 5', copyOut: 'notAllowed', copyReplaced: 'done: first', moveEntry: 'notAllowed at work: couldn\'t move `work` to `work/inside`: `work` is the folder that `\'work/\'` in `skate.toml`\'s `[files] write` names, and the program may change what\'s in it but never move it: to empty it, list it with `File.list` and remove each name', moveFolder: 'done', moveFolderLeft: 'nothing deep', moveMissing: 'missing at work/none: couldn\'t move `work/none` to `work/x`: there\'s no such file', moveOnto: 'exists at work/b.txt: couldn\'t move `work/a.txt` to `work/b.txt`: `work/b.txt` is there already: choose another name, or pass `replace = true` to put `work/a.txt` in its place', moveOntoKept: 'first second', moveReadOnly: 'notAllowed at shelf/a.txt: couldn\'t move `shelf/a.txt` to `work/a.txt`: `shelf/a.txt` is in `skate.toml`\'s `[files] read`, so the program may read it but not move it: add `\'shelf/a.txt\'` to `[files] write`', moveReplace: 'done', moveReplaceLeft: 'nothing first' }
+
+import @skate.io [File, FileDetails, FileError];
+
+// What doing it said: `'done'`, or the failure's kind, the path it's
+// about, and its message.
+constant outcome = (result: Result<void, FileError>): string => match (result) {
+    void => 'done',
+    error: FileError => `{error.problem} at {error.path}: {error.message}`,
+};
+
+// Only the failure's kind, where the message names a path on this
+// computer.
+constant problemOf = (result: Result<void, FileError>): string => match (result) {
+    void => 'done',
+    error: FileError => error.problem,
+};
+
+// What's at `path`: its text, `'a folder'`, or `'nothing'`.
+constant holds = (path: string): string => match (File.inspect(path)) {
+    found: FileDetails => (found.kind == 'file')
+        ? string(File.read(path) ?? panic('read')) ?? panic('UTF-8')
+        : `a {found.kind}`,
+    null => 'nothing',
+    error: FileError => error.message,
+};
+
+// Paths `skate.toml` doesn't allow for what's done with them, held in
+// constants: written in the call, `skate check` refuses them (E0719),
+// and the case shows what happens when they're used anyway.
+constant readOnly = 'shelf/a.txt';
+constant entry = 'work';
+constant folder = 'shelf/inner';
+
+export constant main = (): {
+    copied: string,
+    copyAgain: string,
+    copyFolder: string,
+    copyLink: string,
+    copyLinkKind: string,
+    copyOut: string,
+    copyReplaced: string,
+    moveEntry: string,
+    moveFolder: string,
+    moveFolderLeft: string,
+    moveMissing: string,
+    moveOnto: string,
+    moveOntoKept: string,
+    moveReadOnly: string,
+    moveReplace: string,
+    moveReplaceLeft: string,
+} => {
+    File.write('work/a.txt', bytes('first'), 'create') ?? panic('written');
+    File.write('work/b.txt', bytes('second'), 'create') ?? panic('written');
+    // Without `replace`, neither file changes.
+    constant moveOnto = outcome(File.move('work/a.txt', 'work/b.txt'));
+    constant moveOntoKept = `{holds('work/a.txt')} {holds('work/b.txt')}`;
+    constant moveReplace = outcome(File.move('work/a.txt', 'work/b.txt', replace = true));
+    constant moveReplaceLeft = `{holds('work/a.txt')} {holds('work/b.txt')}`;
+    File.createFolder('work/d/e') ?? panic('made');
+    File.write('work/d/e/f.txt', bytes('deep'), 'create') ?? panic('written');
+    constant moveFolder = outcome(File.move('work/d', 'work/moved'));
+    constant moveFolderLeft = `{holds('work/d')} {holds('work/moved/e/f.txt')}`;
+
+    constant copied = `{outcome(File.copy('shelf/a.txt', 'work/c.txt'))}: {holds('work/c.txt')}`;
+    constant copyAgain = outcome(File.copy('work/b.txt', 'work/c.txt'));
+    constant copyReplaced = `{outcome(File.copy('work/b.txt', 'work/c.txt', replace = true))}: {holds('work/c.txt')}`;
+    // `link` leads to `a.txt`, inside the grant: the copy is of what it
+    // leads to, a file of its own.
+    constant copyLink = `{outcome(File.copy('shelf/link', 'work/linked.txt'))}: {holds('work/linked.txt')}`;
+    constant copyLinkKind = match (File.inspect('work/linked.txt')) {
+        found: FileDetails => `{found.kind} {found.size}`,
+        else => 'nothing',
+    };
+    constant result = {
+        copied,
+        copyAgain,
+        copyFolder: outcome(File.copy(folder, 'work/inner')),
+        copyLink,
+        copyLinkKind,
+        // `out` leads to `secret.txt`, which no entry allows.
+        copyOut: problemOf(File.copy('shelf/out', 'work/out.txt')),
+        copyReplaced,
+        moveEntry: outcome(File.move(entry, 'work/inside')),
+        moveFolder,
+        moveFolderLeft,
+        moveMissing: outcome(File.move('work/none', 'work/x')),
+        moveOnto,
+        moveOntoKept,
+        moveReadOnly: outcome(File.move(readOnly, 'work/a.txt')),
+        moveReplace,
+        moveReplaceLeft,
+    };
+    File.remove('work/b.txt') ?? panic('removed');
+    File.remove('work/c.txt') ?? panic('removed');
+    File.remove('work/linked.txt') ?? panic('removed');
+    File.remove('work/moved', recursive = true) ?? panic('removed');
+    return result;
+};

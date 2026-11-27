@@ -84,6 +84,7 @@ const VERBS: &[&str] = &[
     "match",
     "matches",
     "merge",
+    "move",
     "open",
     "pad",
     "parse",

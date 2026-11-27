@@ -1180,6 +1180,48 @@ export constant wrong = (): Result<void, FileError> => {
     assert!(text.contains("3 errors"), "{text}");
 }
 
+/// `File.move` and `File.copy` take two paths, and both literals are
+/// read: a move needs `write` on both, a copy `read` on `from` and
+/// `write` on `to`. The witnesses are a copy from a file under `read`
+/// passing where a move from it is refused, and each end refused alone.
+#[test]
+fn both_paths_of_a_move_or_a_copy_are_checked_against_files() {
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['docs/']\nwrite = ['uploads/']\n",
+        skate_config::toolchain()
+    );
+    let source = "import @skate.io [File, FileError];
+
+export constant fine = (): Result<void, FileError> => {
+    try File.move('uploads/a.png', 'uploads/b.png');
+    try File.copy('docs/a.md', 'uploads/a.md', replace = true);
+};
+
+export constant wrong = (): Result<void, FileError> => {
+    try File.move('docs/a.md', 'uploads/a.md');
+    try File.move('uploads/a.png', 'elsewhere/a.png');
+    try File.copy('secret.txt', 'uploads/secret.txt');
+    try File.copy('docs/a.md', 'docs/b.md');
+};
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    for refused in [
+        "error[E0719]: `docs/a.md` isn't in `skate.toml`'s `[files] write` for any profile",
+        "error[E0719]: `elsewhere/a.png` isn't in `skate.toml`'s `[files] write` for any profile",
+        "error[E0719]: `secret.txt` isn't in `skate.toml`'s `[files] read` for any profile",
+        "error[E0719]: `docs/b.md` isn't in `skate.toml`'s `[files] write` for any profile",
+    ] {
+        assert!(text.contains(refused), "{refused}\n{text}");
+    }
+    assert!(text.contains("4 errors"), "{text}");
+}
+
 /// With no `[files]` at all, the fix adds the section.
 #[test]
 fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {

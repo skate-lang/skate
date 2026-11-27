@@ -25,7 +25,8 @@ Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
 [`File.list`](#File.list), either for [`File.inspect`](#File.inspect), and a file in `write` for
 [`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove), or a folder there
-for [`File.createFolder`](#File.createFolder).
+for [`File.createFolder`](#File.createFolder). [`File.move`](#File.move) needs both its paths in `write`,
+and [`File.copy`](#File.copy) its `from` in either and its `to` in `write`.
 
 Standard output and standard error, files, and `Writer` and `Reader`,
 the requirements anything written to or read from meets.
@@ -34,7 +35,7 @@ the requirements anything written to or read from meets.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`File`](#File) · [`File.createFolder`](#File.createFolder) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+**All names:** [`File`](#File) · [`File.copy`](#File.copy) · [`File.createFolder`](#File.createFolder) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.move`](#File.move) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
 ## Recipes {#recipes}
 
@@ -107,7 +108,10 @@ constant save = (picture: bytes): Result<bytes, Error> => {
 - **[`File.createFolder`](#File.createFolder) makes a folder**, with any missing above it,
   and is happy with one that's there; **[`File.remove`](#File.remove)** removes a
   file, an empty folder, or with `recursive = true` a folder and
-  everything in it, never following a symbolic link.
+  everything in it, never following a symbolic link. **[`File.move`](#File.move)**
+  moves or renames one in a single step, and **[`File.copy`](#File.copy)** copies
+  a file; neither replaces what's at the new path without `replace =
+  true`.
 - **[`File.inspect`](#File.inspect) says what's at a path**: a file, a folder, its
   size and when it last changed, or `null` when nothing is there.
   It says what was there when it looked, so never decide a write by
@@ -132,8 +136,8 @@ constant readIfThere = (path: string): Result<string | null, Error> => {
   `files` capability** in a package
   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
   `[files]`; reading or writing one the app opened needs nothing.
-- Renaming, and permissions other than the owner's,
-  are **(later)**.
+- Permissions other than the owner's, and copying a folder, are
+  **(later)**.
 
 ## Types {#types}
 
@@ -435,6 +439,46 @@ what's in it, and `target` must be there already. A file where a
 folder should be is a [`FileError`](#FileError) whose `problem` is `'exists'`, and
 a missing folder above the entry's is one whose `problem` is
 `'missing'`.
+
+#### File.move {#File.move}
+
+```sk8
+constant File.move = (from: string, to: string, replace: boolean = false): Result<void, FileError>
+```
+
+Moves the file or folder at `from` to `to`, in one step: a reader
+sees it at one path or the other, never neither. A rename is a move
+within a folder. Both paths must be in `skate.toml`'s `[files]
+write`, as for [`File.remove`](#File.remove), and a folder needs a folder entry at
+both ends; the folder `to` goes in must exist. A symbolic link at
+`from` is moved itself, never what it points at.
+
+Without `replace`, something already at `to` is a [`FileError`](#FileError) whose
+`problem` is `'exists'`, said by the operating system in the same
+step as the move, so of two moving to one name exactly one wins.
+With it, a file at `to` is replaced, atomically. A move is one step
+only on one filesystem, so across two it's refused, saying so, and
+never done quietly as a copy and a removal.
+
+#### File.copy {#File.copy}
+
+```sk8
+constant File.copy = (from: string, to: string, replace: boolean = false): Result<void, FileError>
+```
+
+Copies the file at `from` to `to`, read and written a piece at a
+time, so a big file isn't held whole. `from` must be in `skate.toml`'s
+`[files] read` or `write` and `to` in `write`, and the folder `to`
+goes in must exist. A symbolic link at `from` is followed inside the
+grant, as opening follows it. The copy is its owner's only. Only a
+file is copied: a folder is a [`FileError`](#FileError) whose `problem` is
+`'other'`.
+
+Without `replace`, a file already at `to` is a `FileError` whose
+`problem` is `'exists'`, refused in the same step as making the copy,
+and a copy that fails part way removes what it made. With it, the
+copy is written beside `to` and put in its place whole, as
+`'replace'` does, so a reader never sees part of it.
 
 #### File.inspect {#File.inspect}
 
