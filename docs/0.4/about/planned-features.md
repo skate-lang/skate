@@ -35,8 +35,8 @@ language as currently designed; this file lists what comes after it.
   executable `.sk8r`.
 - **More of `@skate.io`:** `stdin`, an in-memory buffer and the
   adapters over a `Writer` ([`@skate.io`](../std/io.md) has `stdout`,
-  `stderr`, `print`, files and listing folders); making and renaming
-  folders and files, and a `'createNew'` mode.
+  `stderr`, `print`, and files and folders); permissions other than
+  the owner's, and copying a folder with `File.copy`.
 - **Codec protocols**, one requirement bundle per boundary, declared by
   the format rather than by the language: `JsonCodec`, `SqlCodec` and so
   on, which is how a type that hides what it holds crosses a wire. Today
