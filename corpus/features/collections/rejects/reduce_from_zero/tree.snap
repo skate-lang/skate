@@ -1,0 +1,256 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `reduce` total takes the type of the value it starts from, so decimals are summed from `0.00`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `reduce` total takes the type of the value it starts from, so decimals are summed from `0.00`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/collections\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0311"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The `0` makes the total an `integer`, and the error is where that"
+    WHITESPACE "\n"
+    COMMENT "// was decided: at the `0`, with `0.00` for decimals and `float(0)` for"
+    WHITESPACE "\n"
+    COMMENT "// floats, wherever the total sits in the lambda. Integers summed from"
+    WHITESPACE "\n"
+    COMMENT "// `0` are right, and get nothing."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "prices"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "decimal"
+              L_BRACK "["
+              R_BRACK "]"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "weights"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "float"
+              L_BRACK "["
+              R_BRACK "]"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "counts"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "cost"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "prices"
+              DOT "."
+              NAME_REF
+                IDENT "reduce"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "sum"
+                  COMMA ","
+                  WHITESPACE " "
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "price"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "sum"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "price"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "0"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "weight"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "weights"
+              DOT "."
+              NAME_REF
+                IDENT "reduce"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "total"
+                  COMMA ","
+                  WHITESPACE " "
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "each"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                BIN_EXPR
+                  BIN_EXPR
+                    NAME_REF
+                      IDENT "each"
+                    WHITESPACE " "
+                    STAR "*"
+                    WHITESPACE " "
+                    LITERAL
+                      FRACTION_NUMBER "2.0"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "total"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "0"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "count"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "counts"
+              DOT "."
+              NAME_REF
+                IDENT "reduce"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "sum"
+                  COMMA ","
+                  WHITESPACE " "
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "each"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "sum"
+                  WHITESPACE " "
+                  PLUS "+"
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "each"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                INT_NUMBER "0"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "count"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

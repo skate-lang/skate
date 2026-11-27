@@ -1,0 +1,32 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `reduce` total takes the type of the value it starts from, so decimals are summed from `0.00`"
+---
+error[E0311]: `+` can't be used with `integer` and `decimal`: start the total from `0.00`
+   ╭▸ src/index.sk8:10:64
+   │
+10 │     constant cost = prices.reduce((sum, price) => sum + price, 0);
+   │                                                   ┬──────────  ━ this makes `sum` an `integer`
+   │                                                   │
+   │                                                   `integer` + `decimal`
+   │
+   ╰ note: `reduce` gives `sum` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `decimal` implicitly.
+help: start from `0.00`, so the total is a `decimal`
+   ╭╴
+10 │     constant cost = prices.reduce((sum, price) => sum + price, 0.00);
+   ╰╴                                                                +++
+
+error[E0311]: `+` can't be used with `float` and `integer`: start the total from `float(0)`
+   ╭▸ src/index.sk8:11:75
+   │
+11 │     constant weight = weights.reduce((total, each) => each * 2.0 + total, 0);
+   │                                                       ┬─────────────────  ━ this makes `total` an `integer`
+   │                                                       │
+   │                                                       `float` + `integer`
+   │
+   ╰ note: `reduce` gives `total` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `float` implicitly.
+help: start from `float(0)`, so the total is a `float`
+   ╭╴
+11 -     constant weight = weights.reduce((total, each) => each * 2.0 + total, 0);
+11 +     constant weight = weights.reduce((total, each) => each * 2.0 + total, float(0));
+   ╰╴

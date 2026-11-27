@@ -947,6 +947,40 @@ pub(crate) fn operator(
     }
 }
 
+/// E0311 in a `reduce` lambda whose total was started from a whole
+/// number over decimals or floats: the fix is the initial value, which
+/// `initial` spans and holds, not the lambda. `total` is the lambda's
+/// name for it and `item` the other operand's type.
+pub(crate) fn reduce_start(
+    file: FileId,
+    at: Range<usize>,
+    op: &str,
+    (left, right): (&str, &str),
+    (initial, written): (Range<usize>, &str),
+    (total, item): (&str, &str),
+) -> Diagnostic {
+    let start = if item == "float" {
+        format!("float({written})")
+    } else {
+        format!("{written}.00")
+    };
+    Diagnostic::error(
+        "E0311",
+        format!("`{op}` can't be used with `{left}` and `{right}`: start the total from `{start}`"),
+    )
+    .primary(
+        span(file, initial.clone()),
+        format!("this makes `{total}` an `integer`"),
+    )
+    .secondary(span(file, at), format!("`{left}` {op} `{right}`"))
+    .note(format!("`reduce` gives `{total}` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `{item}` implicitly."))
+    .suggest(
+        format!("start from `{start}`, so the total is a `{item}`"),
+        [Edit::replace(span(file, initial), start.clone())],
+        Applicability::NeedsReview,
+    )
+}
+
 /// E0312: a `void` call used as a value.
 pub(crate) fn void_value(file: FileId, at: Range<usize>, top_level: bool) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0312", "this returns nothing, so it can't be used as a value")

@@ -743,6 +743,51 @@ fn count_with_an_argument_is_filter_then_length() {
     );
 }
 
+/// `reduce(…, 0)` over decimals or floats is reported at the `0`, which
+/// made the total an `integer`, with the start that fits: `0.00` for a
+/// decimal, `float(0)` for a float, whichever side of the operator the
+/// total is on. The nearest wrong answer, which it was: the operator in
+/// the lambda, with "convert one side explicitly". An integer total
+/// over integers is right and reported nowhere.
+#[test]
+fn a_total_started_from_zero_is_fixed_where_it_starts() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/collections/rejects/reduce_from_zero/skate.toml");
+    let (program, analysis) = analyse(&config);
+    let found: Vec<(&str, &str, &str, &str)> = analysis
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let at = d.primary_span().unwrap();
+            let text = &program.files.get(at.file).text;
+            let help = &d.help[0];
+            (
+                d.message.as_str(),
+                &text[at.start..at.end],
+                help.message.as_str(),
+                help.edits[0].replacement.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "`+` can't be used with `integer` and `decimal`: start the total from `0.00`",
+                "0",
+                "start from `0.00`, so the total is a `decimal`",
+                "0.00"
+            ),
+            (
+                "`+` can't be used with `float` and `integer`: start the total from `float(0)`",
+                "0",
+                "start from `float(0)`, so the total is a `float`",
+                "float(0)"
+            ),
+        ]
+    );
+}
+
 /// lz4 is chosen for speed, so its fix keeps that: `'zstd'` alone would
 /// compress at the default `'balanced'`. A level the call already
 /// writes is the user's choice, and stays.

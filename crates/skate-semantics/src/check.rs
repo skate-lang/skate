@@ -3957,6 +3957,40 @@ impl Checker<'_> {
         } else {
             let file = self.file();
             let (l, r) = (types.display(lt), types.display(rt));
+            // `reduce(…, 0)` over decimals: the `0` made the total an
+            // `integer`, so the fix is there, not in the lambda.
+            let started = |total: TypeId, item: TypeId| {
+                matches!(types.kind(total), TypeKind::Int(_))
+                    && (item == types.decimal || item == types.float)
+            };
+            let side = if started(lt, rt) {
+                node.children().find(|c| is_expr(c.kind()))
+            } else if started(rt, lt) {
+                Some(right.clone())
+            } else {
+                None
+            };
+            if let Some((initial, total)) = side.and_then(|side| reduce_start(&side)) {
+                let item = if started(lt, rt) {
+                    r.clone()
+                } else {
+                    l.clone()
+                };
+                self.analysis.diagnostics.push(errors::reduce_start(
+                    file,
+                    trimmed_range(node),
+                    symbol,
+                    (&l, &r),
+                    (trimmed_range(&initial), &initial.text().to_string()),
+                    (&total, &item),
+                ));
+                let error = self.sig.types.error;
+                return self.make(
+                    node,
+                    ExprKind::PrimOp(prim, vec![left_value, right_value]),
+                    error,
+                );
+            }
             let mut rewrite = None;
             let (note, help) = if is_number(types.kind(lt)) && is_number(types.kind(rt)) {
                 (
@@ -7546,6 +7580,46 @@ impl Iteration {
 /// `'n=' + x` written as a template, `` `n={x}` ``: literal text inlined
 /// (numbers too) and the other operands in holes. `None` when an operand doesn't fit
 /// on one line or the text needs escapes a template can't write.
+/// When `operand` is the total of a `reduce` lambda started from a whole
+/// number literal, `items.reduce((total, item) => total + item, 0)`:
+/// that literal, and the total's name.
+fn reduce_start(operand: &SyntaxNode) -> Option<(SyntaxNode, String)> {
+    if operand.kind() != NAME_REF {
+        return None;
+    }
+    let lambda = operand.ancestors().find(|a| a.kind() == LAMBDA_EXPR)?;
+    let total = lambda
+        .children()
+        .find(|c| c.kind() == PARAM_LIST)?
+        .children()
+        .find(|c| c.kind() == PARAM)?;
+    let total = total
+        .children()
+        .find(|c| c.kind() == IDENT_PAT)?
+        .children()
+        .find(|c| c.kind() == NAME)?;
+    let name = total.text().to_string().trim().to_string();
+    if operand.text().to_string().trim() != name {
+        return None;
+    }
+    let arguments = lambda.parent().filter(|p| p.kind() == ARG_LIST)?;
+    let call = arguments.parent().filter(|p| p.kind() == CALL_EXPR)?;
+    let callee = call.children().find(|c| c.kind() == FIELD_EXPR)?;
+    let member = callee.children().filter(|c| c.kind() == NAME_REF).last()?;
+    if member.text() != "reduce" {
+        return None;
+    }
+    let values: Vec<SyntaxNode> = arguments.children().filter(|c| is_expr(c.kind())).collect();
+    let [first, initial] = values.as_slice() else {
+        return None;
+    };
+    let whole = initial.kind() == LITERAL
+        && initial
+            .children_with_tokens()
+            .any(|e| e.kind() == INT_NUMBER);
+    (*first == lambda && whole).then(|| (initial.clone(), name))
+}
+
 fn as_template(node: &SyntaxNode) -> Option<String> {
     let mut out = String::from("`");
     for part in node.children().filter(|c| is_expr(c.kind())) {

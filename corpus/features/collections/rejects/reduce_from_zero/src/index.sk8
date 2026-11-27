@@ -1,0 +1,14 @@
+// feature: a `reduce` total takes the type of the value it starts from, so decimals are summed from `0.00`
+// describes: "language/collections"
+// expect: error E0311
+
+// The `0` makes the total an `integer`, and the error is where that
+// was decided: at the `0`, with `0.00` for decimals and `float(0)` for
+// floats, wherever the total sits in the lambda. Integers summed from
+// `0` are right, and get nothing.
+export constant main = (prices: decimal[], weights: float[], counts: integer[]): integer => {
+    constant cost = prices.reduce((sum, price) => sum + price, 0);
+    constant weight = weights.reduce((total, each) => each * 2.0 + total, 0);
+    constant count = counts.reduce((sum, each) => sum + each, 0);
+    return count;
+};
