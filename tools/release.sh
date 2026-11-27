@@ -11,12 +11,15 @@
 # CHANGELOG.md. A release
 #
 #   1. dates that entry, writes the same day into the version's docs as
-#      `released = 'YYYY-MM-DD'` in docs/X.Y/contents.toml, and commits
-#      them ("Release Skate X.Y.0"),
+#      `released = 'YYYY-MM-DD'` in docs/X.Y/contents.toml, freezes the
+#      Prism grammar its pages load by copying editors/prism/prism-skate.js
+#      to docs/X.Y/prism-skate.js, and commits them ("Release Skate
+#      X.Y.0"),
 #   2. tags that commit `vX.Y.0` (annotated),
 #   3. moves main to `X.(Y+1).0`: copies docs/X.Y/ to docs/X.(Y+1)/,
-#      without the `released` line and with its own version where the
-#      pages name one, leaving docs/X.Y/ as released; then
+#      without the `released` line or the frozen grammar (its pages load
+#      the live one) and with its own version where the pages name one,
+#      leaving docs/X.Y/ as released; then
 #      the workspace version and Cargo.lock, the editor packages that
 #      carry it (`versioned_packages`, and the Zed extension), every `skate = 'X.Y'`,
 #      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
@@ -30,7 +33,8 @@
 # It refuses unless main is checked out, clean (untracked files aside)
 # and level with origin/main, the changelog's top entry is this
 # version's and says something, the version's docs folder has its
-# `skate` line and no `released` one, the next version's docs folder
+# `skate` line and no `released` one or grammar, editors/prism has the
+# grammar to copy, the next version's docs folder
 # doesn't exist yet, and the tag doesn't exist yet. A dry
 # run reports each refusal and carries on, so it can be tried from any
 # branch.
@@ -157,6 +161,14 @@ else
     ! grep -q '^released = ' "$contents" ||
         refuse "$contents already has a \`released\` line, but $current isn't released: take it out"
 fi
+# The grammar the version's pages load once it's released, frozen into
+# its folder.
+grammar=editors/prism/prism-skate.js
+frozen="docs/$current/prism-skate.js"
+[ -f "$grammar" ] ||
+    refuse "there's no $grammar, the Prism grammar to freeze into docs/$current/ for its pages"
+[ ! -e "$frozen" ] ||
+    refuse "$frozen already exists, but $current isn't released, so its pages load the live grammar: take it out, and the release copies $grammar there"
 [ ! -e "docs/$next" ] ||
     refuse "docs/$next/ already exists: the move to $next.0 makes it, as a copy of docs/$current/, so take it out"
 
@@ -176,19 +188,32 @@ release_commit() {
     CURRENT="$current" TODAY="$today" perl -pi -e '
         $_ .= "released = \x27$ENV{TODAY}\x27\n" if /^skate = (["\x27])\Q$ENV{CURRENT}\E\1$/;
     ' "$contents"
-    git add CHANGELOG.md "$contents"
+    # The grammar as it is today, which the released pages keep loading
+    # whatever editors/prism becomes.
+    cp "$grammar" "$frozen"
+    git add CHANGELOG.md "$contents" "$frozen"
     git commit --quiet $verify -m "Release Skate $version"
-    say "committed: Release Skate $version (CHANGELOG.md and $contents dated $today)"
+    # The commit the tag goes on holds the copy, byte for byte.
+    if ! git show HEAD:"$frozen" | cmp -s - "$grammar"; then
+        printf 'release: the release commit has no copy of %s at %s\n' "$grammar" "$frozen" >&2
+        exit 1
+    fi
+    say "committed: Release Skate $version (CHANGELOG.md and $contents dated $today, $grammar frozen as $frozen)"
 }
 
 # Moves the tree to the next minor version, leaving it uncommitted.
 bump() {
     # The released docs stay as they were released; the next version's
     # start as a copy of them, its own from here on. Only the files git
-    # tracks, as committed, without the `released` line.
+    # tracks, as committed, without the `released` line or the frozen
+    # grammar: the next version's pages load the live one. (The site
+    # refuses a released folder with no grammar and an unreleased one
+    # with a grammar, and so does `released_versions_freeze_their_grammar`
+    # in skate-conformance, which the tests below run.)
     mkdir "docs/$next"
     git archive HEAD:"docs/$current" | tar -x -C "docs/$next"
     perl -ni -e 'print unless /^released = /' "docs/$next/contents.toml"
+    rm "docs/$next/prism-skate.js"
     # The ways only the docs name their version, besides the whole
     # tree's below: `skate X.Y.0` as `skate --version` prints it,
     # `"skate": "X.Y"` in a lock, `version X.Y` in the introduction, and

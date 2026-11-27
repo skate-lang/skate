@@ -218,6 +218,68 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
     );
 }
 
+/// What's wrong with `version`'s folder holding a Prism grammar
+/// (`has_grammar`), given whether it's `released`, if anything. A
+/// released version's pages load the `prism-skate.js` that `make
+/// release` froze into its folder, so how its examples look never
+/// changes; the version main carries loads the live one from
+/// `editors/prism`, so a copy in its folder would be one nothing loads,
+/// and would be frozen as it is at the release.
+fn check_grammar(version: &str, released: bool, has_grammar: bool) -> Result<(), String> {
+    let file = format!("docs/{version}/prism-skate.js");
+    match (released, has_grammar) {
+        (true, false) => Err(format!(
+            "there's no {file}, but {version} is released, so its pages load the grammar it \
+             was released with from there: copy it from the release's tag, `git show \
+             v{version}.0:editors/prism/prism-skate.js > {file}`."
+        )),
+        (false, true) => Err(format!(
+            "{file} is a released version's grammar, but {version} isn't released, so its \
+             pages load the live one from editors/prism: take the file out. `make release` \
+             writes it on the day."
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Every released version's folder holds the grammar its pages load,
+/// and the one main carries holds none, as `make release` leaves them.
+#[test]
+fn released_versions_freeze_their_grammar() {
+    let docs = skate_conformance::root().join("docs");
+    for (version, released) in list_versions() {
+        let has_grammar = docs.join(&version).join("prism-skate.js").is_file();
+        if let Err(message) = check_grammar(&version, released.is_some(), has_grammar) {
+            panic!("{message}");
+        }
+    }
+}
+
+/// The check's cases: each pairing of released and grammar.
+#[test]
+fn a_grammar_is_required_or_refused_by_release() {
+    assert_eq!(check_grammar("0.1", true, true), Ok(()));
+    assert_eq!(check_grammar("0.2", false, false), Ok(()));
+    assert_eq!(
+        check_grammar("0.1", true, false),
+        Err(
+            "there's no docs/0.1/prism-skate.js, but 0.1 is released, so its pages load the \
+             grammar it was released with from there: copy it from the release's tag, `git \
+             show v0.1.0:editors/prism/prism-skate.js > docs/0.1/prism-skate.js`."
+                .to_string()
+        )
+    );
+    assert_eq!(
+        check_grammar("0.2", false, true),
+        Err(
+            "docs/0.2/prism-skate.js is a released version's grammar, but 0.2 isn't released, \
+             so its pages load the live one from editors/prism: take the file out. `make \
+             release` writes it on the day."
+                .to_string()
+        )
+    );
+}
+
 #[test]
 fn every_page_is_listed_once_and_every_listed_page_exists() {
     let contents = read_contents();
