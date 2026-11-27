@@ -300,6 +300,30 @@ impl FileGrants {
                 && clean_path(directory, &entry.path).is_some_and(|at| asked.starts_with(at))
         })
     }
+
+    /// Whether the folder `path`, as a program writes it, may be made,
+    /// read off the list without the disk: a folder entry under `write`
+    /// must be it or hold it. A file entry never lets a folder be made.
+    pub fn allows_creating_folder(&self, directory: &Path, path: &str) -> bool {
+        let Some(asked) = clean_path(directory, path) else {
+            return false;
+        };
+        self.write.iter().any(|entry| {
+            entry.folder
+                && clean_path(directory, &entry.path).is_some_and(|at| asked.starts_with(at))
+        })
+    }
+
+    /// Whether `path`, as a program writes it, is the folder an entry
+    /// names (under `read` or `write`), which a program never removes.
+    pub fn names_folder(&self, directory: &Path, path: &str) -> bool {
+        let Some(asked) = clean_path(directory, path) else {
+            return false;
+        };
+        self.read.iter().chain(&self.write).any(|entry| {
+            entry.folder && clean_path(directory, &entry.path).is_some_and(|at| asked == at)
+        })
+    }
 }
 
 /// `text` joined onto `directory`, with its `.` parts dropped; `None`

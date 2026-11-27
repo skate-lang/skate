@@ -1135,6 +1135,51 @@ export constant wrong = (): Result<void, FileError | WriteError> => {
     assert!(text.contains("3 errors"), "{text}");
 }
 
+/// `File.createFolder` needs a folder entry under `write` that is the
+/// folder or holds it, and the fix adds the folder with its `/`; a
+/// file's entry, or a folder under `read`, never lets one be made. A
+/// `File.remove` of the folder an entry names has no line to add, so
+/// its help says how to empty the folder instead.
+#[test]
+fn creating_a_folder_and_removing_a_listed_one_are_checked_against_files() {
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['docs/']\nwrite = ['uploads/', 'notes.txt']\n",
+        skate_config::toolchain()
+    );
+    let source = "import @skate.io [File, FileError];
+
+export constant fine = (): Result<void, FileError> => {
+    try File.createFolder('uploads');
+    try File.createFolder('uploads/2026/11/');
+    try File.remove('uploads/2026', recursive = true);
+};
+
+export constant wrong = (): Result<void, FileError> => {
+    try File.createFolder('docs/new');
+    try File.createFolder('notes.txt');
+    try File.remove('uploads/', recursive = true);
+};
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    for refused in [
+        "error[E0719]: `docs/new/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
+        "error[E0719]: `notes.txt/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
+        "error[E0719]: `uploads` is a folder `skate.toml`'s `[files]` lists, which the program may never remove",
+        "the program may not create this folder",
+        "add `'docs/new/'` to `[files] write`",
+        "help: to empty it, remove what's in it: `for (constant name in try File.list('uploads')) { try File.remove(`uploads/{name}`, recursive = true); }`",
+    ] {
+        assert!(text.contains(refused), "{refused}\n{text}");
+    }
+    assert!(text.contains("3 errors"), "{text}");
+}
+
 /// With no `[files]` at all, the fix adds the section.
 #[test]
 fn a_databases_file_with_no_files_section_is_refused_with_the_section_to_add() {

@@ -92,14 +92,18 @@ fn index.main(): { afterAppend: string, afterReplace: string, climbing: string, 
     let afterAppend%12: string = call index.textOf("out/a.txt")
     let madeAll%13: string = call index.described("out/a.txt")
     {
-        let result%14: Result<void, FileError> = call @skate.io.File.remove("out/a.txt")
-        if(is_failure(result%14), panic("removed", cause: result%14), unwrap_ok(result%14))
+        let result%16: Result<void, FileError> = {
+            let arg0%14: string = "out/a.txt"
+            let arg1%15: boolean = call @skate.io.File.remove#default.recursive(arg0%14)
+            call @skate.io.File.remove(arg0%14, arg1%15)
+        }
+        if(is_failure(result%16), panic("removed", cause: result%16), unwrap_ok(result%16))
     }
     return record { afterAppend%12, afterReplace%10, call index.described(g18), createAgain%7, call index.described("shelf/dangling"), call index.described("out"), call index.described("shelf/a.txt"), call index.described("shelf/inner"), fresh%6, keptAfterCreate%8, call index.described("notes/today.txt"), madeAll%13, call index.described("shelf/a.txt/z"), call index.described("shelf/none.txt"), call index.writing(call @skate.io.File.write("out/none/a.txt", bytes_from_text("x"), coerce("create" to WriteMode))), call index.problemOf(coerce(call @skate.io.File.inspect(g17) to Result<FileDetails | null, WriteError | FileError>)), {
-        let matched%15: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(g17)
-        if(test(matched%15 is FileError), {
-            let error%16: FileError = downcast(matched%15 to FileError)
-            call @skate.io.FileError.message(error%16)
+        let matched%17: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(g17)
+        if(test(matched%17 is FileError), {
+            let error%18: FileError = downcast(matched%17 to FileError)
+            call @skate.io.FileError.message(error%18)
         }, if(true, "inspected", unreachable))
     }, call index.described(g16), call index.problemOf(call @skate.io.File.write(g19, bytes_from_text("x"), coerce("replace" to WriteMode))), call index.described("out/a.txt"), call index.described(g15), call index.described("shelf"), call index.described("shelf/"), call index.described("shelf/link"), call index.problemOf(coerce(call @skate.io.File.inspect("shelf/out") to Result<FileDetails | null, WriteError | FileError>)) }
 }

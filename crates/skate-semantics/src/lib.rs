@@ -239,14 +239,18 @@ pub struct MessageUse {
 
 /// What a call does with a literal path, for `[files]`'s check: reads a
 /// file, writes or removes one (which needs `write`), lists a folder
-/// (which needs a folder entry), or inspects either (which needs a file
-/// entry or a folder entry that is the folder or holds it).
+/// (which needs a folder entry), inspects either (which needs a file
+/// entry or a folder entry that is the folder or holds it), or makes a
+/// folder (which needs a folder entry under `write` that is it or holds
+/// it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileUse {
     Read,
     Write,
     List,
     Inspect,
+    CreateFolder,
+    Remove,
 }
 
 /// A client's destination as the program writes it, and where.

@@ -24,7 +24,8 @@ import @skate.io [
 Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
 [`File.list`](#File.list), either for [`File.inspect`](#File.inspect), and a file in `write` for
-[`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove).
+[`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove), or a folder there
+for [`File.createFolder`](#File.createFolder).
 
 Standard output and standard error, files, and `Writer` and `Reader`,
 the requirements anything written to or read from meets.
@@ -33,7 +34,7 @@ the requirements anything written to or read from meets.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`File`](#File) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+**All names:** [`File`](#File) · [`File.createFolder`](#File.createFolder) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
 ## Recipes {#recipes}
 
@@ -103,7 +104,10 @@ constant save = (picture: bytes): Result<bytes, Error> => {
   text.
 - **[`File.list`](#File.list) lists a folder**, in an order that's the same on
   every computer, and with `recursive = true`, everything under it.
-- **[`File.remove`](#File.remove)** removes a file by its path.
+- **[`File.createFolder`](#File.createFolder) makes a folder**, with any missing above it,
+  and is happy with one that's there; **[`File.remove`](#File.remove)** removes a
+  file, an empty folder, or with `recursive = true` a folder and
+  everything in it, never following a symbolic link.
 - **[`File.inspect`](#File.inspect) says what's at a path**: a file, a folder, its
   size and when it last changed, or `null` when nothing is there.
   It says what was there when it looked, so never decide a write by
@@ -128,7 +132,7 @@ constant readIfThere = (path: string): Result<string | null, Error> => {
   `files` capability** in a package
   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
   `[files]`; reading or writing one the app opened needs nothing.
-- Making folders, renaming, and permissions other than the owner's
+- Renaming, and permissions other than the owner's,
   are **(later)**.
 
 ## Types {#types}
@@ -398,13 +402,39 @@ What's done to a file by its path, rather than through an open one.
 #### File.remove {#File.remove}
 
 ```sk8
-constant File.remove = (path: string): Result<void, FileError>
+constant File.remove = (path: string, recursive: boolean = false): Result<void, FileError>
 ```
 
-Removes the file at `path`, which must be in `skate.toml`'s `[files]
-write`. A file that isn't there is a [`FileError`](#FileError) whose `problem` is
-`'missing'`, and a folder is one too. A symbolic link is removed
-itself, never what it points at.
+Removes the file at `path`, or the folder when it's empty; with
+`recursive`, a folder and everything in it. `path` must be in
+`skate.toml`'s `[files] write`: a file there, or anything in a folder
+there. The folder an entry names is never removed, since the
+deployment put it there: to empty it, [`File.list`](#File.list) it and remove each
+name.
+
+Something that isn't there is a [`FileError`](#FileError) whose `problem` is
+`'missing'`, and a folder with something in it, without `recursive`,
+is one whose `problem` is `'other'`, so removing more than one thing
+is always written at the call. **A symbolic link is removed itself,
+never what it points at, and never looked into**, at any depth.
+
+#### File.createFolder {#File.createFolder}
+
+```sk8
+constant File.createFolder = (path: string): Result<void, FileError>
+```
+
+Makes the folder at `path`, and any folder above it that's missing.
+A folder that's already there is fine, so this never needs a look
+first. Each new folder is its owner's only.
+
+`path` must be a folder `skate.toml`'s `[files] write` lists, or be
+in one. The folder the entry names may be made, but nothing above
+it: with `write = ['target/book/']`, this makes `target/book` and
+what's in it, and `target` must be there already. A file where a
+folder should be is a [`FileError`](#FileError) whose `problem` is `'exists'`, and
+a missing folder above the entry's is one whose `problem` is
+`'missing'`.
 
 #### File.inspect {#File.inspect}
 

@@ -6,7 +6,8 @@
 //! Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 //! for [FileReader.open] and [File.read], a folder there for
 //! [File.list], either for [File.inspect], and a file in `write` for
-//! [FileWriter.open], [File.write] and [File.remove].
+//! [FileWriter.open], [File.write] and [File.remove], or a folder there
+//! for [File.createFolder].
 //!
 //! ## Standard output and error {#standard-output}
 //!
@@ -74,7 +75,10 @@
 //!   text.
 //! - **[File.list] lists a folder**, in an order that's the same on
 //!   every computer, and with `recursive = true`, everything under it.
-//! - **[File.remove]** removes a file by its path.
+//! - **[File.createFolder] makes a folder**, with any missing above it,
+//!   and is happy with one that's there; **[File.remove]** removes a
+//!   file, an empty folder, or with `recursive = true` a folder and
+//!   everything in it, never following a symbolic link.
 //! - **[File.inspect] says what's at a path**: a file, a folder, its
 //!   size and when it last changed, or `null` when nothing is there.
 //!   It says what was there when it looked, so never decide a write by
@@ -99,7 +103,7 @@
 //!   `files` capability** in a package
 //!   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
 //!   `[files]`; reading or writing one the app opened needs nothing.
-//! - Making folders, renaming, and permissions other than the owner's
+//! - Renaming, and permissions other than the owner's,
 //!   are **(later)**.
 
 import @skate.timestamp [Timestamp];
@@ -332,11 +336,35 @@ export constant close = (self: FileWriter): void => native;
 /// What's done to a file by its path, rather than through an open one.
 export type File = native;
 
-/// Removes the file at `path`, which must be in `skate.toml`'s `[files]
-/// write`. A file that isn't there is a [FileError] whose `problem` is
-/// `'missing'`, and a folder is one too. A symbolic link is removed
-/// itself, never what it points at.
-export constant File.remove = (path: string): Result<void, FileError> => native;
+/// Removes the file at `path`, or the folder when it's empty; with
+/// `recursive`, a folder and everything in it. `path` must be in
+/// `skate.toml`'s `[files] write`: a file there, or anything in a folder
+/// there. The folder an entry names is never removed, since the
+/// deployment put it there: to empty it, [File.list] it and remove each
+/// name.
+///
+/// Something that isn't there is a [FileError] whose `problem` is
+/// `'missing'`, and a folder with something in it, without `recursive`,
+/// is one whose `problem` is `'other'`, so removing more than one thing
+/// is always written at the call. **A symbolic link is removed itself,
+/// never what it points at, and never looked into**, at any depth.
+export constant File.remove = (
+    path: string,
+    recursive: boolean = false,
+): Result<void, FileError> => native;
+
+/// Makes the folder at `path`, and any folder above it that's missing.
+/// A folder that's already there is fine, so this never needs a look
+/// first. Each new folder is its owner's only.
+///
+/// `path` must be a folder `skate.toml`'s `[files] write` lists, or be
+/// in one. The folder the entry names may be made, but nothing above
+/// it: with `write = ['target/book/']`, this makes `target/book` and
+/// what's in it, and `target` must be there already. A file where a
+/// folder should be is a [FileError] whose `problem` is `'exists'`, and
+/// a missing folder above the entry's is one whose `problem` is
+/// `'missing'`.
+export constant File.createFolder = (path: string): Result<void, FileError> => native;
 
 /// What's at a path, from [File.inspect].
 export type FileDetails = {

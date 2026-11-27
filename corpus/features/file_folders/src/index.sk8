@@ -1,0 +1,81 @@
+// feature: `File.createFolder` making the folders above too, happy with one that's there, refusing a file in the way and anything above its entry; `File.remove` of an empty folder, of a full one with and without `recursive`, and never the folder an entry names
+// describes: "@skate.io.sk8"
+// expect: { aboveEntry: 'missing: there\'s no folder `missing`, and the program may make `missing/parent`, which `\'missing/parent/\'` in `[files] write` names, but nothing above it: make `missing` first, as the deployment does', again: 'done', deep: 'done', emptyRemoved: 'done', entryAgain: 'done', entryRemoved: 'notAllowed: `work` is the folder that `\'work/\'` in `skate.toml`\'s `[files] write` names, and the program may change what\'s in it but never remove it: to empty it, list it with `File.list` and remove each name', fileInTheWay: 'exists: `work/a/b/c/file.txt` is a file, where a folder should be: move it, or choose another path', fileItself: 'exists: `work/a/b/c/file.txt` is a file, where a folder should be: move it, or choose another path', fullRefused: 'other: the folder isn\'t empty: to remove it and everything in it, write `File.remove(\'work/a/b/c\', recursive = true)`', fullStill: 'file', gone: 'nothing', inside: 'folder', message: 'couldn\'t create the folder `shelf/new`: `shelf/new` is in a folder `skate.toml`\'s `[files] read` lists, so the program may read there but not create a folder: add `\'shelf/new/\'` to `[files] write`', readOnly: 'notAllowed: `shelf/new` is in a folder `skate.toml`\'s `[files] read` lists, so the program may read there but not create a folder: add `\'shelf/new/\'` to `[files] write`', recursive: 'done', shelfKept: 'file' }
+
+import @skate.io [File, FileDetails, FileError];
+
+// What's at `path`: its kind, or `'nothing'`.
+constant kindOf = (path: string): string => match (File.inspect(path)) {
+    found: FileDetails => found.kind,
+    null => 'nothing',
+    error: FileError => error.message,
+};
+
+// What doing it said: `'done'`, or the failure's kind and reason.
+constant outcome = (result: Result<void, FileError>): string => match (result) {
+    void => 'done',
+    error: FileError => `{error.problem}: {error.reason}`,
+};
+
+// Paths `skate.toml` doesn't allow for what's done with them, held in
+// constants: written in the call, `skate check` refuses them (E0719),
+// and the case shows what happens when they're used anyway.
+constant readOnly = 'shelf/new';
+constant entry = 'work';
+
+export constant main = (): {
+    again: string,
+    aboveEntry: string,
+    deep: string,
+    emptyRemoved: string,
+    entryAgain: string,
+    entryRemoved: string,
+    fileInTheWay: string,
+    fileItself: string,
+    fullRefused: string,
+    fullStill: string,
+    gone: string,
+    inside: string,
+    message: string,
+    readOnly: string,
+    recursive: string,
+    shelfKept: string,
+} => {
+    // Three levels at once, none there before.
+    constant deep = outcome(File.createFolder('work/a/b/c'));
+    constant inside = kindOf('work/a/b/c');
+    // There already: fine, and nothing changes.
+    constant again = outcome(File.createFolder('work/a/b/c/'));
+    constant entryAgain = outcome(File.createFolder('work'));
+    File.write('work/a/b/c/file.txt', bytes('x'), 'create') ?? panic('written');
+    constant fileInTheWay = outcome(File.createFolder('work/a/b/c/file.txt/d'));
+    constant fileItself = outcome(File.createFolder('work/a/b/c/file.txt'));
+    // `work/a/b/c` holds a file, and `work/a/b` a folder.
+    constant fullRefused = outcome(File.remove('work/a/b/c'));
+    constant fullStill = kindOf('work/a/b/c/file.txt');
+    File.createFolder('work/empty') ?? panic('made');
+    constant emptyRemoved = outcome(File.remove('work/empty'));
+    constant recursive = outcome(File.remove('work/a', recursive = true));
+    return {
+        again,
+        // `missing/` isn't there, and only `missing/parent` may be made.
+        aboveEntry: outcome(File.createFolder('missing/parent/inner')),
+        deep,
+        emptyRemoved,
+        entryAgain,
+        entryRemoved: outcome(File.remove(entry, recursive = true)),
+        fileInTheWay,
+        fileItself,
+        fullRefused,
+        fullStill,
+        gone: kindOf('work/a'),
+        inside,
+        message: match (File.createFolder(readOnly)) {
+            error: FileError => error.message,
+            else => 'made',
+        },
+        readOnly: outcome(File.createFolder(readOnly)),
+        recursive,
+        shelfKept: kindOf('shelf/a.txt'),
+    };
+};

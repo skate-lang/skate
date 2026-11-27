@@ -1532,6 +1532,7 @@ mod tests {
     /// The disk is still checked when a connection is opened: a link out
     /// of the grant is refused, and nothing is made where it leads.
     #[test]
+    #[allow(clippy::disallowed_methods)] // the test's own folder
     fn a_link_out_of_the_grant_is_refused_at_open() {
         let dir = granted(&["data/"]);
         let outside = tempfile::tempdir().expect("another folder");

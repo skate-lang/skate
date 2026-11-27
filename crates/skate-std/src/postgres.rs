@@ -1589,6 +1589,7 @@ mod tests {
     /// macOS), and one that leads out of it is refused without
     /// connecting to what it leads to.
     #[test]
+    #[allow(clippy::disallowed_methods)] // the test's own folders
     fn a_socket_through_a_link_out_of_its_grant_is_refused() {
         let dir = granted(&[], &["pg/"]);
         let outside = tempfile::tempdir().expect("another folder");

@@ -58,6 +58,7 @@ pub fn classify(symbol: &str) -> &'static [&'static str] {
         | "@skate.io.File.read"
         | "@skate.io.File.write"
         | "@skate.io.File.inspect"
+        | "@skate.io.File.createFolder"
         | "@skate.io.File.list"
         | "@skate.io.File.remove" => &["files"],
         "@skate.process.Environment.read"
@@ -670,6 +671,7 @@ mod tests {
             "@skate.io.File.read",
             "@skate.io.File.write",
             "@skate.io.File.inspect",
+            "@skate.io.File.createFolder",
             "@skate.io.File.list",
             "@skate.io.File.remove",
         ] {

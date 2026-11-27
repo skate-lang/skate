@@ -118,6 +118,21 @@ do for you.
   file or a folder entry that is it or holds it, and a path no entry
   allows is refused before the disk is looked at; `skate check` reads
   a path written in the call (E0719).
+- **`File.createFolder(path)` makes a folder**, and any missing above
+  it, each its owner's only, and is happy with one that's already
+  there. It needs a folder entry under `[files] write` that is the
+  folder or holds it, and may make the folder the entry names but
+  nothing above it (`write = ['target/book/']` makes `target/book`,
+  and `target` must be there). A file in the way is `'exists'`;
+  `skate check` reads a path written in the call (E0719).
+- **`File.remove(path, recursive = false)` removes a folder**: an
+  empty one as it is, and one with something in it only with
+  `recursive = true`, where it refused every folder. A symbolic link
+  is never followed at any depth, and a link at the path is removed
+  wherever it leads, where one leading out of the grant was refused.
+  The folder a `[files]` entry names is never removed: `skate check`
+  says so for a path written in the call (E0719), with how to empty it
+  instead.
 - **A `FileError` says which kind of failure it is**, in `problem`:
   `'missing'`, `'exists'`, `'notAllowed'` or `'other'`, so a program
   can skip a file that isn't there without comparing `reason`'s text,

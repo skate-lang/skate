@@ -678,21 +678,254 @@ fn unique() -> String {
 /// checked as [`open`] checks it: the one place a file is removed. A
 /// symbolic link at its last part is removed itself, never what it
 /// points at.
-pub(crate) fn remove(text: &str) -> Result<(), Failure> {
-    writable(text, Access::Write, "remove").map_err(Failure::not_allowed)?;
-    let (resolved, _) = path(text, Access::Write).map_err(|r| Failure::not_allowed(r.0))?;
+///
+/// A folder goes when it's empty, and with `recursive`, with everything
+/// in it. It must be inside a folder entry: a file entry never lets a
+/// folder be removed, and the folder an entry names is never removed,
+/// since the deployment put it there. A symbolic link is never followed
+/// at any depth: the removal works relative to each open folder, with
+/// no link followed (the standard library's `remove_dir_all`, safe from
+/// a link swapped in while it runs on every system Skate builds for).
+pub(crate) fn remove(text: &str, recursive: bool) -> Result<(), Failure> {
     let files = files();
+    refuse_dot_dot(text)?;
     let asked = clean(&files.directory.join(text));
-    let target = match (asked.parent(), asked.file_name()) {
-        (Some(parent), Some(name)) => resolve(parent).join(name),
-        _ => resolved,
-    };
-    match std::fs::symlink_metadata(&target) {
-        Ok(meta) if meta.is_dir() => return Err(folder_failure()),
-        Ok(_) => {}
-        Err(e) => return Err(os_failure(text, Access::Read, &e)),
+    if let Some(entry) = files
+        .entries
+        .iter()
+        .find(|entry| entry.folder && entry.lexical == asked)
+    {
+        return Err(listed_folder_kept(text, entry));
     }
-    std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e))
+    writable(text, Access::Write, "remove").map_err(Failure::not_allowed)?;
+    check(text, Access::Write).map_err(|r| Failure::not_allowed(r.0))?;
+    if let Some(stored) = misspelt(&files.directory, text) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    // The folder it's in with its links followed, and the last part as
+    // it is: a link there is what's removed.
+    let (Some(parent), Some(name)) = (asked.parent(), asked.file_name()) else {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` names no file or folder to remove"
+        )));
+    };
+    let target = resolve(parent).join(name);
+    if let Some(entry) = files
+        .entries
+        .iter()
+        .find(|entry| entry.folder && entry.resolved == target)
+    {
+        return Err(listed_folder_kept(text, entry));
+    }
+    let writable_entry = |folder_only: bool| {
+        files.entries.iter().any(|entry| {
+            entry.access == Access::Write
+                && (entry.folder || !folder_only)
+                && covers(&entry.resolved, entry.folder, &target)
+        })
+    };
+    if !writable_entry(false) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is in a folder `skate.toml`'s `[files] write` lists, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] write`",
+            parent.display(),
+            resolve(parent).display(),
+        )));
+    }
+    match std::fs::symlink_metadata(&target) {
+        Ok(meta) if meta.is_dir() => {
+            if !writable_entry(true) {
+                return Err(Failure::not_allowed(format!(
+                    "`{text}` is a folder, and `skate.toml`'s `[files] write` lists it as a file, which never lets a folder be removed: list the folder it's in, ending in `/`"
+                )));
+            }
+            let removed = if recursive {
+                std::fs::remove_dir_all(&target)
+            } else {
+                std::fs::remove_dir(&target)
+            };
+            removed.map_err(|e| match e.kind() {
+                std::io::ErrorKind::DirectoryNotEmpty => Failure::new(
+                    Problem::Other,
+                    format!(
+                        "the folder isn't empty: to remove it and everything in it, write `File.remove('{text}', recursive = true)`"
+                    ),
+                ),
+                _ => os_failure(text, Access::Write, &e),
+            })
+        }
+        Ok(_) => std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e)),
+        Err(e) => Err(os_failure(text, Access::Read, &e)),
+    }
+}
+
+/// The refusal to remove the folder `entry` names, which `text` is.
+fn listed_folder_kept(text: &str, entry: &Granted) -> Failure {
+    Failure::not_allowed(format!(
+        "`{text}` is the folder that `'{}'` in `skate.toml`'s `[files] {}` names, and the program may change what's in it but never remove it: to empty it, list it with `File.list` and remove each name",
+        entry.text,
+        entry.access.key(),
+    ))
+}
+
+/// Makes the folder `text` names, and every folder above it that's
+/// missing, each its owner's only (`0700`): the one place a folder is
+/// made. A folder that's there already is fine. `text` must be, or be
+/// in, a folder entry of `[files] write`, and the folder an entry names
+/// may be made, but nothing above it, so the entry's own parent must be
+/// there. The part that exists is resolved, links followed, and must
+/// stay inside the entry; each missing part is then made in turn,
+/// never through a link (another process that can write in the folder
+/// could plant one between two steps, as for [`list`]).
+pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
+    let files = files();
+    refuse_dot_dot(text)?;
+    let asked = clean(&files.directory.join(text));
+    let holds = |at: &Path, path: &Path| path.starts_with(at);
+    let Some(entry) = files
+        .entries
+        .iter()
+        .filter(|entry| entry.folder && entry.access == Access::Write)
+        .find(|entry| holds(&entry.lexical, &asked))
+    else {
+        let wanted = format!("{}/", text.trim_start_matches("./").trim_end_matches('/'));
+        if let Some(refusal) = refuse_unclaimed(
+            &files,
+            &format!("create the folder `{text}`"),
+            &wanted,
+            Access::Write,
+        ) {
+            return Err(Failure::not_allowed(refusal));
+        }
+        let read_only = files
+            .entries
+            .iter()
+            .any(|entry| entry.folder && holds(&entry.lexical, &asked));
+        return Err(Failure::not_allowed(if read_only {
+            format!(
+                "`{text}` is in a folder `skate.toml`'s `[files] read` lists, so the program may read there but not create a folder: add `'{wanted}'` to `[files] write`"
+            )
+        } else if files.any {
+            format!(
+                "`{text}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not create it: add `'{wanted}'` there"
+            )
+        } else {
+            format!(
+                "`{text}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not create it: add a `[files]` section with `write = ['{wanted}']`"
+            )
+        }));
+    };
+    if let Some(stored) = misspelt(&files.directory, text) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    // Nothing above the entry is made: its own folder must be there.
+    if let Some(above) = entry.lexical.parent() {
+        // As `skate.toml` writes it, for the operator to make.
+        let named = entry.text.trim_end_matches('/');
+        let written_above = named.rsplit_once('/').map_or("", |(above, _)| above);
+        let why = format!(
+            "the program may make `{named}`, which `'{}'` in `[files] write` names, but nothing above it",
+            entry.text
+        );
+        match std::fs::metadata(above) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => {
+                return Err(Failure::new(
+                    Problem::Exists,
+                    format!(
+                        "`{written_above}` is a file, where a folder should be, and {why}: move the file"
+                    ),
+                ));
+            }
+            Err(_) => {
+                return Err(Failure::new(
+                    Problem::Missing,
+                    format!(
+                        "there's no folder `{written_above}`, and {why}: make `{written_above}` first, as the deployment does"
+                    ),
+                ));
+            }
+        }
+    }
+    let resolved = resolve(&asked);
+    if !files.entries.iter().any(|other| {
+        other.folder && other.access == Access::Write && holds(&other.resolved, &resolved)
+    }) {
+        return Err(Failure::not_allowed(format!(
+            "`{text}` is allowed by `'{}'` in `skate.toml`'s `[files] write`, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] write`",
+            entry.text,
+            resolved.display(),
+            resolved.display(),
+        )));
+    }
+    // From the deepest part that's there, each missing part in turn.
+    let mut at = resolved.clone();
+    let mut missing = Vec::new();
+    loop {
+        match std::fs::symlink_metadata(&at) {
+            Ok(meta) if meta.is_dir() => break,
+            Ok(_) => {
+                return Err(in_the_way(&files, &at));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => {}
+            Err(e) => return Err(os_failure(text, Access::Write, &e)),
+        }
+        let Some(name) = at.file_name().map(PathBuf::from) else {
+            break;
+        };
+        missing.push(name);
+        if !at.pop() {
+            break;
+        }
+    }
+    for name in missing.into_iter().rev() {
+        at.push(name);
+        use std::os::unix::fs::DirBuilderExt;
+        match std::fs::DirBuilder::new().mode(0o700).create(&at) {
+            Ok(()) => {}
+            // Made by another run since: fine, if it's a folder.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if !std::fs::symlink_metadata(&at).is_ok_and(|m| m.is_dir()) {
+                    return Err(in_the_way(&files, &at));
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotADirectory => {
+                return Err(in_the_way(&files, at.parent().unwrap_or(&at)));
+            }
+            Err(e) => return Err(os_failure(text, Access::Write, &e)),
+        }
+    }
+    Ok(())
+}
+
+/// The refusal to make a folder where something else, at `at`, is.
+fn in_the_way(files: &Files, at: &Path) -> Failure {
+    let what = match std::fs::symlink_metadata(at) {
+        Ok(meta) if meta.file_type().is_symlink() => "a symbolic link",
+        Ok(meta) if meta.is_file() => "a file",
+        _ => "something other than a folder",
+    };
+    Failure::new(
+        Problem::Exists,
+        format!(
+            "`{}` is {what}, where a folder should be: move it, or choose another path",
+            shown(files, at)
+        ),
+    )
+}
+
+/// `path` as the program would write it: from the working directory
+/// when it's inside it.
+fn shown(files: &Files, path: &Path) -> String {
+    let directory = resolve(&files.directory);
+    path.strip_prefix(&directory)
+        .unwrap_or(path)
+        .display()
+        .to_string()
 }
 
 /// What [`inspect`] found at a path.
@@ -1010,7 +1243,7 @@ fn writable(text: &str, access: Access, verb: &str) -> Result<(), String> {
 fn folder_failure() -> Failure {
     Failure::new(
         Problem::Other,
-        "it's a folder, and only a file can be opened or removed",
+        "it's a folder, and only a file can be opened",
     )
 }
 
@@ -1285,6 +1518,10 @@ mod tests {
             "std::fs::write",
             "std::fs::File::open",
             "std::fs::OpenOptions::open",
+            "std::fs::DirBuilder::create",
+            "std::fs::remove_dir_all",
+            "std::fs::rename",
+            "std::fs::copy",
             "rusqlite::Connection::open_with_flags",
             "std::os::unix::net::UnixStream::connect",
         ] {
@@ -1477,7 +1714,7 @@ mod tests {
             (open("notes.txt", Opening::Create).err(), "write"),
             (open("notes.txt", Opening::Replace).err(), "write"),
             (open("notes.txt", Opening::Append).err(), "write"),
-            (remove("notes.txt").err(), "remove"),
+            (remove("notes.txt", false).err(), "remove"),
         ] {
             assert_eq!(
                 refused,
@@ -1526,7 +1763,7 @@ mod tests {
                 "{mode:?}"
             );
         }
-        assert_eq!(remove("missing.txt").err(), Some(missing));
+        assert_eq!(remove("missing.txt", false).err(), Some(missing));
         assert_eq!(
             open("made.txt", Opening::Create).err().map(|f| f.problem),
             Some(Problem::Exists)
@@ -1535,13 +1772,12 @@ mod tests {
             open("folder", Opening::Read).err(),
             open("folder", Opening::Append).err(),
             open("folder", Opening::Replace).err(),
-            remove("folder").err(),
         ] {
             assert_eq!(
                 refused,
                 Some(Failure::new(
                     Problem::Other,
-                    "it's a folder, and only a file can be opened or removed"
+                    "it's a folder, and only a file can be opened"
                 ))
             );
         }
@@ -1625,6 +1861,72 @@ mod tests {
         );
     }
 
+    /// `createFolder` may make the folder an entry names, and what's in
+    /// it, each its owner's only, but nothing above it; it never makes a
+    /// folder through a link that leads out of the entry.
+    #[test]
+    fn creating_a_folder_makes_the_entry_and_nothing_above_it() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = granted(&[], &["target/book/", "build/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        // `target/` isn't there, so `target/book` can't be made.
+        let refused = create_folder("target/book").expect_err("refused");
+        assert_eq!(refused.problem, Problem::Missing);
+        assert!(!dir.path().join("target").exists());
+        std::fs::create_dir(dir.path().join("target")).expect("target/");
+        create_folder("target/book/pages").expect("made");
+        for made in ["target/book", "target/book/pages"] {
+            let mode = std::fs::metadata(dir.path().join(made))
+                .expect("made")
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o700, "{made}");
+        }
+        // The entry's parent was there, so it stays as it was.
+        let mode = std::fs::metadata(dir.path().join("target"))
+            .expect("there")
+            .permissions()
+            .mode();
+        assert_ne!(mode & 0o777, 0o700);
+        std::fs::create_dir(dir.path().join("build")).expect("build/");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("build/out")).expect("a link");
+        let refused = create_folder("build/out/inner").expect_err("refused");
+        assert_eq!(refused.problem, Problem::NotAllowed);
+        assert!(!outside.path().join("inner").exists());
+    }
+
+    /// A recursive removal never follows a symbolic link, at any depth: a
+    /// link in the tree to a folder outside it is removed itself, and what
+    /// it led to is left. A link at the path itself is removed, wherever
+    /// it leads, and a folder a file entry names is never removed.
+    #[test]
+    fn a_recursive_removal_never_follows_a_link() {
+        let dir = granted(&[], &["data/", "listed"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::write(outside.path().join("kept.txt"), "kept").expect("a file");
+        std::fs::create_dir_all(dir.path().join("data/tree/inner")).expect("data/tree/");
+        std::fs::write(dir.path().join("data/tree/inner/a.txt"), "a").expect("a file");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("data/tree/inner/out"))
+            .expect("a link");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("data/away")).expect("a link");
+        remove("data/tree", true).expect("removed");
+        assert!(!dir.path().join("data/tree").exists());
+        assert_eq!(
+            std::fs::read_to_string(outside.path().join("kept.txt")).expect("still there"),
+            "kept"
+        );
+        // Not followed, even without `recursive`: the link is what goes.
+        remove("data/away", false).expect("removed");
+        assert!(std::fs::symlink_metadata(dir.path().join("data/away")).is_err());
+        assert!(outside.path().join("kept.txt").exists());
+        std::fs::create_dir(dir.path().join("listed")).expect("listed/");
+        assert_eq!(
+            remove("listed", true).map_err(|f| f.problem),
+            Err(Problem::NotAllowed)
+        );
+        assert!(dir.path().join("listed").is_dir());
+    }
+
     /// Removing a symbolic link inside the grant removes the link, never
     /// the file it points at; a file is gone once removed.
     #[test]
@@ -1637,10 +1939,10 @@ mod tests {
             dir.path().join("data/link.txt"),
         )
         .expect("a link");
-        remove("data/link.txt").expect("removed");
+        remove("data/link.txt", false).expect("removed");
         assert!(std::fs::symlink_metadata(dir.path().join("data/link.txt")).is_err());
         assert!(dir.path().join("data/real.txt").exists());
-        remove("data/real.txt").expect("removed");
+        remove("data/real.txt", false).expect("removed");
         assert!(!dir.path().join("data/real.txt").exists());
     }
 

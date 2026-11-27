@@ -5685,8 +5685,10 @@ impl Checker<'_> {
         }
         let file_use = match name.as_str() {
             "FileReader.open" | "File.read" => Some(crate::FileUse::Read),
-            "FileWriter.open" | "File.write" | "File.remove" => Some(crate::FileUse::Write),
+            "FileWriter.open" | "File.write" => Some(crate::FileUse::Write),
+            "File.remove" => Some(crate::FileUse::Remove),
             "File.inspect" => Some(crate::FileUse::Inspect),
+            "File.createFolder" => Some(crate::FileUse::CreateFolder),
             "File.list" => Some(crate::FileUse::List),
             _ => None,
         };

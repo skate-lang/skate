@@ -1,0 +1,102 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`File.createFolder` making the folders above too, happy with one that's there, refusing a file in the way and anything above its entry; `File.remove` of an empty folder, of a full one with and without `recursive`, and never the folder an entry names"
+---
+global g15 readOnly: string = index.readOnly
+global g16 entry: string = index.entry
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.kindOf(path%0: string): string {
+    return {
+        let matched%1: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(path%0)
+        if(test(matched%1 is FileDetails), {
+            let found%2: FileDetails = downcast(matched%1 to FileDetails)
+            coerce(found%2.kind#0 to string)
+        }, if(test(matched%1 is null), "nothing", if(test(matched%1 is FileError), {
+            let error%3: FileError = downcast(matched%1 to FileError)
+            call @skate.io.FileError.message(error%3)
+        }, unreachable)))
+    }
+}
+
+fn index.outcome(result%0: Result<void, FileError>): string {
+    return {
+        let matched%1: Result<void, FileError> = result%0
+        if(test(matched%1 is void), "done", if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            add(add(to_text(error%2.problem#1), ": "), error%2.reason#2)
+        }, unreachable))
+    }
+}
+
+fn index.main(): { aboveEntry: string, again: string, deep: string, emptyRemoved: string, entryAgain: string, entryRemoved: string, fileInTheWay: string, fileItself: string, fullRefused: string, fullStill: string, gone: string, inside: string, message: string, readOnly: string, recursive: string, shelfKept: string } {
+    let deep%0: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c"))
+    let inside%1: string = call index.kindOf("work/a/b/c")
+    let again%2: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c/"))
+    let entryAgain%3: string = call index.outcome(call @skate.io.File.createFolder("work"))
+    {
+        let result%4: Result<void, WriteError | FileError> = call @skate.io.File.write("work/a/b/c/file.txt", bytes_from_text("x"), coerce("create" to WriteMode))
+        if(is_failure(result%4), panic("written", cause: result%4), unwrap_ok(result%4))
+    }
+    let fileInTheWay%5: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c/file.txt/d"))
+    let fileItself%6: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c/file.txt"))
+    let fullRefused%9: string = call index.outcome({
+        let arg0%7: string = "work/a/b/c"
+        let arg1%8: boolean = call @skate.io.File.remove#default.recursive(arg0%7)
+        call @skate.io.File.remove(arg0%7, arg1%8)
+    })
+    let fullStill%10: string = call index.kindOf("work/a/b/c/file.txt")
+    {
+        let result%11: Result<void, FileError> = call @skate.io.File.createFolder("work/empty")
+        if(is_failure(result%11), panic("made", cause: result%11), unwrap_ok(result%11))
+    }
+    let emptyRemoved%14: string = call index.outcome({
+        let arg0%12: string = "work/empty"
+        let arg1%13: boolean = call @skate.io.File.remove#default.recursive(arg0%12)
+        call @skate.io.File.remove(arg0%12, arg1%13)
+    })
+    let recursive%15: string = call index.outcome(call @skate.io.File.remove("work/a", true))
+    return {
+        let written%18: string = again%2
+        let written%19: string = call index.outcome(call @skate.io.File.createFolder("missing/parent/inner"))
+        let written%20: string = deep%0
+        let written%21: string = emptyRemoved%14
+        let written%22: string = entryAgain%3
+        let written%23: string = call index.outcome(call @skate.io.File.remove(g16, true))
+        let written%24: string = fileInTheWay%5
+        let written%25: string = fileItself%6
+        let written%26: string = fullRefused%9
+        let written%27: string = fullStill%10
+        let written%28: string = call index.kindOf("work/a")
+        let written%29: string = inside%1
+        let written%30: string = {
+            let matched%16: Result<void, FileError> = call @skate.io.File.createFolder(g15)
+            if(test(matched%16 is FileError), {
+                let error%17: FileError = downcast(matched%16 to FileError)
+                call @skate.io.FileError.message(error%17)
+            }, if(true, "made", unreachable))
+        }
+        let written%31: string = call index.outcome(call @skate.io.File.createFolder(g15))
+        let written%32: string = recursive%15
+        let written%33: string = call index.kindOf("shelf/a.txt")
+        record { written%19, written%18, written%20, written%21, written%22, written%23, written%24, written%25, written%26, written%27, written%28, written%29, written%30, written%31, written%32, written%33 }
+    }
+}
+
+fn index.readOnly(): string {
+    return "shelf/new"
+}
+
+fn index.entry(): string {
+    return "work"
+}

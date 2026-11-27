@@ -35,6 +35,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.File.remove", remove),
     ("@skate.io.File.list", list),
     ("@skate.io.File.inspect", inspect),
+    ("@skate.io.File.createFolder", create_folder),
 ];
 
 /// How much a writer holds back, and a reader reads ahead for lines.
@@ -511,12 +512,22 @@ fn close(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Null)
 }
 
-/// `File.remove(path)`.
+/// `File.remove(path, recursive)`.
 fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
-    Ok(match files::remove(&path) {
+    let recursive = vm.arg(args, 1).as_bool();
+    Ok(match files::remove(&path, recursive) {
         Ok(()) => Value::ok(Value::Null),
         Err(failure) => file_error(vm, "remove", &path, failure),
+    })
+}
+
+/// `File.createFolder(path)`.
+fn create_folder(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let path = vm.arg(args, 0).as_str().to_string();
+    Ok(match files::create_folder(&path) {
+        Ok(()) => Value::ok(Value::Null),
+        Err(failure) => file_error(vm, "create the folder", &path, failure),
     })
 }
 
