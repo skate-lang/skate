@@ -9,7 +9,7 @@
 
 use std::collections::HashSet;
 
-use skate_diagnostics::Diagnostic;
+use skate_diagnostics::{Applicability, Diagnostic, Edit};
 use skate_semantics::ir::{Block, Expr, ExprKind, Function, FunctionId, Module, Place, Stmt};
 use skate_semantics::types::{TypeDeclId, TypeId, TypeKind, Types};
 use skate_semantics::{Analysis, Program};
@@ -64,7 +64,12 @@ impl Purity<'_> {
         }
         let function = &self.module.functions[callee.0 as usize];
         function.native
-            && args.iter().any(|arg| {
+            && args.iter().any(|mut arg| {
+                // A function widened to the parameter's type, such as
+                // `sort`'s comparison, which may be `null`.
+                while let ExprKind::Coerce(inner) = &arg.kind {
+                    arg = inner;
+                }
                 matches!(self.types.kind(arg.ty), TypeKind::Function(_))
                     && match &arg.kind {
                         ExprKind::MakeClosure { function, .. } | ExprKind::Function(function) => {
@@ -186,6 +191,56 @@ fn dropped<'a>(block: &'a Block, out: &mut Vec<&'a Expr>) {
     }
 }
 
+/// The call a statement makes, and the block of `let`s that comes before
+/// it when the call leaves an argument to its default: `items.sort()`
+/// is lowered as `{ let arg0 = items; let arg1 = <default>; sort(arg0,
+/// arg1) }`, so the arguments' values are in the `let`s.
+fn called(statement: &Expr) -> (&Expr, Option<&Block>) {
+    let (mut e, mut setup) = (statement, None);
+    loop {
+        match &e.kind {
+            ExprKind::Coerce(inner) => e = inner,
+            ExprKind::Block(block, value)
+                if setup.is_none() && block.stmts.iter().all(|s| matches!(s, Stmt::Let(..))) =>
+            {
+                setup = Some(block);
+                e = value;
+            }
+            _ => return (e, setup),
+        }
+    }
+}
+
+/// The `mutable` local a dropped call was most likely meant to change:
+/// the call is a `self` function on it that gives back a value of its
+/// type, as `items.sort()` and `name.trim()` do.
+fn changed_binding(
+    function: &Function,
+    callee: &Function,
+    args: &[Expr],
+    setup: Option<&Block>,
+    ty: TypeId,
+) -> Option<String> {
+    let first = callee.params.first()?;
+    if callee.locals[first.0 as usize].name != "self" {
+        return None;
+    }
+    let mut receiver = args.first()?;
+    // A default's `let`: the receiver is the value it was given.
+    if let (ExprKind::Local(id), Some(block)) = (&receiver.kind, setup) {
+        let given = block.stmts.iter().find_map(|stmt| match stmt {
+            Stmt::Let(local, value) if local == id => Some(value),
+            _ => None,
+        });
+        receiver = given.unwrap_or(receiver);
+    }
+    let ExprKind::Local(id) = receiver.kind else {
+        return None;
+    };
+    let local = &function.locals[id.0 as usize];
+    (local.mutable && local.ty == ty).then(|| local.name.clone())
+}
+
 pub(crate) fn unused_results(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
     let module = &analysis.module;
     let types = &analysis.types;
@@ -198,10 +253,7 @@ pub(crate) fn unused_results(program: &Program, analysis: &Analysis) -> Vec<Diag
         let mut statements = Vec::new();
         dropped(&function.body, &mut statements);
         for statement in statements {
-            let mut e = statement;
-            while let ExprKind::Coerce(inner) = &e.kind {
-                e = inner;
-            }
+            let (e, setup) = called(statement);
             let ExprKind::Call { callee, args } = &e.kind else {
                 continue;
             };
@@ -216,18 +268,46 @@ pub(crate) fn unused_results(program: &Program, analysis: &Analysis) -> Vec<Diag
             if ignorable
                 || state.call_has_effect(*callee, args)
                 || args.iter().any(|a| state.expr(a))
+                || setup.is_some_and(|block| state.block(block))
             {
                 continue;
             }
             let (file, range) = module.span(statement.span).clone();
-            let name = module.functions[callee.0 as usize].name.clone();
+            let callee = &module.functions[callee.0 as usize];
+            let name = callee.name.clone();
             let shown = types.display(e.ty);
-            found.push(
-                Diagnostic::warning("L0003", format!("the `{shown}` from `{name}` is thrown away"))
-                    .primary(span(file, range), "its value isn't used")
-                    .note(format!("`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."))
+            let text = program.files.get(file).text[range.clone()].to_string();
+            let binding = changed_binding(function, callee, args, setup, e.ty);
+            let why = match &binding {
+                Some(binding) => format!(
+                    "`{name}` gives back a new `{shown}` and leaves `{binding}` as it was, so a call that drops its value does nothing."
+                ),
+                None => format!(
+                    "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."
+                ),
+            };
+            let warning = Diagnostic::warning(
+                "L0003",
+                format!("the `{shown}` from `{name}` is thrown away"),
+            )
+            .primary(span(file, range.clone()), "its value isn't used")
+            .note(why);
+            found.push(match binding {
+                // `items.sort();` meant to sort `items`.
+                Some(binding) => warning.suggest(
+                    format!("keep what `{name}` gives: `{binding} = {text};`"),
+                    [Edit::insert(
+                        span(file, range.start..range.start),
+                        format!("{binding} = "),
+                    )],
+                    Applicability::NeedsReview,
+                ),
+                None if !text.contains('\n') => warning.help(format!(
+                    "use the value, such as `constant result = {text};`, or remove the call"
+                )),
+                None => warning
                     .help("use the value, such as `constant result = …;`, or remove the call"),
-            );
+            });
         }
     }
     found

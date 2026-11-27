@@ -84,6 +84,75 @@ fn unused_names_are_reported_where_a_name_can_go() {
     );
 }
 
+/// L0003 (`docs/0.4/language/collections.md`, *Sorting*) names each
+/// dropped value of a call that does nothing else, with the call's own
+/// text in the fix. A `self` function giving back its `mutable`
+/// receiver's type, as `sort` does, is told to keep it in that binding;
+/// `sort` with its comparison left to its default is lowered with the
+/// default in a block, and found the same. The nearest wrong answers:
+/// reading only a bare call (would drop line 197, `items.sort()`),
+/// offering the binding's fix to a parameter or to a value of another
+/// type (lines 199 and 201), or counting `pop`, which changes `items`,
+/// or a comparison that can panic (would add lines 204 and 205).
+#[test]
+fn dropped_values_are_reported_with_the_fix() {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/findings");
+    let (report, _) = run(&project, &["--format=json", "--quiet"]);
+    let report: serde_json::Value = serde_json::from_str(&report).expect("JSON");
+    let found: Vec<(u64, String, String)> = report["diagnostics"]
+        .as_array()
+        .expect("diagnostics")
+        .iter()
+        .filter(|d| d["code"] == "L0003")
+        .map(|d| {
+            (
+                d["labels"][0]["span"]["startLine"].as_u64().unwrap_or(0),
+                d["notes"][0].as_str().unwrap_or("").to_string(),
+                d["help"][0]["message"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    let nothing_else = |name: &str| {
+        format!(
+            "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."
+        )
+    };
+    let kept = "`sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.";
+    assert_eq!(
+        found,
+        [
+            (
+                45,
+                nothing_else("trim"),
+                "use the value, such as `constant result = who.trim();`, or remove the call"
+                    .to_string()
+            ),
+            (
+                197,
+                kept.to_string(),
+                "keep what `sort` gives: `items = items.sort();`".to_string()
+            ),
+            (
+                198,
+                kept.to_string(),
+                "keep what `sort` gives: `items = items.sort((a, b) => b.compare(a));`".to_string()
+            ),
+            (
+                199,
+                nothing_else("sort"),
+                "use the value, such as `constant result = given.sort();`, or remove the call"
+                    .to_string()
+            ),
+            (
+                201,
+                nothing_else("split"),
+                "use the value, such as `constant result = line.split(',');`, or remove the call"
+                    .to_string()
+            ),
+        ]
+    );
+}
+
 /// L0024 (`docs/0.4/language/templates.md`) names each `\n`, `\t` and
 /// `\r` in a bare template, at its own column, and nothing else. The
 /// nearest wrong answers: reading `\\n` as a backslash before `\n`

@@ -88,7 +88,7 @@ warning[L0003]: the `string` from `trim` is thrown away
    │     ━━━━━━━━━━ its value isn't used
    │
    ├ note: `trim` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
-   ╰ help: use the value, such as `constant result = …;`, or remove the call
+   ╰ help: use the value, such as `constant result = who.trim();`, or remove the call
 
 warning[L0002]: `unused` is never used
    ╭▸ src/index.sk8:47:14
@@ -373,5 +373,47 @@ warning[L0025]: `at` falls behind each item's position after a `continue`: use `
     ├ note: A round that ends at the `continue` never reaches `at += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does.
     ╰ help: for each item's position, loop over `for (constant { index, item as line } in rows.enumerate())` and read `index` for `at`; to number only the items that aren't skipped, filter them first: `for (constant { index, item as line } in rows.filter((line) => line != 'bb').enumerate())`
 
+warning[L0003]: the `integer[]` from `sort` is thrown away
+    ╭▸ src/index.sk8:197:5
+    │
+197 │     items.sort();
+    │     ━━━━━━━━━━━━ its value isn't used
+    │
+    ╰ note: `sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.
+help: keep what `sort` gives: `items = items.sort();`
+    ╭╴
+197 │     items = items.sort();
+    ╰╴    +++++++
+
+warning[L0003]: the `integer[]` from `sort` is thrown away
+    ╭▸ src/index.sk8:198:5
+    │
+198 │     items.sort((a, b) => b.compare(a));
+    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ its value isn't used
+    │
+    ╰ note: `sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.
+help: keep what `sort` gives: `items = items.sort((a, b) => b.compare(a));`
+    ╭╴
+198 │     items = items.sort((a, b) => b.compare(a));
+    ╰╴    +++++++
+
+warning[L0003]: the `integer[]` from `sort` is thrown away
+    ╭▸ src/index.sk8:199:5
+    │
+199 │     given.sort();
+    │     ━━━━━━━━━━━━ its value isn't used
+    │
+    ├ note: `sort` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
+    ╰ help: use the value, such as `constant result = given.sort();`, or remove the call
+
+warning[L0003]: the `string[]` from `split` is thrown away
+    ╭▸ src/index.sk8:201:5
+    │
+201 │     line.split(',');
+    │     ━━━━━━━━━━━━━━━ its value isn't used
+    │
+    ├ note: `split` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
+    ╰ help: use the value, such as `constant result = line.split(',');`, or remove the call
+
 For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, L0022, L0024, L0025, N0001.
-checked 1 file: 32 warnings, 1 notice
+checked 1 file: 36 warnings, 1 notice

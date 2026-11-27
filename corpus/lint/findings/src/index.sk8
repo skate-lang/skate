@@ -184,3 +184,24 @@ export constant showKept = (rows: string[]): string[] => {
     }
     return shown;
 };
+
+// L0003 on a `self` function that gives back a new value of its own
+// type: `sort` leaves `items` as it was, so the fix keeps what it
+// gives, with the comparison left to its default and with one passed.
+// A parameter can't be given a new value, and `split` gives another
+// type, so those are told to keep the value in a `constant`. Not
+// L0003: `push` gives nothing back, `pop` changes `items`, and a
+// comparison that can panic has an effect of its own.
+export constant ordered = (given: integer[], text: string): integer[] => {
+    mutable items = given;
+    items.sort();
+    items.sort((a, b) => b.compare(a));
+    given.sort();
+    mutable line = text;
+    line.split(',');
+    line = line.trim();
+    items.push(line.length);
+    items.pop();
+    items.sort((a, b) => panic(`{a} and {b}`));
+    return items;
+};
