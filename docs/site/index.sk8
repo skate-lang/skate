@@ -16,6 +16,8 @@ import site [buildSite, PageText, Site, Source];
 constant contentsFiles = embedFiles('*.*/contents.toml');
 constant pageFiles = embedFiles('*.*/**/*.md');
 constant stylesheet = embedFile('site/site.css');
+// The skateboard mark every page shows in its tab.
+constant favicon = embedFile('site/favicon.svg');
 // Prism and the Skate grammar, which each page loads to highlight its
 // code blocks: `prism.js` is written by `make prism-site`.
 constant prism = embedFile('site/prism.js');
@@ -90,6 +92,7 @@ constant handlePage = (
 
 constant routes = Routes.create(Site)
     .addFile('/site.css', stylesheet)
+    .addFile('/favicon.svg', favicon)
     .addFile('/prism.js', prism)
     .addFile('/prism-skate.js', grammar)
     .add('GET', '/', handleHome)

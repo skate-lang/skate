@@ -9,13 +9,13 @@
 import @skate.html [Html, html, Page];
 import site [Anchor, compareMinors, findVersion, PageRef, Served, Site, Version, writePath];
 
-// What every page shares: the document around it, linking the
+// What every page shares: the document around it, its favicon, the
 // stylesheet, and Prism with the Skate grammar after it. Both scripts
 // are deferred and run in order; Prism then highlights every block a
 // fence names a language for (`<code class="language-sk8">`) once the
 // page has loaded. No script is written inline, so a strict
 // Content-Security-Policy can allow them by their address.
-constant page = Page.create()
+constant page = Page.create(favicon = '/favicon.svg')
     .addStylesheet('/site.css')
     .addScript('/prism.js')
     .addScript('/prism-skate.js');

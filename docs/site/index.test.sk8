@@ -89,6 +89,13 @@ describe('the docs site', () => {
         assertEqual(sent.headers.get('cache-control'), 'no-cache');
         assert(readText(sent).contains('@media (prefers-color-scheme: dark)'));
     });
+    test('serves its favicon and links it from every page', () => {
+        constant sent = get('/favicon.svg');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'image/svg+xml');
+        assert(readText(sent).startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+        assert(readText(get('/0.3/')).contains('<link rel="icon" href="/favicon.svg" />'));
+    });
     test('loads Prism and the Skate grammar, in that order, after the page', () => {
         constant text = readText(get('/0.3/'));
         assert(
