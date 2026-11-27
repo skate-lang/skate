@@ -1021,7 +1021,7 @@ fn for_stmt(p: &mut Parser<'_>) {
                 }),
                 "`for (init; condition; step)` isn't Skate",
             )
-            .note("Loop over a collection or range with `for (constant item in items) { … }`, or use `while (condition) { … }`."),
+            .note("Loop over a collection with `for (constant item in items) { … }`, or count with `while (condition) { … }`; an array's positions come from `items.enumerate()`."),
         );
         let junk = p.start();
         super::bump_group(p);

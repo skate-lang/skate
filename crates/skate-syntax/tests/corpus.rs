@@ -210,3 +210,24 @@ fn a_type_argument_list_closes_before_an_equals_sign() {
         [token(EQ, "=", BINDING_DECL), token(GTEQ, ">=", BIN_EXPR),]
     );
 }
+
+/// A C-style `for` is told to count with `while`, and pointed at what a
+/// `for` does go through, never at a range: Skate has none, so a reader
+/// who tried one met E0010 next.
+#[test]
+fn a_c_style_for_is_told_about_while_not_ranges() {
+    let parsed =
+        parse("constant f = (): void => {\n    for (mutable i = 0; i < 3; i += 1) {\n    }\n};\n");
+    let notes: Vec<&str> = parsed
+        .errors()
+        .iter()
+        .filter(|e| e.code == "E0132")
+        .flat_map(|e| e.notes.iter().map(String::as_str))
+        .collect();
+    assert_eq!(
+        notes,
+        [
+            "Loop over a collection with `for (constant item in items) { … }`, or count with `while (condition) { … }`; an array's positions come from `items.enumerate()`."
+        ]
+    );
+}
