@@ -1,0 +1,1828 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads"
+---
+SOURCE_FILE
+  COMMENT "// feature: `enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/collections\" \"@skate.array.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { chained: 'a', continued: '0c 2b', duplicates: '0x 1x', empty: '0/0', entries: '0c 1a 2b', grown: '0c 1a 2b/6', last: 2, lineNumbers: '1:one 2:two 3:', nulls: '0:null 1:a', whole: '0c 1a 2b' }"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The items aren't in order and none equals its index, so a 1-based"
+    WHITESPACE "\n"
+    COMMENT "// count (`1c 2a 3b`) or an index paired with the wrong item (`0a 1b"
+    WHITESPACE "\n"
+    COMMENT "// 2c`) shows. `item as letter` renames the field, as a map's"
+    WHITESPACE "\n"
+    COMMENT "// `{ key, value }` is renamed."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "entries"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+              WHITESPACE " "
+              RENAME
+                AS_KW "as"
+                WHITESPACE " "
+                NAME
+                  IDENT "letter"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                LITERAL
+                  STRING "'c'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'b'"
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "letter"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The last index is the length less one, not the length."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "last"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            MINUS "-"
+            LITERAL
+              INT_NUMBER "1"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                LITERAL
+                  STRING "'c'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'b'"
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "found"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "index"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "found"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Equal items keep their own indexes: an index found by searching for"
+    WHITESPACE "\n"
+    COMMENT "// the item (`indexOf`) would give `0x 0x`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "duplicates"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                LITERAL
+                  STRING "'x'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'x'"
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "item"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A `continue` doesn't move the index on: `b` is still at 2. A counter"
+    WHITESPACE "\n"
+    COMMENT "// stepped at the end of the body would give `0c 1b`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "continued"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                LITERAL
+                  STRING "'c'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'b'"
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CONTINUE_EXPR
+                CONTINUE_KW "continue"
+              WHITESPACE " "
+              POSTFIX_IF
+                IF_KW "if"
+                WHITESPACE " "
+                CONDITION
+                  L_PAREN "("
+                  BIN_EXPR
+                    NAME_REF
+                      IDENT "item"
+                    WHITESPACE " "
+                    EQ2 "=="
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'a'"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "item"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// An empty array gives an empty array, and the body never runs."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "empty"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "none"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "runs"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            INT_NUMBER "0"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "none"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            ASSIGN_STMT
+              NAME_REF
+                IDENT "runs"
+              WHITESPACE " "
+              PLUSEQ "+="
+              WHITESPACE " "
+              BIN_EXPR
+                NAME_REF
+                  IDENT "index"
+                WHITESPACE " "
+                PLUS "+"
+                WHITESPACE " "
+                LITERAL
+                  INT_NUMBER "1"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "none"
+                      DOT "."
+                      NAME_REF
+                        IDENT "enumerate"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                NAME_REF
+                  IDENT "runs"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The records are made from the array as it was when the loop began:"
+    WHITESPACE "\n"
+    COMMENT "// what the body pushes is not seen, so there are three passes."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "grown"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "letters"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            LITERAL
+              STRING "'c'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'a'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'b'"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "letters"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "item"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "letters"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "item"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "shown"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' '"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "letters"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A `null` item is an item like any other: skipping it would shift"
+    WHITESPACE "\n"
+    COMMENT "// every index after it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nulls"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "maybe"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PAREN_TYPE
+                L_PAREN "("
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  LITERAL_TYPE
+                    LITERAL
+                      NULL_KW "null"
+                R_PAREN ")"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            LITERAL
+              NULL_KW "null"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'a'"
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "maybe"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT ":"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "item"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'null'"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// In a chain, the index is a field: odd indexes from 0 keep `a`;"
+    WHITESPACE "\n"
+    COMMENT "// counting from 1 would keep `c` and `b`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "chained"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      ARRAY_EXPR
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'c'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'a'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'b'"
+                        R_BRACK "]"
+                      WHITESPACE "\n        "
+                      DOT "."
+                      NAME_REF
+                        IDENT "enumerate"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  WHITESPACE "\n        "
+                  DOT "."
+                  NAME_REF
+                    IDENT "filter"
+                ARG_LIST
+                  L_PAREN "("
+                  LAMBDA_EXPR
+                    PARAM_LIST
+                      L_PAREN "("
+                      PARAM
+                        RECORD_PAT
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          RECORD_PAT_FIELD
+                            NAME_REF
+                              IDENT "index"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    BIN_EXPR
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "index"
+                        WHITESPACE " "
+                        PERCENT "%"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "1"
+                  R_PAREN ")"
+              WHITESPACE "\n        "
+              DOT "."
+              NAME_REF
+                IDENT "map"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    RECORD_PAT
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      RECORD_PAT_FIELD
+                        NAME_REF
+                          IDENT "item"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "item"
+              R_PAREN ")"
+          WHITESPACE "\n        "
+          DOT "."
+          NAME_REF
+            IDENT "join"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "','"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A number for people is `index + 1`, written where it's made. Text"
+    WHITESPACE "\n"
+    COMMENT "// that ends in a line break has an empty last line, numbered too."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "lineNumbers"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          RECORD_PAT
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "index"
+            COMMA ","
+            WHITESPACE " "
+            RECORD_PAT_FIELD
+              NAME_REF
+                IDENT "item"
+              WHITESPACE " "
+              RENAME
+                AS_KW "as"
+                WHITESPACE " "
+                NAME
+                  IDENT "line"
+            WHITESPACE " "
+            R_CURLY "}"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  LITERAL
+                    STRING "'one\\ntwo\\n'"
+                  DOT "."
+                  NAME_REF
+                    IDENT "split"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'\\n'"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      BIN_EXPR
+                        NAME_REF
+                          IDENT "index"
+                        WHITESPACE " "
+                        PLUS "+"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      HOLE_END "}"
+                    TEMPLATE_FRAGMENT
+                      TEMPLATE_TEXT ":"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      NAME_REF
+                        IDENT "line"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The whole record can be bound too, and its fields read by name."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "whole"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          MUTABLE_KW "mutable"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "shown"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          ARRAY_EXPR
+            L_BRACK "["
+            R_BRACK "]"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        FOR_STMT
+          FOR_KW "for"
+          WHITESPACE " "
+          L_PAREN "("
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "entry"
+          WHITESPACE " "
+          IN_KW "in"
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              ARRAY_EXPR
+                L_BRACK "["
+                LITERAL
+                  STRING "'c'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'a'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'b'"
+                R_BRACK "]"
+              DOT "."
+              NAME_REF
+                IDENT "enumerate"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          R_PAREN ")"
+          WHITESPACE " "
+          BLOCK_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            EXPR_STMT
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  DOT "."
+                  NAME_REF
+                    IDENT "push"
+                ARG_LIST
+                  L_PAREN "("
+                  TEMPLATE_LITERAL
+                    TEMPLATE_START "`"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "entry"
+                        DOT "."
+                        NAME_REF
+                          IDENT "index"
+                      HOLE_END "}"
+                    TEMPLATE_HOLE
+                      HOLE_START "{"
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "entry"
+                        DOT "."
+                        NAME_REF
+                          IDENT "item"
+                      HOLE_END "}"
+                    TEMPLATE_END "`"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n    "
+            R_CURLY "}"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "shown"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "chained"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "continued"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "duplicates"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "empty"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "entries"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "grown"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "last"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lineNumbers"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "nulls"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "whole"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "chained"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "chained"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "continued"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "continued"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "duplicates"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "duplicates"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "empty"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "empty"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "entries"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "entries"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "grown"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "grown"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "last"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "last"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "lineNumbers"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "lineNumbers"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "nulls"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "nulls"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "whole"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "whole"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

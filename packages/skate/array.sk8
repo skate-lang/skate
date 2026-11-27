@@ -24,6 +24,16 @@ export constant reduce = (
     combine: (total: $Total, item: $Item) => $Total,
     initial: $Total,
 ): $Total => native;
+/// Each item with its index, counted from 0, in order:
+/// `for (constant { index, item } in names.enumerate())`. A number for
+/// people, such as a line number, is `index + 1`.
+export constant enumerate = (self: $Item[]): { index: integer, item: $Item }[] => {
+    mutable entries: { index: integer, item: $Item }[] = [];
+    for (constant item in self) {
+        entries.push({ index: entries.length, item });
+    }
+    return entries;
+};
 /// The first item `matches` returns `true` for, or `null`. (If the
 /// items can be `null` themselves, `findIndex` tells the two apart.)
 export constant find = (self: $Item[], matches: (item: $Item) => boolean): $Item | null => native;

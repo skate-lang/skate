@@ -55,6 +55,7 @@ const VERBS: &[&str] = &[
     "encode",
     "encrypt",
     "ends",
+    "enumerate",
     "execute",
     "fetch",
     "fill",

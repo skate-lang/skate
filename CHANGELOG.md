@@ -23,6 +23,12 @@ do for you.
 
 ### Other changes
 
+- **`enumerate()` gives an array's items with their indexes**, as
+  `{ index, item }` records counted from 0:
+  `for (constant { index, item as line } in lines.enumerate())`, with
+  `index + 1` for a line number. It works in a chain too
+  (`.enumerate().filter(({ index }) => index % 2 == 0)`), where a
+  counter kept by hand can't go.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The

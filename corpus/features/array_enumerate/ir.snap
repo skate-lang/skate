@@ -1,0 +1,185 @@
+---
+source: crates/skate-conformance/tests/features.rs
+assertion_line: 16
+description: "`enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads"
+---
+fn index.entries(): string {
+    let mutable shown%0: string[] = []: string[]
+    let items%1: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(["c", "a", "b"]: string[])
+    let mutable index%2: integer = 0: integer
+    loop {
+        if greater_equal(index%2, length(items%1)) {
+            break
+        }
+        let value%3: { index: integer, item: string } = element(items%1, index%2)
+        let index%4: integer = value%3.index#0
+        let letter%5: string = value%3.item#1
+        index%2 = add(index%2, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%0, add(to_text(index%4), letter%5)) into shown%0
+    }
+    return call @skate.array.string[].join(shown%0, " ")
+}
+
+fn index.last(): integer {
+    let mutable found%0: integer = -1: integer
+    let items%1: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(["c", "a", "b"]: string[])
+    let mutable index%2: integer = 0: integer
+    loop {
+        if greater_equal(index%2, length(items%1)) {
+            break
+        }
+        let value%3: { index: integer, item: string } = element(items%1, index%2)
+        let index%4: integer = value%3.index#0
+        index%2 = add(index%2, 1: integer)
+        found%0 = index%4
+    }
+    return found%0
+}
+
+fn index.duplicates(): string {
+    let mutable shown%0: string[] = []: string[]
+    let items%1: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(["x", "x"]: string[])
+    let mutable index%2: integer = 0: integer
+    loop {
+        if greater_equal(index%2, length(items%1)) {
+            break
+        }
+        let value%3: { index: integer, item: string } = element(items%1, index%2)
+        let index%4: integer = value%3.index#0
+        let item%5: string = value%3.item#1
+        index%2 = add(index%2, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%0, add(to_text(index%4), item%5)) into shown%0
+    }
+    return call @skate.array.string[].join(shown%0, " ")
+}
+
+fn index.continued(): string {
+    let mutable shown%0: string[] = []: string[]
+    let items%1: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(["c", "a", "b"]: string[])
+    let mutable index%2: integer = 0: integer
+    loop {
+        if greater_equal(index%2, length(items%1)) {
+            break
+        }
+        let value%3: { index: integer, item: string } = element(items%1, index%2)
+        let index%4: integer = value%3.index#0
+        let item%5: string = value%3.item#1
+        index%2 = add(index%2, 1: integer)
+        if equal(item%5, "a") {
+            continue
+        }
+        call_mutating @skate.array.$Item[].push(shown%0, add(to_text(index%4), item%5)) into shown%0
+    }
+    return call @skate.array.string[].join(shown%0, " ")
+}
+
+fn index.empty(): string {
+    let none%0: string[] = []: string[]
+    let mutable runs%1: integer = 0: integer
+    let items%2: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(none%0)
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let value%4: { index: integer, item: string } = element(items%2, index%3)
+        let index%5: integer = value%4.index#0
+        index%3 = add(index%3, 1: integer)
+        runs%1 = add(runs%1, add(index%5, 1: integer))
+    }
+    return add(add(to_text(call @skate.array.$Item[].length(call @skate.array.$Item[].enumerate(none%0))), "/"), to_text(runs%1))
+}
+
+fn index.grown(): string {
+    let mutable letters%0: string[] = ["c", "a", "b"]: string[]
+    let mutable shown%1: string[] = []: string[]
+    let items%2: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(letters%0)
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let value%4: { index: integer, item: string } = element(items%2, index%3)
+        let index%5: integer = value%4.index#0
+        let item%6: string = value%4.item#1
+        index%3 = add(index%3, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%1, add(to_text(index%5), item%6)) into shown%1
+        call_mutating @skate.array.$Item[].push(letters%0, item%6) into letters%0
+    }
+    return add(add(call @skate.array.string[].join(shown%1, " "), "/"), to_text(call @skate.array.$Item[].length(letters%0)))
+}
+
+fn index.nulls(): string {
+    let maybe%0: (string | null)[] = [coerce(null to string | null), coerce("a" to string | null)]: (string | null)[]
+    let mutable shown%1: string[] = []: string[]
+    let items%2: { index: integer, item: string | null }[] = call @skate.array.$Item[].enumerate(maybe%0)
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let value%4: { index: integer, item: string | null } = element(items%2, index%3)
+        let index%5: integer = value%4.index#0
+        let item%6: string | null = value%4.item#1
+        index%3 = add(index%3, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%1, add(add(to_text(index%5), ":"), or_else(item%6, "null"))) into shown%1
+    }
+    return call @skate.array.string[].join(shown%1, " ")
+}
+
+fn index.chained(): string {
+    return call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.array.$Item[].filter(call @skate.array.$Item[].enumerate(["c", "a", "b"]: string[]), coerce(closure index.chained#1 [] to (item: { index: integer, item: string }) => boolean)), coerce(closure index.chained#2 [] to (item: { index: integer, item: string }) => string)), ",")
+}
+
+fn index.lineNumbers(): string {
+    let mutable shown%0: string[] = []: string[]
+    let items%4: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate({
+        let arg0%1: string = "one\ntwo\n"
+        let arg1%2: string = "\n"
+        let arg2%3: integer | null = call @skate.string.split#default.limit(arg0%1, arg1%2)
+        call @skate.string.string.split(arg0%1, arg1%2, arg2%3)
+    })
+    let mutable index%5: integer = 0: integer
+    loop {
+        if greater_equal(index%5, length(items%4)) {
+            break
+        }
+        let value%6: { index: integer, item: string } = element(items%4, index%5)
+        let index%7: integer = value%6.index#0
+        let line%8: string = value%6.item#1
+        index%5 = add(index%5, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%0, add(add(to_text(add(index%7, 1: integer)), ":"), line%8)) into shown%0
+    }
+    return call @skate.array.string[].join(shown%0, " ")
+}
+
+fn index.whole(): string {
+    let mutable shown%0: string[] = []: string[]
+    let items%1: { index: integer, item: string }[] = call @skate.array.$Item[].enumerate(["c", "a", "b"]: string[])
+    let mutable index%2: integer = 0: integer
+    loop {
+        if greater_equal(index%2, length(items%1)) {
+            break
+        }
+        let entry%3: { index: integer, item: string } = element(items%1, index%2)
+        index%2 = add(index%2, 1: integer)
+        call_mutating @skate.array.$Item[].push(shown%0, add(to_text(entry%3.index#0), entry%3.item#1)) into shown%0
+    }
+    return call @skate.array.string[].join(shown%0, " ")
+}
+
+fn index.main(): { chained: string, continued: string, duplicates: string, empty: string, entries: string, grown: string, last: integer, lineNumbers: string, nulls: string, whole: string } {
+    return record { call index.chained(), call index.continued(), call index.duplicates(), call index.empty(), call index.entries(), call index.grown(), call index.last(), call index.lineNumbers(), call index.nulls(), call index.whole() }
+}
+
+fn index.chained#1(param%0: { index: integer, item: string }): boolean {
+    let value%1: { index: integer, item: string } = param%0
+    let index%2: integer = value%1.index#0
+    return equal(remainder(index%2, 2: integer), 1: integer)
+}
+
+fn index.chained#2(param%0: { index: integer, item: string }): string {
+    let value%1: { index: integer, item: string } = param%0
+    let item%2: string = value%1.item#1
+    return item%2
+}

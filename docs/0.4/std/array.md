@@ -9,7 +9,7 @@ of one type: `entries.map((entry) => entry.title)`.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
-**All names:** [`$Item[].every`](#$Item[].every) · [`$Item[].filter`](#$Item[].filter) · [`$Item[].find`](#$Item[].find) · [`$Item[].findIndex`](#$Item[].findIndex) · [`$Item[].has`](#$Item[].has) · [`$Item[].indexOf`](#$Item[].indexOf) · [`$Item[].insert`](#$Item[].insert) · [`$Item[].lastIndexOf`](#$Item[].lastIndexOf) · [`$Item[].length`](#$Item[].length) · [`$Item[].map`](#$Item[].map) · [`$Item[].pop`](#$Item[].pop) · [`$Item[].push`](#$Item[].push) · [`$Item[].reduce`](#$Item[].reduce) · [`$Item[].remove`](#$Item[].remove) · [`$Item[].shift`](#$Item[].shift) · [`$Item[].slice`](#$Item[].slice) · [`$Item[].some`](#$Item[].some) · [`$Item[].sort`](#$Item[].sort) · [`$Item[].tryMap`](#$Item[].tryMap) · [`string[].join`](#string[].join)
+**All names:** [`$Item[].enumerate`](#$Item[].enumerate) · [`$Item[].every`](#$Item[].every) · [`$Item[].filter`](#$Item[].filter) · [`$Item[].find`](#$Item[].find) · [`$Item[].findIndex`](#$Item[].findIndex) · [`$Item[].has`](#$Item[].has) · [`$Item[].indexOf`](#$Item[].indexOf) · [`$Item[].insert`](#$Item[].insert) · [`$Item[].lastIndexOf`](#$Item[].lastIndexOf) · [`$Item[].length`](#$Item[].length) · [`$Item[].map`](#$Item[].map) · [`$Item[].pop`](#$Item[].pop) · [`$Item[].push`](#$Item[].push) · [`$Item[].reduce`](#$Item[].reduce) · [`$Item[].remove`](#$Item[].remove) · [`$Item[].shift`](#$Item[].shift) · [`$Item[].slice`](#$Item[].slice) · [`$Item[].some`](#$Item[].some) · [`$Item[].sort`](#$Item[].sort) · [`$Item[].tryMap`](#$Item[].tryMap) · [`string[].join`](#string[].join)
 
 Literals, `items[index]`, spreads and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).
@@ -52,6 +52,16 @@ constant reduce = (self: $Item[], combine: (total: $Total, item: $Item) => $Tota
 
 The items combined from the first, starting with `initial`:
 `prices.reduce((total, price) => total + price, 0)`.
+
+### $Item[].enumerate {#$Item[].enumerate}
+
+```sk8
+constant enumerate = (self: $Item[]): { index: integer, item: $Item }[]
+```
+
+Each item with its index, counted from 0, in order:
+`for (constant { index, item } in names.enumerate())`. A number for
+people, such as a line number, is `index + 1`.
 
 ### $Item[].find {#$Item[].find}
 

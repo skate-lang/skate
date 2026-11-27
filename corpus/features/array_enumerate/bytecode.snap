@@ -1,0 +1,367 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads"
+---
+fn index.entries (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=shown r1=items r2=index r3=value r4=index r5=letter
+    0  MakeArray r0, r6, 0                  ; 10:31
+    1  LoadConst r7, "c"                    ; 11:49
+    2  LoadConst r8, "a"                    ; 11:54
+    3  LoadConst r9, "b"                    ; 11:59
+    4  MakeArray r6, r7, 3                  ; 11:48
+    5  Call r6, @skate.array.$Item[].enumerate
+    6  Move r1, r6
+    7  LoadInt r2, 0                        ; 11:5
+    8  ArrayLen r7, r1
+    9  CmpS64 r6, r2, r7, >=
+   10  JumpIfTrue r6, -> 23
+   11  ArrayElement r3, r1, r2
+   12  GetField r4, r3, .index, #0
+   13  GetField r5, r3, .item, #1
+   14  LoadInt r6, 1
+   15  AddS64 r2, r2, r6
+   16  ToText r9, r4, s64                   ; 12:22
+   17  ConcatStr r8, r9, r5                 ; 12:20
+   18  Move r7, r0                          ; 12:9
+   19  Call r7, @skate.array.$Item[].push
+   20  Move r0, r8
+   21  Move r6, r7
+   22  Jump -> 8
+   23  Move r7, r0                          ; 14:12
+   24  LoadConst r8, " "                    ; 14:23
+   25  Call r7, @skate.array.string[].join  ; 14:12
+   26  Move r6, r7
+   27  Return r6
+
+fn index.last (src/index.sk8) params=0 captures=0 frame=9
+    ; r0=found r1=items r2=index r3=value r4=index
+    0  LoadInt r0, -1                       ; 19:22
+    1  LoadConst r6, "c"                    ; 20:33
+    2  LoadConst r7, "a"                    ; 20:38
+    3  LoadConst r8, "b"                    ; 20:43
+    4  MakeArray r5, r6, 3                  ; 20:32
+    5  Call r5, @skate.array.$Item[].enumerate
+    6  Move r1, r5
+    7  LoadInt r2, 0                        ; 20:5
+    8  ArrayLen r6, r1
+    9  CmpS64 r5, r2, r6, >=
+   10  JumpIfTrue r5, -> 17
+   11  ArrayElement r3, r1, r2
+   12  GetField r4, r3, .index, #0
+   13  LoadInt r5, 1
+   14  AddS64 r2, r2, r5
+   15  Move r0, r4                          ; 21:17
+   16  Jump -> 8
+   17  Move r5, r0                          ; 23:12
+   18  Return r5
+
+fn index.duplicates (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=shown r1=items r2=index r3=value r4=index r5=item
+    0  MakeArray r0, r6, 0                  ; 29:31
+    1  LoadConst r7, "x"                    ; 30:39
+    2  LoadConst r8, "x"                    ; 30:44
+    3  MakeArray r6, r7, 2                  ; 30:38
+    4  Call r6, @skate.array.$Item[].enumerate
+    5  Move r1, r6
+    6  LoadInt r2, 0                        ; 30:5
+    7  ArrayLen r7, r1
+    8  CmpS64 r6, r2, r7, >=
+    9  JumpIfTrue r6, -> 22
+   10  ArrayElement r3, r1, r2
+   11  GetField r4, r3, .index, #0
+   12  GetField r5, r3, .item, #1
+   13  LoadInt r6, 1
+   14  AddS64 r2, r2, r6
+   15  ToText r9, r4, s64                   ; 31:22
+   16  ConcatStr r8, r9, r5                 ; 31:20
+   17  Move r7, r0                          ; 31:9
+   18  Call r7, @skate.array.$Item[].push
+   19  Move r0, r8
+   20  Move r6, r7
+   21  Jump -> 7
+   22  Move r7, r0                          ; 33:12
+   23  LoadConst r8, " "                    ; 33:23
+   24  Call r7, @skate.array.string[].join  ; 33:12
+   25  Move r6, r7
+   26  Return r6
+
+fn index.continued (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=shown r1=items r2=index r3=value r4=index r5=item
+    0  MakeArray r0, r6, 0                  ; 39:31
+    1  LoadConst r7, "c"                    ; 40:39
+    2  LoadConst r8, "a"                    ; 40:44
+    3  LoadConst r9, "b"                    ; 40:49
+    4  MakeArray r6, r7, 3                  ; 40:38
+    5  Call r6, @skate.array.$Item[].enumerate
+    6  Move r1, r6
+    7  LoadInt r2, 0                        ; 40:5
+    8  ArrayLen r7, r1
+    9  CmpS64 r6, r2, r7, >=
+   10  JumpIfTrue r6, -> 27
+   11  ArrayElement r3, r1, r2
+   12  GetField r4, r3, .index, #0
+   13  GetField r5, r3, .item, #1
+   14  LoadInt r6, 1
+   15  AddS64 r2, r2, r6
+   16  LoadConst r7, "a"                    ; 41:30
+   17  Eq r6, r5, r7                        ; 41:22
+   18  JumpIfFalse r6, -> 20
+   19  Jump -> 8
+   20  ToText r9, r4, s64                   ; 42:22
+   21  ConcatStr r8, r9, r5                 ; 42:20
+   22  Move r7, r0                          ; 42:9
+   23  Call r7, @skate.array.$Item[].push
+   24  Move r0, r8
+   25  Move r6, r7
+   26  Jump -> 8
+   27  Move r7, r0                          ; 44:12
+   28  LoadConst r8, " "                    ; 44:23
+   29  Call r7, @skate.array.string[].join  ; 44:12
+   30  Move r6, r7
+   31  Return r6
+
+fn index.empty (src/index.sk8) params=0 captures=0 frame=14
+    ; r0=none r1=runs r2=items r3=index r4=value r5=index
+    0  MakeArray r0, r6, 0                  ; 49:31
+    1  LoadInt r1, 0                        ; 50:20
+    2  Copy r6, r0                          ; 51:32
+    3  Call r6, @skate.array.$Item[].enumerate
+    4  Move r2, r6
+    5  LoadInt r3, 0                        ; 51:5
+    6  ArrayLen r7, r2
+    7  CmpS64 r6, r3, r7, >=
+    8  JumpIfTrue r6, -> 17
+    9  ArrayElement r4, r2, r3
+   10  GetField r5, r4, .index, #0
+   11  LoadInt r6, 1
+   12  AddS64 r3, r3, r6
+   13  LoadInt r7, 1                        ; 52:25
+   14  AddS64 r6, r5, r7                    ; 52:17
+   15  AddS64 r1, r1, r6                    ; 52:9
+   16  Jump -> 6
+   17  Move r11, r0                         ; 54:14
+   18  Call r11, @skate.array.$Item[].enumerate
+   19  Move r10, r11
+   20  Call r10, @skate.array.$Item[].length
+   21  Move r9, r10
+   22  ToText r8, r9, s64
+   23  LoadConst r12, "/"                   ; 54:12
+   24  ConcatStr r7, r8, r12
+   25  ToText r13, r1, s64                  ; 54:40
+   26  ConcatStr r6, r7, r13                ; 54:12
+   27  Return r6
+
+fn index.grown (src/index.sk8) params=0 captures=0 frame=16
+    ; r0=letters r1=shown r2=items r3=index r4=value r5=index r6=item
+    0  LoadConst r7, "c"                    ; 60:24
+    1  LoadConst r8, "a"                    ; 60:29
+    2  LoadConst r9, "b"                    ; 60:34
+    3  MakeArray r0, r7, 3                  ; 60:23
+    4  MakeArray r1, r7, 0                  ; 61:31
+    5  Copy r7, r0                          ; 62:38
+    6  Call r7, @skate.array.$Item[].enumerate
+    7  Move r2, r7
+    8  LoadInt r3, 0                        ; 62:5
+    9  ArrayLen r8, r2
+   10  CmpS64 r7, r3, r8, >=
+   11  JumpIfTrue r7, -> 29
+   12  ArrayElement r4, r2, r3
+   13  GetField r5, r4, .index, #0
+   14  GetField r6, r4, .item, #1
+   15  LoadInt r7, 1
+   16  AddS64 r3, r3, r7
+   17  ToText r10, r5, s64                  ; 63:22
+   18  ConcatStr r9, r10, r6                ; 63:20
+   19  Move r8, r1                          ; 63:9
+   20  Call r8, @skate.array.$Item[].push
+   21  Move r1, r9
+   22  Move r7, r8
+   23  Move r9, r6                          ; 64:22
+   24  Move r8, r0                          ; 64:9
+   25  Call r8, @skate.array.$Item[].push
+   26  Move r0, r9
+   27  Move r7, r8
+   28  Jump -> 9
+   29  Move r10, r1                         ; 66:14
+   30  LoadConst r11, " "                   ; 66:25
+   31  Call r10, @skate.array.string[].join ; 66:14
+   32  Move r9, r10
+   33  LoadConst r12, "/"                   ; 66:12
+   34  ConcatStr r8, r9, r12
+   35  Move r15, r0                         ; 66:32
+   36  Call r15, @skate.array.$Item[].length
+   37  Move r14, r15
+   38  ToText r13, r14, s64
+   39  ConcatStr r7, r8, r13                ; 66:12
+   40  Return r7
+
+fn index.nulls (src/index.sk8) params=0 captures=0 frame=15
+    ; r0=maybe r1=shown r2=items r3=index r4=value r5=index r6=item
+    0  LoadNull r7                          ; 72:42
+    1  LoadConst r8, "a"                    ; 72:48
+    2  MakeArray r0, r7, 2                  ; 72:41
+    3  MakeArray r1, r7, 0                  ; 73:31
+    4  Move r7, r0                          ; 74:38
+    5  Call r7, @skate.array.$Item[].enumerate
+    6  Move r2, r7
+    7  LoadInt r3, 0                        ; 74:5
+    8  ArrayLen r8, r2
+    9  CmpS64 r7, r3, r8, >=
+   10  JumpIfTrue r7, -> 29
+   11  ArrayElement r4, r2, r3
+   12  GetField r5, r4, .index, #0
+   13  GetField r6, r4, .item, #1
+   14  LoadInt r7, 1
+   15  AddS64 r3, r3, r7
+   16  ToText r11, r5, s64                  ; 75:22
+   17  LoadConst r12, ":"                   ; 75:20
+   18  ConcatStr r10, r11, r12
+   19  Move r13, r6                         ; 75:30
+   20  IsNull r14, r13
+   21  JumpIfFalse r14, -> 23
+   22  LoadConst r13, "null"                ; 75:38
+   23  ConcatStr r9, r10, r13               ; 75:20
+   24  Move r8, r1                          ; 75:9
+   25  Call r8, @skate.array.$Item[].push
+   26  Move r1, r9
+   27  Move r7, r8
+   28  Jump -> 8
+   29  Move r8, r1                          ; 77:12
+   30  LoadConst r9, " "                    ; 77:23
+   31  Call r8, @skate.array.string[].join  ; 77:12
+   32  Move r7, r8
+   33  Return r7
+
+fn index.chained (src/index.sk8) params=0 captures=0 frame=13
+    0  LoadConst r8, "c"                    ; 83:6
+    1  LoadConst r9, "a"                    ; 83:11
+    2  LoadConst r10, "b"                   ; 83:16
+    3  MakeArray r7, r8, 3                  ; 83:5
+    4  Call r7, @skate.array.$Item[].enumerate
+    5  Move r5, r7
+    6  MakeClosure r11, index.chained#1     ; 85:17
+    7  Move r6, r11
+    8  Call r5, @skate.array.$Item[].filter ; 83:5
+    9  Move r3, r5
+   10  MakeClosure r12, index.chained#2     ; 86:14
+   11  Move r4, r12
+   12  Call r3, @skate.array.$Item[].map    ; 83:5
+   13  Move r1, r3
+   14  LoadConst r2, ","                    ; 87:15
+   15  Call r1, @skate.array.string[].join  ; 83:5
+   16  Move r0, r1
+   17  Return r0
+
+fn index.lineNumbers (src/index.sk8) params=0 captures=0 frame=17
+    ; r0=shown r1=arg0 r2=arg1 r3=arg2 r4=items r5=index r6=value r7=index r8=line
+    0  MakeArray r0, r9, 0                  ; 92:31
+    1  LoadConst r1, "one\ntwo\n"           ; 93:46
+    2  LoadConst r2, "\n"                   ; 93:65
+    3  Copy r10, r1                         ; 93:46
+    4  Copy r11, r2                         ; 93:65
+    5  Call r10, @skate.string.split#default.limit ; 93:46
+    6  Move r3, r10
+    7  Move r12, r1
+    8  Move r13, r2                         ; 93:65
+    9  Move r14, r3                         ; 93:46
+   10  Call r12, @skate.string.string.split
+   11  Move r9, r12
+   12  Call r9, @skate.array.$Item[].enumerate
+   13  Move r4, r9
+   14  LoadInt r5, 0                        ; 93:5
+   15  ArrayLen r10, r4
+   16  CmpS64 r9, r5, r10, >=
+   17  JumpIfTrue r9, -> 34
+   18  ArrayElement r6, r4, r5
+   19  GetField r7, r6, .index, #0
+   20  GetField r8, r6, .item, #1
+   21  LoadInt r9, 1
+   22  AddS64 r5, r5, r9
+   23  LoadInt r15, 1                       ; 94:30
+   24  AddS64 r14, r7, r15                  ; 94:22
+   25  ToText r13, r14, s64
+   26  LoadConst r16, ":"                   ; 94:20
+   27  ConcatStr r12, r13, r16
+   28  ConcatStr r11, r12, r8
+   29  Move r10, r0                         ; 94:9
+   30  Call r10, @skate.array.$Item[].push
+   31  Move r0, r11
+   32  Move r9, r10
+   33  Jump -> 15
+   34  Move r10, r0                         ; 96:12
+   35  LoadConst r11, " "                   ; 96:23
+   36  Call r10, @skate.array.string[].join ; 96:12
+   37  Move r9, r10
+   38  Return r9
+
+fn index.whole (src/index.sk8) params=0 captures=0 frame=10
+    ; r0=shown r1=items r2=index r3=entry
+    0  MakeArray r0, r4, 0                  ; 101:31
+    1  LoadConst r5, "c"                    ; 102:29
+    2  LoadConst r6, "a"                    ; 102:34
+    3  LoadConst r7, "b"                    ; 102:39
+    4  MakeArray r4, r5, 3                  ; 102:28
+    5  Call r4, @skate.array.$Item[].enumerate
+    6  Move r1, r4
+    7  LoadInt r2, 0                        ; 102:5
+    8  ArrayLen r5, r1
+    9  CmpS64 r4, r2, r5, >=
+   10  JumpIfTrue r4, -> 23
+   11  ArrayElement r3, r1, r2
+   12  LoadInt r4, 1
+   13  AddS64 r2, r2, r4
+   14  GetField r8, r3, .index, #0          ; 103:22
+   15  ToText r7, r8, s64
+   16  GetField r9, r3, .item, #1           ; 103:35
+   17  ConcatStr r6, r7, r9                 ; 103:20
+   18  Move r5, r0                          ; 103:9
+   19  Call r5, @skate.array.$Item[].push
+   20  Move r0, r6
+   21  Move r4, r5
+   22  Jump -> 8
+   23  Move r5, r0                          ; 105:12
+   24  LoadConst r6, " "                    ; 105:23
+   25  Call r5, @skate.array.string[].join  ; 105:12
+   26  Move r4, r5
+   27  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=21
+    0  Call r11, index.chained              ; 120:14
+    1  Move r1, r11
+    2  Call r12, index.continued            ; 121:16
+    3  Move r2, r12
+    4  Call r13, index.duplicates           ; 122:17
+    5  Move r3, r13
+    6  Call r14, index.empty                ; 123:12
+    7  Move r4, r14
+    8  Call r15, index.entries              ; 124:14
+    9  Move r5, r15
+   10  Call r16, index.grown                ; 125:12
+   11  Move r6, r16
+   12  Call r17, index.last                 ; 126:11
+   13  Move r7, r17
+   14  Call r18, index.lineNumbers          ; 127:18
+   15  Move r8, r18
+   16  Call r19, index.nulls                ; 128:12
+   17  Move r9, r19
+   18  Call r20, index.whole                ; 129:12
+   19  Move r10, r20
+   20  MakeRecord r0, { chained: string, continued: string, duplicates: string, empty: string, entries: string, grown: string, last: integer, lineNumbers: string, nulls: string, whole: string }, r1 ; 119:7
+   21  Return r0
+
+fn index.chained#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=param r1=value r2=index
+    0  Move r1, r0                          ; 85:18
+    1  GetField r2, r1, .index, #0
+    2  LoadInt r5, 2                        ; 85:40
+    3  RemS64 r4, r2, r5                    ; 85:32
+    4  LoadInt r6, 1                        ; 85:45
+    5  Eq r3, r4, r6                        ; 85:32
+    6  Return r3
+
+fn index.chained#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; r0=param r1=value r2=item
+    0  Move r1, r0                          ; 86:15
+    1  GetField r2, r1, .item, #1
+    2  Move r3, r2                          ; 86:28
+    3  Return r3

@@ -1,0 +1,130 @@
+// feature: `enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads
+// describes: "language/collections" "@skate.array.sk8"
+// expect: { chained: 'a', continued: '0c 2b', duplicates: '0x 1x', empty: '0/0', entries: '0c 1a 2b', grown: '0c 1a 2b/6', last: 2, lineNumbers: '1:one 2:two 3:', nulls: '0:null 1:a', whole: '0c 1a 2b' }
+
+// The items aren't in order and none equals its index, so a 1-based
+// count (`1c 2a 3b`) or an index paired with the wrong item (`0a 1b
+// 2c`) shows. `item as letter` renames the field, as a map's
+// `{ key, value }` is renamed.
+constant entries = (): string => {
+    mutable shown: string[] = [];
+    for (constant { index, item as letter } in ['c', 'a', 'b'].enumerate()) {
+        shown.push(`{index}{letter}`);
+    }
+    return shown.join(' ');
+};
+
+// The last index is the length less one, not the length.
+constant last = (): integer => {
+    mutable found = -1;
+    for (constant { index } in ['c', 'a', 'b'].enumerate()) {
+        found = index;
+    }
+    return found;
+};
+
+// Equal items keep their own indexes: an index found by searching for
+// the item (`indexOf`) would give `0x 0x`.
+constant duplicates = (): string => {
+    mutable shown: string[] = [];
+    for (constant { index, item } in ['x', 'x'].enumerate()) {
+        shown.push(`{index}{item}`);
+    }
+    return shown.join(' ');
+};
+
+// A `continue` doesn't move the index on: `b` is still at 2. A counter
+// stepped at the end of the body would give `0c 1b`.
+constant continued = (): string => {
+    mutable shown: string[] = [];
+    for (constant { index, item } in ['c', 'a', 'b'].enumerate()) {
+        continue if (item == 'a');
+        shown.push(`{index}{item}`);
+    }
+    return shown.join(' ');
+};
+
+// An empty array gives an empty array, and the body never runs.
+constant empty = (): string => {
+    constant none: string[] = [];
+    mutable runs = 0;
+    for (constant { index } in none.enumerate()) {
+        runs += index + 1;
+    }
+    return `{none.enumerate().length}/{runs}`;
+};
+
+// The records are made from the array as it was when the loop began:
+// what the body pushes is not seen, so there are three passes.
+constant grown = (): string => {
+    mutable letters = ['c', 'a', 'b'];
+    mutable shown: string[] = [];
+    for (constant { index, item } in letters.enumerate()) {
+        shown.push(`{index}{item}`);
+        letters.push(item);
+    }
+    return `{shown.join(' ')}/{letters.length}`;
+};
+
+// A `null` item is an item like any other: skipping it would shift
+// every index after it.
+constant nulls = (): string => {
+    constant maybe: (string | null)[] = [null, 'a'];
+    mutable shown: string[] = [];
+    for (constant { index, item } in maybe.enumerate()) {
+        shown.push(`{index}:{item ?? 'null'}`);
+    }
+    return shown.join(' ');
+};
+
+// In a chain, the index is a field: odd indexes from 0 keep `a`;
+// counting from 1 would keep `c` and `b`.
+constant chained = (): string =>
+    ['c', 'a', 'b']
+        .enumerate()
+        .filter(({ index }) => index % 2 == 1)
+        .map(({ item }) => item)
+        .join(',');
+
+// A number for people is `index + 1`, written where it's made. Text
+// that ends in a line break has an empty last line, numbered too.
+constant lineNumbers = (): string => {
+    mutable shown: string[] = [];
+    for (constant { index, item as line } in 'one\ntwo\n'.split('\n').enumerate()) {
+        shown.push(`{index + 1}:{line}`);
+    }
+    return shown.join(' ');
+};
+
+// The whole record can be bound too, and its fields read by name.
+constant whole = (): string => {
+    mutable shown: string[] = [];
+    for (constant entry in ['c', 'a', 'b'].enumerate()) {
+        shown.push(`{entry.index}{entry.item}`);
+    }
+    return shown.join(' ');
+};
+
+export constant main = (): {
+    chained: string,
+    continued: string,
+    duplicates: string,
+    empty: string,
+    entries: string,
+    grown: string,
+    last: integer,
+    lineNumbers: string,
+    nulls: string,
+    whole: string,
+} => ({
+    chained: chained(),
+    continued: continued(),
+    duplicates: duplicates(),
+    empty: empty(),
+    entries: entries(),
+    grown: grown(),
+    last: last(),
+    lineNumbers: lineNumbers(),
+    nulls: nulls(),
+    whole: whole(),
+});
