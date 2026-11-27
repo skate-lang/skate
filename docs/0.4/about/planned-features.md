@@ -64,6 +64,11 @@ language as currently designed; this file lists what comes after it.
 - **Building URLs**: a `Url` from its parts with its query string
   encoded, for redirects and links. Reading one is built (`Url.parse`,
   [`@skate.http`](../std/http.md)).
+- **More for iterators.** `map` and `filter` on an `Iterator`, lazy
+  and giving an `Iterator` (it has only `toArray` today), and with them
+  `Iterator.enumerate()`: each item with its count from 0, such as a
+  database row's number, as `enumerate()` gives an array's items with
+  their indexes ([*Collections and lookup*](../language/collections.md)).
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
   holds a function, and the server calls it after `onRequest` returns, so a
