@@ -1,0 +1,809 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first"
+---
+SOURCE_FILE
+  COMMENT "// feature: `toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.string.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { edges: 'ok refused:55296 refused:57343 ok ok refused:1114112 refused:-1 ok', empty: '0 []', first: 'at 1: -1', hi: 'Hi', message: 'the number at 0, 57343 (0xDFFF), isn\\'t a character: it\\'s a surrogate (0xD800 to 0xDFFF), which UTF-16 uses only in pairs, to write one character', points: '233 33 128512', roundTrip: 'naïve 😀' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "errors"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "InvalidCodePoint"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "joined"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "points"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        FIELD_EXPR
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "points"
+              DOT "."
+              NAME_REF
+                IDENT "map"
+            ARG_LIST
+              L_PAREN "("
+              LAMBDA_EXPR
+                PARAM_LIST
+                  L_PAREN "("
+                  PARAM
+                    IDENT_PAT
+                      NAME
+                        IDENT "point"
+                  R_PAREN ")"
+                WHITESPACE " "
+                FAT_ARROW "=>"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "point"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              R_PAREN ")"
+          DOT "."
+          NAME_REF
+            IDENT "join"
+        ARG_LIST
+          L_PAREN "("
+          LITERAL
+            STRING "' '"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What one number makes: `ok` when it comes back as itself, so a"
+    WHITESPACE "\n"
+    COMMENT "// character that was made but is the wrong one can't pass."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "edge"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "point"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "string"
+            DOT "."
+            NAME_REF
+              IDENT "fromCodePoints"
+          ARG_LIST
+            L_PAREN "("
+            ARRAY_EXPR
+              L_BRACK "["
+              NAME_REF
+                IDENT "point"
+              R_BRACK "]"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidCodePoint"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "refused:"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "value"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "text"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TERNARY_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "text"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toCodePoints"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  NAME_REF
+                    IDENT "point"
+                  R_BRACK "]"
+              R_PAREN ")"
+            WHITESPACE " "
+            QUESTION "?"
+            WHITESPACE " "
+            LITERAL
+              STRING "'ok'"
+            WHITESPACE " "
+            COLON ":"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "wrong:"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "joined"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "text"
+                        DOT "."
+                        NAME_REF
+                          IDENT "toCodePoints"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "made"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "points"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "string"
+            DOT "."
+            NAME_REF
+              IDENT "fromCodePoints"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "points"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidCodePoint"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "at "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "at"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ": "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "value"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "text"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "text"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "message"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "points"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "string"
+            DOT "."
+            NAME_REF
+              IDENT "fromCodePoints"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "points"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidCodePoint"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "text"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          NAME_REF
+            IDENT "text"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "edges"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "empty"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "first"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hi"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "message"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "points"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "roundTrip"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// One, two and four bytes in UTF-8: a code point each, never a byte."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "points"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "joined"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    LITERAL
+                      STRING "'é!😀'"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toCodePoints"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "empty"
+            COLON ":"
+            WHITESPACE " "
+            TEMPLATE_LITERAL
+              TEMPLATE_START "`"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                FIELD_EXPR
+                  CALL_EXPR
+                    FIELD_EXPR
+                      LITERAL
+                        STRING "''"
+                      DOT "."
+                      NAME_REF
+                        IDENT "toCodePoints"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT " ["
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "made"
+                  ARG_LIST
+                    L_PAREN "("
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      R_BRACK "]"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "]"
+              TEMPLATE_END "`"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "hi"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "made"
+              ARG_LIST
+                L_PAREN "("
+                ARRAY_EXPR
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "0x48"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "0x69"
+                  R_BRACK "]"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "roundTrip"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "made"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    LITERAL
+                      STRING "'naïve 😀'"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toCodePoints"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// Each side of both ends of the surrogates, of the last code point,"
+            WHITESPACE "\n    "
+            COMMENT "// and of zero."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "edges"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      LITERAL
+                        INT_NUMBER "0xD7FF"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0xD800"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0xDFFF"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0xE000"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0x10FFFF"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0x110000"
+                      COMMA ","
+                      WHITESPACE " "
+                      PREFIX_EXPR
+                        MINUS "-"
+                        LITERAL
+                          INT_NUMBER "1"
+                      COMMA ","
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "0"
+                      R_BRACK "]"
+                    DOT "."
+                    NAME_REF
+                      IDENT "map"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "edge"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "join"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "' '"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// The first number that isn't a character, by where it is."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "first"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "made"
+              ARG_LIST
+                L_PAREN "("
+                ARRAY_EXPR
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "0x41"
+                  COMMA ","
+                  WHITESPACE " "
+                  PREFIX_EXPR
+                    MINUS "-"
+                    LITERAL
+                      INT_NUMBER "1"
+                  COMMA ","
+                  WHITESPACE " "
+                  LITERAL
+                    INT_NUMBER "0xD800"
+                  R_BRACK "]"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "message"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "message"
+              ARG_LIST
+                L_PAREN "("
+                ARRAY_EXPR
+                  L_BRACK "["
+                  LITERAL
+                    INT_NUMBER "0xDFFF"
+                  R_BRACK "]"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

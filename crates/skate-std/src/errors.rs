@@ -21,6 +21,7 @@ pub(crate) const NATIVES: Natives = &[
         crate::json::validator_check,
     ),
     ("@skate.errors.InvalidUtf8.message", invalid_utf8),
+    ("@skate.errors.InvalidCodePoint.message", invalid_code_point),
 ];
 
 fn configuration_error(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -104,6 +105,27 @@ fn index_out_of_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             length - 1
         ),
     }))
+}
+
+/// Says why the number isn't a character, in hex as code points are
+/// written, without repeating the rest of the list.
+fn invalid_code_point(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let error = vm.arg(args, 0);
+    let at = vm.field(error, "at").as_int();
+    let value = vm.field(error, "value").as_int();
+    let shown = if value < 0 {
+        value.to_string()
+    } else {
+        format!("{value} (0x{value:X})")
+    };
+    let why = if (0xD800..=0xDFFF).contains(&value) {
+        "it's a surrogate (0xD800 to 0xDFFF), which UTF-16 uses only in pairs, to write one character"
+    } else {
+        "code points run from 0 to 0x10FFFF"
+    };
+    Ok(Value::str(format!(
+        "the number at {at}, {shown}, isn't a character: {why}"
+    )))
 }
 
 fn invalid_number(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

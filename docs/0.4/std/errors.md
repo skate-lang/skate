@@ -8,6 +8,7 @@ import @skate.errors [
     MissingKey,
     IndexOutOfRange,
     InvalidUtf8,
+    InvalidCodePoint,
     InvalidHex,
     InvalidBase64,
     InvalidBase32,
@@ -32,7 +33,7 @@ every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`ScriptExit`](#ScriptExit) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
+**All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidCodePoint`](#InvalidCodePoint) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`ScriptExit`](#ScriptExit) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
 
 A script ends with an exit status of its own choosing by failing
 with a [`ScriptExit`](#ScriptExit) from `main`, which [`skate run`](../tools/run.md)
@@ -220,6 +221,22 @@ type InvalidUtf8 extends Error = {
 
 Bytes that aren't valid UTF-8, so they can't be read as a `string`:
 `byte` is where the first bad one is.
+
+### InvalidCodePoint {#InvalidCodePoint}
+
+```sk8
+type InvalidCodePoint extends Error = {
+    at: integer,
+    value: integer,
+    getter message: string,
+}
+```
+
+A number that `string.fromCodePoints` can't make a character of:
+`value` is the first such number, and `at` where it is in the list,
+counting from 0. A character is a Unicode code point, from `0` to
+`0x10FFFF`, but not a surrogate (`0xD800` to `0xDFFF`), which UTF-16
+uses only in pairs, to write one character.
 
 ### InvalidHex {#InvalidHex}
 

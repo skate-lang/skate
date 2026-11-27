@@ -1,0 +1,46 @@
+// feature: `toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first
+// describes: "@skate.string.sk8"
+// expect: { edges: 'ok refused:55296 refused:57343 ok ok refused:1114112 refused:-1 ok', empty: '0 []', first: 'at 1: -1', hi: 'Hi', message: 'the number at 0, 57343 (0xDFFF), isn\'t a character: it\'s a surrogate (0xD800 to 0xDFFF), which UTF-16 uses only in pairs, to write one character', points: '233 33 128512', roundTrip: 'naïve 😀' }
+
+import @skate.errors [InvalidCodePoint];
+
+constant joined = (points: integer[]): string => points.map((point) => `{point}`).join(' ');
+
+// What one number makes: `ok` when it comes back as itself, so a
+// character that was made but is the wrong one can't pass.
+constant edge = (point: integer): string => match (string.fromCodePoints([point])) {
+    error: InvalidCodePoint => `refused:{error.value}`,
+    text: string => (text.toCodePoints() == [point]) ? 'ok' : `wrong:{joined(text.toCodePoints())}`,
+};
+
+constant made = (points: integer[]): string => match (string.fromCodePoints(points)) {
+    error: InvalidCodePoint => `at {error.at}: {error.value}`,
+    text: string => text,
+};
+
+constant message = (points: integer[]): string => match (string.fromCodePoints(points)) {
+    error: InvalidCodePoint => error.message,
+    text: string => text,
+};
+
+export constant main = (): {
+    edges: string,
+    empty: string,
+    first: string,
+    hi: string,
+    message: string,
+    points: string,
+    roundTrip: string,
+} => ({
+    // One, two and four bytes in UTF-8: a code point each, never a byte.
+    points: joined('é!😀'.toCodePoints()),
+    empty: `{''.toCodePoints().length} [{made([])}]`,
+    hi: made([0x48, 0x69]),
+    roundTrip: made('naïve 😀'.toCodePoints()),
+    // Each side of both ends of the surrogates, of the last code point,
+    // and of zero.
+    edges: [0xD7FF, 0xD800, 0xDFFF, 0xE000, 0x10FFFF, 0x110000, -1, 0].map(edge).join(' '),
+    // The first number that isn't a character, by where it is.
+    first: made([0x41, -1, 0xD800]),
+    message: message([0xDFFF]),
+});

@@ -54,6 +54,12 @@ do for you.
   to `xs.filter(test).length`, not `length`. `reduce(…, 0)` over
   decimals points at the `0` and starts it from `0.00`. `0..3` says
   Skate has no ranges yet, where its fix wrote `0.0.3`.
+- **`text.toCodePoints()` and `string.fromCodePoints(points)`** turn
+  text into its characters' Unicode code points and back:
+  `'é!'.toCodePoints()` is `[233, 33]`, where Python writes `ord` and
+  `chr` for one character. A number that isn't a character (negative,
+  past `0x10FFFF` or a surrogate) is an `InvalidCodePoint` from
+  `@skate.errors`, naming the first one and where it is.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The

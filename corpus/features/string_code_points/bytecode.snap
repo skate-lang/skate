@@ -1,0 +1,193 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first"
+---
+fn index.joined (src/index.sk8) params=1 captures=0 frame=7
+    ; r0=points
+    0  Move r4, r0                          ; 7:50
+    1  MakeClosure r6, index.joined#1       ; 7:61
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 7:50
+    4  Move r2, r4
+    5  LoadConst r3, " "                    ; 7:88
+    6  Call r2, @skate.array.string[].join  ; 7:50
+    7  Move r1, r2
+    8  Return r1
+
+fn index.edge (src/index.sk8) params=1 captures=0 frame=25
+    ; r0=point r1=matched r2=error r3=text
+    0  Copy r6, r0                          ; 11:75
+    1  MakeArray r5, r6, 1                  ; 11:74
+    2  Call r5, @skate.string.string.fromCodePoints ; 11:52
+    3  Move r1, r5
+    4  IsFailure r8, r1                     ; 11:45
+    5  LoadBool r7, false
+    6  JumpIfFalse r8, -> 9
+    7  UnwrapFailure r9, r1
+    8  IsTag r7, r9, InvalidCodePoint
+    9  JumpIfFalse r7, -> 16
+   10  UnwrapFailure r2, r1
+   11  LoadConst r10, "refused:"            ; 12:32
+   12  GetField r12, r2, .value, #1         ; 12:42
+   13  ToText r11, r12, s64
+   14  ConcatStr r4, r10, r11               ; 12:32
+   15  Jump -> 41                           ; 11:45
+   16  IsFailure r14, r1
+   17  LoadBool r13, false
+   18  JumpIfTrue r14, -> 21
+   19  UnwrapOk r15, r1
+   20  IsKind r13, r15, string
+   21  JumpIfFalse r13, -> 40
+   22  UnwrapOk r3, r1
+   23  Copy r18, r3                         ; 13:22
+   24  Call r18, @skate.string.string.toCodePoints
+   25  Move r17, r18
+   26  Move r20, r0                         ; 13:46
+   27  MakeArray r19, r20, 1                ; 13:45
+   28  Eq r16, r17, r19                     ; 13:22
+   29  JumpIfFalse r16, -> 32               ; 13:21
+   30  LoadConst r4, "ok"                   ; 13:56
+   31  Jump -> 39                           ; 13:21
+   32  LoadConst r21, "wrong:"              ; 13:63
+   33  Move r24, r3                         ; 13:78
+   34  Call r24, @skate.string.string.toCodePoints
+   35  Move r23, r24
+   36  Call r23, index.joined               ; 13:71
+   37  Move r22, r23
+   38  ConcatStr r4, r21, r22               ; 13:63
+   39  Jump -> 41                           ; 11:45
+   40  Unreachable
+   41  Return r4
+
+fn index.made (src/index.sk8) params=1 captures=0 frame=20
+    ; r0=points r1=matched r2=error r3=text
+    0  Move r5, r0                          ; 16:77
+    1  Call r5, @skate.string.string.fromCodePoints ; 16:55
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 16:48
+    4  LoadBool r6, false
+    5  JumpIfFalse r7, -> 8
+    6  UnwrapFailure r8, r1
+    7  IsTag r6, r8, InvalidCodePoint
+    8  JumpIfFalse r6, -> 20
+    9  UnwrapFailure r2, r1
+   10  LoadConst r11, "at "                 ; 17:32
+   11  GetField r13, r2, .at, #0            ; 17:37
+   12  ToText r12, r13, s64
+   13  ConcatStr r10, r11, r12              ; 17:32
+   14  LoadConst r14, ": "
+   15  ConcatStr r9, r10, r14
+   16  GetField r16, r2, .value, #1         ; 17:49
+   17  ToText r15, r16, s64
+   18  ConcatStr r4, r9, r15                ; 17:32
+   19  Jump -> 30                           ; 16:48
+   20  IsFailure r18, r1
+   21  LoadBool r17, false
+   22  JumpIfTrue r18, -> 25
+   23  UnwrapOk r19, r1
+   24  IsKind r17, r19, string
+   25  JumpIfFalse r17, -> 29
+   26  UnwrapOk r3, r1
+   27  Move r4, r3                          ; 18:21
+   28  Jump -> 30                           ; 16:48
+   29  Unreachable
+   30  Return r4
+
+fn index.message (src/index.sk8) params=1 captures=0 frame=13
+    ; r0=points r1=matched r2=error r3=text
+    0  Move r5, r0                          ; 21:80
+    1  Call r5, @skate.string.string.fromCodePoints ; 21:58
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 21:51
+    4  LoadBool r6, false
+    5  JumpIfFalse r7, -> 8
+    6  UnwrapFailure r8, r1
+    7  IsTag r6, r8, InvalidCodePoint
+    8  JumpIfFalse r6, -> 14
+    9  UnwrapFailure r2, r1
+   10  Move r9, r2                          ; 22:32
+   11  Call r9, @skate.errors.InvalidCodePoint.message
+   12  Move r4, r9
+   13  Jump -> 24                           ; 21:51
+   14  IsFailure r11, r1
+   15  LoadBool r10, false
+   16  JumpIfTrue r11, -> 19
+   17  UnwrapOk r12, r1
+   18  IsKind r10, r12, string
+   19  JumpIfFalse r10, -> 23
+   20  UnwrapOk r3, r1
+   21  Move r4, r3                          ; 23:21
+   22  Jump -> 24                           ; 21:51
+   23  Unreachable
+   24  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=51
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
+    0  LoadConst r9, "é!😀"              ; 36:20
+    1  Call r9, @skate.string.string.toCodePoints
+    2  Move r8, r9
+    3  Call r8, index.joined                ; 36:13
+    4  Move r0, r8
+    5  LoadConst r15, ""                    ; 37:14
+    6  Call r15, @skate.string.string.toCodePoints
+    7  Move r14, r15
+    8  Call r14, @skate.array.$Item[].length
+    9  Move r13, r14
+   10  ToText r12, r13, s64
+   11  LoadConst r16, " ["                  ; 37:12
+   12  ConcatStr r11, r12, r16
+   13  MakeArray r18, r19, 0                ; 37:47
+   14  Call r18, index.made                 ; 37:42
+   15  Move r17, r18
+   16  ConcatStr r10, r11, r17              ; 37:12
+   17  LoadConst r20, "]"
+   18  ConcatStr r1, r10, r20
+   19  LoadInt r22, 72                      ; 38:15
+   20  LoadInt r23, 105                     ; 38:21
+   21  MakeArray r21, r22, 2                ; 38:14
+   22  Call r21, index.made                 ; 38:9
+   23  Move r2, r21
+   24  LoadConst r25, "naïve 😀"         ; 39:21
+   25  Call r25, @skate.string.string.toCodePoints
+   26  Move r24, r25
+   27  Call r24, index.made                 ; 39:16
+   28  Move r3, r24
+   29  LoadInt r30, 55295                   ; 42:13
+   30  LoadInt r31, 55296                   ; 42:21
+   31  LoadInt r32, 57343                   ; 42:29
+   32  LoadInt r33, 57344                   ; 42:37
+   33  LoadInt r34, 1114111                 ; 42:45
+   34  LoadInt r35, 1114112                 ; 42:55
+   35  LoadInt r36, -1                      ; 42:66
+   36  LoadInt r37, 0                       ; 42:69
+   37  MakeArray r28, r30, 8                ; 42:12
+   38  MakeClosure r29, index.edge          ; 42:76
+   39  Call r28, @skate.array.$Item[].map   ; 42:12
+   40  Move r26, r28
+   41  LoadConst r27, " "                   ; 42:87
+   42  Call r26, @skate.array.string[].join ; 42:12
+   43  Move r4, r26
+   44  LoadInt r39, 65                      ; 44:18
+   45  LoadInt r40, -1                      ; 44:25
+   46  LoadInt r41, 55296                   ; 44:28
+   47  MakeArray r38, r39, 3                ; 44:17
+   48  Call r38, index.made                 ; 44:12
+   49  Move r5, r38
+   50  LoadInt r43, 57343                   ; 45:23
+   51  MakeArray r42, r43, 1                ; 45:22
+   52  Call r42, index.message              ; 45:14
+   53  Move r6, r42
+   54  Move r44, r4                         ; 42:12
+   55  Move r45, r1                         ; 37:12
+   56  Move r46, r5                         ; 44:12
+   57  Move r47, r2                         ; 38:9
+   58  Move r48, r6                         ; 45:14
+   59  Move r49, r0                         ; 36:13
+   60  Move r50, r3                         ; 39:16
+   61  MakeRecord r7, { edges: string, empty: string, first: string, hi: string, message: string, points: string, roundTrip: string }, r44 ; 34:7
+   62  Return r7
+
+fn index.joined#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; r0=point
+    0  ToText r1, r0, s64                   ; 7:72
+    1  Return r1

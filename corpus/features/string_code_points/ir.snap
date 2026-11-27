@@ -1,0 +1,63 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first"
+---
+fn index.joined(points%0: integer[]): string {
+    return call @skate.array.string[].join(call @skate.array.$Item[].map(points%0, coerce(closure index.joined#1 [] to (item: integer) => string)), " ")
+}
+
+fn index.edge(point%0: integer): string {
+    return {
+        let matched%1: Result<string, InvalidCodePoint> = call @skate.string.string.fromCodePoints([point%0]: integer[])
+        if(test(matched%1 is InvalidCodePoint), {
+            let error%2: InvalidCodePoint = downcast(matched%1 to InvalidCodePoint)
+            add("refused:", to_text(error%2.value#1))
+        }, if(test(matched%1 is string), {
+            let text%3: string = downcast(matched%1 to string)
+            if(equal(call @skate.string.string.toCodePoints(text%3), [point%0]: integer[]), "ok", add("wrong:", call index.joined(call @skate.string.string.toCodePoints(text%3))))
+        }, unreachable))
+    }
+}
+
+fn index.made(points%0: integer[]): string {
+    return {
+        let matched%1: Result<string, InvalidCodePoint> = call @skate.string.string.fromCodePoints(points%0)
+        if(test(matched%1 is InvalidCodePoint), {
+            let error%2: InvalidCodePoint = downcast(matched%1 to InvalidCodePoint)
+            add(add(add("at ", to_text(error%2.at#0)), ": "), to_text(error%2.value#1))
+        }, if(test(matched%1 is string), {
+            let text%3: string = downcast(matched%1 to string)
+            text%3
+        }, unreachable))
+    }
+}
+
+fn index.message(points%0: integer[]): string {
+    return {
+        let matched%1: Result<string, InvalidCodePoint> = call @skate.string.string.fromCodePoints(points%0)
+        if(test(matched%1 is InvalidCodePoint), {
+            let error%2: InvalidCodePoint = downcast(matched%1 to InvalidCodePoint)
+            call @skate.errors.InvalidCodePoint.message(error%2)
+        }, if(test(matched%1 is string), {
+            let text%3: string = downcast(matched%1 to string)
+            text%3
+        }, unreachable))
+    }
+}
+
+fn index.main(): { edges: string, empty: string, first: string, hi: string, message: string, points: string, roundTrip: string } {
+    return {
+        let written%0: string = call index.joined(call @skate.string.string.toCodePoints("é!😀"))
+        let written%1: string = add(add(add(to_text(call @skate.array.$Item[].length(call @skate.string.string.toCodePoints(""))), " ["), call index.made([]: integer[])), "]")
+        let written%2: string = call index.made([72: integer, 105: integer]: integer[])
+        let written%3: string = call index.made(call @skate.string.string.toCodePoints("naïve 😀"))
+        let written%4: string = call @skate.array.string[].join(call @skate.array.$Item[].map([55295: integer, 55296: integer, 57343: integer, 57344: integer, 1114111: integer, 1114112: integer, -1: integer, 0: integer]: integer[], coerce(index.edge to (item: integer) => string)), " ")
+        let written%5: string = call index.made([65: integer, -1: integer, 55296: integer]: integer[])
+        let written%6: string = call index.message([57343: integer]: integer[])
+        record { written%4, written%1, written%5, written%2, written%6, written%0, written%3 }
+    }
+}
+
+fn index.joined#1(point%0: integer): string {
+    return to_text(point%0)
+}

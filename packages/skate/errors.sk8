@@ -87,6 +87,17 @@ export type InvalidUtf8 extends Error = {
     getter message: string = (self) => native,
 };
 
+/// A number that `string.fromCodePoints` can't make a character of:
+/// `value` is the first such number, and `at` where it is in the list,
+/// counting from 0. A character is a Unicode code point, from `0` to
+/// `0x10FFFF`, but not a surrogate (`0xD800` to `0xDFFF`), which UTF-16
+/// uses only in pairs, to write one character.
+export type InvalidCodePoint extends Error = {
+    at: integer,
+    value: integer,
+    getter message: string = (self) => native,
+};
+
 /// Text that `bytes.fromHex` couldn't read as hexadecimal: `at` is the
 /// character that stopped it, counting from 0, and `reason` says why.
 /// The text isn't kept, since what's decoded is often a secret.

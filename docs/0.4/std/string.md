@@ -9,7 +9,7 @@ Strings: the `self` functions of `string`, called on any text:
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
-**All names:** [`string.byteLength`](#string.byteLength) · [`string.compare`](#string.compare) · [`string.contains`](#string.contains) · [`string.endsWith`](#string.endsWith) · [`string.indexOf`](#string.indexOf) · [`string.lastIndexOf`](#string.lastIndexOf) · [`string.length`](#string.length) · [`string.padEnd`](#string.padEnd) · [`string.padStart`](#string.padStart) · [`string.replace`](#string.replace) · [`string.slice`](#string.slice) · [`string.split`](#string.split) · [`string.startsWith`](#string.startsWith) · [`string.toLowerCase`](#string.toLowerCase) · [`string.toUpperCase`](#string.toUpperCase) · [`string.trim`](#string.trim)
+**All names:** [`string.byteLength`](#string.byteLength) · [`string.compare`](#string.compare) · [`string.contains`](#string.contains) · [`string.endsWith`](#string.endsWith) · [`string.fromCodePoints`](#string.fromCodePoints) · [`string.indexOf`](#string.indexOf) · [`string.lastIndexOf`](#string.lastIndexOf) · [`string.length`](#string.length) · [`string.padEnd`](#string.padEnd) · [`string.padStart`](#string.padStart) · [`string.replace`](#string.replace) · [`string.slice`](#string.slice) · [`string.split`](#string.split) · [`string.startsWith`](#string.startsWith) · [`string.toCodePoints`](#string.toCodePoints) · [`string.toLowerCase`](#string.toLowerCase) · [`string.toUpperCase`](#string.toUpperCase) · [`string.trim`](#string.trim)
 
 A `string` is immutable Unicode text, and every function here gives
 back new text rather than changing it. Lengths and positions count
@@ -153,6 +153,28 @@ constant padEnd = (self: string, length: integer, filler: string = ' '): string
 
 Made `length` characters long by adding `filler` at the end, as
 [`padStart`](#string.padStart) adds it at the start.
+
+### string.toCodePoints {#string.toCodePoints}
+
+```sk8
+constant toCodePoints = (self: string): integer[]
+```
+
+The text's characters as numbers, their Unicode code points:
+`'é!'.toCodePoints()` is `[233, 33]`.
+[`string.fromCodePoints`](#string.fromCodePoints) turns them back.
+
+### string.fromCodePoints {#string.fromCodePoints}
+
+```sk8
+constant string.fromCodePoints = (points: integer[]): Result<string, InvalidCodePoint>
+```
+
+Text made of the characters with these Unicode code points:
+`string.fromCodePoints([0x48, 0x69])` is `'Hi'`. A number that isn't
+a character, negative, past `0x10FFFF` or a surrogate (`0xD800` to
+`0xDFFF`, which UTF-16 uses only in pairs), is an [`InvalidCodePoint`](errors.md#InvalidCodePoint)
+naming the first one.
 
 ### string.compare {#string.compare}
 

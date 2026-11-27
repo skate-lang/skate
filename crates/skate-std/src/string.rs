@@ -21,6 +21,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.string.string.padStart", pad_start),
     ("@skate.string.string.padEnd", pad_end),
     ("@skate.string.string.slice", slice),
+    ("@skate.string.string.toCodePoints", to_code_points),
+    ("@skate.string.string.fromCodePoints", from_code_points),
 ];
 
 fn this<'a>(vm: &'a Vm<'_>, args: Args) -> &'a str {
@@ -37,6 +39,45 @@ fn length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn byte_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::Int(this(vm, args).len() as i64))
+}
+
+fn to_code_points(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let points = this(vm, args)
+        .chars()
+        .map(|c| Value::Int(i64::from(u32::from(c))));
+    Ok(Value::array(points.collect()))
+}
+
+/// `string.fromCodePoints(points)`: the first number that isn't a
+/// character is an `InvalidCodePoint`, a failure rather than a panic,
+/// since the numbers usually come from text that was read.
+fn from_code_points(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Array(points) = vm.arg(args, 0) else {
+        return Err(panic("`string.fromCodePoints` was given something else"));
+    };
+    let mut text = String::with_capacity(points.len());
+    let mut refused = None;
+    for (at, point) in points.iter().enumerate() {
+        let value = point.as_int();
+        match u32::try_from(value).ok().and_then(char::from_u32) {
+            Some(c) => text.push(c),
+            None => {
+                refused = Some((at, value));
+                break;
+            }
+        }
+    }
+    Ok(match refused {
+        None => Value::str(text),
+        Some((at, value)) => {
+            let at = Value::Int(i64::try_from(at).unwrap_or(i64::MAX));
+            let error = vm.std_record(
+                "InvalidCodePoint",
+                &[("at", at), ("value", Value::Int(value))],
+            );
+            Value::failure(error, Vec::new())
+        }
+    })
 }
 
 fn trim(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

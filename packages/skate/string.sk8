@@ -12,6 +12,8 @@
 //! [*Templates*](../language/templates.md); patterns are
 //! `@skate.regex`'s.
 
+import @skate.errors [InvalidCodePoint];
+
 /// The number of characters (Unicode code points).
 export property length = (self: string): integer => native;
 /// The number of bytes in UTF-8.
@@ -70,6 +72,19 @@ export constant padStart = (self: string, length: integer, filler: string = ' ')
 /// Made `length` characters long by adding `filler` at the end, as
 /// [`padStart`](#string.padStart) adds it at the start.
 export constant padEnd = (self: string, length: integer, filler: string = ' '): string => native;
+
+/// The text's characters as numbers, their Unicode code points:
+/// `'é!'.toCodePoints()` is `[233, 33]`.
+/// [`string.fromCodePoints`](#string.fromCodePoints) turns them back.
+export constant toCodePoints = (self: string): integer[] => native;
+/// Text made of the characters with these Unicode code points:
+/// `string.fromCodePoints([0x48, 0x69])` is `'Hi'`. A number that isn't
+/// a character, negative, past `0x10FFFF` or a surrogate (`0xD800` to
+/// `0xDFFF`, which UTF-16 uses only in pairs), is an [InvalidCodePoint]
+/// naming the first one.
+export constant string.fromCodePoints = (
+    points: integer[],
+): Result<string, InvalidCodePoint> => native;
 
 /// Whether this text comes before `other` (by code point, so `'Z'`
 /// comes before `'a'`): `'less'`, `'equal'` or `'greater'`, for `sort`.
