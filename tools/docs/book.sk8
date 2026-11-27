@@ -1,6 +1,6 @@
 #!/usr/bin/env skate-run
 import @skate.command [Command, CommandOutput, ExitError, RunError];
-import @skate.io [FileReader, FileWriter, print, stderr];
+import @skate.io [File, FileReader, print, stderr];
 import @skate.json [Json];
 import @skate.regex [regex];
 import @skate.toml [Toml];
@@ -241,9 +241,12 @@ export constant main = (
         book.push('');
     }
 
-    constant writer = try FileWriter.open(output, 'replace');
-    defer writer.close();
-    try writer.write(bytes(book.join('\n')));
-    try writer.flush();
+    // The folder it goes in, if it isn't there: `target/book`, which
+    // `[files] write` names, so it may be made, and nothing above it.
+    constant slash = output.lastIndexOf('/');
+    if (slash != null) {
+        try File.createFolder(output.slice(0, slash));
+    }
+    try File.write(output, bytes(book.join('\n')), 'replace');
     print(`wrote {output}: {order.length} pages and {codes.length} diagnostic codes`);
 };

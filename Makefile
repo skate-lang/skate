@@ -161,7 +161,6 @@ docs:
 # hold; an e-reader shows them, in its own fonts.
 book:
 	cargo build --quiet --bin skate --bin skate-run --bin skate-explain
-	mkdir -p target/book
 	PATH="$(CURDIR)/target/debug:$$PATH" skate-run book $(DOCS_MINOR)
 
 # Serves the documentation site, docs/skate.toml, under the development
