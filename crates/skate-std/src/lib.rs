@@ -144,8 +144,17 @@ pub fn stopping_writers<T>(f: impl FnOnce() -> Result<T, Trap>) -> Result<T, Tra
     result
 }
 
+/// Removes the temporary folders the thread's current run made
+/// (`File.createTemporaryFolder`), now rather than when the run ends: a
+/// server calls it once `onRequest` has answered, so they're gone by the
+/// time the response is sent. What couldn't be removed is logged on `vm`.
+pub fn remove_temporary_folders(vm: &mut Vm<'_>) {
+    files::remove_temporary_folders(&mut |message| vm.log(skate_log::Level::Warning, message));
+}
+
 /// Ends the thread's current run (a request, a test file, a program's
-/// load): the files it left open are closed, its locks are given back,
+/// load): the files it left open are closed, the temporary folders it
+/// made removed, its locks given back,
 /// then its connections, and then the settings kept for the handles it
 /// configured are forgotten. A lock on
 /// a `Redis` is given back on the run's connection to it, so the locks
@@ -154,6 +163,7 @@ pub fn stopping_writers<T>(f: impl FnOnce() -> Result<T, Trap>) -> Result<T, Tra
 /// handle, so the next run's handle with the same settings reuses them.
 pub fn end_run(vm: &mut Vm<'_>) {
     io_files::close_all(&mut |message| vm.log(skate_log::Level::Warning, message));
+    remove_temporary_folders(vm);
     lock::release_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     sql::release();
     let configured = CONFIGURED.with(|configured| configured.take());

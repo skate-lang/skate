@@ -145,6 +145,13 @@ do for you.
   the copy is put in place whole, as `'replace'` does. A folder is
   refused. `from` needs `[files] read` or `write`, and `to` `write`.
   `skate check` reads both paths written in a move or a copy (E0719).
+- **`File.createTemporaryFolder(inside)` makes a folder for a while**,
+  with a random name inside a folder `[files] write` lists, its
+  owner's only, and returns its path. It's removed, with everything in
+  it and never following a link, when the request, script or test that
+  made it is done: a server's once `onRequest` has answered, before the
+  response is sent, and a test's when that test ends, passed or
+  failed. A process that's killed leaves its folder behind.
 - **A `FileError` says which kind of failure it is**, in `problem`:
   `'missing'`, `'exists'`, `'notAllowed'` or `'other'`, so a program
   can skip a file that isn't there without comparing `reason`'s text,

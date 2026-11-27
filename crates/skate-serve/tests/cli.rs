@@ -2180,6 +2180,56 @@ fn upload_request(file_name: &str, contents: &[u8]) -> Vec<u8> {
     .concat()
 }
 
+/// Makes a temporary folder, puts a file in it, and answers with its
+/// path and what the request saw there.
+const TEMPORARY: &str = "import @skate.http [Application, Request, Response];
+import @skate.io [File, FileDetails];
+
+constant respond = (request: Request, response: Response, context: {}): Response => {
+    constant folder = File.createTemporaryFolder('scratch') ?? panic('made');
+    File.write(`{folder}/work.txt`, bytes('working'), 'create') ?? panic('written');
+    constant seen = match (File.inspect(`{folder}/work.txt`)) {
+        found: FileDetails => found.kind,
+        else => 'nothing',
+    };
+    return response.setText(`{folder} {seen}`);
+};
+
+export constant app = Application.create(onRequest = respond, context = {});
+";
+
+/// A server's request-scoped temporary folder is there while the
+/// request runs and gone once its response is made, with what's in it;
+/// each request gets its own.
+// describes: "@skate.io.sk8"
+#[test]
+fn a_requests_temporary_folder_is_removed_at_its_response() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[files]\nwrite = ['scratch/']\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        TEMPORARY,
+    );
+    std::fs::create_dir(dir.path().join("scratch")).unwrap();
+    let server = start(dir.path());
+    let mut made = Vec::new();
+    for _ in 0..2 {
+        let (status, body) = server.get("/");
+        assert_eq!(status, 200, "{body}");
+        let (folder, seen) = body.split_once(' ').expect("a path and a kind");
+        assert!(folder.starts_with("scratch/skate-"), "{body}");
+        assert_eq!(seen, "file");
+        made.push(folder.to_string());
+    }
+    assert_ne!(made[0], made[1]);
+    assert_eq!(
+        std::fs::read_dir(dir.path().join("scratch"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
 /// An upload over a real socket: the multipart body is read, the PNG in
 /// it parses, it's saved under a name the app made (not the path the
 /// browser sent) and served back byte for byte. A body over

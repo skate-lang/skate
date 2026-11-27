@@ -1152,12 +1152,14 @@ export constant fine = (): Result<void, FileError> => {
     try File.createFolder('uploads');
     try File.createFolder('uploads/2026/11/');
     try File.remove('uploads/2026', recursive = true);
+    try File.createTemporaryFolder('uploads/');
 };
 
 export constant wrong = (): Result<void, FileError> => {
     try File.createFolder('docs/new');
     try File.createFolder('notes.txt');
     try File.remove('uploads/', recursive = true);
+    try File.createTemporaryFolder('docs');
 };
 ";
     let dir = tempfile::tempdir().unwrap();
@@ -1170,6 +1172,7 @@ export constant wrong = (): Result<void, FileError> => {
     for refused in [
         "error[E0719]: `docs/new/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
         "error[E0719]: `notes.txt/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
+        "error[E0719]: `docs/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
         "error[E0719]: `uploads` is a folder `skate.toml`'s `[files]` lists, which the program may never remove",
         "the program may not create this folder",
         "add `'docs/new/'` to `[files] write`",
@@ -1177,7 +1180,7 @@ export constant wrong = (): Result<void, FileError> => {
     ] {
         assert!(text.contains(refused), "{refused}\n{text}");
     }
-    assert!(text.contains("3 errors"), "{text}");
+    assert!(text.contains("4 errors"), "{text}");
 }
 
 /// `File.move` and `File.copy` take two paths, and both literals are

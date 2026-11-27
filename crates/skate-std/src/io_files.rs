@@ -38,6 +38,10 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.File.createFolder", create_folder),
     ("@skate.io.File.move", move_path),
     ("@skate.io.File.copy", copy),
+    (
+        "@skate.io.File.createTemporaryFolder",
+        create_temporary_folder,
+    ),
 ];
 
 /// How much a writer holds back, and a reader reads ahead for lines.
@@ -580,6 +584,15 @@ fn inspect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             ],
         )),
         Err(failure) => file_error(vm, "inspect", &path, failure),
+    })
+}
+
+/// `File.createTemporaryFolder(inside)`: the new folder's path.
+fn create_temporary_folder(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let inside = vm.arg(args, 0).as_str().to_string();
+    Ok(match files::create_temporary_folder(&inside) {
+        Ok(made) => Value::ok(Value::str(made)),
+        Err(failure) => file_error(vm, "make a temporary folder in", &inside, failure),
     })
 }
 

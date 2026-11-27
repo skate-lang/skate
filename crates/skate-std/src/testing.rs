@@ -109,6 +109,10 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // The files it left open are closed, and what they held back
     // written, before its folder goes or is shown.
     crate::io_files::close_all(&mut |message| vm.log(skate_log::Level::Warning, message));
+    // Its temporary folders go now, whether it passed or failed.
+    crate::files::remove_temporary_folders(&mut |message| {
+        vm.log(skate_log::Level::Warning, message)
+    });
     let log = vm.take_logged();
     // Each test starts with no connections: an in-memory database is
     // empty again. Nor does it see another test's intercepts.

@@ -5690,7 +5690,7 @@ impl Checker<'_> {
             "FileWriter.open" | "File.write" => &[crate::FileUse::Write],
             "File.remove" => &[crate::FileUse::Remove],
             "File.inspect" => &[crate::FileUse::Inspect],
-            "File.createFolder" => &[crate::FileUse::CreateFolder],
+            "File.createFolder" | "File.createTemporaryFolder" => &[crate::FileUse::CreateFolder],
             "File.list" => &[crate::FileUse::List],
             "File.move" => &[crate::FileUse::Remove, crate::FileUse::Write],
             "File.copy" => &[crate::FileUse::Read, crate::FileUse::Write],

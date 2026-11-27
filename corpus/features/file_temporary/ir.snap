@@ -1,0 +1,67 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`File.createTemporaryFolder` making a folder with a fresh name inside a granted one, and refusing one under `read`, one no entry lists and one that isn't there; that it's gone when the script is done is `skate-run`'s `cli.rs`, the server's `skate-serve`'s and a test's `skate-test`'s"
+---
+global g15 readOnly: string = index.readOnly
+global g16 unlisted: string = index.unlisted
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.outcome(inside%0: string): string {
+    return {
+        let matched%1: Result<string, FileError> = call @skate.io.File.createTemporaryFolder(inside%0)
+        if(test(matched%1 is string), "made", if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            add(add(to_text(error%2.problem#1), ": "), call @skate.io.FileError.message(error%2))
+        }, unreachable))
+    }
+}
+
+fn index.main(): { absent: string, distinct: boolean, kind: string, named: boolean, readOnly: string, unlisted: string, written: string } {
+    let first%1: string = {
+        let result%0: Result<string, FileError> = call @skate.io.File.createTemporaryFolder("work")
+        if(is_failure(result%0), panic("made", cause: result%0), unwrap_ok(result%0))
+    }
+    let second%3: string = {
+        let result%2: Result<string, FileError> = call @skate.io.File.createTemporaryFolder("work/")
+        if(is_failure(result%2), panic("made", cause: result%2), unwrap_ok(result%2))
+    }
+    {
+        let result%4: Result<void, WriteError | FileError> = call @skate.io.File.write(add(first%1, "/a.txt"), bytes_from_text("scratch"), coerce("create" to WriteMode))
+        if(is_failure(result%4), panic("written", cause: result%4), unwrap_ok(result%4))
+    }
+    let name%5: string = call @skate.string.string.slice(first%1, call @skate.string.string.length("work/skate-"), call @skate.string.string.length(first%1))
+    return record { call index.outcome("absent"), not_equal(first%1, second%3), {
+        let matched%6: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(first%1)
+        if(test(matched%6 is FileDetails), {
+            let found%7: FileDetails = downcast(matched%6 to FileDetails)
+            coerce(found%7.kind#0 to string)
+        }, if(true, "nothing", unreachable))
+    }, and(and(call @skate.string.string.startsWith(first%1, "work/skate-"), equal(call @skate.string.string.length(name%5), 16: integer)), equal({
+        let tested%8: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex(name%5)
+        test(tested%8 is Error)
+    }, false)), call index.outcome(g15), call index.outcome(g16), {
+        let result%10: Result<string, InvalidUtf8> = text_from_bytes({
+            let result%9: Result<bytes, ReadError | FileError> = call @skate.io.File.read(add(first%1, "/a.txt"))
+            if(is_failure(result%9), panic("read", cause: result%9), unwrap_ok(result%9))
+        })
+        if(is_failure(result%10), panic("UTF-8", cause: result%10), unwrap_ok(result%10))
+    } }
+}
+
+fn index.readOnly(): string {
+    return "shelf"
+}
+
+fn index.unlisted(): string {
+    return "elsewhere"
+}

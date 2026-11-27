@@ -162,6 +162,9 @@ thread_local! {
     static THREAD_FILES: RefCell<Option<Files>> = const { RefCell::new(None) };
     /// The running test's own folder, while a test runs on this thread.
     static TEST: RefCell<Option<TestFolder>> = const { RefCell::new(None) };
+    /// The temporary folders the thread's current request, script or
+    /// test made, removed when it's done ([`remove_temporary_folders`]).
+    static TEMPORARY: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
 }
 
 /// A test's working directory: a fresh, empty temporary folder, made
@@ -1099,6 +1102,122 @@ pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// Makes a folder with a name no other has, sixteen random hexadecimal
+/// digits after `skate-`, inside the folder `inside` names, its owner's
+/// only (`0700`), and returns its path as the program would write it
+/// (`uploads/skate-…`). `inside` must be a folder `[files] write` lists,
+/// or be in one, and must be there. The folder is the thread's current
+/// request's, script's or test's, and [`remove_temporary_folders`]
+/// removes it, with everything in it, when that's done.
+pub(crate) fn create_temporary_folder(inside: &str) -> Result<String, Failure> {
+    let files = files();
+    refuse_dot_dot(inside)?;
+    let asked = clean(&files.directory.join(inside));
+    let holds = |entry: &Granted, at: &Path, path: &Path| {
+        entry.folder && entry.access == Access::Write && path.starts_with(at)
+    };
+    let Some(entry) = files
+        .entries
+        .iter()
+        .find(|entry| holds(entry, &entry.lexical, &asked))
+    else {
+        let wanted = format!("{}/", inside.trim_start_matches("./").trim_end_matches('/'));
+        if let Some(refusal) = refuse_unclaimed(
+            &files,
+            &format!("make a temporary folder in `{inside}`"),
+            &wanted,
+            Access::Write,
+        ) {
+            return Err(Failure::not_allowed(refusal));
+        }
+        let read_only = files
+            .entries
+            .iter()
+            .any(|entry| entry.folder && asked.starts_with(&entry.lexical));
+        return Err(Failure::not_allowed(if read_only {
+            format!(
+                "`{inside}` is in a folder `skate.toml`'s `[files] read` lists, so the program may read there but not make a temporary folder: add `'{wanted}'` to `[files] write`"
+            )
+        } else if files.any {
+            format!(
+                "`{inside}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not make a temporary folder in it: add `'{wanted}'` there"
+            )
+        } else {
+            format!(
+                "`{inside}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not make a temporary folder in it: add a `[files]` section with `write = ['{wanted}']`"
+            )
+        }));
+    };
+    if let Some(stored) = misspelt(&files.directory, inside) {
+        return Err(Failure::not_allowed(format!(
+            "`{inside}` is stored as `{stored}`: write it with the same capitals, since they are different files on other computers"
+        )));
+    }
+    let resolved = resolve(&asked);
+    if !files
+        .entries
+        .iter()
+        .any(|other| holds(other, &other.resolved, &resolved))
+    {
+        return Err(Failure::not_allowed(format!(
+            "`{inside}` is allowed by `'{}'` in `skate.toml`'s `[files] write`, but a symbolic link leads out of it to `{}`: remove the link, or add `'{}/'` to `[files] write`",
+            entry.text,
+            resolved.display(),
+            resolved.display(),
+        )));
+    }
+    match std::fs::symlink_metadata(&resolved) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return Err(in_the_way(&files, &resolved)),
+        Err(_) => {
+            return Err(Failure::new(
+                Problem::Missing,
+                format!(
+                    "there's no folder `{inside}` to make it in: make it first, with `File.createFolder('{}')`",
+                    inside.trim_end_matches('/')
+                ),
+            ));
+        }
+    }
+    use std::os::unix::fs::DirBuilderExt;
+    // `create` refuses a name that's taken, so a clash only means
+    // trying another.
+    for _ in 0..8 {
+        let name = format!("skate-{}", unique());
+        let made = resolved.join(&name);
+        match std::fs::DirBuilder::new().mode(0o700).create(&made) {
+            Ok(()) => {
+                TEMPORARY.with(|temporary| temporary.borrow_mut().push(made));
+                return Ok(format!("{}/{name}", inside.trim_end_matches('/')));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(os_failure(inside, Access::Write, &e)),
+        }
+    }
+    Err(Failure::new(
+        Problem::Other,
+        "no name for a temporary folder was free",
+    ))
+}
+
+/// Removes every temporary folder the thread's current request, script
+/// or test made, with everything in it and never following a link, as
+/// [`remove`] removes a folder: called when it's done. `log` is told of
+/// one that couldn't be removed, which is left where it was made.
+pub(crate) fn remove_temporary_folders(log: &mut dyn FnMut(&str)) {
+    let made = TEMPORARY.with(RefCell::take);
+    for folder in made {
+        match std::fs::remove_dir_all(&folder) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => log(&format!(
+                "the temporary folder `{}` couldn't be removed: {e}",
+                folder.display()
+            )),
+        }
+    }
 }
 
 /// The refusal to make a folder where something else, at `at`, is.
@@ -2279,6 +2398,53 @@ mod tests {
         );
         assert!(from.exists());
         assert!(!to.exists());
+    }
+
+    /// A temporary folder has a fresh random name, is its owner's only,
+    /// and is removed with what's in it when the run is done, a link in
+    /// it removed and never followed; one is made only inside a folder
+    /// under `write` that's there.
+    #[test]
+    fn a_temporary_folder_is_its_owners_and_goes_without_following_links() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = granted(&["shelf/"], &["scratch/", "absent/"]);
+        let outside = tempfile::tempdir().expect("another folder");
+        std::fs::write(outside.path().join("kept.txt"), "kept").expect("a file");
+        std::fs::create_dir(dir.path().join("scratch")).expect("scratch/");
+        std::fs::create_dir(dir.path().join("shelf")).expect("shelf/");
+        let first = create_temporary_folder("scratch/").expect("made");
+        let second = create_temporary_folder("scratch").expect("made");
+        assert_ne!(first, second);
+        let name = first.strip_prefix("scratch/skate-").expect("its name");
+        assert!(
+            name.len() == 16 && name.chars().all(|c| c.is_ascii_hexdigit()),
+            "{first}"
+        );
+        let mode = std::fs::metadata(dir.path().join(&first))
+            .expect("made")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o700);
+        std::os::unix::fs::symlink(outside.path(), dir.path().join(&first).join("out"))
+            .expect("a link");
+        let mut logged = Vec::new();
+        remove_temporary_folders(&mut |message| logged.push(message.to_string()));
+        assert_eq!(logged, Vec::<String>::new());
+        assert!(!dir.path().join(&first).exists());
+        assert!(!dir.path().join(&second).exists());
+        assert!(outside.path().join("kept.txt").exists());
+        assert!(dir.path().join("scratch").is_dir());
+        for (inside, problem) in [
+            ("shelf", Problem::NotAllowed),
+            ("elsewhere", Problem::NotAllowed),
+            ("absent", Problem::Missing),
+        ] {
+            assert_eq!(
+                create_temporary_folder(inside).map_err(|f| f.problem),
+                Err(problem),
+                "{inside}"
+            );
+        }
     }
 
     /// Removing a symbolic link inside the grant removes the link, never

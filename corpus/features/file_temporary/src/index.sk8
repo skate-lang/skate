@@ -1,0 +1,46 @@
+// feature: `File.createTemporaryFolder` making a folder with a fresh name inside a granted one, and refusing one under `read`, one no entry lists and one that isn't there; that it's gone when the script is done is `skate-run`'s `cli.rs`, the server's `skate-serve`'s and a test's `skate-test`'s
+// describes: "@skate.io.sk8"
+// expect: { absent: 'missing: couldn\'t make a temporary folder in `absent`: there\'s no folder `absent` to make it in: make it first, with `File.createFolder(\'absent\')`', distinct: true, kind: 'folder', named: true, readOnly: 'notAllowed: couldn\'t make a temporary folder in `shelf`: `shelf` is in a folder `skate.toml`\'s `[files] read` lists, so the program may read there but not make a temporary folder: add `\'shelf/\'` to `[files] write`', unlisted: 'notAllowed: couldn\'t make a temporary folder in `elsewhere`: `elsewhere` isn\'t a folder in `skate.toml`\'s `[files] write`, so the program may not make a temporary folder in it: add `\'elsewhere/\'` there', written: 'scratch' }
+
+import @skate.io [File, FileDetails, FileError];
+
+// What making one in `inside` said: its kind and reason, or `'made'`.
+constant outcome = (inside: string): string => match (File.createTemporaryFolder(inside)) {
+    string => 'made',
+    error: FileError => `{error.problem}: {error.message}`,
+};
+
+// Folders `skate.toml` doesn't let the case write in, held in
+// constants: written in the call, `skate check` refuses them (E0719),
+// and the case shows what happens when they're used anyway.
+constant readOnly = 'shelf';
+constant unlisted = 'elsewhere';
+
+export constant main = (): {
+    absent: string,
+    distinct: boolean,
+    kind: string,
+    named: boolean,
+    readOnly: string,
+    unlisted: string,
+    written: string,
+} => {
+    constant first = File.createTemporaryFolder('work') ?? panic('made');
+    constant second = File.createTemporaryFolder('work/') ?? panic('made');
+    File.write(`{first}/a.txt`, bytes('scratch'), 'create') ?? panic('written');
+    // `work/skate-` and sixteen hexadecimal digits.
+    constant name = first.slice('work/skate-'.length, first.length);
+    return {
+        absent: outcome('absent'),
+        distinct: first != second,
+        kind: match (File.inspect(first)) {
+            found: FileDetails => found.kind,
+            else => 'nothing',
+        },
+        named: first.startsWith('work/skate-') && name.length == 16 &&
+            (bytes.fromHex(name) is Error) == false,
+        readOnly: outcome(readOnly),
+        unlisted: outcome(unlisted),
+        written: string(File.read(`{first}/a.txt`) ?? panic('read')) ?? panic('UTF-8'),
+    };
+};

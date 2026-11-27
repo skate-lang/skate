@@ -50,6 +50,60 @@ fn reports_passing_failing_and_stopped_files() {
     });
 }
 
+/// A test's temporary folder is removed when that test is done, not
+/// when its file is: the folder they're made in is one `[files]` lists
+/// by an absolute path, which every test shares, so the second test sees
+/// whether the first's is still there.
+// describes: "@skate.io.sk8"
+#[test]
+fn a_tests_temporary_folder_is_removed_when_the_test_is_done() {
+    let dir = tempfile::tempdir().unwrap();
+    let shared = dir.path().canonicalize().unwrap().join("shared");
+    std::fs::create_dir(&shared).unwrap();
+    let shared = shared.to_str().unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n[files]\nwrite = ['{shared}/']\n",
+            skate_config::toolchain()
+        ),
+    )
+    .unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "export constant main = (): void => {};\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/index.test.sk8"),
+        format!(
+            "import @skate.io [File];
+import @skate.test [assertEqual, test];
+
+test('makes one', () => {{
+    constant made = File.createTemporaryFolder('{shared}') ?? panic('made');
+    File.write(`{{made}}/work.txt`, bytes('working'), 'create') ?? panic('written');
+    assertEqual(File.list('{shared}') ?? panic('listed'), [`{{made.slice('{shared}/'.length, made.length)}}/`]);
+}});
+
+test('finds the one before gone', () => {{
+    assertEqual(File.list('{shared}') ?? panic('listed'), []);
+}});
+"
+        ),
+    )
+    .unwrap();
+    let (report, code) = run(dir.path(), &[]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(
+        std::fs::read_dir(dir.path().join("shared"))
+            .unwrap()
+            .count(),
+        0
+    );
+}
+
 /// The folders a report says it kept for failed tests, removed, and the
 /// report with each path written as `<folder>`, which is new every run.
 fn strip_kept_folders(report: &str) -> String {
@@ -68,7 +122,8 @@ fn strip_kept_folders(report: &str) -> String {
 
 /// Each test runs in a fresh folder of its own (`corpus/test/folders`):
 /// the passing ones' are removed, so the report shows only the failed
-/// test's, which is kept as it left it, holding the file it wrote. In
+/// test's, which is kept as it left it, holding the file it wrote but
+/// not its temporary folder. In
 /// JSON it's the failed test's `folder`, and `null` for the others.
 #[test]
 fn a_failed_tests_folder_is_kept_and_shown() {
@@ -84,8 +139,12 @@ fn a_failed_tests_folder_is_kept_and_shown() {
     };
     let folder = Path::new(folder);
     let kept = std::fs::read_to_string(folder.join("kept.txt"));
+    // The temporary folder it made in `uploads/` went when it was done,
+    // though the test's own folder is kept.
+    let uploads = std::fs::read_dir(folder.join("uploads")).map(Iterator::count);
     std::fs::remove_dir_all(folder).expect("removed");
     assert_eq!(kept.expect("the file it wrote"), "left for a look");
+    assert_eq!(uploads.expect("uploads/"), 0);
 
     let (report, _) = run(&project, &["--format=json"]);
     let json: serde_json::Value = serde_json::from_str(&report).expect("JSON");

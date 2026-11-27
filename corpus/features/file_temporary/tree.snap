@@ -1,0 +1,693 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`File.createTemporaryFolder` making a folder with a fresh name inside a granted one, and refusing one under `read`, one no entry lists and one that isn't there; that it's gone when the script is done is `skate-run`'s `cli.rs`, the server's `skate-serve`'s and a test's `skate-test`'s"
+---
+SOURCE_FILE
+  COMMENT "// feature: `File.createTemporaryFolder` making a folder with a fresh name inside a granted one, and refusing one under `read`, one no entry lists and one that isn't there; that it's gone when the script is done is `skate-run`'s `cli.rs`, the server's `skate-serve`'s and a test's `skate-test`'s"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.io.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { absent: 'missing: couldn\\'t make a temporary folder in `absent`: there\\'s no folder `absent` to make it in: make it first, with `File.createFolder(\\'absent\\')`', distinct: true, kind: 'folder', named: true, readOnly: 'notAllowed: couldn\\'t make a temporary folder in `shelf`: `shelf` is in a folder `skate.toml`\\'s `[files] read` lists, so the program may read there but not make a temporary folder: add `\\'shelf/\\'` to `[files] write`', unlisted: 'notAllowed: couldn\\'t make a temporary folder in `elsewhere`: `elsewhere` isn\\'t a folder in `skate.toml`\\'s `[files] write`, so the program may not make a temporary folder in it: add `\\'elsewhere/\\'` there', written: 'scratch' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "io"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "File"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "FileDetails"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "FileError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What making one in `inside` said: its kind and reason, or `'made'`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "outcome"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "inside"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "File"
+            DOT "."
+            NAME_REF
+              IDENT "createTemporaryFolder"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "inside"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          TYPE_PAT
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'made'"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "FileError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "problem"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ": "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "message"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Folders `skate.toml` doesn't let the case write in, held in"
+    WHITESPACE "\n"
+    COMMENT "// constants: written in the call, `skate check` refuses them (E0719),"
+    WHITESPACE "\n"
+    COMMENT "// and the case shows what happens when they're used anyway."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "readOnly"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'shelf'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "unlisted"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'elsewhere'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "absent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "distinct"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "kind"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "named"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "readOnly"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unlisted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "written"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "File"
+                DOT "."
+                NAME_REF
+                  IDENT "createTemporaryFolder"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'work'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'made'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "second"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "File"
+                DOT "."
+                NAME_REF
+                  IDENT "createTemporaryFolder"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'work/'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'made'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "File"
+                DOT "."
+                NAME_REF
+                  IDENT "write"
+              ARG_LIST
+                L_PAREN "("
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "first"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/a.txt"
+                  TEMPLATE_END "`"
+                COMMA ","
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "bytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'scratch'"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'create'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'written'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// `work/skate-` and sixteen hexadecimal digits."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "first"
+              DOT "."
+              NAME_REF
+                IDENT "slice"
+            ARG_LIST
+              L_PAREN "("
+              FIELD_EXPR
+                LITERAL
+                  STRING "'work/skate-'"
+                DOT "."
+                NAME_REF
+                  IDENT "length"
+              COMMA ","
+              WHITESPACE " "
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "first"
+                DOT "."
+                NAME_REF
+                  IDENT "length"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "absent"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'absent'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "distinct"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  NAME_REF
+                    IDENT "first"
+                  WHITESPACE " "
+                  NEQ "!="
+                  WHITESPACE " "
+                  NAME_REF
+                    IDENT "second"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "kind"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "File"
+                      DOT "."
+                      NAME_REF
+                        IDENT "inspect"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "first"
+                      R_PAREN ")"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "found"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "FileDetails"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "found"
+                      DOT "."
+                      NAME_REF
+                        IDENT "kind"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    ELSE_PAT
+                      ELSE_KW "else"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'nothing'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "named"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  BIN_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "first"
+                        DOT "."
+                        NAME_REF
+                          IDENT "startsWith"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'work/skate-'"
+                        R_PAREN ")"
+                    WHITESPACE " "
+                    AMP2 "&&"
+                    WHITESPACE " "
+                    BIN_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "name"
+                        DOT "."
+                        NAME_REF
+                          IDENT "length"
+                      WHITESPACE " "
+                      EQ2 "=="
+                      WHITESPACE " "
+                      LITERAL
+                        INT_NUMBER "16"
+                  WHITESPACE " "
+                  AMP2 "&&"
+                  WHITESPACE "\n            "
+                  BIN_EXPR
+                    PAREN_EXPR
+                      L_PAREN "("
+                      IS_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "bytes"
+                            DOT "."
+                            NAME_REF
+                              IDENT "fromHex"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "name"
+                            R_PAREN ")"
+                        WHITESPACE " "
+                        IS_KW "is"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Error"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    EQ2 "=="
+                    WHITESPACE " "
+                    LITERAL
+                      FALSE_KW "false"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "readOnly"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "readOnly"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "unlisted"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "outcome"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "unlisted"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "written"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "string"
+                    ARG_LIST
+                      L_PAREN "("
+                      BIN_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "File"
+                            DOT "."
+                            NAME_REF
+                              IDENT "read"
+                          ARG_LIST
+                            L_PAREN "("
+                            TEMPLATE_LITERAL
+                              TEMPLATE_START "`"
+                              TEMPLATE_HOLE
+                                HOLE_START "{"
+                                NAME_REF
+                                  IDENT "first"
+                                HOLE_END "}"
+                              TEMPLATE_FRAGMENT
+                                TEMPLATE_TEXT "/a.txt"
+                              TEMPLATE_END "`"
+                            R_PAREN ")"
+                        WHITESPACE " "
+                        QUESTION2 "??"
+                        WHITESPACE " "
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "panic"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'read'"
+                            R_PAREN ")"
+                      R_PAREN ")"
+                  WHITESPACE " "
+                  QUESTION2 "??"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "panic"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'UTF-8'"
+                      R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

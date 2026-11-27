@@ -86,11 +86,19 @@ fn a_file_belongs_to_the_run_that_opened_it() {
                 "written when the run ended"
             );
 
+            // Where `readAll` reads, in the standard library as it is now:
+            // the trace names it, and that file's other lines move it.
+            let io = include_str!("../../../packages/skate/io.sk8");
+            let reads = io
+                .lines()
+                .position(|line| line.contains("constant chunk = try self.read(limit);"))
+                .expect("`readAll` reads")
+                + 1;
+            let read_after_close = format!(
+                "`left.txt` was read after it was closed, at src/index.sk8:11:5: use it before closing it, or open it again\n    at readAll (<@skate.io>:{reads}:30)\n    at readAfterClose (src/index.sk8:13:5)"
+            );
             for (name, expected) in [
-                (
-                    "readAfterClose",
-                    "`left.txt` was read after it was closed, at src/index.sk8:11:5: use it before closing it, or open it again\n    at readAll (<@skate.io>:191:30)\n    at readAfterClose (src/index.sk8:13:5)",
-                ),
+                ("readAfterClose", read_after_close.as_str()),
                 (
                     "writeAfterClose",
                     "`left.txt` was written after it was closed, at src/index.sk8:19:5: use it before closing it, or open it again\n    at writeAfterClose (src/index.sk8:20:5)",

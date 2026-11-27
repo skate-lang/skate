@@ -25,8 +25,9 @@ Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
 for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
 [`File.list`](#File.list), either for [`File.inspect`](#File.inspect), and a file in `write` for
 [`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove), or a folder there
-for [`File.createFolder`](#File.createFolder). [`File.move`](#File.move) needs both its paths in `write`,
-and [`File.copy`](#File.copy) its `from` in either and its `to` in `write`.
+for [`File.createFolder`](#File.createFolder) and [`File.createTemporaryFolder`](#File.createTemporaryFolder).
+[`File.move`](#File.move) needs both its paths in `write`, and [`File.copy`](#File.copy) its
+`from` in either and its `to` in `write`.
 
 Standard output and standard error, files, and `Writer` and `Reader`,
 the requirements anything written to or read from meets.
@@ -35,7 +36,7 @@ the requirements anything written to or read from meets.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`File`](#File) · [`File.copy`](#File.copy) · [`File.createFolder`](#File.createFolder) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.move`](#File.move) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
+**All names:** [`File`](#File) · [`File.copy`](#File.copy) · [`File.createFolder`](#File.createFolder) · [`File.createTemporaryFolder`](#File.createTemporaryFolder) · [`File.inspect`](#File.inspect) · [`File.list`](#File.list) · [`File.move`](#File.move) · [`File.read`](#File.read) · [`File.remove`](#File.remove) · [`File.write`](#File.write) · [`FileDetails`](#FileDetails) · [`FileError`](#FileError) · [`FileReader`](#FileReader) · [`FileReader.open`](#FileReader.open) · [`FileWriter`](#FileWriter) · [`FileWriter.open`](#FileWriter.open) · [`LineReader`](#LineReader) · [`ReadError`](#ReadError) · [`Reader`](#Reader) · [`Stderr`](#Stderr) · [`Stdout`](#Stdout) · [`WriteError`](#WriteError) · [`WriteMode`](#WriteMode) · [`Writer`](#Writer) · [`close` (FileReader)](#FileReader.close) · [`close` (FileWriter)](#FileWriter.close) · [`flush` (FileWriter)](#FileWriter.flush) · [`flush` (Stderr)](#Stderr.flush) · [`flush` (Stdout)](#Stdout.flush) · [`print`](#print) · [`read`](#FileReader.read) · [`readAll`](#Reader.readAll) · [`readLine`](#FileReader.readLine) · [`stderr`](#stderr) · [`stdout`](#stdout) · [`write` (FileWriter)](#FileWriter.write) · [`write` (Stderr)](#Stderr.write) · [`write` (Stdout)](#Stdout.write) · [`writeLine`](#Writer.writeLine)
 
 ## Recipes {#recipes}
 
@@ -111,7 +112,8 @@ constant save = (picture: bytes): Result<bytes, Error> => {
   everything in it, never following a symbolic link. **[`File.move`](#File.move)**
   moves or renames one in a single step, and **[`File.copy`](#File.copy)** copies
   a file; neither replaces what's at the new path without `replace =
-  true`.
+  true`. **[`File.createTemporaryFolder`](#File.createTemporaryFolder)** makes a folder that's
+  removed when the request, script or test is done.
 - **[`File.inspect`](#File.inspect) says what's at a path**: a file, a folder, its
   size and when it last changed, or `null` when nothing is there.
   It says what was there when it looked, so never decide a write by
@@ -439,6 +441,26 @@ what's in it, and `target` must be there already. A file where a
 folder should be is a [`FileError`](#FileError) whose `problem` is `'exists'`, and
 a missing folder above the entry's is one whose `problem` is
 `'missing'`.
+
+#### File.createTemporaryFolder {#File.createTemporaryFolder}
+
+```sk8
+constant File.createTemporaryFolder = (inside: string): Result<string, FileError>
+```
+
+Makes a folder inside `inside` with a name nothing else has, and
+returns its path (`uploads/skate-3f9c…`): somewhere to put files for
+a while, such as what a program run through `@skate.command` works
+on. **It's removed, with everything in it, when the request, script
+or test that made it is done**, a server's when its response is
+made, never following a symbolic link. It's its owner's only, and
+its name is random, from the operating system's generator.
+
+`inside` must be a folder `skate.toml`'s `[files] write` lists, or
+be in one, and must be there: Skate has no temporary folder of its
+own, so where temporary files go is the deployment's choice. A
+process that stops without finishing (a crash, `kill -9`) leaves
+its folder behind.
 
 #### File.move {#File.move}
 

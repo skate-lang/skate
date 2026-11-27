@@ -1449,6 +1449,8 @@ impl Handler for Program {
         // answer twice and no way to answer not at all.
         let seed = skate_std::http::seed(run.vm());
         let result = run.on_request(self.app, value, seed);
+        // The request's temporary folders go at its response, not after it.
+        skate_std::remove_temporary_folders(run.vm_mut());
         for blocked in run.take_blocked_urls() {
             let at = &blocked.at;
             let message = format!(

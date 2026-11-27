@@ -7,8 +7,9 @@
 //! for [FileReader.open] and [File.read], a folder there for
 //! [File.list], either for [File.inspect], and a file in `write` for
 //! [FileWriter.open], [File.write] and [File.remove], or a folder there
-//! for [File.createFolder]. [File.move] needs both its paths in `write`,
-//! and [File.copy] its `from` in either and its `to` in `write`.
+//! for [File.createFolder] and [File.createTemporaryFolder].
+//! [File.move] needs both its paths in `write`, and [File.copy] its
+//! `from` in either and its `to` in `write`.
 //!
 //! ## Standard output and error {#standard-output}
 //!
@@ -82,7 +83,8 @@
 //!   everything in it, never following a symbolic link. **[File.move]**
 //!   moves or renames one in a single step, and **[File.copy]** copies
 //!   a file; neither replaces what's at the new path without `replace =
-//!   true`.
+//!   true`. **[File.createTemporaryFolder]** makes a folder that's
+//!   removed when the request, script or test is done.
 //! - **[File.inspect] says what's at a path**: a file, a folder, its
 //!   size and when it last changed, or `null` when nothing is there.
 //!   It says what was there when it looked, so never decide a write by
@@ -369,6 +371,21 @@ export constant File.remove = (
 /// a missing folder above the entry's is one whose `problem` is
 /// `'missing'`.
 export constant File.createFolder = (path: string): Result<void, FileError> => native;
+
+/// Makes a folder inside `inside` with a name nothing else has, and
+/// returns its path (`uploads/skate-3f9c…`): somewhere to put files for
+/// a while, such as what a program run through `@skate.command` works
+/// on. **It's removed, with everything in it, when the request, script
+/// or test that made it is done**, a server's when its response is
+/// made, never following a symbolic link. It's its owner's only, and
+/// its name is random, from the operating system's generator.
+///
+/// `inside` must be a folder `skate.toml`'s `[files] write` lists, or
+/// be in one, and must be there: Skate has no temporary folder of its
+/// own, so where temporary files go is the deployment's choice. A
+/// process that stops without finishing (a crash, `kill -9`) leaves
+/// its folder behind.
+export constant File.createTemporaryFolder = (inside: string): Result<string, FileError> => native;
 
 /// Moves the file or folder at `from` to `to`, in one step: a reader
 /// sees it at one path or the other, never neither. A rename is a move

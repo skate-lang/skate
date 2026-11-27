@@ -1382,3 +1382,39 @@ fn a_failed_create_write_leaves_no_part_of_a_file() {
         "create: failed, leaving nothing\nappend: failed, leaving part of it\n"
     );
 }
+
+const TEMPORARY: &str = "import @skate.io [File, print];
+
+// Makes a temporary folder with a folder and a file in it, and says
+// where it is.
+export constant main = (): void => {
+    constant folder = File.createTemporaryFolder('scratch') ?? panic('made');
+    File.createFolder(`{folder}/inner`) ?? panic('made');
+    File.write(`{folder}/inner/work.txt`, bytes('working'), 'create') ?? panic('written');
+    print(folder);
+};
+";
+
+/// A script's temporary folder is removed, with what's in it, when the
+/// script is done; the folder it was made in stays, and is otherwise
+/// as it was.
+// describes: "@skate.io.sk8"
+#[test]
+fn a_scripts_temporary_folder_is_removed_when_it_ends() {
+    let dir = project(
+        "[files]\nwrite = ['scratch/']\n",
+        &[("src/index.sk8", TEMPORARY), ("scratch/kept.txt", "kept")],
+    );
+    let output = run(dir.path(), &["src/index.sk8"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let made = stdout(&output);
+    let made = made.trim_end();
+    assert!(made.starts_with("scratch/skate-"), "{made}");
+    assert_eq!(made.len(), "scratch/skate-".len() + 16, "{made}");
+    assert!(!dir.path().join(made).exists());
+    let left: Vec<String> = std::fs::read_dir(dir.path().join("scratch"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(left, ["kept.txt"]);
+}
