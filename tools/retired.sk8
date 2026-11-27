@@ -21,7 +21,7 @@
 // works in a checkout without the private planning notes.
 
 import @skate.errors [ScriptExit];
-import @skate.io [File, FileError, print];
+import @skate.io [File, print];
 import @skate.regex [regex, Regex];
 
 /// A retired spelling, and what replaced it, shown in the report so the
@@ -131,15 +131,6 @@ constant listFiles = (minor: string): Result<string[], Error> => {
     return ok([...pages, 'docs/planning/decisions.md']);
 };
 
-// The text of the file at `path`, or `null` when there's no such file.
-constant readText = (path: string): Result<string | null, Error> => {
-    constant read = File.read(path);
-    if (read is FileError && read.problem == 'missing') {
-        return ok(null);
-    }
-    return string(try read);
-};
-
 /// Refuses a retired name offered as live in the pages of `minor`'s
 /// docs, `docs/<minor>/`, and in the decisions log, printing each with
 /// what replaced it. `make retired` runs it with the workspace's minor.
@@ -147,17 +138,17 @@ export constant main = (minor: string): Result<void, Error> => {
     mutable offers = 0;
     mutable read = 0;
     for (constant path in try listFiles(minor)) {
-        constant text = try readText(path);
-        if (text != null) {
-            read += 1;
-            for (constant offer in findOffers(text)) {
-                offers += 1;
-                print(
-                    `{path}:{offer.line}: \`{offer.name}\` is retired; the live form is {offer.live}`,
-                );
-                print(`    …{offer.context.trim()}…`);
-                print('');
-            }
+        // The decisions log isn't in every checkout.
+        continue if ((try File.inspect(path)) == null);
+        constant text = try string(try File.read(path));
+        read += 1;
+        for (constant offer in findOffers(text)) {
+            offers += 1;
+            print(
+                `{path}:{offer.line}: \`{offer.name}\` is retired; the live form is {offer.live}`,
+            );
+            print(`    …{offer.context.trim()}…`);
+            print('');
         }
     }
     if (offers > 0) {
