@@ -102,9 +102,7 @@ export type Offer = { line: integer, name: string, live: string, context: string
 /// of where each is on the line.
 export constant findOffers = (text: string): Offer[] => {
     mutable offers: Offer[] = [];
-    mutable number = 0;
-    for (constant line in text.split('\n')) {
-        number += 1;
+    for (constant { index, item as line } in text.split('\n').enumerate()) {
         for (constant name in retired) {
             for (constant found in name.name.matchAll(line)) {
                 constant start = (found.start - window).clamp(0, found.start);
@@ -114,7 +112,7 @@ export constant findOffers = (text: string): Offer[] => {
                 constant follows = name.notAfter?.matches(before) ?? false;
                 if (follows == false && marker.matchFirst(context) == null) {
                     offers.push(
-                        Offer({ line: number, name: found.text, live: name.live, context }),
+                        Offer({ line: index + 1, name: found.text, live: name.live, context }),
                     );
                 }
             }
