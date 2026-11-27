@@ -186,6 +186,20 @@ fn every_entry_is_complete() {
     }
 }
 
+/// Skate has no tuple type, so nothing comes as a pair: a `Map`'s
+/// entries are `{ key, value }` records, and `[key, value]` in a `for`
+/// is E0345. E0327's page said a `Map` iterates "as `[key, value]`
+/// pairs" long after the diagnostic itself said records.
+#[test]
+fn no_entry_writes_a_map_entry_as_a_pair() {
+    for (code, explanation) in CATALOGUE {
+        assert!(
+            !explanation.contains("[key, value]"),
+            "{code} writes a map's entries as `[key, value]`: they're `{{ key, value }}` records"
+        );
+    }
+}
+
 /// The diagnostic codes an example produces: syntax errors, plus (when
 /// `semantic`) the analysis of a small project. An example may hold several files,
 /// each starting with a `// file: src/path.sk8` line; otherwise it's one
