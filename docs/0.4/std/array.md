@@ -14,9 +14,9 @@ of one type: `entries.map((entry) => entry.title)`.
 Literals, `items[index]`, spreads and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).
 The functions that change an array in place (`push`, `pop`, `shift`,
-`insert`, `remove` and `sort`) take a `mutable` one; every other
-function gives back a new array, or another value, and leaves it as
-it was.
+`insert` and `remove`) take a `mutable` one; every other function,
+`sort` among them, gives back a new array, or another value, and
+leaves it as it was.
 
 ## Functions and constants {#functions-and-constants}
 
@@ -147,6 +147,18 @@ constant slice = (self: $Item[], start: integer, end: integer = self.length): $I
 The items from `start` up to (not including) `end`, as a new array.
 An `end` past the last item stops there; a negative index panics.
 
+### $Item[].sort {#$Item[].sort}
+
+```sk8
+constant sort = (self: $Item[], compare: ((a: $Item, b: $Item) => Ordering) | null = null): $Item[]
+```
+
+The items in order, as a new array, keeping equal items in their
+order. The array itself is left as it was, so sorting a binding is
+`items = items.sort()`. Numbers and strings sort on their own;
+anything else needs `compare`, saying whether `a` comes before `b`:
+`products.sort((a, b) => a.price.compare(b.price))`.
+
 ### $Item[].push {#$Item[].push}
 
 ```sk8
@@ -187,15 +199,5 @@ constant remove = (self: mutable $Item[], index: integer): $Item
 ```
 
 Takes the item at `index` out and gives it back; panics past the end.
-
-### $Item[].sort {#$Item[].sort}
-
-```sk8
-constant sort = (self: mutable $Item[], compare: ((a: $Item, b: $Item) => Ordering) | null = null): void
-```
-
-Sorts the items in place, keeping equal items in their order. Numbers
-and strings sort on their own; anything else needs `compare`, saying
-whether `a` comes before `b`: `(a, b) => a.price.compare(b.price)`.
 
 Source: `packages/skate/array.sk8`

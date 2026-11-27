@@ -6,9 +6,9 @@
 //! Literals, `items[index]`, spreads and `for` are built into the
 //! language ([*Collections and lookup*](../language/collections.md)).
 //! The functions that change an array in place (`push`, `pop`, `shift`,
-//! `insert`, `remove` and `sort`) take a `mutable` one; every other
-//! function gives back a new array, or another value, and leaves it as
-//! it was.
+//! `insert` and `remove`) take a `mutable` one; every other function,
+//! `sort` among them, gives back a new array, or another value, and
+//! leaves it as it was.
 
 /// The number of items.
 export property length = (self: $Item[]): integer => native;
@@ -71,6 +71,16 @@ export constant slice = (
     end: integer = self.length,
 ): $Item[] => native;
 
+/// The items in order, as a new array, keeping equal items in their
+/// order. The array itself is left as it was, so sorting a binding is
+/// `items = items.sort()`. Numbers and strings sort on their own;
+/// anything else needs `compare`, saying whether `a` comes before `b`:
+/// `products.sort((a, b) => a.price.compare(b.price))`.
+export constant sort = (
+    self: $Item[],
+    compare: ((a: $Item, b: $Item) => Ordering) | null = null,
+): $Item[] => native;
+
 /// Adds an item at the end.
 export constant push = (self: mutable $Item[], item: $Item): void => native;
 /// Takes the last item out, or `null` when there's none.
@@ -82,11 +92,3 @@ export constant shift = (self: mutable $Item[]): $Item | null => native;
 export constant insert = (self: mutable $Item[], index: integer, item: $Item): void => native;
 /// Takes the item at `index` out and gives it back; panics past the end.
 export constant remove = (self: mutable $Item[], index: integer): $Item => native;
-
-/// Sorts the items in place, keeping equal items in their order. Numbers
-/// and strings sort on their own; anything else needs `compare`, saying
-/// whether `a` comes before `b`: `(a, b) => a.price.compare(b.price)`.
-export constant sort = (
-    self: mutable $Item[],
-    compare: ((a: $Item, b: $Item) => Ordering) | null = null,
-): void => native;

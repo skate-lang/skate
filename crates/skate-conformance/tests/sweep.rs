@@ -371,15 +371,15 @@ const OPERATIONS: &[Operation] = &[
     Operation {
         predicate: "unorderable_part",
         name: "sort",
-        body: "constant used = (value: {ty}): string => {\n    mutable items = [value, value];\n    items.sort();\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
-        through_generic: "constant generic = (items: $Any[]): string => {\n    mutable copy = items;\n    copy.sort();\n    return `{copy.length}`;\n};\n\nconstant used = (value: {ty}): string => generic([value, value]);\n\nexport constant main = (): string => used({expr});\n",
+        body: "constant used = (value: {ty}): string => {\n    constant items = [value, value].sort();\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
+        through_generic: "constant generic = (items: $Any[]): string => {\n    constant copy = items.sort();\n    return `{copy.length}`;\n};\n\nconstant used = (value: {ty}): string => generic([value, value]);\n\nexport constant main = (): string => used({expr});\n",
         property: "2",
         says: "sorting keeps every item, so the length doesn't change",
     },
     Operation {
         predicate: "unorderable_part",
         name: "sort_with_null",
-        body: "constant used = (value: {ty}): string => {\n    mutable items = [value, value];\n    items.sort(null);\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
+        body: "constant used = (value: {ty}): string => {\n    constant items = [value, value].sort(null);\n    return `{items.length}`;\n};\n\nexport constant main = (): string => used({expr});\n",
         through_generic: "",
         property: "2",
         says: "sorting keeps every item, so the length doesn't change",

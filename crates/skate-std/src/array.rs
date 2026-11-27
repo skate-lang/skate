@@ -1,6 +1,7 @@
 //! `@skate.array`: the `self` functions of arrays.
 
 use std::cmp::Ordering;
+use std::rc::Rc;
 
 use skate_vm::{Args, Trap, Value, Vm, equal, heap};
 
@@ -252,11 +253,16 @@ fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
+/// The items in order, as a new array. The array is moved out of its
+/// argument, so when this call holds the only reference to it (`items =
+/// items.sort()`, where `items` is moved into the call at its last use)
+/// its items are sorted without being copied; a shared array's are
+/// copied first, and the array is left as it was.
 fn sort(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let compare = vm.take_arg(args, 1);
-    let mut list = match vm.arg(args, 0) {
-        Value::Array(items) => items.to_vec(),
-        _ => return Err(wrong("sorted a value that isn't an array")),
+    let mut list = match Rc::try_unwrap(items(vm, args, 0)?) {
+        Ok(only) => only.into_inner(),
+        Err(shared) => shared.to_vec(),
     };
     let mut order = |a: &Value, b: &Value| -> Result<Ordering, Trap> {
         if matches!(compare, Value::Null) {
@@ -272,11 +278,7 @@ fn sort(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
     };
     merge_sort(&mut list, &mut order)?;
-    let Value::Array(items) = vm.arg_mut(args, 0) else {
-        return Err(wrong("sorted a value that isn't an array"));
-    };
-    *heap::edit(items) = list;
-    Ok(Value::Null)
+    Ok(Value::array(list))
 }
 
 /// A stable merge sort whose comparison can fail (a Skate function that

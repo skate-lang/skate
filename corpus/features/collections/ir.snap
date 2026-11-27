@@ -30,16 +30,15 @@ fn index.grown(): string {
 
 fn index.sorted(): string {
     let mutable names%0: string[] = ["cy", "ada", "bo"]: string[]
-    {
+    names%0 = {
         let arg0%1: string[] = names%0
         let arg1%2: ((a: string, b: string) => Ordering) | null = call @skate.array.sort#default.compare(arg0%1)
-        call_mutating @skate.array.$Item[].sort(arg0%1, arg1%2) into names%0
+        call @skate.array.$Item[].sort(arg0%1, arg1%2)
     }
-    let mutable counts%3: integer[] = [9: integer, 2: integer, 1: integer]: integer[]
-    call_mutating @skate.array.$Item[].sort(counts%3, coerce(null to ((a: integer, b: integer) => Ordering) | null)) into counts%3
-    let mutable products%4: Product[] = [Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 1: integer }]: Product[]
-    call_mutating @skate.array.$Item[].sort(products%4, coerce(closure index.sorted#1 [] to ((a: Product, b: Product) => Ordering) | null)) into products%4
-    return add(add(add(add(call @skate.array.string[].join(names%0, ","), "/"), call @skate.array.string[].join(call @skate.array.$Item[].map(counts%3, coerce(closure index.sorted#2 [] to (item: integer) => string)), ",")), "/"), call @skate.array.string[].join(call @skate.array.$Item[].map(products%4, coerce(closure index.sorted#3 [] to (item: Product) => string)), ","))
+    let counts%3: integer[] = [9: integer, 2: integer, 1: integer]: integer[]
+    let ascending%4: integer[] = call @skate.array.$Item[].sort(counts%3, coerce(null to ((a: integer, b: integer) => Ordering) | null))
+    let products%5: Product[] = call @skate.array.$Item[].sort([Product { "a", 2: integer }, Product { "b", 9: integer }, Product { "c", 2: integer }, Product { "d", 1: integer }]: Product[], coerce(closure index.sorted#1 [] to ((a: Product, b: Product) => Ordering) | null))
+    return add(add(add(add(add(add(call @skate.array.string[].join(names%0, ","), "/"), call index.shown(counts%3)), "/"), call index.shown(ascending%4)), "/"), call @skate.array.string[].join(call @skate.array.$Item[].map(products%5, coerce(closure index.sorted#2 [] to (item: Product) => string)), ","))
 }
 
 fn index.maps(): string {
@@ -140,10 +139,6 @@ fn index.sorted#1(a%0: Product, b%1: Product): Ordering {
     return call @skate.number.integer.compare(b%1.price#1, a%0.price#1)
 }
 
-fn index.sorted#2(count%0: integer): string {
-    return to_text(count%0)
-}
-
-fn index.sorted#3(product%0: Product): string {
-    return to_text(product%0.price#1)
+fn index.sorted#2(product%0: Product): string {
+    return add(product%0.name#0, to_text(product%0.price#1))
 }

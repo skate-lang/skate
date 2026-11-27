@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"language/collections\""
   WHITESPACE "\n"
-  COMMENT "// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/1,2,9/9,2,1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba' }"
+  COMMENT "// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/9,2,1/1,2,9/b9,a2,c2,d1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba' }"
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// `join` is a `self` function of `string[]`, so numbers are shown"
@@ -684,11 +684,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   TYPE_DECL
-    COMMENT "// Sorting is in place and stable. Numbers and strings sort on their"
+    COMMENT "// Sorting gives a new array, in order, and leaves the one it reads"
     WHITESPACE "\n"
-    COMMENT "// own; anything else takes a comparison answering an `Ordering`, with"
+    COMMENT "// alone: sorting a binding is `names = names.sort()`. It's stable, so"
     WHITESPACE "\n"
-    COMMENT "// `a` and `b` swapped for the reverse order."
+    COMMENT "// items that compare equal keep their order. Numbers and strings sort"
+    WHITESPACE "\n"
+    COMMENT "// on their own; anything else takes a comparison answering an"
+    WHITESPACE "\n"
+    COMMENT "// `Ordering`, with `a` and `b` swapped for the reverse order."
     WHITESPACE "\n"
     TYPE_KW "type"
     WHITESPACE " "
@@ -773,7 +777,12 @@ SOURCE_FILE
             R_BRACK "]"
           SEMICOLON ";"
         WHITESPACE "\n    "
-        EXPR_STMT
+        ASSIGN_STMT
+          NAME_REF
+            IDENT "names"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
           CALL_EXPR
             FIELD_EXPR
               NAME_REF
@@ -793,7 +802,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           COMMENT "// is refused with the same message as leaving it out (E0341)."
           WHITESPACE "\n    "
-          MUTABLE_KW "mutable"
+          CONSTANT_KW "constant"
           WHITESPACE " "
           IDENT_PAT
             NAME
@@ -816,7 +825,15 @@ SOURCE_FILE
             R_BRACK "]"
           SEMICOLON ";"
         WHITESPACE "\n    "
-        EXPR_STMT
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "ascending"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
           CALL_EXPR
             FIELD_EXPR
               NAME_REF
@@ -832,7 +849,11 @@ SOURCE_FILE
           SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
-          MUTABLE_KW "mutable"
+          COMMENT "// `a` and `c` cost the same and stay in that order: an ascending"
+          WHITESPACE "\n    "
+          COMMENT "// sort turned round would put `c` first."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
           WHITESPACE " "
           IDENT_PAT
             NAME
@@ -840,104 +861,128 @@ SOURCE_FILE
           WHITESPACE " "
           EQ "="
           WHITESPACE " "
-          ARRAY_EXPR
-            L_BRACK "["
-            WHITESPACE "\n        "
-            CALL_EXPR
-              NAME_REF
-                IDENT "Product"
-              ARG_LIST
-                L_PAREN "("
-                OBJECT_EXPR
-                  L_CURLY "{"
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "name"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'a'"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "price"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      INT_NUMBER "2"
-                  WHITESPACE " "
-                  R_CURLY "}"
-                R_PAREN ")"
-            COMMA ","
-            WHITESPACE "\n        "
-            CALL_EXPR
-              NAME_REF
-                IDENT "Product"
-              ARG_LIST
-                L_PAREN "("
-                OBJECT_EXPR
-                  L_CURLY "{"
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "name"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'b'"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "price"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      INT_NUMBER "9"
-                  WHITESPACE " "
-                  R_CURLY "}"
-                R_PAREN ")"
-            COMMA ","
-            WHITESPACE "\n        "
-            CALL_EXPR
-              NAME_REF
-                IDENT "Product"
-              ARG_LIST
-                L_PAREN "("
-                OBJECT_EXPR
-                  L_CURLY "{"
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "name"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'c'"
-                  COMMA ","
-                  WHITESPACE " "
-                  OBJECT_FIELD
-                    NAME_REF
-                      IDENT "price"
-                    COLON ":"
-                    WHITESPACE " "
-                    LITERAL
-                      INT_NUMBER "1"
-                  WHITESPACE " "
-                  R_CURLY "}"
-                R_PAREN ")"
-            COMMA ","
-            WHITESPACE "\n    "
-            R_BRACK "]"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        EXPR_STMT
           CALL_EXPR
             FIELD_EXPR
-              NAME_REF
-                IDENT "products"
+              ARRAY_EXPR
+                L_BRACK "["
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Product"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'a'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "price"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Product"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'b'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "price"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "9"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Product"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'c'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "price"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "2"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Product"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "name"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'d'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "price"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          INT_NUMBER "1"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_BRACK "]"
               DOT "."
               NAME_REF
                 IDENT "sort"
@@ -1009,43 +1054,25 @@ SOURCE_FILE
               TEMPLATE_HOLE
                 HOLE_START "{"
                 CALL_EXPR
-                  FIELD_EXPR
-                    CALL_EXPR
-                      FIELD_EXPR
-                        NAME_REF
-                          IDENT "counts"
-                        DOT "."
-                        NAME_REF
-                          IDENT "map"
-                      ARG_LIST
-                        L_PAREN "("
-                        LAMBDA_EXPR
-                          PARAM_LIST
-                            L_PAREN "("
-                            PARAM
-                              IDENT_PAT
-                                NAME
-                                  IDENT "count"
-                            R_PAREN ")"
-                          WHITESPACE " "
-                          FAT_ARROW "=>"
-                          WHITESPACE " "
-                          TEMPLATE_LITERAL
-                            TEMPLATE_START "`"
-                            TEMPLATE_HOLE
-                              HOLE_START "{"
-                              NAME_REF
-                                IDENT "count"
-                              HOLE_END "}"
-                            TEMPLATE_END "`"
-                        R_PAREN ")"
-                    DOT "."
-                    NAME_REF
-                      IDENT "join"
+                  NAME_REF
+                    IDENT "shown"
                   ARG_LIST
                     L_PAREN "("
-                    LITERAL
-                      STRING "','"
+                    NAME_REF
+                      IDENT "counts"
+                    R_PAREN ")"
+                HOLE_END "}"
+              TEMPLATE_FRAGMENT
+                TEMPLATE_TEXT "/"
+              TEMPLATE_HOLE
+                HOLE_START "{"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "shown"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "ascending"
                     R_PAREN ")"
                 HOLE_END "}"
               TEMPLATE_FRAGMENT
@@ -1076,6 +1103,15 @@ SOURCE_FILE
                           WHITESPACE " "
                           TEMPLATE_LITERAL
                             TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "product"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "name"
+                              HOLE_END "}"
                             TEMPLATE_HOLE
                               HOLE_START "{"
                               FIELD_EXPR
