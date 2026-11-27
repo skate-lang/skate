@@ -242,6 +242,7 @@ pub enum Collection {
     Array,
     Map,
     Set,
+    Iterator,
 }
 
 /// A member name from another language that a built-in type spells
@@ -268,6 +269,29 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         help,
     };
     Some(match (collection, name) {
+        // An `Iterator` has no index and no length; its count comes
+        // with its lazy `map` and `filter`.
+        (Iterator, "enumerate") => instead(
+            "An `Iterator`'s items get their count from `enumerate()` once iterators have `map` and `filter`; until then, only an array has it.",
+            "make an array of the items first: `items.toArray().enumerate()`",
+        ),
+        (Iterator, _) => return None,
+        (Map, "enumerate") => instead(
+            "A `Map`'s entries already come as `{ key, value }` records, and a `Map` has keys, not indexes.",
+            "loop over its entries: `for (constant { key, value } in map)`",
+        ),
+        (Set, "enumerate") => instead(
+            "Only an array has indexes: a `Set`'s items have no positions to number.",
+            "make an array of its items first: `set.values.toArray().enumerate()`",
+        ),
+        (Array, "enumerated" | "withIndex" | "indexed" | "zipWithIndex" | "entries") => renamed(
+            "An array's items come with their index from `enumerate()`, as `{ index, item }` records counted from 0.",
+            "enumerate",
+        ),
+        (Array, "forEachIndexed") => instead(
+            "Skate goes through an array with a `for` loop, and `enumerate()` gives each item's index.",
+            "loop over it: `for (constant { index, item } in items.enumerate()) { … }`",
+        ),
         (_, "len" | "size" | "count") => renamed(
             "How many is `length`, on text, arrays, `Map`s and `Set`s alike.",
             "length",

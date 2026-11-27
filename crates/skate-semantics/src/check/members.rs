@@ -582,6 +582,7 @@ impl Checker<'_> {
             TypeKind::Array(_) => Some(Collection::Array),
             TypeKind::Map(..) => Some(Collection::Map),
             TypeKind::Set(_) => Some(Collection::Set),
+            TypeKind::Iterator(_) => Some(Collection::Iterator),
             _ => None,
         }
     }

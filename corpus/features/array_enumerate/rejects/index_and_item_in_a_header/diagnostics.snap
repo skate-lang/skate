@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `for` header names one item: Go's `i, line` is told to loop over `enumerate()`"
+---
+error[E0173]: a `for` loop takes its items one at a time: for each item's index, loop over `lines.enumerate()`
+   ╭▸ src/index.sk8:10:19
+   │
+10 │     for (constant i, line in lines) {
+   │                   ━━━━━━━ two names for one item
+   │
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.
+help: write `for (constant { index as i, item as line } in lines.enumerate())`
+   ╭╴
+10 -     for (constant i, line in lines) {
+10 +     for (constant { index as i, item as line } in lines.enumerate()) {
+   ╰╴
+
+error[E0173]: a `for` loop takes its items one at a time: for each item's index, loop over `lines.slice(0, 1).enumerate()`
+   ╭▸ src/index.sk8:13:19
+   │
+13 │     for (constant index, item in lines.slice(0, 1)) {
+   │                   ━━━━━━━━━━━ two names for one item
+   │
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.
+help: write `for (constant { index, item } in lines.slice(0, 1).enumerate())`
+   ╭╴
+13 -     for (constant index, item in lines.slice(0, 1)) {
+13 +     for (constant { index, item } in lines.slice(0, 1).enumerate()) {
+   ╰╴

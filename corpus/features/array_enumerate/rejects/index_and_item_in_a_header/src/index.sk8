@@ -1,0 +1,17 @@
+// feature: a `for` header names one item: Go's `i, line` is told to loop over `enumerate()`
+// describes: "language/collections"
+// expect: error E0173
+
+// The fix renames each field to the name written, or keeps it when the
+// names are the fields' own, and the names used in the body aren't
+// reported again as unknown.
+export constant main = (lines: string[]): integer => {
+    mutable total = 0;
+    for (constant i, line in lines) {
+        total += i + line.length;
+    }
+    for (constant index, item in lines.slice(0, 1)) {
+        total += index + item.length;
+    }
+    return total;
+};

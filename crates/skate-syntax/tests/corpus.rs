@@ -211,6 +211,37 @@ fn a_type_argument_list_closes_before_an_equals_sign() {
     );
 }
 
+/// `for (constant i, line in lines)`, Go's index and item, is one error
+/// of its own, not "expected `in`, found `,`": its fix loops over
+/// `enumerate()`, renaming each field to the name written and keeping
+/// a field's own name.
+#[test]
+fn an_index_and_an_item_in_a_for_header_are_told_about_enumerate() {
+    let fixed = |text: &str| {
+        let parsed = parse(text);
+        let [error] = parsed.errors() else {
+            panic!("one error: {:#?}", parsed.errors());
+        };
+        assert_eq!(error.code, "E0173");
+        let mut fixed = text.to_string();
+        for (range, replacement) in error.fixes[0].edits.iter().rev() {
+            fixed.replace_range(range.clone(), replacement);
+        }
+        (error.message.clone(), fixed)
+    };
+    assert_eq!(
+        fixed("constant f = (lines: string[]): void => {\n    for (constant i, line in lines) {\n    }\n};\n"),
+        (
+            "a `for` loop takes its items one at a time: for each item's index, loop over `lines.enumerate()`".to_string(),
+            "constant f = (lines: string[]): void => {\n    for (constant { index as i, item as line } in lines.enumerate()) {\n    }\n};\n".to_string()
+        )
+    );
+    assert_eq!(
+        fixed("constant f = (lines: string[]): void => {\n    for (constant index, item in lines) {\n    }\n};\n").1,
+        "constant f = (lines: string[]): void => {\n    for (constant { index, item } in lines.enumerate()) {\n    }\n};\n"
+    );
+}
+
 /// A C-style `for` is told to count with `while`, and pointed at what a
 /// `for` does go through, never at a range: Skate has none, so a reader
 /// who tried one met E0010 next.

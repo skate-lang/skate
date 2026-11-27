@@ -880,16 +880,22 @@ impl Resolver<'_> {
                 }
             }
             FOR_STMT => {
-                let pattern = node.children().find(|c| c.kind().is_declaration_pattern());
+                // Two when a Go habit wrote an index and an item
+                // (`constant i, line`), which the parser reported: both
+                // are declared, so their uses aren't reported again.
+                let patterns: Vec<SyntaxNode> = node
+                    .children()
+                    .filter(|c| c.kind().is_declaration_pattern())
+                    .collect();
                 for child in node
                     .children()
-                    .filter(|c| c.kind() != BLOCK_EXPR && Some(c) != pattern.as_ref())
+                    .filter(|c| c.kind() != BLOCK_EXPR && !patterns.contains(c))
                 {
                     self.walk(&child);
                 }
                 self.push();
-                if let Some(pattern) = pattern {
-                    self.declare_pattern(&pattern);
+                for pattern in &patterns {
+                    self.declare_pattern(pattern);
                 }
                 if let Some(block) = node.children().find(|c| c.kind() == BLOCK_EXPR) {
                     self.enter_loop(true);

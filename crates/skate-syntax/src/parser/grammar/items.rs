@@ -1031,10 +1031,32 @@ fn for_stmt(p: &mut Parser<'_>) {
         if !p.eat(CONSTANT_KW) && !p.eat(MUTABLE_KW) {
             loop_keyword_habit(p);
         }
+        // `for (constant i, line in lines)`: Go's index and item.
+        let pair = (p.at(IDENT) && p.nth(1) == COMMA && p.nth(2) == IDENT && p.nth(3) == IN_KW)
+            .then(|| {
+                (
+                    p.current_range().start..p.nth_range(2).end,
+                    p.nth_text(0).to_string(),
+                    p.nth_text(2).to_string(),
+                )
+            });
         if !declaration_pattern(p) {
             p.error_expected("a name for the loop variable");
         }
-        if p.at(IDENT) && p.nth_text(0) == "of" {
+        if let Some((names, index, item)) = pair {
+            let junk = p.start();
+            p.bump(COMMA);
+            junk.complete(p, ERROR);
+            declaration_pattern(p);
+            p.bump(IN_KW);
+            let start = p.current_range().start;
+            if expr(p) {
+                let end = p.after_previous().end;
+                index_and_item(p, names, (&index, &item), start..end);
+            } else {
+                p.error_expected("what to loop over");
+            }
+        } else if p.at(IDENT) && p.nth_text(0) == "of" {
             let range = p.current_range();
             p.error(
                 SyntaxError::new(
@@ -1060,6 +1082,44 @@ fn for_stmt(p: &mut Parser<'_>) {
     body(p);
     m.complete(p, FOR_STMT);
     no_semicolon_after_block(p);
+}
+
+/// E0173: `for (constant i, line in lines)`, an index and an item as Go
+/// writes them. `names` spans the two names and `items` what the loop
+/// goes through; the fix destructures `enumerate()`'s records, renaming
+/// each field to the name written.
+fn index_and_item(
+    p: &mut Parser<'_>,
+    names: std::ops::Range<usize>,
+    (index, item): (&str, &str),
+    items: std::ops::Range<usize>,
+) {
+    let field = |field: &str, name: &str| {
+        if field == name {
+            field.to_string()
+        } else {
+            format!("{field} as {name}")
+        }
+    };
+    let record = format!("{{ {}, {} }}", field("index", index), field("item", item));
+    let written = p.text_at(items.clone()).trim().to_string();
+    let error = SyntaxError::new(
+        "E0173",
+        format!("a `for` loop takes its items one at a time: for each item's index, loop over `{written}.enumerate()`"),
+        names.clone(),
+        "two names for one item",
+    )
+    .note("`enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.");
+    let mut error = error;
+    error.fixes.push(crate::error::Fix {
+        message: format!("write `for (constant {record} in {written}.enumerate())`"),
+        edits: vec![
+            (names, record.clone()),
+            (items.end..items.end, ".enumerate()".to_string()),
+        ],
+        mechanical: false,
+    });
+    p.error(error);
 }
 
 /// `for (init; condition; step)`: a `;` inside the parentheses.

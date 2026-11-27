@@ -848,6 +848,58 @@ fn a_loop_destructuring_by_position_is_told_about_enumerate() {
     );
 }
 
+/// Other languages' names for an item's index point at `enumerate()`,
+/// renamed where the call carries over and explained where it doesn't;
+/// `enumerate` on a `Map`, a `Set` or an `Iterator` says what each has
+/// instead. The nearest wrong answers: the bare list of what an array
+/// has (it was), and "use `length`" for an `Iterator`, which has none
+/// (the `count` habit, had `Iterator` joined the table without its own
+/// arms).
+#[test]
+fn index_habits_point_at_enumerate() {
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/array_enumerate/rejects/habit_names/skate.toml");
+    let (_, analysis) = analyse(&config);
+    let found: Vec<(String, String)> = analysis
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let help = &d.help[0];
+            let fix = help
+                .edits
+                .first()
+                .map(|edit| edit.replacement.clone())
+                .unwrap_or_default();
+            (help.message.clone(), fix)
+        })
+        .collect();
+    let expected = [
+        ("use `enumerate`", "enumerate"),
+        ("use `enumerate`", "enumerate"),
+        (
+            "loop over it: `for (constant { index, item } in items.enumerate()) { … }`",
+            "",
+        ),
+        (
+            "loop over its entries: `for (constant { key, value } in map)`",
+            "",
+        ),
+        (
+            "make an array of its items first: `set.values.toArray().enumerate()`",
+            "",
+        ),
+        (
+            "make an array of the items first: `items.toArray().enumerate()`",
+            "",
+        ),
+    ];
+    let expected: Vec<(String, String)> = expected
+        .iter()
+        .map(|(help, fix)| (help.to_string(), fix.to_string()))
+        .collect();
+    assert_eq!(found, expected);
+}
+
 /// lz4 is chosen for speed, so its fix keeps that: `'zstd'` alone would
 /// compress at the default `'balanced'`. A level the call already
 /// writes is the user's choice, and stays.

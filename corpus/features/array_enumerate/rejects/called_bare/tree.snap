@@ -1,0 +1,62 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`enumerate(lines)`, Python's spelling, is called on the array instead"
+---
+SOURCE_FILE
+  COMMENT "// feature: `enumerate(lines)`, Python's spelling, is called on the array instead"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/collections\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0211"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "lines"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              L_BRACK "["
+              R_BRACK "]"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "enumerate"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "lines"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "length"
+    SEMICOLON ";"
+  WHITESPACE "\n"

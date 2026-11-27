@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`enumerate(lines)`, Python's spelling, is called on the array instead"
+---
+error[E0211]: `enumerate` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:5:54
+   │
+ 5 │ export constant main = (lines: string[]): integer => enumerate(lines).length;
+   │                                                      ━━━━━━━━━ used as a plain name
+   │
+   ⸬  <@skate.array>:30:17
+   │
+30 │ export constant enumerate = (self: $Item[]): { index: integer, item: $Item }[] => {
+   │                 ───────── declared with `self: $Item[]`
+   │
+   ╰ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+help: call it on the first argument: `lines.enumerate()` (`skate check --write` can apply this)
+   ╭╴
+ 5 - export constant main = (lines: string[]): integer => enumerate(lines).length;
+ 5 + export constant main = (lines: string[]): integer => lines.enumerate().length;
+   ╰╴
