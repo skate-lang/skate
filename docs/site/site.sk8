@@ -297,7 +297,7 @@ export constant buildSite = (
         versions.push(try readVersion(source));
     }
     // Newest first.
-    versions.sort((a, b) => compareMinors(b.minor, a.minor));
+    versions = versions.sort((a, b) => compareMinors(b.minor, a.minor));
     constant latest = versions.find((version) => version.released != null)?.minor;
     constant newest = versions[0];
     constant next = (newest != null && newest.released == null) ? newest.minor : null;
