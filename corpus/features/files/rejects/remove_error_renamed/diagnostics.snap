@@ -1,0 +1,18 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`RemoveError` was renamed `FileError`, and a use of the old name, imported or not, gets the new one with its import as the fix"
+---
+error[E0206]: unknown name `RemoveError`
+  ╭▸ src/index.sk8:7:36
+  │
+7 │ constant remove = (): Result<void, RemoveError> => File.remove('notes.txt');
+  │                                    ━━━━━━━━━━━ not declared or imported
+  │
+  ├ note: `RemoveError` is now `FileError`, one error type for every function that works on a path, whose `problem` says which kind of trouble it met.
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: write `FileError` (`skate check --write` can apply this)
+  ╭╴
+6 + import @skate.io [FileError];
+7 + 
+8 ± constant remove = (): Result<void, FileError> => File.remove('notes.txt');
+  ╰╴

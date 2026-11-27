@@ -330,7 +330,7 @@ fn files() -> Files {
 pub struct Refused(pub String);
 
 /// Which kind of trouble a file operation met, for a program to answer
-/// each differently: an `OpenError`'s or `RemoveError`'s `problem`.
+/// each differently: a `FileError`'s `problem`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Problem {
     /// There's no such file or folder, or for a writer, no folder to
@@ -598,7 +598,7 @@ impl Replacement {
 /// against the grants and the disk as [`path`] checks it, then opened
 /// with `O_NOFOLLOW` on the path it found, as [`read`] does. A file made
 /// here is readable and writable by its owner only. Why it can't be,
-/// for an `OpenError`.
+/// for a `FileError`.
 pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, Failure> {
     use std::os::unix::fs::OpenOptionsExt;
     let access = match opening {
@@ -695,8 +695,8 @@ pub(crate) fn remove(text: &str) -> Result<(), Failure> {
     std::fs::remove_file(&target).map_err(|e| os_failure(text, Access::Write, &e))
 }
 
-/// Why a folder couldn't be listed: it couldn't be opened, for an
-/// `OpenError`, or what's in it couldn't be read, for a `ReadError`.
+/// Why a folder couldn't be listed: it couldn't be opened, for a
+/// `FileError`, or what's in it couldn't be read, for a `ReadError`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ListFailure {
     Open(Failure),

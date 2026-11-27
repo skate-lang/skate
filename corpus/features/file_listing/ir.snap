@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `OpenError`'s `problem`, every path through `[files]`"
+description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`"
 ---
 global g15 parent: string = index.parent
 global g16 unlisted: string = index.unlisted
@@ -8,7 +8,7 @@ global g17 climbing: string = index.climbing
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, OpenError => @skate.io.OpenError.message, RemoveError => @skate.io.RemoveError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
 dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
 dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
 dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
@@ -18,27 +18,27 @@ dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBac
 dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.readIfThere(path%0: string): Result<string | null, Error> {
-    let read%1: Result<bytes, ReadError | OpenError> = call @skate.io.File.read(path%0)
+    let read%1: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
     if and({
-        let tested%2: Result<bytes, ReadError | OpenError> = read%1
-        test(tested%2 is OpenError)
-    }, equal(downcast(read%1 to OpenError).problem#1, "missing")) {
+        let tested%2: Result<bytes, ReadError | FileError> = read%1
+        test(tested%2 is FileError)
+    }, equal(downcast(read%1 to FileError).problem#1, "missing")) {
         return ok(coerce(null to string | null))
     }
     return coerce(text_from_bytes({
-        let result%3: Result<bytes, ReadError | OpenError> = read%1
+        let result%3: Result<bytes, ReadError | FileError> = read%1
         if is_failure(result%3) {
-            return propagate(result%3) @1596
+            return propagate(result%3) @1672
         }
         unwrap_ok(result%3)
     }) to Result<string | null, Error>)
 }
 
-fn index.failed(result%0: Result<$Value, ReadError | OpenError>): string {
+fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | OpenError> = result%0
-        if(test(matched%1 is OpenError), {
-            let error%2: OpenError = downcast(matched%1 to OpenError)
+        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
             add(add(to_text(error%2.problem#1), ": "), error%2.reason#2)
         }, if(test(matched%1 is ReadError), {
             let error%3: ReadError = downcast(matched%1 to ReadError)
@@ -47,22 +47,22 @@ fn index.failed(result%0: Result<$Value, ReadError | OpenError>): string {
     }
 }
 
-fn index.problem(result%0: Result<$Value, ReadError | OpenError>): string {
+fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | OpenError> = result%0
-        if(test(matched%1 is OpenError), {
-            let error%2: OpenError = downcast(matched%1 to OpenError)
+        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
             coerce(error%2.problem#1 to string)
-        }, if(true, "not an OpenError", unreachable))
+        }, if(true, "not an FileError", unreachable))
     }
 }
 
-fn index.main(): { climbing: string, everything: string[], folderRead: string, inner: string[], innerSlash: string[], listFile: string, listMissing: string, listParent: string, listUnlisted: string, listed: string[], missing: string, missingMessage: string, outRead: string, skipped: (string | null)[], text: string, throughLink: string } {
+fn index.main(): { climbing: string, everything: string[], folderRead: string, inner: string[], innerSlash: string[], listFile: string, listMissing: string, listMissingMessage: string, listParent: string, listUnlisted: string, listed: string[], missing: string, missingMessage: string, outRead: string, skipped: (string | null)[], text: string, throughLink: string } {
     let missingMessage%2: string = {
-        let matched%0: Result<bytes, ReadError | OpenError> = call @skate.io.File.read("shelf/none.txt")
-        if(test(matched%0 is OpenError), {
-            let error%1: OpenError = downcast(matched%0 to OpenError)
-            call @skate.io.OpenError.message(error%1)
+        let matched%0: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/none.txt")
+        if(test(matched%0 is FileError), {
+            let error%1: FileError = downcast(matched%0 to FileError)
+            call @skate.io.FileError.message(error%1)
         }, if(true, "read", unreachable))
     }
     return record { call index.problem({
@@ -70,17 +70,17 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         let arg1%4: boolean = call @skate.io.File.list#default.recursive(arg0%3)
         call @skate.io.File.list(arg0%3, arg1%4)
     }), {
-        let result%5: Result<string[], ReadError | OpenError> = call @skate.io.File.list("shelf", true)
+        let result%5: Result<string[], ReadError | FileError> = call @skate.io.File.list("shelf", true)
         if(is_failure(result%5), panic("listed", cause: result%5), unwrap_ok(result%5))
     }, call index.failed(call @skate.io.File.read("shelf/a")), {
-        let result%8: Result<string[], ReadError | OpenError> = {
+        let result%8: Result<string[], ReadError | FileError> = {
             let arg0%6: string = "shelf/a"
             let arg1%7: boolean = call @skate.io.File.list#default.recursive(arg0%6)
             call @skate.io.File.list(arg0%6, arg1%7)
         }
         if(is_failure(result%8), panic("listed", cause: result%8), unwrap_ok(result%8))
     }, {
-        let result%11: Result<string[], ReadError | OpenError> = {
+        let result%11: Result<string[], ReadError | FileError> = {
             let arg0%9: string = "shelf/a/"
             let arg1%10: boolean = call @skate.io.File.list#default.recursive(arg0%9)
             call @skate.io.File.list(arg0%9, arg1%10)
@@ -94,39 +94,49 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         let arg0%14: string = "shelf/none/"
         let arg1%15: boolean = call @skate.io.File.list#default.recursive(arg0%14)
         call @skate.io.File.list(arg0%14, arg1%15)
-    }), call index.failed({
-        let arg0%16: string = g15
-        let arg1%17: boolean = call @skate.io.File.list#default.recursive(arg0%16)
-        call @skate.io.File.list(arg0%16, arg1%17)
-    }), call index.failed({
-        let arg0%18: string = g16
-        let arg1%19: boolean = call @skate.io.File.list#default.recursive(arg0%18)
-        call @skate.io.File.list(arg0%18, arg1%19)
     }), {
-        let result%22: Result<string[], ReadError | OpenError> = {
-            let arg0%20: string = "shelf/"
-            let arg1%21: boolean = call @skate.io.File.list#default.recursive(arg0%20)
-            call @skate.io.File.list(arg0%20, arg1%21)
+        let matched%18: Result<string[], ReadError | FileError> = {
+            let arg0%16: string = "shelf/none"
+            let arg1%17: boolean = call @skate.io.File.list#default.recursive(arg0%16)
+            call @skate.io.File.list(arg0%16, arg1%17)
         }
-        if(is_failure(result%22), panic("listed", cause: result%22), unwrap_ok(result%22))
+        if(test(matched%18 is FileError), {
+            let error%19: FileError = downcast(matched%18 to FileError)
+            call @skate.io.FileError.message(error%19)
+        }, if(true, "listed", unreachable))
+    }, call index.failed({
+        let arg0%20: string = g15
+        let arg1%21: boolean = call @skate.io.File.list#default.recursive(arg0%20)
+        call @skate.io.File.list(arg0%20, arg1%21)
+    }), call index.failed({
+        let arg0%22: string = g16
+        let arg1%23: boolean = call @skate.io.File.list#default.recursive(arg0%22)
+        call @skate.io.File.list(arg0%22, arg1%23)
+    }), {
+        let result%26: Result<string[], ReadError | FileError> = {
+            let arg0%24: string = "shelf/"
+            let arg1%25: boolean = call @skate.io.File.list#default.recursive(arg0%24)
+            call @skate.io.File.list(arg0%24, arg1%25)
+        }
+        if(is_failure(result%26), panic("listed", cause: result%26), unwrap_ok(result%26))
     }, call index.failed(call @skate.io.File.read("shelf/none.txt")), missingMessage%2, call index.problem(call @skate.io.File.read("shelf/out")), [{
-        let result%23: Result<string | null, Error> = call index.readIfThere("shelf/a.txt")
-        if(is_failure(result%23), panic("read", cause: result%23), unwrap_ok(result%23))
+        let result%27: Result<string | null, Error> = call index.readIfThere("shelf/a.txt")
+        if(is_failure(result%27), panic("read", cause: result%27), unwrap_ok(result%27))
     }, {
-        let result%24: Result<string | null, Error> = call index.readIfThere("shelf/none.txt")
-        if(is_failure(result%24), panic("read", cause: result%24), unwrap_ok(result%24))
+        let result%28: Result<string | null, Error> = call index.readIfThere("shelf/none.txt")
+        if(is_failure(result%28), panic("read", cause: result%28), unwrap_ok(result%28))
     }]: (string | null)[], {
-        let result%26: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%25: Result<bytes, ReadError | OpenError> = call @skate.io.File.read("shelf/a.txt")
-            if(is_failure(result%25), panic("read", cause: result%25), unwrap_ok(result%25))
+        let result%30: Result<string, InvalidUtf8> = text_from_bytes({
+            let result%29: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/a.txt")
+            if(is_failure(result%29), panic("read", cause: result%29), unwrap_ok(result%29))
         })
-        if(is_failure(result%26), panic("UTF-8", cause: result%26), unwrap_ok(result%26))
+        if(is_failure(result%30), panic("UTF-8", cause: result%30), unwrap_ok(result%30))
     }, {
-        let result%28: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%27: Result<bytes, ReadError | OpenError> = call @skate.io.File.read("shelf/link/z.txt")
-            if(is_failure(result%27), panic("read", cause: result%27), unwrap_ok(result%27))
+        let result%32: Result<string, InvalidUtf8> = text_from_bytes({
+            let result%31: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/link/z.txt")
+            if(is_failure(result%31), panic("read", cause: result%31), unwrap_ok(result%31))
         })
-        if(is_failure(result%28), panic("UTF-8", cause: result%28), unwrap_ok(result%28))
+        if(is_failure(result%32), panic("UTF-8", cause: result%32), unwrap_ok(result%32))
     } }
 }
 

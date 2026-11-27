@@ -20,6 +20,16 @@ do for you.
   outside it (`mutable order = a.compare(b); order = 'unknown';`) is
   now refused (E0304), with the fix to annotate it:
   `mutable order: string = a.compare(b);`.
+- **`OpenError` and `RemoveError` are one type, `FileError`**, which
+  every `@skate.io` function that works on a path returns: opening,
+  reading whole, listing and removing. It has the same `path`,
+  `problem` and `reason`, and its message says what was being done
+  (``couldn't list `notes`: …``). An old name, imported or used, is
+  refused (E0202, E0206) with `FileError` as the fix, which `skate
+  check --write` applies. By hand: a `match` with an arm for each old
+  type now has two `FileError` arms, so keep one. Only `@skate.io`
+  makes a `FileError`, so one built by hand (`OpenError({ path,
+  problem, reason })`) has to go.
 
 ### Other changes
 
@@ -96,12 +106,10 @@ do for you.
 - **`File.read(path)` reads a whole file in one step**, as bytes, with
   nothing to close: `string(try File.read(path))` for its text. It
   needs what `FileReader.open` needs.
-- **An `OpenError` and a `RemoveError` say which kind of failure they
-  are**, in `problem`: `'missing'`, `'exists'` (an `OpenError` only),
-  `'notAllowed'` or `'other'`, so a program can skip a file that isn't
-  there without comparing `reason`'s text, which stays the words for a
-  person. A record built by hand (`OpenError({ path, reason })`) now
-  needs a `problem`.
+- **A `FileError` says which kind of failure it is**, in `problem`:
+  `'missing'`, `'exists'`, `'notAllowed'` or `'other'`, so a program
+  can skip a file that isn't there without comparing `reason`'s text,
+  which stays the words for a person.
 - **A script chooses its own exit status** by failing with a
   `ScriptExit({ status, reason })` from `@skate.errors`: `skate run`
   exits with `status` (1, or 3 to 125) and writes only `reason` to

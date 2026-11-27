@@ -251,14 +251,17 @@ fn opened(vm: &Vm<'_>, type_name: &str, path: String, state: State) -> Value {
     ))
 }
 
-/// A failure of `type_name` (`OpenError`, `RemoveError`) for `path`.
-fn file_error(vm: &Vm<'_>, type_name: &str, path: &str, failure: Failure) -> Value {
+/// A `FileError` for `path`, met while doing `verb` to it (`open`,
+/// `remove`): its message says ``couldn't remove `notes.txt`: …``.
+fn file_error(vm: &Vm<'_>, verb: &str, path: &str, failure: Failure) -> Value {
+    let doing = format!("{verb} `{path}`");
     let error = vm.std_record(
-        type_name,
+        "FileError",
         &[
             ("path", Value::str(path)),
             ("problem", Value::str(failure.problem.key())),
             ("reason", Value::str(failure.reason)),
+            ("doing", Value::str(doing)),
         ],
     );
     Value::failure(error, Vec::new())
@@ -299,7 +302,7 @@ fn open_reader(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 ended: false,
             }),
         ),
-        Err(failure) => file_error(vm, "OpenError", &path, failure),
+        Err(failure) => file_error(vm, "open", &path, failure),
     })
 }
 
@@ -326,7 +329,7 @@ fn open_writer(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 State::Writing(Writing { out, replacing }),
             )
         }
-        Err(failure) => file_error(vm, "OpenError", &path, failure),
+        Err(failure) => file_error(vm, "open", &path, failure),
     })
 }
 
@@ -511,7 +514,7 @@ fn remove(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
     Ok(match files::remove(&path) {
         Ok(()) => Value::ok(Value::Null),
-        Err(failure) => file_error(vm, "RemoveError", &path, failure),
+        Err(failure) => file_error(vm, "remove", &path, failure),
     })
 }
 
@@ -521,7 +524,7 @@ fn list(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let recursive = vm.arg(args, 1).as_bool();
     Ok(match files::list(&folder, recursive) {
         Ok(names) => Value::ok(Value::array(names.into_iter().map(Value::str).collect())),
-        Err(files::ListFailure::Open(failure)) => file_error(vm, "OpenError", &folder, failure),
+        Err(files::ListFailure::Open(failure)) => file_error(vm, "list", &folder, failure),
         Err(files::ListFailure::Read(reason)) => read_error(vm, &folder, reason),
     })
 }

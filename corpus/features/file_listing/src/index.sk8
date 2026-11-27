@@ -1,30 +1,30 @@
-// feature: `File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `OpenError`'s `problem`, every path through `[files]`
+// feature: `File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`
 // describes: "@skate.io.sk8"
-// expect: { climbing: 'notAllowed', everything: ['.hidden', 'B.txt', 'a/', 'a/z.txt', 'a.md', 'a.txt', 'link', 'out'], folderRead: 'other: it\'s a folder, and only a file can be opened or removed', inner: ['z.txt'], innerSlash: ['z.txt'], listFile: 'other: it\'s a file, and only a folder can be listed', listMissing: 'missing: there\'s no such folder', listParent: 'notAllowed: `.` is the working directory or the root, which `[files]` can\'t grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`', listUnlisted: 'notAllowed: `notes` isn\'t a folder in `skate.toml`\'s `[files] read`, so the program may not list it: add `\'notes/\'` there', listed: ['.hidden', 'B.txt', 'a/', 'a.md', 'a.txt', 'link', 'out'], missing: 'missing: there\'s no such file', missingMessage: 'couldn\'t open `shelf/none.txt`: there\'s no such file', outRead: 'notAllowed', skipped: ['alpha', null], text: 'alpha', throughLink: 'zed' }
+// expect: { climbing: 'notAllowed', everything: ['.hidden', 'B.txt', 'a/', 'a/z.txt', 'a.md', 'a.txt', 'link', 'out'], folderRead: 'other: it\'s a folder, and only a file can be opened or removed', inner: ['z.txt'], innerSlash: ['z.txt'], listFile: 'other: it\'s a file, and only a folder can be listed', listMissing: 'missing: there\'s no such folder', listMissingMessage: 'couldn\'t list `shelf/none`: there\'s no such folder', listParent: 'notAllowed: `.` is the working directory or the root, which `[files]` can\'t grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`', listUnlisted: 'notAllowed: `notes` isn\'t a folder in `skate.toml`\'s `[files] read`, so the program may not list it: add `\'notes/\'` there', listed: ['.hidden', 'B.txt', 'a/', 'a.md', 'a.txt', 'link', 'out'], missing: 'missing: there\'s no such file', missingMessage: 'couldn\'t open `shelf/none.txt`: there\'s no such file', outRead: 'notAllowed', skipped: ['alpha', null], text: 'alpha', throughLink: 'zed' }
 
-import @skate.io [File, OpenError, ReadError];
+import @skate.io [File, FileError, ReadError];
 
 // The text of the file at `path`, or `null` when there's no such file:
 // any other failure is still one.
 constant readIfThere = (path: string): Result<string | null, Error> => {
     constant read = File.read(path);
-    if (read is OpenError && read.problem == 'missing') {
+    if (read is FileError && read.problem == 'missing') {
         return ok(null);
     }
     return string(try read);
 };
 
 // What a failure was: its `problem` and `reason`, or `'worked'`.
-constant failed = (result: Result<$Value, OpenError | ReadError>): string => match (result) {
-    error: OpenError => `{error.problem}: {error.reason}`,
+constant failed = (result: Result<$Value, FileError | ReadError>): string => match (result) {
+    error: FileError => `{error.problem}: {error.reason}`,
     error: ReadError => `read: {error.reason}`,
     else => 'worked',
 };
 
 // Only the kind, where the reason names a path on this computer.
-constant problem = (result: Result<$Value, OpenError | ReadError>): string => match (result) {
-    error: OpenError => error.problem,
-    else => 'not an OpenError',
+constant problem = (result: Result<$Value, FileError | ReadError>): string => match (result) {
+    error: FileError => error.problem,
+    else => 'not an FileError',
 };
 
 // Paths `skate.toml` doesn't allow, held in constants: written in the
@@ -43,6 +43,7 @@ export constant main = (): {
     innerSlash: string[],
     listFile: string,
     listMissing: string,
+    listMissingMessage: string,
     listParent: string,
     listUnlisted: string,
     listed: string[],
@@ -54,7 +55,7 @@ export constant main = (): {
     throughLink: string,
 } => {
     constant missingMessage = match (File.read('shelf/none.txt')) {
-        error: OpenError => error.message,
+        error: FileError => error.message,
         else => 'read',
     };
     return {
@@ -66,6 +67,11 @@ export constant main = (): {
         innerSlash: File.list('shelf/a/') ?? panic('listed'),
         listFile: failed(File.list('shelf/a.txt')),
         listMissing: failed(File.list('shelf/none/')),
+        // The message says what was being done: listing, not opening.
+        listMissingMessage: match (File.list('shelf/none')) {
+            error: FileError => error.message,
+            else => 'listed',
+        },
         listParent: failed(File.list(parent)),
         listUnlisted: failed(File.list(unlisted)),
         listed: File.list('shelf/') ?? panic('listed'),

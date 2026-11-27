@@ -107,10 +107,10 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
                 "A database whose file isn't listed is refused when the program loads."
             }
             Opener::Reader | Opener::Writer => {
-                "A file that isn't listed is refused when the program opens or removes it, with an `OpenError` or a `RemoveError`."
+                "A file that isn't listed is refused when the program opens or removes it, with a `FileError`."
             }
             Opener::Lister => {
-                "A folder that isn't listed is refused when the program lists it, with an `OpenError`."
+                "A folder that isn't listed is refused when the program lists it, with a `FileError`."
             }
         };
         let (headline, label) = if opener == Opener::Lister {

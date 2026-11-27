@@ -670,8 +670,11 @@ impl Resolver<'_> {
                 );
             }
             [] => {
-                if let Some((module, new)) = builtins::renamed_top_level(name) {
-                    diagnostic = diagnostic.note(builtins::renamed_note(name, new));
+                let renamed = builtins::renamed_top_level(name)
+                    .map(|(module, new)| (module, new, builtins::renamed_note(name, new)))
+                    .or_else(|| builtins::renamed_type_anywhere(name));
+                if let Some((module, new, note)) = renamed {
+                    diagnostic = diagnostic.note(note);
                     let mut edits = Vec::new();
                     // Imported under the new name already, or not at all.
                     if self.lookup(new).is_none() {

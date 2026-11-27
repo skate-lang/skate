@@ -3,12 +3,12 @@
 
 import @skate.http [Application, Request, Response];
 import @skate.http.status [Status];
-import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+import @skate.io [FileError, FileReader, FileWriter, ReadError, WriteError];
 
 export constant app = Application.create(onRequest = respond, context = {});
 
 // Saves `data` as the avatar, replacing any there was.
-constant save = (data: bytes): Result<void, OpenError | WriteError> => {
+constant save = (data: bytes): Result<void, FileError | WriteError> => {
     constant file = try FileWriter.open('avatar.bin', 'replace');
     defer file.close();
     try file.write(data);
@@ -16,7 +16,7 @@ constant save = (data: bytes): Result<void, OpenError | WriteError> => {
 };
 
 // The avatar's bytes.
-constant load = (): Result<bytes, OpenError | ReadError> => {
+constant load = (): Result<bytes, FileError | ReadError> => {
     constant file = try FileReader.open('avatar.bin');
     defer file.close();
     return file.readAll();

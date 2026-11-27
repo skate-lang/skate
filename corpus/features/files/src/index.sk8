@@ -4,13 +4,12 @@
 
 import @skate.io [
     File,
+    FileError,
     FileReader,
     FileWriter,
     LineReader,
-    OpenError,
     ReadError,
     Reader,
-    RemoveError,
     WriteError,
     WriteMode,
 ];
@@ -20,7 +19,7 @@ constant save = (
     path: string,
     mode: WriteMode,
     data: bytes,
-): Result<void, OpenError | WriteError> => {
+): Result<void, FileError | WriteError> => {
     constant file = try FileWriter.open(path, mode);
     defer file.close();
     try file.write(data);
@@ -59,20 +58,19 @@ constant linesOf = (from: LineReader): (string | null)[] => {
 };
 
 // What opening `path` said: its message, or `'opened'`.
-constant opening = (opened: Result<FileReader | FileWriter, OpenError>): string => match (opened) {
-    error: OpenError => error.message,
+constant opening = (opened: Result<FileReader | FileWriter, FileError>): string => match (opened) {
+    error: FileError => error.message,
     else => 'opened',
 };
 
-constant removing = (removed: Result<void, RemoveError>): string => match (removed) {
-    error: RemoveError => error.message,
+constant removing = (removed: Result<void, FileError>): string => match (removed) {
+    error: FileError => error.message,
     else => 'removed',
 };
 
 // The kind of failure opening or removing met, or `'worked'`.
-constant problemOf = (result: Result<$Value, OpenError | RemoveError>): string => match (result) {
-    error: OpenError => error.problem,
-    error: RemoveError => error.problem,
+constant problemOf = (result: Result<$Value, FileError>): string => match (result) {
+    error: FileError => error.problem,
     else => 'worked',
 };
 

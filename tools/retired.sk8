@@ -21,7 +21,7 @@
 // works in a checkout without the private planning notes.
 
 import @skate.errors [ScriptExit];
-import @skate.io [File, OpenError, print];
+import @skate.io [File, FileError, print];
 import @skate.regex [regex, Regex];
 
 /// A retired spelling, and what replaced it, shown in the report so the
@@ -134,7 +134,7 @@ constant listFiles = (minor: string): Result<string[], Error> => {
 // The text of the file at `path`, or `null` when there's no such file.
 constant readText = (path: string): Result<string | null, Error> => {
     constant read = File.read(path);
-    if (read is OpenError && read.problem == 'missing') {
+    if (read is FileError && read.problem == 'missing') {
         return ok(null);
     }
     return string(try read);

@@ -2099,12 +2099,12 @@ fn later_skate() -> skate_config::SkateVersion {
 const UPLOADS: &str = "import @skate.http [Application, FormFile, Request, Response];
 import @skate.http.status [Status];
 import @skate.image [Image];
-import @skate.io [FileReader, FileWriter, OpenError, ReadError, WriteError];
+import @skate.io [FileError, FileReader, FileWriter, ReadError, WriteError];
 
 type NewAvatar = { caption: string, picture: FormFile };
 
 // Never the name the browser sent: one of the app's own.
-constant save = (contents: bytes): Result<string, OpenError | WriteError> => {
+constant save = (contents: bytes): Result<string, FileError | WriteError> => {
     constant name = `{bytes.generateRandom(16).toHex()}.png`;
     constant file = try FileWriter.open(`uploads/{name}`, 'create');
     defer file.close();
@@ -2113,7 +2113,7 @@ constant save = (contents: bytes): Result<string, OpenError | WriteError> => {
     return ok(name);
 };
 
-constant load = (path: string): Result<bytes, OpenError | ReadError> => {
+constant load = (path: string): Result<bytes, FileError | ReadError> => {
     constant file = try FileReader.open(path);
     defer file.close();
     return file.readAll();

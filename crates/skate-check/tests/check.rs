@@ -979,23 +979,23 @@ fn a_files_literal_path_is_checked_against_every_profiles_list() {
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes.txt']\nwrite = ['uploads/']\n\n[profiles.development.files]\nwrite = ['scratch.txt']\n",
         skate_config::toolchain()
     );
-    let source = "import @skate.io [File, FileReader, FileWriter, OpenError, RemoveError];
+    let source = "import @skate.io [File, FileError, FileReader, FileWriter];
 
-export constant fine = (): Result<void, OpenError | RemoveError> => {
+export constant fine = (): Result<void, FileError> => {
     try FileReader.open('notes.txt');
     try FileReader.open('uploads/a.png');
     try FileWriter.open('uploads/a.png', 'append');
     try File.remove('uploads/a.png');
 };
 
-export constant wrong = (): Result<void, OpenError | RemoveError> => {
+export constant wrong = (): Result<void, FileError> => {
     try FileWriter.open('notes.txt', 'replace');
     try File.remove('notes.txt');
     try FileReader.open('secret.txt');
     try FileWriter.open('scratch.txt', 'append');
 };
 
-export constant chosen = (path: string): Result<FileReader, OpenError> => FileReader.open(path);
+export constant chosen = (path: string): Result<FileReader, FileError> => FileReader.open(path);
 ";
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
@@ -1041,9 +1041,9 @@ fn reading_a_file_and_listing_a_folder_are_checked_against_files() {
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes/today.txt', 'docs/']\nwrite = ['uploads/']\n",
         skate_config::toolchain()
     );
-    let source = "import @skate.io [File, OpenError, ReadError];
+    let source = "import @skate.io [File, FileError, ReadError];
 
-export constant fine = (): Result<void, OpenError | ReadError> => {
+export constant fine = (): Result<void, FileError | ReadError> => {
     try File.read('notes/today.txt');
     try File.read('uploads/a.png');
     try File.list('docs');
@@ -1051,7 +1051,7 @@ export constant fine = (): Result<void, OpenError | ReadError> => {
     try File.list('uploads/');
 };
 
-export constant wrong = (): Result<void, OpenError | ReadError> => {
+export constant wrong = (): Result<void, FileError | ReadError> => {
     try File.read('secret.txt');
     try File.list('notes');
 };

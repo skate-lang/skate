@@ -5,13 +5,13 @@ description: "`'truncate'` was renamed `'replace'`, and the fix writes the new n
 error[E0304]: expected `WriteMode`, found `'truncate'`
   ╭▸ src/index.sk8:7:83
   │
-7 │ constant open = (): Result<FileWriter, OpenError> => FileWriter.open('notes.txt', 'truncate');
+7 │ constant open = (): Result<FileWriter, FileError> => FileWriter.open('notes.txt', 'truncate');
   │                                                                                   ━━━━━━━━━━ `'truncate'` isn't one of `WriteMode`'s values
   │
   ├ note: `WriteMode` is one of `'create'`, `'replace'`, `'append'`, and nothing else.
   ╰ note: `'truncate'` is now `'replace'`, which writes a new file and puts it in place whole when it's closed, so a reader never sees it empty or half-written.
 help: write `'replace'`
   ╭╴
-7 - constant open = (): Result<FileWriter, OpenError> => FileWriter.open('notes.txt', 'truncate');
-7 + constant open = (): Result<FileWriter, OpenError> => FileWriter.open('notes.txt', 'replace');
+7 - constant open = (): Result<FileWriter, FileError> => FileWriter.open('notes.txt', 'truncate');
+7 + constant open = (): Result<FileWriter, FileError> => FileWriter.open('notes.txt', 'replace');
   ╰╴

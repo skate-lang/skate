@@ -2,7 +2,7 @@
 
 ## Files {#files}
 
-- **Every path goes through `[files]`** ([`skate.toml`](skate-toml.md)): `FileReader.open` and `File.read` need the file under `read` or `write`, `FileWriter.open` and `File.remove` under `write`, and `File.list` a folder entry, under either, that is the folder or holds it (a file's entry never lets its folder be listed). A path that isn't listed fails with an `OpenError` (or a `RemoveError`) whose `problem` is `'notAllowed'` and whose reason is the line to add, naming the profile when another profile lists it; a `..` part, and a symbolic link leading out of the entry that allowed the path, are refused the same way. A relative path starts at the profile's `workingDirectory`, and under `skate test` at the test's own folder ([`skate test`](test.md)). A path written in the code is checked by `skate check` (E0719).
+- **Every path goes through `[files]`** ([`skate.toml`](skate-toml.md)): `FileReader.open` and `File.read` need the file under `read` or `write`, `FileWriter.open` and `File.remove` under `write`, and `File.list` a folder entry, under either, that is the folder or holds it (a file's entry never lets its folder be listed). A path that isn't listed fails with a `FileError` whose `problem` is `'notAllowed'` and whose reason is the line to add, naming the profile when another profile lists it; a `..` part, and a symbolic link leading out of the entry that allowed the path, are refused the same way. A relative path starts at the profile's `workingDirectory`, and under `skate test` at the test's own folder ([`skate test`](test.md)). A path written in the code is checked by `skate check` (E0719).
 
 ## Network {#network}
 

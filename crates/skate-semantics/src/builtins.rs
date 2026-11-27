@@ -398,6 +398,36 @@ const RENAMED: &[(&str, &str, &str)] = &[
     ("Redis", "pipeline", "sendPipeline"),
 ];
 
+/// Standard-library types renamed: the file that exports the type, the
+/// old name, the new one, and why, which ends the note after a comma.
+/// An old name imported (E0202) or used without an import (E0206) gets
+/// the new one as its fix, so `skate check --write` renames it.
+const RENAMED_TYPES: &[(&str, &str, &str, &str)] = &[
+    ("@skate.io", "OpenError", "FileError", ONE_FILE_ERROR),
+    ("@skate.io", "RemoveError", "FileError", ONE_FILE_ERROR),
+];
+
+/// Why `OpenError` and `RemoveError` became one type.
+const ONE_FILE_ERROR: &str = "one error type for every function that works on a path, whose `problem` says which kind of trouble it met";
+
+/// What the type `old`, imported from `module`, is called now, and the
+/// note saying so.
+pub fn renamed_type(module: &str, old: &str) -> Option<(&'static str, String)> {
+    RENAMED_TYPES
+        .iter()
+        .find(|(from, name, _, _)| *from == module && *name == old)
+        .map(|(_, _, new, why)| (*new, format!("`{old}` is now `{new}`, {why}.")))
+}
+
+/// The file and the new name of a standard-library type that `old` used
+/// to name, and the note saying so.
+pub fn renamed_type_anywhere(old: &str) -> Option<(&'static str, &'static str, String)> {
+    RENAMED_TYPES
+        .iter()
+        .find(|(_, name, _, _)| *name == old)
+        .map(|(module, _, new, why)| (*module, *new, format!("`{old}` is now `{new}`, {why}.")))
+}
+
 /// Standard-library names that moved to another file: the file they
 /// were imported from, the name, the file that has it now, and why it
 /// moved, which ends E0202's note after a comma. An import from the old
@@ -484,8 +514,28 @@ pub fn renamed_note(old: &str, new: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{MOVED, RENAMED};
+    use super::{MOVED, RENAMED, RENAMED_TYPES};
     use crate::{DefKind, Program, analyze};
+
+    /// Each renamed type's new name is exported by its file, and its old
+    /// one is gone: a fix that offered a type the file doesn't have, or a
+    /// hint for one it still has, would be wrong.
+    #[test]
+    fn every_renamed_type_is_exported_under_its_new_name_only() {
+        let program = Program::new();
+        let analysis = analyze(&program);
+        let exports = |module: &str, name: &str| {
+            analysis.defs_named(name).any(|(_, def)| {
+                def.exported
+                    && matches!(def.kind, DefKind::Type)
+                    && program.info(def.file).module == module
+            })
+        };
+        for (module, old, new, _) in RENAMED_TYPES {
+            assert!(exports(module, new), "`{module}` doesn't export `{new}`");
+            assert!(!exports(module, old), "`{module}` still exports `{old}`");
+        }
+    }
 
     /// Each moved name is exported by the file the table says it moved
     /// to, and is gone from the one it left: a fix that imported it from

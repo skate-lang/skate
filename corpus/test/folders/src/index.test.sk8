@@ -4,7 +4,7 @@
 // shown in the report.
 import @skate.http [Request, Response];
 import @skate.embed [embedFile];
-import @skate.io [File, FileReader, FileWriter, OpenError, ReadError, RemoveError, WriteError];
+import @skate.io [File, FileError, FileReader, FileWriter, ReadError, WriteError];
 import @skate.test [describe, test, assert, assertEqual, createResponse];
 import index [app];
 
@@ -12,7 +12,7 @@ constant send = (request: Request): Response =>
     app.onRequest(request, createResponse(), app.context);
 
 // Writes `text` to `name`, replacing what it held.
-constant writeText = (name: string, text: string): Result<void, OpenError | WriteError> => {
+constant writeText = (name: string, text: string): Result<void, FileError | WriteError> => {
     constant file = try FileWriter.open(name, 'replace');
     defer file.close();
     try file.write(bytes(text));
@@ -23,7 +23,7 @@ constant writeText = (name: string, text: string): Result<void, OpenError | Writ
 constant readText = (name: string): string => {
     constant file = match (FileReader.open(name)) {
         opened: FileReader => opened,
-        error: OpenError => {
+        error: FileError => {
             return error.message;
         },
     };
@@ -69,7 +69,7 @@ describe('each test\'s own folder', () => {
 // What writing `name` said: `'written'`, or why it couldn't be.
 constant writing = (name: string): string => match (writeText(name, 'mine')) {
     void => 'written',
-    error: OpenError => error.message,
+    error: FileError => error.message,
     error: WriteError => error.message,
 };
 
@@ -122,14 +122,14 @@ describe('the files a test declares', () => {
         assertEqual(writing('photos/cat.png'), refused);
         assertEqual(
             match (FileWriter.open(readOnlyCat, 'append')) {
-                error: OpenError => error.message,
+                error: FileError => error.message,
                 else => 'opened',
             },
             refused,
         );
         assertEqual(
             match (File.remove(readOnlyCat)) {
-                error: RemoveError => error.message,
+                error: FileError => error.message,
                 else => 'removed',
             },
             'couldn\'t remove `photos/cat.png`: `photos/cat.png` is in `skate.toml`\'s `[files] read`, so the program may read it but not remove it: add `\'photos/cat.png\'` to `[files] write`',

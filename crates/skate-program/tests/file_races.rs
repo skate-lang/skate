@@ -28,14 +28,14 @@ use skate_program::Loaded;
 use skate_semantics::Project;
 use skate_vm::{Limits, Value};
 
-const SOURCE: &str = r#"import @skate.io [FileReader, FileWriter, OpenError];
+const SOURCE: &str = r#"import @skate.io [FileError, FileReader, FileWriter];
 
 // Makes `shared/created.txt` holding `content`: `'won'`, or what
 // opening it said.
 export constant create = (content: string): string => {
     constant file = match (FileWriter.open('shared/created.txt', 'create')) {
         opened: FileWriter => opened,
-        error: OpenError => {
+        error: FileError => {
             return error.message;
         },
     };

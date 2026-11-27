@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `OpenError`'s `problem`, every path through `[files]`"
+description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `OpenError`'s `problem`, every path through `[files]`"
+  COMMENT "// feature: `File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.io.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { climbing: 'notAllowed', everything: ['.hidden', 'B.txt', 'a/', 'a/z.txt', 'a.md', 'a.txt', 'link', 'out'], folderRead: 'other: it\\'s a folder, and only a file can be opened or removed', inner: ['z.txt'], innerSlash: ['z.txt'], listFile: 'other: it\\'s a file, and only a folder can be listed', listMissing: 'missing: there\\'s no such folder', listParent: 'notAllowed: `.` is the working directory or the root, which `[files]` can\\'t grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`', listUnlisted: 'notAllowed: `notes` isn\\'t a folder in `skate.toml`\\'s `[files] read`, so the program may not list it: add `\\'notes/\\'` there', listed: ['.hidden', 'B.txt', 'a/', 'a.md', 'a.txt', 'link', 'out'], missing: 'missing: there\\'s no such file', missingMessage: 'couldn\\'t open `shelf/none.txt`: there\\'s no such file', outRead: 'notAllowed', skipped: ['alpha', null], text: 'alpha', throughLink: 'zed' }"
+  COMMENT "// expect: { climbing: 'notAllowed', everything: ['.hidden', 'B.txt', 'a/', 'a/z.txt', 'a.md', 'a.txt', 'link', 'out'], folderRead: 'other: it\\'s a folder, and only a file can be opened or removed', inner: ['z.txt'], innerSlash: ['z.txt'], listFile: 'other: it\\'s a file, and only a folder can be listed', listMissing: 'missing: there\\'s no such folder', listMissingMessage: 'couldn\\'t list `shelf/none`: there\\'s no such folder', listParent: 'notAllowed: `.` is the working directory or the root, which `[files]` can\\'t grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`', listUnlisted: 'notAllowed: `notes` isn\\'t a folder in `skate.toml`\\'s `[files] read`, so the program may not list it: add `\\'notes/\\'` there', listed: ['.hidden', 'B.txt', 'a/', 'a.md', 'a.txt', 'link', 'out'], missing: 'missing: there\\'s no such file', missingMessage: 'couldn\\'t open `shelf/none.txt`: there\\'s no such file', outRead: 'notAllowed', skipped: ['alpha', null], text: 'alpha', throughLink: 'zed' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -28,7 +28,7 @@ SOURCE_FILE
       WHITESPACE " "
       IMPORT_ITEM
         NAME_REF
-          IDENT "OpenError"
+          IDENT "FileError"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
@@ -131,7 +131,7 @@ SOURCE_FILE
                 WHITESPACE " "
                 PATH_TYPE
                   NAME_REF
-                    IDENT "OpenError"
+                    IDENT "FileError"
               WHITESPACE " "
               AMP2 "&&"
               WHITESPACE " "
@@ -221,7 +221,7 @@ SOURCE_FILE
                 UNION_TYPE
                   PATH_TYPE
                     NAME_REF
-                      IDENT "OpenError"
+                      IDENT "FileError"
                   WHITESPACE " "
                   PIPE "|"
                   WHITESPACE " "
@@ -257,7 +257,7 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "OpenError"
+                IDENT "FileError"
           WHITESPACE " "
           FAT_ARROW "=>"
           WHITESPACE " "
@@ -360,7 +360,7 @@ SOURCE_FILE
                 UNION_TYPE
                   PATH_TYPE
                     NAME_REF
-                      IDENT "OpenError"
+                      IDENT "FileError"
                   WHITESPACE " "
                   PIPE "|"
                   WHITESPACE " "
@@ -396,7 +396,7 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "OpenError"
+                IDENT "FileError"
           WHITESPACE " "
           FAT_ARROW "=>"
           WHITESPACE " "
@@ -415,7 +415,7 @@ SOURCE_FILE
           FAT_ARROW "=>"
           WHITESPACE " "
           LITERAL
-            STRING "'not an OpenError'"
+            STRING "'not an FileError'"
         COMMA ","
         WHITESPACE "\n"
         R_CURLY "}"
@@ -567,6 +567,17 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "listMissing"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listMissingMessage"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -734,7 +745,7 @@ SOURCE_FILE
                 WHITESPACE " "
                 PATH_TYPE
                   NAME_REF
-                    IDENT "OpenError"
+                    IDENT "FileError"
               WHITESPACE " "
               FAT_ARROW "=>"
               WHITESPACE " "
@@ -969,6 +980,66 @@ SOURCE_FILE
                           STRING "'shelf/none/'"
                         R_PAREN ")"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The message says what was being done: listing, not opening."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "listMissingMessage"
+                COLON ":"
+                WHITESPACE " "
+                MATCH_EXPR
+                  MATCH_KW "match"
+                  WHITESPACE " "
+                  L_PAREN "("
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "File"
+                      DOT "."
+                      NAME_REF
+                        IDENT "list"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'shelf/none'"
+                      R_PAREN ")"
+                  R_PAREN ")"
+                  WHITESPACE " "
+                  L_CURLY "{"
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    BINDING_PAT
+                      NAME
+                        IDENT "error"
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "FileError"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "error"
+                      DOT "."
+                      NAME_REF
+                        IDENT "message"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  MATCH_ARM
+                    ELSE_PAT
+                      ELSE_KW "else"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'listed'"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_CURLY "}"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
