@@ -304,8 +304,12 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
         )),
         "{stderr}"
     );
+    // The fix is the lines to write, with the next port filled in.
     assert!(
-        stderr.contains("Another server is listening there: stop it, or give this profile another `address` under `[profiles.production.server]` in skate.toml"),
+        stderr.contains(&format!(
+            "Another server is listening there: stop it, or give this profile another address in skate.toml, under `[profiles.production.server]`: `address = '127.0.0.1:{}'`",
+            port + 1
+        )),
         "{stderr}"
     );
     assert!(!project.file("app.pid").exists());

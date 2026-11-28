@@ -43,6 +43,10 @@ do for you.
 
 ### Other changes
 
+- **A server whose address is taken says what to write instead.**
+  `skate serve`'s refusal now names the table and the line, with the
+  next port filled in: under `[profiles.development.server]`,
+  `address = '127.0.0.1:8081'`.
 - **`enumerate()` gives an array's items with their indexes**, as
   `{ index, item }` records counted from 0:
   `for (constant { index, item as line } in lines.enumerate())`, with

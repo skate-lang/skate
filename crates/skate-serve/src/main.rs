@@ -724,9 +724,10 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         Ok(listening) => listening,
         Err(ServeError::InUse(message)) => {
             return startup.say(&format!(
-                "not starting: {message}. Another server is listening there: stop it, or give this profile another `address` under `[profiles.{}.server]` in {}",
+                "not starting: {message}. Another server is listening there: stop it, or give this profile another address in {}, under `[profiles.{}.server]`: `address = '{}'`",
+                skate_config::FILE_NAME,
                 profile.name,
-                skate_config::FILE_NAME
+                suggest_address(&profile.server.address),
             ));
         }
         Err(error) => return startup.say(&format!("not starting: {error}")),
@@ -1237,6 +1238,27 @@ fn start(
         reference: None,
     });
     run.on_start(app)
+}
+
+/// An address to offer in place of one that's taken: the next port on
+/// the same host, or, for a Unix socket, another file beside it.
+fn suggest_address(taken: &skate_config::Address) -> String {
+    match taken {
+        skate_config::Address::Tcp(address) => match address.rsplit_once(':') {
+            Some((host, port)) => match port.parse::<u16>().ok().and_then(|p| p.checked_add(1)) {
+                Some(next) => format!("{host}:{next}"),
+                None => format!("{host}:8081"),
+            },
+            None => "127.0.0.1:8081".to_string(),
+        },
+        skate_config::Address::Unix(path) => {
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("app");
+            format!(
+                "unix:{}",
+                path.with_file_name(format!("{stem}-2.sock")).display()
+            )
+        }
+    }
 }
 
 /// What one run may take under a profile: a request's, and `onStart`'s.
@@ -1941,4 +1963,22 @@ struct Code {
     natives: skate_vm::NativeTable,
     /// The constant holding the application.
     app: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::suggest_address;
+    use skate_config::Address;
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_taken_address_is_answered_with_the_next_port_or_another_socket() {
+        let tcp = |text: &str| suggest_address(&Address::Tcp(text.to_string()));
+        assert_eq!(tcp("127.0.0.1:8080"), "127.0.0.1:8081");
+        assert_eq!(tcp("[::1]:8090"), "[::1]:8091");
+        // No port after the last one: start again from a common one.
+        assert_eq!(tcp("127.0.0.1:65535"), "127.0.0.1:8081");
+        let socket = suggest_address(&Address::Unix(PathBuf::from("/run/app.sock")));
+        assert_eq!(socket, "unix:/run/app-2.sock");
+    }
 }
