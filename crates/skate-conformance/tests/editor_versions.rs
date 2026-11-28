@@ -1,5 +1,5 @@
 //! The editor packages published as the Skate they describe carry its
-//! version: `prism-skate` 0.4.x highlights Skate 0.4, and so on. Each is
+//! version: `prism-skate` X.Y.x highlights Skate X.Y, and so on. Each is
 //! published from the release's tag, `vX.Y.Z`, so its version is the
 //! workspace's, in its `package.json` and both places its
 //! `package-lock.json` repeats it. `make release` moves them with the

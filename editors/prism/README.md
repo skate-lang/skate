@@ -15,8 +15,8 @@ text template.
 
 ## Versions
 
-The package's version is the Skate it describes: prism-skate 0.4.x
-highlights Skate 0.4. It's published from Skate's own release tag,
+The package's version is the Skate it describes: prism-skate X.Y.x
+highlights Skate X.Y. It's published from Skate's own release tag,
 `vX.Y.Z`, so there's no separate tag for it.
 
 ## Install
