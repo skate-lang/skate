@@ -467,7 +467,7 @@ fn a_program_over_its_build_size_is_not_built() {
             &config,
             format!(
                 "[project]\nskate = '{}'\nbuildSize = '{size}'\n",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
         )
         .unwrap();
