@@ -306,13 +306,20 @@ bump() {
     # copy of the grammar frozen above. (`the_homepage_serves_its_release_s_files`,
     # in skate-conformance, checks they agree.) Whether its code still
     # compiles under the new release is `make homepage-test`'s, which
-    # needs the tag.
-    VERSION="$version" perl -pi -e 's/^version = \x27[^\x27]*\x27$/version = \x27$ENV{VERSION}\x27/' \
-        homepage/release.toml
+    # needs the tag. A homepage moved ahead of the release says it
+    # isn't tagged yet, `tagged = false`, which goes: it now is.
+    untagged=
+    if grep -q '^tagged = ' homepage/release.toml; then
+        untagged=", taking out its \`tagged = false\`"
+    fi
+    VERSION="$version" perl -ni -e '
+        s/^version = \x27[^\x27]*\x27$/version = \x27$ENV{VERSION}\x27/;
+        print unless /^tagged = /;
+    ' homepage/release.toml
     CURRENT="$current" perl -pi -e 's/^skate = ([\x27"])[0-9]+\.[0-9]+\1$/skate = $1$ENV{CURRENT}$1/' \
         homepage/skate.toml homepage/examples/skate.toml
     cp "$frozen" homepage/assets/prism-skate.js
-    say "moved homepage/ to $version"
+    say "moved homepage/ to $version$untagged"
 }
 
 # Refuses a tracked file that still names the version just released as
