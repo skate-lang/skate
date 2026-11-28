@@ -79,6 +79,19 @@ describe('the homepage', () => {
             ),
         );
     });
+    test('lists what TypeScript developers get, each instead of what they had', () => {
+        constant text = readText(get('/'));
+        assert(
+            text.contains(
+                '<h2>Why Skate over TypeScript?</h2><ul class="instead"><li><b>A language designed as one piece</b> instead of types layered over JavaScript</li>',
+            ),
+        );
+        assert(
+            text.contains(
+                'instead of a <code>node_modules</code> folder you couldn’t audit</li></ul>',
+            ),
+        );
+    });
     test('shows the examples app\'s code, escaped and marked as Skate', () => {
         constant text = readText(get('/'));
         assert(

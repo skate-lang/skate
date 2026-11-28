@@ -30,13 +30,20 @@ constant highlights = [
     }),
 ];
 
-// The comparisons, one column each: the language, then why Skate.
-type Comparison = { language: string, text: string };
+// The comparisons, one column each: the language, then why Skate, as a
+// short list of what you get instead of what you had, or, until a card
+// has one, a line of text.
+type Comparison = { language: string, points: Html[] = [], text: string = '' };
 
 constant comparisons = [
     Comparison({
         language: 'TypeScript',
-        text: 'Types that hold at the edges: a request body is read into your type or answered with a 400, so nothing untyped gets in. No tsc, bundler or node_modules to keep in step.',
+        points: [
+            html`<b>A language designed as one piece</b> instead of types layered over JavaScript`,
+            html`<b>A type system you can hold in your head</b> instead of type-level puzzles`,
+            html`<b>Types that exist at run time</b> instead of being erased`,
+            html`<b>A small standard library and few packages</b> instead of a <code>node_modules</code> folder you couldn’t audit`,
+        ],
     }),
     Comparison({
         language: 'PHP',
@@ -59,8 +66,9 @@ export constant renderHome = (site: Site): Html => {
     constant guestbook = `{repository}/tree/v{release.version}/examples/guestbook`;
     constant renderHighlight = (highlight: Highlight): Html =>
         html`<li><b>{highlight.title}</b>{highlight.text}</li>`;
+    constant renderPoint = (point: Html): Html => html`<li>{point}</li>`;
     constant renderComparison = (comparison: Comparison): Html =>
-        html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2><p>{comparison.text}</p><a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
+        html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2>{(comparison.points.length > 0) ? html`<ul class="instead">{comparison.points.map(renderPoint)}</ul>` : html`<p>{comparison.text}</p>`}<a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
     constant renderSnippet = (snippet: Snippet): Html =>
         html`<article class="code"><span class="label">{snippet.label}</span><h3>{snippet.title}</h3><p>{snippet.text}</p><pre><code class="language-skate">{snippet.code}</code></pre></article>`;
     return renderPage(
