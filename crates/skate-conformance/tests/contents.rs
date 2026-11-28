@@ -398,24 +398,24 @@ fn the_homepage_serves_its_release_s_files() {
 #[test]
 fn the_homepage_is_pinned_to_a_tag_or_to_main_s_version() {
     let projects = [
-        ("homepage/skate.toml", "[project]\nskate = '0.4'\n"),
-        ("homepage/examples/skate.toml", "[project]\nskate = '0.4'\n"),
+        ("homepage/skate.toml", "[project]\nskate = '9.5'\n"),
+        ("homepage/examples/skate.toml", "[project]\nskate = '9.5'\n"),
     ];
     let check = |release: &str, workspace: &str, released: &[&str]| {
         check_homepage_release(release, &projects, workspace, released)
     };
     assert_eq!(
-        check("version = '0.4.0'\n", "0.5.0", &["0.3", "0.4"]),
-        Ok("docs/0.4/prism-skate.js".to_string())
+        check("version = '9.5.0'\n", "9.6.0", &["9.4", "9.5"]),
+        Ok("docs/9.5/prism-skate.js".to_string())
     );
     assert_eq!(
-        check("version = '0.4.0'\ntagged = false\n", "0.4.0", &["0.3"]),
+        check("version = '9.5.0'\ntagged = false\n", "9.5.0", &["9.4"]),
         Ok("editors/prism/prism-skate.js".to_string())
     );
     assert_eq!(
-        check("version = '0.4.0'\n", "0.4.0", &["0.3"]),
+        check("version = '9.5.0'\n", "9.5.0", &["9.4"]),
         Err(
-            "homepage/release.toml names 0.4.0, but docs/0.4/ isn't a released version's \
+            "homepage/release.toml names 9.5.0, but docs/9.5/ isn't a released version's \
              folder: the homepage is pinned to a release. Before it's tagged, say so with \
              `tagged = false`."
                 .to_string()
@@ -423,19 +423,19 @@ fn the_homepage_is_pinned_to_a_tag_or_to_main_s_version() {
     );
     assert_eq!(
         check(
-            "version = '0.4.0'\ntagged = false\n",
-            "0.5.0",
-            &["0.3", "0.4"]
+            "version = '9.5.0'\ntagged = false\n",
+            "9.6.0",
+            &["9.4", "9.5"]
         ),
         Err(
-            "homepage/release.toml names 0.4.0 with `tagged = false`, but the workspace is \
-             0.5.0: only the version main carries can be untagged. Write `version = '0.5.0'`, \
+            "homepage/release.toml names 9.5.0 with `tagged = false`, but the workspace is \
+             9.6.0: only the version main carries can be untagged. Write `version = '9.6.0'`, \
              or take the `tagged` line out to pin a tagged release."
                 .to_string()
         )
     );
     assert_eq!(
-        check("version = '0.4.0'\ntagged = true\n", "0.5.0", &["0.4"]),
+        check("version = '9.5.0'\ntagged = true\n", "9.6.0", &["9.5"]),
         Err(
             "homepage/release.toml has `tagged = true`: a tagged release has no `tagged` line, \
              so take it out."
@@ -443,27 +443,27 @@ fn the_homepage_is_pinned_to_a_tag_or_to_main_s_version() {
         )
     );
     assert_eq!(
-        check("version = '0.3.0'\n", "0.4.0", &["0.3"]),
+        check("version = '9.4.0'\n", "9.5.0", &["9.4"]),
         Err(
-            "homepage/release.toml names 0.3.0, so homepage/skate.toml's skate line is `skate \
-             = '0.3'`: `make release` moves both."
+            "homepage/release.toml names 9.4.0, so homepage/skate.toml's skate line is `skate \
+             = '9.4'`: `make release` moves both."
                 .to_string()
         )
     );
     let examples_behind = [
         projects[0],
-        ("homepage/examples/skate.toml", "[project]\nskate = '0.3'\n"),
+        ("homepage/examples/skate.toml", "[project]\nskate = '9.4'\n"),
     ];
     assert_eq!(
         check_homepage_release(
-            "version = '0.4.0'\ntagged = false\n",
+            "version = '9.5.0'\ntagged = false\n",
             &examples_behind,
-            "0.4.0",
+            "9.5.0",
             &[]
         ),
         Err(
-            "homepage/release.toml names 0.4.0, so homepage/examples/skate.toml's skate line \
-             is `skate = '0.4'`: `make release` moves both."
+            "homepage/release.toml names 9.5.0, so homepage/examples/skate.toml's skate line \
+             is `skate = '9.5'`: `make release` moves both."
                 .to_string()
         )
     );
