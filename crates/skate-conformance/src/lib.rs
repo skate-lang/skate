@@ -204,8 +204,9 @@ fn find_quoted(text: &str) -> Vec<String> {
     found
 }
 
-/// The current version's documentation, `docs/0.3` while the workspace
-/// is at 0.3: the folder for the workspace version's minor.
+/// The current version's documentation, `docs/<minor>/`: the folder for
+/// the workspace version's minor. Code that reads the folder finds it
+/// here rather than naming it, so a release doesn't have to move it.
 pub fn find_docs() -> PathBuf {
     root().join("docs").join(read_docs_version())
 }

@@ -82,7 +82,7 @@ MARKER = re.compile(
 WINDOW = 240
 
 # The current version's pages (an old version's folder is frozen): the
-# minor of the workspace's version, `docs/0.3` for 0.3.0.
+# minor of the workspace's version, `docs/<minor>`.
 VERSION = re.search(r'(?m)^version = "(\d+\.\d+)\.', Path("Cargo.toml").read_text())[1]
 
 FILES = sorted(Path("docs", VERSION).rglob("*.md")) + [

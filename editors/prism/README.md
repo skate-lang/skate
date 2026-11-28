@@ -103,7 +103,7 @@ grammar: it depends on this folder as the Skate package
 `@local.prismskate` (`skate.toml`, `skate/index.sk8`), which embeds
 `prism-skate.js` as it is here, for the pages of the version `main`
 carries. `make release` copies it into the folder of the version it
-releases (`docs/0.4/prism-skate.js`), whose pages load that copy from
+releases (`docs/X.Y/prism-skate.js`), whose pages load that copy from
 then on, so a change here doesn't change how an older version's
 examples look; a fix for one is made in its copy, by hand. The
 Prism it loads first, `docs/site/prism.js`, is written from the

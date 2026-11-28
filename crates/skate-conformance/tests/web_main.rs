@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The files that show a web `main` on purpose, with how many each
-/// holds.
+/// holds. A page of the current version's docs is under `docs/<minor>/`.
 const ON_PURPOSE: &[(&str, usize, &str)] = &[
     ("CHANGELOG.md", 1, "the release note says what is refused"),
     (
@@ -65,7 +65,7 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
         "the server refusing an old `main`",
     ),
     (
-        "docs/0.4/tools/check.md",
+        "docs/<minor>/tools/check.md",
         1,
         "names what `skate check` refuses",
     ),
@@ -116,7 +116,15 @@ fn search(folder: &Path, root: &Path, found: &mut BTreeMap<String, usize>) {
         let count = web_mains(&text);
         if count > 0 {
             let relative = path.strip_prefix(root).expect("under the root");
-            found.insert(relative.to_string_lossy().replace('\\', "/"), count);
+            let relative = relative.to_string_lossy().replace('\\', "/");
+            // The current version's docs are listed as `docs/<minor>/`,
+            // so a release doesn't move the list.
+            let current = format!("docs/{}/", skate_conformance::read_docs_version());
+            let relative = match relative.strip_prefix(&current) {
+                Some(rest) => format!("docs/<minor>/{rest}"),
+                None => relative,
+            };
+            found.insert(relative, count);
         }
     }
 }

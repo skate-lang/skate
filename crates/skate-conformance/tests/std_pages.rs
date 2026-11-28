@@ -41,7 +41,7 @@ fn every_generated_page_is_current() {
     assert!(stale.is_empty(), "{}", stale.join("\n\n"));
 }
 
-/// `docs/0.4/std/toml.md`, from the repository root.
+/// `docs/<minor>/std/toml.md` for `@skate.toml`, from the repository root.
 fn page_path(generated: &GeneratedPage) -> String {
     format!("docs/{}/{}.md", read_docs_version(), generated.page)
 }
