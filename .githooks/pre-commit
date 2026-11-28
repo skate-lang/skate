@@ -20,9 +20,10 @@ CARGO_TARGET_DIR=target/clippy cargo clippy --quiet --workspace --all-targets --
     fail "clippy reported the problems above." \
         "Fix them, stage the changes and commit again."
 
-# Staged .sk8 files, except the corpora of deliberately broken files.
+# Staged .sk8 files, except the corpora of deliberately broken files
+# and the homepage, which is written for the latest release (below).
 # Named as they are, not quoted, since a file name may be an emoji.
-sk8_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- '*.sk8' ':!corpus/err/*' ':!corpus/semantic/err/*' ':!corpus/vm/err/syntax_error/*' ':!corpus/features/*/rejects/*')
+sk8_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- '*.sk8' ':!corpus/err/*' ':!corpus/semantic/err/*' ':!corpus/vm/err/syntax_error/*' ':!corpus/features/*/rejects/*' ':!homepage/')
 if [ -n "$sk8_files" ]; then
     # One file at a time: the files may belong to different projects,
     # and `skate check` checks one project per run.
@@ -34,6 +35,24 @@ if [ -n "$sk8_files" ]; then
             fail "skate check reported the problems above." \
                 "Fix them (\`skate check --write\` formats and makes the safe fixes), stage the changes and commit again."
     done
+fi
+
+# The homepage's files, with the programs of the release it's pinned to,
+# when `make homepage` or `make homepage-test` has built them; building
+# them is too slow for a commit, so otherwise it says so.
+homepage_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- 'homepage/*.sk8')
+if [ -n "$homepage_files" ]; then
+    version=$(sed -n "s/^version = '\([0-9.]*\)'$/\1/p" homepage/release.toml)
+    homepage_check="target/toolchain/v$version/bin/skate-check"
+    if [ -x "$homepage_check" ]; then
+        for file in $homepage_files; do
+            "$homepage_check" --quiet --no-lint "$file" ||
+                fail "skate check $version reported the problems above." \
+                    "Fix them (\`make homepage-test\` checks and tests the homepage), stage the changes and commit again."
+        done
+    else
+        printf 'pre-commit: the homepage is checked with Skate %s, not built yet: `make homepage-test` builds it and checks it.\n' "$version" >&2
+    fi
 fi
 
 # A standard-library file with a `//!` comment has its page written by
