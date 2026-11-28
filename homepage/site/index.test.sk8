@@ -1,9 +1,10 @@
 // The homepage as it's served, from the embedded files, under the
 // development profile's parameters (`skate test` runs under
 // `development`). That `assets/prism-skate.js` is the release's frozen
-// grammar, `docs/<minor>/prism-skate.js`, is checked from outside this
-// project, which can't read the docs: by the repository's tests and by
-// `make homepage-test`.
+// grammar, `docs/<minor>/prism-skate.js` (or, before the release is
+// tagged, the live one in `editors/prism/`), is checked from outside
+// this project, which can't read the docs: by the repository's tests
+// and by `make homepage-test`.
 
 import @skate.embed [embedFile];
 import @skate.http [Request, Response];
@@ -30,8 +31,8 @@ describe('the homepage', () => {
         }
     });
     test('names its release from release.toml, which skate.toml\'s skate line matches', () => {
-        assertEqual(site.release.version, '0.3.0');
-        assertEqual(site.release.minor, '0.3');
+        assertEqual(site.release.version, '0.4.0');
+        assertEqual(site.release.minor, '0.4');
         constant project = Toml.decode(
             type { project: { skate: string } },
             string(embedFile('skate.toml').contents) ?? panic('UTF-8'),
@@ -40,7 +41,7 @@ describe('the homepage', () => {
     });
     test('links the docs and Park from the profile\'s parameters', () => {
         constant text = readText(get('/'));
-        assert(text.contains('<a class="ext" href="http://127.0.0.1:8901/0.3/">Docs</a>'));
+        assert(text.contains('<a class="ext" href="http://127.0.0.1:8901/0.4/">Docs</a>'));
         assert(text.contains('<a class="ext" href="http://127.0.0.1:8902/">Packages</a>'));
         // Other parameters, other links: none of development's is left.
         constant elsewhere = Site({
@@ -50,9 +51,9 @@ describe('the homepage', () => {
             snippets: site.snippets,
         });
         constant moved = readText(getFrom(elsewhere, '/install'));
-        assert(moved.contains('<a class="ext" href="https://docs.example/0.3/">Docs</a>'));
+        assert(moved.contains('<a class="ext" href="https://docs.example/0.4/">Docs</a>'));
         assert(moved.contains('<a class="ext" href="https://park.example/">Packages</a>'));
-        assert(moved.contains('<a href="https://docs.example/0.3/learn/install">'));
+        assert(moved.contains('<a href="https://docs.example/0.4/learn/install">'));
         assertEqual(moved.contains('127.0.0.1:890'), false);
     });
     test('marks the page being read in the top bar', () => {
@@ -92,9 +93,9 @@ describe('the homepage', () => {
     });
     test('gives the install steps for the release, from its tag', () => {
         constant text = readText(get('/install'));
-        assert(text.contains('<title>Install Skate 0.3</title>'));
-        assert(text.contains('git clone --branch v0.3.0 https://github.com/octoth0rpe/skate.git'));
-        assert(text.contains('skate --version      # skate 0.3.0'));
+        assert(text.contains('<title>Install Skate 0.4</title>'));
+        assert(text.contains('git clone --branch v0.4.0 https://github.com/octoth0rpe/skate.git'));
+        assert(text.contains('skate --version      # skate 0.4.0'));
     });
     test('lists the news and serves a post', () => {
         constant list = readText(get('/news'));

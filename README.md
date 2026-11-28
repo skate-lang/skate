@@ -24,7 +24,8 @@ starts. The chapters of [`docs/0.4/language/`](docs/0.4/language/syntax.md) desc
 currently designed, and [`docs/0.4/about/planned-features.md`](docs/0.4/about/planned-features.md)
 lists what's planned or being considered. `make site` serves them as the
 documentation site, at http://127.0.0.1:8901, and `make homepage` serves
-Skate's homepage (`homepage/`, pinned to the latest release) at
+Skate's homepage (`homepage/`, pinned to the release
+`homepage/release.toml` names) at
 http://127.0.0.1:8900.
 Coming from JavaScript or TypeScript,
 [`docs/0.4/learn/skate-for-javascript.md`](docs/0.4/learn/skate-for-javascript.md) lists
