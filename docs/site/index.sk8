@@ -20,6 +20,9 @@ constant pageFiles = embedFiles('*.*/**/*.md');
 constant stylesheet = embedFile('site/site.css');
 // The skateboard mark every page shows in its tab.
 constant favicon = embedFile('site/favicon.svg');
+// The one font the site serves, for code, and its licence.
+constant codeFont = embedFile('site/fonts/myna/Myna-Regular.woff2');
+constant codeFontLicence = embedFile('site/fonts/myna/OFL.txt');
 // Prism, which each page loads to highlight its code blocks, written by
 // `make prism-site`; then its version's Skate grammar, one of these
 // frozen copies or `editors/prism`'s.
@@ -122,6 +125,8 @@ constant handlePage = (
 constant routes = Routes.create(Site)
     .addFile('/site.css', stylesheet)
     .addFile('/favicon.svg', favicon)
+    .addFile('/fonts/myna/Myna-Regular.woff2', codeFont)
+    .addFile('/fonts/myna/OFL.txt', codeFontLicence)
     .addFile('/prism.js', prism)
     .add('GET', '/', handleHome)
     .add('GET', '/:minor/prism-skate.js', handleGrammar)

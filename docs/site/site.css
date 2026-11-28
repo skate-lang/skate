@@ -1,8 +1,20 @@
 /* The documentation site's one stylesheet, written by hand: colours and
    spacing as custom properties, light and dark by the reader's setting,
-   the system's fonts, and a text column of about 70 characters. The
+   the system's fonts with Myna for code, and a text column of about
+   70 characters. The
    code colours are for Prism's tokens; each is at least 4.5:1 against
    the code's background, `--surface`, in its theme. */
+
+/* Code is set in Myna, github.com/sayyadirfanali/Myna, release
+   v2.0.0.0-beta: its Regular only, converted to woff2 with fontTools and
+   served from fonts/myna/ beside its licence (SIL Open Font License 1.1).
+   The homepage serves the same file. */
+@font-face {
+    font-family: Myna;
+    font-weight: 400;
+    font-display: swap;
+    src: url(/fonts/myna/Myna-Regular.woff2) format("woff2");
+}
 
 :root {
     color-scheme: light dark;
@@ -25,7 +37,7 @@
     --code-tag: #a12f2f;
     --code-attribute: #7a5600;
     --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --mono: Myna, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --gap: 1rem;
     --column: 70ch;
     --sidebar: 16rem;
@@ -195,6 +207,12 @@ article h4 {
 code {
     font-family: var(--mono);
     font-size: 0.9em;
+    /* Myna has one weight and no italic: code in a bold heading stays
+       regular rather than thickened by the browser, and its contextual
+       pairs (`|>`, `:=`) show as typed. */
+    font-synthesis: none;
+    font-variant-ligatures: none;
+    font-feature-settings: "calt" 0;
 }
 
 pre {

@@ -99,6 +99,16 @@ describe('the docs site', () => {
         assert(readText(sent).startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
         assert(readText(get('/0.3/')).contains('<link rel="icon" href="/favicon.svg" />'));
     });
+    test('serves Myna for code, with its licence, and names it first for code', () => {
+        constant font = get('/fonts/myna/Myna-Regular.woff2');
+        assertEqual(font.status, 200);
+        assertEqual(font.headers.get('content-type'), 'font/woff2');
+        assertEqual(font.body, embedFile('site/fonts/myna/Myna-Regular.woff2').contents);
+        assert(readText(get('/fonts/myna/OFL.txt')).contains('SIL Open Font License, Version 1.1'));
+        constant css = readText(get('/site.css'));
+        assert(css.contains('--mono: Myna, ui-monospace,'));
+        assert(css.contains('font: 1rem/1.6 var(--font);'));
+    });
     test('loads Prism and the Skate grammar, in that order, after the page', () => {
         constant text = readText(get('/0.3/'));
         assert(
