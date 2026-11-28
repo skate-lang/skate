@@ -11,13 +11,15 @@
 #                                    and the `skate.toml` reference
 #   make book                        writes the docs as one Markdown file
 #   make site                        serves the docs site at http://127.0.0.1:8901
+#   make homepage                    serves the homepage at http://127.0.0.1:8900
+#   make homepage-test               checks and tests the homepage with its release
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make release [DRY_RUN=1]         releases the version main carries
 #                                    (see tools/release.sh)
 #   make bless                       rewrites every snapshot, then read the diff
 #   make grammar                     checks the tree-sitter grammar and queries
 #   make prism                       checks the Prism grammar
-#   make prism-site                  rewrites the Prism the docs site serves
+#   make prism-site                  rewrites the Prism the docs site and homepage serve
 #   make retired                     refuses a cut name offered as a live one
 #   make zed-dev                     builds a Zed dev extension in target/zed-extension
 #   make bench [STACKS=php] [DURATION=10s] ...
@@ -35,7 +37,7 @@ BINDIR := $(patsubst ~%,$(HOME)%,$(PREFIX))/bin
 # Every crate with a src/main.rs is a program to install.
 PROGRAMS := $(patsubst crates/%/src/main.rs,%,$(wildcard crates/*/src/main.rs))
 
-.PHONY: build install uninstall test bless lint docs book site hooks release grammar prism prism-site retired zed-dev bench bench-checker bench-vm fuzz
+.PHONY: build install uninstall test bless lint docs book site homepage homepage-test hooks release grammar prism prism-site retired zed-dev bench bench-checker bench-vm fuzz
 
 build:
 	cargo build --release
@@ -101,15 +103,17 @@ grammar:
 # keyword, every string, template and comment ending where it should,
 # and every html, sql and regex template in its language; then the
 # hand-written expectations, the minified build against the source, and
-# docs/site/prism.js against what prism-site writes.
+# docs/site/prism.js and homepage/assets/prism.js against what
+# prism-site writes.
 #
 # Needs `npm install` in editors/prism.
 prism:
 	cd editors/prism && npm test --silent
 
 # Rewrites docs/site/prism.js, the Prism core and languages the docs site
-# serves, from the prismjs editors/prism pins. It's committed, so the
-# site builds with no npm; `make prism` fails when it's out of date.
+# serves, from the prismjs editors/prism pins, and the homepage's copy
+# of it, homepage/assets/prism.js. They're committed, so the sites
+# build with no npm; `make prism` fails when one is out of date.
 # The site serves the Skate grammar from editors/prism itself to the
 # unreleased version's pages, and each released version's from its folder.
 #
@@ -179,6 +183,21 @@ book:
 site:
 	cargo build --quiet --bin skate --bin skate-serve
 	PATH="$(CURDIR)/target/debug:$$PATH" skate serve --profile development docs/skate.toml
+
+# The homepage, homepage/skate.toml, is pinned to the latest release,
+# the one homepage/release.toml names, not to the version main carries:
+# both targets build that release's programs from its tag the first
+# time, into target/toolchain/v<version>/ (tools/toolchain.sh), and use
+# them. `homepage` serves it under the development profile, rebuilding
+# as a file changes; `homepage-test` checks and tests it and the
+# examples app whose code it shows (tools/homepage-test.sh).
+HOMEPAGE_VERSION = $(shell sed -n "s/^version = '\([0-9.]*\)'$$/\1/p" homepage/release.toml)
+
+homepage:
+	PATH="$$(tools/toolchain.sh v$(HOMEPAGE_VERSION)):$$PATH" skate serve --profile development homepage/skate.toml
+
+homepage-test:
+	tools/homepage-test.sh
 
 hooks:
 	git config core.hooksPath .githooks
