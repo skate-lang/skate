@@ -149,7 +149,6 @@ describe('the homepage', () => {
         assertEqual(get('/prism-skate.js').body, embedFile('assets/prism-skate.js').contents);
         for (constant path in [
             '/fonts/archivo/Archivo-ExtraBold.woff2',
-            '/fonts/inter/InterVariable.woff2',
             '/fonts/jetbrains-mono/JetBrainsMono-Regular.woff2',
             '/fonts/jetbrains-mono/JetBrainsMono-Italic.woff2',
             '/fonts/jetbrains-mono/JetBrainsMono-SemiBold.woff2',
@@ -158,13 +157,13 @@ describe('the homepage', () => {
             assertEqual(sent.status, 200);
             assertEqual(sent.headers.get('content-type'), 'font/woff2');
         }
-        for (constant path in [
-            '/fonts/archivo/OFL.txt',
-            '/fonts/inter/LICENSE.txt',
-            '/fonts/jetbrains-mono/OFL.txt',
-        ]) {
+        for (constant path in ['/fonts/archivo/OFL.txt', '/fonts/jetbrains-mono/OFL.txt']) {
             assert(readText(get(path)).contains('SIL Open Font License, Version 1.1'));
         }
+        // Body text is the system's sans-serif: nothing to download.
+        assertEqual(get('/fonts/inter/InterVariable.woff2').status, 404);
+        assert(readText(get('/site.css')).contains('font: 16px/1.5 system-ui, '));
+        assert(readText(get('/')).contains('InterVariable') == false);
     });
     test('loads the stylesheet, Prism and the grammar on every page, with no inline script', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
