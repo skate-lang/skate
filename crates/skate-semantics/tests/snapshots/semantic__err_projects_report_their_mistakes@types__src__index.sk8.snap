@@ -1,0 +1,552 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/types/src/index.sk8
+---
+error[E0301]: the type `Loop` is defined in terms of itself
+  ╭▸ src/index.sk8:4:6
+  │
+4 │ type Loop = Again;
+  │      ━━━━ refers back to itself
+  │
+  ├ note: An alias is another name for a type, so following the names has to reach a real type. A record type may refer to itself, because its fields are values: `type Tree = { children: Tree[] };`.
+  ╰ help: give one of the types a record body, or point the alias at a type that doesn't lead back here
+
+error[E0302]: `Bad` can only extend record types
+  ╭▸ src/index.sk8:6:18
+  │
+6 │ type Bad extends string = { x: integer };
+  │                  ━━━━━━ `string` isn't a record type
+  │
+  ├ note: `extends` adds the fields of a declared record type, and makes the new type usable wherever the parent is expected.
+  ╰ help: extend a type declared with a record body, such as `type Person = { name: string };`
+
+error[E0303]: `Map` takes 2 type arguments, but 1 was given
+  ╭▸ src/index.sk8:7:12
+  │
+7 │ type Box = Map<string>;
+  │            ━━━━━━━━━━━ wrong number of type arguments
+  │
+  ├ note: `Map` takes `<$Key, $Value>`.
+  ╰ help: write `Map<string, …>`
+
+error[E0309]: this number doesn't fit in `u8`
+  ╭▸ src/index.sk8:9:22
+  │
+9 │ constant small: u8 = 300;
+  │                      ━━━ outside `u8`
+  │
+  ├ note: `u8` holds whole numbers from 0 to 255.
+  ╰ help: use a larger type, such as `integer`, or a smaller number
+
+error[E0309]: a fraction doesn't fit in `integer`
+   ╭▸ src/index.sk8:10:27
+   │
+10 │ constant whole: integer = 1.5;
+   │                           ━━━ a fraction
+   │
+   ├ note: `integer` holds whole numbers only.
+   ╰ help: use `decimal` or `float` for fractions, or write a whole number
+
+error[E0304]: expected `string`, found `integer`
+   ╭▸ src/index.sk8:11:26
+   │
+11 │ constant wrong: string = 42;
+   │                 ┬─────   ━━ this is `integer`
+   │                 │
+   │                 declared as `string` here
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: write it as text: `'42'`
+
+error[E0311]: `+` can't be used with `integer` and `decimal`
+   ╭▸ src/index.sk8:12:18
+   │
+12 │ constant mixed = 1 + 1.5;
+   │                  ━━━━━━━ `integer` + `decimal`
+   │
+   ├ note: Numbers of different types never mix implicitly, so nothing is rounded or overflows unnoticed.
+   ╰ help: convert one side explicitly, such as `integer(…)` or `decimal(…)`
+
+error[E0311]: `+` can't be used with `string` and `integer`
+   ╭▸ src/index.sk8:13:19
+   │
+13 │ constant joined = 'a' + 1;
+   │                   ━━━━━━━ `string` + `integer`
+   │
+   ╰ note: `+` joins two strings; other values go into a template.
+help: write a template: `` `a1` ``
+   ╭╴
+13 - constant joined = 'a' + 1;
+13 + constant joined = `a1`;
+   ╰╴
+
+error[E0311]: `==` can't be used with `string` and `integer`
+   ╭▸ src/index.sk8:14:21
+   │
+14 │ constant compared = 'a' == 1;
+   │                     ━━━━━━━━ `string` == `integer`
+   │
+   ├ note: Values of unrelated types are never equal, so this comparison would always give the same answer.
+   ╰ help: convert one side, such as `integer.parse('a')` or `` `{1}` ``
+
+error[E0316]: the array elements have different types: `string` and `integer`
+   ╭▸ src/index.sk8:15:24
+   │
+15 │ constant items = ['a', 1];
+   │                        ━ this is `integer`
+   │
+   ├ note: An array holds values of one type. A fixed group of values of different types is a record, with a name for each.
+   ╰ help: annotate where the value goes to say which type you mean, or make them agree
+
+error[E0316]: the branches have different types: `string` and `integer`
+   ╭▸ src/index.sk8:16:34
+   │
+16 │ constant pick = (true) ? 'yes' : 2;
+   │                                  ━ this is `integer`
+   │
+   ├ note: Each branch gives the whole expression its value, so they need one type.
+   ╰ help: annotate where the value goes to say which type you mean, or make them agree
+
+error[E0325]: `User` has no field, property or function `nam`
+   ╭▸ src/index.sk8:18:47
+   │
+18 │ constant greet = (user: User): string => user.nam;
+   │                                               ━━━ not a member of `User`
+   │
+   ╰ note: What `User` has: `id`, `name`, `nickname`.
+help: did you mean `name`?
+   ╭╴
+18 │ constant greet = (user: User): string => user.name;
+   ╰╴                                                 +
+
+error[E0305]: `User` needs the field `nickname`
+   ╭▸ src/index.sk8:20:41
+   │
+20 │ constant make = (name: string): User => { id: 1, name };
+   │                                         ━━━━━━━━━━━━━━━ the field `nickname` is missing
+   │
+   ╰ note: Every field is written out unless its type gives it a default, even one that can be `null`: a missing field is more often a mistake than a choice.
+help: add the field `nickname`
+   ╭╴
+20 │ constant make = (name: string): User => { id: 1, name, nickname: null };
+   ╰╴                                                     ++++++++++++++++
+
+error[E0306]: `User` has no field `age`
+   ╭▸ src/index.sk8:22:73
+   │
+22 │ constant extra = (): User => User({ id: 1, name: 'ann', nickname: null, age: 3 });
+   │                                                                         ━━━ not a field of this type
+   │
+   ├ note: Its fields are `id`, `name`, `nickname`.
+   ╰ help: remove the field, or add it to the type's declaration
+
+error[E0308]: expected a `User`, found a record that isn't one
+   ╭▸ src/index.sk8:26:12
+   │
+26 │     return draft;
+   │            ━━━━━ an anonymous record
+   │
+   ╰ note: A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.
+help: construct a `User` from it
+   ╭╴
+26 -     return draft;
+26 +     return User(draft);
+   ╰╴
+
+error[E0313]: `admin` is already an `Admin`; pass it as is
+   ╭▸ src/index.sk8:29:49
+   │
+29 │ constant again = (admin: Admin): Admin => Admin(admin);
+   │                                                 ━━━━━ already an `Admin`
+   │
+   ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
+help: use `admin` directly (`skate check --write` can apply this)
+   ╭╴
+29 - constant again = (admin: Admin): Admin => Admin(admin);
+29 + constant again = (admin: Admin): Admin => admin;
+   ╰╴
+
+error[E0401]: `described` needs an argument for `user`
+   ╭▸ src/index.sk8:34:18
+   │
+31 │ constant described = (user: User, prefix: string = 'user'): string => prefix;
+   │          ───────── declared here
+   ‡
+34 │     constant a = described();
+   │                  ━━━━━━━━━━━ needs `user`
+   │
+   ├ note: `described` takes `(user: User, prefix: string = …)`.
+   ╰ help: pass it by position or by name: `described(user)`
+
+error[E0401]: `described` takes at most 2 arguments, but 3 were given
+   ╭▸ src/index.sk8:35:39
+   │
+31 │ constant described = (user: User, prefix: string = 'user'): string => prefix;
+   │          ───────── declared here
+   ‡
+35 │     constant b = described(user, 'x', 'y');
+   │                                       ━━━ 3 given
+   │
+   ├ note: `described` takes `(user: User, prefix: string = …)`.
+   ╰ help: remove the extra argument: `described(user, prefix)`
+
+error[E0402]: `described` has no parameter named `prefx`
+   ╭▸ src/index.sk8:36:34
+   │
+36 │     constant c = described(user, prefx = 'x');
+   │                                  ━━━━━ not a parameter
+   │
+   ╰ note: Its parameters are `user`, `prefix`.
+help: did you mean `prefix`?
+   ╭╴
+36 │     constant c = described(user, prefix = 'x');
+   ╰╴                                     +
+
+error[E0403]: `prefix` is given twice
+   ╭▸ src/index.sk8:37:48
+   │
+37 │     constant d = described(user, prefix = 'a', prefix = 'b');
+   │                                  ┬───────────  ━━━━━━━━━━━━ given again here
+   │                                  │
+   │                                  first given here
+   │
+   ├ note: Each parameter takes one argument, by position or by name.
+   ╰ help: remove one of them
+
+error[E0404]: `integer` can't be called
+   ╭▸ src/index.sk8:39:18
+   │
+39 │     constant f = e(1);
+   │                  ━ this is `integer`, not a function
+   │
+   ├ note: Only functions, and values of a function type, are called with `(…)`.
+   ╰ help: check what this name refers to
+
+error[E0401]: `three` needs arguments for `a`, `b` and `c`
+   ╭▸ src/index.sk8:40:18
+   │
+32 │ constant three = (a: integer, b: string, c: boolean): integer => a;
+   │          ───── declared here
+   ‡
+40 │     constant g = three();
+   │                  ━━━━━━━ needs `a`, `b` and `c`
+   │
+   ├ note: `three` takes `(a: integer, b: string, c: boolean)`.
+   ╰ help: pass them by position or by name: `three(a, b, c)`
+
+error[E0401]: `map` needs an argument for `transform`
+   ╭▸ src/index.sk8:42:18
+   │
+42 │     constant h = numbers.map();
+   │                  ━━━━━━━━━━━━━ needs `transform`
+   │
+   ⸬  <@skate.array>:17:17
+   │
+17 │ export constant map = (self: $Item[], transform: (item: $Item) => $Result): $Result[] => native;
+   │                 ─── declared here
+   │
+   ├ note: `map` takes `(transform: (item: $Item) => $Result)`.
+   ╰ help: pass it: `numbers.map(transform)`
+
+error[E0406]: a call through a function value takes arguments by position only
+   ╭▸ src/index.sk8:45:67
+   │
+45 │ constant typed = (step: (n: integer) => integer): integer => step(n = 1);
+   │                                                                   ━━━━━ named argument
+   │
+   ├ note: Named arguments and defaults belong to a declared function; a function value only has a type, whose parameter names may not match the function behind it.
+   ╰ help: pass every argument by position, in order
+
+error[E0501]: this function returns nothing, so `return` takes no value
+   ╭▸ src/index.sk8:48:12
+   │
+48 │     return 5;
+   │            ━ a value
+   │
+   ├ note: A function declared to return `void` ends with a bare `return;` or by reaching its end.
+   ╰ help: remove the value, or change the return type
+
+error[E0502]: this function returns `string`, so `return` needs a value
+   ╭▸ src/index.sk8:52:5
+   │
+52 │     return;
+   │     ━━━━━━ no value
+   │
+   ├ note: Every way out of a function that returns a value gives one.
+   ╰ help: return a `string`
+
+error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns
+   ╭▸ src/index.sk8:56:11
+   │
+56 │     n + 1 if (n > 0);
+   │           ━━━━━━━━━━ guarded here
+   │
+   ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
+help: write an `if` block (`skate check --write` can apply this)
+   ╭╴
+56 -     n + 1 if (n > 0);
+56 +     if (n > 0) { n + 1; }
+   ╰╴
+
+error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns
+   ╭▸ src/index.sk8:58:16
+   │
+58 │     count += 1 if (n > 0);
+   │                ━━━━━━━━━━ guarded here
+   │
+   ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
+help: write an `if` block (`skate check --write` can apply this)
+   ╭╴
+58 -     count += 1 if (n > 0);
+58 +     if (n > 0) { count += 1; }
+   ╰╴
+
+error[E0310]: a condition must be a `boolean`, found `integer`
+   ╭▸ src/index.sk8:62:9
+   │
+62 │     if (count) {
+   │         ━━━━━ this is `integer`
+   │
+   ├ note: Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.
+   ╰ help: compare it explicitly: `count > 0` or `count != 0`
+
+error[E0310]: a condition must be a `boolean`, found `string | null`
+   ╭▸ src/index.sk8:65:12
+   │
+65 │     while (name) {
+   │            ━━━━ this is `string | null`
+   │
+   ├ note: Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.
+   ╰ help: test for `null` explicitly: `name != null`
+
+error[E0315]: `fixed` is a constant, so it can't be changed
+   ╭▸ src/index.sk8:72:5
+   │
+71 │     constant fixed = 1;
+   │              ───── declared as a constant
+72 │     fixed = 2;
+   │     ━━━━━ assigned here
+   │
+   ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+help: declare it `mutable`
+   ╭╴
+71 -     constant fixed = 1;
+71 +     mutable fixed = 1;
+   ╰╴
+
+error[E0504]: a lambda can't change `counter`, which it captured
+   ╭▸ src/index.sk8:75:9
+   │
+73 │     mutable counter = 0;
+   │             ─────── declared outside it
+74 │     constant bump = (): integer => {
+75 │         counter = counter + 1;
+   │         ━━━━━━━ changed inside the lambda
+   │
+   ├ note: A lambda keeps a copy of the values it uses from outside, taken when it's created, so a change inside it would never reach the variable.
+   ╰ help: return the new value from the lambda and assign it outside
+
+error[E0505]: a function can't be stored in a `mutable` binding
+   ╭▸ src/index.sk8:78:23
+   │
+78 │     mutable handler = (x: integer): integer => x;
+   │                       ━━━━━━━━━━━━━━━━━━━━━━━━━━ a function value
+   │
+   ╰ note: Functions never change, and a `mutable` binding that holds one would let which function runs depend on the order things happened in.
+help: make it a constant
+   ╭╴
+78 -     mutable handler = (x: integer): integer => x;
+78 +     constant handler = (x: integer): integer => x;
+   ╰╴
+
+error[E0314]: the type of `x` isn't known
+   ╭▸ src/index.sk8:82:19
+   │
+82 │     constant f = (x) => x;
+   │                   ━ needs a type
+   │
+   ╰ note: A lambda's parameter types come from where the lambda is passed; with nothing to go on, the parameter needs an annotation.
+help: annotate it (fill in each `…`)
+   ╭╴
+82 │     constant f = (x: …) => x;
+   ╰╴                   +++
+
+error[E0317]: `??` needs a value that can be `null`, found `string`
+   ╭▸ src/index.sk8:85:47
+   │
+85 │ constant fallback = (name: string): string => name ?? 'anonymous';
+   │                                               ━━━━ this is `string`, never `null`
+   │
+   ├ note: `a ?? b` gives `b` when `a` is `null` (or a failed `Result`); a value that's never `null` makes the right side unreachable.
+   ╰ help: remove `??` and the fallback
+
+error[E0312]: this returns nothing, so it can't be used as a value
+   ╭▸ src/index.sk8:89:18
+   │
+89 │     constant x = nothing();
+   │                  ━━━━━━━━━ returns `void`
+   │
+   ├ note: A function returning `void` is called for what it does; there's no value to keep or pass on.
+   ╰ help: call it as a statement of its own
+
+error[E0318]: `unannotated` needs a type for its parameter `a`, and a return type
+   ╭▸ src/index.sk8:92:24
+   │
+92 │ constant unannotated = (a) => a;
+   │                        ━━━ needs types
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add the types (fill in each `…`)
+   ╭╴
+92 │ constant unannotated = (a: …): … => a;
+   ╰╴                         +++ +++
+
+error[E0318]: `oneParameter`'s parameter `b` needs a type
+   ╭▸ src/index.sk8:94:38
+   │
+94 │ constant oneParameter = (a: integer, b): integer => a;
+   │                                      ━ needs a type
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add a type (fill in each `…`)
+   ╭╴
+94 │ constant oneParameter = (a: integer, b: …): integer => a;
+   ╰╴                                      +++
+
+error[E0318]: `twoParameters` needs types for its parameters `a` and `b`
+   ╭▸ src/index.sk8:95:26
+   │
+95 │ constant twoParameters = (a, b): integer => 0;
+   │                          ━━━━━━ needs types
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add the types (fill in each `…`)
+   ╭╴
+95 │ constant twoParameters = (a: …, b: …): integer => 0;
+   ╰╴                           +++   +++
+
+error[E0318]: `noReturnType` needs a return type
+   ╭▸ src/index.sk8:96:25
+   │
+96 │ constant noReturnType = (a: integer) => a;
+   │                         ━━━━━━━━━━━━ needs a return type
+   │
+   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+help: add a return type (fill in each `…`)
+   ╭╴
+96 │ constant noReturnType = (a: integer): … => a;
+   ╰╴                                    +++
+
+error[E0304]: expected `string`, found `null`
+    ╭▸ src/index.sk8:103:62
+    │
+103 │ constant maybe = (ready: boolean): string => (ready) ? 'a' : null;
+    │                                    ┬─────                    ━━━━ this is `null`
+    │                                    │
+    │                                    the return type is `string`
+    │
+    ╰ help: return a `string` here
+help: or let the function return `null`: `: string | null`
+    ╭╴
+103 │ constant maybe = (ready: boolean): string | null => (ready) ? 'a' : null;
+    ╰╴                                          ++++++
+
+error[E0304]: expected `string`, found `string | null`
+    ╭▸ src/index.sk8:104:45
+    │
+104 │ constant nickname = (user: User): string => user.nickname;
+    │                                   ┬─────    ━━━━━━━━━━━━━ this is `string | null`
+    │                                   │
+    │                                   the return type is `string`
+    │
+    ╰ help: handle `null` first: `user.nickname ?? …`, or test it and name the value: `if (user.nickname is nickname: string) { … }`
+help: or let the function return `null`: `: string | null`
+    ╭╴
+104 │ constant nickname = (user: User): string | null => user.nickname;
+    ╰╴                                         ++++++
+
+error[E0304]: expected `integer`, found `Result<integer, NotFound>`
+    ╭▸ src/index.sk8:105:37
+    │
+105 │ constant unwrapped = (): integer => find(1);
+    │                          ┬──────    ━━━━━━━ this is `Result<integer, NotFound>`
+    │                          │
+    │                          the return type is `integer`
+    │
+    ├ note: A function that can fail returns a `Result`, and its value is only there when it succeeded.
+    ╰ help: take the value with `try find(1)`, or decide what a failure does: `find(1) ?? return …`
+
+error[E0304]: expected `'open' | 'closed'`, found `string`
+    ╭▸ src/index.sk8:106:56
+    │
+106 │ constant status = (text: string): 'open' | 'closed' => text;
+    │                                   ┬────────────────    ━━━━ this is `string`
+    │                                   │
+    │                                   the return type is `'open' | 'closed'`
+    │
+    ╰ help: `string` can be any text; check it with `match (text) { 'open' => …, 'closed' => …, else => … }`
+
+error[E0304]: expected `integer`, found `string`
+    ╭▸ src/index.sk8:107:47
+    │
+107 │ constant counted = (text: string): integer => text;
+    │                                    ┬──────    ━━━━ this is `string`
+    │                                    │
+    │                                    the return type is `integer`
+    │
+    ├ note: Skate never converts values implicitly: a value is used where its type fits.
+    ╰ help: convert it: `integer.parse(text)`, which returns a `Result`, since the text may not be a number
+
+error[E0304]: expected `(n: integer) => integer`, found `(a: integer, b: integer) => integer`
+    ╭▸ src/index.sk8:109:26
+    │
+108 │ constant apply = (step: (n: integer) => integer): integer => step(1);
+    │                   ───────────────────────────── `apply` takes `step: (n: integer) => integer` here
+109 │ constant applied = apply((a: integer, b: integer): integer => a + b);
+    │                          ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `(a: integer, b: integer) => integer`
+    │
+    ├ note: It takes 2 parameters where only 1 is passed: a function may leave off the last parameters, but not take more.
+    ╰ help: pass a value of `(n: integer) => integer` here, or change the type of `apply`'s parameter `step` to `(a: integer, b: integer) => integer`
+
+error[E0304]: expected `string`, found `integer`
+    ╭▸ src/index.sk8:111:26
+    │
+110 │ constant shout = (word: string): string => word;
+    │                   ──────────── `shout` takes `word: string` here
+111 │ constant shouted = shout(3);
+    │                          ━ this is `integer`
+    │
+    ├ note: Skate never converts values implicitly: a value is used where its type fits.
+    ╰ help: write it as text: `'3'`
+
+error[E0303]: `Page` takes 1 type argument, but 2 were given
+    ╭▸ src/index.sk8:114:25
+    │
+114 │ constant paged = (page: Page<string, integer>): void => {};
+    │                         ━━━━━━━━━━━━━━━━━━━━━ wrong number of type arguments
+    │
+    ├ note: `Page` takes `<$Item>`.
+    ╰ help: write `Page<string>`
+
+error[E0311]: `<` can't be used with `integer` and `decimal`
+    ╭▸ src/index.sk8:115:57
+    │
+115 │ constant ordered = (a: integer, b: decimal): boolean => a < b;
+    │                                                         ━━━━━ `integer` < `decimal`
+    │
+    ├ note: Ordering compares two numbers of the same type, or two strings.
+    ╰ help: convert one side explicitly, such as `integer(…)` or `decimal(…)`
+
+error[E0311]: `+` can't be used with `string` and `integer`
+    ╭▸ src/index.sk8:116:49
+    │
+116 │ constant labelled = (count: integer): string => `n` + count;
+    │                                                 ━━━━━━━━━━━ `string` + `integer`
+    │
+    ╰ note: `+` joins two strings; other values go into a template.
+help: write a template: `` `n{count}` ``
+    ╭╴
+116 - constant labelled = (count: integer): string => `n` + count;
+116 + constant labelled = (count: integer): string => `n{count}`;
+    ╰╴

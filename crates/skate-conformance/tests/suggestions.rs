@@ -57,20 +57,7 @@ use skate_semantics::{Analysis, Program, Project, analyze};
 /// Every project in the corpora, the ones that are turned down
 /// included: a rejection is where the suggestions are.
 fn projects() -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let mut stack = vec![skate_conformance::root().join("corpus")];
-    while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.file_name().is_some_and(|name| name == "skate.toml") {
-                found.push(path);
-            }
-        }
-    }
-    found.sort();
-    found
+    skate_conformance::list_case_folders(&skate_conformance::root().join("corpus"))
 }
 
 /// One line per waiver: `<code> -- <reason>`.
@@ -191,7 +178,7 @@ fn every_suggested_fix_can_be_applied() {
                 reached,
                 advisory,
             } = &mut found;
-            let Ok(project) = Project::from_config(&config) else {
+            let Ok(project) = Project::load_case(&config) else {
                 return found;
             };
             let Ok(program) = Program::load(&project) else {

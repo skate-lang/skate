@@ -20,10 +20,16 @@ is written by hand in the case and compared, never blessed.
 
 ```
 corpus/features/loop_control/
-  skate.toml
   src/index.sk8
   tree.snap  ir.snap  bytecode.snap
 ```
+
+A case has a `skate.toml` only when it needs a setting (`[files]`,
+`[network]`, a profile's parameters) or is about the file itself. Without
+one, the harnesses read the case as if its `skate.toml` named only the
+running Skate version, so `make release` has nothing to move in it. A
+case that a command runs on, such as `skate check` or `skate test`, keeps
+its file, since a command needs one.
 
 `src/index.sk8` opens with a header:
 

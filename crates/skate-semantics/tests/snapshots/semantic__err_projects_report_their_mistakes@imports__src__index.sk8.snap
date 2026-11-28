@@ -1,0 +1,156 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/imports/src/index.sk8
+---
+error[E0200]: there's no file `lib.missing` to import
+  ╭▸ src/index.sk8:2:8
+  │
+2 │ import lib.missing [thing];
+  │        ━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths start at the source root: `lib.missing` would be `lib/missing.sk8` there. Packages start with `@`, as in `@skate.http`.
+
+error[E0201]: `secret` isn't exported from `lib.helpers`
+  ╭▸ src/index.sk8:3:21
+  │
+3 │ import lib.helpers [secret, nothing, publshed];
+  │                     ━━━━━━ not exported
+  │
+  ⸬  src/lib/helpers.sk8:3:10
+  │
+3 │ constant secret = 3;
+  │          ────── declared here without `export`
+  │
+  ╰ note: Only declarations marked `export` can be imported; everything else is private to its file.
+help: export `secret` from `lib.helpers`
+  ╭▸ src/lib/helpers.sk8:3:1
+  │
+3 │ export constant secret = 3;
+  ╰╴++++++
+
+error[E0202]: `lib.helpers` has no `nothing` to import
+  ╭▸ src/index.sk8:3:29
+  │
+3 │ import lib.helpers [secret, nothing, publshed];
+  │                             ━━━━━━━ not found
+  │
+  ├ note: `lib.helpers` exports `helper`, `published`.
+  ╰ help: import one of those, or declare `nothing` in `lib.helpers` and mark it `export`
+
+error[E0202]: `lib.helpers` has no `publshed` to import
+  ╭▸ src/index.sk8:3:38
+  │
+3 │ import lib.helpers [secret, nothing, publshed];
+  │                                      ━━━━━━━━ not found
+  │
+  ╰ note: `lib.helpers` exports `helper`, `published`.
+help: did you mean `published`?
+  ╭╴
+3 │ import lib.helpers [secret, nothing, published];
+  ╰╴                                         +
+
+error[E0203]: two imports in this file are called `helper`
+  ╭▸ src/index.sk8:5:19
+  │
+4 │ import lib.helpers [helper];
+  │                     ────── also imported here
+5 │ import lib.other [helper];
+  │                   ━━━━━━ imported here
+  │
+  ├ note: Each name means one thing within a file, so two imports can't bring in the same name.
+  ╰ help: rename one of the imports with `as`: `import lib.other [helper as otherHelper]`
+
+error[E0200]: test files can't be imported (`checks.test`)
+  ╭▸ src/index.sk8:6:8
+  │
+6 │ import checks.test [x];
+  │        ━━━━━━━━━━━ a test file
+  │
+  ╰ help: move shared helpers into an ordinary file and import that
+
+error[E0200]: there's no file `src.lib.other` to import
+  ╭▸ src/index.sk8:7:8
+  │
+7 │ import src.lib.other [helper as h1];
+  │        ━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate check --write` can apply this)
+  ╭╴
+7 - import src.lib.other [helper as h1];
+7 + import lib.other [helper as h1];
+  ╰╴
+
+error[E0200]: there's no file `lib.other.sk8` to import
+  ╭▸ src/index.sk8:8:8
+  │
+8 │ import lib.other.sk8 [helper as h2];
+  │        ━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate check --write` can apply this)
+  ╭╴
+8 - import lib.other.sk8 [helper as h2];
+8 + import lib.other [helper as h2];
+  ╰╴
+
+error[E0200]: there's no file `src.lib.other.sk8` to import
+  ╭▸ src/index.sk8:9:8
+  │
+9 │ import src.lib.other.sk8 [helper as h3];
+  │        ━━━━━━━━━━━━━━━━━ no such file
+  │
+  ╰ note: Import paths are dotted, start at the source root and leave out `.sk8`.
+help: import `lib.other` (`skate check --write` can apply this)
+  ╭╴
+9 - import src.lib.other.sk8 [helper as h3];
+9 + import lib.other [helper as h3];
+  ╰╴
+
+error[E0200]: there's no file `src.missing` to import
+   ╭▸ src/index.sk8:10:8
+   │
+10 │ import src.missing [thing2];
+   │        ━━━━━━━━━━━ no such file
+   │
+   ╰ note: Import paths start at the source root: `src.missing` would be `src/missing.sk8` there. Packages start with `@`, as in `@skate.http`.
+
+error[E0202]: `lib.quiet` has no `thing3` to import
+   ╭▸ src/index.sk8:11:19
+   │
+11 │ import lib.quiet [thing3];
+   │                   ━━━━━━ not found
+   │
+   ├ note: `lib.quiet` doesn't export anything yet: only declarations marked `export` can be imported.
+   ╰ help: declare `thing3` in `lib.quiet` and mark it `export`: `export constant thing3 = …`
+
+error[E0202]: `lib.other` has no `published` to import
+   ╭▸ src/index.sk8:12:19
+   │
+12 │ import lib.other [published];
+   │                   ━━━━━━━━━ not found
+   │
+   ├ note: `lib.other` exports `helper`.
+   ╰ help: import one of those, or declare `published` in `lib.other` and mark it `export`
+
+error[E0202]: `lib.helpers` has no `secrt` to import
+   ╭▸ src/index.sk8:13:21
+   │
+13 │ import lib.helpers [secrt];
+   │                     ━━━━━ not found
+   │
+   ├ note: `lib.helpers` exports `helper`, `published`.
+   ╰ help: import one of those, or declare `secrt` in `lib.helpers` and mark it `export`
+
+error[E0202]: `@skate.http` has no `Reqest` to import
+   ╭▸ src/index.sk8:14:21
+   │
+14 │ import @skate.http [Reqest];
+   │                     ━━━━━━ not found
+   │
+   ╰ note: `@skate.http` exports `Method`, `Headers`, `Query`, `Url`, `InvalidUrl`, `Message`, `Request`, `SameSite`, `Response`, `HttpError`, `UnsupportedMediaType`, `InvalidForm`, `InvalidBody`, `InvalidQuery`, `BadRequest`, `Forbidden`, `NotFound`, `Conflict`, `MethodNotAllowed`, `UpgradeRequired`, `InvalidJsonBody`, `BodyFormat`, `FormFile`, `Route`, `Handler`, `Routes`, `HttpClient`, `SendError`, `TransferError`, `StatusError`, `EventStream`, `EventStreamClosed`, `EventStreamHandler`, `Application`.
+help: did you mean `Request`?
+   ╭╴
+14 │ import @skate.http [Request];
+   ╰╴                       +

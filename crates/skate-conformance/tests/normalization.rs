@@ -44,7 +44,7 @@ fn decompose_names(text: &str) -> String {
 /// A copy of the case's project with its names decomposed, or `None`
 /// when that changes nothing.
 fn copy_decomposed(case: &Case) -> Option<PathBuf> {
-    let from = case.directory();
+    let from = &case.directory;
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("decomposed")
         .join(&case.name);
@@ -53,7 +53,7 @@ fn copy_decomposed(case: &Case) -> Option<PathBuf> {
     if !changed {
         let _ = std::fs::remove_dir_all(&to);
     }
-    changed.then(|| to.join("skate.toml"))
+    changed.then_some(to)
 }
 
 /// Copies `from` to `to`, decomposing the names in each `.sk8` file.
@@ -114,11 +114,11 @@ fn strip_columns(disassembled: &str) -> String {
         .join("\n")
 }
 
-fn make_decomposed_case(case: &Case, config: PathBuf) -> Case {
+fn make_decomposed_case(case: &Case, directory: PathBuf) -> Case {
     Case {
         name: format!("{} (names decomposed)", case.name),
-        source: config.with_file_name("src/index.sk8"),
-        config,
+        source: directory.join("src/index.sk8"),
+        directory,
         feature: case.feature.clone(),
         describes: case.describes.clone(),
         expect: case.expect.clone(),
@@ -129,10 +129,10 @@ fn make_decomposed_case(case: &Case, config: PathBuf) -> Case {
 fn decomposed_names_mean_what_composed_ones_do() {
     let mut compared = Vec::new();
     for case in list_cases() {
-        let Some(config) = copy_decomposed(&case) else {
+        let Some(folder) = copy_decomposed(&case) else {
             continue;
         };
-        let other = make_decomposed_case(&case, config);
+        let other = make_decomposed_case(&case, folder);
         let (program, analysis) = skate_conformance::analyse_case(&case);
         let (other_program, other_analysis) = skate_conformance::analyse_case(&other);
         match &case.expect {
@@ -209,7 +209,7 @@ fn decomposed_names_mean_what_composed_ones_do() {
 fn the_formatter_composes_every_name() {
     let mut formatted = 0;
     for case in list_cases() {
-        let mut stack = vec![case.directory().join("src")];
+        let mut stack = vec![case.directory.join("src")];
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let path = entry.path();
@@ -250,11 +250,11 @@ fn the_bytecode_holds_the_composed_name() {
         .into_iter()
         .find(|case| case.name == "unicode_names")
         .expect("the unicode_names case");
-    let config = copy_decomposed(&case).expect("the case has names to decompose");
-    let source = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
+    let folder = copy_decomposed(&case).expect("the case has names to decompose");
+    let source = std::fs::read_to_string(folder.join("src/index.sk8")).unwrap();
     // `e` then U+0301 COMBINING ACUTE ACCENT, as the copy spells it.
     assert!(source.contains("cafe\u{301}"), "the copy is decomposed");
-    let other = make_decomposed_case(&case, config);
+    let other = make_decomposed_case(&case, folder);
     let (program, analysis) = skate_conformance::analyse_case(&other);
     let disassembled = skate_conformance::render_bytecode(&other, &program, &analysis);
     let composed = std::str::from_utf8(&[0x63, 0x61, 0x66, 0xc3, 0xa9]).unwrap();
@@ -273,11 +273,11 @@ fn the_bytecode_holds_the_full_emoji() {
         .into_iter()
         .find(|case| case.name == "emoji_names")
         .expect("the emoji_names case");
-    let config = copy_decomposed(&case).expect("the case has an emoji to write short");
-    let source = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
+    let folder = copy_decomposed(&case).expect("the case has an emoji to write short");
+    let source = std::fs::read_to_string(folder.join("src/index.sk8")).unwrap();
     // The heart, U+2764, with no U+FE0F after it, as the copy spells it.
     assert!(source.contains("constant \u{2764} = "), "the copy is short");
-    let other = make_decomposed_case(&case, config);
+    let other = make_decomposed_case(&case, folder);
     let (program, analysis) = skate_conformance::analyse_case(&other);
     let disassembled = skate_conformance::render_bytecode(&other, &program, &analysis);
     // U+2764 is e2 9d a4, and U+FE0F ef b8 8f.

@@ -86,9 +86,8 @@ fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
         seen.extend(list_node_kinds(&text));
         return (seen, BTreeSet::new());
     }
-    let Ok(project) = skate_semantics::Project::from_config(path) else {
-        return (seen, BTreeSet::new());
-    };
+    let project = skate_semantics::Project::load_case(path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let Ok(program) = skate_semantics::Program::load(&project) else {
         return (seen, BTreeSet::new());
     };

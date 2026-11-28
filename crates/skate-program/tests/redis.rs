@@ -9,8 +9,8 @@ use skate_vm::{Limits, Value};
 /// The arguments of the command `binary` in the case builds, in order.
 fn arguments() -> Vec<Vec<u8>> {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/redis_commands/skate.toml");
-    let project = Project::from_config(&config).unwrap();
+        .join("../../corpus/features/redis_commands");
+    let project = Project::load_case(&config).unwrap();
     let parameters = skate_program::development_parameters(&project).unwrap();
     let loaded = skate_program::load_with(
         &project,

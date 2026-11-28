@@ -8,7 +8,7 @@ use skate_conformance::{Case, Expect, list_cases};
 /// about one feature.
 fn snapshot(case: &Case, name: &str, value: &str) {
     insta::with_settings!({
-        snapshot_path => case.directory(),
+        snapshot_path => &case.directory,
         prepend_module_to_snapshot => false,
         omit_expression => true,
         description => case.feature.clone(),
@@ -208,7 +208,7 @@ fn prepare_case(case: &Case) -> Prepared {
         ),
         _ => (Err(Panicked), Err(Panicked)),
     };
-    let ran = catch(|| skate_conformance::run_analysed(&case.config, program, analysis));
+    let ran = catch(|| skate_conformance::run_analysed(&case.directory, program, analysis));
     Prepared {
         checked,
         bytecode,
@@ -392,8 +392,33 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
                  Run `skate check --write {}`, so the case reads as the recommended \
                  way to write the feature.",
                 case.name,
-                case.directory().display()
+                case.directory.display()
             );
         },
+    );
+}
+
+/// A case leaves out `skate.toml` unless it's about the file's settings,
+/// and runs at every stage as if the file named only this Skate's
+/// version: `loop_control` has none, parses, checks to the IR beside it,
+/// compiles and runs to the value it declares, written here by hand.
+#[test]
+fn a_case_without_a_skate_toml_runs_at_every_stage() {
+    let case = list_cases()
+        .into_iter()
+        .find(|case| case.name == "loop_control")
+        .expect("corpus/features/loop_control");
+    assert!(
+        !case.directory.join("skate.toml").exists(),
+        "loop_control is the witness for a case without a skate.toml"
+    );
+    assert!(!skate_conformance::parse_tree(&case).is_empty());
+    let (program, analysis) = skate_conformance::analyse_case(&case);
+    assert_eq!(skate_conformance::render_errors(&program, &analysis), "");
+    assert!(!skate_conformance::render_ir(&program, &analysis).is_empty());
+    assert!(!skate_conformance::render_bytecode(&case, &program, &analysis).is_empty());
+    assert_eq!(
+        skate_conformance::run(&case).as_deref(),
+        Ok("{ firstEven: 4, skipped: 3, tries: 3 }")
     );
 }

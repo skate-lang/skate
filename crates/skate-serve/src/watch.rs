@@ -237,6 +237,7 @@ impl Sources {
                 packages: Vec::new(),
                 scripts: Vec::new(),
                 settings: Box::default(),
+                settings_text: None,
             }
             .source_files()
             .unwrap_or_default()

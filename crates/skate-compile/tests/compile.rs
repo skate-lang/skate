@@ -4,8 +4,8 @@
 use skate_compile::{Options, compile};
 use skate_semantics::{Program, Project, analyze};
 
-fn compiled(config: &std::path::Path, options: &Options) -> (Program, skate_bytecode::Code) {
-    let project = Project::from_config(config).unwrap();
+fn compiled(case: &std::path::Path, options: &Options) -> (Program, skate_bytecode::Code) {
+    let project = Project::load_case(case).unwrap();
     let program = Program::load(&project).unwrap();
     let analysis = analyze(&program);
     let code = compile(&program, &analysis, options);
@@ -25,8 +25,12 @@ fn project_files(program: &Program, code: &skate_bytecode::Code) -> impl Fn(u32)
 
 #[test]
 fn ok_projects_compile_and_verify() {
-    insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
-        let (program, code) = compiled(config, &Options::default());
+    insta::glob!("../../../corpus/semantic/ok", "*/src/index.sk8", |index| {
+        let case = index
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("a case's src/index.sk8");
+        let (program, code) = compiled(case, &Options::default());
         if let Err(error) = skate_bytecode::verify(&code) {
             panic!("{error}\n\n{}", skate_bytecode::disassemble(&code));
         }
@@ -211,8 +215,8 @@ fn the_corpus_covers_every_ir_node() {
     let mut seen = BTreeSet::new();
     let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/ok");
     for entry in std::fs::read_dir(corpus).unwrap() {
-        let config = entry.unwrap().path().join("skate.toml");
-        let project = Project::from_config(&config).unwrap();
+        let case = entry.unwrap().path();
+        let project = Project::load_case(&case).unwrap();
         let program = Program::load(&project).unwrap();
         let analysis = analyze(&program);
         for function in &analysis.module.functions {
@@ -319,8 +323,8 @@ fn function_ops(code: &skate_bytecode::Code, name: &str) -> Vec<skate_bytecode::
 }
 
 fn moves_project(options: &Options) -> skate_bytecode::Code {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/ok/moves/skate.toml");
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/ok/moves");
     compiled(&config, options).1
 }
 
@@ -378,8 +382,8 @@ fn moves_can_be_turned_off() {
 fn a_handle_is_described_as_other_not_as_a_record() {
     use skate_bytecode::TypeDesc;
 
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/ok/app/skate.toml");
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/ok/app");
     let (_, code) = compiled(&config, &Options::default());
 
     // `Message`'s `headers` field is a `Headers`, which is `native`.
@@ -419,8 +423,8 @@ fn a_handle_is_described_as_other_not_as_a_record() {
 fn the_verifier_refuses_bytecode_that_is_wrong() {
     use skate_bytecode::Off;
 
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/ok/app/skate.toml");
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/ok/app");
     let (_, code) = compiled(&config, &Options::default());
     skate_bytecode::verify(&code).expect("the compiler's own output verifies");
 

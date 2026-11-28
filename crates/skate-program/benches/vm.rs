@@ -22,9 +22,8 @@ fn main() {
 fn load(name: &str, moves: bool) -> Loaded {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("benches/programs")
-        .join(name)
-        .join("skate.toml");
-    let project = Project::from_config(&config).expect("a project");
+        .join(name);
+    let project = Project::load_case(&config).expect("a project");
     let options = skate_compile::Options { moves };
     // Loading checks every native a program lists is there, whether or
     // not it's called; the benchmarks call none, so this costs nothing.

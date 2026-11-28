@@ -1,0 +1,34 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/packages/src/index.sk8
+---
+error[E0200]: there's no file `std.sql` to import
+  ╭▸ src/index.sk8:3:8
+  │
+3 │ import std.sql [sql];
+  │        ━━━━━━━ no such file
+  │
+  ╰ note: The standard library is the `@skate` packages: `@skate.http`, `@skate.sql`, `@skate.html`, `@skate.test`.
+help: import `@skate.sql` (`skate check --write` can apply this)
+  ╭╴
+3 - import std.sql [sql];
+3 + import @skate.sql [sql];
+  ╰╴
+
+error[E0200]: there's no package `@skate.mail` to import
+  ╭▸ src/index.sk8:4:8
+  │
+4 │ import @skate.mail [send];
+  │        ━━━━━━━━━━━ no such package
+  │
+  ╰ note: The standard library's packages are `@skate.broadcast`, `@skate.channel`, `@skate.command`, `@skate.compression`, `@skate.crypto`, `@skate.embed`, `@skate.errors`, `@skate.html`, `@skate.http`, `@skate.http.groups`, `@skate.http.status`, `@skate.http.websocket`, `@skate.i18n`, `@skate.image`, `@skate.io`, `@skate.json`, `@skate.lock`, `@skate.log`, `@skate.markdown`, `@skate.network`, `@skate.process`, `@skate.qr`, `@skate.redis`, `@skate.regex`, `@skate.session`, `@skate.sql`, `@skate.test`, `@skate.timestamp`, `@skate.toml`, `@skate.typing`.
+
+error[E0200]: `@acme.billing` isn't a dependency of this project
+  ╭▸ src/index.sk8:5:8
+  │
+5 │ import @acme.billing [Invoice];
+  │        ━━━━━━━━━━━━━ not in `[dependencies]`
+  │
+  ├ note: A package's files can import only the packages its own `skate.toml` lists, so every package a project uses is one it chose.
+  ╰ help: add it with `skate package add @acme.billing <git url> <version>`

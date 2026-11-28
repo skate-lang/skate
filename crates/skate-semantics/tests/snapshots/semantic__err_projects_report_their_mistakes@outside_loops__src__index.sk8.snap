@@ -1,0 +1,31 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/outside_loops/src/index.sk8
+---
+error[E0519]: `break` can only appear inside a loop
+  ╭▸ src/index.sk8:6:5
+  │
+6 │     break;
+  │     ━━━━━ not inside a loop
+  │
+  ├ note: `break` leaves the loop it's in and `continue` starts the loop's next round, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.
+  ╰ help: move it into the loop it belongs to, or use `return` to leave the function
+
+error[E0519]: `continue` can only appear inside a loop
+   ╭▸ src/index.sk8:11:9
+   │
+11 │         continue;
+   │         ━━━━━━━━ not inside a loop
+   │
+   ├ note: `break` leaves the loop it's in and `continue` starts the loop's next round, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.
+   ╰ help: move it into the loop it belongs to, or use `return` to leave the function
+
+error[E0519]: `break` can only appear inside a loop
+   ╭▸ src/index.sk8:18:13
+   │
+18 │             break;
+   │             ━━━━━ not inside a loop
+   │
+   ├ note: `break` leaves the loop it's in and `continue` starts the loop's next round, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.
+   ╰ help: move it into the loop it belongs to, or use `return` to leave the function

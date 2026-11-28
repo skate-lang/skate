@@ -5,8 +5,17 @@ use rayon::prelude::*;
 use skate_diagnostics::{Level, render_human};
 use skate_semantics::{Program, Project, analyze};
 
-fn analyse(config: &std::path::Path) -> (Program, skate_semantics::Analysis) {
-    let project = Project::from_config(config).unwrap();
+/// The case a `src/index.sk8` the corpus globs find belongs to. A case
+/// has a `skate.toml` only when it's about the file's settings.
+fn locate_case(index: &std::path::Path) -> &std::path::Path {
+    index
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("a case's src/index.sk8")
+}
+
+fn analyse(case: &std::path::Path) -> (Program, skate_semantics::Analysis) {
+    let project = Project::load_case(case).unwrap();
     let program = Program::load(&project).unwrap();
     let analysis = analyze(&program);
     (program, analysis)
@@ -14,8 +23,8 @@ fn analyse(config: &std::path::Path) -> (Program, skate_semantics::Analysis) {
 
 #[test]
 fn ok_projects_have_no_errors() {
-    insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
-        let (program, analysis) = analyse(config);
+    insta::glob!("../../../corpus/semantic/ok", "*/src/index.sk8", |index| {
+        let (program, analysis) = analyse(locate_case(index));
         let problems: Vec<_> = analysis
             .diagnostics
             .iter()
@@ -226,31 +235,34 @@ fn the_standard_library_obeys_one_name_one_member() {
 #[test]
 fn a_project_without_errors_lowers_every_function() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut configs: Vec<std::path::PathBuf> = Vec::new();
+    // A project's folder holds a `skate.toml`, or, for a corpus case
+    // that isn't about the file's settings, only a `src/index.sk8`.
+    let mut folders: Vec<std::path::PathBuf> = Vec::new();
     for corpus in ["corpus", "examples"] {
         let mut stack = vec![root.join(corpus)];
         while let Some(dir) = stack.pop() {
+            if dir.join("skate.toml").is_file() || dir.join("src/index.sk8").is_file() {
+                folders.push(dir.clone());
+            }
             for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let path = entry.path();
-                if path.is_dir() {
+                if path.is_dir() && path.file_name().is_some_and(|name| name != "src") {
                     stack.push(path);
-                } else if path.file_name().is_some_and(|n| n == "skate.toml") {
-                    configs.push(path);
                 }
             }
         }
     }
-    assert!(configs.len() > 20, "found only {} projects", configs.len());
+    assert!(folders.len() > 20, "found only {} projects", folders.len());
     // A project with errors is skipped, so count the rest: if every one
     // were skipped (an error in the standard library would do it), the
     // test would pass having checked nothing.
     //
     // Each project is checked on its own core; the first failure in
     // order is the one reported, so it reads the same from run to run.
-    let results: Vec<Option<Result<(), String>>> = configs
+    let results: Vec<Option<Result<(), String>>> = folders
         .par_iter()
-        .map(|config| {
-            let project = Project::from_config(config).ok()?;
+        .map(|folder| {
+            let project = Project::load_case(folder).ok()?;
             let program = Program::load(&project).ok()?;
             let analysis = analyze(&program);
             if analysis.diagnostics.iter().any(|d| d.level == Level::Error) {
@@ -282,7 +294,7 @@ fn a_project_without_errors_lowers_every_function() {
             } else {
                 Err(format!(
                     "{} passes `skate check` but the VM would refuse {poisoned:?}",
-                    config.display()
+                    folder.display()
                 ))
             })
         })
@@ -304,8 +316,8 @@ fn a_project_without_errors_lowers_every_function() {
 /// when it runs: in a project without errors, none may be poisoned.
 #[test]
 fn ok_projects_lower_every_function() {
-    insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
-        let (program, analysis) = analyse(config);
+    insta::glob!("../../../corpus/semantic/ok", "*/src/index.sk8", |index| {
+        let (program, analysis) = analyse(locate_case(index));
         let poisoned: Vec<&str> = analysis
             .module
             .functions
@@ -322,8 +334,8 @@ fn ok_projects_lower_every_function() {
 
 #[test]
 fn ok_projects_lower_to_ir() {
-    insta::glob!("../../../corpus/semantic/ok", "*/skate.toml", |config| {
-        let (program, analysis) = analyse(config);
+    insta::glob!("../../../corpus/semantic/ok", "*/src/index.sk8", |index| {
+        let (program, analysis) = analyse(locate_case(index));
         let ir = skate_semantics::ir::pretty_files(&analysis.module, &analysis.types, &|file| {
             !program.info(file).is_std
         });
@@ -331,41 +343,43 @@ fn ok_projects_lower_to_ir() {
     });
 }
 
-/// Each project reports exactly the codes its `skate.toml` declares, in
-/// a comment written by hand, `# expect: E0304, E0402`: every code at
+/// Each project reports exactly the codes its `src/index.sk8` declares on
+/// its first line, written by hand, `// expect: E0304, E0402`: every code at
 /// least once, and none it doesn't name. The snapshot shows how each
 /// one reads; the declaration says which mistakes the project is for,
 /// which a re-blessed snapshot could otherwise change unnoticed.
 #[test]
 fn err_projects_report_their_mistakes() {
-    insta::glob!("../../../corpus/semantic/err", "*/skate.toml", |config| {
-        let (program, analysis) = analyse(config);
+    insta::glob!("../../../corpus/semantic/err", "*/src/index.sk8", |index| {
+        let (program, analysis) = analyse(locate_case(index));
         let reported: std::collections::BTreeSet<&str> = analysis
             .diagnostics
             .iter()
             .map(|d| d.code.as_str())
             .collect();
-        let declared = read_declared_codes(config);
+        let declared = read_declared_codes(index);
         assert_eq!(
             reported,
             declared.iter().map(String::as_str).collect(),
-            "{}: the codes reported, against those its `# expect:` line declares",
-            config.display()
+            "{}: the codes reported, against those its `// expect:` line declares",
+            index.display()
         );
         insta::assert_snapshot!(render_human(&analysis.diagnostics, &program.files, false));
     });
 }
 
-/// The codes a project's `skate.toml` declares on its `# expect:` line.
-fn read_declared_codes(config: &std::path::Path) -> std::collections::BTreeSet<String> {
-    let text = std::fs::read_to_string(config).unwrap();
+/// The codes a project's `src/index.sk8` declares on its first line,
+/// `// expect:`.
+fn read_declared_codes(index: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let text = std::fs::read_to_string(index).unwrap();
     let line = text
         .lines()
-        .find_map(|line| line.strip_prefix("# expect:"))
+        .next()
+        .and_then(|line| line.strip_prefix("// expect:"))
         .unwrap_or_else(|| {
             panic!(
-                "{}: no `# expect:` line naming the codes it reports",
-                config.display()
+                "{}: no `// expect:` first line naming the codes it reports",
+                index.display()
             )
         });
     line.split(',')
@@ -384,9 +398,9 @@ fn read_declared_codes(config: &std::path::Path) -> std::collections::BTreeSet<S
 /// the reader never wrote.
 #[test]
 fn a_handler_without_types_is_one_mistake() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/err/handler_types/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/err/handler_types");
+    let (program, analysis) = analyse(&case);
     let poisoned: Vec<&str> = analysis
         .module
         .functions
@@ -463,9 +477,9 @@ fn a_handler_without_types_is_one_mistake() {
 /// naming it and every parameter left out.
 #[test]
 fn missing_annotations_are_one_error_per_function() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/err/types/skate.toml");
-    let (_, analysis) = analyse(&config);
+    let case =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/err/types");
+    let (_, analysis) = analyse(&case);
     let messages: Vec<&str> = analysis
         .diagnostics
         .iter()
@@ -665,9 +679,9 @@ fn a_bare_brace_in_css_is_one_error() {
 /// a literal is still called by its type, so the two can't be confused.
 #[test]
 fn a_literal_outside_a_union_is_named_as_written() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/page/rejects/other_meta_name/skate.toml");
-    let (_, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/page/rejects/other_meta_name");
+    let (_, analysis) = analyse(&case);
     let [diagnostic] = &analysis.diagnostics[..] else {
         panic!("one diagnostic: {:?}", analysis.diagnostics);
     };
@@ -684,9 +698,9 @@ fn a_literal_outside_a_union_is_named_as_written() {
         "write one of `'description'`, `'author'`, `'keywords'`"
     );
 
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/page/rejects/meta_name_from_text/skate.toml");
-    let (_, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/page/rejects/meta_name_from_text");
+    let (_, analysis) = analyse(&case);
     let [diagnostic] = &analysis.diagnostics[..] else {
         panic!("one diagnostic: {:?}", analysis.diagnostics);
     };
@@ -704,9 +718,9 @@ fn a_literal_outside_a_union_is_named_as_written() {
 /// `lines.length((line) => line == 'a')`.
 #[test]
 fn count_with_an_argument_is_filter_then_length() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/collections/rejects/count_with_a_test/skate.toml");
-    let (_, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/collections/rejects/count_with_a_test");
+    let (_, analysis) = analyse(&case);
     let found: Vec<(&str, &str, &str)> = analysis
         .diagnostics
         .iter()
@@ -751,9 +765,9 @@ fn count_with_an_argument_is_filter_then_length() {
 /// over integers is right and reported nowhere.
 #[test]
 fn a_total_started_from_zero_is_fixed_where_it_starts() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/collections/rejects/reduce_from_zero/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/collections/rejects/reduce_from_zero");
+    let (program, analysis) = analyse(&case);
     let found: Vec<(&str, &str, &str, &str)> = analysis
         .diagnostics
         .iter()
@@ -796,9 +810,9 @@ fn a_total_started_from_zero_is_fixed_where_it_starts() {
 /// on `items` for every loop, of no use in a header.
 #[test]
 fn a_loop_destructuring_by_position_is_told_about_enumerate() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/array_patterns/rejects/destructured_in_a_loop/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/array_patterns/rejects/destructured_in_a_loop");
+    let (program, analysis) = analyse(&case);
     let text = &program
         .files
         .get(analysis.diagnostics[0].primary_span().unwrap().file)
@@ -857,9 +871,9 @@ fn a_loop_destructuring_by_position_is_told_about_enumerate() {
 /// arms).
 #[test]
 fn index_habits_point_at_enumerate() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/array_enumerate/rejects/habit_names/skate.toml");
-    let (_, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/array_enumerate/rejects/habit_names");
+    let (_, analysis) = analyse(&case);
     let found: Vec<(String, String)> = analysis
         .diagnostics
         .iter()
@@ -905,9 +919,9 @@ fn index_habits_point_at_enumerate() {
 /// writes is the user's choice, and stays.
 #[test]
 fn the_fix_for_lz4_keeps_it_fast() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/compression/rejects/foreign_formats/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/compression/rejects/foreign_formats");
+    let (program, analysis) = analyse(&case);
     let fixed_line = |line: &str| {
         let diagnostic = analysis
             .diagnostics
@@ -962,9 +976,9 @@ fn the_fix_for_lz4_keeps_it_fast() {
 /// the same file, still gets its fix, so the assertion can fail.
 #[test]
 fn decompress_offers_no_format_in_place_of_a_foreign_one() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/compression/rejects/foreign_formats_read/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/features/compression/rejects/foreign_formats_read");
+    let (program, analysis) = analyse(&case);
     let on_line = |line: &str| {
         analysis
             .diagnostics
@@ -1016,9 +1030,9 @@ fn decompress_offers_no_format_in_place_of_a_foreign_one() {
 
 #[test]
 fn go_to_definition_and_references() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/ok/app/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/semantic/ok/app");
+    let (program, analysis) = analyse(&case);
     let index = program
         .infos
         .iter()
@@ -1170,9 +1184,9 @@ fn a_standard_library_addition_leaves_the_ir_alone() {
 /// read differently once it's applied, an import it adds included.
 #[test]
 fn an_old_standard_library_name_is_fixed_to_its_new_one() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/semantic/err/renamed_std_names/skate.toml");
-    let (program, analysis) = analyse(&config);
+    let case = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/semantic/err/renamed_std_names");
+    let (program, analysis) = analyse(&case);
     let fixed = |file: &str, old: &str| {
         let diagnostic = analysis
             .diagnostics
@@ -1377,11 +1391,10 @@ fn an_old_standard_library_name_is_fixed_to_its_new_one() {
 #[test]
 fn a_help_that_names_a_function_names_it_as_it_is_now() {
     let help_for = |case: &str, code: &str| {
-        let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../corpus/features")
-            .join(case)
-            .join("skate.toml");
-        let (_, analysis) = analyse(&config);
+            .join(case);
+        let (_, analysis) = analyse(&folder);
         let diagnostic = analysis
             .diagnostics
             .iter()

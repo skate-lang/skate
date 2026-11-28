@@ -1,0 +1,168 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/unknown_names/src/index.sk8
+---
+error[E0206]: unknown name `undeclared`
+  ╭▸ src/index.sk8:4:14
+  │
+4 │ constant a = undeclared + 1;
+  │              ━━━━━━━━━━ not declared or imported
+  │
+  ├ note: Every name in a file is declared in it, imported by name, or built in.
+  ╰ help: declare it before this use (`constant undeclared = …;`), or import it from the file that exports it: `import lib.file [undeclared];`
+
+error[E0206]: unknown name `formt`
+  ╭▸ src/index.sk8:5:14
+  │
+5 │ constant b = formt('x');
+  │              ━━━━━ not declared or imported
+  │
+  ├ note: Every name in a file is declared in it, imported by name, or built in.
+  ╰ help: did you mean `format`?
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+  ╭▸ src/index.sk8:6:14
+  │
+6 │ constant c = shout();
+  │              ━━━━━ used as a plain name
+  │
+  ⸬  src/lib/helpers.sk8:5:17
+  │
+5 │ export constant shout = (self: Loud): string => 'hi';
+  │                 ───── declared with `self: Loud`
+  │
+  ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+  ╰ help: call it on a `Loud`: `value.shout(…)`
+
+error[E0206]: unknown name `sql`
+  ╭▸ src/index.sk8:7:14
+  │
+7 │ constant d = sql`SELECT 1`;
+  │              ━━━ not declared or imported
+  │
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: import it from `@skate.sql` (`skate check --write` can apply this)
+  ╭╴
+3 + import @skate.sql [sql];
+  ╰╴
+
+error[E0206]: unknown name `helper`
+  ╭▸ src/index.sk8:8:14
+  │
+8 │ constant e = helper();
+  │              ━━━━━━ not declared or imported
+  │
+  ╰ note: Every name in a file is declared in it, imported by name, or built in.
+help: import it from `lib.helpers` (`skate check --write` can apply this)
+  ╭╴
+3 + import lib.helpers [helper];
+  ╰╴
+
+error[E0206]: unknown name `x`
+  ╭▸ src/index.sk8:9:29
+  │
+9 │ constant f = (): integer => x;
+  │                             ━ not declared or imported
+  │
+  ├ note: Every name in a file is declared in it, imported by name, or built in.
+  ╰ help: declare it before this use (`constant x = …;`), or import it from the file that exports it: `import lib.file [x];`
+
+error[E0206]: unknown name `g`
+   ╭▸ src/index.sk8:10:29
+   │
+10 │ constant G = (): integer => g;
+   │                             ━ not declared or imported
+   │
+   ├ note: Every name in a file is declared in it, imported by name, or built in.
+   ╰ help: did you mean `G`?
+
+error[E0206]: unknown name `text`
+   ╭▸ src/index.sk8:11:21
+   │
+11 │ constant greeting = text`hello`;
+   │                     ━━━━ not declared or imported
+   │
+   ╰ note: Bare backticks are the text template; there is no `text` label.
+help: remove `text` (`skate check --write` can apply this)
+   ╭╴
+11 - constant greeting = text`hello`;
+11 + constant greeting = `hello`;
+   ╰╴
+
+error[E0206]: unknown name `text`
+   ╭▸ src/index.sk8:12:19
+   │
+12 │ constant spaced = text `hello`;
+   │                   ━━━━ not declared or imported
+   │
+   ╰ note: Bare backticks are the text template; there is no `text` label.
+help: remove `text` (`skate check --write` can apply this)
+   ╭╴
+12 - constant spaced = text `hello`;
+12 + constant spaced = `hello`;
+   ╰╴
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:13:15
+   │
+13 │ constant s1 = shout(a, 'twice', );
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ╰ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+help: call it on the first argument: `a.shout('twice')` (`skate check --write` can apply this)
+   ╭╴
+13 - constant s1 = shout(a, 'twice', );
+13 + constant s1 = a.shout('twice');
+   ╰╴
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:14:15
+   │
+14 │ constant s2 = shout(a + b);
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: call it on a `Loud`: `value.shout(…)`
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:15:15
+   │
+15 │ constant s3 = shout;
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ├ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+   ╰ help: a `self` function isn't a value; wrap it in a lambda: `(value: Loud) => value.shout()`
+
+error[E0211]: `shout` is a `self` function and can only be called on a value
+   ╭▸ src/index.sk8:16:15
+   │
+16 │ constant s4 = shout(format('x').trim());
+   │               ━━━━━ used as a plain name
+   │
+   ⸬  src/lib/helpers.sk8:5:17
+   │
+ 5 │ export constant shout = (self: Loud): string => 'hi';
+   │                 ───── declared with `self: Loud`
+   │
+   ╰ note: A function whose first parameter is `self` is called with a dot: `value.name(…)`.
+help: call it on the first argument: `format('x').trim().shout()` (`skate check --write` can apply this)
+   ╭╴
+16 - constant s4 = shout(format('x').trim());
+16 + constant s4 = format('x').trim().shout();
+   ╰╴

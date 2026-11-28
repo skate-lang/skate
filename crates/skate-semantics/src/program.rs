@@ -662,6 +662,11 @@ pub struct Project {
     /// Its settings, as read when it was found: what a run under a
     /// profile is allowed, without reading the file again.
     pub settings: Box<skate_config::Config>,
+    /// The text of a `skate.toml` that isn't on disk, which a build
+    /// keeps in place of the file's: a test corpus case without one
+    /// (see [`load_case`](Project::load_case)). `None` for every
+    /// project a command finds, whose file is read when it's built.
+    pub settings_text: Option<String>,
 }
 
 /// A script `skate.toml` declares, and where its file is.
@@ -841,6 +846,7 @@ impl Project {
             packages,
             scripts,
             settings: Box::new(read.clone()),
+            settings_text: None,
         })
     }
 
@@ -856,7 +862,14 @@ impl Project {
         if config.is_file() {
             return Project::from_config(&config);
         }
-        Project::from_settings(&config, &skate_config::Config::default())
+        let text = format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        );
+        let read = skate_config::read_text(&text);
+        let mut project = Project::from_settings(&config, &read.config)?;
+        project.settings_text = Some(text);
+        Ok(project)
     }
 }
 
@@ -931,6 +944,40 @@ mod tests {
             std::fs::write(at, text).unwrap();
         }
         dir
+    }
+
+    /// A corpus case without a `skate.toml` loads as if it had one naming
+    /// only this Skate's version; one with a file is read from it, so a
+    /// case about the file's settings is still refused when they're
+    /// wrong. A command never gets here: a folder without the file is no
+    /// project to it (`Project::find_config`).
+    #[test]
+    fn a_case_without_a_skate_toml_runs_on_this_version() {
+        let dir = layout(&[(
+            "src/index.sk8",
+            "export constant main = (): integer => 1;\n",
+        )]);
+        let project = Project::load_case(dir.path()).unwrap();
+        assert_eq!(
+            project.settings.project.skate,
+            skate_config::read_current_minor()
+        );
+        assert_eq!(project.root, dir.path());
+        assert_eq!(project.entrypoint, dir.path().join("src/index.sk8"));
+        // What a build of it keeps, in place of the file.
+        assert_eq!(
+            project.settings_text,
+            Some(format!(
+                "[project]\nskate = '{}'\n",
+                skate_config::read_current_minor()
+            ))
+        );
+        assert!(project.settings.profile("development").is_some());
+        assert_eq!(Project::find_config(dir.path()).unwrap(), None);
+
+        std::fs::write(dir.path().join("skate.toml"), "[project]\nskate = '0.1'\n").unwrap();
+        let refused = Project::load_case(dir.path()).unwrap_err();
+        assert!(refused.contains("0.1"), "{refused}");
     }
 
     /// A `skate.toml` whose `source` is `folder`.

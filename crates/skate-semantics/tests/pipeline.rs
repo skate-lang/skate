@@ -19,9 +19,8 @@ fn errors(analysis: &Analysis) -> Vec<skate_diagnostics::Diagnostic> {
 fn rejection(name: &str) -> (String, Program, Analysis) {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus/features/request_pipeline/rejects")
-        .join(name)
-        .join("skate.toml");
-    let project = Project::from_config(&config).unwrap();
+        .join(name);
+    let project = Project::load_case(&config).unwrap();
     let program = Program::load(&project).unwrap();
     let analysis = analyze(&program);
     let text = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
@@ -285,8 +284,8 @@ export constant pages = Routes.create()
 #[test]
 fn a_path_computed_from_an_embedded_file_is_listed_as_its_value() {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/features/embedded_patterns/skate.toml");
-    let project = Project::from_config(&config).unwrap();
+        .join("../../corpus/features/embedded_patterns");
+    let project = Project::load_case(&config).unwrap();
     let program = Program::load(&project).unwrap();
     let analysis = analyze(&program);
     assert!(errors(&analysis).is_empty());

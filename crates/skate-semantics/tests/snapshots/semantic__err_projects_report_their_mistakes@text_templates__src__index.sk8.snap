@@ -1,0 +1,142 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/text_templates/src/index.sk8
+---
+error[E0600]: `string[]` can't be shown in a template
+   ╭▸ src/index.sk8:11:54
+   │
+11 │ constant tags = (items: string[]): string => `tags: {items}`;
+   │                                                      ━━━━━ this is `string[]`
+   │
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: join the items into text first: `{items.join(', ')}`
+
+error[E0600]: `Money` can't be shown in a template
+   ╭▸ src/index.sk8:12:53
+   │
+12 │ constant price = (amount: Money): string => `costs {amount}`;
+   │                                                     ━━━━━━ `Money` has no `@toString`
+   │
+   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Money): string => …;` in `Money`'s file
+
+error[E0604]: this template still has placeholders to fill
+   ╭▸ src/index.sk8:13:34
+   │
+13 │ constant missing = (): string => greeting.fill({});
+   │                                  ━━━━━━━━━━━━━━━━━ `{$name}` not filled yet
+   │
+   ╰ note: A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.
+help: add `name` to the `fill` (fill in each `…`)
+   ╭╴
+13 │ constant missing = (): string => greeting.fill({ name: … });
+   ╰╴                                                 +++++++
+
+error[E0602]: `fill` is given `age`, which the template doesn't have
+   ╭▸ src/index.sk8:14:46
+   │
+14 │ constant extra = (): string => greeting.fill({ name: 'Ada', age: 36 });
+   │                                              ━━━━━━━━━━━━━━━━━━━━━━━━ the values for the placeholders
+   │
+   ├ note: `fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.
+   ╰ help: remove `age`, or correct its name
+
+error[E0603]: `fill` takes a record of the placeholders' values
+   ╭▸ src/index.sk8:15:50
+   │
+15 │ constant notRecord = (): string => greeting.fill('Ada');
+   │                                                  ━━━━━ this is `string`
+   │
+   ├ note: Each open placeholder is filled by the field of the same name.
+   ╰ help: pass a record: `.fill({ name: … })`
+
+error[E0304]: expected `integer`, found `string`
+   ╭▸ src/index.sk8:16:58
+   │
+16 │ constant wrongType = (): string => counted.fill({ count: 'three' });
+   │                                                          ━━━━━━━ this is `string`
+   │
+   ├ note: `{$count}` is declared as `integer`.
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: make this an `integer`
+
+error[E0601]: the placeholder `{$count}` is declared as both `integer` and `string`
+   ╭▸ src/index.sk8:18:28
+   │
+18 │ constant clash = counted + named;
+   │                  ┬──────   ━━━━━ `{$count}` is `string` here
+   │                  │
+   │                  `{$count}` is `integer` here
+   │
+   ├ note: Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
+   ╰ help: give both the same type, or rename one so they're two placeholders, such as `{$otherCount}`
+
+error[E0604]: this template still has placeholders to fill
+   ╭▸ src/index.sk8:19:37
+   │
+19 │ constant unrendered = (): string => greeting;
+   │                                     ━━━━━━━━ `{$name}` not filled yet
+   │
+   ╰ note: A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.
+help: give it its values with `fill` (fill in each `…`)
+   ╭╴
+19 │ constant unrendered = (): string => greeting.fill({ name: … });
+   ╰╴                                            ++++++++++++++++++
+
+error[E0401]: `fill` takes 1 argument, but 0 were given
+   ╭▸ src/index.sk8:20:35
+   │
+20 │ constant noValues = (): string => greeting.fill();
+   │                                   ━━━━━━━━━━━━━━━ 0 given
+   │
+   ├ note: `fill` takes `({ name: … })`.
+   ╰ help: pass it: `greeting.fill({ name: … })`
+
+error[E0605]: this has no placeholders to fill: it's already text
+   ╭▸ src/index.sk8:21:46
+   │
+21 │ constant alreadyText = (): string => `Hello!`.fill({ name: 'Ada' });
+   │                                              ━━━━━━━━━━━━━━━━━━━━━━ `fill` has nothing to fill
+   │
+   ╰ note: A template is text as soon as it has no open placeholders (`{$name}`), so there's nothing left for `fill` to do.
+help: remove the `.fill(…)`
+   ╭╴
+21 - constant alreadyText = (): string => `Hello!`.fill({ name: 'Ada' });
+21 + constant alreadyText = (): string => `Hello!`;
+   ╰╴
+
+error[E0604]: this template still has placeholders to fill
+   ╭▸ src/index.sk8:22:37
+   │
+22 │ constant halfFilled = (): string => `{$a} and {$b}`.fill({ a: 1 });
+   │                                     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `{$b}` not filled yet
+   │
+   ╰ note: A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.
+help: add `b` to the `fill` (fill in each `…`)
+   ╭╴
+22 │ constant halfFilled = (): string => `{$a} and {$b}`.fill({ a: 1, b: … });
+   ╰╴                                                               ++++++
+
+error[E0602]: `fill` is given `c`, which the template doesn't have
+   ╭▸ src/index.sk8:23:44
+   │
+23 │ constant misspelled = `{$a} and {$b}`.fill({ c: 1 });
+   │                                            ━━━━━━━━ the values for the placeholders
+   │
+   ├ note: `fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.
+   ╰ help: remove `c`, or correct its name
+
+error[E0325]: `Text` has no field, property or function `render`
+   ╭▸ src/index.sk8:25:45
+   │
+25 │ constant otherName = (): string => greeting.render({ name: 'Ada' });
+   │                                             ━━━━━━ not a member of `Text`
+   │
+   ├ note: What `Text` has: `fill`.
+   ╰ note: A template's placeholders are filled with `fill`: given every one, it gives the finished value; given some, a template with the rest still open.
+help: use `fill`
+   ╭╴
+25 - constant otherName = (): string => greeting.render({ name: 'Ada' });
+25 + constant otherName = (): string => greeting.fill({ name: 'Ada' });
+   ╰╴

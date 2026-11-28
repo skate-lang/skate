@@ -10,9 +10,8 @@ use skate_semantics::{Program, Project};
 fn analyze(project: &str) -> skate_semantics::Analysis {
     let config = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus")
-        .join(project)
-        .join("skate.toml");
-    let project = Project::from_config(&config).expect("a project");
+        .join(project);
+    let project = Project::load_case(&config).expect("a project");
     let program = Program::load(&project).expect("its files");
     skate_semantics::analyze(&program)
 }

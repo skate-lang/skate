@@ -18,12 +18,12 @@ fn handles_of_three_kinds_with_one_id_are_three_values() {
     let Expect::Value(expected) = case.expect.clone() else {
         panic!("handle_equality runs to a value");
     };
-    let config = case.config.clone();
+    let folder = case.directory.clone();
     let (ids, result) = std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
             let limits = skate_vm::Limits::default();
-            let project = Project::from_config(&config).expect("a project");
+            let project = Project::load_case(&folder).expect("a project");
             let parameters = skate_program::development_parameters(&project).expect("parameters");
             skate_std::set_destinations(
                 skate_program::development_destinations(&project).expect("destinations"),

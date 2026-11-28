@@ -322,6 +322,9 @@ pub fn compile(project: &Project) -> Result<Compiled, LoadError> {
 /// The project's settings as a built program keeps them: it runs under
 /// the settings it was built with, not whatever file ends up beside it.
 fn read_config(project: &Project) -> Result<CompiledConfig, LoadError> {
+    if let Some(text) = &project.settings_text {
+        return Ok(CompiledConfig::new(text.clone()));
+    }
     let path = project.root.join(skate_config::FILE_NAME);
     let text = std::fs::read_to_string(&path)
         .map_err(|error| LoadError::Io(format!("couldn't read {}: {error}", path.display())))?;
@@ -513,6 +516,7 @@ pub fn compile_file(path: &std::path::Path) -> Result<(Compiled, Program), LoadE
         packages: Vec::new(),
         scripts: Vec::new(),
         settings: Box::default(),
+        settings_text: None,
     };
     Ok(compiled_from(
         &project,

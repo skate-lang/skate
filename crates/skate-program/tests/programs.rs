@@ -8,25 +8,34 @@ use std::time::Duration;
 use skate_semantics::Project;
 use skate_vm::Limits;
 
-fn run(config: &std::path::Path) -> Result<String, String> {
-    run_with(config, Limits::default())
+/// The case a `src/index.sk8` the corpus globs find belongs to. A case
+/// has a `skate.toml` only when it's about the file's settings.
+fn locate_case(index: &std::path::Path) -> &std::path::Path {
+    index
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("a case's src/index.sk8")
+}
+
+fn run(case: &std::path::Path) -> Result<String, String> {
+    run_with(case, Limits::default())
 }
 
 /// Runs on a thread with a worker's stack: each call back into Skate from
 /// a native (`map`) nests the interpreter loop, whose frame is large in
 /// debug builds.
-fn run_with(config: &std::path::Path, limits: Limits) -> Result<String, String> {
-    let config = config.to_path_buf();
+fn run_with(case: &std::path::Path, limits: Limits) -> Result<String, String> {
+    let case = case.to_path_buf();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
-        .spawn(move || run_on_this_thread(&config, limits))
+        .spawn(move || run_on_this_thread(&case, limits))
         .expect("a thread")
         .join()
         .expect("the run finished")
 }
 
-fn run_on_this_thread(config: &std::path::Path, limits: Limits) -> Result<String, String> {
-    let project = Project::from_config(config).unwrap();
+fn run_on_this_thread(case: &std::path::Path, limits: Limits) -> Result<String, String> {
+    let project = Project::load_case(case).unwrap();
     let parameters = skate_program::development_parameters(&project)?;
     let loaded = skate_program::load_with(
         &project,
@@ -91,24 +100,20 @@ fn run_compiled(
 #[test]
 fn programs_produce_their_results() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
-    let mut configs: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+    let mut cases: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
         .unwrap()
-        .map(|entry| entry.unwrap().path().join("skate.toml"))
-        .filter(|config| config.is_file())
+        .map(|entry| entry.unwrap().path())
+        .filter(|case| case.join("src/index.sk8").is_file())
         .collect();
-    configs.sort();
-    assert!(
-        configs.len() > 10,
-        "only {} programs were tried",
-        configs.len()
-    );
-    for config in &configs {
-        let name = config.parent().unwrap().display();
-        let expect = config.with_file_name("expect.txt");
+    cases.sort();
+    assert!(cases.len() > 10, "only {} programs were tried", cases.len());
+    for case in &cases {
+        let name = case.display();
+        let expect = case.join("expect.txt");
         let expected = std::fs::read_to_string(&expect)
             .unwrap_or_else(|error| panic!("{}: {error}", expect.display()));
         let expected = expected.strip_suffix('\n').unwrap_or(&expected);
-        let project = Project::from_config(config).unwrap();
+        let project = Project::load_case(case).unwrap();
         let (program, analysis) = skate_program::analyze(&project, skate_program::Tests::LeaveOut)
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         let module = &analysis.module;
@@ -159,8 +164,8 @@ fn programs_produce_their_results() {
 
 #[test]
 fn errors_stop_loads_and_runs() {
-    insta::glob!("../../../corpus/vm/err", "*/skate.toml", |config| {
-        match run(config) {
+    insta::glob!("../../../corpus/vm/err", "*/src/index.sk8", |index| {
+        match run(locate_case(index)) {
             Ok(result) => panic!("expected an error, got {result}"),
             Err(error) => insta::assert_snapshot!(error),
         }
@@ -169,14 +174,14 @@ fn errors_stop_loads_and_runs() {
 
 #[test]
 fn limits_stop_loads_and_runs() {
-    insta::glob!("../../../corpus/vm/limits", "*/skate.toml", |config| {
+    insta::glob!("../../../corpus/vm/limits", "*/src/index.sk8", |index| {
+        let case = locate_case(index);
         // Each case is meant to reach one limit. A memory case on a busy
         // machine can take longer than 50 ms to fill its megabyte, and would
         // then stop at the time limit instead; it gets a long one, there
         // only to end the run if the memory limit ever fails to.
-        let memory = config
-            .parent()
-            .and_then(|dir| dir.file_name())
+        let memory = case
+            .file_name()
             .is_some_and(|name| name.to_string_lossy().starts_with("memory_"));
         let time = if memory { 30_000 } else { 50 };
         let limits = Limits {
@@ -184,7 +189,7 @@ fn limits_stop_loads_and_runs() {
             memory: Some(1024 * 1024),
             ..Limits::default()
         };
-        match run_with(config, limits) {
+        match run_with(case, limits) {
             Ok(result) => panic!("expected an error, got {result}"),
             Err(error) => insta::assert_snapshot!(error),
         }
@@ -199,9 +204,9 @@ fn a_bug_in_a_native_stops_only_its_run() {
     ) -> Result<skate_vm::Value, skate_vm::Trap> {
         panic!("broken native");
     }
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/vm/ok/collections/skate.toml");
-    let project = Project::from_config(&config).unwrap();
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
+    let project = Project::load_case(&config).unwrap();
     let mut natives = skate_std::natives();
     natives.register("map_from_record", broken);
     let loaded = skate_program::load_with(
@@ -232,9 +237,8 @@ fn a_bug_in_a_native_stops_only_its_run() {
 /// route is `corpus/features/routes`.
 #[test]
 fn the_routing_benchmark_answers_hits_and_misses() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("benches/programs/routing/skate.toml");
-    let project = Project::from_config(&config).unwrap();
+    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("benches/programs/routing");
+    let project = Project::load_case(&config).unwrap();
     let (compiled, program) = skate_program::compile_to_run(&project).unwrap();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
@@ -298,9 +302,9 @@ fn repack(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
 
 /// The program a few of the tests below write.
 fn compile_collections() -> skate_program::Compiled {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/vm/ok/collections/skate.toml");
-    skate_program::compile(&Project::from_config(&config).unwrap()).unwrap()
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
+    skate_program::compile(&Project::load_case(&config).unwrap()).unwrap()
 }
 
 /// The ways a file isn't a program this Skate can run, each its own
@@ -509,9 +513,9 @@ fn a_program_that_unpacks_past_the_limit_is_refused() {
 /// than failing when one is first called.
 #[test]
 fn a_program_calling_a_missing_native_is_refused() {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/vm/ok/collections/skate.toml");
-    let project = Project::from_config(&config).unwrap();
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
+    let project = Project::load_case(&config).unwrap();
     let compiled = skate_program::compile(&project).unwrap();
     let wanted = compiled.code.natives.clone();
     assert!(!wanted.is_empty(), "the program calls natives");
@@ -555,7 +559,6 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         .join("../../corpus/features/embedded_files");
     let dir = tempfile::tempdir().unwrap();
     for part in [
-        "skate.toml",
         "src/index.sk8",
         "assets/one.txt",
         "assets/two.txt",
@@ -566,8 +569,17 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         std::fs::create_dir_all(to.parent().unwrap()).unwrap();
         std::fs::copy(case.join(part), to).unwrap();
     }
+    // Built as `skate build` builds it, from a `skate.toml` of its own.
     let config = dir.path().join("skate.toml");
-    let from_source = run(&config).unwrap();
+    std::fs::write(
+        &config,
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
+    )
+    .unwrap();
+    let from_source = run(dir.path()).unwrap();
     // Written by hand from the files: `shasum -a 256`, `xxd`.
     assert_eq!(
         from_source,

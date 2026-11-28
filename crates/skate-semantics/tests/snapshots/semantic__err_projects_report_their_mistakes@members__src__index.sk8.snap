@@ -1,0 +1,131 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/members/src/index.sk8
+---
+error[E0321]: `C` inherits two different `id` fields
+  ╭▸ src/index.sk8:6:8
+  │
+6 │ type C extends A, B = { extra: integer };
+  │        ━━━━━━━━━━━━ `id` is `integer` in one parent and `string` in another
+  │
+  ├ note: A type with several parents has all their fields, so a field both parents have must have one type.
+  ╰ help: give the field the same type in both parents, or rename it in one
+
+error[E0322]: `Shape` is abstract, so a value can't be built from it directly
+  ╭▸ src/index.sk8:8:37
+  │
+8 │ constant build = (): Shape => Shape({ name: 'x' });
+  │                                     ━━━━━━━━━━━━━ a `Shape`
+  │
+  ├ note: `Shape` requires `area`, which no `self` function provides for `Shape` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
+  ╰ help: build a type that extends `Shape` and provides `area` in its own file
+
+error[E0322]: `Blob` is abstract, so a value can't be built from it directly
+  ╭▸ src/index.sk8:9:34
+  │
+9 │ constant blob = (): Blob => Blob({ name: 'b', size: 1 });
+  │                                  ━━━━━━━━━━━━━━━━━━━━━━ a `Blob`
+  │
+  ├ note: `Blob` requires `area`, which no `self` function provides for `Blob` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
+  ╰ help: build a type that extends `Blob` and provides `area` in its own file
+
+error[E0409]: `hidden` isn't exported, so it can't be used from this file
+   ╭▸ src/index.sk8:12:25
+   │
+12 │     constant h = circle.hidden();
+   │                         ━━━━━━ used from another file
+   │
+   ⸬  src/lib/shapes.sk8:9:10
+   │
+ 9 │ constant hidden = (self: Circle): float => self.radius;
+   │          ────── declared without `export`
+   │
+   ├ note: A type's functions come with its values everywhere, but only the exported ones: the others are for its own file.
+   ╰ help: add `export` to its declaration, or call an exported function instead
+
+error[E0325]: `Circle` has no field, property or function `missing`
+   ╭▸ src/index.sk8:13:25
+   │
+13 │     constant m = circle.missing();
+   │                         ━━━━━━━ not a member of `Circle`
+   │
+   ├ note: What `Circle` has: `name`, `radius`, `area`, `hidden`, `label`.
+   ╰ help: declare `missing` in `Circle`'s file, or use a member that exists
+
+error[E0315]: `fixed` is a constant, so it can't be changed
+   ╭▸ src/index.sk8:15:5
+   │
+14 │     constant fixed = Counter({ count: 0 });
+   │              ───── declared as a constant
+15 │     fixed.bump();
+   │     ━━━━━ changed here by `bump`
+   │
+   ├ note: `bump` takes `self: mutable …`, so it changes the value it's called on.
+   ╰ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+help: declare it `mutable`
+   ╭╴
+14 -     constant fixed = Counter({ count: 0 });
+14 +     mutable fixed = Counter({ count: 0 });
+   ╰╴
+
+error[E0510]: `bump` changes the value it's called on, so it needs a variable
+   ╭▸ src/index.sk8:16:5
+   │
+16 │     makeCounter().bump();
+   │     ━━━━━━━━━━━━━ not a variable
+   │
+   ├ note: A `mutable self` function writes its result back to where the value came from: a `mutable` binding, or a field of one.
+   ╰ help: store it first: `mutable value = makeCounter(); value.bump(…);`
+
+error[E0504]: a lambda can't change `counter`, which it captured
+   ╭▸ src/index.sk8:19:9
+   │
+17 │     mutable counter = Counter({ count: 0 });
+   │             ─────── declared outside it
+18 │     constant later = (): void => {
+19 │         counter.bump();
+   │         ━━━━━━━ changed inside the lambda
+   │
+   ├ note: A lambda keeps a copy of the values it uses from outside, taken when it's created, so a change inside it would never reach the variable.
+   ╰ help: return the new value from the lambda and assign it outside
+
+error[E0325]: `{ name: string, tags: string[] }` has no field, property or function `nmae`
+   ╭▸ src/index.sk8:24:75
+   │
+24 │ constant spelled = (row: { name: string, tags: string[] }): string => row.nmae;
+   │                                                                           ━━━━ not a member of `{ name: string, tags: string[] }`
+   │
+   ├ note: What `{ name: string, tags: string[] }` has: `name`, `tags`.
+   ╰ help: use one of these, or add `nmae` to the braces where this record's type is written
+
+error[E0324]: `area` doesn't have the type `Circle` requires
+  ╭▸ src/lib/shapes.sk8:5:1
+  │
+5 │ export constant area = (self: Circle): string => 'round';
+  │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `(self: Circle) => string`
+  │
+  ├ note: `Circle` requires `area` to be `(self: Circle) => float`, so code calling it through any `Circle` gets what it expects.
+  ╰ help: make `area` `(self: Circle) => float`
+
+error[E0323]: `Circle` already has `label` from `Shape`
+  ╭▸ src/lib/shapes.sk8:7:17
+  │
+6 │ export constant label = (self: Shape): string => self.name;
+  │                 ───── `Shape`'s `label`
+7 │ export constant label = (self: Circle): string => 'circle';
+  │                 ━━━━━ declared again for the subtype
+  │
+  ├ note: A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. Behaviour that differs per subtype is declared as a requirement on the parent.
+  ╰ help: give this function another name, or make `label` a requirement of `Shape` (`label: (self: Self) => …`) that each subtype provides
+
+error[E0315]: `self` is a constant, so it can't be changed
+   ╭▸ src/lib/shapes.sk8:16:5
+   │
+15 │ export constant reset = (self: Counter): void => {
+   │                          ──── declared as a constant
+16 │     self.count = 0;
+   │     ━━━━ assigned here
+   │
+   ├ note: Only a `mutable` binding, and the fields of a value it holds, can be assigned to.
+   ╰ help: to change the value a `self` function is called on, declare the parameter `self: mutable …`; it's then only callable on a `mutable` binding

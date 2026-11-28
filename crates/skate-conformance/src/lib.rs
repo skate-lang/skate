@@ -42,7 +42,9 @@ pub struct Case {
     /// `record_spread`, or `record_spread/rejects/subtype` for a case
     /// about code the language turns down.
     pub name: String,
-    pub config: PathBuf,
+    /// The project's folder, which holds a `skate.toml` only when the
+    /// case is about its settings (see [`list_case_folders`]).
+    pub directory: PathBuf,
     pub source: PathBuf,
     /// The feature in words, for a failure to name.
     pub feature: String,
@@ -52,10 +54,6 @@ pub struct Case {
 }
 
 impl Case {
-    pub fn directory(&self) -> &Path {
-        self.config.parent().expect("a project directory")
-    }
-
     /// Whether the code this case turns down is turned down by the
     /// parser rather than the checker.
     pub fn rejects_at_parse(&self) -> bool {
@@ -75,31 +73,42 @@ pub fn root() -> PathBuf {
 /// then the `rejects/` cases beside it.
 pub fn list_cases() -> Vec<Case> {
     let features = root().join("corpus/features");
-    let mut configs: Vec<PathBuf> = Vec::new();
-    let mut stack = vec![features.clone()];
-    while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.file_name().is_some_and(|name| name == "skate.toml") {
-                configs.push(path);
-            }
-        }
-    }
-    let mut cases: Vec<Case> = configs
+    let mut cases: Vec<Case> = list_case_folders(&features)
         .into_iter()
-        .map(|config| read_case(&features, config))
+        .map(|directory| read_case(&features, directory))
         .collect();
     cases.sort_by(|a, b| a.name.cmp(&b.name));
     cases
 }
 
-fn read_case(features: &Path, config: PathBuf) -> Case {
-    let directory = config.parent().expect("a project directory");
+/// Every project folder under `dir`, sorted: each folder holding a
+/// `skate.toml` or a `src/index.sk8`. A case leaves `skate.toml` out
+/// unless it's about what the file says, and its harness loads it with
+/// [`Project::load_case`], as if the file named only this Skate's
+/// version; so the folder, not the file, is what marks a case.
+pub fn list_case_folders(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        if dir.join("skate.toml").is_file() || dir.join("src/index.sk8").is_file() {
+            found.push(dir.clone());
+        }
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            // A project's own code holds no other project.
+            if path.is_dir() && path.file_name().is_some_and(|name| name != "src") {
+                stack.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+fn read_case(features: &Path, directory: PathBuf) -> Case {
     let name = directory
         .strip_prefix(features)
-        .unwrap_or(directory)
+        .unwrap_or(&directory)
         .to_string_lossy()
         .replace('\\', "/");
     let source = directory.join("src/index.sk8");
@@ -109,7 +118,7 @@ fn read_case(features: &Path, config: PathBuf) -> Case {
         .unwrap_or_else(|problem| panic!("{}: {problem}\n{HEADER_FORM}", source.display()));
     Case {
         name,
-        config,
+        directory,
         source,
         feature: header.feature,
         describes: header.describes,
@@ -464,8 +473,8 @@ pub fn parse_tree(case: &Case) -> String {
 
 /// Stage 2: the program, checked.
 pub fn analyse_case(case: &Case) -> (Program, Analysis) {
-    let project =
-        Project::from_config(&case.config).unwrap_or_else(|error| panic!("{}: {error}", case.name));
+    let project = Project::load_case(&case.directory)
+        .unwrap_or_else(|error| panic!("{}: {error}", case.name));
     let program = Program::load(&project).unwrap_or_else(|error| panic!("{}: {error}", case.name));
     let analysis = analyze(&program);
     (program, analysis)
@@ -544,13 +553,14 @@ pub fn render_code(case: &Case, program: &Program, code: &skate_bytecode::Code) 
 /// Stage 4: `main`'s result, rendered. Runs on a worker's stack, since a
 /// native calling back into Skate nests the interpreter loop.
 pub fn run(case: &Case) -> Result<String, String> {
-    run_project(&case.config)
+    run_project(&case.directory)
 }
 
-/// Stage 4 for a project that isn't a corpus case: the generated cells
-/// of the check-vs-run sweep, which exist for one run and are gone.
-pub fn run_project(config: &Path) -> Result<String, String> {
-    run_on_a_worker(config, None)
+/// Stage 4 for a project that isn't a corpus case, in `folder`: the
+/// generated cells of the check-vs-run sweep, which exist for one run
+/// and are gone.
+pub fn run_project(folder: &Path) -> Result<String, String> {
+    run_on_a_worker(folder, None)
 }
 
 /// Stage 4 from the program stage 2 checked, `whole` as
@@ -559,23 +569,23 @@ pub fn run_project(config: &Path) -> Result<String, String> {
 /// [`run_project`] would: `skate_program::compile_analysed` checks the
 /// program again only when the build it makes would leave some of
 /// `whole` out.
-pub fn run_analysed(config: &Path, whole: Program, analysis: Analysis) -> Result<String, String> {
-    run_on_a_worker(config, Some((whole, analysis)))
+pub fn run_analysed(folder: &Path, whole: Program, analysis: Analysis) -> Result<String, String> {
+    run_on_a_worker(folder, Some((whole, analysis)))
 }
 
-/// Runs `main` from the project at `config`, compiled from `checked`
+/// Runs `main` from the project in `folder`, compiled from `checked`
 /// when it's given and from the source otherwise.
 ///
 /// A big stack because the VM recurses on the program's own calls, and
 /// its own thread because a trap here must not take the test process
 /// with it -- the sweep's whole job is to meet traps and report them.
-fn run_on_a_worker(config: &Path, checked: Option<(Program, Analysis)>) -> Result<String, String> {
-    let config = config.to_path_buf();
+fn run_on_a_worker(folder: &Path, checked: Option<(Program, Analysis)>) -> Result<String, String> {
+    let folder = folder.to_path_buf();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
             let limits = skate_vm::Limits::default();
-            let project = Project::from_config(&config).map_err(|error| error.to_string())?;
+            let project = Project::load_case(&folder).map_err(|error| error.to_string())?;
             // Under `development`'s parameters, as `skate test` runs.
             let parameters = skate_program::development_parameters(&project)?;
             skate_std::set_destinations(skate_program::development_destinations(&project)?, true);
@@ -706,44 +716,41 @@ pub fn summarise_cases(cases: &[Case]) -> String {
 // ---- coverage ----
 
 /// Every project in the repository that a stage can be measured over,
-/// grouped by the corpus it belongs to. Coverage is only meaningful
-/// across corpora: a form can be thoroughly parsed and never run, which
-/// is how four decided features shipped unrunnable.
+/// grouped by the corpus it belongs to: a project's folder, or a `.sk8`
+/// file of `corpus/ok`, which has no projects. Coverage is only
+/// meaningful across corpora: a form can be thoroughly parsed and never
+/// run, which is how four decided features shipped unrunnable.
 pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
     let root = root();
     let mut found = Vec::new();
+    let files = std::fs::read_dir(root.join("corpus/ok"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|e| e == "sk8"));
+    let mut files: Vec<PathBuf> = files.collect();
+    files.sort();
+    found.push(("parse", files));
     for (name, dir) in [
-        ("parse", "corpus/ok"),
         ("check", "corpus/semantic/ok"),
         ("run", "corpus/vm/ok"),
         ("features", "corpus/features"),
     ] {
-        let mut paths: Vec<PathBuf> = Vec::new();
-        let mut stack = vec![root.join(dir)];
-        while let Some(path) = stack.pop() {
-            for entry in std::fs::read_dir(&path).into_iter().flatten().flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    stack.push(path);
-                } else if path.file_name().is_some_and(|n| n == "skate.toml")
-                    || (dir == "corpus/ok" && path.extension().is_some_and(|e| e == "sk8"))
-                {
-                    // A rejection is parsed and checked, never run, so it
-                    // can't honour what the `features` gate promises: that
-                    // a kind a case reaches is parsed, checked, compiled
-                    // *and* executed. Counting one would let a waiver go
-                    // stale on a case that never runs.
-                    let rejected = path
+        // A rejection is parsed and checked, never run, so it can't
+        // honour what the `features` gate promises: that a kind a case
+        // reaches is parsed, checked, compiled *and* executed. Counting
+        // one would let a waiver go stale on a case that never runs.
+        let folders = list_case_folders(&root.join(dir))
+            .into_iter()
+            .filter(|path| {
+                dir != "corpus/features"
+                    || !path
                         .components()
-                        .any(|c| c.as_os_str() == std::ffi::OsStr::new("rejects"));
-                    if !(dir == "corpus/features" && rejected) {
-                        paths.push(path);
-                    }
-                }
-            }
-        }
-        paths.sort();
-        found.push((name, paths));
+                        .any(|c| c.as_os_str() == std::ffi::OsStr::new("rejects"))
+            })
+            .collect();
+        found.push((name, folders));
     }
     found
 }

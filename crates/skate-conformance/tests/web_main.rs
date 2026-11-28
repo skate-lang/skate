@@ -45,7 +45,7 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
         "E0725 for a `main` that gives up",
     ),
     (
-        "crates/skate-semantics/tests/snapshots/semantic__err_projects_report_their_mistakes@main_returns_result__skate.toml.snap",
+        "crates/skate-semantics/tests/snapshots/semantic__err_projects_report_their_mistakes@main_returns_result__src__index.sk8.snap",
         1,
         "E0725 for a `main` that gives up",
     ),

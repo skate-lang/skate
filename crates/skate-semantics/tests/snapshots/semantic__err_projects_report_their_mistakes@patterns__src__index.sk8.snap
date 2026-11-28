@@ -1,0 +1,131 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/patterns/src/index.sk8
+---
+error[E0320]: a union can't mix `integer` and `string`
+  ╭▸ src/index.sk8:8:14
+  │
+8 │ type Mixed = string | integer;
+  │              ━━━━━━━━━━━━━━━━ these can't share a union
+  │
+  ├ note: A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.
+  ╰ help: give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those
+
+error[E0320]: a union can't mix `Card` and `'a'`
+  ╭▸ src/index.sk8:9:12
+  │
+9 │ type Odd = 'a' | Card;
+  │            ━━━━━━━━━━ these can't share a union
+  │
+  ├ note: A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.
+  ╰ help: give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those
+
+error[E0506]: this `match` doesn't cover `Transfer`
+   ╭▸ src/index.sk8:11:50
+   │
+11 │ constant missing = (payment: Payment): string => match (payment) {
+   │                                                  ━━━━━━━━━━━━━━━ not every value of `payment` has an arm
+   │
+   ╰ note: A `match` handles every value its subject can have, so adding a case to a type points at every `match` that needs an arm for it.
+help: add the missing arms (fill in each `…`)
+   ╭╴
+13 +     Transfer => …,
+   ╰╴
+
+error[E0506]: this `match` doesn't cover `'b'` or `'c'`
+   ╭▸ src/index.sk8:15:59
+   │
+15 │ constant literals = (status: 'a' | 'b' | 'c'): integer => match (status) {
+   │                                                           ━━━━━━━━━━━━━━ not every value of `status` has an arm
+   │
+   ╰ note: A `match` handles every value its subject can have, so adding a case to a type points at every `match` that needs an arm for it.
+help: add the missing arms (fill in each `…`)
+   ╭╴
+17 ±     'b' => …,
+18 ±     'c' => …,
+   ╰╴
+
+error[E0506]: this `match` doesn't cover every `string`
+   ╭▸ src/index.sk8:19:47
+   │
+19 │ constant strings = (path: string): integer => match (path) {
+   │                                               ━━━━━━━━━━━━ not every value of `path` has an arm
+   │
+   ╰ note: A `match` handles every value its subject can have, so adding a case to a type points at every `match` that needs an arm for it.
+help: add the missing arms (fill in each `…`)
+   ╭╴
+21 +     else => …,
+   ╰╴
+
+error[E0507]: a value of `Payment` is never `Cash`
+   ╭▸ src/index.sk8:23:65
+   │
+23 │ constant impossible = (payment: Payment): boolean => payment is Cash;
+   │                                                                 ━━━━ never matches
+   │
+   ├ note: A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.
+   ╰ help: test for one of the alternatives of `Payment`, or remove this
+
+error[E0509]: type arguments of `Page` can't be checked at run time
+   ╭▸ src/index.sk8:25:70
+   │
+25 │ constant arguments = (page: Page<Person> | Card): boolean => page is Page<Person>;
+   │                                                                      ━━━━━━━━━━━━ tests a type argument
+   │
+   ├ note: A value carries the type it was built as, `Page`, but not the types its type variables stood for, so a test can tell `Page` from other types, not one `Page<…>` from another.
+   ╰ help: test for `Page` without arguments where the value's type says which `Page` it is
+
+error[E0508]: a name can't be bound here
+   ╭▸ src/index.sk8:28:20
+   │
+28 │     if (payment is card: Card || payment is Transfer) {
+   │                    ━━━━━━━━━━ binds a name
+   │
+   ├ note: A name bound with `is` is given its value when the test passes; under `||`, the other side may be what made the condition true, so the name might have no value.
+   ╰ help: bind it in an `if` or `while` condition (joined with `&&`), or use `match` with an arm `name: Type => …`
+
+error[E0206]: unknown name `other`
+   ╭▸ src/index.sk8:40:5
+   │
+40 │     other => 'other',
+   │     ━━━━━ not declared or imported
+   │
+   ├ note: A bare name in a `match` arm is a type the value is tested against. To match anything, write `else =>`; to test a type and name the value, write `name: Type =>`.
+   ╰ help: for any other value, write `else =>`; to use the value itself in the arm, refer to the `match`'s subject
+
+error[E0507]: a value of `'a' | 'b'` is never `'z'`
+   ╭▸ src/index.sk8:44:5
+   │
+44 │     'a' | 'z' => 1,
+   │     ━━━━━━━━━ never matches
+   │
+   ├ note: A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.
+   ╰ help: test for one of the alternatives of `'a' | 'b'`, or remove this
+
+error[E0507]: a value of `Payment` is never `Cash`
+   ╭▸ src/index.sk8:50:5
+   │
+50 │     Cash => 'cash',
+   │     ━━━━ never matches
+   │
+   ├ note: A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.
+   ╰ help: test for one of the alternatives of `Payment`, or remove this
+
+error[E0507]: a value of `Role` is never `'admn'`
+   ╭▸ src/index.sk8:56:54
+   │
+56 │ constant misspelt = (role: Role): boolean => role == 'admn';
+   │                                                      ━━━━━━ never matches
+   │
+   ├ note: A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.
+   ╰ help: test for one of the alternatives of `Role`, or remove this
+
+error[E0507]: a value of `Role` is never `'owner'`
+   ╭▸ src/index.sk8:57:46
+   │
+57 │ constant reversed = (role: Role): boolean => 'owner' != role;
+   │                                              ━━━━━━━ never matches
+   │
+   ├ note: A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.
+   ╰ help: test for one of the alternatives of `Role`, or remove this

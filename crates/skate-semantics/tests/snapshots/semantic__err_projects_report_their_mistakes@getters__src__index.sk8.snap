@@ -1,0 +1,65 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/getters/src/index.sk8
+---
+error[E0324]: `label` doesn't have the type `Named` requires
+   ╭▸ src/index.sk8:12:10
+   │
+12 │ constant label = (self: Tag): string => self.text;
+   │          ━━━━━ a `self` function
+   │
+   ├ note: `Named` requires a getter, read without `()` (`value.label`), so code reading it through any `Named` gets what it expects.
+   ╰ help: declare it in `Tag`'s body: `getter label: … = (self) => …`
+
+error[E0324]: `area` doesn't have the type `Shape` requires
+   ╭▸ src/index.sk8:17:12
+   │
+17 │     getter area: float = (self) => self.side * self.side,
+   │            ━━━━ a getter
+   │
+   ├ note: `Shape` requires a `self` function, called with `()` (`value.area()`), so code calling it through any `Shape` gets what it expects.
+   ╰ help: declare it as a `self` function: `constant area = (self: Square, …) => …;`
+
+error[E0422]: `label` is a property, so it's read without `()`
+   ╭▸ src/index.sk8:23:51
+   │
+23 │ constant called = (thing: Named): string => thing.label();
+   │                                                   ━━━━━━━ called like a function
+   │
+   ╰ note: A property is a fact about a value, read like a field: `items.length`, `user.fullName`.
+help: remove the `()` (`skate check --write` can apply this)
+   ╭╴
+23 - constant called = (thing: Named): string => thing.label();
+23 + constant called = (thing: Named): string => thing.label;
+   ╰╴
+
+error[E0423]: `area` is a function, so it needs `()`
+   ╭▸ src/index.sk8:24:48
+   │
+24 │ constant read = (shape: Shape): float => shape.area;
+   │                                                ━━━━ read like a property
+   │
+   ╰ note: A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.
+help: call it
+   ╭╴
+24 │ constant read = (shape: Shape): float => shape.area();
+   ╰╴                                                   ++
+
+error[E0322]: `Blank` is abstract, so a value can't be built from it directly
+   ╭▸ src/index.sk8:25:37
+   │
+25 │ constant built = (): Blank => Blank({ text: 'x' });
+   │                                     ━━━━━━━━━━━━━ a `Blank`
+   │
+   ├ note: `Blank` requires `label`, which no `self` function provides for `Blank` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
+   ╰ help: build a type that extends `Blank` and provides `label` in its own file
+
+error[E0219]: a getter belongs to a named record type
+   ╭▸ src/index.sk8:28:43
+   │
+28 │ constant inline = (item: { title: string, getter label: string = (self) => self.title }): string =>
+   │                                           ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ in a record type with no name
+   │
+   ├ note: A getter is a member of the type it's declared in, so the type needs a name for its values to have it.
+   ╰ help: declare the record as a type of its own, `type Product = { … };`, and use its name here
