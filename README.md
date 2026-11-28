@@ -103,39 +103,75 @@ commit, and `cargo test` before every push.
 `main` always carries the next, unreleased version: the workspace's
 `version` in `Cargo.toml` is `X.Y.0`, and `CHANGELOG.md` opens with
 `## X.Y (unreleased)`, where each change that a project may need to act
-on is written down as it lands. `make release` then, from a clean `main`
-level with `origin/main`:
+on is written down as it lands. A release follows these steps in order.
 
-1. dates that entry (`## X.Y (YYYY-MM-DD)`), writes the same day into
-   `docs/X.Y/contents.toml` as `released = 'YYYY-MM-DD'`, and commits
-   them as "Release Skate X.Y.0";
-2. tags that commit `vX.Y.0`, annotated;
-3. moves `main` to `X.(Y+1).0`: copies `docs/X.Y/` to `docs/X.(Y+1)/`
-   without the `released` line, leaving `docs/X.Y/` as it was released;
-   moves the workspace version and `Cargo.lock`, the version of the
-   editor packages published as the Skate they describe
-   (`editors/prism`, `editors/vscode`), every `skate = 'X.Y'`
-   and `docs/X.Y/` outside the released docs (the examples, the new
-   docs, the few corpus cases about `skate.toml`) and adds a new
-   `## X.(Y+1) (unreleased)` entry; refuses any tracked file still
-   naming `X.Y` as the running version; runs the tests; and commits it
-   as "Start Skate X.(Y+1)".
+### Before
+
+1. **The changelog says everything.** Read `## X.Y (unreleased)` as
+   someone upgrading: every change they may have to act on is there,
+   with what to do.
+2. **The homepage is ready for X.Y.** Its words and snippets describe
+   X.Y; `homepage/release.toml` names `X.Y.0` with `tagged = false`;
+   `make homepage-test` passes.
+3. **The news post is written.** A post for the release in
+   `homepage/news/` (`posts.toml` and `<id>.md`): what's new, what to
+   change, a link to the changelog.
+4. **A dry run is clean.** `make release DRY_RUN=1` does everything in a
+   temporary worktree and reports. From a branch it refuses that it
+   isn't on `main` and level with `origin/main`; nothing else should be
+   refused, and its tests must pass.
+
+### Release
+
+5. **`make release`**, from a clean `main` level with `origin/main`. It
+   commits "Release Skate X.Y.0" and tags it `vX.Y.0`, then commits
+   "Start Skate X.(Y+1)" on top (what each step changes is in
+   [`tools/release.sh`](tools/release.sh)'s opening comment). It pushes
+   nothing.
+
+### Check
+
+6. **`make homepage-test`.** The homepage is now pinned to the new tag,
+   so this builds `vX.Y.0`'s programs (`tools/toolchain.sh`, about a
+   minute and a half the first time) and checks the homepage with them.
+7. **Look at both sites.** `make site` shows `/latest/` as X.Y and
+   `/next/` as X.(Y+1); `make homepage` shows the new version on
+   Install and the news post first.
+
+### Publish
+
+8. **Push:** `git push origin main vX.Y.0`, the command the release
+   printed.
+9. **The editor packages** that carry the version, built from the tag:
+   `editors/prism` (`prism-skate` on npm), `editors/vscode` (the
+   marketplace) and `editors/zed`. None has been published yet: the
+   first release that publishes them writes the commands here.
+10. **The sites**, built from the tag: `skate build docs/skate.toml`
+    writes `docs/docs.sk8r`, and `skate build homepage/skate.toml` with
+    the tag's programs writes the homepage's. Where they're deployed is
+    kept outside this repository; the production domains are still
+    placeholders (`DOC_DOMAIN`, `PARK_DOMAIN`).
+
+### After
+
+11. **Announce it** where the project is followed, linking the news
+    post.
+12. **Close what the release finished** in the issue tracker.
+
+### What `make release` refuses
 
 It refuses a changelog entry that says nothing, a tag that already
-exists, or a tree that isn't clean or up to date. It pushes nothing,
-and prints the command that does: `git push origin main vX.Y.0`.
+exists, a tree that isn't clean or up to date, and, after moving
+`main`, any tracked file outside the released docs that still names
+`X.Y` as the running version. A dry run reports each refusal and
+carries on.
 
-`make release DRY_RUN=1` does the same in a temporary worktree of the
-current commit, from any branch, and reports what it would refuse,
-which files the move changes and whether the tests pass, leaving the
-checkout, its branches and its tags as they were.
-
-The tests name the running version through
-`skate_config::read_current_minor()`, never as a literal, so a release
-needs no hand edits to them; a test about a particular version (the
-move from 0.1, say) names that one. A corpus case has a `skate.toml`
-only when it's about the file's settings (or a command runs on it),
-and code names a doc page by its id, so the move touches few files.
+Little names the running version: tests ask
+`skate_config::read_current_minor()`, a corpus case has a `skate.toml`
+only when it's about the file's settings (or a command runs on it), and
+code names a doc page by its id. So the move to the next version
+touches the new docs folder and the real projects' `skate.toml` files,
+and little else.
 
 ## License
 
