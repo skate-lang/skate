@@ -1,6 +1,6 @@
 //! Every setting `skate.toml` knows, with its default and what it does.
-//! The parser, the checks and the annotated example all come from here,
-//! so they can't disagree.
+//! The parser, the checks, the annotated example and the reference pages
+//! ([`crate::reference`]) all come from here, so they can't disagree.
 
 /// What a setting's value is.
 #[derive(Debug, Clone, Copy)]
