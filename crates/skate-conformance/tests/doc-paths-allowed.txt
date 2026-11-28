@@ -1,0 +1,19 @@
+# The tracked files outside `docs/` that may name a version's docs
+# folder by its number (`docs/0.N/`), each with the reason. One per
+# line:
+#
+#   <path> -- <reason>
+#
+# Everything else names a page by its id, as `// describes:` does
+# (`tools/lock-file#tree-hash`), or finds the folder in code
+# (`skate_conformance::find_docs()`), so a release has nothing to move
+# there. `make release` moves the current version's number in these
+# files. The check (`doc_paths.rs`) fails when a file here names no
+# folder, so an entry can't outlive its reason.
+
+CHANGELOG.md -- its history names each folder as it was when written
+README.md -- its Markdown links are followed on the forge, so they need a path
+editors/vscode/README.md -- its Markdown link to the editors page needs a path
+editors/zed/README.md -- its Markdown link to the editors page needs a path
+skate.toml -- the tools' `[files]` grant names the folder they read, and TOML can't work it out
+crates/skate-conformance/tests/contents.rs -- the docs check's expected messages, about the folders of released versions
