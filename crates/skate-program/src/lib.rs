@@ -155,7 +155,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
 
 /// The project's `development` profile, as `skate.toml` gives it.
 pub fn development_profile(project: &Project) -> Result<skate_config::Profile, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     config
         .profile("development")
         .cloned()
@@ -165,7 +165,7 @@ pub fn development_profile(project: &Project) -> Result<skate_config::Profile, S
 /// The `development` profile's parameters in the project's `skate.toml`:
 /// what a run that names no profile gets, except `skate serve`'s.
 pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     Ok(config
         .profile("development")
         .map(|profile| profile.parameters.clone())
@@ -177,7 +177,7 @@ pub fn development_parameters(project: &Project) -> Result<Parameters, String> {
 pub fn development_destinations(
     project: &Project,
 ) -> Result<Vec<skate_config::Destination>, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     Ok(config
         .profile("development")
         .map(|profile| profile.destinations.clone())
@@ -187,10 +187,10 @@ pub fn development_destinations(
 /// The `development` profile's `[commands]`, each program found on `PATH`
 /// now: what such a run may start.
 pub fn development_commands(project: &Project) -> Result<skate_std::Commands, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     match config.profile("development") {
         Some(profile) => {
-            skate_std::Commands::resolve(&config, profile).map(|(commands, _)| commands)
+            skate_std::Commands::resolve(config, profile).map(|(commands, _)| commands)
         }
         None => Ok(skate_std::Commands::default()),
     }
@@ -199,13 +199,11 @@ pub fn development_commands(project: &Project) -> Result<skate_std::Commands, St
 /// The `development` profile's `[files]`, its relative entries from the
 /// project's directory: what such a run may open.
 pub fn development_files(project: &Project) -> Result<skate_std::Files, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     Ok(match config.profile("development") {
-        Some(profile) => skate_std::Files::of_profile(
-            &config,
-            profile,
-            &profile.working_directory(&project.root),
-        ),
+        Some(profile) => {
+            skate_std::Files::of_profile(config, profile, &profile.working_directory(&project.root))
+        }
         None => skate_std::Files::new(&Default::default(), &project.root),
     })
 }
@@ -215,7 +213,7 @@ pub fn development_files(project: &Project) -> Result<skate_std::Files, String> 
 pub fn development_trusted_origins(
     project: &Project,
 ) -> Result<Vec<skate_config::Destination>, String> {
-    let config = skate_config::read(&project.root.join(skate_config::FILE_NAME))?.config;
+    let config: &skate_config::Config = &project.settings;
     Ok(config
         .profile("development")
         .map(|profile| profile.trusted_origins.clone())
@@ -514,6 +512,7 @@ pub fn compile_file(path: &std::path::Path) -> Result<(Compiled, Program), LoadE
         dependencies: Vec::new(),
         packages: Vec::new(),
         scripts: Vec::new(),
+        settings: Box::default(),
     };
     Ok(compiled_from(
         &project,

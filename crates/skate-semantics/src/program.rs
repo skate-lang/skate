@@ -659,6 +659,9 @@ pub struct Project {
     pub packages: Vec<PackageSource>,
     /// The scripts `skate.toml` declares, `[scripts.<name>]`.
     pub scripts: Vec<ScriptSource>,
+    /// Its settings, as read when it was found: what a run under a
+    /// profile is allowed, without reading the file again.
+    pub settings: Box<skate_config::Config>,
 }
 
 /// A script `skate.toml` declares, and where its file is.
@@ -837,7 +840,23 @@ impl Project {
             dependencies: read.dependencies.iter().map(|d| d.name.clone()).collect(),
             packages,
             scripts,
+            settings: Box::new(read.clone()),
         })
+    }
+
+    /// The project of a case in a test corpus, in `folder`: as
+    /// [`from_config`](Project::from_config) reads its `skate.toml`, or,
+    /// when it has none, as if it had one setting only `skate` to this
+    /// Skate's version. The corpora leave the file out unless the case
+    /// is about what it says, so `make release` doesn't move hundreds of
+    /// them. Only test harnesses call this: a command needs the file,
+    /// and a folder without one is no project.
+    pub fn load_case(folder: &Path) -> Result<Project, String> {
+        let config = folder.join(skate_config::FILE_NAME);
+        if config.is_file() {
+            return Project::from_config(&config);
+        }
+        Project::from_settings(&config, &skate_config::Config::default())
     }
 }
 
