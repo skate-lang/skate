@@ -16,7 +16,7 @@ fn project(config: &str, files: &[(&str, &str)]) -> tempfile::TempDir {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n{config}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -586,7 +586,7 @@ fn a_built_program_runs_its_scripts_by_name() {
 #[test]
 fn a_built_program_runs_without_its_path_dependency() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let write = |path: &str, text: &str| {
         let at = dir.path().join(path);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -860,7 +860,10 @@ fn a_name_is_the_nearest_project_s_wherever_its_source_is() {
     std::fs::create_dir(dir.path().join("docs")).unwrap();
     std::fs::write(
         dir.path().join("docs/skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let output = run(&dir.path().join("docs"), &["echo", "a", "b"]);
@@ -1223,7 +1226,10 @@ fn a_file_runs_in_the_project_whose_source_holds_it() {
             ("site/pages/open.sk8", OPEN),
             (
                 "site/skate.toml",
-                &format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+                &format!(
+                    "[project]\nskate = '{}'\n",
+                    skate_config::read_current_minor()
+                ),
             ),
         ],
     );

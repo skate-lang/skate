@@ -65,7 +65,7 @@ fn a_tests_temporary_folder_is_removed_when_the_test_is_done() {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[files]\nwrite = ['{shared}/']\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -236,7 +236,7 @@ fn the_docs_site_passes() {
 #[test]
 fn a_path_dependency_s_tests_are_its_own() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let write = |path: &str, text: &str| {
         let at = dir.path().join(path);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -477,7 +477,10 @@ fn a_project_with_errors_stops_before_running() {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -499,7 +502,10 @@ fn a_test_files_imports_are_loaded_and_nothing_else() {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::create_dir_all(dir.path().join("src/lib")).unwrap();
@@ -535,7 +541,7 @@ fn a_mistake_in_the_settings_stops_before_running() {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\nsorce = 'src'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -561,7 +567,7 @@ fn write_parameters_project(expected: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n", skate_config::toolchain()),
+        format!("[project]\nskate = '{}'\n\n[profiles.development.parameters]\npayments = 'sandbox'\n\n[profiles.production.parameters]\npayments = 'live'\n", skate_config::read_current_minor()),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -619,7 +625,7 @@ fn an_unknown_profile_stops_before_running() {
 /// shown, and the code isn't read (its type error isn't reported).
 #[test]
 fn a_project_for_a_later_skate_runs_no_tests() {
-    let (later, running) = (read_later_skate(), skate_config::toolchain());
+    let (later, running) = (read_later_skate(), skate_config::read_current_minor());
     let dir = tempfile::tempdir().expect("a directory");
     std::fs::write(
         dir.path().join("skate.toml"),
@@ -664,7 +670,7 @@ fn a_test_never_starts_a_program() {
         root.join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[commands]\nrun = ['{}', 'skate-not-installed']\n",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             marker.display()
         ),
     )
@@ -736,7 +742,7 @@ fn a_test_answers_a_command_with_its_handler() {
         root.join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[commands]\nrun = ['{}']\n\n[files]\nread = ['repository/']\n",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             marker.display()
         ),
     )
@@ -837,7 +843,7 @@ test('a handler lasts only its own test', () => {{
 
 /// A Skate later than this one: a project naming it is refused.
 fn read_later_skate() -> skate_config::SkateVersion {
-    let running = skate_config::toolchain();
+    let running = skate_config::read_current_minor();
     skate_config::SkateVersion {
         minor: running.minor + 1,
         ..running

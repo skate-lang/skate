@@ -382,7 +382,7 @@ fn standalone(path: &Path, named: &str, output: &Output) -> Result<Found, Stop> 
     let script = compiled.scripts[0].clone();
     let config = skate_config::read_text(&format!(
         "[project]\nskate = '{}'\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     ))
     .config;
     Ok(Found {

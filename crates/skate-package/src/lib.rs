@@ -710,7 +710,7 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("docs")).unwrap();
         std::fs::write(
             dir.path().join("skate.toml"),
-            "[project]\nskate = '0.4'\nsource = 'tools'\n",
+            "[project]\nsource = 'tools'\n",
         )
         .unwrap();
         std::fs::write(dir.path().join("docs/skate.toml"), "").unwrap();

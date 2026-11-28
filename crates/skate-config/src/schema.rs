@@ -121,7 +121,7 @@ impl Kind {
             Kind::Origins => "['https://admin.example.com']".to_string(),
             Kind::Files => "['guestbook.sqlite', 'uploads/']".to_string(),
             Kind::Commands => "['git']".to_string(),
-            Kind::SkateVersion => format!("'{}'", crate::toolchain()),
+            Kind::SkateVersion => format!("'{}'", crate::read_current_minor()),
             Kind::Directory => "'/var/lib/app'".to_string(),
             Kind::File(example) => format!("'{example}'"),
             Kind::Rotation => "'1d'".to_string(),
@@ -844,7 +844,11 @@ fn settings(out: &mut String, settings: &[Setting], development: bool) {
         match (setting.kind, default) {
             // Required, so written out rather than commented.
             (Kind::SkateVersion, _) => {
-                out.push_str(&format!("{} = '{}'\n", setting.name, crate::toolchain()));
+                out.push_str(&format!(
+                    "{} = '{}'\n",
+                    setting.name,
+                    crate::read_current_minor()
+                ));
             }
             (_, Some(default)) => out.push_str(&format!("# {} = {default}\n", setting.name)),
             // No default to show: an example instead.

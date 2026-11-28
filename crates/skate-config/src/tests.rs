@@ -279,12 +279,12 @@ fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
 #[test]
 fn this_skate_is_the_workspace_version() {
     let full = env!("CARGO_PKG_VERSION");
-    assert_eq!(toolchain().to_string(), skate_version_text(full));
+    assert_eq!(read_current_minor().to_string(), skate_version_text(full));
     // Read apart here too, so the test doesn't name the version it runs
     // at: a release moves it, and the suite has to pass on either side.
     let number = |at: usize| full.split('.').nth(at).unwrap().parse().unwrap();
     assert_eq!(
-        toolchain(),
+        read_current_minor(),
         SkateVersion {
             major: number(0),
             minor: number(1)
@@ -810,7 +810,11 @@ fn the_example_is_a_valid_file_of_defaults() {
         assert_eq!(written.server.queue, default.server.queue, "{name}");
         assert_eq!(written.log, default.log, "{name}");
     }
-    insta::assert_snapshot!(text);
+    // The running version, which `make release` moves, as a
+    // placeholder: the snapshot shows where it goes, and stays put.
+    let skate = format!("skate = '{}'", read_current_minor());
+    assert!(text.contains(&skate), "{text}");
+    insta::assert_snapshot!(text.replace(&skate, "skate = '<current minor>'"));
 }
 
 /// A commented-out setting line: `# name = value`.
@@ -1488,9 +1492,9 @@ fn a_rotation_interval_that_doesnt_divide_a_day_is_refused_with_the_list() {
     );
     let text = format!(
         "[project]\nskate = '{}'\n\n{LOG_FILE}rotateLog = '48h'\nkeepLogs = 7\n",
-        toolchain()
+        read_current_minor()
     );
-    let (codes, fixed) = read_as(&text, &toolchain().to_string());
+    let (codes, fixed) = read_as(&text, &read_current_minor().to_string());
     assert_eq!(codes, ["E0723"]);
     assert_eq!(fixed, text.replace("'48h'", "'2d'"));
     let (config, problems) = check(&fixed);

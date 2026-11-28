@@ -33,7 +33,10 @@ fn load() -> (tempfile::TempDir, Loaded) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -133,7 +136,7 @@ fn the_check_uses_the_profile_s_limit_and_most_workers() {
     let check = |settings: &str| {
         let text = format!(
             "[project]\nskate = '{}'\n\n{settings}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         );
         let read = skate_config::read_text(&text);
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);

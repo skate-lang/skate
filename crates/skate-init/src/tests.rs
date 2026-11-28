@@ -63,10 +63,15 @@ fn each_starter_names_the_running_skate() {
             .unwrap();
         let read = skate_config::read_text(&toml.text);
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
-        assert_eq!(read.config.project.skate, skate_config::toolchain());
+        assert_eq!(
+            read.config.project.skate,
+            skate_config::read_current_minor()
+        );
         assert!(
-            toml.text
-                .contains(&format!("\nskate = '{}'\n", skate_config::toolchain())),
+            toml.text.contains(&format!(
+                "\nskate = '{}'\n",
+                skate_config::read_current_minor()
+            )),
             "{}",
             toml.text
         );
@@ -313,7 +318,7 @@ fn only_a_source_folder_gets_the_note() {
     let manifest = |source: &str| {
         format!(
             "[project]\nskate = '{}'\nsource = '{source}'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     };
     std::fs::create_dir_all(cwd.path().join("tools")).unwrap();
@@ -351,7 +356,7 @@ fn a_source_folder_is_refused() {
     let manifest = |source: &str| {
         format!(
             "[project]\nskate = '{}'\nsource = '{source}'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     };
     std::fs::write(cwd.path().join("skate.toml"), manifest("tools")).unwrap();

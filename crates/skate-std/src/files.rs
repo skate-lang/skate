@@ -1952,7 +1952,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a folder");
         let read = skate_config::read_text(&format!(
             "[project]\nskate = '{}'\n\n[files]\nwrite = ['guestbook.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch/']\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ));
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
         let profile = |name: &str| read.config.profile(name).expect("a profile").clone();

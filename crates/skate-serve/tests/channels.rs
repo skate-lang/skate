@@ -355,7 +355,7 @@ impl Project {
             project.dir.path().join("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\n\n[files]\nwrite = ['{}']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
-                skate_config::toolchain(),
+                skate_config::read_current_minor(),
                 redis.display(),
                 address(&project.socket)
             ),

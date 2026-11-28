@@ -101,7 +101,7 @@ mod tests {
     fn dependencies_are_edited_in_place() {
         let text = format!(
             "# My app.\n[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n\n[packages]\nminimumReleaseAge = '7d'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         );
         let added = set(
             &text,
@@ -112,7 +112,7 @@ mod tests {
             added,
             format!(
                 "# My app.\n[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n'@acme.billing' = {{ git = 'https://b', version = '1.4.0' }}\n\n[packages]\nminimumReleaseAge = '7d'\n",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             )
         );
         let replaced = set(
@@ -131,7 +131,7 @@ mod tests {
         let fresh = set(
             &format!(
                 "[project]\nskate = '{}'\nsource = 'src'\n",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
             "@acme.tax",
             "'@acme.tax' = { git = 'https://t', version = '1.0.0' }",
@@ -140,7 +140,7 @@ mod tests {
             fresh,
             format!(
                 "[project]\nskate = '{}'\nsource = 'src'\n\n[dependencies]\n'@acme.tax' = {{ git = 'https://t', version = '1.0.0' }}\n",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             )
         );
     }

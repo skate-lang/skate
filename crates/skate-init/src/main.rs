@@ -151,7 +151,7 @@ fn report(directory: &Path, kind: &Kind, plan: &Plan, output: &Output) {
     let typed = directory.to_string_lossy();
     let shown = typed.trim_end_matches('/');
     let shown = if shown.is_empty() { "." } else { shown };
-    let skate = skate_config::toolchain().to_string();
+    let skate = skate_config::read_current_minor().to_string();
     if output.format == Format::Json {
         let project = skate_diagnostics::StartedProject {
             directory: shown,

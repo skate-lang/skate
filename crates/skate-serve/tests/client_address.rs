@@ -62,7 +62,7 @@ const WAIT: Duration = Duration::from_secs(20);
 fn settings(address: &str, http: &str) -> String {
     let mut text = format!(
         "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{address}'\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     if !http.is_empty() {
         text.push_str(&format!("\n[profiles.production.http]\n{http}"));

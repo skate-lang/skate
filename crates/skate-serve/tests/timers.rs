@@ -163,7 +163,7 @@ impl Project {
             self.file("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
-                skate_config::toolchain(),
+                skate_config::read_current_minor(),
                 address(&self.socket)
             ),
         )

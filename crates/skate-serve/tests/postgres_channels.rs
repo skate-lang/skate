@@ -400,7 +400,7 @@ impl Project {
             project.dir.path().join("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\n\n{}\n[profiles.production.server]\naddress = '{}'\n{config}",
-                skate_config::toolchain(),
+                skate_config::read_current_minor(),
                 pg.grants(),
                 address(&project.socket)
             ),

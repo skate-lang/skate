@@ -100,7 +100,7 @@ fn handles_a_run_configures_are_forgotten_when_it_ends() {
         project.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n{CONFIG}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .expect("skate.toml");

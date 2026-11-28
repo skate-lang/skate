@@ -31,7 +31,10 @@ fn fixed_in_project(name: &str, before: &str) -> String {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let file = root.join("src").join(name);
@@ -66,7 +69,10 @@ fn moves_imports_of_names_that_moved_file() {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let index = root.join("src/index.sk8");
@@ -120,7 +126,10 @@ fn moves_imports_of_connection_groups_from_either_old_file() {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let index = root.join("src/index.sk8");
@@ -327,7 +336,10 @@ fn adds_an_import_when_one_file_offers_the_name() {
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -352,7 +364,10 @@ fn removes_unused_imports() {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let index = root.join("src/index.sk8");
@@ -425,7 +440,10 @@ fn moves_the_context_last_when_its_fixes_are_applied() {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let index = "import @skate.http [Application, Request, Response, Routes];

@@ -229,8 +229,11 @@ fn a_librarys_files_are_named_by_the_package() {
     write(
         &folder,
         "skate.toml",
-        "[project]\nskate = '0.4'\n\n[package]\nname = '@acme.billing'\nversion = '0.1.0'\n\
-         exports = ['index', 'money']\n",
+        &format!(
+            "[project]\nskate = '{}'\n\n[package]\nname = '@acme.billing'\nversion = '0.1.0'\n\
+             exports = ['index', 'money']\n",
+            skate_config::read_current_minor()
+        ),
     );
     write(
         &folder,
@@ -315,7 +318,10 @@ fn a_project_whose_settings_have_errors_has_no_page() {
     write(
         &folder,
         "skate.toml",
-        "[project]\nskate = '0.4'\n\n[files]\nread = 3\n",
+        &format!(
+            "[project]\nskate = '{}'\n\n[files]\nread = 3\n",
+            skate_config::read_current_minor()
+        ),
     );
     let refusal = render_page(&folder.join("src/index.sk8"), 1).unwrap_err();
     assert_eq!(
@@ -508,7 +514,7 @@ fn a_standard_library_file_under_a_root_project_is_still_the_standard_library_s(
         "skate.toml",
         &format!(
             "[project]\nskate = '{}'\nsource = 'tools'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     );
     write(&folder, "tools/index.sk8", "export constant one = 1;\n");

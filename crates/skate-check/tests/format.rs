@@ -91,7 +91,10 @@ fn a_file_with_a_type_error_is_still_formatted() {
     std::fs::create_dir_all(dir.path().join("src")).unwrap();
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let file = dir.path().join("src/index.sk8");

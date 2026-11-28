@@ -278,7 +278,10 @@ fn a_project_with_errors_is_not_built() {
     std::fs::create_dir_all(app.join("src")).unwrap();
     std::fs::write(
         app.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -308,7 +311,10 @@ fn text_forms_show_what_the_program_can_reach() {
     std::fs::create_dir_all(app.join("src")).unwrap();
     std::fs::write(
         app.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -378,7 +384,10 @@ fn tests_are_not_built() {
     std::fs::create_dir_all(app.join("src")).unwrap();
     std::fs::write(
         app.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -447,7 +456,7 @@ test('doubles', () => assertEqual(double(2), expected));
 /// (its type error isn't reported): the refusal says which Skate it needs.
 #[test]
 fn a_project_for_a_later_skate_is_not_built() {
-    let (later, running) = (later_skate(), skate_config::toolchain());
+    let (later, running) = (later_skate(), skate_config::read_current_minor());
     let dir = tempfile::tempdir().unwrap();
     let app = dir.path().join("app");
     std::fs::create_dir_all(app.join("src")).unwrap();
@@ -484,7 +493,10 @@ fn only_the_files_the_entrypoint_reaches_are_built() {
     std::fs::create_dir_all(app.join("src/lib")).unwrap();
     std::fs::write(
         app.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -529,7 +541,7 @@ fn only_the_files_the_entrypoint_reaches_are_built() {
 
 /// A Skate later than this one: a project naming it is refused.
 fn later_skate() -> skate_config::SkateVersion {
-    let running = skate_config::toolchain();
+    let running = skate_config::read_current_minor();
     skate_config::SkateVersion {
         minor: running.minor + 1,
         ..running

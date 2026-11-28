@@ -64,7 +64,7 @@ next:
   skate serve --profile development    # http://127.0.0.1:8080
   skate test
 ",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     );
 }
@@ -81,7 +81,7 @@ fn says_a_project_inside_another_is_separate() {
         cwd.path().join("site/skate.toml"),
         format!(
             "[project]\nskate = '{}'\nsource = 'tools'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -109,7 +109,7 @@ next:
   skate test
   skate check
 ",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     );
     let output = init(cwd.path(), &["site/tools/blog"]);
@@ -132,7 +132,7 @@ next:
   skate serve --profile development    # http://127.0.0.1:8080
   skate test
 ",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     );
 }
@@ -148,7 +148,7 @@ fn refuses_another_projects_source_folder() {
         cwd.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\nsource = 'tools'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -199,7 +199,7 @@ next:
   skate test
   skate check
 ",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     );
     assert_eq!(
@@ -349,7 +349,7 @@ fn a_project_as_json() {
             "project": {
                 "directory": "work/guestbook",
                 "kind": "web",
-                "skate": skate_config::toolchain().to_string(),
+                "skate": skate_config::read_current_minor().to_string(),
                 "files": [
                     "skate.toml",
                     "README.md",
@@ -386,7 +386,7 @@ fn a_project_as_json() {
             "directory": ".",
             "kind": "library",
             "name": "@acme.ledger",
-            "skate": skate_config::toolchain().to_string(),
+            "skate": skate_config::read_current_minor().to_string(),
             "files": ["skate.toml", "README.md", "src/index.sk8", "src/index.test.sk8"],
             "left": [".gitignore"],
         })

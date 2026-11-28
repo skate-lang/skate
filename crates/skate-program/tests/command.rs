@@ -36,7 +36,7 @@ fn a_program_is_stopped_by_the_runs_own_deadline_with_what_it_started() {
         root.join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[commands]\nrun = ['{}']\n",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             spawner.display()
         ),
     )

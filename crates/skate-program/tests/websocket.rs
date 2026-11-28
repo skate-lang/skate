@@ -17,7 +17,7 @@ fn project(config: &str, index: &str) -> (tempfile::TempDir, Project) {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n{config}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();

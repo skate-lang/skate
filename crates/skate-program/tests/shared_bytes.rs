@@ -40,7 +40,10 @@ fn load(limits: Limits) -> (tempfile::TempDir, Loaded) {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();

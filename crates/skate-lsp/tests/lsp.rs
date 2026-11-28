@@ -120,7 +120,10 @@ fn diagnostics_formatting_definition_and_symbols() {
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(
@@ -267,7 +270,7 @@ fn a_file_outside_the_source_folder_is_checked_on_its_own() {
         root.join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\nsource = 'tools'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -312,7 +315,10 @@ fn hover_shows_doc_comments() {
     std::fs::create_dir_all(root.join("src/lib")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let money = "/// An amount of money.\nexport type Money = {\n    /// How many cents.\n    cents: integer,\n};\n";
@@ -372,7 +378,10 @@ fn hover_shows_an_alias_as_written_and_what_it_stands_for() {
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     let index = root.join("src/index.sk8");
@@ -433,7 +442,10 @@ fn a_message_shows_its_text_and_leads_to_its_catalog() {
     std::fs::create_dir_all(root.join("i18n")).unwrap();
     std::fs::write(
         root.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
     std::fs::write(

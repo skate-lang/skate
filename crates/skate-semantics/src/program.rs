@@ -918,7 +918,7 @@ mod tests {
     fn manifest(folder: &str) -> String {
         format!(
             "[project]\nskate = '{}'\nsource = '{folder}'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     }
 
@@ -1057,7 +1057,7 @@ mod tests {
     fn a_broken_skate_toml_claims_what_s_under_it() {
         let broken = format!(
             "[project]\nskate = '{}'\nsource = 7\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         );
         let dir = layout(&[
             ("skate.toml", &broken),

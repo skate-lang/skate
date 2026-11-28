@@ -467,7 +467,7 @@ pub fn installed(root: &Path, config: &skate_config::Config) -> Result<Vec<Insta
         // and this Skate runs it only when it would run a project naming
         // the same: otherwise its code may be what this Skate can't read.
         if let Some(refusal) = manifest.refusal() {
-            let running = skate_config::toolchain();
+            let running = skate_config::read_current_minor();
             let wrote = if refusal.code == "E0718" {
                 "doesn't say which Skate it's written for".to_string()
             } else {

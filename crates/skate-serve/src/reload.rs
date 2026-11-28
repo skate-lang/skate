@@ -857,7 +857,7 @@ mod tests {
     fn production(extra: &str) -> Profile {
         let text = format!(
             "[project]\nskate = '{}'\n\n{extra}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         );
         let read = skate_config::read_text(&text);
         assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);

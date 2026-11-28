@@ -362,7 +362,10 @@ fn load_codes(example: &str) -> Vec<String> {
 fn served_codes(example: &str) -> Vec<String> {
     let root = project_folder(&[(
         "skate.toml".to_string(),
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )]);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/index.sk8"), example).unwrap();

@@ -640,7 +640,7 @@ fn a_compiled_program_carries_its_settings() {
     let config = dir.path().join("skate.toml");
     let written = format!(
         "[project]\nskate = '{}'\n\n[profiles.production.parameters]\nmarker = 'as built'\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     std::fs::write(&config, &written).unwrap();
     std::fs::create_dir(dir.path().join("src")).unwrap();
@@ -656,7 +656,10 @@ fn a_compiled_program_carries_its_settings() {
         .unwrap();
     std::fs::write(
         &config,
-        format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
     )
     .unwrap();
 

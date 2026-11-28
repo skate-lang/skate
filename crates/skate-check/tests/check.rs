@@ -619,7 +619,7 @@ fn declared_scripts_are_checked_and_listed() {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[scripts.prune]\nentrypoint = 'scripts/prune.sk8'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .unwrap();
@@ -736,13 +736,13 @@ fn write_project(config: &str, index: &str) -> tempfile::TempDir {
                 format!(
                     "{}skate = '{}'\n{}",
                     &config[..after],
-                    skate_config::toolchain(),
+                    skate_config::read_current_minor(),
                     &config[after..]
                 )
             }
             None => format!(
                 "[project]\nskate = '{}'\n\n{config}",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
         }
     };
@@ -976,7 +976,7 @@ export constant full = Command.configure('/usr/bin/git') ?? panic('full');
 fn a_databases_file_is_checked_against_every_profiles_list() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nwrite = ['guestbook.sqlite', 'uploads/']\nread = ['reports.sqlite']\n\n[profiles.development.files]\nwrite = ['scratch.sqlite']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.sql [Database];
 
@@ -1028,7 +1028,7 @@ export constant chosen = (url: string): Database => Database.configure(url) ?? p
 fn a_files_literal_path_is_checked_against_every_profiles_list() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes.txt']\nwrite = ['uploads/']\n\n[profiles.development.files]\nwrite = ['scratch.txt']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.io [File, FileError, FileReader, FileWriter];
 
@@ -1090,7 +1090,7 @@ export constant chosen = (path: string): Result<FileReader, FileError> => FileRe
 fn reading_a_file_and_listing_a_folder_are_checked_against_files() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes/today.txt', 'docs/']\nwrite = ['uploads/']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.io [File, FileError, ReadError];
 
@@ -1143,7 +1143,7 @@ export constant wrong = (): Result<void, FileError | ReadError> => {
 fn inspecting_and_writing_a_file_are_checked_against_files() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['notes/today.txt', 'docs/']\nwrite = ['uploads/']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.io [File, FileError, WriteError];
 
@@ -1195,7 +1195,7 @@ export constant wrong = (): Result<void, FileError | WriteError> => {
 fn creating_a_folder_and_removing_a_listed_one_are_checked_against_files() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['docs/']\nwrite = ['uploads/', 'notes.txt']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.io [File, FileError];
 
@@ -1242,7 +1242,7 @@ export constant wrong = (): Result<void, FileError> => {
 fn both_paths_of_a_move_or_a_copy_are_checked_against_files() {
     let config = format!(
         "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['docs/']\nwrite = ['uploads/']\n",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     );
     let source = "import @skate.io [File, FileError];
 
@@ -1436,7 +1436,7 @@ fn the_settings_file_named_alone_checks_its_project() {
 /// checked, so its mistake (an unknown name) isn't reported either.
 #[test]
 fn a_project_for_a_later_skate_is_refused_before_its_code() {
-    let (later, running) = (read_later_skate(), skate_config::toolchain());
+    let (later, running) = (read_later_skate(), skate_config::read_current_minor());
     let dir = write_project(
         &format!("[project]\nskate = '{later}'\n"),
         "export constant main = (): integer => missing;\n",
@@ -1468,7 +1468,7 @@ fn a_project_for_a_later_skate_is_refused_before_its_code() {
 /// `--write` moves it to this Skate, after which its code is checked.
 #[test]
 fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
-    let running = skate_config::toolchain();
+    let running = skate_config::read_current_minor();
     let dir = write_project(
         "[project]\nskate = '0.1'\nsource = 'src'\n",
         "export constant main = (): integer => 1;\n",
@@ -1543,7 +1543,7 @@ fn write_names_this_skate_in_a_file_without_one() {
         std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
         format!(
             "[project]\nskate = '{}'\nsource = 'src'\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         )
     );
     // Naming a version for the first time moves the project nowhere.
@@ -1552,7 +1552,7 @@ fn write_names_this_skate_in_a_file_without_one() {
 
 /// A Skate later than this one: a project naming it is refused.
 fn read_later_skate() -> skate_config::SkateVersion {
-    let running = skate_config::toolchain();
+    let running = skate_config::read_current_minor();
     skate_config::SkateVersion {
         minor: running.minor + 1,
         ..running

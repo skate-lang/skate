@@ -27,7 +27,7 @@ impl World {
             project.join("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\nsource = 'src'\n",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
         )
         .unwrap();
@@ -69,7 +69,7 @@ impl World {
             repo.join("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\n\n[package]\nname = '{name}'\nversion = '{version}'\nexports = ['index']\n{extra}",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
         )
         .unwrap();
@@ -92,7 +92,7 @@ impl World {
             dir.join("skate.toml"),
             format!(
                 "[project]\nskate = '{}'\n\n[package]\nname = '{name}'\nversion = '0.0.0'\nexports = ['index']\n{extra}",
-                skate_config::toolchain()
+                skate_config::read_current_minor()
             ),
         )
         .unwrap();
@@ -216,7 +216,7 @@ fn a_pure_package_is_added_and_locked() {
     let commit = rev_parse(&repo, "v1.0.0");
     let cached = world.home.join("packages/acme.math").join(&commit);
     let hash = skate_lock::tree_hash(&cached).unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let expected = format!(
         r#"{{
   "version": 2,

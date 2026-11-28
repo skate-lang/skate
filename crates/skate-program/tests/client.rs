@@ -54,7 +54,7 @@ fn run(call: &Call<'_>, limits: Limits) -> String {
         project.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[network]\ndestinations = [{listed}]\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .expect("skate.toml");

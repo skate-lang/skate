@@ -16,7 +16,7 @@ fn setup(home: &Path, project: &Path, index: &str) -> String {
     std::fs::create_dir_all(package.join("src")).unwrap();
     std::fs::write(
         package.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n", skate_config::toolchain()),
+        format!("[project]\nskate = '{}'\n\n[package]\nname = '@acme.billing'\nversion = '1.4.0'\nexports = ['index']\n", skate_config::read_current_minor()),
     )
     .unwrap();
     std::fs::write(
@@ -27,7 +27,7 @@ fn setup(home: &Path, project: &Path, index: &str) -> String {
     std::fs::create_dir_all(project.join("src")).unwrap();
     std::fs::write(
         project.join("skate.toml"),
-        format!("[project]\nskate = '{}'\n\n[dependencies]\n'@acme.billing' = {{ git = 'https://example.com/acme/billing.git', version = '1.4.0' }}\n", skate_config::toolchain()),
+        format!("[project]\nskate = '{}'\n\n[dependencies]\n'@acme.billing' = {{ git = 'https://example.com/acme/billing.git', version = '1.4.0' }}\n", skate_config::read_current_minor()),
     )
     .unwrap();
     std::fs::write(project.join("src/index.sk8"), index).unwrap();
@@ -48,7 +48,7 @@ fn lock(project: &Path, hash: &str) {
             capabilities: vec![],
             dependencies: vec![],
             api: String::new(),
-            skate: skate_config::toolchain().to_string(),
+            skate: skate_config::read_current_minor().to_string(),
         }],
     }
     .write(project)
@@ -144,7 +144,7 @@ fn a_package_written_for_another_skate_is_refused() {
     let package = home.path().join("packages/acme.billing").join(COMMIT);
     let manifest = package.join("skate.toml");
     let text = std::fs::read_to_string(&manifest).unwrap();
-    let (later, running) = (later_skate(), skate_config::toolchain());
+    let (later, running) = (later_skate(), skate_config::read_current_minor());
     std::fs::write(
         &manifest,
         text.replace(
@@ -167,7 +167,7 @@ fn a_package_written_for_another_skate_is_refused() {
 
 /// A Skate later than this one: a project naming it is refused.
 fn later_skate() -> skate_config::SkateVersion {
-    let running = skate_config::toolchain();
+    let running = skate_config::read_current_minor();
     skate_config::SkateVersion {
         minor: running.minor + 1,
         ..running

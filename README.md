@@ -127,7 +127,7 @@ current commit, from any branch, and reports what it would refuse,
 which files the move changes and whether the tests pass, leaving the
 checkout, its branches and its tags as they were.
 
-The tests name the running version through `skate_config::toolchain()`,
+The tests name the running version through `skate_config::read_current_minor()`,
 never as a literal, so a release needs no hand edits to them; a test
 about a particular version (the move from 0.1, say) names that one.
 

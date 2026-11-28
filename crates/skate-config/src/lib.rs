@@ -849,8 +849,11 @@ impl std::fmt::Display for SkateVersion {
     }
 }
 
-/// The Skate this is, as a project names it.
-pub fn toolchain() -> SkateVersion {
+/// The Skate this is, as a project names it: `0.4` for 0.4.0, from the
+/// workspace version. Code and tests that write a project's `skate`
+/// line take it from here, so nothing but `Cargo.toml` moves when
+/// `make release` starts the next version.
+pub fn read_current_minor() -> SkateVersion {
     SkateVersion::parse(&skate_version_text(env!("CARGO_PKG_VERSION")))
         .expect("the workspace version is MAJOR.MINOR.PATCH")
 }
@@ -1033,7 +1036,7 @@ impl Default for Config {
 /// Reads `text` (the contents of `file`), reporting its mistakes. A
 /// setting with a mistake keeps its default.
 pub fn parse(text: &str, file: FileId) -> (Config, Vec<Diagnostic>) {
-    parse_as(text, file, toolchain())
+    parse_as(text, file, read_current_minor())
 }
 
 /// [`parse`] as Skate `running` would read it: whether the project's
@@ -1883,7 +1886,7 @@ impl Reader {
                         &problem,
                         &format!(
                             "write the major and minor version in quotes, such as `skate = '{}'`",
-                            toolchain()
+                            read_current_minor()
                         ),
                     );
                     None
@@ -2012,7 +2015,7 @@ impl Reader {
                     Kind::Directory => "a folder in quotes, such as `'/var/lib/app'`".to_string(),
                     Kind::File(example) => format!("a file in quotes, such as `'{example}'`"),
                     Kind::SkateVersion => {
-                        format!("a version in quotes, such as `'{}'`", toolchain())
+                        format!("a version in quotes, such as `'{}'`", read_current_minor())
                     }
                     Kind::Path => "a path in quotes, such as `'src'`".to_string(),
                     Kind::Address => "an address in quotes, such as `'127.0.0.1:8080'`".to_string(),
@@ -2631,7 +2634,7 @@ impl Reader {
         let project = ProjectSettings {
             skate: match self.values.get("project.skate") {
                 Some(Value::SkateVersion(version)) => *version,
-                _ => toolchain(),
+                _ => read_current_minor(),
             },
             source: self.text("project.source", None),
             entrypoint: self.text("project.entrypoint", None),

@@ -31,7 +31,7 @@ fn project(config: &str, script: &str, programs: &[(&str, &str)]) -> tempfile::T
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n{}",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             config.replace("{bin}", bin.to_str().unwrap())
         ),
     )

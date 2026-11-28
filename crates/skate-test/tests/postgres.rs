@@ -391,7 +391,7 @@ fn run_one_test(server: &Server, body: &str, time: Duration) -> OneTest {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n{}",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             describe_grants(&server.tcp)
         ),
     )
@@ -460,7 +460,7 @@ fn a_database_configured_in_every_run_reuses_one_connection() {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n{}",
-            skate_config::toolchain(),
+            skate_config::read_current_minor(),
             describe_grants(&url)
         ),
     )
@@ -635,7 +635,7 @@ fn load_main(grants: &str, source: &str, time: Duration) -> Main {
         dir.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n{grants}",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .expect("skate.toml");

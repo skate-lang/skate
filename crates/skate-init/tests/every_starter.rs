@@ -104,7 +104,7 @@ skate = '{}'
 # so, under `[files]` and `[network]`. Both built-in profiles listen on
 # 127.0.0.1:8080; `development` adds detailed error pages.
 ",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     )
 }
 
@@ -128,7 +128,7 @@ version = '0.1.0'
 # reaches `src/index.sk8`.
 exports = ['index']
 ",
-        skate_config::toolchain()
+        skate_config::read_current_minor()
     )
 }
 

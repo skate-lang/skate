@@ -85,7 +85,7 @@ impl Project {
             "skate.toml",
             &format!(
                 "[project]\nskate = '{}'\n\n[profiles.{profile}.server]\naddress = '{}'\n{server}\n[profiles.{profile}.daemon]\npidFile = 'app.pid'\nlogFile = 'app.log'\n",
-                skate_config::toolchain(),
+                skate_config::read_current_minor(),
                 address(&self.socket)
             ),
         );

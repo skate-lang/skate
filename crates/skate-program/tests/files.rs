@@ -45,7 +45,7 @@ fn a_file_belongs_to_the_run_that_opened_it() {
         project.path().join("skate.toml"),
         format!(
             "[project]\nskate = '{}'\n\n[files]\nwrite = ['left.txt']\n",
-            skate_config::toolchain()
+            skate_config::read_current_minor()
         ),
     )
     .expect("skate.toml");

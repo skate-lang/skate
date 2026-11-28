@@ -22,7 +22,7 @@ impl Repository {
         let repository = Repository {
             dir: tempfile::tempdir().unwrap(),
         };
-        let skate = skate_config::toolchain();
+        let skate = skate_config::read_current_minor();
         repository.write(
             "shared/skate.toml",
             &format!(
@@ -201,7 +201,7 @@ fn a_name_that_isn_t_the_library_s_is_refused() {
 #[test]
 fn a_library_for_another_skate_is_refused() {
     let repository = Repository::new(DOUBLE, USES_DOUBLE);
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let library = repository.read("shared/skate.toml");
     let other = format!("{}.{}", skate.major, skate.minor + 1);
     repository.write(
@@ -304,7 +304,7 @@ fn the_lock_records_the_library_s_folder() {
 #[test]
 fn a_project_inside_another_is_its_own() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let write = |path: &str, text: &str| {
         let at = dir.path().join(path);
         std::fs::create_dir_all(at.parent().unwrap()).unwrap();
@@ -369,7 +369,7 @@ fn check_in(cwd: &Path, args: &[&str]) -> Output {
 #[test]
 fn a_nested_project_is_left_out_of_the_outer_check() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let unformatted = "export constant main = (): integer =>    0;\n";
     write_all(
         dir.path(),
@@ -415,7 +415,7 @@ fn a_nested_project_is_left_out_of_the_outer_check() {
 #[test]
 fn a_root_project_checks_only_its_source_folder() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     write_all(
         dir.path(),
         &[
@@ -467,7 +467,7 @@ fn a_root_project_checks_only_its_source_folder() {
 #[test]
 fn a_project_at_a_source_folder_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let skate = skate_config::toolchain();
+    let skate = skate_config::read_current_minor();
     let manifest = |source: &str| format!("[project]\nskate = '{skate}'\nsource = '{source}'\n");
     write_all(
         dir.path(),
