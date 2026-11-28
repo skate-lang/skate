@@ -112,7 +112,7 @@ fn check_released(
     Ok(())
 }
 
-/// Every version's folder under `docs/`, `0.3` for `docs/0.4/`, and the
+/// Every version's folder under `docs/`, `X.Y` for `docs/X.Y/`, and the
 /// `released` line of its manifest.
 fn list_versions() -> Vec<(String, Option<toml::Value>)> {
     let docs = skate_conformance::root().join("docs");
@@ -642,15 +642,15 @@ struct NamedVersion {
 /// release` moves forward in the folder it copies (`tools/release.sh`),
 /// with the text after the number and whether it's a whole release:
 ///
-/// - `skate = '0.4'`, a `skate.toml`'s minimum. An example of a project
+/// - `skate = 'X.Y'`, a `skate.toml`'s minimum. An example of a project
 ///   written for an older Skate would rightly name that one, but no page
 ///   shows one, and the release moves every one forward, so each must be
 ///   the version's own until a page needs otherwise;
-/// - `"skate": "0.3"`, the same in JSON, as a lock records it;
-/// - `skate 0.3.0` or `Skate 0.4.0`, a whole release, as `skate
+/// - `"skate": "X.Y"`, the same in JSON, as a lock records it;
+/// - `skate X.Y.0` or `Skate X.Y.0`, a whole release, as `skate
 ///   --version` prints it: the workspace's own;
-/// - `version 0.3`, as the introduction says which version it describes;
-/// - `skate-0.4.0.vsix`, the VS Code extension's package, which carries
+/// - `version X.Y`, as the introduction says which version it describes;
+/// - `skate-X.Y.0.vsix`, the VS Code extension's package, which carries
 ///   the version of the Skate it comes with.
 ///
 /// History is written `Skate 0.2`, without the patch number ("Skate 0.2
