@@ -7,23 +7,24 @@ import news [formatDate, Post];
 import site [repository, Site];
 import snippets [Snippet];
 
-// The reasons beside the landing page's heading: a title and a line.
-type Reason = { title: string, text: string };
+// The highlights in a row under the landing page's heading: a title and
+// a line each.
+type Highlight = { title: string, text: string };
 
-constant reasons = [
-    Reason({
+constant highlights = [
+    Highlight({
         title: 'Strict types, checked before it runs',
         text: 'A mistake is a message from the checker with the fix in it, not a stack trace in production.',
     }),
-    Reason({
+    Highlight({
         title: 'Deploys like PHP',
         text: 'One server, one built file. Every request starts clean, and everything it opened is closed when it ends.',
     }),
-    Reason({
+    Highlight({
         title: 'Safe unless you ask otherwise',
         text: 'HTML is escaped, SQL is always parameterised, and an app touches only the files and hosts its skate.toml lists.',
     }),
-    Reason({
+    Highlight({
         title: 'One install does the web',
         text: 'HTTP, HTML templates, SQLite and Postgres, sessions, crypto, translations and a test runner, in the standard library.',
     }),
@@ -56,8 +57,8 @@ constant renderTitle = (title: string, sub: Html): Html =>
 export constant renderHome = (site: Site): Html => {
     constant release = site.release;
     constant guestbook = `{repository}/tree/v{release.version}/examples/guestbook`;
-    constant renderReason = (reason: Reason): Html =>
-        html`<li><b>{reason.title}</b>{reason.text}</li>`;
+    constant renderHighlight = (highlight: Highlight): Html =>
+        html`<li><b>{highlight.title}</b>{highlight.text}</li>`;
     constant renderComparison = (comparison: Comparison): Html =>
         html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2><p>{comparison.text}</p><a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
     constant renderSnippet = (snippet: Snippet): Html =>
@@ -71,7 +72,7 @@ export constant renderHome = (site: Site): Html => {
 <div class="intro"><h1>A familiar language that’s fun to write and safe by default.</h1><p class="sub">Strictly typed and small on purpose: less to learn, less to go wrong. Files and hosts are closed by default: your app reaches only the ones you grant.</p>
 <div class="cta"><a class="btn primary" href="/install">Install Skate {release.minor}</a><a class="btn secondary" href="{site.links.docs}/{release.minor}/">Read the docs</a></div></div>
 <div class="picture" aria-hidden="true"></div>
-<ul class="why">{reasons.map(renderReason)}</ul>
+<ul class="highlights">{highlights.map(renderHighlight)}</ul>
 </div></section>
 <section class="cards">{comparisons.map(renderComparison)}</section>
 <section class="codes"><h2>What it looks like</h2><p class="intro">Four pieces of the guestbook example, which is also written in PHP, Python and TypeScript to compare.</p>
