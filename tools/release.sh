@@ -26,8 +26,13 @@
 #      released docs folders and the homepage (the examples, the corpus,
 #      the new docs: what names the running version), and a new
 #      `## X.(Y+1) (unreleased)` entry; moves the homepage, which is
-#      pinned to the latest release, to X.Y.0 instead; then runs the
-#      tests and commits ("Start Skate X.(Y+1)").
+#      pinned to the latest release, to X.Y.0 instead; then refuses
+#      any tracked file outside those that still names X.Y as the
+#      running version (`check_leftovers`), runs the tests and commits
+#      ("Start Skate X.(Y+1)"). Little names the running version: corpus
+#      cases have no `skate.toml` unless they're about its settings,
+#      code names doc pages by id, tests ask skate-config, and the
+#      diagnostic pages fill it in when shown.
 #
 # It doesn't push: it prints the command that does.
 #
@@ -310,6 +315,31 @@ bump() {
     say "moved homepage/ to $version"
 }
 
+# Refuses a tracked file that still names the version just released as
+# the running one, after the replacements above: a sed that half-applied
+# (a line it rewrote one way and not another), or a new form of naming
+# the version none of them knows. The places that keep it on purpose
+# are the released docs folders, CHANGELOG.md's history and the
+# homepage, pinned to the release just made. Corpus cases carry no
+# `skate.toml` unless they're about its settings, code names a doc page
+# by its id rather than `docs/X.Y/` (`doc_paths.rs`, in
+# skate-conformance), and tests take the version from
+# `skate_config::read_current_minor()`, so this finds little to refuse.
+check_leftovers() {
+    left="skate = ['\"]$major\\.$minor['\"]|docs/$major\\.$minor/|Skate $major\\.$minor\\."
+    set -- . ':!CHANGELOG.md' ':!homepage/'
+    for folder in docs/[0-9]*.[0-9]*; do
+        [ "$folder" = "docs/$next" ] || set -- "$@" ":!$folder/"
+    done
+    if found=$(git grep -nIE "$left" -- "$@"); then
+        printf '%s\n' "$found" >&2
+        printf 'release: the lines above still name Skate %s after the move to %s.0. Name the version from one place instead (`skate_config::read_current_minor()` in Rust, a page id for a doc page, no `skate.toml` for a corpus case that needs no settings), or teach `bump` the form it missed.\n' \
+            "$current" "$next" >&2
+        return 1
+    fi
+    say "checked: nothing outside the released docs, CHANGELOG.md and the homepage names $current any more"
+}
+
 # The suite as the pre-push hook runs it, before anything is committed.
 test_bump() {
     say "running the tests at $next.0 (log: $log)"
@@ -340,6 +370,16 @@ if ! $dry_run; then
     git tag -a "$tag" -m "Skate $version"
     say "tagged: $tag"
     bump
+    if ! check_leftovers; then
+        cat >&2 <<EOF
+
+$tag is tagged, and the move to $next.0 is in the working tree,
+uncommitted. Move what the lines above name, run the tests and commit
+it as "Start Skate $next", or undo the release with:
+    git tag -d $tag && git reset --hard HEAD~1
+EOF
+        exit 1
+    fi
     if ! test_bump; then
         cat >&2 <<EOF
 
@@ -382,6 +422,7 @@ verify=--no-verify
 release_commit
 say "would tag: $tag (\"Skate $version\")"
 bump
+check_leftovers || refuse "some files still name $current after the move (above)"
 changed=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')
 say "the move to $next.0 changes $changed tracked file(s):"
 git diff HEAD --stat | tail -n 1

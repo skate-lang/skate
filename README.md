@@ -114,9 +114,11 @@ level with `origin/main`:
    moves the workspace version and `Cargo.lock`, the version of the
    editor packages published as the Skate they describe
    (`editors/prism`, `editors/vscode`), every `skate = 'X.Y'`
-   and `docs/X.Y/` outside the released docs (the examples, the corpus,
-   the new docs) and adds a new `## X.(Y+1) (unreleased)` entry; runs
-   the tests; and commits it as "Start Skate X.(Y+1)".
+   and `docs/X.Y/` outside the released docs (the examples, the new
+   docs, the few corpus cases about `skate.toml`) and adds a new
+   `## X.(Y+1) (unreleased)` entry; refuses any tracked file still
+   naming `X.Y` as the running version; runs the tests; and commits it
+   as "Start Skate X.(Y+1)".
 
 It refuses a changelog entry that says nothing, a tag that already
 exists, or a tree that isn't clean or up to date. It pushes nothing,
@@ -127,9 +129,12 @@ current commit, from any branch, and reports what it would refuse,
 which files the move changes and whether the tests pass, leaving the
 checkout, its branches and its tags as they were.
 
-The tests name the running version through `skate_config::read_current_minor()`,
-never as a literal, so a release needs no hand edits to them; a test
-about a particular version (the move from 0.1, say) names that one.
+The tests name the running version through
+`skate_config::read_current_minor()`, never as a literal, so a release
+needs no hand edits to them; a test about a particular version (the
+move from 0.1, say) names that one. A corpus case has a `skate.toml`
+only when it's about the file's settings (or a command runs on it),
+and code names a doc page by its id, so the move touches few files.
 
 ## License
 
