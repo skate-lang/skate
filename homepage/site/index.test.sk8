@@ -149,15 +149,14 @@ describe('the homepage', () => {
         assertEqual(get('/prism-skate.js').body, embedFile('assets/prism-skate.js').contents);
         for (constant path in [
             '/fonts/archivo/Archivo-ExtraBold.woff2',
-            '/fonts/jetbrains-mono/JetBrainsMono-Regular.woff2',
-            '/fonts/jetbrains-mono/JetBrainsMono-Italic.woff2',
-            '/fonts/jetbrains-mono/JetBrainsMono-SemiBold.woff2',
+            '/fonts/myna/Myna-Regular.woff2',
+            '/fonts/myna/Myna-Bold.woff2',
         ]) {
             constant sent = get(path);
             assertEqual(sent.status, 200);
             assertEqual(sent.headers.get('content-type'), 'font/woff2');
         }
-        for (constant path in ['/fonts/archivo/OFL.txt', '/fonts/jetbrains-mono/OFL.txt']) {
+        for (constant path in ['/fonts/archivo/OFL.txt', '/fonts/myna/OFL.txt']) {
             assert(readText(get(path)).contains('SIL Open Font License, Version 1.1'));
         }
         // Body text is the system's sans-serif: nothing to download.
