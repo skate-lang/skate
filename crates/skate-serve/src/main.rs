@@ -249,8 +249,9 @@ fn find(project: &Path) -> Result<Found, String> {
     if project.extension().is_some_and(|e| e == "sk8r") {
         let bytes = std::fs::read(project)
             .map_err(|error| format!("couldn't read {}: {error}", project.display()))?;
-        let compiled = skate_program::Compiled::from_bytes(&bytes)
-            .map_err(|error| format!("{}: {error}", project.display()))?;
+        let compiled =
+            skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+                .map_err(|error| format!("{}: {error}", project.display()))?;
         let Some(config) = compiled.config.clone() else {
             return Err(format!(
                 "{} carries no `skate.toml`: build it again with `skate build`",

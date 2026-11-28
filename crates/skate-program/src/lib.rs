@@ -13,8 +13,8 @@ pub mod shared;
 pub mod testing;
 
 pub use compiled::{
-    Compiled, CompiledConfig, CompiledPackage, CompiledScript, MAX_UNPACKED, NoApp, ReadError,
-    ScriptDefault, ScriptParameter, TooLarge,
+    Compiled, CompiledConfig, CompiledPackage, CompiledScript, NoApp, ReadError, ScriptDefault,
+    ScriptParameter, TooLarge,
 };
 
 use std::path::PathBuf;

@@ -3,12 +3,14 @@
 //!
 //! The file is a header and the program: `SK8R`, the bytecode format's
 //! fingerprint ([`skate_bytecode::FORMAT`]), the version of Skate that
-//! wrote it, then the program encoded with `postcard` and packed with
-//! zstd, always. The header isn't packed, so a file from a different
-//! build of Skate is refused by its fingerprint before any of it is
-//! unpacked, and says which version wrote it, so the answer ("run
-//! `skate build` again with this one") is in the message. A file from
-//! before packing has another fingerprint, so it's refused the same way.
+//! wrote it, the most the program unpacks to (`[project] buildSize`),
+//! then the program encoded with `postcard` and packed with zstd,
+//! always. The header isn't packed, so a file from a different build of
+//! Skate is refused by its fingerprint before any of it is unpacked, and
+//! says which version wrote it, so the answer ("run `skate build` again
+//! with this one") is in the message. A file from before packing, or
+//! from before the size was recorded, has another fingerprint, so it's
+//! refused the same way.
 
 use serde::{Deserialize, Serialize};
 use skate_bytecode::Code;
@@ -25,13 +27,6 @@ const LEVEL: i32 = 19;
 /// Level 19 chooses it for a large program anyway; it's set on both
 /// sides so a frame's header can't ask the reader for a larger one.
 const WINDOW_LOG: u32 = 23;
-
-/// The most a `.sk8r` unpacks to: 256 MB, over a hundred times the docs
-/// site and four files at the embedding limit. A size the file claims
-/// isn't trusted: unpacking stops here, so a crafted file can't take
-/// more memory than this, and `skate build` refuses a larger program,
-/// which nothing could read back.
-pub const MAX_UNPACKED: usize = 256 << 20;
 
 /// The Skate version that wrote a file, for the message when another
 /// can't read it.
@@ -205,20 +200,38 @@ pub struct CompiledPackage {
     pub capabilities: Vec<String>,
 }
 
-/// Why a program can't be written as a `.sk8r`: it's larger than
-/// [`MAX_UNPACKED`] before packing.
+/// Why a program can't be written as a `.sk8r`: it's larger before
+/// packing than `limit`, its `[project] buildSize`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TooLarge {
-    pub bytes: usize,
+    pub bytes: u64,
+    pub limit: u64,
 }
 
 impl std::fmt::Display for TooLarge {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use skate_config::{LARGEST_BUILD_SIZE, show_size};
+        let size = skate_semantics::embed::size(self.bytes);
+        if self.bytes > LARGEST_BUILD_SIZE {
+            return write!(
+                f,
+                "the program is {size} once built, more than the {} a `.sk8r` may hold; embed fewer or smaller files, and serve the large ones from the disk",
+                show_size(LARGEST_BUILD_SIZE)
+            );
+        }
+        // The size it needs, rounded up to a whole unit so the line reads
+        // as one a person would write.
+        let per: u64 = if self.bytes >= 1 << 20 {
+            1 << 20
+        } else {
+            1 << 10
+        };
+        let needed = self.bytes.div_ceil(per).saturating_mul(per);
+        let needed = show_size(needed.min(LARGEST_BUILD_SIZE));
         write!(
             f,
-            "the program is {} once built, more than the {} a `.sk8r` may hold; embed fewer or smaller files, and serve the large ones from the disk",
-            skate_semantics::embed::size(self.bytes as u64),
-            skate_semantics::embed::size(MAX_UNPACKED as u64)
+            "the program is {size} once built, more than `[project] buildSize = '{}'` allows; to build it, write `buildSize = '{needed}'` under `[project]` in `skate.toml`, or embed fewer or smaller files",
+            show_size(self.limit)
         )
     }
 }
@@ -232,6 +245,10 @@ pub enum ReadError {
     OtherBuild { version: String },
     /// The header is right and the rest isn't: damaged or cut short.
     Damaged(String),
+    /// It unpacks past `allowed`, the most this reader takes, and was
+    /// built to unpack to `declared`, which is more: a file `skate check`
+    /// reads before it's trusted, built with a raised `buildSize`.
+    LargerThanAllowed { declared: u64, allowed: u64 },
 }
 
 impl std::fmt::Display for ReadError {
@@ -254,6 +271,12 @@ impl std::fmt::Display for ReadError {
             ReadError::Damaged(reason) => write!(
                 f,
                 "this compiled program is damaged or incomplete ({reason}); run `skate build` again"
+            ),
+            ReadError::LargerThanAllowed { declared, allowed } => write!(
+                f,
+                "this was built with `buildSize = '{}'` and unpacks to more than the {} read here",
+                skate_config::show_size(*declared),
+                skate_config::show_size(*allowed)
             ),
         }
     }
@@ -325,14 +348,18 @@ impl Compiled {
             .collect()
     }
 
-    /// The program as the bytes of a `.sk8r` file: the header, then the
-    /// program packed with zstd. Refused past [`MAX_UNPACKED`], which no
-    /// reader would unpack.
-    pub fn to_bytes(&self) -> Result<Vec<u8>, TooLarge> {
+    /// The program as the bytes of a `.sk8r` file: the header, recording
+    /// `limit` (`[project] buildSize`) as the most it unpacks to, then
+    /// the program packed with zstd. Refused past `limit`, and past
+    /// [`skate_config::LARGEST_BUILD_SIZE`] whatever `limit` says, which
+    /// no reader would unpack.
+    pub fn to_bytes(&self, limit: u64) -> Result<Vec<u8>, TooLarge> {
+        let limit = limit.min(skate_config::LARGEST_BUILD_SIZE);
         let payload = postcard::to_allocvec(self).expect("a compiled program encodes");
-        if payload.len() > MAX_UNPACKED {
+        if payload.len() as u64 > limit {
             return Err(TooLarge {
-                bytes: payload.len(),
+                bytes: payload.len() as u64,
+                limit,
             });
         }
         let mut out = Vec::with_capacity(payload.len() / 4 + 64);
@@ -341,12 +368,18 @@ impl Compiled {
         let version = VERSION.as_bytes();
         out.extend_from_slice(&(version.len() as u16).to_le_bytes());
         out.extend_from_slice(version);
+        out.extend_from_slice(&limit.to_le_bytes());
         Ok(pack(&payload, out))
     }
 
-    /// Reads the bytes of a `.sk8r` file. The bytecode isn't verified
-    /// here; loading it does that, as for any program.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Compiled, ReadError> {
+    /// Reads the bytes of a `.sk8r` file, unpacking at most `allowed`
+    /// bytes, or less when the header records less. A server and `skate
+    /// run` pass [`skate_config::LARGEST_BUILD_SIZE`], trusting the size
+    /// the program was built with as they trust its code; `skate check`
+    /// passes the default unless told more. A header recording more than
+    /// the largest is damaged. The bytecode isn't verified here; loading
+    /// it does that, as for any program.
+    pub fn from_bytes(bytes: &[u8], allowed: u64) -> Result<Compiled, ReadError> {
         let rest = bytes.strip_prefix(MAGIC).ok_or(ReadError::NotCompiled)?;
         let damaged = |what: &str| ReadError::Damaged(what.to_string());
         let (format, rest) = rest
@@ -365,7 +398,31 @@ impl Compiled {
                 version: String::from_utf8_lossy(version).into_owned(),
             });
         }
-        let payload = unpack(payload, MAX_UNPACKED)?;
+        let (declared, payload) = payload
+            .split_at_checked(8)
+            .ok_or_else(|| damaged("no size"))?;
+        let declared = u64::from_le_bytes(declared.try_into().expect("eight bytes"));
+        let largest = skate_config::LARGEST_BUILD_SIZE;
+        if declared > largest {
+            return Err(ReadError::Damaged(format!(
+                "its header says it unpacks to as much as {}, more than the {} a `.sk8r` may hold",
+                skate_config::show_size(declared),
+                skate_config::show_size(largest)
+            )));
+        }
+        // Unpacking stops at the smaller of the two. Past the header's,
+        // the file is damaged; past only this reader's, it was built
+        // larger than this reader takes.
+        let Some(payload) = unpack(payload, declared.min(allowed))? else {
+            return Err(if declared > allowed {
+                ReadError::LargerThanAllowed { declared, allowed }
+            } else {
+                ReadError::Damaged(format!(
+                    "it unpacks to more than the {} its header records",
+                    skate_config::show_size(declared)
+                ))
+            });
+        };
         let (compiled, extra) = postcard::take_from_bytes(&payload)
             .map_err(|error| ReadError::Damaged(error.to_string()))?;
         if !extra.is_empty() {
@@ -408,9 +465,10 @@ fn pack(payload: &[u8], out: Vec<u8>) -> Vec<u8> {
 }
 
 /// The program packed in `payload`, which must be exactly one zstd
-/// frame, unpacked to at most `max` bytes. The size the frame claims
-/// isn't used: the reader stops one byte past `max`.
-fn unpack(payload: &[u8], max: usize) -> Result<Vec<u8>, ReadError> {
+/// frame, unpacked to at most `max` bytes, or `None` when it holds more.
+/// The size the frame claims isn't used: the reader stops one byte past
+/// `max`.
+fn unpack(payload: &[u8], max: u64) -> Result<Option<Vec<u8>>, ReadError> {
     use std::io::Read;
     let damaged = |what: &str| ReadError::Damaged(what.to_string());
     if !payload.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
@@ -434,7 +492,7 @@ fn unpack(payload: &[u8], max: usize) -> Result<Vec<u8>, ReadError> {
     decoder.window_log_max(WINDOW_LOG).map_err(unreadable)?;
     let mut out = Vec::new();
     decoder
-        .take(max as u64 + 1)
+        .take(max.saturating_add(1))
         .read_to_end(&mut out)
         .map_err(|error| {
             if error.to_string().contains("checksum") {
@@ -443,13 +501,7 @@ fn unpack(payload: &[u8], max: usize) -> Result<Vec<u8>, ReadError> {
                 damaged("the packed program doesn't unpack")
             }
         })?;
-    if out.len() > max {
-        return Err(ReadError::Damaged(format!(
-            "it unpacks to more than {}, more than `skate build` writes",
-            skate_semantics::embed::size(max as u64)
-        )));
-    }
-    Ok(out)
+    Ok((out.len() as u64 <= max).then_some(out))
 }
 
 fn count(n: usize, word: &str) -> String {
@@ -482,13 +534,11 @@ mod tests {
         };
         let program: Vec<u8> = (0..1000u32).map(|n| (n * 7 % 251) as u8).collect();
         for size in [true, false] {
-            assert_eq!(unpack(&frame(&program, size), 1000).unwrap(), program);
             assert_eq!(
-                unpack(&frame(&program, size), 999).unwrap_err(),
-                ReadError::Damaged(
-                    "it unpacks to more than 999 bytes, more than `skate build` writes".to_string()
-                )
+                unpack(&frame(&program, size), 1000).unwrap(),
+                Some(program.clone())
             );
+            assert_eq!(unpack(&frame(&program, size), 999).unwrap(), None);
         }
         // A single-segment frame of under 256 bytes holds its size in the
         // byte after its descriptor: claim 10 of 200.

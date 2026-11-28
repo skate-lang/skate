@@ -1240,7 +1240,10 @@ fn build(dir: &Path) -> std::path::PathBuf {
     let file = dir.join("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&built).unwrap().to_bytes().unwrap(),
+        skate_program::compile(&built)
+            .unwrap()
+            .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
+            .unwrap(),
     )
     .unwrap();
     file
@@ -1283,6 +1286,60 @@ fn serves_a_compiled_file_without_the_source_or_its_settings() {
     let server = start(&file);
     assert_eq!(server.get("/alone"), (200, "\"/alone\"".to_string()));
     server.stop();
+}
+
+/// A program built with a raised `buildSize` and larger than the default
+/// is served: a server trusts the size a `.sk8r` was built with, as it
+/// trusts its code. The program is a byte or so past 256 MB, from an
+/// embedded file of zeros. `skate check` refusing the same file without
+/// its flag is `skate-check`'s
+/// `a_compiled_file_larger_than_the_default_needs_the_flag`. A header
+/// claiming more than any `.sk8r` may hold is refused before a server
+/// starts.
+// describes: "tools/skate-toml/project#buildSize"
+#[test]
+fn serves_a_program_built_larger_than_the_default() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[project]\nbuildSize = '512MB'\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    let config = dir.path().join("skate.toml");
+    let built = skate_semantics::Project::from_config(&config).unwrap();
+    let mut compiled = skate_program::compile(&built).unwrap();
+    let contents = vec![0; skate_config::DEFAULT_BUILD_SIZE as usize];
+    compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
+        written: "padding.bin".to_string(),
+        path: "padding.bin".to_string(),
+        hash: skate_semantics::embed::sha256(&contents),
+        contents,
+    });
+    let file = dir.path().join("app.sk8r");
+    let mut bytes = compiled.to_bytes(512 << 20).unwrap();
+    std::fs::write(&file, &bytes).unwrap();
+    let server = start(&file);
+    assert_eq!(server.get("/large"), (200, "\"/large\"".to_string()));
+    server.stop();
+
+    // The size, after `SK8R`, the format and the version: 4 GB and a
+    // kilobyte.
+    let length = u16::from_le_bytes([bytes[12], bytes[13]]) as usize;
+    bytes[14 + length..14 + length + 8].copy_from_slice(&((4u64 << 30) + 1024).to_le_bytes());
+    std::fs::write(&file, &bytes).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let said = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        said.ends_with(&format!(
+            " not starting: {}: this compiled program is damaged or incomplete (its header says it unpacks to as much as 4194305KB, more than the 4GB a `.sk8r` may hold); run `skate build` again\n",
+            file.display()
+        )),
+        "{said}"
+    );
 }
 
 /// The project is written as a path, decided by its form and never by

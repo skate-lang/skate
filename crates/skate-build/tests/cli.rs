@@ -426,7 +426,8 @@ test('doubles', () => assertEqual(double(2), expected));
     }
     assert!(build(&app, &[]).status.success());
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
-    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    let compiled =
+        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
     assert!(
         compiled
             .files
@@ -450,6 +451,65 @@ test('doubles', () => assertEqual(double(2), expected));
         "{}",
         stderr(&output)
     );
+}
+
+/// A program larger than `[project] buildSize` isn't built: the refusal
+/// says the size it needs, rounded up to a whole kilobyte here, and the
+/// line to write. That line builds it, and a kilobyte less doesn't, so
+/// the size named is the one it needs. The header records the setting.
+// describes: "tools/skate-toml/project#buildSize"
+#[test]
+fn a_program_over_its_build_size_is_not_built() {
+    let (_dir, app) = project("semantic/ok/app");
+    let config = app.join("skate.toml");
+    let write = |size: &str| {
+        std::fs::write(
+            &config,
+            format!(
+                "[project]\nskate = '{}'\nbuildSize = '{size}'\n",
+                skate_config::toolchain()
+            ),
+        )
+        .unwrap();
+    };
+    write("1KB");
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let said = stderr(&output);
+    let (shown, rest) = said
+        .strip_prefix("error: the program is ")
+        .and_then(|rest| rest.split_once(" once built, "))
+        .unwrap_or_else(|| panic!("{said}"));
+    let needed = rest
+        .strip_prefix(
+            "more than `[project] buildSize = '1KB'` allows; to build it, write `buildSize = '",
+        )
+        .and_then(|rest| {
+            rest.strip_suffix(
+                "KB'` under `[project]` in `skate.toml`, or embed fewer or smaller files\n",
+            )
+        })
+        .unwrap_or_else(|| panic!("{said}"));
+    let needed: u64 = needed.parse().unwrap();
+    // A small program's size is shown in whole kilobytes, rounded up.
+    assert_eq!(shown, format!("{needed} KB"));
+    assert!(!app.join("app.sk8r").exists());
+
+    write(&format!("{}KB", needed - 1));
+    let output = build(&app, &[]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains(&format!("write `buildSize = '{needed}KB'`")),
+        "{}",
+        stderr(&output)
+    );
+    write(&format!("{needed}KB"));
+    let output = build(&app, &[]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
+    let length = u16::from_le_bytes([bytes[12], bytes[13]]) as usize;
+    let recorded = &bytes[14 + length..14 + length + 8];
+    assert_eq!(recorded, (needed << 10).to_le_bytes());
 }
 
 /// A project naming a later Skate isn't built, and its code isn't read
@@ -526,7 +586,8 @@ fn only_the_files_the_entrypoint_reaches_are_built() {
     let output = build(&app, &[]);
     assert!(output.status.success(), "{}", stderr(&output));
     let bytes = std::fs::read(app.join("app.sk8r")).unwrap();
-    let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
+    let compiled =
+        skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE).unwrap();
     let own: Vec<&str> = compiled
         .files
         .iter()

@@ -573,7 +573,11 @@ fn a_built_program_with_a_path_dependency_checks() {
     );
     let elsewhere = tempfile::tempdir().unwrap();
     let file = elsewhere.path().join("app.sk8r");
-    std::fs::write(&file, compiled.to_bytes().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap(),
+    )
+    .unwrap();
     std::fs::remove_dir_all(repository.dir.path().join("shared")).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_skate-check"))
         .arg(&file)

@@ -457,8 +457,8 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
     let path = PathBuf::from(file);
     let bytes = std::fs::read(&path)
         .map_err(|error| Stop::Usage(format!("couldn't read {file}: {error}")))?;
-    let compiled =
-        Compiled::from_bytes(&bytes).map_err(|error| Stop::Failed(format!("{file}: {error}")))?;
+    let compiled = Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .map_err(|error| Stop::Failed(format!("{file}: {error}")))?;
     let Some(carried) = &compiled.config else {
         return Err(Stop::Failed(format!(
             "{file} carries no `skate.toml`: build it again with `skate build`"

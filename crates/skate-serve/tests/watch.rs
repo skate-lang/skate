@@ -916,7 +916,10 @@ fn a_built_program_is_not_watched() {
     let file = project.file("app.sk8r");
     std::fs::write(
         &file,
-        skate_program::compile(&built).unwrap().to_bytes().unwrap(),
+        skate_program::compile(&built)
+            .unwrap()
+            .to_bytes(skate_config::DEFAULT_BUILD_SIZE)
+            .unwrap(),
     )
     .unwrap();
     let server = project.serve_target(Mode::Foreground, "development", &file);

@@ -251,7 +251,7 @@ fn from_source(
                     return Err(Stop::Reported);
                 }
                 compiled
-                    .to_bytes()
+                    .to_bytes(read.config.project.build_size)
                     .map_err(|error| Stop::Failed(error.to_string()))?
             } else {
                 listing(&compiled, only)?.into_bytes()
@@ -279,8 +279,8 @@ fn from_bytecode(input: &Path, emit: Emit, only: Option<&str>) -> Result<(Vec<u8
     }
     let bytes = std::fs::read(input)
         .map_err(|error| Stop::Failed(format!("couldn't read {name}: {error}")))?;
-    let compiled =
-        Compiled::from_bytes(&bytes).map_err(|error| Stop::Failed(format!("{name}: {error}")))?;
+    let compiled = Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+        .map_err(|error| Stop::Failed(format!("{name}: {error}")))?;
     let text = listing(&compiled, only)?;
     Ok((text.into_bytes(), input.with_extension(emit.extension())))
 }
