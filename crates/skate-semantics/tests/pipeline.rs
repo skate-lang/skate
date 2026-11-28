@@ -17,13 +17,13 @@ fn errors(analysis: &Analysis) -> Vec<skate_diagnostics::Diagnostic> {
 
 /// A rejection's source, its program and analysis.
 fn rejection(name: &str) -> (String, Program, Analysis) {
-    let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus/features/request_pipeline/rejects")
         .join(name);
-    let project = Project::load_case(&config).unwrap();
+    let project = Project::load_case(&folder).unwrap();
     let program = Program::load(&project).unwrap();
     let analysis = analyze(&program);
-    let text = std::fs::read_to_string(config.with_file_name("src/index.sk8")).unwrap();
+    let text = std::fs::read_to_string(folder.join("src/index.sk8")).unwrap();
     (text, program, analysis)
 }
 
