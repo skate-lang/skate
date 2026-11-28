@@ -61,18 +61,22 @@ describe('the homepage', () => {
             readText(
                 get('/install'),
             ).contains(
-                '<a href="/install" aria-current="page">Install</a><a href="/news">News</a>',
+                '<a href="/">Home</a><a href="/install" aria-current="page">Install</a><a href="/news">News</a>',
             ),
         );
         assert(
             readText(
                 get('/news/skate-0.3'),
             ).contains(
-                '<a href="/install">Install</a><a href="/news" aria-current="page">News</a>',
+                '<a href="/">Home</a><a href="/install">Install</a><a href="/news" aria-current="page">News</a>',
             ),
         );
         assert(
-            readText(get('/')).contains('<a href="/install">Install</a><a href="/news">News</a>'),
+            readText(
+                get('/'),
+            ).contains(
+                '<a href="/" aria-current="page">Home</a><a href="/install">Install</a><a href="/news">News</a>',
+            ),
         );
     });
     test('shows the examples app\'s code, escaped and marked as Skate', () => {
