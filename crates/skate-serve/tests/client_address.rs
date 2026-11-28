@@ -1,7 +1,7 @@
 //! `request.clientAddress` and the scheme in a real server, over TCP and
 //! a Unix socket (decisions: *`@skate.http` message shape*, the client's
-//! address, and *Cookies and URLs: when*; `docs/0.4/std/http.md`, "The
-//! client's address"): the peer by default, whatever header it sends;
+//! address, and *Cookies and URLs: when*; `std/http#client-address`):
+//! the peer by default, whatever header it sends;
 //! the client a trusted proxy names in `forwardedHeader`, read from the
 //! right past every trusted proxy; `x-forwarded-proto` or `proto=` from a
 //! trusted proxy only; a mapped peer read as IPv4; nobody over a Unix

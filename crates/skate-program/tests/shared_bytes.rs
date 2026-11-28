@@ -93,7 +93,7 @@ fn frozen_bytes(loaded: &Loaded) -> *const u8 {
 /// though they are twice its memory; a copy of them is charged, and
 /// stops the request. The next request still reads the bytes as they
 /// were, and with memory enough the copy is made: the limit, not
-/// something else, stopped it. (`docs/0.4/tools/request-lifecycle.md`, "Workers": what
+/// something else, stopped it. (`tools/request-lifecycle`, "Workers": what
 /// the memory limit counts.)
 #[test]
 fn a_constants_bytes_are_shared_by_every_request() {

@@ -5,7 +5,7 @@ The worked example, `examples/two-factor`, is a setup page with no JavaScript: i
 <!-- example: examples/two-factor/src/index.sk8 -->
 ```sk8
 // Turning on two-factor sign-in, with no JavaScript: the worked example
-// for `@skate.qr`, in `docs/0.4/guides/two-factor.md`.
+// for `@skate.qr`, in `guides/two-factor`.
 //
 // - `GET /two-factor` makes a new TOTP secret, keeps it in the visitor's
 //   session, and shows it as a QR code for an authenticator app to

@@ -1,7 +1,7 @@
 //! Watching a project under the development profile, the real program
 //! against a project in a temporary directory, in the foreground and
 //! with `-d` (decisions: *Serving: startup & reload*, its watch mode;
-//! `docs/0.4/tools/serve.md`, "Development mode"). Reloading itself, by
+//! `tools/serve#development`). Reloading itself, by
 //! signal, is in `reload.rs`. Every test holds a [`Cleanup`] before it
 //! starts a server, which kills whatever is still running from the
 //! project's directory when the test ends, however it ends.

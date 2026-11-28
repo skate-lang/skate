@@ -577,8 +577,7 @@ mod tests {
     /// Each interval's period around 09:30 UTC on a Monday, 16 November
     /// 2026: hours from midnight, days from 1 January 1970 (a Thursday,
     /// so seven days start on Thursdays). (decisions: *Daemon mode and
-    /// server control*, log rotation; `docs/0.4/tools/log.md`, *Rotating
-    /// the log*.)
+    /// server control*, log rotation; `tools/log#rotating`.)
     #[test]
     fn boundaries_are_counted_in_utc_for_each_interval() {
         let now = at("2026-11-16T09:30:00Z");

@@ -1,6 +1,6 @@
 //! Event streams in a real server, read by a raw client as the bytes
 //! arrive (`client/`) (decisions: *WebSockets and pub/sub*, 18, 29 and
-//! 30; `docs/0.4/std/http.md`, "Event streams"): one group feeds event
+//! 30; `std/http#event-streams`): one group feeds event
 //! streams and WebSockets alike with no run per member; a message's
 //! lines are written as one event; one stream past
 //! `eventStreams.maximum` is answered 503 while WebSockets keep their own

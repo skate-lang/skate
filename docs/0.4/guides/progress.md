@@ -8,7 +8,7 @@ A page that shows how far an import has got, on Postgres with no other service t
 // page that shows how far it has got. The page opens an event stream;
 // the server puts it in the import's group; and each batch, on whichever
 // server worked it, sends the new figure to that group in every process
-// through a `Broadcast` (`docs/0.4/std/broadcast.md`). Its
+// through a `Broadcast` (`@skate.broadcast.sk8`). Its
 // tables are `schema.sql`.
 //
 // `skate-test`'s Postgres test runs `index.test.sk8` on a throwaway

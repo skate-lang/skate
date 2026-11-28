@@ -1409,7 +1409,7 @@ const LOG_FILE: &str = "[profiles.production.daemon]\nlogFile = 'app.log'\n";
 
 /// `rotateLog` takes the hour counts that divide a day and whole days,
 /// each read with its `keepLogs` (decisions: *Daemon mode and server
-/// control*, log rotation; `docs/0.4/tools/log.md`, *Rotating the log*).
+/// control*, log rotation; `tools/log#rotating`).
 // describes: "tools/skate-toml/daemon#rotateLog"
 #[test]
 fn log_rotation_is_read_at_each_interval_it_allows() {

@@ -881,7 +881,7 @@ mod tests {
     /// Each setting read only as the server starts is named, with its
     /// old and new values, when it alone changes, and none of them is
     /// taken for one a reload applies. (decisions: *Daemon mode and
-    /// server control*, the reload amendment; `docs/0.4/tools/reloading.md`,
+    /// server control*, the reload amendment; `tools/reloading`,
     /// *Reloading*.)
     #[test]
     fn each_setting_fixed_at_start_is_named_when_it_changes() {

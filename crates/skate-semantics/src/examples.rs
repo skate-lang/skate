@@ -199,7 +199,7 @@ mod tests {
 export constant add = (a: Money, b: Money): Money => Money({ cents: a.cents + b.cents });
 ";
 
-    /// (`docs/0.4/language/doc-comments.md`.) An example uses the file's exports
+    /// (`language/doc-comments`.) An example uses the file's exports
     /// without importing them, may declare its own names and make a
     /// top-level call, and a block in another language isn't read as
     /// Skate. The nearest wrong answers:

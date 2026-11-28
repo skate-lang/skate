@@ -84,7 +84,7 @@ fn unused_names_are_reported_where_a_name_can_go() {
     );
 }
 
-/// L0003 (`docs/0.4/language/collections.md`, *Sorting*) names each
+/// L0003 (`language/collections`, *Sorting*) names each
 /// dropped value of a call that does nothing else, with the call's own
 /// text in the fix. A `self` function giving back its `mutable`
 /// receiver's type, as `sort` does, is told to keep it in that binding;
@@ -153,7 +153,7 @@ fn dropped_values_are_reported_with_the_fix() {
     );
 }
 
-/// L0024 (`docs/0.4/language/templates.md`) names each `\n`, `\t` and
+/// L0024 (`language/templates`) names each `\n`, `\t` and
 /// `\r` in a bare template, at its own column, and nothing else. The
 /// nearest wrong answers: reading `\\n` as a backslash before `\n`
 /// (would add a fourth, at column 69), one warning per template (would
@@ -202,7 +202,7 @@ fn string_escapes_in_bare_templates_are_reported() {
     assert_eq!(columns("clean"), []);
 }
 
-/// L0012 (`docs/0.4/language/doc-comments.md`) names exactly the doc links that
+/// L0012 (`language/doc-comments`) names exactly the doc links that
 /// name nothing, each with the
 /// nearest name as its fix where there is one. The nearest wrong
 /// answers: resolving a renamed import by its old name (would drop

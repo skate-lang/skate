@@ -1,6 +1,6 @@
 //! Channels on a real Postgres, in a real server (decisions: *WebSockets
-//! and pub/sub*, 22 to 26 and Postgres underneath; `docs/0.4/std/channel.md`,
-//! "On Postgres"): `LISTEN`/`NOTIFY` from `psql` and from a trigger
+//! and pub/sub*, 22 to 26 and Postgres underneath; `std/channel#postgres`):
+//! `LISTEN`/`NOTIFY` from `psql` and from a trigger
 //! runs the handler, in every process, in order; a publish inside a
 //! transaction is sent at commit and not on rollback, and two identical
 //! ones in one arrive once; names are taken as written; the size limit;
@@ -958,7 +958,7 @@ fn wait_for_answer(server: &Server, target: &str, expected: &str) {
     }
 }
 
-/// The back office of `docs/0.4/guides/back-office-on-postgres.md`
+/// The back office of the guide `guides/back-office-on-postgres`
 /// (`examples/backoffice`), served by two processes on one
 /// database. An `UPDATE` typed into `psql` changes the flags in both,
 /// through the trigger, with nothing in Skate on the sending side. An
@@ -1010,7 +1010,7 @@ fn the_back_office_runs_in_two_processes() {
     b.stop();
 }
 
-/// The progress bar of `docs/0.4/guides/progress.md`
+/// The progress bar of the guide `guides/progress`
 /// (`examples/progress`), served by two processes on one database, a
 /// page's stream open on each. An import's three batches are worked by
 /// whichever process takes each, and both pages are sent the same
