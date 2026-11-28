@@ -1,0 +1,170 @@
+//! The code on the landing page, read from the examples app in
+//! `examples/`: each snippet `examples/snippets.toml` lists is the
+//! lines between `// snippet: <name>` and `// end snippet` in the app's
+//! files, so the page shows code that `make homepage-test` checks and
+//! tests. A snippet may be several such regions with one name, shown
+//! one after another with a blank line between them, each without the
+//! indent its lines share.
+
+import @skate.toml [Toml];
+
+/// A snippet as the page shows it: the label above it, its heading, a
+/// sentence about it, and its code.
+export type Snippet = { label: string, title: string, text: string, code: string };
+
+/// A file of the examples app: its path, from `examples/`, and its text.
+export type ExampleFile = { path: string, text: string };
+
+// What `snippets.toml` says about each snippet, in the order shown.
+type Listed = { name: string, label: string, title: string, text: string };
+type Listing = { snippets: Listed[] };
+
+// A region's lines, and the file they're in.
+type Region = { path: string, lines: string[] };
+
+/// A snippet marker in the wrong place: a start inside a region, an end
+/// outside one, or a region its file doesn't end.
+export type SnippetMarkerMisplaced extends Error = {
+    path: string,
+    line: integer,
+    problem: string,
+    getter message: string = (self) => `examples/{self.path}, line {self.line}: {self.problem}`,
+};
+
+/// A snippet `snippets.toml` lists that no file of the examples marks.
+export type SnippetMissing extends Error = {
+    name: string,
+    getter message: string = (self) =>
+        `examples/snippets.toml lists the snippet {self.name}, but no file in examples/src/ marks it: put \`// snippet: {self.name}\` and \`// end snippet\` around its lines, or remove it from the list`,
+};
+
+/// A snippet marked in a file that `snippets.toml` doesn't list, so the
+/// page wouldn't show it.
+export type SnippetUnlisted extends Error = {
+    name: string,
+    path: string,
+    getter message: string = (self) =>
+        `examples/{self.path} marks the snippet {self.name}, but examples/snippets.toml doesn't list it: add a [[snippets]] entry with name = '{self.name}', or remove its markers`,
+};
+
+/// A snippet marked in two files: its parts must be in one.
+export type SnippetSplit extends Error = {
+    name: string,
+    first: string,
+    second: string,
+    getter message: string = (self) =>
+        `the snippet {self.name} is marked in examples/{self.first} and examples/{self.second}: give one of them another name`,
+};
+
+constant startMarker = '// snippet: ';
+constant endMarker = '// end snippet';
+
+// The number of spaces `line` starts with.
+constant countIndent = (line: string): integer => {
+    mutable count = 0;
+    while (line.slice(count, count + 1) == ' ') {
+        count = count + 1;
+    }
+    return count;
+};
+
+// `lines` without the indent their non-blank lines share.
+constant removeIndent = (lines: string[]): string[] => {
+    mutable shared: integer | null = null;
+    for (constant line in lines) {
+        if (line.trim() != '') {
+            constant indent = countIndent(line);
+            constant least = shared;
+            if (least == null || indent < least) {
+                shared = indent;
+            }
+        }
+    }
+    constant cut = shared ?? 0;
+    return lines.map((line) => (line.trim() == '') ? '' : line.slice(cut));
+};
+
+/// Each region marked in `file`, by name, in the order they come.
+export constant readRegions = (
+    file: ExampleFile,
+): Result<{ name: string, lines: string[] }[], SnippetMarkerMisplaced> => {
+    mutable regions: { name: string, lines: string[] }[] = [];
+    mutable name: string | null = null;
+    mutable lines: string[] = [];
+    mutable number = 0;
+    mutable opened = 0;
+    for (constant line in file.text.split('\n')) {
+        number = number + 1;
+        constant trimmed = line.trim();
+        if (trimmed.startsWith(startMarker)) {
+            fail SnippetMarkerMisplaced({
+                path: file.path,
+                line: number,
+                problem: `a snippet starts inside the snippet {name ?? ''}, which needs a \`{endMarker}\` line first`,
+            }) if (name != null);
+            name = trimmed.slice(startMarker.length).trim();
+            lines = [];
+            opened = number;
+        } else if (trimmed == endMarker) {
+            constant open = name ??
+                fail SnippetMarkerMisplaced({
+                    path: file.path,
+                    line: number,
+                    problem: `\`{endMarker}\` with no \`{startMarker}<name>\` line before it`,
+                });
+            regions.push({ name: open, lines: removeIndent(lines) });
+            name = null;
+        } else if (name != null) {
+            lines.push(line);
+        }
+    }
+    fail SnippetMarkerMisplaced({
+        path: file.path,
+        line: opened,
+        problem: `the snippet {name ?? ''} has no \`{endMarker}\` line after it`,
+    }) if (name != null);
+    return ok(regions);
+};
+
+/// The snippets `listing` (the text of `snippets.toml`) names, in its
+/// order, each made from the regions marked with its name in `files`.
+export constant buildSnippets = (
+    listing: string,
+    files: ExampleFile[],
+): Result<Snippet[], Error> => {
+    constant listed = try Toml.decode(Listing, listing);
+    mutable regions: Map<string, Region> = Map();
+    for (constant file in files) {
+        for (constant region in try readRegions(file)) {
+            constant found = regions[region.name];
+            if (found == null) {
+                regions.set(region.name, Region({ path: file.path, lines: region.lines }));
+            } else if (found.path == file.path) {
+                regions.set(
+                    region.name,
+                    Region({ path: file.path, lines: [...found.lines, '', ...region.lines] }),
+                );
+            } else {
+                fail SnippetSplit({ name: region.name, first: found.path, second: file.path });
+            }
+        }
+    }
+    constant names = listed.snippets.map((snippet) => snippet.name);
+    for (constant name in regions.keys) {
+        fail SnippetUnlisted({ name, path: regions[name]?.path ?? '' }) if (names.has(name) ==
+            false);
+    }
+    mutable snippets: Snippet[] = [];
+    for (constant entry in listed.snippets) {
+        constant region = regions[entry.name] ?? fail SnippetMissing({ name: entry.name });
+        snippets.push(
+            Snippet({
+                label: entry.label,
+                title: entry.title,
+                text: entry.text,
+                code: region.lines.join('\n'),
+            }),
+        );
+    }
+    return ok(snippets);
+};

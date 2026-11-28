@@ -1,0 +1,50 @@
+//! The layout every page is served in: the top bar (the mark, then
+//! Install, News, and the docs and Park, which are other sites), the
+//! page, and the footer. `site.css` does the rest. The one script,
+//! Prism with the Skate grammar after it, only colours the code, so a
+//! page reads the same without it.
+
+import @skate.html [html, Html, Page];
+import site [repository, Site];
+
+/// The page of the top bar a page is, which it marks; `'other'` for one
+/// that isn't in it, such as a missing page.
+export type Section = 'home' | 'install' | 'news' | 'other';
+
+// What every page shares: the document around it, its favicon, the
+// stylesheet and the fonts the top of the page needs first, and Prism
+// with the Skate grammar after it. Both scripts are deferred and run in
+// order; Prism then colours every code block marked with a language.
+// No script is written inline, so a strict Content-Security-Policy can
+// let them run by their address.
+constant page = Page.create(favicon = '/favicon.svg')
+    .addStylesheet('/site.css')
+    .addToHead(
+        html`<link rel="preload" href="/fonts/archivo/Archivo-ExtraBold.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
+    )
+    .addToHead(
+        html`<link rel="preload" href="/fonts/inter/InterVariable.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
+    )
+    .addScript('/prism.js')
+    .addScript('/prism-skate.js');
+
+// `'page'` for the link to the page being read, which is marked, and
+// `null`, which leaves the attribute out, for any other.
+constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
+
+/// `body` in the layout, as a whole HTML document titled `title`.
+export constant renderPage = (
+    site: Site,
+    section: Section,
+    title: string,
+    description: string,
+    body: Html,
+): Html => page.addMeta('description', description).finish({
+    title,
+    body: html`<header class="top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Skate</a>
+<nav class="links" aria-label="Pages"><a href="/install" aria-current="{markCurrent(section == 'install')}">Install</a><a href="/news" aria-current="{markCurrent(section == 'news')}">News</a><a class="ext" href="{site.links.docs}/{site.release.minor}/">Docs</a><a class="ext" href="{site.links.packages}/">Packages</a></nav></header>
+<main>
+{body}
+</main>
+<footer class="foot"><span>Skate {site.release.minor} · MIT or Apache-2.0</span><a href="{repository}">Source</a></footer>`,
+});

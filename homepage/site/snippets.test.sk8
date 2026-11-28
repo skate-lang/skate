@@ -1,0 +1,128 @@
+// Snippets read from files written here: which lines are shown, and
+// the markers that stop the homepage loading. That the real snippets
+// compile is `make homepage-test`'s, which checks and tests the
+// examples app, and checks that a broken copy of a snippet fails.
+
+import @skate.test [assertEqual, describe, test];
+import snippets [buildSnippets, ExampleFile, Snippet];
+
+constant writeEntry = (name: string): string =>
+    [
+        '[[snippets]]',
+        `name = '{name}'`,
+        `label = 'Label {name}'`,
+        `title = 'Title {name}'`,
+        `text = 'Text {name}.'`,
+        '',
+    ].join('\n');
+
+// The message the load stops with.
+constant readRefusal = (
+    listing: string,
+    files: ExampleFile[],
+): string => match (buildSnippets(listing, files)) {
+    built: Snippet[] => panic(`built, with {built.length} snippets`),
+    failed: Error => failed.message,
+};
+
+constant app = ExampleFile({
+    path: 'src/index.sk8',
+    text: [
+        'type Hidden = { shown: boolean };',
+        '// snippet: two',
+        'type Entry = {',
+        '    title: string,',
+        '};',
+        '// end snippet',
+        'constant handle = () => {',
+        '    if (true) {',
+        '        // snippet: one',
+        '        constant a = 1;',
+        '',
+        '            constant b = 2;',
+        '        // end snippet',
+        '    }',
+        '    // snippet: two',
+        '    constant entry = read(Entry);',
+        '    // end snippet',
+        '};',
+    ].join('\n'),
+});
+
+describe('the snippets', () => {
+    test('show the marked lines, in the listed order, without their shared indent', () => {
+        constant built = buildSnippets([writeEntry('one'), writeEntry('two')].join('\n'), [app]) ??
+            panic('the snippets build');
+        assertEqual(built.length, 2);
+        constant one = built[0] ?? panic('one');
+        assertEqual(one.label, 'Label one');
+        assertEqual(one.title, 'Title one');
+        assertEqual(one.text, 'Text one.');
+        // The blank line stays blank, and the deeper line keeps the
+        // indent it has beyond the others.
+        assertEqual(one.code, 'constant a = 1;\n\n    constant b = 2;');
+        // Two regions with one name, a blank line between them.
+        assertEqual(
+            (built[1] ?? panic('two')).code,
+            'type Entry = {\n    title: string,\n};\n\nconstant entry = read(Entry);',
+        );
+    });
+});
+
+describe('snippets that can\'t be built', () => {
+    test('refuse a listed snippet nothing marks', () => {
+        assertEqual(
+            readRefusal(
+                [writeEntry('one'), writeEntry('two'), writeEntry('three')].join('\n'),
+                [app],
+            ),
+            'examples/snippets.toml lists the snippet three, but no file in examples/src/ marks it: put `// snippet: three` and `// end snippet` around its lines, or remove it from the list',
+        );
+    });
+    test('refuse a marked snippet the list leaves out', () => {
+        assertEqual(
+            readRefusal(writeEntry('one'), [app]),
+            'examples/src/index.sk8 marks the snippet two, but examples/snippets.toml doesn\'t list it: add a [[snippets]] entry with name = \'two\', or remove its markers',
+        );
+    });
+    test('refuse one name in two files', () => {
+        constant other = ExampleFile({
+            path: 'src/other.sk8',
+            text: '// snippet: one\nconstant c = 3;\n// end snippet\n',
+        });
+        assertEqual(
+            readRefusal([writeEntry('one'), writeEntry('two')].join('\n'), [app, other]),
+            'the snippet one is marked in examples/src/index.sk8 and examples/src/other.sk8: give one of them another name',
+        );
+    });
+    test('refuse a snippet that isn\'t ended', () => {
+        constant file = ExampleFile({
+            path: 'src/a.sk8',
+            text: 'constant a = 1;\n// snippet: one\nconstant b = 2;\n',
+        });
+        assertEqual(
+            readRefusal(writeEntry('one'), [file]),
+            'examples/src/a.sk8, line 2: the snippet one has no `// end snippet` line after it',
+        );
+    });
+    test('refuse a snippet started inside another', () => {
+        constant file = ExampleFile({
+            path: 'src/a.sk8',
+            text: '// snippet: one\n// snippet: two\n// end snippet\n',
+        });
+        assertEqual(
+            readRefusal(writeEntry('one'), [file]),
+            'examples/src/a.sk8, line 2: a snippet starts inside the snippet one, which needs a `// end snippet` line first',
+        );
+    });
+    test('refuse an end with no start', () => {
+        constant file = ExampleFile({
+            path: 'src/a.sk8',
+            text: 'constant a = 1;\n\n// end snippet\n',
+        });
+        assertEqual(
+            readRefusal(writeEntry('one'), [file]),
+            'examples/src/a.sk8, line 3: `// end snippet` with no `// snippet: <name>` line before it',
+        );
+    });
+});

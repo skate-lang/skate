@@ -1,0 +1,182 @@
+// The homepage as it's served, from the embedded files, under the
+// development profile's parameters (`skate test` runs under
+// `development`). That `assets/prism-skate.js` is the release's frozen
+// grammar, `docs/<minor>/prism-skate.js`, is checked from outside this
+// project, which can't read the docs: by the repository's tests and by
+// `make homepage-test`.
+
+import @skate.embed [embedFile];
+import @skate.http [Request, Response];
+import @skate.test [assert, assertEqual, createResponse, describe, test];
+import @skate.toml [Toml];
+import index [respond, site];
+import site [Links, Site];
+
+constant getFrom = (context: Site, path: string): Response =>
+    respond(Request.create('GET', path), createResponse(), context);
+
+constant get = (path: string): Response => getFrom(site, path);
+
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+constant html = 'text/html; charset=utf-8';
+
+describe('the homepage', () => {
+    test('serves each page as HTML', () => {
+        for (constant path in ['/', '/install', '/news', '/news/skate-0.3']) {
+            constant sent = get(path);
+            assertEqual(sent.status, 200);
+            assertEqual(sent.headers.get('content-type'), html);
+        }
+    });
+    test('names its release from release.toml, which skate.toml\'s skate line matches', () => {
+        assertEqual(site.release.version, '0.3.0');
+        assertEqual(site.release.minor, '0.3');
+        constant project = Toml.decode(
+            type { project: { skate: string } },
+            string(embedFile('skate.toml').contents) ?? panic('UTF-8'),
+        ) ?? panic('skate.toml reads');
+        assertEqual(project.project.skate, site.release.minor);
+    });
+    test('links the docs and Park from the profile\'s parameters', () => {
+        constant text = readText(get('/'));
+        assert(text.contains('<a class="ext" href="http://127.0.0.1:8901/0.3/">Docs</a>'));
+        assert(text.contains('<a class="ext" href="http://127.0.0.1:8902/">Packages</a>'));
+        // Other parameters, other links: none of development's is left.
+        constant elsewhere = Site({
+            release: site.release,
+            links: Links({ docs: 'https://docs.example', packages: 'https://park.example' }),
+            posts: site.posts,
+            snippets: site.snippets,
+        });
+        constant moved = readText(getFrom(elsewhere, '/install'));
+        assert(moved.contains('<a class="ext" href="https://docs.example/0.3/">Docs</a>'));
+        assert(moved.contains('<a class="ext" href="https://park.example/">Packages</a>'));
+        assert(moved.contains('<a href="https://docs.example/0.3/learn/install">'));
+        assertEqual(moved.contains('127.0.0.1:890'), false);
+    });
+    test('marks the page being read in the top bar', () => {
+        assert(
+            readText(
+                get('/install'),
+            ).contains(
+                '<a href="/install" aria-current="page">Install</a><a href="/news">News</a>',
+            ),
+        );
+        assert(
+            readText(
+                get('/news/skate-0.3'),
+            ).contains(
+                '<a href="/install">Install</a><a href="/news" aria-current="page">News</a>',
+            ),
+        );
+        assert(
+            readText(get('/')).contains('<a href="/install">Install</a><a href="/news">News</a>'),
+        );
+    });
+    test('shows the examples app\'s code, escaped and marked as Skate', () => {
+        constant text = readText(get('/'));
+        assert(
+            text.contains(
+                '<pre><code class="language-skate">constant handleHome = (request: Request, response: Response): Result&lt;Response, Error&gt; =&gt; {\n    constant name = request.url.query.get(&#39;name&#39;) ?? &#39;world&#39;;',
+            ),
+        );
+        // The query, out of its handler, without the handler's indent.
+        assert(
+            text.contains(
+                '<pre><code class="language-skate">constant entry = try context.db.fetchOneOrNull(\n    Entry,',
+            ),
+        );
+        // No marker is shown.
+        assertEqual(text.contains('snippet'), false);
+    });
+    test('gives the install steps for the release, from its tag', () => {
+        constant text = readText(get('/install'));
+        assert(text.contains('<title>Install Skate 0.3</title>'));
+        assert(text.contains('git clone --branch v0.3.0 https://github.com/octoth0rpe/skate.git'));
+        assert(text.contains('skate --version      # skate 0.3.0'));
+    });
+    test('lists the news and serves a post', () => {
+        constant list = readText(get('/news'));
+        assert(
+            list.contains(
+                '<li><time class="date" datetime="2026-11-26">26 November 2026</time><a href="/news/skate-0.3">Skate 0.3</a>',
+            ),
+        );
+        constant post = readText(get('/news/skate-0.3'));
+        assert(post.contains('<title>Skate 0.3 · Skate</title>'));
+        assert(post.contains('<h1>Skate 0.3</h1>'));
+        assert(post.contains('<h2 id="upgrading">Upgrading from 0.2</h2>'));
+        assert(post.contains('<pre><code class="language-sh">skate check --write\n</code></pre>'));
+    });
+    test('answers an address with no page with a 404 in the layout', () => {
+        for (constant path in [
+            '/nope',
+            '/news/nope',
+            '/install/',
+            '/news/skate-0.3.md',
+            '/Install',
+        ]) {
+            constant sent = get(path);
+            assertEqual(sent.status, 404);
+            assertEqual(sent.headers.get('content-type'), html);
+            constant text = readText(sent);
+            assert(text.contains('<h1>Page not found</h1>'));
+            assert(text.contains('<header class="top">'));
+        }
+        assert(readText(get('/news/nope')).contains('There’s no page at <code>/news/nope</code>.'));
+    });
+    test('serves its stylesheet, mark, drawing, Prism and fonts', () => {
+        constant files = [
+            { path: '/site.css', type: 'text/css; charset=utf-8', file: 'assets/site.css' },
+            { path: '/favicon.svg', type: 'image/svg+xml', file: 'assets/favicon.svg' },
+            { path: '/hero.svg', type: 'image/svg+xml', file: 'assets/hero.svg' },
+        ];
+        for (constant file in files) {
+            constant sent = get(file.path);
+            assertEqual(sent.status, 200);
+            assertEqual(sent.headers.get('content-type'), file.type);
+        }
+        assertEqual(get('/site.css').body, embedFile('assets/site.css').contents);
+        assertEqual(get('/favicon.svg').body, embedFile('assets/favicon.svg').contents);
+        assertEqual(get('/hero.svg').body, embedFile('assets/hero.svg').contents);
+        for (constant path in ['/prism.js', '/prism-skate.js']) {
+            constant sent = get(path);
+            assertEqual(sent.status, 200);
+            assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
+        }
+        assertEqual(get('/prism.js').body, embedFile('assets/prism.js').contents);
+        assertEqual(get('/prism-skate.js').body, embedFile('assets/prism-skate.js').contents);
+        for (constant path in [
+            '/fonts/archivo/Archivo-ExtraBold.woff2',
+            '/fonts/inter/InterVariable.woff2',
+            '/fonts/jetbrains-mono/JetBrainsMono-Regular.woff2',
+            '/fonts/jetbrains-mono/JetBrainsMono-Italic.woff2',
+            '/fonts/jetbrains-mono/JetBrainsMono-SemiBold.woff2',
+        ]) {
+            constant sent = get(path);
+            assertEqual(sent.status, 200);
+            assertEqual(sent.headers.get('content-type'), 'font/woff2');
+        }
+        for (constant path in [
+            '/fonts/archivo/OFL.txt',
+            '/fonts/inter/LICENSE.txt',
+            '/fonts/jetbrains-mono/OFL.txt',
+        ]) {
+            assert(readText(get(path)).contains('SIL Open Font License, Version 1.1'));
+        }
+    });
+    test('loads the stylesheet, Prism and the grammar on every page, with no inline script', () => {
+        for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
+            constant text = readText(get(path));
+            assert(text.contains('<link rel="icon" href="/favicon.svg" />'));
+            assert(text.contains('<link rel="stylesheet" href="/site.css" />'));
+            assert(
+                text.contains(
+                    '<script src="/prism.js" defer></script>\n<script src="/prism-skate.js" defer></script>',
+                ),
+            );
+            assertEqual(text.split('<script').length, 3);
+        }
+    });
+});

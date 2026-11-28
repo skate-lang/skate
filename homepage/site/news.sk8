@@ -1,0 +1,142 @@
+//! The news: each post a Markdown file in `news/`, listed in
+//! `news/posts.toml` with its title, the day it was posted and a line
+//! for the list. The list is shown newest first, whatever the order of
+//! the file; posts of the same day keep its order.
+
+import @skate.html [Html];
+import @skate.markdown [listHeadings, renderMarkdown];
+import @skate.toml [Toml];
+
+/// A post, ready to show: its id, which is its address (`/news/<id>`)
+/// and its file's name (`news/<id>.md`), its title, its day
+/// (`2026-11-26`), its line for the list, and its text as HTML.
+export type Post = { id: string, title: string, date: string, summary: string, body: Html };
+
+/// A Markdown file of `news/`: its name and its text.
+export type PostFile = { name: string, text: string };
+
+// What `posts.toml` says about each post.
+type Listed = { id: string, title: string, date: string, summary: string };
+type Listing = { posts: Listed[] };
+
+/// A post `posts.toml` lists with no file.
+export type PostMissing extends Error = {
+    id: string,
+    getter message: string = (self) =>
+        `news/posts.toml lists the post {self.id}, but there's no news/{self.id}.md: write it, or remove its entry`,
+};
+
+/// A post's file that `posts.toml` doesn't list, so nothing links to it.
+export type PostUnlisted extends Error = {
+    name: string,
+    getter message: string = (self) =>
+        `news/{self.name} isn't listed in news/posts.toml: add a [[posts]] entry with its id, title, date and summary, or remove the file`,
+};
+
+/// Two entries of `posts.toml` with one id.
+export type PostRepeated extends Error = {
+    id: string,
+    getter message: string = (self) =>
+        `news/posts.toml lists the post {self.id} twice: each post has one entry`,
+};
+
+/// A post's day that isn't a day written `YYYY-MM-DD`.
+export type PostDateInvalid extends Error = {
+    id: string,
+    date: string,
+    getter message: string = (self) =>
+        `the post {self.id} in news/posts.toml has date = '{self.date}', which isn't a day written YYYY-MM-DD: write it as '2026-11-26'`,
+};
+
+/// A post whose text has its own `#` heading, which would be a second
+/// title under the one `posts.toml` gives it.
+export type PostTitleRepeated extends Error = {
+    id: string,
+    getter message: string = (self) =>
+        `news/{self.id}.md has a \`#\` heading, but a post's title is its title in news/posts.toml: start its sections at \`##\``,
+};
+
+constant months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+];
+
+// The year, month and day of `date`, `YYYY-MM-DD`, or `null` when it
+// isn't one.
+constant readDay = (date: string): integer[] | null => {
+    constant parts = date.split('-');
+    if (parts.length != 3) {
+        return null;
+    }
+    constant widths = [4, 2, 2];
+    mutable numbers: integer[] = [];
+    mutable at = 0;
+    for (constant part in parts) {
+        if (part.length != (widths[at] ?? 0)) {
+            return null;
+        }
+        numbers.push(integer.parse(part) ?? (return null));
+        at = at + 1;
+    }
+    constant month = numbers[1] ?? 0;
+    constant day = numbers[2] ?? 0;
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+    }
+    return numbers;
+};
+
+/// A day written `YYYY-MM-DD` as people read it: `26 November 2026`.
+export constant formatDate = (date: string): string => {
+    constant numbers = readDay(date) ?? (return date);
+    constant month = months[(numbers[1] ?? 1) - 1] ?? '';
+    return `{numbers[2] ?? 0} {month} {numbers[0] ?? 0}`;
+};
+
+/// The posts `listing` (the text of `posts.toml`) names, newest first,
+/// each with its text from `files`.
+export constant buildNews = (listing: string, files: PostFile[]): Result<Post[], Error> => {
+    constant listed = try Toml.decode(Listing, listing);
+    mutable texts: Map<string, string> = Map();
+    for (constant file in files) {
+        texts.set(file.name, file.text);
+    }
+    mutable ids: string[] = [];
+    mutable posts: Post[] = [];
+    for (constant entry in listed.posts) {
+        fail PostRepeated({ id: entry.id }) if (ids.has(entry.id));
+        ids.push(entry.id);
+        fail PostDateInvalid({ id: entry.id, date: entry.date }) if (readDay(entry.date) == null);
+        constant text = texts[`{entry.id}.md`] ?? fail PostMissing({ id: entry.id });
+        fail PostTitleRepeated({ id: entry.id }) if (listHeadings(text).some((heading) =>
+            heading.level == 1));
+        posts.push(
+            Post({
+                id: entry.id,
+                title: entry.title,
+                date: entry.date,
+                summary: entry.summary,
+                body: renderMarkdown(text),
+            }),
+        );
+    }
+    for (constant file in files) {
+        fail PostUnlisted({
+            name: file.name,
+        }) if (ids.has(file.name.slice(0, file.name.length - 3)) == false);
+    }
+    // Dates written `YYYY-MM-DD` sort as text; `b` before `a` for the
+    // newest first.
+    posts.sort((a, b) => b.date.compare(a.date));
+    return ok(posts);
+};

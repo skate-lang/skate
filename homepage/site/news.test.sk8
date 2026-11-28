@@ -1,0 +1,97 @@
+// The news from posts written here: their order, their days, and the
+// mistakes in `posts.toml` that stop the homepage loading.
+
+import @skate.test [assertEqual, describe, test];
+import news [buildNews, formatDate, Post, PostFile];
+
+constant writeEntry = (id: string, date: string): string =>
+    [
+        '[[posts]]',
+        `id = '{id}'`,
+        `title = 'Post {id}'`,
+        `date = '{date}'`,
+        `summary = 'About {id}.'`,
+        '',
+    ].join('\n');
+
+constant writeFile = (id: string): PostFile =>
+    PostFile({ name: `{id}.md`, text: [`The text of {id}.`, '', '## A section', ''].join('\n') });
+
+// The ids of the posts, in the order built.
+constant listIds = (posts: Post[]): string[] => posts.map((post) => post.id);
+
+// The message the load stops with.
+constant readRefusal = (
+    listing: string,
+    files: PostFile[],
+): string => match (buildNews(listing, files)) {
+    built: Post[] => panic(`built, with {built.length} posts`),
+    failed: Error => failed.message,
+};
+
+describe('the news', () => {
+    test('lists the newest first, whatever the order of posts.toml', () => {
+        // `february` and `twin` share a day, and keep the file's order.
+        constant listing = [
+            writeEntry('february', '2026-02-01'),
+            writeEntry('december', '2025-12-31'),
+            writeEntry('november', '2026-11-26'),
+            writeEntry('twin', '2026-02-01'),
+        ].join('\n');
+        constant files = ['december', 'february', 'november', 'twin'].map(writeFile);
+        constant posts = buildNews(listing, files) ?? panic('the news builds');
+        assertEqual(listIds(posts), ['november', 'february', 'twin', 'december']);
+    });
+    test('renders a post\'s Markdown under its title', () => {
+        constant posts = buildNews(writeEntry('one', '2026-11-26'), [writeFile('one')]) ??
+            panic('the news builds');
+        constant post = posts[0] ?? panic('one post');
+        assertEqual(post.title, 'Post one');
+        assertEqual(post.summary, 'About one.');
+    });
+    test('writes a day as people read it', () => {
+        assertEqual(formatDate('2026-11-26'), '26 November 2026');
+        assertEqual(formatDate('2027-01-09'), '9 January 2027');
+    });
+});
+
+describe('news that can\'t be built', () => {
+    test('refuses a post with no file', () => {
+        assertEqual(
+            readRefusal(writeEntry('one', '2026-11-26'), []),
+            'news/posts.toml lists the post one, but there\'s no news/one.md: write it, or remove its entry',
+        );
+    });
+    test('refuses a file posts.toml doesn\'t list', () => {
+        assertEqual(
+            readRefusal(writeEntry('one', '2026-11-26'), [writeFile('one'), writeFile('two')]),
+            'news/two.md isn\'t listed in news/posts.toml: add a [[posts]] entry with its id, title, date and summary, or remove the file',
+        );
+    });
+    test('refuses a post listed twice', () => {
+        assertEqual(
+            readRefusal(
+                [writeEntry('one', '2026-11-26'), writeEntry('one', '2026-11-27')].join('\n'),
+                [writeFile('one')],
+            ),
+            'news/posts.toml lists the post one twice: each post has one entry',
+        );
+    });
+    test('refuses a day not written YYYY-MM-DD', () => {
+        for (constant date in ['26-11-2026', '2026-13-01', '2026-11-32', '2026-1-05', '2026-11']) {
+            assertEqual(
+                readRefusal(writeEntry('one', date), [writeFile('one')]),
+                `the post one in news/posts.toml has date = '{date}', which isn't a day written YYYY-MM-DD: write it as '2026-11-26'`,
+            );
+        }
+    });
+    test('refuses a post with a title of its own', () => {
+        assertEqual(
+            readRefusal(
+                writeEntry('one', '2026-11-26'),
+                [PostFile({ name: 'one.md', text: '# One\n\nText.\n' })],
+            ),
+            'news/one.md has a `#` heading, but a post\'s title is its title in news/posts.toml: start its sections at `##`',
+        );
+    });
+});

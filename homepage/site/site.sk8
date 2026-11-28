@@ -1,0 +1,42 @@
+//! What every page is made from: the release the homepage describes,
+//! where the docs site and Park are, the news and the code snippets.
+//! `index.sk8` builds it once, as the program loads; a test may build
+//! one of its own.
+
+import @skate.toml [Toml];
+import news [Post];
+import snippets [Snippet];
+
+/// Where the sites the homepage links to are, from the profile's
+/// parameters (`[profiles.<name>.parameters]` in `skate.toml`): the
+/// docs site and Park, the package registry, each with no `/` at the
+/// end.
+export type Links = { docs: string, packages: string };
+
+/// The release the homepage describes, `0.3.0`, as `release.toml` has
+/// it, and its minor version, `0.3`, which names its docs.
+export type Release = { version: string, minor: string };
+
+/// The whole site.
+export type Site = { release: Release, links: Links, posts: Post[], snippets: Snippet[] };
+
+/// A `release.toml` whose version isn't `X.Y.Z`.
+export type ReleaseInvalid extends Error = {
+    version: string,
+    getter message: string = (self) =>
+        `release.toml has version = '{self.version}', which isn't a release such as '0.3.0'`,
+};
+
+/// Where Skate's source is: its repository, and each release's tag in it.
+export constant repository = 'https://github.com/octoth0rpe/skate';
+
+/// The release `text`, the contents of `release.toml`, names.
+export constant readRelease = (text: string): Result<Release, Error> => {
+    constant read = try Toml.decode(type { version: string }, text);
+    constant parts = read.version.split('.');
+    fail ReleaseInvalid({ version: read.version }) if (parts.length != 3);
+    for (constant part in parts) {
+        integer.parse(part) ?? fail ReleaseInvalid({ version: read.version });
+    }
+    return ok(Release({ version: read.version, minor: `{parts[0] ?? ''}.{parts[1] ?? ''}` }));
+};

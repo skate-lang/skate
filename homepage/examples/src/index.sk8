@@ -1,0 +1,79 @@
+// The app the homepage's snippets come from: a page from the query
+// string, an entry read by its id, a guestbook signed with a JSON body,
+// and a greeting as JSON for the test to call.
+
+import @skate.html [html, Page];
+import @skate.http [Application, NotFound, Request, Response, Routes];
+import @skate.sql [sql, Database];
+
+type Entry = { id: integer, title: string, body: string };
+
+// snippet: json-body
+type NewEntry = {
+    title: string,
+    body: string,
+    // A visitor needn't say who they are.
+    name: string | null = null,
+};
+// end snippet
+
+type Greeting = { greeting: string, name: string };
+
+export type Context = { db: Database };
+
+constant db = try Database.configure('sqlite::memory:');
+
+// snippet: page
+constant handleHome = (request: Request, response: Response): Result<Response, Error> => {
+    constant name = request.url.query.get('name') ?? 'world';
+    constant body = html`<h1>Hello, {name}!</h1>`;
+    constant page = Page.create().finish({ title: 'Hello', body });
+    return ok(response.setHtml(page));
+};
+// end snippet
+
+constant handleEntry = (
+    request: Request<{ id: integer }>,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    // snippet: query
+    constant entry = try context.db.fetchOneOrNull(
+        Entry,
+        sql`SELECT id, title, body FROM entries
+            WHERE id = {request.params.id}`,
+    ) ?? fail NotFound({ reason: `no entry {request.params.id}` });
+    // end snippet
+    return ok(response.setText(entry.title));
+};
+
+constant handleSigning = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    // snippet: json-body
+    constant entry = try request.decodeJson(NewEntry);
+    // end snippet
+    try context.db.execute(
+        sql`INSERT INTO entries (title, body) VALUES ({entry.title}, {entry.body})`,
+    );
+    return ok(response.setText('Thank you!'));
+};
+
+constant handleGreeting = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> =>
+    ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
+
+constant routes = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .add('GET', '/entries/:id', handleEntry)
+    .add('POST', '/entries', handleSigning)
+    .add('GET', '/greetings/:name', handleGreeting);
+
+constant respond = (request: Request, response: Response, context: Context): Response =>
+    routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond, context = Context({ db }));

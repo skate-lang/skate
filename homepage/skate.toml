@@ -1,0 +1,36 @@
+[project]
+skate = '0.3'
+source = 'site'
+
+# Skate's homepage: the landing page, Install and News, served by the
+# app in `site/`. Unlike the rest of the repository it's pinned to the
+# latest release, the one `release.toml` names, not to the version main
+# carries: the `skate` line above is that release's minor, and it's
+# checked, tested and served with the programs built from the
+# release's tag. From the repository's root:
+#
+#   make homepage        serves it at http://127.0.0.1:8900, rebuilding
+#                        as a file is edited
+#   make homepage-test   checks and tests it, and its examples
+#
+# Both build `skate` from the tag the first time, into
+# `target/toolchain/v<version>/`. `make release` moves the `skate` line
+# and `release.toml` to each version it releases. The code the landing
+# page shows is the examples app's, in `examples/`, a project of its
+# own, checked and tested with the same programs.
+
+# Where the docs site and Park are, with no `/` at the end. In
+# development, the copies served beside this one; the production
+# domains aren't decided yet.
+[profiles.development.parameters]
+docs = 'http://127.0.0.1:8901'
+packages = 'http://127.0.0.1:8902'
+
+[profiles.production.parameters]
+docs = 'https://DOC_DOMAIN'
+packages = 'https://PARK_DOMAIN'
+
+# The project's own sites take 890x: the homepage 8900, the docs 8901,
+# Park 8902 and the status page 8903.
+[profiles.development.server]
+address = '127.0.0.1:8900'

@@ -1,0 +1,145 @@
+//! The pages: the landing page, Install, the news and each post, and
+//! the page for an address with nothing there.
+
+import @skate.html [html, Html];
+import layout [renderPage];
+import news [formatDate, Post];
+import site [repository, Site];
+import snippets [Snippet];
+
+// The reasons beside the landing page's heading: a title and a line.
+type Reason = { title: string, text: string };
+
+constant reasons = [
+    Reason({
+        title: 'Strict types, checked before it runs',
+        text: 'A mistake is a message from the checker with the fix in it, not a stack trace in production.',
+    }),
+    Reason({
+        title: 'Deploys like PHP',
+        text: 'One server, one built file. Every request starts clean, and everything it opened is closed when it ends.',
+    }),
+    Reason({
+        title: 'Safe unless you ask otherwise',
+        text: 'HTML is escaped, SQL is always parameterised, and an app touches only the files and hosts its skate.toml lists.',
+    }),
+    Reason({
+        title: 'One install does the web',
+        text: 'HTTP, HTML templates, SQLite and Postgres, sessions, crypto, translations and a test runner, in the standard library.',
+    }),
+];
+
+// The comparisons, one column each: the language, then why Skate.
+type Comparison = { language: string, text: string };
+
+constant comparisons = [
+    Comparison({
+        language: 'TypeScript',
+        text: 'Types that hold at the edges: a request body is read into your type or answered with a 400, so nothing untyped gets in. No tsc, bundler or node_modules to keep in step.',
+    }),
+    Comparison({
+        language: 'PHP',
+        text: 'Keep what you like: copy one file to a server and every request starts fresh. Add a type checker, templates that escape by default and queries that can’t be injected.',
+    }),
+    Comparison({
+        language: 'Python',
+        text: 'Flask’s small surface, with errors caught before you run anything. The server, the database driver and the tests come with Skate, not from a list of packages.',
+    }),
+];
+
+// A page's heading in the top band, with a line under it.
+constant renderTitle = (title: string, sub: Html): Html =>
+    html`<section class="hero title"><div class="drawing"></div><div class="in"><div><h1>{title}</h1><p class="sub">{sub}</p></div></div></section>`;
+
+/// `GET /`: what Skate is, why it over the languages it's compared
+/// with, and what its code looks like.
+export constant renderHome = (site: Site): Html => {
+    constant release = site.release;
+    constant guestbook = `{repository}/tree/v{release.version}/examples/guestbook`;
+    constant renderReason = (reason: Reason): Html =>
+        html`<li><b>{reason.title}</b>{reason.text}</li>`;
+    constant renderComparison = (comparison: Comparison): Html =>
+        html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2><p>{comparison.text}</p><a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
+    constant renderSnippet = (snippet: Snippet): Html =>
+        html`<article class="code"><span class="label">{snippet.label}</span><h3>{snippet.title}</h3><p>{snippet.text}</p><pre><code class="language-skate">{snippet.code}</code></pre></article>`;
+    return renderPage(
+        site,
+        'home',
+        'Skate, a strictly typed language for the web',
+        'Skate is a strictly typed programming language for web apps and JSON APIs.',
+        html`<section class="hero"><div class="drawing"></div><div class="in">
+<div><h1>A strictly typed language for the web.</h1><p class="sub">Skate is a programming language for web apps and JSON APIs: write a handler, run <b>skate serve</b>, and it answers requests. Programs run on Skate’s own bytecode VM today; native binaries come later.</p>
+<div class="cta"><a class="btn primary" href="/install">Install Skate {release.minor}</a><a class="btn secondary" href="{site.links.docs}/{release.minor}/">Read the docs</a></div></div>
+<ul class="why">{reasons.map(renderReason)}</ul>
+</div></section>
+<section class="cards">{comparisons.map(renderComparison)}</section>
+<section class="codes"><h2>What it looks like</h2><p class="intro">Four pieces of the guestbook example, which is also written in PHP, Python and TypeScript to compare.</p>
+<div class="pairs">{site.snippets.map(renderSnippet)}</div></section>`,
+    );
+};
+
+/// `GET /install`: the steps for the release, and the docs' Install
+/// page for everything else.
+export constant renderInstall = (site: Site): Html => {
+    constant release = site.release;
+    constant docs = `{site.links.docs}/{release.minor}`;
+    constant steps = `git clone --branch v{release.version} {repository}.git
+cd skate
+make                 # builds the programs, as you
+sudo make install    # copies them into /usr/local/bin
+skate --version      # skate {release.version}`;
+    constant start = `skate init hello
+cd hello
+skate serve --profile development    # http://127.0.0.1:8080`;
+    return renderPage(
+        site,
+        'install',
+        `Install Skate {release.minor}`,
+        `How to install Skate {release.version}.`,
+        html`{renderTitle(`Install Skate {release.minor}`, html`Skate is built from source for now, with Rust 1.85 or newer, <code>make</code> and <code>git</code>, on macOS or Linux.`)}
+<div class="prose">
+<p>From a folder of your choice, clone the release and build it:</p>
+<pre><code class="language-sh">{steps}</code></pre>
+<p>Then start a web app and serve it:</p>
+<pre><code class="language-sh">{start}</code></pre>
+<p>Installing somewhere you can write without <code>sudo</code>, updating, uninstalling and editor support are on <a href="{docs}/learn/install">the docs’ Install page</a>. <a href="{docs}/learn/first-app/hello">Your first app</a> builds an app in steps.</p>
+</div>`,
+    );
+};
+
+/// `GET /news`: every post, newest first.
+export constant renderNews = (site: Site): Html => {
+    constant renderEntry = (post: Post): Html =>
+        html`<li><time class="date" datetime="{post.date}">{formatDate(post.date)}</time><a href="/news/{post.id}">{post.title}</a><p>{post.summary}</p></li>`;
+    return renderPage(
+        site,
+        'news',
+        'News · Skate',
+        'News about Skate: a post for each release.',
+        html`{renderTitle('News', html`A post for each release: what’s new, and what to change.`)}
+<div class="prose"><ul class="posts">{site.posts.map(renderEntry)}</ul></div>`,
+    );
+};
+
+/// `GET /news/<id>`: one post.
+export constant renderPost = (site: Site, post: Post): Html =>
+    renderPage(
+        site,
+        'news',
+        `{post.title} · Skate`,
+        post.summary,
+        html`{renderTitle(post.title, html`<time datetime="{post.date}">{formatDate(post.date)}</time>`)}
+<article class="prose">{post.body}
+<p><a href="/news">All the news</a></p></article>`,
+    );
+
+/// Any address with no page: a page saying so, in the layout.
+export constant renderNotFound = (site: Site, path: string): Html =>
+    renderPage(
+        site,
+        'other',
+        'Page not found · Skate',
+        'There’s no page at this address.',
+        html`{renderTitle('Page not found', html`There’s no page at <code>{path}</code>.`)}
+<div class="prose"><p>Try <a href="/">the homepage</a>, <a href="/news">the news</a> or <a href="{site.links.docs}/{site.release.minor}/">the docs</a>.</p></div>`,
+    );

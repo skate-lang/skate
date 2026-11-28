@@ -1,0 +1,25 @@
+import @skate.http [Request];
+import @skate.test [assertEqual, createResponse, test];
+import index [app];
+
+// snippet: test
+test('the greeting is JSON', () => {
+    constant sent = app.onRequest(
+        Request.create('GET', '/greetings/Ada'),
+        createResponse(),
+        app.context,
+    );
+    constant text = string(sent.body) ?? panic('text');
+    assertEqual(text, '{"greeting":"Hello","name":"Ada"}');
+});
+// end snippet
+
+test('a page escapes the name it was given', () => {
+    constant sent = app.onRequest(
+        Request.create('GET', '/?name=%3Cb%3EAda'),
+        createResponse(),
+        app.context,
+    );
+    constant text = string(sent.body) ?? panic('text');
+    assertEqual(text.contains('<h1>Hello, &lt;b&gt;Ada!</h1>'), true);
+});
