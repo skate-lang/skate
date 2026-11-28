@@ -67,7 +67,7 @@ skate = '0.4'
 '@local.shared' = { path = '../shared', allow = ['files'] }
 ```
 
-- **The folder holds a library project**: a `skate.toml` with `[package]`, which gives the name it's imported by (`import @local.shared [slugify];`) and the files a dependent may import (E0775). The path is relative to the folder holding the dependent's `skate.toml` ([`skate.toml`](skate-toml.md)).
+- **The folder holds a library project**: a `skate.toml` with `[package]`, which gives the name it's imported by (`import @local.shared [slugify];`) and the files a dependent may import (E0775). The path is relative to the folder holding the dependent's `skate.toml` ([`path`](skate-toml/dependencies.md#path)).
 - **The dependency's key is the library's own `[package] name`** (E0773), so every project and every import writes it the same way. Any name but `@skate` works. **Name code that's never published `@local.<name>`**, by convention; a library you mean to publish can carry its own namespace from the start, so that publishing it changes `path = …` to `git = …` and a version, and no import. An `@local` name can't come from git, and no published package may use one.
 - **Both name the same Skate**: the library's `[project] skate` equals its dependent's (E0774), since it's compiled with it. This loosens once packages can name the oldest Skate they run on **(later)**.
 - **Any project may have path dependencies**, an app or a library, and a library's own are found from its folder. **A project with one can't be published**: a package fetched from git whose `skate.toml` has a `path` dependency is refused, naming the line, and the registry will refuse one too **(later)**.

@@ -164,7 +164,7 @@ error[E0776]: `@local.shared` needs network, which this project doesn't allow it
 
 `skate check --write` won't add the grant: only a person decides what a dependency may do. There are three ways on:
 
-- **Grant it where it's wanted.** In the shop's `skate.toml`, the line the help gives, `'@local.shared' = { path = '../shared', allow = ['network'] }`, with the service in `[network] destinations` ([`skate.toml`](../tools/skate-toml.md)). The wiki needs the same grant while the client is in the library it uses.
+- **Grant it where it's wanted.** In the shop's `skate.toml`, the line the help gives, `'@local.shared' = { path = '../shared', allow = ['network'] }`, with the service in `[network] destinations` ([`destinations`](../tools/skate-toml/network.md#destinations)). The wiki needs the same grant while the client is in the library it uses.
 - **Keep the network out of the shared library.** Put the client in the shop, or in a second library, `@local.stock`, that only the shop depends on, so the wiki's grant stays empty.
 - **Hand the client in.** The shop makes the client, and the shared code takes it as a parameter: using a client it's given needs no capability ([Packages](../tools/packages.md)).
 

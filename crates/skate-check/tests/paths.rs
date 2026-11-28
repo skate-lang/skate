@@ -300,7 +300,7 @@ fn the_lock_records_the_library_s_folder() {
 /// tools' link library does: its files are its own project's, which
 /// claims what's under its `source`, so the dependent's check doesn't
 /// read them as its own (where the error here would be reported).
-// describes: "tools/skate-toml"
+// describes: "tools/skate-toml#which-project"
 #[test]
 fn a_project_inside_another_is_its_own() {
     let dir = tempfile::tempdir().unwrap();
