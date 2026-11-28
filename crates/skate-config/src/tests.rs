@@ -45,6 +45,7 @@ fn skate_fix_apply(
     }
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn skate_names_the_oldest_version_that_runs_the_project() {
     // The same minor: runs. Before 1.0, any other minor is refused, newer
@@ -64,6 +65,7 @@ fn skate_names_the_oldest_version_that_runs_the_project() {
     assert!(!runs("0.9", "1.0"));
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn skate_is_read_as_major_and_minor_only() {
     assert_eq!(
@@ -92,6 +94,7 @@ fn skate_is_read_as_major_and_minor_only() {
     }
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn skate_is_required_and_the_fix_adds_this_version() {
     // Under an existing `[project]`, and as a new heading when there's
@@ -121,6 +124,7 @@ fn skate_is_required_and_the_fix_adds_this_version() {
     assert_eq!(fixed, "[project]\nskate = '0.1'\n");
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn a_malformed_skate_is_refused_saying_why() {
     for (value, problem) in [
@@ -142,6 +146,7 @@ fn a_malformed_skate_is_refused_saying_why() {
     }
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn an_older_skate_refuses_the_project_naming_the_version_it_needs() {
     // A version before the one main carries, which the release's move
@@ -165,6 +170,7 @@ fn an_older_skate_refuses_the_project_naming_the_version_it_needs() {
     assert_eq!(fixed, "[project]\nskate = '1.6'\n");
 }
 
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
     let text = "[project]\nskate = '0.1'\nsource = 'src'\n";
@@ -200,6 +206,7 @@ fn a_newer_skate_before_one_refuses_another_minor_and_the_fix_moves_it() {
 
 /// A 0.1 project read by 0.2 is told what 0.2 changed and what to do
 /// about it, not only that the version moved: `[files]` turned strict.
+// describes: "tools/skate-toml/project#skate"
 #[test]
 fn moving_a_project_from_0_1_says_it_needs_a_files_section() {
     // Spelt through `running`, as above.
@@ -295,6 +302,7 @@ fn development(config: &Config) -> &Profile {
     config.profile("development").expect("development")
 }
 
+// describes: "tools/skate-toml#profiles", "tools/skate-toml/server", "tools/skate-toml/limits"
 #[test]
 fn an_empty_file_has_every_default() {
     let (config, problems) = check("");
@@ -355,6 +363,7 @@ fn an_empty_file_has_every_default() {
     assert!(!production.is_development());
 }
 
+// describes: "tools/skate-toml#profiles", "tools/skate-toml/log"
 #[test]
 fn development_differs_from_production_only_in_its_log() {
     let (config, problems) = check("");
@@ -374,6 +383,7 @@ fn development_differs_from_production_only_in_its_log() {
     assert!(development.is_development());
 }
 
+// describes: "tools/skate-toml/server", "tools/skate-toml/limits", "tools/skate-toml/log", "tools/skate-toml/timers"
 #[test]
 fn settings_are_read() {
     let (config, problems) = check(
@@ -492,6 +502,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
     assert!(!qa.is_development());
 }
 
+// describes: "tools/skate-toml#profiles"
 #[test]
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
@@ -534,6 +545,7 @@ fn a_declared_profile_must_set_every_setting() {
     assert!(!problems.contains("E0705"), "{problems}");
 }
 
+// describes: "tools/skate-toml#profiles"
 #[test]
 fn a_built_in_profile_may_set_only_some_settings() {
     for text in [
@@ -547,6 +559,7 @@ fn a_built_in_profile_may_set_only_some_settings() {
 /// `[profiles.<name>.websockets]` (decisions: *WebSockets and pub/sub*,
 /// 14): each setting read as written, the rest keeping production's
 /// defaults, and the other profile keeping its own.
+// describes: "tools/skate-toml/websockets"
 #[test]
 fn websocket_settings_are_read() {
     let (config, problems) = check(
@@ -577,6 +590,7 @@ fn websocket_settings_are_read() {
 /// Each `[websockets]` setting's wrong values, with the diagnostic a
 /// reader gets: the wrong type (E0702), a value that can't be right
 /// (E0703), and a misspelt name (E0701).
+// describes: "tools/skate-toml/websockets"
 #[test]
 fn a_websocket_setting_that_cant_be_right_is_refused() {
     let at = "[profiles.production.websockets]\n";
@@ -653,6 +667,7 @@ help: did you mean `maximum`?
 /// `[profiles.<name>.subscriptions]` (decisions: *WebSockets and
 /// pub/sub*, 22 and 24): each setting read as written, the rest keeping
 /// production's defaults, and a value that can't be right refused.
+// describes: "tools/skate-toml/subscriptions"
 #[test]
 fn subscription_settings_are_read() {
     let (config, problems) =
@@ -684,6 +699,7 @@ fn subscription_settings_are_read() {
 /// production's defaults, the other profile its own, and a value that
 /// can't be right refused. It has no `state` or `message`: a stream's
 /// state is held to `websockets.state`, and nothing comes in.
+// describes: "tools/skate-toml/event-streams"
 #[test]
 fn event_stream_settings_are_read() {
     let (config, problems) =
@@ -824,6 +840,7 @@ fn number(text: &str) -> ParameterKind {
 /// TOML spells a whole number several ways; the program gets one, in
 /// decimal, so `0x1F` isn't read as the text `1F` and `1_000` isn't read
 /// as `1`. A fraction keeps its digits.
+// describes: "tools/skate-toml/parameters"
 #[test]
 fn parameters_keep_toml_values_in_order() {
     let (entries, problems) = parameters(
@@ -859,6 +876,7 @@ fn parameters_keep_toml_values_in_order() {
 
 /// Each profile has its own table, and one that writes none has an empty
 /// one with nowhere to point: the built-in profiles exist unwritten.
+// describes: "tools/skate-toml/parameters"
 #[test]
 fn each_profile_has_its_own_parameters() {
     let (config, problems) = check("[profiles.development.parameters]\npayments = 'sandbox'\n");
@@ -921,6 +939,7 @@ fn destinations(profile: &Profile) -> Vec<String> {
 /// adds to it; with none, nothing may be reached. The witnesses: the
 /// development profile's mock isn't production's, a scheme's own port is
 /// left out of the text, and a declared profile needn't write any.
+// describes: "tools/skate-toml/network#destinations"
 #[test]
 fn destinations_are_listed_once_and_added_to_by_a_profile() {
     let (empty, problems) = check("");
@@ -952,6 +971,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
 
 /// What an entry allows: its scheme and port exactly, a `*.` only the
 /// subdomains (not the parent itself), `https://*` any host by name.
+// describes: "tools/skate-toml/network#destinations"
 #[test]
 fn a_destination_allows_its_scheme_host_and_port() {
     let (config, problems) = check(
@@ -981,6 +1001,7 @@ fn a_destination_allows_its_scheme_host_and_port() {
 /// A Redis server is listed by its scheme, and the scheme is part of the
 /// entry: plain text and TLS are two destinations even on one host and
 /// port, so listing one never allows the other. Both default to 6379.
+// describes: "tools/skate-toml/network#destinations"
 #[test]
 fn a_redis_destination_names_plain_text_or_tls() {
     assert_eq!(crate::default_port("redis"), 6379);
@@ -1006,6 +1027,7 @@ fn a_redis_destination_names_plain_text_or_tls() {
 }
 
 /// Each malformed entry is reported, with the form to write.
+// describes: "tools/skate-toml/network#destinations"
 #[test]
 fn a_destination_with_a_path_or_a_bare_star_is_refused() {
     for (entry, says) in [
@@ -1027,6 +1049,7 @@ fn a_destination_with_a_path_or_a_bare_star_is_refused() {
 /// `[http] trustedOrigins` is every profile's, a profile's own adding to
 /// it, each written back as a browser sends `Origin`: the scheme's own
 /// port left out, the host lowercase.
+// describes: "tools/skate-toml/http#trustedOrigins"
 #[test]
 fn trusted_origins_are_listed_once_and_added_to_by_a_profile() {
     let (empty, problems) = check("");
@@ -1061,6 +1084,7 @@ fn trusted_origins_are_listed_once_and_added_to_by_a_profile() {
 
 /// A trusted origin is one site: a wildcard, a path or a missing scheme
 /// is refused with the form to write.
+// describes: "tools/skate-toml/http#trustedOrigins"
 #[test]
 fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
     for (entry, says) in [
@@ -1088,6 +1112,7 @@ fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
 /// optional even in a declared profile: unset, relative paths start
 /// from the folder holding `skate.toml` (or the `.sk8r`); relative, from
 /// that folder; absolute, from itself.
+// describes: "tools/skate-toml/profiles#workingDirectory"
 #[test]
 fn working_directory_is_optional_and_resolved_from_the_default() {
     let base = Path::new("/srv/guestbook");
@@ -1135,6 +1160,7 @@ const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.
+// describes: "tools/skate-toml/profiles#workingDirectory"
 #[test]
 fn a_working_directory_that_cant_be_one_is_refused() {
     for (value, says) in [
@@ -1157,6 +1183,7 @@ fn a_working_directory_that_cant_be_one_is_refused() {
 /// working directory. The witnesses: production's files aren't
 /// development's, and a relative file lands under `workingDirectory`, not
 /// beside `skate.toml`.
+// describes: "tools/skate-toml/daemon"
 #[test]
 fn daemon_files_are_optional_and_resolved_from_the_working_directory() {
     let base = Path::new("/srv/guestbook");
@@ -1206,6 +1233,7 @@ fn daemon_files_are_optional_and_resolved_from_the_working_directory() {
 
 /// A `[daemon]` file that can't be one is refused (E0703, E0702 for the
 /// wrong type) with what to write instead.
+// describes: "tools/skate-toml/daemon"
 #[test]
 fn a_daemon_file_that_cant_be_one_is_refused() {
     for (value, code, says, help) in [
@@ -1274,6 +1302,7 @@ fn entries(list: &[FileEntry]) -> Vec<String> {
 /// section, nothing may be opened. The witnesses: development's scratch
 /// folder isn't production's, a folder keeps its `/` and a file doesn't,
 /// and an entry both lists name is kept once.
+// describes: "tools/skate-toml/files"
 #[test]
 fn files_are_listed_once_and_added_to_by_a_profile() {
     let (empty, problems) = check("");
@@ -1301,6 +1330,7 @@ fn files_are_listed_once_and_added_to_by_a_profile() {
 
 /// Each entry that can't be one is refused with why and what to write;
 /// the near misses beside them are accepted.
+// describes: "tools/skate-toml/files"
 #[test]
 fn a_files_entry_that_says_too_much_or_nothing_is_refused() {
     for (entry, says) in [
@@ -1339,6 +1369,7 @@ fn a_files_entry_that_says_too_much_or_nothing_is_refused() {
 /// `[http] destinations` has moved to `[network]`: the old place is an
 /// error whose fix moves the line, for the top level and a profile, and
 /// the fixed file reads without problems.
+// describes: "tools/skate-toml/network#destinations"
 #[test]
 fn destinations_in_http_are_moved_to_network() {
     let (codes, fixed) = read_as(
@@ -1375,6 +1406,7 @@ const LOG_FILE: &str = "[profiles.production.daemon]\nlogFile = 'app.log'\n";
 /// `rotateLog` takes the hour counts that divide a day and whole days,
 /// each read with its `keepLogs` (decisions: *Daemon mode and server
 /// control*, log rotation; `docs/0.4/tools/log.md`, *Rotating the log*).
+// describes: "tools/skate-toml/daemon#rotateLog"
 #[test]
 fn log_rotation_is_read_at_each_interval_it_allows() {
     let (empty, _) = check(LOG_FILE);
@@ -1420,6 +1452,7 @@ fn log_rotation_is_read_at_each_interval_it_allows() {
 /// An interval that doesn't divide a day, or isn't one at all, is
 /// refused listing the ones that work (E0723); a whole number of days
 /// written in hours is moved to days by the fix.
+// describes: "tools/skate-toml/daemon#rotateLog"
 #[test]
 fn a_rotation_interval_that_doesnt_divide_a_day_is_refused_with_the_list() {
     let (config, problems) = check(&format!("{LOG_FILE}rotateLog = '5h'\nkeepLogs = 14\n"));
@@ -1474,6 +1507,7 @@ fn a_rotation_interval_that_doesnt_divide_a_day_is_refused_with_the_list() {
 /// `rotateLog` needs `keepLogs` and a `logFile` to rotate, and
 /// `keepLogs` needs `rotateLog` (E0724), each refused with the line to
 /// add; the lines given make a file with nothing to report.
+// describes: "tools/skate-toml/daemon#rotateLog", "tools/skate-toml/daemon#keepLogs"
 #[test]
 fn rotate_log_and_keep_logs_come_together() {
     let text = format!("{LOG_FILE}rotateLog = '1d'\n");
@@ -1562,6 +1596,7 @@ fn rotate_log_and_keep_logs_come_together() {
 
 /// `[scripts.<name>]` declares a script: its file, and grants that add to
 /// the profile's for that script only, never to the profile itself.
+// describes: "tools/skate-toml/scripts"
 #[test]
 fn a_script_is_declared_with_its_own_grants() {
     let (config, problems) = check(
@@ -1611,6 +1646,7 @@ fn a_script_is_declared_with_its_own_grants() {
 
 /// A script's name can't hold `.` or `/` (`skate run` would read it as
 /// a path), it needs an `entrypoint`, and its table holds nothing else.
+// describes: "tools/skate-toml/scripts"
 #[test]
 fn a_script_table_says_what_it_gets_wrong() {
     let (config, problems) = check("[scripts.'old.prune']\nentrypoint = 'scripts/prune.sk8'\n");
@@ -1642,6 +1678,7 @@ fn proxy_settings(lines: &str) -> String {
 /// No proxy is trusted by default; `trustedProxies` reads addresses,
 /// ranges and `'unix'`, and a range covers exactly the addresses that
 /// share its first bits, in its own family.
+// describes: "tools/skate-toml/http#trustedProxies", "tools/skate-toml/http#forwardedHeader"
 #[test]
 fn trusted_proxies_are_read_with_their_header() {
     let (empty, problems) = check("");
@@ -1675,6 +1712,7 @@ fn trusted_proxies_are_read_with_their_header() {
 /// An entry that isn't an address, a range or `'unix'` is refused with
 /// the entry to write instead, and so is a range that trusts every
 /// address.
+// describes: "tools/skate-toml/http#trustedProxies"
 #[test]
 fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
     let (config, problems) = check(&proxy_settings(
@@ -1758,6 +1796,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
 /// `forwardedHeader` is one of the two headers, lowercase; one in
 /// capitals is told to write it in lowercase, and any other header
 /// lists the two.
+// describes: "tools/skate-toml/http#forwardedHeader"
 #[test]
 fn a_forwarded_header_the_server_doesnt_read_is_refused() {
     let lines = |header: &str| {
@@ -1786,6 +1825,7 @@ fn a_forwarded_header_the_server_doesnt_read_is_refused() {
 
 /// `trustedProxies` needs `forwardedHeader` and the reverse (E0768),
 /// each with the line to add; with both, nothing is reported.
+// describes: "tools/skate-toml/http#trustedProxies", "tools/skate-toml/http#forwardedHeader"
 #[test]
 fn trusted_proxies_and_forwarded_header_come_together() {
     let (config, problems) = check(&proxy_settings("trustedProxies = ['127.0.0.1']\n"));
@@ -1848,6 +1888,7 @@ fn trusted_proxies_and_forwarded_header_come_together() {
 
 /// The top-level `[http]` holds `trustedOrigins`, and refuses the
 /// proxies, which are a deployment's (E0704).
+// describes: "tools/skate-toml/http#trustedProxies"
 #[test]
 fn trusted_proxies_belong_to_a_profile() {
     let (_, problems) =
@@ -1863,6 +1904,7 @@ fn trusted_proxies_belong_to_a_profile() {
 /// A folder may be listed when a folder entry, under `read` or `write`,
 /// is it or holds it, by whole names; a file's entry never lets its
 /// folder be listed, and a `..` is never read.
+// describes: "tools/skate-toml/files"
 #[test]
 fn a_folder_entry_lets_its_folder_and_what_is_in_it_be_listed() {
     let (config, problems) =
@@ -1891,4 +1933,68 @@ fn a_folder_entry_lets_its_folder_and_what_is_in_it_be_listed() {
     ] {
         assert!(!files.allows_listing(at, refused), "{refused}");
     }
+}
+
+/// A reference entry gives a setting's value, default and place: a
+/// profile's setting a declared profile must write, one whose
+/// development default differs, and a list written at the top, in a
+/// profile and in a script, which a declared profile may leave out.
+// describes: "tools/skate-toml#profiles"
+#[test]
+fn the_reference_says_where_each_setting_goes_and_its_default() {
+    let pages = reference::write_reference_pages();
+    let page = |name: &str| {
+        pages
+            .iter()
+            .find(|page| page.name == name)
+            .unwrap_or_else(|| panic!("no `{name}` page"))
+            .text
+            .as_str()
+    };
+    let server = page("server");
+    assert!(server.starts_with("# [server]\n\nHow `skate serve` listens and runs requests.\n"));
+    assert!(server.contains(concat!(
+        "## address {#address}\n\n",
+        "Where to listen: a TCP address (`'127.0.0.1:8080'`, `'0.0.0.0:80'`, `'[::1]:8080'`), ",
+        "or a Unix socket (`'unix:/run/app.sock'`). Run behind a reverse proxy that handles TLS.\n\n",
+        "A socket's path needs no [`[files]`](files.md) entry: the setting is the declaration.\n\n",
+        "- **Value:** Text: a TCP address, `'127.0.0.1:8080'`, `'0.0.0.0:80'` or `'[::1]:8080'`, ",
+        "or a Unix socket, `'unix:/run/app.sock'`.\n",
+        "- **Default:** `'127.0.0.1:8080'`\n",
+        "- **Where:** `[profiles.<name>.server]`. A profile you declare must set it (E0705).\n\n",
+        "```toml\n[profiles.production.server]\naddress = '127.0.0.1:8080'\n```\n",
+    )));
+    assert!(
+        page("log")
+            .contains("- **Default:** `'info'` in `production`, `'debug'` in `development`\n")
+    );
+    assert!(page("files").contains(
+        "- **Where:** `[files]`, `[profiles.<name>.files]` and `[scripts.<name>.files]`. \
+         Optional in a profile you declare.\n"
+    ));
+    // A script's own daemon files aren't the server's, so they're on the
+    // scripts page, and the daemon page names only profiles.
+    assert!(page("scripts").contains("### daemon.logFile {#daemon.logFile}\n"));
+    assert!(!page("daemon").contains("scripts.<name>"));
+}
+
+/// Every example in the `skate.toml` reference is a file Skate reads
+/// without a problem, so a reader can copy any of them.
+#[test]
+fn every_example_in_the_reference_is_a_valid_file() {
+    let mut examples = 0;
+    for page in reference::write_reference_pages() {
+        let mut lines = page.text.lines();
+        while let Some(line) = lines.next() {
+            if line != "```toml" {
+                continue;
+            }
+            let block: Vec<&str> = lines.by_ref().take_while(|line| *line != "```").collect();
+            let text = block.join("\n") + "\n";
+            let (_, problems) = check(&text);
+            assert_eq!(problems, "", "{}.md:\n{text}", page.name);
+            examples += 1;
+        }
+    }
+    assert!(examples > 40, "{examples} examples");
 }

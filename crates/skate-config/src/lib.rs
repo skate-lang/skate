@@ -30,6 +30,7 @@ mod commands_tests;
 mod package_tests;
 mod packages;
 mod proxies;
+pub mod reference;
 mod schema;
 
 pub use commands::{
@@ -1479,23 +1480,10 @@ impl Reader {
             }
             let missing: Vec<(String, &'static Setting)> = leaves(PROFILE_SECTIONS)
                 .into_iter()
-                // A profile's destinations and files add to the top-level
-                // lists: writing none is the usual case.
-                .filter(|(_, setting)| {
-                    !matches!(
-                        setting.kind,
-                        Kind::Destinations
-                            | Kind::Origins
-                            | Kind::Files
-                            | Kind::Proxies
-                            | Kind::ForwardedHeader
-                    )
+                .filter(|(path, setting)| {
+                    let section = path.split('.').next().unwrap_or_default();
+                    schema::must_declare(section, setting)
                 })
-                // Running in the background is a choice a profile makes
-                // by writing `[daemon]`, not a setting it has to decide;
-                // so is running programs, by writing `[commands]`.
-                .filter(|(path, _)| !path.starts_with(&format!("{DAEMON}.")))
-                .filter(|(path, _)| !path.starts_with("commands."))
                 .filter(|(path, _)| !self.written.contains(&format!("profiles.{name}.{path}")))
                 .collect();
             if !missing.is_empty() {

@@ -24,6 +24,7 @@ fn programs(profile: &Profile) -> Vec<String> {
 /// witnesses: development's tool isn't production's, the other script
 /// gets nothing of the first's, a declared profile needn't write a
 /// `[commands]` at all, and `maximum` is per profile, 4 unless written.
+// describes: "tools/skate-toml/commands#run", "tools/skate-toml/commands#maximum"
 #[test]
 fn commands_are_listed_once_and_added_to_by_a_profile_and_a_script() {
     let (empty, problems) = check("");
@@ -64,6 +65,7 @@ fn commands_are_listed_once_and_added_to_by_a_profile_and_a_script() {
 
 /// Each entry that isn't one exact program is refused, saying why and
 /// what to write; `maximum` outside a profile is too.
+// describes: "tools/skate-toml/commands#run"
 #[test]
 fn a_command_that_isnt_one_exact_program_is_refused() {
     for (entry, says) in [

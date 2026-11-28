@@ -17,7 +17,7 @@ expression: text
 # this Skate's version to a file without one.
 skate = '0.4'
 
-# The directory of the project's .sk8 files, relative to this file.
+# The folder of the project's `.sk8` files, relative to this file.
 # Imports are resolved from it.
 # source = 'src'
 
@@ -30,9 +30,9 @@ skate = '0.4'
 [network]
 
 # Where the program may connect, each a scheme, host and optional port:
-# 'https://api.stripe.com', 'http://localhost:4010',
-# 'postgres://db.internal', 'redis://cache.internal'. A leading `*.`
-# allows every subdomain ('https://*.amazonaws.com'), and 'https://*'
+# `'https://api.stripe.com'`, `'http://localhost:4010'`,
+# `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`
+# allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'`
 # any public HTTPS host (never a private address). With none, the
 # program connects nowhere. A profile's list adds to this one.
 # destinations = []
@@ -43,15 +43,15 @@ skate = '0.4'
 # the profile's `workingDirectory`.
 [files]
 
-# Files and folders the program may read: 'templates/',
-# '/etc/ssl/certs/internal-ca.pem'. A database listed here is opened
+# Files and folders the program may read: `'templates/'`,
+# `'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened
 # for reading only, and never created. A profile's list adds to this one.
 # read = []
 
 # Files and folders the program may read, create, change and delete:
-# 'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own
-# files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to
-# this one.
+# `'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's
+# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds
+# to this one.
 # write = []
 
 # Which other sites' pages may send the program requests that change
@@ -60,9 +60,9 @@ skate = '0.4'
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in
-# `Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every
-# other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
-# with 403. A profile's list adds to this one.
+# `Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.
+# Every other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is
+# refused with 403. A profile's list adds to this one.
 # trustedOrigins = []
 
 # The programs the program may run with `Command`, for every profile.
@@ -71,9 +71,9 @@ skate = '0.4'
 # connects anywhere. This list says which programs, not what they do.
 [commands]
 
-# Programs the program may run, each a bare name ('git'), found on
+# Programs the program may run, each a bare name (`'git'`), found on
 # `PATH` once as the server starts and never looked up again, or an
-# absolute path ('/usr/bin/convert'). `Command.configure` must be given
+# absolute path (`'/usr/bin/convert'`). `Command.configure` must be given
 # exactly an entry. No patterns, `~` or `..`. A listed program that
 # isn't found refuses the start. A profile's list adds to this one.
 # run = []
@@ -87,32 +87,34 @@ skate = '0.4'
 [profiles.production]
 
 # The folder that relative paths the program opens while it runs start
-# from, such as the file in 'sqlite:guestbook.sqlite': absolute, or
+# from, such as the file in `'sqlite:guestbook.sqlite'`: absolute, or
 # relative to the default. The default is the folder holding this file,
 # or the folder holding the `.sk8r` when running one that `skate build`
 # wrote; never the directory the server was started in. `~` isn't
-# expanded. Paths in `embedFile` don't use it: they're read when the
-# program is compiled, from the folder holding this file.
+# expanded, so it's refused. A folder that isn't there stops
+# `skate serve` and `skate test` from starting. Paths in `embedFile`
+# don't use it: they're read when the program is compiled, from the
+# folder holding this file.
 # workingDirectory = '/var/lib/app'
 
 # How `skate serve` listens and runs requests.
 [profiles.production.server]
 
-# Where to listen: a TCP address ('127.0.0.1:8080', '0.0.0.0:80',
-# '[::1]:8080'), or a Unix socket ('unix:/run/app.sock'). Run behind a
-# reverse proxy that handles TLS.
+# Where to listen: a TCP address (`'127.0.0.1:8080'`, `'0.0.0.0:80'`,
+# `'[::1]:8080'`), or a Unix socket (`'unix:/run/app.sock'`). Run behind
+# a reverse proxy that handles TLS.
 # address = '127.0.0.1:8080'
 
 # How many requests run at once, each on its own worker thread: a number,
-# or { minimum = 2, maximum = 16 } to start with the minimum and add
+# or `{ minimum = 2, maximum = 16 }` to start with the minimum and add
 # workers while requests are waiting. The default is the number of CPU
 # cores.
 # workers = 4
 
-# Requests waiting for a worker:
-#   capacity: how many requests may wait for a worker. When the queue is
+# Requests waiting for a worker.
+#   capacity: How many requests may wait for a worker. When the queue is
 #     full, a new request is answered at once with 503 Service Unavailable.
-#   wait: how long a request may wait for a worker. One that waited
+#   wait: How long a request may wait for a worker. One that waited
 #     longer is answered with 503 without running.
 # queue = { capacity = 256, wait = '10s' }
 
@@ -199,8 +201,9 @@ skate = '0.4'
 # The log: one entry per line on standard error.
 [profiles.production.log]
 
-# The least an entry may matter and still be written: 'debug', 'info',
-# 'warning' or 'error'. The development profile keeps everything.
+# The least an entry may matter and still be written: `'debug'`,
+# `'info'`, `'warning'` or `'error'`. The development profile keeps
+# everything.
 # minimum_level = 'info'
 
 # Whether every request gets an entry when it's answered (`GET /entries
@@ -260,12 +263,12 @@ skate = '0.4'
 # standard error.
 # logFile = '/var/log/app/app.log'
 
-# How often a server started with `-d` starts a new `logFile`: '1h',
-# '2h', '3h', '4h', '6h', '8h' or '12h', or a whole number of days ('1d',
-# '7d'). Boundaries are in UTC, counted from midnight: '6h' rotates at
-# 00:00, 06:00, 12:00 and 18:00, '1d' at 00:00, and '7d' every seven
-# days counted from 1 January 1970. The old file is renamed for the
-# period it holds, `app.log.2026-11-16` (hourly,
+# How often a server started with `-d` starts a new `logFile`: `'1h'`,
+# `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'` or `'12h'`, or a whole number of
+# days (`'1d'`, `'7d'`). Boundaries are in UTC, counted from midnight:
+# `'6h'` rotates at 00:00, 06:00, 12:00 and 18:00, `'1d'` at 00:00, and
+# `'7d'` every seven days counted from 1 January 1970. The old file is
+# renamed for the period it holds, `app.log.2026-11-16` (hourly,
 # `app.log.2026-11-16T09`), then compressed to `app.log.2026-11-16.gz`.
 # Needs `keepLogs`. Use this or logrotate, not both. Not set: the server
 # never rotates its log.
@@ -280,9 +283,9 @@ skate = '0.4'
 [profiles.production.network]
 
 # Where the program may connect, each a scheme, host and optional port:
-# 'https://api.stripe.com', 'http://localhost:4010',
-# 'postgres://db.internal', 'redis://cache.internal'. A leading `*.`
-# allows every subdomain ('https://*.amazonaws.com'), and 'https://*'
+# `'https://api.stripe.com'`, `'http://localhost:4010'`,
+# `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`
+# allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'`
 # any public HTTPS host (never a private address). With none, the
 # program connects nowhere. A profile's list adds to this one.
 # destinations = []
@@ -291,15 +294,15 @@ skate = '0.4'
 # folder. Added to the top-level `[files] read` and `write`.
 [profiles.production.files]
 
-# Files and folders the program may read: 'templates/',
-# '/etc/ssl/certs/internal-ca.pem'. A database listed here is opened
+# Files and folders the program may read: `'templates/'`,
+# `'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened
 # for reading only, and never created. A profile's list adds to this one.
 # read = []
 
 # Files and folders the program may read, create, change and delete:
-# 'guestbook.sqlite', 'uploads/'. A database's entry covers SQLite's own
-# files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds to
-# this one.
+# `'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's
+# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds
+# to this one.
 # write = []
 
 # Which origins this profile also trusts, added to the top-level
@@ -308,34 +311,35 @@ skate = '0.4'
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in
-# `Origin`: 'https://admin.example.com', 'http://localhost:5173'. Every
-# other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is refused
-# with 403. A profile's list adds to this one.
+# `Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.
+# Every other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is
+# refused with 403. A profile's list adds to this one.
 # trustedOrigins = []
 
 # The proxies in front of this server, such as nginx: addresses
-# ('127.0.0.1'), ranges ('10.0.0.0/8'), or 'unix' for whatever connects
-# to the server's own Unix socket. A request from one of them has its
-# client read from `forwardedHeader`, right to left, skipping the
+# (`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever
+# connects to the server's own Unix socket. A request from one of them
+# has its client read from `forwardedHeader`, right to left, skipping the
 # proxies, and its scheme from `x-forwarded-proto` (or `proto=`). From
 # any other peer the headers are ignored, since anyone can write them:
 # the client is the peer, and none over a Unix socket. Needs
 # `forwardedHeader`.
 # trustedProxies = []
 
-# The header `trustedProxies` set to name the client: 'x-forwarded-for'
-# (nginx, HAProxy, most load balancers) or 'forwarded' (RFC 7239). Only
-# this one is read, so a client can't send the other past the proxy.
-# Required with `trustedProxies`, and has no default.
+# The header `trustedProxies` set to name the client: `'x-forwarded-for'`
+# (nginx, HAProxy, most load balancers) or `'forwarded'` (RFC 7239's
+# `for=`). Only this one is read, since trusting both would let a client
+# send the one the proxy doesn't overwrite. Required with
+# `trustedProxies`, and has no default.
 # forwardedHeader = 'x-forwarded-for'
 
 # The programs this profile may also run, added to the top-level
 # `[commands] run`, and how many may run at once.
 [profiles.production.commands]
 
-# Programs the program may run, each a bare name ('git'), found on
+# Programs the program may run, each a bare name (`'git'`), found on
 # `PATH` once as the server starts and never looked up again, or an
-# absolute path ('/usr/bin/convert'). `Command.configure` must be given
+# absolute path (`'/usr/bin/convert'`). `Command.configure` must be given
 # exactly an entry. No patterns, `~` or `..`. A listed program that
 # isn't found refuses the start. A profile's list adds to this one.
 # run = []
@@ -358,7 +362,7 @@ skate = '0.4'
 # path, with the program's grants.
 # [scripts.prune]
 # The script's file, relative to `[project] source`, as `entrypoint` is:
-# a `.sk8` file that exports `main`.
+# a `.sk8` file that exports `main`. Required.
 # entrypoint = 'scripts/prune.sk8'
 
 # Files this script may also open, added to `[files]` and the profile's

@@ -22,6 +22,16 @@ pub const CAPABILITIES: &[&str] = &[
     "crypto",
 ];
 
+/// The keys of `[package]`, each of which its page in the reference
+/// describes under a heading of its own.
+pub const PACKAGE_KEYS: &[&str] = &["name", "version", "exports", "capabilities"];
+
+/// The keys of an entry of `[dependencies]`.
+pub const DEPENDENCY_KEYS: &[&str] = &["git", "path", "version", "commit", "allow"];
+
+/// The keys of `[packages]`.
+pub const PACKAGES_KEYS: &[&str] = &["minimumReleaseAge"];
+
 /// `[package]`: this project is a library.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackageSettings {
@@ -262,7 +272,7 @@ impl Reader {
                 ("capabilities", DeValue::Array(items)) => {
                     capabilities = self.capability_list(items, "capabilities");
                 }
-                (other, _) if ["name", "version", "exports", "capabilities"].contains(&other) => {
+                (other, _) if PACKAGE_KEYS.contains(&other) => {
                     self.package_problem(
                         span,
                         &format!("`{other}` has the wrong type"),
@@ -272,12 +282,7 @@ impl Reader {
                         },
                     );
                 }
-                (other, _) => self.unknown(
-                    key.span(),
-                    other,
-                    Some("package"),
-                    &["name", "version", "exports", "capabilities"],
-                ),
+                (other, _) => self.unknown(key.span(), other, Some("package"), PACKAGE_KEYS),
             }
         }
         let missing: Vec<&str> = [
@@ -410,7 +415,7 @@ impl Reader {
                         field.span(),
                         other,
                         Some(&name),
-                        &["git", "path", "version", "commit", "allow"],
+                        DEPENDENCY_KEYS,
                     ),
                 }
             }
@@ -495,9 +500,7 @@ impl Reader {
                         "write a duration such as `'7d'`, or `'0s'` to accept any age",
                     ),
                 },
-                (other, _) => {
-                    self.unknown(key.span(), other, Some("packages"), &["minimumReleaseAge"])
-                }
+                (other, _) => self.unknown(key.span(), other, Some("packages"), PACKAGES_KEYS),
             }
         }
     }

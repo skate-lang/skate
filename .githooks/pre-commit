@@ -47,3 +47,15 @@ if [ -n "$std_files" ]; then
             "Run \`make docs\`, stage the pages it writes and commit again."
     fi
 fi
+
+# The `skate.toml` reference is written from the config schema, and the
+# committed pages must be what it writes now: checked when the schema,
+# the code that writes the pages, or a page itself is staged.
+config_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMD -- 'crates/skate-config/src/' 'docs/*/tools/skate-toml/')
+if [ -n "$config_files" ]; then
+    if ! output=$(cargo test --quiet -p skate-conformance --test config_pages 2>&1); then
+        printf '%s\n' "$output" >&2
+        fail "a \`skate.toml\` reference page isn't what the schema describes (above)." \
+            "Run \`make docs\`, stage the pages it writes and commit again."
+    fi
+fi

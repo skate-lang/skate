@@ -17,6 +17,7 @@ fn check(text: &str) -> (Config, String) {
 /// `[package]` makes a library; `[dependencies]` names a git source and
 /// one exact version or commit, with the capabilities granted;
 /// `[packages]` sets the minimum release age, 7 days by default.
+// describes: "tools/skate-toml/package", "tools/skate-toml/dependencies", "tools/skate-toml/packages"
 #[test]
 fn packages_and_dependencies_are_read() {
     let (config, problems) = check(concat!(
@@ -88,6 +89,7 @@ fn a_minimum_release_age_of_nothing_accepts_any_age() {
 /// standard library as a dependency, no source, a branch for a commit, an
 /// unknown capability, a package without exports, and `@skate` as a
 /// package's scope.
+// describes: "tools/skate-toml/package", "tools/skate-toml/dependencies"
 #[test]
 fn package_mistakes_are_refused() {
     for (text, message) in [
@@ -128,7 +130,7 @@ fn package_mistakes_are_refused() {
 /// A path dependency names a library's folder relative to this file's,
 /// and nothing to fetch: `..` is allowed, and the grant is read as for
 /// any dependency.
-// describes: "tools/skate-toml"
+// describes: "tools/skate-toml/dependencies#path"
 #[test]
 fn a_path_dependency_is_read() {
     let (config, problems) = check(concat!(
@@ -160,7 +162,7 @@ fn a_path_dependency_is_read() {
 /// A path is relative and written with `/`, so the project means the
 /// same wherever it's checked out; a path dependency has no version to
 /// pin; and `@local`, never published, can't come from a repository.
-// describes: "tools/packages#path-dependencies"
+// describes: "tools/packages#path-dependencies", "tools/skate-toml/dependencies#path"
 #[test]
 fn path_dependency_mistakes_are_refused() {
     for (text, message) in [

@@ -8,6 +8,7 @@
 # `install` only copies what `make` built, so it never runs cargo as root.
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make docs                        writes the std pages `skate doc` writes
+#                                    and the `skate.toml` reference
 #   make book                        writes the docs as one Markdown file
 #   make site                        serves the docs site at http://127.0.0.1:8901
 #   make hooks                       runs fmt/clippy on commit, tests on push
@@ -141,9 +142,17 @@ retired:
 # `skate-doc` beside it. A test checks the committed pages against
 # `skate doc` (crates/skate-conformance/tests/std_pages.rs), and the
 # pre-commit hook runs it when a std file changes.
+#
+# It also writes the `skate.toml` reference, docs/<minor>/tools/skate-toml/,
+# from the schema `skate explain config` prints
+# (crates/skate-config/src/schema.rs): the test that checks the
+# committed pages against it, crates/skate-conformance/tests/config_pages.rs,
+# writes them instead with UPDATE_GENERATED set.
 docs:
 	cargo build --quiet --bin skate --bin skate-run --bin skate-doc
 	PATH="$(CURDIR)/target/debug:$$PATH" skate-run pages $(DOCS_MINOR)
+	UPDATE_GENERATED=1 cargo test --quiet -p skate-conformance --test config_pages \
+	    every_generated_page_is_current
 
 # Writes the documentation as one Markdown file, target/book/skate-<minor>.md:
 # the current version's pages in contents.toml's order, each part a

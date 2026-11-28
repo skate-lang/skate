@@ -209,6 +209,10 @@ do for you.
   request, closed after 10s with "request headers took longer than 10s
   to arrive". Headers that start arriving and don't finish are still a
   warning.
+- **The docs have a `skate.toml` reference**: a page for each table,
+  each setting under its own heading with its value, its default,
+  where it's written and an example, written from the same source as
+  `skate explain config`, whose comments now put values in backticks.
 - **`[packages] minimumReleaseAge = '0s'` accepts a version of any
   age**, as its error's help said to write; it was refused as a
   duration that leaves nothing. A negative age is still refused.
