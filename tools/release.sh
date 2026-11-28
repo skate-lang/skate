@@ -23,10 +23,11 @@
 #      the workspace version and Cargo.lock, the editor packages that
 #      carry it (`versioned_packages`, and the Zed extension), every `skate = 'X.Y'`,
 #      `Skate X.Y.0` and `docs/X.Y/` in the tracked files outside the
-#      released docs folders (the examples, the corpus, the new docs:
-#      what names the running version), and a new
-#      `## X.(Y+1) (unreleased)` entry; then runs the tests and commits
-#      ("Start Skate X.(Y+1)").
+#      released docs folders and the homepage (the examples, the corpus,
+#      the new docs: what names the running version), and a new
+#      `## X.(Y+1) (unreleased)` entry; moves the homepage, which is
+#      pinned to the latest release, to X.Y.0 instead; then runs the
+#      tests and commits ("Start Skate X.(Y+1)").
 #
 # It doesn't push: it prints the command that does.
 #
@@ -273,8 +274,9 @@ bump() {
     # introduction, and each released version's docs folder keeps its
     # own.
     # (A superset: perl makes the exact replacements.)
+    # The homepage is left out: it's pinned to the latest release, below.
     pattern="skate = ['\"]$major\\.$minor['\"]|Skate $major\\.$minor\\.0|docs/$major\\.$minor/"
-    set -- . ':!CHANGELOG.md'
+    set -- . ':!CHANGELOG.md' ':!homepage/'
     for folder in docs/[0-9]*.[0-9]*; do
         [ "$folder" = "docs/$next" ] || set -- "$@" ":!$folder/"
     done
@@ -291,6 +293,21 @@ bump() {
         }
         s/skate = ([\x27"])\Q$ENV{CURRENT}\E\1/skate = $1$ENV{NEXT}$1/g if !$seen;
     ' CHANGELOG.md
+
+    # The homepage, pinned to the latest release, moves to the one just
+    # made rather than the next: its `release.toml` (which names the tag
+    # `make homepage` builds, and the version and install command it
+    # shows), the `skate` line of it and of its examples app, and its
+    # copy of the grammar frozen above. (`the_homepage_serves_its_release_s_files`,
+    # in skate-conformance, checks they agree.) Whether its code still
+    # compiles under the new release is `make homepage-test`'s, which
+    # needs the tag.
+    VERSION="$version" perl -pi -e 's/^version = \x27[^\x27]*\x27$/version = \x27$ENV{VERSION}\x27/' \
+        homepage/release.toml
+    CURRENT="$current" perl -pi -e 's/^skate = ([\x27"])[0-9]+\.[0-9]+\1$/skate = $1$ENV{CURRENT}$1/' \
+        homepage/skate.toml homepage/examples/skate.toml
+    cp "$frozen" homepage/assets/prism-skate.js
+    say "moved homepage/ to $version"
 }
 
 # The suite as the pre-push hook runs it, before anything is committed.
@@ -335,7 +352,9 @@ EOF
     fi
     start_commit
     say ""
-    say "Done. Nothing is pushed yet; when you're ready:"
+    say "Done. Nothing is pushed yet. The homepage now names $version:"
+    say "\`make homepage-test\` builds $tag's programs and checks it with them,"
+    say "so run it, and fix what it reports, before pushing:"
     say "    git push origin main $tag"
     exit 0
 fi
