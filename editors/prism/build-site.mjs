@@ -2,13 +2,15 @@
 // Prism's core and the languages its pages' code blocks are marked with,
 // or that Skate's templates embed, from the `prismjs` this folder pins.
 // The Skate grammar isn't in it: the site embeds `prism-skate.js` from
-// this folder and serves it beside this file.
+// this folder and serves it beside this file. The homepage serves the
+// same file, as its own copy, `homepage/assets/prism.js`, since it can
+// embed nothing from outside its folder.
 //
-//   node build-site.mjs           writes the file (`make prism-site`)
-//   node build-site.mjs --check   fails if writing it would change it,
-//                                 run by `npm test`
+//   node build-site.mjs           writes the files (`make prism-site`)
+//   node build-site.mjs --check   fails if writing them would change
+//                                 them, run by `npm test`
 //
-// The file is committed, so building the site needs no npm.
+// The files are committed, so building the sites needs no npm.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
-const target = join(here, '../../docs/site/prism.js');
+const targets = ['docs/site/prism.js', 'homepage/assets/prism.js'];
 
 // In load order: each needs the ones before it (`javascript` extends
 // `clike`; `markup` highlights `<style>` and `<script>` with `css` and
@@ -49,17 +51,20 @@ const text = [
   '',
 ].join('\n');
 
-if (process.argv.includes('--check')) {
-  let written = null;
-  try {
-    written = readFileSync(target, 'utf8');
-  } catch {}
-  if (written !== text) {
-    console.error(
-      'docs/site/prism.js differs from what build-site.mjs writes: run `make prism-site` and commit it.',
-    );
-    process.exit(1);
+for (const target of targets) {
+  const path = join(here, '../..', target);
+  if (process.argv.includes('--check')) {
+    let written = null;
+    try {
+      written = readFileSync(path, 'utf8');
+    } catch {}
+    if (written !== text) {
+      console.error(
+        `${target} differs from what build-site.mjs writes: run \`make prism-site\` and commit it.`,
+      );
+      process.exit(1);
+    }
+  } else {
+    writeFileSync(path, text);
   }
-} else {
-  writeFileSync(target, text);
 }

@@ -95,8 +95,8 @@ string, template or comment that doesn't end where it should, and on an
 `html`, `sql` or `regex` template not highlighted as its language; then
 `test/expect.mjs`, hand-written expectations for the hardest cases; then
 builds `prism-skate.min.js` and checks it highlights the examples the
-same; and last, that `docs/site/prism.js` is what `build-site.mjs`
-writes. From the repository's root, `make prism` runs it.
+same; and last, that `docs/site/prism.js` and the homepage's copy,
+`homepage/assets/prism.js`, are what `build-site.mjs` writes. From the repository's root, `make prism` runs it.
 
 The documentation site (`docs/`) highlights its code with this
 grammar: it depends on this folder as the Skate package
@@ -109,6 +109,11 @@ examples look; a fix for one is made in its copy, by hand. The
 Prism it loads first, `docs/site/prism.js`, is written from the
 `prismjs` this folder pins by `make prism-site`, and committed, so the
 site builds with no npm.
+
+The homepage (`homepage/`) is pinned to the latest release, so it
+serves the grammar frozen into that release's docs folder, as its own
+copy, `homepage/assets/prism-skate.js`, beside its copy of Prism; a
+test of the repository checks both are the same bytes as the docs'.
 
 ## License
 

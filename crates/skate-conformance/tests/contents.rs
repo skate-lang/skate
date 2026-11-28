@@ -280,6 +280,56 @@ fn a_grammar_is_required_or_refused_by_release() {
     );
 }
 
+/// The homepage (`homepage/`) is pinned to the release its
+/// `release.toml` names, and serves that release's files: it can't embed
+/// them from outside its own folder, so it keeps copies, which have to
+/// be the release's bytes. `make homepage-test` checks the same before
+/// it runs the homepage's own tests with the release's programs.
+#[test]
+fn the_homepage_serves_its_release_s_files() {
+    let root = skate_conformance::root();
+    let read = |path: &str| {
+        std::fs::read(root.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
+    };
+    let release = String::from_utf8(read("homepage/release.toml")).unwrap();
+    let version = release
+        .lines()
+        .find_map(|line| line.strip_prefix("version = '")?.strip_suffix('\''))
+        .expect("homepage/release.toml has a `version = 'X.Y.Z'` line");
+    let minor = version.rsplit_once('.').expect("a version X.Y.Z").0;
+    let project = String::from_utf8(read("homepage/skate.toml")).unwrap();
+    assert!(
+        project
+            .lines()
+            .any(|line| line == format!("skate = '{minor}'")),
+        "homepage/release.toml names {version}, so homepage/skate.toml's skate line is \
+         `skate = '{minor}'`: `make release` moves both."
+    );
+    assert!(
+        list_versions()
+            .iter()
+            .any(|(listed, released)| listed == minor && released.is_some()),
+        "homepage/release.toml names {version}, but docs/{minor}/ isn't a released version's \
+         folder: the homepage is pinned to a release."
+    );
+    for (copy, original) in [
+        (
+            "homepage/assets/prism-skate.js",
+            format!("docs/{minor}/prism-skate.js"),
+        ),
+        ("homepage/assets/prism.js", "docs/site/prism.js".to_string()),
+        (
+            "homepage/assets/favicon.svg",
+            "docs/site/favicon.svg".to_string(),
+        ),
+    ] {
+        assert!(
+            read(copy) == read(&original),
+            "{copy} differs from {original}, which it's a copy of: `cp {original} {copy}`."
+        );
+    }
+}
+
 #[test]
 fn every_page_is_listed_once_and_every_listed_page_exists() {
     let contents = read_contents();
