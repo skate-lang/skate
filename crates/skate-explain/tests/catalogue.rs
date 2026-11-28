@@ -360,13 +360,7 @@ fn load_codes(example: &str) -> Vec<String> {
 /// with, when its only file, `src/index.sk8`, has this text: its errors,
 /// or E0727 when it exports no `app`.
 fn served_codes(example: &str) -> Vec<String> {
-    let root = project_folder(&[(
-        "skate.toml".to_string(),
-        format!(
-            "[project]\nskate = '{}'\n",
-            skate_config::read_current_minor()
-        ),
-    )]);
+    let root = project_folder(&[("skate.toml".to_string(), write_project_table())]);
     std::fs::create_dir_all(root.join("src")).unwrap();
     std::fs::write(root.join("src/index.sk8"), example).unwrap();
     let project = skate_semantics::Project::from_config(&root.join("skate.toml")).unwrap();
@@ -443,6 +437,84 @@ fn path_codes(example: &str) -> Vec<String> {
     problems.extend(unread);
     let _ = std::fs::remove_dir_all(&base);
     problems.into_iter().map(|d| d.code).collect()
+}
+
+/// The `[project]` table every real `skate.toml` has, naming this Skate.
+/// The only place these tests write the version.
+fn write_project_table() -> String {
+    format!(
+        "[project]\nskate = '{}'\n",
+        skate_config::read_current_minor()
+    )
+}
+
+/// `example` with the `[project]` table its `skate.toml` leaves out
+/// supplied: a page shows only the tables that matter to its code, and
+/// a real file always has `[project] skate`, so the example is checked
+/// as that file. `whole` says the example is one `skate.toml`;
+/// otherwise each `// file: …skate.toml` part of it is one. A part that
+/// writes `[project]` itself (the pages about the version) is left as
+/// it is. The table goes at the end, so a line the example's own first
+/// line names (`# Started under …`) stays first.
+fn supply_project_table(example: &str, whole: bool) -> String {
+    let has_project = |part: &str| part.lines().any(|line| line.trim() == "[project]");
+    if whole {
+        return if has_project(example) {
+            example.to_string()
+        } else {
+            format!("{example}\n\n{}", write_project_table())
+        };
+    }
+    // The parts in order, each with the path its `// file:` line names.
+    let mut parts: Vec<(Option<&str>, String)> = vec![(None, String::new())];
+    for line in example.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            parts.push((Some(path), format!("{line}\n")));
+        } else {
+            let text = &mut parts.last_mut().unwrap().1;
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    let lacking = |(path, text): &(Option<&str>, String)| {
+        path.is_some_and(|path| path.ends_with("skate.toml")) && !has_project(text)
+    };
+    if !parts.iter().any(lacking) {
+        return example.to_string();
+    }
+    let mut supplied = String::new();
+    for part in &parts {
+        supplied.push_str(&part.1);
+        if lacking(part) {
+            supplied.push('\n');
+            supplied.push_str(&write_project_table());
+        }
+    }
+    supplied.trim_end_matches('\n').to_string()
+}
+
+/// An example that leaves `[project]` out is checked as the file it
+/// stands for, not as one naming no Skate: unsupplied, E0704's right
+/// example would be refused with E0718.
+#[test]
+fn an_example_without_a_project_table_is_checked_with_one() {
+    let page = catalogue::explain("E0704").unwrap();
+    let right = catalogue::examples(&page).1.unwrap();
+    assert!(!right.contains("[project]"), "{right}");
+    assert_eq!(config_codes(right), ["E0718"]);
+    assert!(config_codes(&supply_project_table(right, true)).is_empty());
+    // A multi-file example gets it in each `skate.toml`, and only there.
+    let supplied = supply_project_table(
+        "// file: skate.toml\n[files]\nread = ['a.txt']\n// file: src/index.sk8\nexport constant x = 1;",
+        false,
+    );
+    assert_eq!(
+        supplied,
+        format!(
+            "// file: skate.toml\n[files]\nread = ['a.txt']\n\n{}// file: src/index.sk8\nexport constant x = 1;",
+            write_project_table()
+        )
+    );
 }
 
 /// The diagnostic codes `skate.toml` with this text produces.
@@ -703,8 +775,10 @@ fn init_codes(example: &str) -> Vec<String> {
 /// entries analyses the whole standard library.
 #[test]
 fn wrong_examples_produce_their_code_and_right_examples_nothing() {
-    CATALOGUE.par_iter().for_each(|(code, explanation)| {
-        let (wrong, right) = catalogue::examples(explanation);
+    CATALOGUE.par_iter().for_each(|(code, _)| {
+        // As `skate explain` shows it, the running version filled in.
+        let explanation = catalogue::explain(code).unwrap();
+        let (wrong, right) = catalogue::examples(&explanation);
         let wrong = wrong.unwrap_or_else(|| panic!("{code} has no wrong example"));
         let right = right.unwrap_or_else(|| panic!("{code} has no right example"));
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
@@ -790,6 +864,12 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
                 )
             }
         };
+        // Each `skate.toml` with the `[project]` table its page leaves out.
+        // `config` covers E0708 and E0709 too, whose examples are files.
+        let whole =
+            |example: &str| (config || daemon || open_files) && !example.starts_with("// file: ");
+        let wrong = &supply_project_table(wrong, whole(wrong));
+        let right = &supply_project_table(right, whole(right));
         let wrong_codes = codes_for(wrong, semantic);
         assert!(
             wrong_codes.iter().any(|c| c == code),

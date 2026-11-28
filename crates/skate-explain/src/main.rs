@@ -58,8 +58,8 @@ fn main() -> ExitCode {
                 Format::Json => println!(
                     "{{\"code\":{},\"title\":{},\"explanation\":{}}}",
                     json_string(&code),
-                    json_string(catalogue::title(explanation)),
-                    json_string(explanation)
+                    json_string(catalogue::title(&explanation)),
+                    json_string(&explanation)
                 ),
                 Format::Human => print!("{explanation}"),
             }

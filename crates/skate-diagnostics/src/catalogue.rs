@@ -9,15 +9,50 @@
 //! code takes the next number in its series that neither a page nor that
 //! list holds, and `skate-explain`'s catalogue tests refuse a retired
 //! code given again, naming the next free one.
+//!
+//! A page's example `skate.toml` shows only the tables that matter to
+//! its code, leaving out the `[project]` table with `skate = '…'` that
+//! every real one has, so the pages don't change with each release (the
+//! catalogue's tests supply that table to an example without one). The
+//! pages about the version itself ([`VERSION_PAGES`]) write
+//! [`CURRENT_MINOR`], `{{current-minor}}`, where the running version
+//! goes, and [`explain`] fills it in: every reader of a page (`skate
+//! explain`, and the book through it) reads it from there, never from
+//! [`CATALOGUE`] directly.
+
+use std::borrow::Cow;
 
 include!(concat!(env!("OUT_DIR"), "/catalogue.rs"));
 
-/// The Markdown explanation of `code`, if it's documented.
-pub fn explain(code: &str) -> Option<&'static str> {
+/// The placeholder a page about the version writes for the running
+/// Skate's, as a project names it (`0.4`). It's the only one: no other
+/// part of a page changes with the release.
+pub const CURRENT_MINOR: &str = "{{current-minor}}";
+
+/// The pages whose subject is the version a project names, the only ones
+/// that may write [`CURRENT_MINOR`]: one naming a version this Skate
+/// doesn't run, one naming none, and a path dependency naming another.
+pub const VERSION_PAGES: [&str; 3] = ["E0717", "E0718", "E0774"];
+
+/// The Markdown explanation of `code`, if it's documented, with the
+/// running version filled in for [`CURRENT_MINOR`].
+pub fn explain(code: &str) -> Option<Cow<'static, str>> {
     CATALOGUE
         .binary_search_by(|(name, _)| (*name).cmp(code))
         .ok()
-        .map(|index| CATALOGUE[index].1)
+        .map(|index| fill_current_minor(CATALOGUE[index].1))
+}
+
+/// `page` with the running Skate's `MAJOR.MINOR` in place of each
+/// [`CURRENT_MINOR`], from this crate's version, which is the
+/// workspace's.
+pub fn fill_current_minor(page: &'static str) -> Cow<'static, str> {
+    if !page.contains(CURRENT_MINOR) {
+        return Cow::Borrowed(page);
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    let minor = version.rsplit_once('.').map_or(version, |(minor, _)| minor);
+    Cow::Owned(page.replace(CURRENT_MINOR, minor))
 }
 
 /// The one-line title of an explanation (its first heading, without the
@@ -41,4 +76,33 @@ pub fn examples(explanation: &str) -> (Option<&str>, Option<&str>) {
         Some(&rest[open..open + close])
     };
     (section("Wrong"), section("Right"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The placeholder is written only on the pages about the version,
+    /// each of them writes it, and what `explain` gives has the running
+    /// version in its place, never the placeholder.
+    #[test]
+    fn only_the_version_pages_name_the_current_minor() {
+        let writing: Vec<&str> = CATALOGUE
+            .iter()
+            .filter(|(_, page)| page.contains(CURRENT_MINOR))
+            .map(|(code, _)| *code)
+            .collect();
+        assert_eq!(
+            writing, VERSION_PAGES,
+            "only the pages about the version a project names write `{CURRENT_MINOR}`; \
+             another page's example leaves the `[project]` table out instead"
+        );
+        let version = env!("CARGO_PKG_VERSION");
+        let minor = &version[..version.rfind('.').unwrap()];
+        let page = explain("E0717").unwrap();
+        assert!(!page.contains("{{"), "{page}");
+        assert!(page.contains(&format!("skate = '{minor}'")), "{page}");
+        // A page without it is the text as written.
+        assert!(matches!(explain("E0704").unwrap(), Cow::Borrowed(_)));
+    }
 }
