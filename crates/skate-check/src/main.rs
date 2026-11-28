@@ -89,12 +89,6 @@ struct Args {
     #[arg(long = "match", value_name = "PATTERN", requires = "translations")]
     patterns: Vec<String>,
 
-    /// For a `.sk8r`, the most to unpack, as `[project] buildSize`
-    /// writes it: `1GB`. Without it, 256MB, whatever size the file was
-    /// built with; at most 4GB
-    #[arg(long, value_name = "SIZE", value_parser = read_build_size)]
-    build_size: Option<u64>,
-
     /// Moved to `skate build --emit`; refused with that fix.
     #[arg(long, value_name = "WHAT", hide = true)]
     emit: Option<String>,
@@ -156,20 +150,14 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
                 "`--write` changes source, and a `.sk8r` is rebuilt rather than edited: run `skate build` in its project".to_string(),
             );
         }
-        let allowed = args.build_size.unwrap_or(skate_config::DEFAULT_BUILD_SIZE);
         for path in &compiled {
-            if !check_compiled(path, allowed, output) {
+            if !check_compiled(path, output) {
                 status = exit::FAILURE;
             }
         }
         if paths.is_empty() {
             return Ok(status);
         }
-    } else if let Some(size) = args.build_size {
-        return Err(format!(
-            "`--build-size` says how much of a `.sk8r` to unpack, and none is named: name the file, `skate check app.sk8r --build-size {}`",
-            skate_config::show_size(size)
-        ));
     }
     let mut sources = Sources::read(&paths)?;
     // Nothing checked is never a pass. It read as one -- "checked 0
@@ -260,48 +248,21 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
     )))
 }
 
-/// `--build-size`: a size as `skate.toml` writes it, no more than any
-/// `.sk8r` may hold.
-fn read_build_size(text: &str) -> Result<u64, String> {
-    let size = skate_config::parse_size(text)?;
-    let largest = skate_config::LARGEST_BUILD_SIZE;
-    if size > largest {
-        return Err(format!(
-            "a `.sk8r` holds at most {0}, so no file needs more: write `--build-size {0}` or less",
-            skate_config::show_size(largest)
-        ));
-    }
-    Ok(size)
-}
-
 /// Checks a `.sk8r` as `skate serve` would before running it: written
 /// by this Skate, whole, its bytecode verifying and every native it
 /// calls here. Prints what it is, or what's wrong; returns whether it
-/// passed. It unpacks at most `allowed` bytes, whatever size the file
-/// was built with: this is the look before the file is trusted.
-fn check_compiled(path: &std::path::Path, allowed: u64, output: &Output) -> bool {
-    use skate_config::{DEFAULT_BUILD_SIZE, show_size};
-    use skate_program::ReadError;
+/// passed. It unpacks as much as the file's header records, as `skate
+/// serve` does, up to the most any `.sk8r` may hold, and refuses a file
+/// that unpacks to more than its header says.
+fn check_compiled(path: &std::path::Path, output: &Output) -> bool {
     let name = path.display();
     // Whether the problems were printed already, as diagnostics.
     let mut reported = false;
     let checked = std::fs::read(path)
         .map_err(|error| format!("couldn't read {name}: {error}"))
         .and_then(|bytes| {
-            skate_program::Compiled::from_bytes(&bytes, allowed).map_err(|error| match error {
-                ReadError::LargerThanAllowed { declared, allowed } => {
-                    let declared = show_size(declared);
-                    let limit = if allowed == DEFAULT_BUILD_SIZE {
-                        format!("the {} `skate check` unpacks unless told more", show_size(allowed))
-                    } else {
-                        format!("the {} `--build-size` allows", show_size(allowed))
-                    };
-                    format!(
-                        "{name} was built with `buildSize = '{declared}'` and unpacks to more than {limit}; if you trust it that far, run `skate check {name} --build-size {declared}`"
-                    )
-                }
-                error => format!("{name}: {error}"),
-            })
+            skate_program::Compiled::from_bytes(&bytes, skate_config::LARGEST_BUILD_SIZE)
+                .map_err(|error| format!("{name}: {error}"))
         })
         .and_then(|compiled| {
             skate_program::validate(&compiled.code, &skate_std::natives())

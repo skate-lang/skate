@@ -10,7 +10,7 @@
 
 ## A built program {#built}
 
-- **`skate check app.sk8r [--build-size <size>]`** checks a `.sk8r` as `skate serve` would before running it, and reports what it may do ([`skate build`](build.md) lists what's in the report). **It unpacks at most 256 MB**, whatever size the file was built with ([`[project] buildSize`](skate-toml/project.md#buildSize)), since it's for looking at a file before you trust it: a file larger than that is refused, naming the size it was built with and the command that reads it. **`--build-size 1GB`** raises the limit for that run, up to the 4 GB any `.sk8r` may hold, and is refused without a `.sk8r` to check.
+- **`skate check app.sk8r`** checks a `.sk8r` as `skate serve` would before running it, and reports what it may do ([`skate build`](build.md) lists what's in the report). **It unpacks the file as `skate serve` does**: as much as its header records ([`[project] buildSize`](skate-toml/project.md#buildSize), up to the 4 GB any `.sk8r` may hold), and a file that unpacks to more than its header says is refused as damaged.
 
 ## Translations {#translations}
 

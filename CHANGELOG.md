@@ -57,10 +57,8 @@ do for you.
   site that embeds its videos. It's 256 MB by default and at most
   `'4GB'`; a program over it isn't built, and the refusal gives the
   size it needs and the line to write. The `.sk8r` records it, and
-  `skate serve` and `skate run` read the file up to it. **`skate check
-  app.sk8r` still reads only 256 MB**, since it's for looking at a file
-  before you trust it: a larger one is refused with the command that
-  reads it, `skate check app.sk8r --build-size 1GB`.
+  `skate serve`, `skate run` and `skate check app.sk8r` read the file
+  up to it.
 
 - **A server whose address is taken says what to write instead.**
   `skate serve`'s refusal now names the table and the line, with the

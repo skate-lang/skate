@@ -270,15 +270,14 @@ fn a_compiled_file_is_checked_as_serve_would() {
     );
 }
 
-/// `skate check app.sk8r` unpacks only up to the default 256 MB, whatever
-/// the file was built with, since it's the look before a file is
-/// trusted: a program built with `buildSize = '512MB'` and a byte over
-/// the default is refused, naming the size and the flag, and read with
-/// the flag. The same file from a server is `skate-serve`'s
-/// `serves_a_program_built_larger_than_the_default`.
+/// `skate check app.sk8r` reads a file as `skate serve` does: as much as
+/// its header records (`[project] buildSize`), so a program built larger
+/// than the 256 MB default is checked, while a header that understates
+/// what the file unpacks to is refused as damaged. The padding is a
+/// single embedded file of zeros, a byte past the default once built.
 // describes: "tools/check#built", "tools/skate-toml/project#buildSize"
 #[test]
-fn a_compiled_file_larger_than_the_default_needs_the_flag() {
+fn a_compiled_file_is_read_as_far_as_its_header_records() {
     let dir = tempfile::tempdir().unwrap();
     let project =
         skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
@@ -291,70 +290,46 @@ fn a_compiled_file_larger_than_the_default_needs_the_flag() {
         hash: skate_semantics::embed::sha256(&contents),
         contents,
     });
+    let bytes = compiled.to_bytes(512 << 20).unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, compiled.to_bytes(512 << 20).unwrap()).unwrap();
-    let name = file.display();
+    std::fs::write(&file, &bytes).unwrap();
 
     let output = check(&[file.as_os_str()]);
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(
-        read_stderr(&output),
-        format!(
-            "error: {name} was built with `buildSize = '512MB'` and unpacks to more than the 256MB `skate check` unpacks unless told more; if you trust it that far, run `skate check {name} --build-size 512MB`\n"
-        )
-    );
-    // A flag below what it holds names the flag's size instead.
-    let output = check(&[file.as_os_str(), "--build-size".as_ref(), "200MB".as_ref()]);
-    assert_eq!(output.status.code(), Some(1));
+    assert!(output.status.success(), "{}", read_stderr(&output));
     assert!(
-        read_stderr(&output).contains(
-            "unpacks to more than the 200MB `--build-size` allows; if you trust it that far"
-        ),
+        read_stderr(&output).contains("1 embedded file (256 MB): no problems found"),
         "{}",
         read_stderr(&output)
     );
-    for size in ["512MB", "257MB"] {
-        let output = check(&[file.as_os_str(), "--build-size".as_ref(), size.as_ref()]);
-        assert!(output.status.success(), "{size}: {}", read_stderr(&output));
-        assert!(
-            read_stderr(&output).contains("1 embedded file (256 MB): no problems found"),
-            "{}",
-            read_stderr(&output)
-        );
-    }
+
+    // The same file with its header claiming 1 MB: the header is
+    // `SK8R`, the format (8 bytes), the version's length (2) and the
+    // version, then the recorded size (8, little-endian).
+    let version = u16::from_le_bytes([bytes[12], bytes[13]]) as usize;
+    let at = 14 + version;
+    let mut lying = bytes.clone();
+    lying[at..at + 8].copy_from_slice(&(1u64 << 20).to_le_bytes());
+    let file = dir.path().join("lying.sk8r");
+    std::fs::write(&file, &lying).unwrap();
+    let output = check(&[file.as_os_str()]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        read_stderr(&output).contains("(it unpacks to more than the 1MB its header records)"),
+        "{}",
+        read_stderr(&output)
+    );
 }
 
-/// `--build-size` is a size as `skate.toml` writes one, at most the 4 GB
-/// any `.sk8r` holds, and only for a `.sk8r`.
-// describes: "tools/check#built"
+/// `--build-size` is gone: `skate check` reads a `.sk8r` as far as its
+/// header records, so there's nothing to raise.
 #[test]
-fn build_size_is_refused_past_the_ceiling_and_without_a_compiled_file() {
-    let output = check(&["--build-size".as_ref(), "5GB".as_ref(), "app.sk8r".as_ref()]);
+fn check_has_no_build_size_flag() {
+    let output = check(&["--build-size".as_ref(), "1GB".as_ref(), "app.sk8r".as_ref()]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
-        read_stderr(&output).contains(
-            "a `.sk8r` holds at most 4GB, so no file needs more: write `--build-size 4GB` or less"
-        ),
+        read_stderr(&output).contains("--build-size"),
         "{}",
         read_stderr(&output)
-    );
-    let output = check(&[
-        "--build-size".as_ref(),
-        "1 GB".as_ref(),
-        "app.sk8r".as_ref(),
-    ]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(
-        read_stderr(&output).contains("` GB` isn't a unit of size"),
-        "{}",
-        read_stderr(&output)
-    );
-    let project = locate_corpus("semantic/ok/app");
-    let output = check(&["--build-size".as_ref(), "1GB".as_ref(), project.as_os_str()]);
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(
-        read_stderr(&output),
-        "error: `--build-size` says how much of a `.sk8r` to unpack, and none is named: name the file, `skate check app.sk8r --build-size 1GB`\n"
     );
 }
 

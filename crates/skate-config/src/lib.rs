@@ -923,8 +923,7 @@ pub struct ProjectSettings {
 }
 
 /// `[project] buildSize`'s default, 256 MB: over a hundred times the docs
-/// site, and four files at the embedding limit. `skate check app.sk8r`
-/// unpacks no more than this unless `--build-size` says otherwise.
+/// site, and four files at the embedding limit.
 pub const DEFAULT_BUILD_SIZE: u64 = 256 << 20;
 
 /// The most any `buildSize` may be, and any `.sk8r` unpacks to: 4 GB. A

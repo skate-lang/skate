@@ -52,7 +52,7 @@ entrypoint = 'index.sk8'
 
 The largest program `skate build` writes, measured before the `.sk8r` is compressed; embedded files make up most of a large one. At most `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size it was built with.
 
-A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. **`skate check app.sk8r` unpacks only up to `'256MB'`** whatever the file says, since it's for looking at a file before you trust it: `--build-size` raises that for one run ([`skate check`](../check.md#built)).
+A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. [`skate check app.sk8r`](../check.md#built) reads it the same way.
 
 **No setting goes past `'4GB'`** (E0703): a server holds the whole program in memory, unpacked, so files that large belong on the disk, opened through [`[files] read`](files.md#read). A `.sk8r` whose header claims more is refused by every command, as damaged.
 
