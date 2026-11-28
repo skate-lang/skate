@@ -62,7 +62,51 @@ pub struct EmbeddedFile {
     /// SHA-256 of `contents`, worked out when the file was read: checked
     /// again by `skate check` on a built program.
     pub hash: [u8; 32],
+    #[serde(with = "bytes")]
     pub contents: Vec<u8>,
+}
+
+/// A file's contents written and read as bytes, all at once, rather than
+/// as a list of numbers one at a time: the same in a `.sk8r`, and for a
+/// program with hundreds of megabytes embedded, seconds less to load.
+mod bytes {
+    pub fn serialize<S: serde::Serializer>(bytes: &[u8], to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bytes(bytes)
+    }
+
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
+        from.deserialize_byte_buf(Bytes)
+    }
+
+    struct Bytes;
+
+    impl<'de> serde::de::Visitor<'de> for Bytes {
+        type Value = Vec<u8>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a file's bytes")
+        }
+
+        fn visit_bytes<E: serde::de::Error>(self, bytes: &[u8]) -> Result<Vec<u8>, E> {
+            Ok(bytes.to_vec())
+        }
+
+        fn visit_byte_buf<E: serde::de::Error>(self, bytes: Vec<u8>) -> Result<Vec<u8>, E> {
+            Ok(bytes)
+        }
+
+        // A format without bytes of its own, such as JSON, writes a list.
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut items: A,
+        ) -> Result<Vec<u8>, A::Error> {
+            let mut bytes = Vec::with_capacity(items.size_hint().unwrap_or(0).min(1 << 20));
+            while let Some(byte) = items.next_element()? {
+                bytes.push(byte);
+            }
+            Ok(bytes)
+        }
+    }
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
