@@ -209,6 +209,9 @@ do for you.
   request, closed after 10s with "request headers took longer than 10s
   to arrive". Headers that start arriving and don't finish are still a
   warning.
+- **`[packages] minimumReleaseAge = '0s'` accepts a version of any
+  age**, as its error's help said to write; it was refused as a
+  duration that leaves nothing. A negative age is still refused.
 
 ## 0.3 (2026-11-26)
 

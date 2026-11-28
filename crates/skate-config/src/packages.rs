@@ -484,7 +484,9 @@ impl Reader {
     pub(crate) fn package_policy(&mut self, table: &DeTable<'_>) {
         for (key, value) in table {
             match (key.get_ref().as_ref(), value.get_ref()) {
-                ("minimumReleaseAge", DeValue::String(text)) => match super::duration(text) {
+                // An age, unlike the runtime's durations, may be nothing:
+                // `'0s'` accepts a version of any age.
+                ("minimumReleaseAge", DeValue::String(text)) => match minimum_age(text) {
                     Ok(age) => self.package_policy.minimum_release_age = age,
                     Err(problem) => self.invalid(
                         value.span(),
@@ -545,6 +547,18 @@ impl Reader {
             .help(help.to_string());
         self.diagnostics.push(diagnostic);
     }
+}
+
+/// `[packages] minimumReleaseAge`: a duration in the forms every setting
+/// takes, zero or more.
+fn minimum_age(text: &str) -> Result<Duration, String> {
+    let micros = skate_duration::parse(text)?;
+    if micros < 0 {
+        return Err(format!(
+            "an age of `{text}` is before nothing: it can't be negative"
+        ));
+    }
+    Ok(Duration::from_micros(micros.unsigned_abs()))
 }
 
 /// What's wrong with a path dependency's `path`, if anything: it's

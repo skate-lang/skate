@@ -68,6 +68,22 @@ fn packages_and_dependencies_are_read() {
     );
 }
 
+/// `minimumReleaseAge = '0s'` accepts a version of any age, as its error's
+/// help says to write: unlike the runtime's durations, which wait or keep
+/// something, an age of nothing means something.
+// describes: "tools/skate-toml/packages#minimumReleaseAge"
+#[test]
+fn a_minimum_release_age_of_nothing_accepts_any_age() {
+    let (config, problems) = check("[packages]\nminimumReleaseAge = '0s'\n");
+    assert_eq!(problems, "");
+    assert_eq!(config.package_policy.minimum_release_age, Duration::ZERO);
+    let (_, problems) = check("[packages]\nminimumReleaseAge = '-1d'\n");
+    assert!(
+        problems.contains("packages.minimumReleaseAge"),
+        "{problems}"
+    );
+}
+
 /// Each mistake gets its own message: a range instead of a version, the
 /// standard library as a dependency, no source, a branch for a commit, an
 /// unknown capability, a package without exports, and `@skate` as a
