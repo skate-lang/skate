@@ -40,6 +40,15 @@ do for you.
   type now has two `FileError` arms, so keep one. Only `@skate.io`
   makes a `FileError`, so one built by hand (`OpenError({ path,
   problem, reason })`) has to go.
+- **A `.sk8r` is compressed with zstd**, always, so it's a third to a
+  sixth of its old size (the docs site's 1.8 MB is 280 KB, hello's
+  100 KB is 33 KB); building takes a little longer (0.15 s for the
+  docs site), and starting no longer. Its header isn't compressed, so
+  a file from another build still names the version that wrote it.
+  **Run `skate build` again for every `.sk8r`**: one built before is
+  refused, with that fix. A program over 256 MB once built isn't
+  written, and a file that would unpack past that is refused as
+  damaged.
 
 ### Other changes
 
