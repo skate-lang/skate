@@ -9,7 +9,7 @@
 #   make uninstall [PREFIX=...]      removes exactly those programs
 #   make docs                        writes the std pages `skate doc` writes
 #   make book                        writes the docs as one Markdown file
-#   make site                        serves the docs site at http://127.0.0.1:8091
+#   make site                        serves the docs site at http://127.0.0.1:8901
 #   make hooks                       runs fmt/clippy on commit, tests on push
 #   make release [DRY_RUN=1]         releases the version main carries
 #                                    (see tools/release.sh)
