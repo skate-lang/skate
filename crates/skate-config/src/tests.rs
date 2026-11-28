@@ -587,6 +587,62 @@ fn websocket_settings_are_read() {
     );
 }
 
+/// `[project] buildSize`: 256 MB unless written, read as a size, and
+/// refused past 4 GB, the ceiling every reader of a `.sk8r` keeps, with
+/// the default kept. 4 GB itself is allowed and one kilobyte more isn't.
+// describes: "tools/skate-toml/project#buildSize"
+#[test]
+fn build_size_is_read_and_refused_past_the_ceiling() {
+    let (config, problems) = check("");
+    assert_eq!(problems, "");
+    assert_eq!(config.project.build_size, 256 << 20);
+    assert_eq!(DEFAULT_BUILD_SIZE, 256 << 20);
+    assert_eq!(
+        schema::BUILD_SIZE.default,
+        Some(format!("'{}'", show_size(DEFAULT_BUILD_SIZE)).as_str())
+    );
+    let (config, problems) = check("[project]\nbuildSize = '1GB'\n");
+    assert_eq!(problems, "");
+    assert_eq!(config.project.build_size, 1 << 30);
+    let (config, problems) = check("[project]\nbuildSize = '4GB'\n");
+    assert_eq!(problems, "");
+    assert_eq!(config.project.build_size, 4 << 30);
+
+    let (config, problems) = check("[project]\nbuildSize = '4194305KB'\n");
+    assert_eq!(
+        problems,
+        "error[E0703]: `buildSize` can be at most `'4GB'`, and this is `'4194305KB'`
+  ╭▸ skate.toml:2:13
+  │
+2 │ buildSize = '4194305KB'
+  │             ━━━━━━━━━━━ the value of `buildSize`
+  │
+  ╰ help: write `buildSize = '4GB'` or less, and keep files larger than that on the disk, listed under `[files] read`, rather than embedding them
+
+"
+    );
+    assert_eq!(config.project.build_size, 256 << 20);
+
+    for (case, headline) in [
+        (
+            "buildSize = '0MB'",
+            "error[E0703]: a size of zero leaves nothing",
+        ),
+        (
+            "buildSize = '1TB'",
+            "error[E0703]: `TB` isn't a unit of size",
+        ),
+        (
+            "buildSize = 1073741824",
+            "error[E0702]: `buildSize` is a size in quotes, such as `'128MB'`",
+        ),
+    ] {
+        let (config, problems) = check(&format!("[project]\n{case}\n"));
+        assert_eq!(problems.lines().next(), Some(headline), "{case}");
+        assert_eq!(config.project.build_size, 256 << 20, "{case}");
+    }
+}
+
 /// Each `[websockets]` setting's wrong values, with the diagnostic a
 /// reader gets: the wrong type (E0702), a value that can't be right
 /// (E0703), and a misspelt name (E0701).
@@ -932,7 +988,7 @@ fn durations_and_sizes_are_shown_as_written() {
         duration(&show_duration(Duration::from_millis(1500))),
         Ok(Duration::from_millis(1500))
     );
-    assert_eq!(size(&show_size(1536 << 10)), Ok(1536 << 10));
+    assert_eq!(parse_size(&show_size(1536 << 10)), Ok(1536 << 10));
 }
 
 fn destinations(profile: &Profile) -> Vec<String> {

@@ -917,7 +917,21 @@ pub struct ProjectSettings {
     pub skate_at: Option<Span>,
     /// Where `source`'s value is written, when it is.
     pub source_at: Option<Span>,
+    /// `buildSize`: the largest program `skate build` writes, in bytes,
+    /// before it's compressed. At most [`LARGEST_BUILD_SIZE`].
+    pub build_size: u64,
 }
+
+/// `[project] buildSize`'s default, 256 MB: over a hundred times the docs
+/// site, and four files at the embedding limit. `skate check app.sk8r`
+/// unpacks no more than this unless `--build-size` says otherwise.
+pub const DEFAULT_BUILD_SIZE: u64 = 256 << 20;
+
+/// The most any `buildSize` may be, and any `.sk8r` unpacks to: 4 GB. A
+/// server holds the whole program in memory, unpacked, and a process
+/// that needs more than this for its code and embedded files should
+/// keep the files on the disk.
+pub const LARGEST_BUILD_SIZE: u64 = 4 << 30;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerSettings {
@@ -1687,8 +1701,21 @@ impl Reader {
                 self.skate_at = Some(value.span());
             }
             self.value_at.insert(path.clone(), value.span());
-            if let Some(value) = self.value(setting, value) {
-                self.values.insert(path, value);
+            if let Some(read) = self.value(setting, value) {
+                if path == "project.buildSize"
+                    && let Value::Size(bytes) = read
+                    && bytes > LARGEST_BUILD_SIZE
+                {
+                    let largest = show_size(LARGEST_BUILD_SIZE);
+                    self.invalid(
+                        value.span(),
+                        name,
+                        &format!("`buildSize` can be at most `'{largest}'`, and this is `'{}'`", show_size(bytes)),
+                        &format!("write `buildSize = '{largest}'` or less, and keep files larger than that on the disk, listed under `[files] read`, rather than embedding them"),
+                    );
+                    continue;
+                }
+                self.values.insert(path, read);
             }
         }
     }
@@ -1731,7 +1758,7 @@ impl Reader {
                     }
                 }
             }
-            (Kind::Size, DeValue::String(text)) => match size(text) {
+            (Kind::Size, DeValue::String(text)) => match parse_size(text) {
                 Ok(size) => Some(Value::Size(size)),
                 Err(problem) => {
                     self.invalid(at, name, &problem, "write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`");
@@ -2643,6 +2670,10 @@ impl Reader {
                 .value_at
                 .get("project.source")
                 .map(|at| self.span(at.clone())),
+            build_size: match self.get("project.buildSize", None) {
+                Value::Size(size) => size,
+                other => unreachable!("buildSize is {other:?}"),
+            },
         };
         let mut names = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
         for (name, _) in &self.declared {
@@ -3144,7 +3175,9 @@ fn duration(text: &str) -> Result<Duration, String> {
     Ok(Duration::from_micros(micros.unsigned_abs()))
 }
 
-fn size(text: &str) -> Result<u64, String> {
+/// A size as `skate.toml` writes it (`'128MB'`), in bytes: for a flag
+/// that takes one, read the way a setting is.
+pub fn parse_size(text: &str) -> Result<u64, String> {
     let (number, unit) = amount(text, "size")?;
     let per: u64 = match unit {
         "B" => 1,

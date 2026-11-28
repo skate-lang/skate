@@ -260,7 +260,7 @@ pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
 pub(crate) const SECTIONS: &[Section] = &[
     Section {
         name: "project",
-        doc: "Where the project's code is. The same in every profile.",
+        doc: "Where the project's code is, and how large it may be built. The same\nin every profile.",
         details: "",
         settings: &[
             SKATE,
@@ -280,6 +280,7 @@ pub(crate) const SECTIONS: &[Section] = &[
                 doc: "The file `skate serve` starts from, relative to `source`. It exports\n`app`, the `Application` the server serves.",
                 details: "",
             },
+            BUILD_SIZE,
         ],
     },
     Section {
@@ -317,6 +318,19 @@ pub(crate) const SKATE: Setting = Setting {
     development: None,
     doc: "The oldest Skate version that runs the project, `MAJOR.MINOR`. An\nolder Skate refuses it, saying which version it needs. Before 1.0,\neach minor version may change the language, so a project runs only\non the minor version it names. Required: `skate check --write` adds\nthis Skate's version to a file without one.",
     details: "It names no patch release, which adds nothing a project can depend on. A file without it is refused (E0718), and the fix, which `skate check --write` applies, adds the running version. **Every command stops on it before reading any code** (`check`, `serve`, `test`, `build`, `package`), since an older Skate would otherwise fail somewhere in the middle on code it can't read: a Skate older than the version named refuses the project, saying which version to install (E0717), with no override and no download.\n\nA newer Skate runs a project written for an older one within the same major version, a promise that starts at 1.0. Before 1.0 the same error's fix moves the project to the running version (`skate check --write`, which says on a line of its own that it moved the project and to read that version's entry in `CHANGELOG.md`, then reports any code that has to change). The error, and `--write`'s line, also say what each version moved past changed that the move doesn't do by hand: **Skate 0.2 made `[files]` strict**, so a 0.1 project that opens files lists them ([`[files]`](files.md); E0719 gives the lines for a database file written in the code).\n\nThere's one per project, never per profile: the code is the same in every one. A package names its Skate the same way, and the lock records it; a package this Skate wouldn't run as a project is refused when the program loads. Checking a project's minimum against its dependencies' is **(later)**: before 1.0 they can only name the same minor version anyway. From 1.0, using standard-library API newer than the project's minimum will be an error **(later)**.",
+};
+
+/// `[project] buildSize`: the largest program `skate build` writes,
+/// which the `.sk8r`'s header records for the readers. Its default is
+/// [`crate::DEFAULT_BUILD_SIZE`] written out, and a test holds them
+/// equal.
+pub(crate) const BUILD_SIZE: Setting = Setting {
+    name: "buildSize",
+    kind: Kind::Size,
+    default: Some("'256MB'"),
+    development: None,
+    doc: "The largest program `skate build` writes, measured before the `.sk8r`\nis compressed; embedded files make up most of a large one. At most\n`'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size\nit was built with.",
+    details: "A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. **`skate check app.sk8r` unpacks only up to `'256MB'`** whatever the file says, since it's for looking at a file before you trust it: `--build-size` raises that for one run ([`skate check`](../check.md#built)).\n\n**No setting goes past `'4GB'`** (E0703): a server holds the whole program in memory, unpacked, so files that large belong on the disk, opened through [`[files] read`](files.md#read). A `.sk8r` whose header claims more is refused by every command, as damaged.",
 };
 
 /// `[network] destinations`: every outbound connection, an HTTP request

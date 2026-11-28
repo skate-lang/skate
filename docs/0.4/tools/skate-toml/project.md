@@ -1,8 +1,8 @@
 # [project]
 
-Where the project's code is. The same in every profile.
+Where the project's code is, and how large it may be built. The same in every profile.
 
-**On this page:** [`skate`](#skate) · [`source`](#source) · [`entrypoint`](#entrypoint)
+**On this page:** [`skate`](#skate) · [`source`](#source) · [`entrypoint`](#entrypoint) · [`buildSize`](#buildSize)
 
 ## skate {#skate}
 
@@ -46,4 +46,21 @@ The file `skate serve` starts from, relative to `source`. It exports `app`, the 
 ```toml
 [project]
 entrypoint = 'index.sk8'
+```
+
+## buildSize {#buildSize}
+
+The largest program `skate build` writes, measured before the `.sk8r` is compressed; embedded files make up most of a large one. At most `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size it was built with.
+
+A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. **`skate check app.sk8r` unpacks only up to `'256MB'`** whatever the file says, since it's for looking at a file before you trust it: `--build-size` raises that for one run ([`skate check`](../check.md#built)).
+
+**No setting goes past `'4GB'`** (E0703): a server holds the whole program in memory, unpacked, so files that large belong on the disk, opened through [`[files] read`](files.md#read). A `.sk8r` whose header claims more is refused by every command, as damaged.
+
+- **Value:** Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`.
+- **Default:** `'256MB'`
+- **Where:** `[project]`.
+
+```toml
+[project]
+buildSize = '256MB'
 ```
