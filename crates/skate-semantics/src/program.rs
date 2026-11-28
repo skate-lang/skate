@@ -746,11 +746,19 @@ impl Project {
 
     /// The `skate.toml` of the project `start` belongs to, a file or a
     /// folder: the one that [claims](skate_config::find_claiming_config)
-    /// it, except that a folder holding a `skate.toml` is that project's,
-    /// whatever its `source`, since that's how a command names a project.
-    /// `Ok(None)` when no project claims it.
+    /// it, except that a folder holding a `skate.toml`, or that
+    /// `skate.toml` itself, is that project's, whatever its `source`,
+    /// since that's how a command names a project. `Ok(None)` when no
+    /// project claims it.
     pub fn find_config(start: &Path) -> Result<Option<PathBuf>, String> {
         let start = canonical(start)?;
+        if start.is_file()
+            && start
+                .file_name()
+                .is_some_and(|name| name == skate_config::FILE_NAME)
+        {
+            return Ok(Some(start));
+        }
         let named = start.join(skate_config::FILE_NAME);
         if start.is_dir() && named.is_file() {
             return Ok(Some(named));
@@ -1030,6 +1038,9 @@ mod tests {
         assert_eq!(claimed(&dir, "tools/lib").as_deref(), Some("skate.toml"));
         assert_eq!(claimed(&dir, "corpus"), None);
         assert_eq!(claimed(&dir, ".").as_deref(), Some("skate.toml"));
+        // So does the `skate.toml` itself (`skate check app/skate.toml`),
+        // though its `source` doesn't hold it.
+        assert_eq!(claimed(&dir, "skate.toml").as_deref(), Some("skate.toml"));
         // Which project a command run there means is another question:
         // the nearest `skate.toml`, whatever its `source`.
         let nearest = Project::find_nearest_config(&dir.path().join("corpus")).unwrap();
@@ -1058,6 +1069,10 @@ mod tests {
         assert_eq!(claimed(&dir, "app/notes/draft.sk8"), None);
         assert_eq!(claimed(&dir, "app/notes"), None);
         assert_eq!(claimed(&dir, "app").as_deref(), Some("app/skate.toml"));
+        assert_eq!(
+            claimed(&dir, "app/skate.toml").as_deref(),
+            Some("app/skate.toml")
+        );
     }
 
     /// A `skate.toml` at another project's source folder itself: the inner

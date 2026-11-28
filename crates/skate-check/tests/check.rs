@@ -1491,7 +1491,24 @@ fn the_settings_file_named_alone_checks_its_project() {
         .unwrap();
     let text = read_stderr(&output);
     assert!(output.status.success(), "{text}");
-    assert!(text.contains("checked 1 file: no problems found"), "{text}");
+    assert_eq!(text, "checked 1 file: no problems found\n");
+}
+
+/// `skate check path/to/skate.toml` checks that project, names and all,
+/// though its `source` doesn't hold the file: it once checked the
+/// project's files for syntax alone, as if no project claimed them, so
+/// an unknown name passed.
+#[test]
+fn the_settings_file_named_by_its_path_checks_its_project() {
+    let dir = write_project("", "export constant main = (): integer => missing;\n");
+    let output = check(&[
+        "--no-lint".as_ref(),
+        dir.path().join("skate.toml").as_os_str(),
+    ]);
+    let text = read_stderr(&output);
+    assert!(!output.status.success(), "{text}");
+    assert!(text.contains("`missing`"), "{text}");
+    assert!(!text.contains("syntax only"), "{text}");
 }
 
 /// A project naming a later Skate stops `skate check` before any code is
