@@ -138,21 +138,13 @@ a { color: inherit; text-decoration: none; }
 }
 .links .ext::after { content: " \2197"; opacity: 0.6; }
 
-/* The top band, with its drawing behind it: the drawing is a mask, so
-   any SVG in hero.svg takes the page's ink in either theme. */
+/* The top band. On the home page: the words on the left, the picture
+   on the right, and the reasons in a row beneath both. */
 .hero {
   position: relative;
   overflow: hidden;
   background: var(--hero);
   padding: 72px var(--gutter) 84px;
-}
-.hero .drawing {
-  position: absolute;
-  inset: 0;
-  background: var(--ink);
-  opacity: var(--drawing);
-  -webkit-mask: url(/hero.svg) center / cover no-repeat;
-  mask: url(/hero.svg) center / cover no-repeat;
 }
 .hero .in {
   position: relative;
@@ -161,6 +153,24 @@ a { color: inherit; text-decoration: none; }
   gap: 56px;
   align-items: end;
   max-width: 1180px;
+}
+.hero.home { padding-bottom: 64px; }
+.hero.home .in { grid-template-columns: minmax(0, 1fr) 520px; align-items: center; row-gap: 8px; max-width: none; }
+/* The picture is a mask, so hero.svg, drawn in one colour, takes the
+   page's ink in either theme; its own opacities keep it faint. */
+.hero .picture {
+  aspect-ratio: 600 / 440;
+  background: var(--ink);
+  opacity: var(--drawing);
+  -webkit-mask: url(/hero.svg) center / contain no-repeat;
+  mask: url(/hero.svg) center / contain no-repeat;
+}
+.hero.home .why {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 28px;
+  border-top: 1px solid var(--rule);
 }
 .hero h1 {
   font: 800 62px/1.02 Archivo, system-ui, sans-serif;
@@ -282,6 +292,9 @@ pre, code { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt
   .links { order: 3; width: 100%; margin: 0; gap: 18px; font-size: 14px; }
   .hero { padding-block: 40px 44px; }
   .hero .in { grid-template-columns: 1fr; gap: 28px; }
+  .hero.home .in { grid-template-columns: 1fr; }
+  .hero .picture { max-width: 340px; width: 100%; }
+  .hero.home .why { grid-template-columns: 1fr; gap: 14px; padding-top: 20px; }
   .hero h1 { font-size: 40px; }
   .hero .sub { font-size: 16.5px; }
   .cards { grid-template-columns: 1fr; padding-block: 0 12px; }
