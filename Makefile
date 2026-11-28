@@ -188,13 +188,14 @@ site:
 # the one homepage/release.toml names, not to the version main carries:
 # both targets build that release's programs from its tag the first
 # time, into target/toolchain/v<version>/ (tools/toolchain.sh), and use
-# them. `homepage` serves it under the development profile, rebuilding
-# as a file changes; `homepage-test` checks and tests it and the
-# examples app whose code it shows (tools/homepage-test.sh).
-HOMEPAGE_VERSION = $(shell sed -n "s/^version = '\([0-9.]*\)'$$/\1/p" homepage/release.toml)
-
+# them. Before the release is tagged (`tagged = false` there), they use
+# this checkout's programs instead, built into target/debug/
+# (tools/homepage-programs.sh). `homepage` serves it under the
+# development profile, rebuilding as a file changes; `homepage-test`
+# checks and tests it and the examples app whose code it shows
+# (tools/homepage-test.sh).
 homepage:
-	PATH="$$(tools/toolchain.sh v$(HOMEPAGE_VERSION)):$$PATH" skate serve --profile development homepage/skate.toml
+	PATH="$$(tools/homepage-programs.sh skate-serve):$$PATH" skate serve --profile development homepage/skate.toml
 
 homepage-test:
 	tools/homepage-test.sh

@@ -39,11 +39,17 @@ fi
 
 # The homepage's files, with the programs of the release it's pinned to,
 # when `make homepage` or `make homepage-test` has built them; building
-# them is too slow for a commit, so otherwise it says so.
+# them is too slow for a commit, so otherwise it says so. Before the
+# release is tagged (`tagged = false` in homepage/release.toml), they're
+# this checkout's, built as above.
 homepage_files=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- 'homepage/*.sk8')
 if [ -n "$homepage_files" ]; then
     version=$(sed -n "s/^version = '\([0-9.]*\)'$/\1/p" homepage/release.toml)
     homepage_check="target/toolchain/v$version/bin/skate-check"
+    if grep -qx 'tagged = false' homepage/release.toml; then
+        cargo build --quiet --bin skate-check || exit 1
+        homepage_check=target/debug/skate-check
+    fi
     if [ -x "$homepage_check" ]; then
         for file in $homepage_files; do
             "$homepage_check" --quiet --no-lint "$file" ||

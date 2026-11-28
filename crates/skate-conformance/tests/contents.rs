@@ -280,43 +280,106 @@ fn a_grammar_is_required_or_refused_by_release() {
     );
 }
 
+/// The homepage's `homepage/release.toml`, read: the release it's
+/// pinned to, and `tagged = false` while that release isn't tagged yet.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HomepageRelease {
+    version: String,
+    tagged: Option<bool>,
+}
+
+/// What the homepage's `release.toml` (`release`) pins it to, checked
+/// against its two `skate.toml` files' `skate` lines (`projects`, by
+/// path), the workspace's version and the minor versions released:
+/// the file its grammar must be a copy of. A tagged release's is the
+/// grammar frozen into its docs folder; one not tagged yet must be the
+/// version main carries, and its grammar is the live one, since its
+/// folder has none until the release.
+fn check_homepage_release(
+    release: &str,
+    projects: &[(&str, &str)],
+    workspace: &str,
+    released: &[&str],
+) -> Result<String, String> {
+    let read: HomepageRelease = toml::from_str(release)
+        .map_err(|error| format!("homepage/release.toml doesn't read: {error}"))?;
+    let version = read.version;
+    let minor = match version.split('.').collect::<Vec<_>>()[..] {
+        [major, minor, _] => format!("{major}.{minor}"),
+        _ => {
+            return Err(format!(
+                "homepage/release.toml has `version = '{version}'`, which isn't a release \
+                 X.Y.Z."
+            ));
+        }
+    };
+    for (path, project) in projects {
+        if !project
+            .lines()
+            .any(|line| line == format!("skate = '{minor}'"))
+        {
+            return Err(format!(
+                "homepage/release.toml names {version}, so {path}'s skate line is `skate = \
+                 '{minor}'`: `make release` moves both."
+            ));
+        }
+    }
+    match read.tagged {
+        Some(true) => Err(
+            "homepage/release.toml has `tagged = true`: a tagged release has no `tagged` \
+             line, so take it out."
+                .to_string(),
+        ),
+        Some(false) if version != workspace => Err(format!(
+            "homepage/release.toml names {version} with `tagged = false`, but the workspace \
+             is {workspace}: only the version main carries can be untagged. Write `version = \
+             '{workspace}'`, or take the `tagged` line out to pin a tagged release."
+        )),
+        Some(false) => Ok("editors/prism/prism-skate.js".to_string()),
+        None if !released.contains(&minor.as_str()) => Err(format!(
+            "homepage/release.toml names {version}, but docs/{minor}/ isn't a released \
+             version's folder: the homepage is pinned to a release. Before it's tagged, say so \
+             with `tagged = false`."
+        )),
+        None => Ok(format!("docs/{minor}/prism-skate.js")),
+    }
+}
+
 /// The homepage (`homepage/`) is pinned to the release its
 /// `release.toml` names, and serves that release's files: it can't embed
 /// them from outside its own folder, so it keeps copies, which have to
-/// be the release's bytes. `make homepage-test` checks the same before
-/// it runs the homepage's own tests with the release's programs.
+/// be the release's bytes, or the live grammar's before the release is
+/// tagged. `make homepage-test` checks the same before it runs the
+/// homepage's own tests with the release's programs.
 #[test]
 fn the_homepage_serves_its_release_s_files() {
     let root = skate_conformance::root();
     let read = |path: &str| {
         std::fs::read(root.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
     };
-    let release = String::from_utf8(read("homepage/release.toml")).unwrap();
-    let version = release
-        .lines()
-        .find_map(|line| line.strip_prefix("version = '")?.strip_suffix('\''))
-        .expect("homepage/release.toml has a `version = 'X.Y.Z'` line");
-    let minor = version.rsplit_once('.').expect("a version X.Y.Z").0;
-    let project = String::from_utf8(read("homepage/skate.toml")).unwrap();
-    assert!(
-        project
-            .lines()
-            .any(|line| line == format!("skate = '{minor}'")),
-        "homepage/release.toml names {version}, so homepage/skate.toml's skate line is \
-         `skate = '{minor}'`: `make release` moves both."
-    );
-    assert!(
-        list_versions()
-            .iter()
-            .any(|(listed, released)| listed == minor && released.is_some()),
-        "homepage/release.toml names {version}, but docs/{minor}/ isn't a released version's \
-         folder: the homepage is pinned to a release."
-    );
+    let text = |path: &str| String::from_utf8(read(path)).unwrap();
+    let versions = list_versions();
+    let released: Vec<&str> = versions
+        .iter()
+        .filter(|(_, released)| released.is_some())
+        .map(|(version, _)| version.as_str())
+        .collect();
+    let projects =
+        ["homepage/skate.toml", "homepage/examples/skate.toml"].map(|path| (path, text(path)));
+    let projects: Vec<(&str, &str)> = projects
+        .iter()
+        .map(|(path, text)| (*path, text.as_str()))
+        .collect();
+    let grammar = check_homepage_release(
+        &text("homepage/release.toml"),
+        &projects,
+        env!("CARGO_PKG_VERSION"),
+        &released,
+    )
+    .unwrap_or_else(|message| panic!("{message}"));
     for (copy, original) in [
-        (
-            "homepage/assets/prism-skate.js",
-            format!("docs/{minor}/prism-skate.js"),
-        ),
+        ("homepage/assets/prism-skate.js", grammar),
         ("homepage/assets/prism.js", "docs/site/prism.js".to_string()),
         (
             "homepage/assets/favicon.svg",
@@ -328,6 +391,82 @@ fn the_homepage_serves_its_release_s_files() {
             "{copy} differs from {original}, which it's a copy of: `cp {original} {copy}`."
         );
     }
+}
+
+/// The check's cases: a tagged release and one not tagged yet, each
+/// with the grammar it copies, and the mistakes in each.
+#[test]
+fn the_homepage_is_pinned_to_a_tag_or_to_main_s_version() {
+    let projects = [
+        ("homepage/skate.toml", "[project]\nskate = '0.4'\n"),
+        ("homepage/examples/skate.toml", "[project]\nskate = '0.4'\n"),
+    ];
+    let check = |release: &str, workspace: &str, released: &[&str]| {
+        check_homepage_release(release, &projects, workspace, released)
+    };
+    assert_eq!(
+        check("version = '0.4.0'\n", "0.5.0", &["0.3", "0.4"]),
+        Ok("docs/0.4/prism-skate.js".to_string())
+    );
+    assert_eq!(
+        check("version = '0.4.0'\ntagged = false\n", "0.4.0", &["0.3"]),
+        Ok("editors/prism/prism-skate.js".to_string())
+    );
+    assert_eq!(
+        check("version = '0.4.0'\n", "0.4.0", &["0.3"]),
+        Err(
+            "homepage/release.toml names 0.4.0, but docs/0.4/ isn't a released version's \
+             folder: the homepage is pinned to a release. Before it's tagged, say so with \
+             `tagged = false`."
+                .to_string()
+        )
+    );
+    assert_eq!(
+        check(
+            "version = '0.4.0'\ntagged = false\n",
+            "0.5.0",
+            &["0.3", "0.4"]
+        ),
+        Err(
+            "homepage/release.toml names 0.4.0 with `tagged = false`, but the workspace is \
+             0.5.0: only the version main carries can be untagged. Write `version = '0.5.0'`, \
+             or take the `tagged` line out to pin a tagged release."
+                .to_string()
+        )
+    );
+    assert_eq!(
+        check("version = '0.4.0'\ntagged = true\n", "0.5.0", &["0.4"]),
+        Err(
+            "homepage/release.toml has `tagged = true`: a tagged release has no `tagged` line, \
+             so take it out."
+                .to_string()
+        )
+    );
+    assert_eq!(
+        check("version = '0.3.0'\n", "0.4.0", &["0.3"]),
+        Err(
+            "homepage/release.toml names 0.3.0, so homepage/skate.toml's skate line is `skate \
+             = '0.3'`: `make release` moves both."
+                .to_string()
+        )
+    );
+    let examples_behind = [
+        projects[0],
+        ("homepage/examples/skate.toml", "[project]\nskate = '0.3'\n"),
+    ];
+    assert_eq!(
+        check_homepage_release(
+            "version = '0.4.0'\ntagged = false\n",
+            &examples_behind,
+            "0.4.0",
+            &[]
+        ),
+        Err(
+            "homepage/release.toml names 0.4.0, so homepage/examples/skate.toml's skate line \
+             is `skate = '0.4'`: `make release` moves both."
+                .to_string()
+        )
+    );
 }
 
 #[test]

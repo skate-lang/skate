@@ -6,10 +6,15 @@
 #      grammar frozen into docs/<minor>/, Prism itself and the mark,
 #      which the project can't embed from outside its folder;
 #   2. `skate check` and `skate test` pass on the homepage and on the
-#      examples app whose code it shows, with the programs built from
-#      the release's tag (tools/toolchain.sh);
+#      examples app whose code it shows, with the release's programs
+#      (tools/homepage-programs.sh);
 #   3. a snippet that stops compiling fails the check: a copy of the
 #      examples app with one snippet broken is refused, naming its file.
+#
+# Before the release is tagged (`tagged = false` in
+# homepage/release.toml), the programs are this checkout's, and the
+# grammar is the live one, editors/prism/prism-skate.js, which
+# docs/<minor>/ has no copy of until the release.
 #
 # The repository's own tests check (1) too
 # (crates/skate-conformance/tests/contents.rs), since they run on every
@@ -24,7 +29,7 @@ cd "$root"
 
 version=$(sed -n "s/^version = '\([0-9.]*\)'$/\1/p" homepage/release.toml)
 minor=${version%.*}
-bin=$(tools/toolchain.sh "v$version")
+bin=$(tools/homepage-programs.sh skate-check skate-test)
 PATH="$bin:$PATH"
 export PATH
 
@@ -36,7 +41,14 @@ fail() {
 same() {
     cmp -s "$1" "$2" || fail "$1 differs from $2: copy it with \`cp $2 $1\`"
 }
-same homepage/assets/prism-skate.js "docs/$minor/prism-skate.js"
+if grep -qx 'tagged = false' homepage/release.toml; then
+    grammar=editors/prism/prism-skate.js
+    release="Skate $version, not tagged yet (this checkout's programs),"
+else
+    grammar="docs/$minor/prism-skate.js"
+    release="Skate $version"
+fi
+same homepage/assets/prism-skate.js "$grammar"
 same homepage/assets/prism.js docs/site/prism.js
 same homepage/assets/favicon.svg docs/site/favicon.svg
 
@@ -69,4 +81,4 @@ case "$report" in
 $report" ;;
 esac
 rm -rf "$copy"
-echo "homepage-test: Skate $version checks and tests the homepage and its examples, and refuses a broken snippet"
+echo "homepage-test: $release checks and tests the homepage and its examples, and refuses a broken snippet"
