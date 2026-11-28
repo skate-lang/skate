@@ -914,7 +914,11 @@ fn a_built_program_is_not_watched() {
     let _cleanup = Cleanup::of(&project);
     let built = skate_semantics::Project::from_config(&project.file("skate.toml")).unwrap();
     let file = project.file("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&built).unwrap().to_bytes().unwrap(),
+    )
+    .unwrap();
     let server = project.serve_target(Mode::Foreground, "development", &file);
     assert_eq!(server.lines("watching "), Vec::<String>::new());
     assert_eq!(

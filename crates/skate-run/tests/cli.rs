@@ -560,7 +560,7 @@ fn a_built_program_runs_its_scripts_by_name() {
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let compiled = skate_program::compile(&project).unwrap();
     assert_eq!(compiled.scripts.len(), 1);
-    std::fs::write(dir.path().join("app.sk8r"), compiled.to_bytes()).unwrap();
+    std::fs::write(dir.path().join("app.sk8r"), compiled.to_bytes().unwrap()).unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
     let built = dir.path().join("app.sk8r");
     let output = run(
@@ -626,7 +626,7 @@ fn a_built_program_runs_without_its_path_dependency() {
     let compiled = skate_program::compile(&project).unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
     let built = elsewhere.path().join("app.sk8r");
-    std::fs::write(&built, compiled.to_bytes()).unwrap();
+    std::fs::write(&built, compiled.to_bytes().unwrap()).unwrap();
     std::fs::remove_dir_all(dir.path().join("shared")).unwrap();
     let output = run(elsewhere.path(), &[built.to_str().unwrap(), "measure"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));

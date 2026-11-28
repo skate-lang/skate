@@ -1238,7 +1238,11 @@ fn build(dir: &Path) -> std::path::PathBuf {
     let config = dir.join("skate.toml");
     let built = skate_semantics::Project::from_config(&config).unwrap();
     let file = dir.join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&built).unwrap().to_bytes().unwrap(),
+    )
+    .unwrap();
     file
 }
 

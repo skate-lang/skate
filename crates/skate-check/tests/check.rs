@@ -220,7 +220,10 @@ fn a_compiled_file_is_checked_as_serve_would() {
     let project =
         skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
-    let mut bytes = skate_program::compile(&project).unwrap().to_bytes();
+    let mut bytes = skate_program::compile(&project)
+        .unwrap()
+        .to_bytes()
+        .unwrap();
     let file = dir.path().join("app.sk8r");
     std::fs::write(&file, &bytes).unwrap();
     let output = check(&[file.as_os_str()]);
@@ -250,7 +253,10 @@ fn a_compiled_file_is_checked_as_serve_would() {
     let output = check(&[file.as_os_str()]);
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        read_stderr(&output).contains("this was built by Skate"),
+        read_stderr(&output).contains(&format!(
+            "this was built by another build of Skate {}, whose bytecode this one can't read; run `skate build` again with this one",
+            env!("CARGO_PKG_VERSION")
+        )),
         "{}",
         read_stderr(&output)
     );
@@ -275,7 +281,14 @@ fn a_compiled_file_is_described_as_json() {
         skate_semantics::Project::from_config(&locate_corpus("semantic/ok/app").join("skate.toml"))
             .unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
     let json = std::ffi::OsStr::new("--format=json");
     let output = check(&[file.as_os_str(), json]);
     assert!(output.status.success(), "{}", read_stderr(&output));
@@ -326,7 +339,14 @@ fn a_compiled_file_reports_what_it_may_open_and_reach() {
     assert!(built.status.success(), "{}", read_stderr(&built));
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
 
     let output = check(&[file.as_os_str()]);
     assert!(output.status.success(), "{}", read_stderr(&output));
@@ -422,7 +442,14 @@ fn a_compiled_file_lists_the_files_a_pattern_embedded() {
     std::fs::write(dir.path().join("pages/a/one.txt"), "1\n").unwrap();
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
     std::fs::remove_dir_all(dir.path().join("pages")).unwrap();
 
     let output = check(&[file.as_os_str()]);
@@ -456,7 +483,14 @@ fn the_docs_site_builds_and_checks() {
     let project = skate_semantics::Project::from_config(&config).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("docs.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
 
     let output = check(&[file.as_os_str()]);
     assert!(output.status.success(), "{}", read_stderr(&output));
@@ -524,7 +558,14 @@ fn a_file_nothing_imports_is_checked_but_not_built() {
 
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
     let output = check(&[file.as_os_str()]);
     assert!(output.status.success(), "{}", read_stderr(&output));
     let text = String::from_utf8(output.stdout).unwrap();
@@ -586,7 +627,14 @@ fn declared_scripts_are_checked_and_listed() {
     assert!(output.status.success(), "{}", read_stderr(&output));
     let project = skate_semantics::Project::from_config(&dir.path().join("skate.toml")).unwrap();
     let file = dir.path().join("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&project).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&project)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
     let output = check(&[file.as_os_str()]);
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(

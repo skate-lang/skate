@@ -250,7 +250,9 @@ fn from_source(
                     }
                     return Err(Stop::Reported);
                 }
-                compiled.to_bytes()
+                compiled
+                    .to_bytes()
+                    .map_err(|error| Stop::Failed(error.to_string()))?
             } else {
                 listing(&compiled, only)?.into_bytes()
             }

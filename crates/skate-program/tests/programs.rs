@@ -139,7 +139,7 @@ fn programs_produce_their_results() {
             "{name}: the bytecode and the intermediate form reach different functions"
         );
 
-        let bytes = compiled.to_bytes();
+        let bytes = compiled.to_bytes().unwrap();
         let from_source = run_compiled(&project, compiled, Some(program));
         assert_eq!(
             from_source.as_deref(),
@@ -269,17 +269,49 @@ fn the_routing_benchmark_answers_hits_and_misses() {
         .expect("the routes answered");
 }
 
-/// The ways a file isn't a program this Skate can run, each its own
-/// message, told apart from the nearest: a file from another build is
-/// refused by its fingerprint before any of it is read, one cut short or
-/// with bytes after the program is damaged, and one that isn't a program
-/// at all says so.
-#[test]
-fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
+/// A `.sk8r`'s header (`SK8R`, the format, the version's length and the
+/// version) and the rest, which is the program packed with zstd.
+fn split_header(bytes: &[u8]) -> (&[u8], &[u8]) {
+    let length = u16::from_le_bytes([bytes[12], bytes[13]]) as usize;
+    bytes.split_at(14 + length)
+}
+
+/// A header written by hand: `SK8R`, `format` and `version`.
+fn write_header(format: u64, version: &str) -> Vec<u8> {
+    let mut out = b"SK8R".to_vec();
+    out.extend_from_slice(&format.to_le_bytes());
+    out.extend_from_slice(&(version.len() as u16).to_le_bytes());
+    out.extend_from_slice(version.as_bytes());
+    out
+}
+
+/// `bytes` with its program unpacked, changed by `change`, and packed
+/// again: for a byte changed inside the program, which packing hides.
+fn repack(bytes: &[u8], change: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
+    let (header, packed) = split_header(bytes);
+    let mut program = zstd::decode_all(packed).unwrap();
+    change(&mut program);
+    let mut out = header.to_vec();
+    out.extend(zstd::encode_all(program.as_slice(), 3).unwrap());
+    out
+}
+
+/// The program a few of the tests below write.
+fn compile_collections() -> skate_program::Compiled {
     let config = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus/vm/ok/collections/skate.toml");
-    let project = Project::from_config(&config).unwrap();
-    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    skate_program::compile(&Project::from_config(&config).unwrap()).unwrap()
+}
+
+/// The ways a file isn't a program this Skate can run, each its own
+/// message, told apart from the nearest: a file from another build is
+/// refused by its fingerprint before any of it is unpacked, one cut
+/// short or with bytes after the program is damaged, and one that isn't
+/// a program at all says so.
+// describes: "tools/build"
+#[test]
+fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
+    let bytes = compile_collections().to_bytes().unwrap();
     use skate_program::{Compiled, ReadError};
     assert!(Compiled::from_bytes(&bytes).is_ok());
 
@@ -289,27 +321,186 @@ fn a_file_that_isnt_a_program_this_skate_can_run_is_refused() {
     );
     let mut other = bytes.clone();
     other[4] ^= 0xff;
-    match Compiled::from_bytes(&other).unwrap_err() {
-        ReadError::OtherBuild { version } => assert_eq!(version, env!("CARGO_PKG_VERSION")),
-        error => panic!("expected another build, got {error:?}"),
-    }
+    let refused = Compiled::from_bytes(&other).unwrap_err();
+    assert_eq!(
+        refused,
+        ReadError::OtherBuild {
+            version: env!("CARGO_PKG_VERSION").to_string()
+        }
+    );
+    // The same version number is another build of it, as `main` is
+    // before and after a change to the format.
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "this was built by another build of Skate {}, whose bytecode this one can't read; run `skate build` again with this one",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
     let short = &bytes[..bytes.len() - 10];
-    assert!(matches!(
-        Compiled::from_bytes(short).unwrap_err(),
-        ReadError::Damaged(_)
-    ));
+    assert_eq!(
+        Compiled::from_bytes(short).unwrap_err().to_string(),
+        "this compiled program is damaged or incomplete (the program is cut short); run `skate build` again"
+    );
     let mut longer = bytes.clone();
     longer.push(0);
     assert_eq!(
         Compiled::from_bytes(&longer).unwrap_err(),
         ReadError::Damaged("bytes after the program".to_string())
     );
+    // The same, inside the packed program.
+    assert_eq!(
+        Compiled::from_bytes(&repack(&bytes, |program| program.push(0))).unwrap_err(),
+        ReadError::Damaged("bytes after the program".to_string())
+    );
+}
+
+/// A `.sk8r` is packed with zstd behind a header that isn't, so the
+/// version that wrote one is named before anything is unpacked, even
+/// when what follows the header can't be. Of the same program, the
+/// file is under 40% of the program unpacked (31%: 32.6 KB of
+/// `examples/hello`'s 102 KB on 2026-11-28, which is mostly the standard
+/// library).
+// describes: "tools/build"
+#[test]
+fn a_compiled_program_is_packed_behind_a_readable_header() {
+    use skate_program::{Compiled, ReadError};
+    let config =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/hello/skate.toml");
+    let compiled = skate_program::compile(&Project::from_config(&config).unwrap()).unwrap();
+    let unpacked = postcard::to_allocvec(&compiled).unwrap();
+    let bytes = compiled.to_bytes().unwrap();
+    let (header, packed) = split_header(&bytes);
+    assert_eq!(
+        header,
+        write_header(skate_bytecode::FORMAT, env!("CARGO_PKG_VERSION"))
+    );
+    assert_eq!(&packed[..4], [0x28, 0xb5, 0x2f, 0xfd], "a zstd frame");
+    assert_eq!(zstd::decode_all(packed).unwrap(), unpacked);
     assert!(
+        bytes.len() * 10 < unpacked.len() * 4,
+        "{} bytes of {}",
+        bytes.len(),
+        unpacked.len()
+    );
+    let read = Compiled::from_bytes(&bytes).unwrap();
+    assert_eq!(read.describe(), compiled.describe());
+    assert_eq!(read.version(), compiled.version());
+
+    // A later Skate's file, with its program in a form this one doesn't
+    // know: only the header is read.
+    let mut later = write_header(skate_bytecode::FORMAT ^ 1, "0.9.0");
+    later.extend_from_slice(b"\x00\x01 not zstd at all");
+    let refused = Compiled::from_bytes(&later).unwrap_err();
+    assert_eq!(
+        refused,
         ReadError::OtherBuild {
-            version: "0.9.0".into()
+            version: "0.9.0".to_string()
         }
-        .to_string()
-        .contains("built by Skate 0.9.0")
+    );
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "this was built by Skate 0.9.0, whose bytecode this Skate ({}) can't read; run `skate build` again with this version",
+            env!("CARGO_PKG_VERSION")
+        )
+    );
+}
+
+/// A file from before packing (the program right after the header, under
+/// that format's fingerprint) is refused by its fingerprint, asking for a
+/// build; the nearest wrong file, the same with this format's
+/// fingerprint, is damaged rather than read as a program.
+// describes: "tools/build"
+#[test]
+fn an_unpacked_file_is_refused() {
+    use skate_program::{Compiled, ReadError};
+    let unpacked = postcard::to_allocvec(&compile_collections()).unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    let mut old = write_header(skate_bytecode::FORMAT ^ 0x5a5a, version);
+    old.extend_from_slice(&unpacked);
+    assert_eq!(
+        Compiled::from_bytes(&old).unwrap_err().to_string(),
+        format!(
+            "this was built by another build of Skate {version}, whose bytecode this one can't read; run `skate build` again with this one"
+        )
+    );
+    let mut unpacked_now = write_header(skate_bytecode::FORMAT, version);
+    unpacked_now.extend_from_slice(&unpacked);
+    assert_eq!(
+        Compiled::from_bytes(&unpacked_now).unwrap_err(),
+        ReadError::Damaged("the program after its header isn't packed with zstd".to_string())
+    );
+}
+
+/// A packed program that's damaged is refused, by zstd's checksum when
+/// its bytes still unpack: the last four bytes of the frame are it.
+// describes: "tools/build"
+#[test]
+fn a_damaged_packed_program_is_refused() {
+    use skate_program::{Compiled, ReadError};
+    let bytes = compile_collections().to_bytes().unwrap();
+    let mut checksum = bytes.clone();
+    *checksum.last_mut().unwrap() ^= 0x01;
+    assert_eq!(
+        Compiled::from_bytes(&checksum).unwrap_err(),
+        ReadError::Damaged("the packed program doesn't match its checksum".to_string())
+    );
+    // Its first block's header: a block type zstd doesn't have.
+    let (header, packed) = split_header(&bytes);
+    let mut garbled = header.to_vec();
+    garbled.extend_from_slice(packed);
+    let block = header.len() + measure_frame_header(packed);
+    garbled[block] |= 0b110;
+    assert_eq!(
+        Compiled::from_bytes(&garbled).unwrap_err(),
+        ReadError::Damaged("the packed program doesn't unpack".to_string())
+    );
+}
+
+/// The size of a zstd frame's header, from its descriptor byte (RFC 8878
+/// 3.1.1.1): the magic, the descriptor, then the window, dictionary and
+/// content size fields it says are there.
+fn measure_frame_header(frame: &[u8]) -> usize {
+    let descriptor = frame[4];
+    let single_segment = descriptor & 0x20 != 0;
+    let dictionary = [0, 1, 2, 4][(descriptor & 0x03) as usize];
+    let content = match descriptor >> 6 {
+        0 if single_segment => 1,
+        0 => 0,
+        1 => 2,
+        2 => 4,
+        _ => 8,
+    };
+    5 + usize::from(!single_segment) + dictionary + content
+}
+
+/// A program that unpacks past the limit is refused once the limit is
+/// passed, whatever size its frame claims: a frame of zeros is a few
+/// kilobytes for 256 MB.
+// describes: "tools/build"
+#[test]
+fn a_program_that_unpacks_past_the_limit_is_refused() {
+    use skate_program::{Compiled, MAX_UNPACKED};
+    use std::io::Write;
+    let mut file = write_header(skate_bytecode::FORMAT, env!("CARGO_PKG_VERSION"));
+    let mut encoder = zstd::stream::write::Encoder::new(&mut file, 1).unwrap();
+    // A frame that doesn't say its size, as a crafted one needn't.
+    encoder.include_contentsize(false).unwrap();
+    let zeros = vec![0; 1 << 20];
+    for _ in 0..MAX_UNPACKED >> 20 {
+        encoder.write_all(&zeros).unwrap();
+    }
+    encoder.write_all(&[0]).unwrap();
+    encoder.finish().unwrap();
+    assert!(file.len() < 64 << 10, "{} bytes", file.len());
+    assert_eq!(
+        Compiled::from_bytes(&file).unwrap_err().to_string(),
+        "this compiled program is damaged or incomplete (it unpacks to more than 256 MB, more than `skate build` writes); run `skate build` again"
+    );
+    assert_eq!(
+        skate_program::TooLarge { bytes: 300 << 20 }.to_string(),
+        "the program is 300 MB once built, more than the 256 MB a `.sk8r` may hold; embed fewer or smaller files, and serve the large ones from the disk"
     );
 }
 
@@ -383,7 +574,10 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         "{ emptyLength: 0, oneHash: 'b640e840b19d378660b32fb51ae18d67dccb4a8596a29e7bd72c1b2ae5928f41', oneHex: '66697273740a', oneName: 'one.txt', onePath: 'assets/one.txt', rawHash: 'c933d2fe5a3675b959c287c271739ac2db888cc8c0d68c1c5b58ac5b80f5d735', rawHex: 'ff000a', same: true, twoHash: '3baf320cb9f62723f07edb981e6f77803fd3427ac480775f2baa925055fed116', twoHex: '7365636e640a' }"
     );
     let project = Project::from_config(&config).unwrap();
-    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    let bytes = skate_program::compile(&project)
+        .unwrap()
+        .to_bytes()
+        .unwrap();
     std::fs::remove_dir_all(dir.path().join("assets")).unwrap();
 
     let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
@@ -397,17 +591,18 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
     );
     // One byte of a file changed after it was built: the file is damaged,
     // and nothing serves the changed bytes under the old tag.
-    let mut damaged = bytes.clone();
-    let at = damaged
-        .windows(6)
-        .position(|w| w == b"secnd\n")
-        .expect("the file's bytes are in the program");
-    damaged[at] = b'S';
+    let damaged = repack(&bytes, |program| {
+        let at = program
+            .windows(6)
+            .position(|w| w == b"secnd\n")
+            .expect("the file's bytes are in the program");
+        program[at] = b'S';
+    });
     assert_eq!(
         skate_program::Compiled::from_bytes(&damaged)
             .unwrap_err()
             .to_string(),
-        "this compiled program is damaged or incomplete (the embedded file `assets/two.txt` doesn't match its hash); build it again"
+        "this compiled program is damaged or incomplete (the embedded file `assets/two.txt` doesn't match its hash); run `skate build` again"
     );
     let parameters = skate_program::development_parameters(&project).unwrap();
     let loaded = skate_program::load_compiled(
@@ -455,7 +650,10 @@ fn a_compiled_program_carries_its_settings() {
     )
     .unwrap();
     let project = Project::from_config(&config).unwrap();
-    let bytes = skate_program::compile(&project).unwrap().to_bytes();
+    let bytes = skate_program::compile(&project)
+        .unwrap()
+        .to_bytes()
+        .unwrap();
     std::fs::write(
         &config,
         format!("[project]\nskate = '{}'\n", skate_config::toolchain()),
@@ -465,16 +663,17 @@ fn a_compiled_program_carries_its_settings() {
     let compiled = skate_program::Compiled::from_bytes(&bytes).unwrap();
     assert_eq!(compiled.config.expect("its settings").text, written);
 
-    let mut damaged = bytes.clone();
-    let at = damaged
-        .windows(8)
-        .position(|w| w == b"as built")
-        .expect("the settings are in the program");
-    damaged[at] = b'A';
+    let damaged = repack(&bytes, |program| {
+        let at = program
+            .windows(8)
+            .position(|w| w == b"as built")
+            .expect("the settings are in the program");
+        program[at] = b'A';
+    });
     assert_eq!(
         skate_program::Compiled::from_bytes(&damaged)
             .unwrap_err()
             .to_string(),
-        "this compiled program is damaged or incomplete (its `skate.toml` doesn't match its hash); build it again"
+        "this compiled program is damaged or incomplete (its `skate.toml` doesn't match its hash); run `skate build` again"
     );
 }

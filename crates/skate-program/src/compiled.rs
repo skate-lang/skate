@@ -3,16 +3,35 @@
 //!
 //! The file is a header and the program: `SK8R`, the bytecode format's
 //! fingerprint ([`skate_bytecode::FORMAT`]), the version of Skate that
-//! wrote it, then the program encoded with `postcard`. A file from a
-//! different build of Skate is refused by its fingerprint before any of
-//! it is read, and says which version wrote it, so the answer ("build it
-//! again with this one") is in the message.
+//! wrote it, then the program encoded with `postcard` and packed with
+//! zstd, always. The header isn't packed, so a file from a different
+//! build of Skate is refused by its fingerprint before any of it is
+//! unpacked, and says which version wrote it, so the answer ("run
+//! `skate build` again with this one") is in the message. A file from
+//! before packing has another fingerprint, so it's refused the same way.
 
 use serde::{Deserialize, Serialize};
 use skate_bytecode::Code;
 
 /// The four bytes a compiled program file starts with.
 const MAGIC: &[u8; 4] = b"SK8R";
+
+/// How hard the program is packed: zstd's level 19. Packing the docs
+/// site (1.8 MB) takes about 0.2 s, once per build, and leaves 15% of
+/// it; unpacking is as fast at any level, under a millisecond for it.
+const LEVEL: i32 = 19;
+
+/// The largest zstd window written or read, as a power of two: 8 MiB.
+/// Level 19 chooses it for a large program anyway; it's set on both
+/// sides so a frame's header can't ask the reader for a larger one.
+const WINDOW_LOG: u32 = 23;
+
+/// The most a `.sk8r` unpacks to: 256 MB, over a hundred times the docs
+/// site and four files at the embedding limit. A size the file claims
+/// isn't trusted: unpacking stops here, so a crafted file can't take
+/// more memory than this, and `skate build` refuses a larger program,
+/// which nothing could read back.
+pub const MAX_UNPACKED: usize = 256 << 20;
 
 /// The Skate version that wrote a file, for the message when another
 /// can't read it.
@@ -186,6 +205,24 @@ pub struct CompiledPackage {
     pub capabilities: Vec<String>,
 }
 
+/// Why a program can't be written as a `.sk8r`: it's larger than
+/// [`MAX_UNPACKED`] before packing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TooLarge {
+    pub bytes: usize,
+}
+
+impl std::fmt::Display for TooLarge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the program is {} once built, more than the {} a `.sk8r` may hold; embed fewer or smaller files, and serve the large ones from the disk",
+            skate_semantics::embed::size(self.bytes as u64),
+            skate_semantics::embed::size(MAX_UNPACKED as u64)
+        )
+    }
+}
+
 /// Why a file couldn't be read as a compiled program.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadError {
@@ -204,13 +241,19 @@ impl std::fmt::Display for ReadError {
                 f,
                 "this isn't a compiled Skate program: one starts with `SK8R`, as `skate build` writes it"
             ),
+            // The same version is another build of it: `main` before and
+            // after a change to the format.
+            ReadError::OtherBuild { version } if version == VERSION => write!(
+                f,
+                "this was built by another build of Skate {version}, whose bytecode this one can't read; run `skate build` again with this one"
+            ),
             ReadError::OtherBuild { version } => write!(
                 f,
-                "this was built by Skate {version}, whose bytecode this Skate ({VERSION}) can't read; build it again with this version"
+                "this was built by Skate {version}, whose bytecode this Skate ({VERSION}) can't read; run `skate build` again with this version"
             ),
             ReadError::Damaged(reason) => write!(
                 f,
-                "this compiled program is damaged or incomplete ({reason}); build it again"
+                "this compiled program is damaged or incomplete ({reason}); run `skate build` again"
             ),
         }
     }
@@ -282,17 +325,23 @@ impl Compiled {
             .collect()
     }
 
-    /// The program as the bytes of a `.sk8r` file.
-    pub fn to_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::new();
+    /// The program as the bytes of a `.sk8r` file: the header, then the
+    /// program packed with zstd. Refused past [`MAX_UNPACKED`], which no
+    /// reader would unpack.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, TooLarge> {
+        let payload = postcard::to_allocvec(self).expect("a compiled program encodes");
+        if payload.len() > MAX_UNPACKED {
+            return Err(TooLarge {
+                bytes: payload.len(),
+            });
+        }
+        let mut out = Vec::with_capacity(payload.len() / 4 + 64);
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&skate_bytecode::FORMAT.to_le_bytes());
         let version = VERSION.as_bytes();
         out.extend_from_slice(&(version.len() as u16).to_le_bytes());
         out.extend_from_slice(version);
-        let payload = postcard::to_allocvec(self).expect("a compiled program encodes");
-        out.extend_from_slice(&payload);
-        out
+        Ok(pack(&payload, out))
     }
 
     /// Reads the bytes of a `.sk8r` file. The bytecode isn't verified
@@ -316,7 +365,8 @@ impl Compiled {
                 version: String::from_utf8_lossy(version).into_owned(),
             });
         }
-        let (compiled, extra) = postcard::take_from_bytes(payload)
+        let payload = unpack(payload, MAX_UNPACKED)?;
+        let (compiled, extra) = postcard::take_from_bytes(&payload)
             .map_err(|error| ReadError::Damaged(error.to_string()))?;
         if !extra.is_empty() {
             return Err(damaged("bytes after the program"));
@@ -341,10 +391,113 @@ impl Compiled {
     }
 }
 
+/// `payload` packed as one zstd frame after `out`: with its checksum,
+/// since the bytecode has no hash of its own, and its size.
+fn pack(payload: &[u8], out: Vec<u8>) -> Vec<u8> {
+    // Writing to memory can't fail: if it does, the library is broken.
+    let broken = "packing a program into memory";
+    let mut encoder = zstd::stream::write::Encoder::new(out, LEVEL).expect(broken);
+    encoder.include_checksum(true).expect(broken);
+    encoder.include_contentsize(true).expect(broken);
+    encoder
+        .set_pledged_src_size(Some(payload.len() as u64))
+        .expect(broken);
+    encoder.window_log(WINDOW_LOG).expect(broken);
+    std::io::Write::write_all(&mut encoder, payload).expect(broken);
+    encoder.finish().expect(broken)
+}
+
+/// The program packed in `payload`, which must be exactly one zstd
+/// frame, unpacked to at most `max` bytes. The size the frame claims
+/// isn't used: the reader stops one byte past `max`.
+fn unpack(payload: &[u8], max: usize) -> Result<Vec<u8>, ReadError> {
+    use std::io::Read;
+    let damaged = |what: &str| ReadError::Damaged(what.to_string());
+    if !payload.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]) {
+        return Err(damaged(
+            "the program after its header isn't packed with zstd",
+        ));
+    }
+    match zstd::zstd_safe::find_frame_compressed_size(payload) {
+        Ok(size) if size == payload.len() => {}
+        Ok(size) if size < payload.len() => return Err(damaged("bytes after the program")),
+        // Its blocks run past the end of the file.
+        Err(code) if zstd::zstd_safe::get_error_name(code).starts_with("Src size") => {
+            return Err(damaged("the program is cut short"));
+        }
+        _ => return Err(damaged("the packed program doesn't unpack")),
+    }
+    let unreadable = |_| damaged("the packed program doesn't unpack");
+    let mut decoder = zstd::stream::read::Decoder::with_buffer(payload)
+        .map_err(unreadable)?
+        .single_frame();
+    decoder.window_log_max(WINDOW_LOG).map_err(unreadable)?;
+    let mut out = Vec::new();
+    decoder
+        .take(max as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|error| {
+            if error.to_string().contains("checksum") {
+                damaged("the packed program doesn't match its checksum")
+            } else {
+                damaged("the packed program doesn't unpack")
+            }
+        })?;
+    if out.len() > max {
+        return Err(ReadError::Damaged(format!(
+            "it unpacks to more than {}, more than `skate build` writes",
+            skate_semantics::embed::size(max as u64)
+        )));
+    }
+    Ok(out)
+}
+
 fn count(n: usize, word: &str) -> String {
     if n == 1 {
         format!("1 {word}")
     } else {
         format!("{n} {word}s")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The limit is exact to the byte: `max` bytes unpack and one more
+    /// doesn't, whether or not the frame says its size. A frame that
+    /// claims less than it holds is damaged, not cut to its claim.
+    #[test]
+    fn unpacking_stops_one_byte_past_the_limit() {
+        let frame = |bytes: &[u8], size: bool| {
+            let mut encoder = zstd::stream::write::Encoder::new(Vec::new(), 3).unwrap();
+            encoder.include_contentsize(size).unwrap();
+            if size {
+                encoder
+                    .set_pledged_src_size(Some(bytes.len() as u64))
+                    .unwrap();
+            }
+            std::io::Write::write_all(&mut encoder, bytes).unwrap();
+            encoder.finish().unwrap()
+        };
+        let program: Vec<u8> = (0..1000u32).map(|n| (n * 7 % 251) as u8).collect();
+        for size in [true, false] {
+            assert_eq!(unpack(&frame(&program, size), 1000).unwrap(), program);
+            assert_eq!(
+                unpack(&frame(&program, size), 999).unwrap_err(),
+                ReadError::Damaged(
+                    "it unpacks to more than 999 bytes, more than `skate build` writes".to_string()
+                )
+            );
+        }
+        // A single-segment frame of under 256 bytes holds its size in the
+        // byte after its descriptor: claim 10 of 200.
+        let mut claims = frame(&program[..200], true);
+        assert_eq!((claims[4], claims[5]), (0x20, 200));
+        claims[5] = 10;
+        assert_eq!(
+            unpack(&claims, 1000).unwrap_err(),
+            ReadError::Damaged("the packed program doesn't unpack".to_string())
+        );
     }
 }

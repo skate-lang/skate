@@ -995,7 +995,11 @@ fn a_compiled_file_is_read_again() {
 fn build(project: &Project) -> PathBuf {
     let built = skate_semantics::Project::from_config(&project.file("skate.toml")).unwrap();
     let file = project.file("app.sk8r");
-    std::fs::write(&file, skate_program::compile(&built).unwrap().to_bytes()).unwrap();
+    std::fs::write(
+        &file,
+        skate_program::compile(&built).unwrap().to_bytes().unwrap(),
+    )
+    .unwrap();
     file
 }
 
