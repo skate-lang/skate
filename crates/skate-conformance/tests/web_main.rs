@@ -96,6 +96,10 @@ fn skipped(path: &Path, root: &Path) -> bool {
         || name == "target"
         || name == "node_modules"
         || path == root.join("docs/planning")
+        // What `make fuzz` learns and finds, ignored by git: mutated
+        // copies of the corpus, which say anything.
+        || path == root.join("fuzz/corpus")
+        || path == root.join("fuzz/artifacts")
         || released_docs
 }
 

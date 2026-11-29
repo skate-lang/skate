@@ -28,7 +28,8 @@
 #   make bench-vm                    runs the VM benchmarks (crates/skate-program/benches)
 #   make fuzz [FUZZ=decompress] [FUZZ_TIME=600]
 #                                    fuzzes the compression natives, the
-#                                    RESP3 codec and HTML templates (fuzz/)
+#                                    RESP3 codec, HTML templates, and the
+#                                    parser, formatter and checker (fuzz/)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -249,7 +250,9 @@ bench-vm:
 # in its targets), so a block that size means a limit was escaped. The
 # image decoders have their own target, run from crates/skate-std (see
 # its fuzz/Cargo.toml).
-FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip html_render
+FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip html_render parse format check
+# The targets that read `.sk8` text start from every file in corpus/.
+FUZZ_SK8 := parse format check
 FUZZ_TIME ?= 600
 FUZZ_CFLAGS := -fsanitize=fuzzer-no-link,address
 ifeq ($(shell uname),Darwin)
@@ -262,6 +265,8 @@ fuzz:
 	    seeds=""; \
 	    if [ -d fuzz/seeds/$$target ]; then seeds="corpus/$$target seeds/$$target"; \
 	        mkdir -p fuzz/corpus/$$target; fi; \
+	    case " $(FUZZ_SK8) " in *" $$target "*) seeds="corpus/$$target"; \
+	        fuzz/seed-sk8 $$target || exit 1;; esac; \
 	    (cd fuzz && CFLAGS="$(FUZZ_CFLAGS)" cargo +nightly fuzz run $$target $$seeds -- \
 	        -max_total_time=$(FUZZ_TIME) -timeout=30 \
 	        -rss_limit_mb=2048 -malloc_limit_mb=64 \

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Copies every .sk8 file in corpus/ into fuzz/corpus/<target>, the seeds
+# of a target that reads Skate source. Most are called index.sk8, so
+# each copy is named after its path. Run from the repository root:
+#
+#     fuzz/seed-sk8 parse
+set -eu
+target="$1"
+mkdir -p "fuzz/corpus/$target"
+find corpus -name '*.sk8' | while read -r file; do
+    name=$(printf '%s' "$file" | tr / _)
+    cp "$file" "fuzz/corpus/$target/$name"
+done
