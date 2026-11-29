@@ -1547,7 +1547,7 @@ impl<'c> Vm<'c> {
                 Op::IsFailure { d, a } => {
                     reg!(d) = Value::Bool(matches!(reg!(a), Value::Failure(_)))
                 }
-                Op::UnwrapOk { d, a } => reg!(d) = reg!(a).clone().unwrap_ok(),
+                Op::UnwrapOk { d, a } => reg!(d) = unwrap_success(reg!(a).clone())?,
                 Op::UnwrapFailure { d, a } => {
                     let error = match &reg!(a) {
                         Value::Failure(failure) => failure.error.clone(),
@@ -2028,6 +2028,16 @@ fn template_finish(value: &Value) -> Result<Value, Trap> {
     };
     text.map(Value::str)
         .ok_or_else(|| internal("a template rendered with a placeholder left open"))
+}
+
+/// `UnwrapOk`: the success value of a `Result`. A success is stored
+/// bare unless it's a `Result` itself, so any value but a failure is
+/// one; a failure here means the checker let a failed result through.
+fn unwrap_success(value: Value) -> Result<Value, Trap> {
+    match value {
+        Value::Failure(_) => Err(internal("unwrapped the value of a failed result")),
+        success => Ok(success.unwrap_ok()),
+    }
 }
 
 #[cold]
@@ -2611,6 +2621,24 @@ mod tests {
             // In range, the same operations work.
             assert!(sized(&number(max - 1, w), &one, w, Arith::Add).is_ok());
         }
+    }
+
+    /// No program reaches this: the checker only unwraps a result it
+    /// knows succeeded. A lowering bug that broke that promise used to
+    /// pass the failure on as the success value, silently; it traps,
+    /// as unwrapping the error of a success already did.
+    #[test]
+    fn unwrapping_the_value_of_a_failure_traps() {
+        let trap = unwrap_success(Value::failure(Value::Null, Vec::new())).unwrap_err();
+        assert_eq!(trap.kind, TrapKind::Unreachable);
+        assert_eq!(
+            trap.message,
+            "unwrapped the value of a failed result (a compiler bug)"
+        );
+        // A bare value is a success; a nested result loses one layer.
+        assert!(matches!(unwrap_success(Value::Int(4)), Ok(Value::Int(4))));
+        let nested = Value::ok(Value::failure(Value::Null, Vec::new()));
+        assert!(matches!(unwrap_success(nested), Ok(Value::Failure(_))));
     }
 
     #[test]
