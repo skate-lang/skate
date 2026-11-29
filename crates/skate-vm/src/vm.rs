@@ -2896,6 +2896,7 @@ mod decimal_scales {
     }
 }
 
+// describes: "tools/test"
 #[cfg(test)]
 mod checked_calls {
     //! A checked run against values of the wrong type. No Skate program

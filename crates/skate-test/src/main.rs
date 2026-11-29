@@ -49,6 +49,11 @@ const LIMITS: Limits = Limits {
     checked: true,
 };
 
+// describes: "tools/test"
+// Every call a test makes is checked; the checks themselves are tested
+// in `skate-vm`'s `checked_calls`. Turning it off doesn't compile.
+const _: () = assert!(LIMITS.checked, "`skate test` runs every call checked");
+
 fn main() -> ExitCode {
     let args = Args::parse();
     let output = Output::detect(&args.common);

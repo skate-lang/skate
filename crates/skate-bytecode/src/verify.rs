@@ -223,6 +223,7 @@ fn window(code: &Code, op: &Op) -> Option<(u16, u16)> {
     }
 }
 
+// describes: "tools/build"
 #[cfg(test)]
 mod tests {
     //! No Skate program can reach these: the compiler emits every call
