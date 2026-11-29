@@ -504,14 +504,21 @@ impl Watching {
         reloader: &Reloader,
         log: &Log,
     ) {
+        // Whether to look without waiting for a notification: at the
+        // start, and after the folders watched change, a save made while
+        // the watches were being set up may have come with none.
+        let mut look = true;
         loop {
             // The first notification that may matter, then quiet.
-            loop {
-                let Ok(event) = events.recv() else { return };
-                if self.matters(&event) {
-                    break;
+            if !look {
+                loop {
+                    let Ok(event) = events.recv() else { return };
+                    if self.matters(&event) {
+                        break;
+                    }
                 }
             }
+            look = false;
             // Only another notification that may matter waits longer: a
             // file the program writes beside `skate.toml` (a server in
             // the background's log, a database) mustn't put the rebuild
@@ -560,12 +567,18 @@ impl Watching {
                 }
                 self.embedded = embedded;
             }
+            let before = self.folders.clone();
             if let Err(error) = self.watch(&mut watcher) {
                 log.line(
                     Level::Warning,
                     &format!("{error}: a change there won't be seen until another file changes"),
                 );
             }
+            // Watching another folder can drop what happens meanwhile:
+            // FSEvents restarts its stream from the present for each
+            // folder added or removed. So look once more, against what
+            // the build read.
+            look = self.folders != before;
         }
     }
 }

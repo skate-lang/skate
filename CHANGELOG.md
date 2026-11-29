@@ -65,6 +65,13 @@ do for you.
   next port filled in: under `[profiles.development.server]`,
   `address = '127.0.0.1:8081'`.
 
+- **On macOS, a file saved just after the development server
+  rebuilt is no longer missed.** Watching another folder restarts the
+  system's notifications from that moment, so a save made meanwhile
+  came with none and waited for the next change; the server now looks
+  at its files again whenever the folders it watches change, and once
+  as it starts.
+
 - **The bytecode carries each function's signature**, its parameters'
   types and its result's, and a native's beside its name. Loading a
   `.sk8r` (and `skate check app.sk8r`) refuses one where a call passes
