@@ -9,11 +9,13 @@ global g18 fiche = index.fiche
 global g19 date = index.date
 
 fn index.identité (src/index.sk8) params=1 captures=0 frame=2
+    ; (valeur: $Élément) => $Élément
     ; r0=valeur
     0  Move r1, r0                          ; 16:53
     1  Return r1
 
 fn index.annéeDe (src/index.sk8) params=1 captures=0 frame=6
+    ; (texte: string) => string
     ; r0=texte r1=trouvé
     0  LoadGlobal r2, g19 date              ; 29:23
     1  Move r3, r0                          ; 29:39
@@ -29,6 +31,7 @@ fn index.annéeDe (src/index.sk8) params=1 captures=0 frame=6
    11  Return r2
 
 fn index.élèveDe (src/index.sk8) params=1 captures=0 frame=41
+    ; (chemin: string) => string
     ; r0=chemin r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=trouvé
     0  LoadGlobal r9, g18 fiche             ; 34:23
     1  LoadConst r1, "GET"                  ; 34:50
@@ -85,6 +88,7 @@ fn index.élèveDe (src/index.sk8) params=1 captures=0 frame=41
    52  Return r9
 
 fn index.décodé (src/index.sk8) params=1 captures=0 frame=26
+    ; (texte: string) => string
     ; r0=texte r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=carte r7=failed
     0  LoadConst r1, type Carte             ; 41:65
     1  Move r2, r0                          ; 41:72
@@ -128,6 +132,7 @@ fn index.décodé (src/index.sk8) params=1 captures=0 frame=26
    39  Return r8
 
 fn index.décrire (src/index.sk8) params=1 captures=0 frame=16
+    ; (animal: Chat | Chien) => string
     ; r0=animal r1=matched r2=chat r3=chien
     0  Move r1, r0                          ; 46:55
     1  IsTag r5, r1, Chat                   ; 46:48
@@ -153,6 +158,7 @@ fn index.décrire (src/index.sk8) params=1 captures=0 frame=16
    21  Return r4
 
 fn index.nomDuChien (src/index.sk8) params=1 captures=0 frame=5
+    ; (animal: Chat | Chien) => string
     ; r0=animal r1=tested r2=chien
     0  Move r1, r0                          ; 52:9
     1  IsTag r3, r1, Chien
@@ -166,6 +172,7 @@ fn index.nomDuChien (src/index.sk8) params=1 captures=0 frame=5
     9  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=112
+    ; () => { associated: string, bytes: integer, captured: string, composed: boolean, decodedComposed: string, decodedDecomposed: string, decodedLookalike: string, destructured: string, devanagari: string, getter: boolean, han: string, imported: string, looped: string, matched: string, named: string, narrowed: string, order: string, placeholder: string, regexGroup: string, route: string, spread: string, typeVariable: string }
     ; r0=zoé r1=value r2=prénom r3=âge r4=écrits r5=prénoms r6=items r7=index r8=élève r9=crier r10=entry r11=values r12=spread r13=âge r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written
     0  LoadConst r34, "Zoé"                ; 82:36
     1  LoadInt r35, 19                      ; 82:48
@@ -336,6 +343,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=112
   166  Return r34
 
 fn lib.élèves.Élève.majeur (src/lib/élèves.sk8) params=1 captures=0 frame=4
+    ; (self: Élève) => boolean
     ; r0=self
     0  GetField r2, r0, .âge, #1           ; 7:40
     1  LoadInt r3, 18                       ; 7:52
@@ -343,6 +351,7 @@ fn lib.élèves.Élève.majeur (src/lib/élèves.sk8) params=1 captures=0 frame=
     3  Return r1
 
 fn lib.élèves.Élève.créer (src/lib/élèves.sk8) params=1 captures=0 frame=4
+    ; (prénom: string) => Élève
     ; r0=prénom
     0  Move r2, r0                          ; 11:66
     1  LoadInt r3, 11                       ; 11:79
@@ -350,6 +359,7 @@ fn lib.élèves.Élève.créer (src/lib/élèves.sk8) params=1 captures=0 frame=
     3  Return r1
 
 fn lib.élèves.Élève.présenter (src/lib/élèves.sk8) params=1 captures=0 frame=9
+    ; (self: Élève) => string
     ; r0=self
     0  GetField r4, r0, .prénom, #0        ; 13:56
     1  LoadConst r5, " ("                   ; 13:54
@@ -362,6 +372,7 @@ fn lib.élèves.Élève.présenter (src/lib/élèves.sk8) params=1 captures=0 fr
     8  Return r1
 
 fn lib.élèves.saluer (src/lib/élèves.sk8) params=2 captures=0 frame=5
+    ; (prénom: string, poli: boolean) => string
     ; r0=prénom r1=poli
     0  JumpIfFalse r1, -> 4                 ; 16:5
     1  LoadConst r3, "Bonjour, "            ; 16:14
@@ -372,20 +383,24 @@ fn lib.élèves.saluer (src/lib/élèves.sk8) params=2 captures=0 frame=5
     6  Return r2
 
 fn index.名前 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "太郎"               ; 12:15
     1  Return r0
 
 fn index.नाम (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "राम"            ; 13:16
     1  Return r0
 
 fn index.lettre (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Text<{ prénom: string }>, $Error>
     0  TemplateNew r0                       ; 19:45
     1  TemplateText r0, "Chère "
     2  TemplateSlot r0, "prénom", text
     3  Return r0
 
 fn index.fiche (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{ prénom: string }>, $Error>
     0  LoadConst r1, "/élèves/:pre\u{301}nom" ; 25:31
     1  LoadConst r2, type { prénom: string } ; 25:51
     2  Call r1, @skate.http.Route.create    ; 25:18
@@ -393,6 +408,7 @@ fn index.fiche (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.date (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Regex<{ année: string, mois: string }>, $Error>
     0  LoadConst r1, "(?<année>[0-9]{4})-(?<mois>[0-9]{2})" ; 26:17
     1  LoadConst r2, type { année: string, mois: string }
     2  Call r1, @skate.regex.literal
@@ -400,6 +416,7 @@ fn index.date (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.main#1 (src/index.sk8) params=0 captures=1 frame=3
+    ; () => string; captures (prénom: string)
     ; r0=prénom
     0  GetCapture r0, capture 0
     1  LoadConst r2, "!"                    ; 90:36

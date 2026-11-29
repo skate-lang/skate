@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores, and an unquoted value before ` />` ends at the space"
 ---
 fn index.field (src/index.sk8) params=1 captures=0 frame=6
+    ; (email: string) => Html
     ; r0=email
     0  LoadConst r3, "<label>Email <input name=\"email\" type=\"email\"" ; 8:5
     1  Escape r4, r0, Attribute whole "value" ; 8:64
@@ -12,6 +13,7 @@ fn index.field (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.figure (src/index.sk8) params=1 captures=0 frame=6
+    ; (alt: string) => Html
     ; r0=alt
     0  LoadConst r3, "<figure><img src=\"/cat.png\"" ; 11:5
     1  Escape r4, r0, Attribute whole "alt" ; 11:44
@@ -21,6 +23,7 @@ fn index.figure (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=9
+    ; () => { field: string, figure: string, unquoted: string }
     0  LoadConst r5, "ada@example.com"      ; 18:20
     1  Call r5, index.field                 ; 18:14
     2  Move r4, r5

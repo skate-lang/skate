@@ -35,7 +35,7 @@ fn run(index: &str, function: &str) -> Result<String, String> {
             let (_dir, project) = project(&index);
             let loaded = skate_program::load(&project).unwrap_or_else(|e| panic!("{e}"));
             let called = loaded.entry_function(&function).expect("the function");
-            let mut run = loaded.run(Limits::default());
+            let mut run = loaded.run(Limits::default().enable_checks());
             run.vm_mut()
                 .set_logging(skate_vm::Logging::Capture(Vec::new()));
             match run.call(called, Vec::new()) {

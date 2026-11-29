@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: named arguments and defaults at a call
 ---
 fn index.entry (src/index.sk8) params=3 captures=0 frame=7
+    ; (name: string, level: integer, loud: boolean) => string
     ; r0=name r1=level r2=loud r3=text
     0  LoadConst r5, ":"                    ; 6:21
     1  ConcatStr r4, r0, r5
@@ -17,6 +18,7 @@ fn index.entry (src/index.sk8) params=3 captures=0 frame=7
    10  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=39
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=arg1 r7=arg0 r8=arg2 r9=arg0 r10=arg2 r11=arg1
     0  LoadConst r0, "Ada"                  ; 12:15
     1  LoadInt r1, 3                        ; 12:22
@@ -70,11 +72,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=39
    49  Return r12
 
 fn index.entry#default.loud (src/index.sk8) params=2 captures=0 frame=3
+    ; (name: string, level: integer) => boolean
     ; r0=name r1=level
     0  LoadBool r2, false                   ; 5:69
     1  Return r2
 
 fn index.entry#default.level (src/index.sk8) params=1 captures=0 frame=2
+    ; (name: string) => integer
     ; r0=name
     0  LoadInt r1, 1                        ; 5:50
     1  Return r1

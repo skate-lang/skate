@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a hole that starts a `<pre>` or `<textarea>` keeps a newline it starts with: the browser drops one there, so the template writes one of its own first"
 ---
 fn index.code (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Html
     ; r0=text
     0  LoadConst r3, "<pre>\n"              ; 7:41
     1  Escape r4, r0, Text                  ; 7:52
@@ -12,6 +13,7 @@ fn index.code (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.bio (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Html
     ; r0=text
     0  LoadConst r3, "<textarea>\n"         ; 9:40
     1  Escape r4, r0, EscapableText         ; 9:56
@@ -21,6 +23,7 @@ fn index.bio (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.labelled (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Html
     ; r0=text
     0  LoadConst r3, "<pre>a"               ; 12:45
     1  Escape r4, r0, Text                  ; 12:57
@@ -30,6 +33,7 @@ fn index.labelled (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.lines (src/index.sk8) params=1 captures=0 frame=10
+    ; (page: Html) => string[]
     ; r0=page r1=arg0 r2=arg1 r3=arg2
     0  ToText r1, r0, s64                   ; 15:44
     1  LoadConst r2, "\n"                   ; 15:59
@@ -45,6 +49,7 @@ fn index.lines (src/index.sk8) params=1 captures=0 frame=10
    11  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=10
+    ; () => { afterText: string[], pre: string[], textarea: string[] }
     0  LoadConst r5, "\nb"                  ; 22:31
     1  Call r5, index.labelled              ; 22:22
     2  Move r4, r5

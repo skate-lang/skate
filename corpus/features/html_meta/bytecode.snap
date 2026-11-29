@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `<meta>` tag takes holes as any element does, escaped as attribute values, whatever its `name` or `property`; only `content` with `http-equiv` is fixed"
 ---
 fn index.openGraph (src/index.sk8) params=1 captures=0 frame=6
+    ; (title: string) => Html
     ; r0=title
     0  LoadConst r3, "<meta property=\"og:title\"" ; 11:47
     1  Escape r4, r0, Attribute whole "content" ; 11:88
@@ -12,6 +13,7 @@ fn index.openGraph (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.twitter (src/index.sk8) params=1 captures=0 frame=6
+    ; (title: string) => Html
     ; r0=title
     0  LoadConst r3, "<meta"                ; 13:45
     1  Escape r4, r0, Attribute whole "content" ; 13:66
@@ -21,6 +23,7 @@ fn index.twitter (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
+    ; (token: string) => Html
     ; r0=token
     0  LoadConst r3, "<meta name=\"csrf-token\"" ; 15:42
     1  Escape r4, r0, Attribute whole "content" ; 15:81
@@ -30,6 +33,7 @@ fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.themeColor (src/index.sk8) params=1 captures=0 frame=6
+    ; (colour: string) => Html
     ; r0=colour
     0  LoadConst r3, "<meta name=\"theme-color\"" ; 18:5
     1  Escape r4, r0, Attribute whole "content" ; 18:45
@@ -39,6 +43,7 @@ fn index.themeColor (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.named (src/index.sk8) params=2 captures=0 frame=9
+    ; (name: string, content: string) => Html
     ; r0=name r1=content
     0  LoadConst r5, "<meta"                ; 22:5
     1  Escape r6, r0, Attribute whole "name" ; 22:23
@@ -50,10 +55,12 @@ fn index.named (src/index.sk8) params=2 captures=0 frame=9
     7  Return r2
 
 fn index.refresh (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Html
     0  LoadConst r0, "<meta http-equiv=\"refresh\" content=\"300\" />" ; 25:32
     1  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; () => { csrf: Html, named: Html, openGraph: Html, refresh: Html, themeColor: Html, twitter: Html }
     0  LoadConst r7, "a+b/c="               ; 35:16
     1  Call r7, index.csrf                  ; 35:11
     2  Move r1, r7

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`ok()` returns success from a `Result<void, …>` function"
 ---
 fn index.check (src/index.sk8) params=1 captures=0 frame=10
+    ; (name: string) => Result<void, SimpleError>
     ; r0=name
     0  Move r4, r0                          ; 10:9
     1  Call r4, @skate.string.string.trim
@@ -22,6 +23,7 @@ fn index.check (src/index.sk8) params=1 captures=0 frame=10
    15  Return r1
 
 fn index.checkAll (src/index.sk8) params=1 captures=0 frame=10
+    ; (names: string[]) => Result<void, SimpleError>
     ; r0=names r1=items r2=index r3=name r4=result
     0  Move r1, r0                          ; 19:27
     1  LoadInt r2, 0                        ; 19:5
@@ -47,6 +49,7 @@ fn index.checkAll (src/index.sk8) params=1 captures=0 frame=10
    21  Return r5
 
 fn index.checkQuietly (src/index.sk8) params=1 captures=0 frame=10
+    ; (name: string) => Result<void, SimpleError>
     ; r0=name
     0  Move r4, r0                          ; 28:9
     1  Call r4, @skate.string.string.trim
@@ -64,6 +67,7 @@ fn index.checkQuietly (src/index.sk8) params=1 captures=0 frame=10
    13  ReturnNull
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
+    ; (name: string) => string
     ; r0=name r1=matched
     0  Move r3, r0                          ; 36:59
     1  Call r3, index.check                 ; 36:53
@@ -88,6 +92,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; () => { clean: string, first: string, matched: string, quiet: string, quietFailed: string, refused: integer, stopped: string }
     ; r0=refused r1=first r2=items r3=index r4=name r5=tested r6=error r7=stopped r8=tested r9=error r10=clean r11=tested r12=quiet r13=tested r14=quietFailed r15=tested r16=error r17=written r18=written r19=written r20=written r21=written r22=written r23=written
     0  LoadInt r0, 0                        ; 50:23
     1  LoadConst r1, ""                     ; 51:21

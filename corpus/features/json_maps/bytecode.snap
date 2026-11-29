@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a JSON object read into a `Map` with `string` keys, and a `Map` written as an object"
 ---
 fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<string, DecodeError | InvalidJson>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=prices
     0  LoadConst r0, type Map<string, decimal> ; 19:39
     1  LoadConst r1, "{\"pear\":\"cheap\"}" ; 19:47
@@ -36,6 +37,7 @@ fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
    29  Return r6
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=65
+    ; () => { found: decimal, invalid: string, nested: boolean, order: string, prices: string, written: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=prices r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=order r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=payload r18=flags r19=entry r20=result r21=value r22=value r23=entry r24=written r25=written r26=written r27=written r28=written r29=written
     0  LoadConst r0, type Map<string, decimal> ; 33:35
     1  LoadConst r1, "{\"pear\":1.50,\"apple\":0.25}" ; 33:43
@@ -185,6 +187,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
   145  Return r30
 
 fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r3, r0, .path, #0           ; 47:27
     1  LoadConst r4, " "                    ; 47:25
@@ -194,6 +197,7 @@ fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
+    ; (error: DecodeError | InvalidJson) => string
     ; r0=error r1=matched r2=decode
     0  Move r1, r0                          ; 45:24
     1  IsTag r4, r1, DecodeError            ; 45:17

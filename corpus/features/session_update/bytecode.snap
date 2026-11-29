@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`update` locks, reads, changes and saves a session in one call, passing `null` for a new one; the idle limit counts from the session's last use, so a read keeps it alive and only a session left unread ends"
 ---
 fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
+    ; (response: Response) => Request<{}>
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 15:21
     1  LoadConst r14, "set-cookie"          ; 15:42
@@ -78,6 +79,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    71  Return r13
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
+    ; (visitor: null | Visitor) => string
     ; r0=visitor r1=value
     0  Move r1, r0                          ; 19:56
     1  IsNull r3, r1
@@ -92,6 +94,7 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
    10  Return r2
 
 fn index.wait (src/index.sk8) params=1 captures=0 frame=8
+    ; (span: Duration) => void
     ; r0=span r1=until
     0  Call r4, @skate.timestamp.Timestamp.now ; 23:22
     1  Move r2, r4
@@ -110,6 +113,7 @@ fn index.wait (src/index.sk8) params=1 captures=0 frame=8
    14  ReturnNull
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=98
+    ; () => { idle: string, updated: string }
     ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg7 r10=result r11=sessions r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg5 r18=arg6 r19=result r20=made r21=result r22=arg0 r23=arg1 r24=arg2 r25=result r26=after r27=arg0 r28=arg1 r29=arg3 r30=arg2 r31=arg4 r32=arg5 r33=arg6 r34=arg7 r35=result r36=brief r37=arg0 r38=arg1 r39=arg2 r40=arg3 r41=arg4 r42=arg5 r43=arg6 r44=result r45=kept r46=arg0 r47=arg1 r48=arg2 r49=result r50=first r51=arg0 r52=arg1 r53=arg2 r54=result r55=second r56=arg0 r57=arg1 r58=arg2 r59=result r60=third
     0  LoadConst r61, "sqlite::memory:"     ; 28:38
     1  Call r61, @skate.sql.Database.configure ; 28:19
@@ -477,6 +481,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   363  Return r61
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r3, "was "                 ; 36:38
     1  Move r5, r0                          ; 36:51
@@ -487,6 +492,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  Move r4, r0                          ; 41:47
     1  Call r4, index.nameOf                ; 41:40
@@ -497,6 +503,7 @@ fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.main#3 (src/index.sk8) params=1 captures=0 frame=3
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r2, "Ada"                  ; 52:38
     1  MakeRecord r1, Visitor, r2           ; 52:30

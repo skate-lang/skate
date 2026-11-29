@@ -5,6 +5,7 @@ description: "`decodeJson` and `decodeForm` refuse a body sent with a `content-e
 global g15 json = index.json
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=28
+    ; (body: bytes, headers: Headers) => Request<{}>
     ; r0=body r1=headers r2=default r3=default r4=written r5=written r6=written r7=written r8=written r9=default
     0  LoadConst r4, "POST"                 ; 12:13
     1  Call r11, @skate.http.Url#default.query ; 13:14
@@ -34,6 +35,7 @@ fn index.posted (src/index.sk8) params=2 captures=0 frame=28
    25  Return r10
 
 fn index.gzipped (src/index.sk8) params=1 captures=0 frame=12
+    ; (headers: Headers) => Request<{}>
     ; r0=headers r1=arg0 r2=arg1 r3=arg2
     0  LoadGlobal r1, g15 json              ; 27:67
     1  LoadConst r2, "gzip"                 ; 27:73
@@ -52,6 +54,7 @@ fn index.gzipped (src/index.sk8) params=1 captures=0 frame=12
    14  Return r4
 
 fn index.refusal (src/index.sk8) params=1 captures=0 frame=7
+    ; (failed: UnsupportedMediaType) => string
     ; r0=failed r1=matched r2=coding
     0  GetField r1, r0, .contentEncoding, #2 ; 30:69
     1  IsKind r4, r1, string                ; 30:62
@@ -68,6 +71,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=7
    12  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=98
+    ; () => { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string }
     ; r0=compressed r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=failed r7=refused r8=arg0 r9=arg1 r10=arg2 r11=formRequest r12=result r13=body r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=result r20=explicit r21=plain r22=wrongType r23=arg0 r24=arg1 r25=arg2 r26=arg3 r27=matched r28=failed r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=result r34=arg0 r35=arg1 r36=arg2 r37=arg3 r38=matched r39=failed r40=written r41=written r42=written r43=written r44=written r45=written r46=written
     0  LoadConst r51, "gzip"                ; 45:75
     1  LoadConst r52, "application/json"    ; 45:35
@@ -308,6 +312,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   236  Return r47
 
 fn index.json (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, "{\"name\": \"Ada\"}"  ; 25:23
     1  CallNative r1, native bytes_from_text, 1 ; 25:17
     2  Move r0, r1

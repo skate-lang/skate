@@ -5,6 +5,7 @@ description: "a decoder reports every mismatch, at JSON Pointers, up to `maxIssu
 global g15 order = index.order
 
 fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
+    ; (result: Result<$Value, Error>) => Issue[]
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 14:72
     1  IsFailure r5, r1                     ; 14:65
@@ -24,6 +25,7 @@ fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
    15  Return r3
 
 fn index.messageOf (src/index.sk8) params=1 captures=0 frame=9
+    ; (result: Result<$Value, Error>) => string
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 19:72
     1  IsFailure r5, r1                     ; 19:65
@@ -45,6 +47,7 @@ fn index.messageOf (src/index.sk8) params=1 captures=0 frame=9
    17  Return r3
 
 fn index.counted (src/index.sk8) params=1 captures=0 frame=15
+    ; (result: Result<$Value, Error>) => string
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 24:70
     1  IsFailure r5, r1                     ; 24:63
@@ -72,6 +75,7 @@ fn index.counted (src/index.sk8) params=1 captures=0 frame=15
    23  Return r3
 
 fn index.tooMany (src/index.sk8) params=0 captures=0 frame=8
+    ; () => string
     ; r0=items
     0  MakeArray r0, r1, 0                  ; 36:31
     1  Copy r3, r0                          ; 37:12
@@ -97,6 +101,7 @@ fn index.tooMany (src/index.sk8) params=0 captures=0 frame=8
    21  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=151
+    ; () => { capped: string, escaped: string[], every: string, few: string, fits: string, order: string[], reasons: string, root: string, union: string[] }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=few r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg0 r26=arg1 r27=arg2 r28=arg3 r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written
     0  LoadConst r0, type integer[]         ; 54:32
     1  Call r46, index.tooMany              ; 54:43
@@ -298,20 +303,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
   197  Return r46
 
 fn index.order (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "{\"id\": \"x\", \"note\": \"fine\", \"lines\": [{\"sku\": \"a\", \"price\": 1}, {\"sku\": \"b\", \"price\": \"2\"}]}" ; 32:18
     1  Return r0
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r1, r0, .path, #0           ; 56:67
     1  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r1, r0, .path, #0           ; 62:26
     1  Return r1
 
 fn index.main#3 (src/index.sk8) params=1 captures=0 frame=6
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r3, r0, .path, #0           ; 68:15
     1  LoadConst r4, " "                    ; 68:13

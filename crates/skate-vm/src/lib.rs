@@ -8,6 +8,7 @@
 //! them ([`Vm::session`]), for every later session there to share.
 
 mod builtins;
+mod conform;
 mod fields;
 mod frozen;
 pub mod heap;
@@ -16,6 +17,7 @@ mod trap;
 mod value;
 mod vm;
 
+pub use conform::holds;
 pub use fields::{Narrowing, substitute, written_as, written_fields};
 pub use frozen::{FrozenGlobals, FrozenValue, SharedSizes};
 pub use render::{redact_url, render, text};

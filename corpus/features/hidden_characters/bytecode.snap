@@ -6,6 +6,7 @@ global g15 escaped = index.escaped
 global g16 inHole = index.inHole
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; () => { escapedLength: integer, holeMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }
     0  LoadGlobal r6, g15 escaped           ; 21:20
     1  Call r6, @skate.string.string.length
     2  Move r1, r6
@@ -25,10 +26,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=14
    16  Return r0
 
 fn index.escaped (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "x\u{202e}y"           ; 9:20
     1  Return r0
 
 fn index.inHole (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<string, $Error>
     0  LoadConst r2, "x"                    ; 12:19
     1  LoadConst r3, "\u{202e}"             ; 12:22
     2  ConcatStr r1, r2, r3                 ; 12:19

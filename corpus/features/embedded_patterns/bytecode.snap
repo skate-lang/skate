@@ -12,6 +12,7 @@ embedded #1 "build/v2/main.js" (matched by "build/*/main.js"): 5 bytes, sha256 6
 embedded #2 "build/v2/main.js" (matched by "build/**/main.js"): 5 bytes, sha256 6403203dd5a0867eb14d104ee8a73730bd72dd9ad92e78d996a6dba0a5dcfc01
 
 fn index.send (src/index.sk8) params=2 captures=0 frame=45
+    ; (path: string, holding: null | string) => Response
     ; r0=path r1=holding r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=asked r10=request r11=response r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result
     0  LoadConst r2, "GET"                  ; 27:37
     1  Move r3, r0                          ; 27:44
@@ -94,6 +95,7 @@ fn index.send (src/index.sk8) params=2 captures=0 frame=45
    78  Return r17
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=17
+    ; (sent: Response) => string
     ; r0=sent
     0  GetField r6, r0, .status, #2         ; 34:7
     1  ToText r5, r6, s64
@@ -120,6 +122,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=17
    22  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=63
+    ; () => { byPath: string, cssHex: string, cssName: string, cssPath: string, deepPath: string, immutable: string, notModified: string, scriptHex: string, scriptName: string, scriptPath: string, unserved: string }
     ; r0=arg0 r1=arg1 r2=sent r3=held r4=arg0 r5=arg1 r6=arg0 r7=arg1 r8=written r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written
     0  LoadConst r0, "/app.3f9a1c.css"      ; 49:26
     1  Copy r19, r0
@@ -214,18 +217,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=63
    90  Return r19
 
 fn index.css (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #0 "assets/app.3f9a1c.css" ; 11:16
     1  Return r0
 
 fn index.script (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #1 "build/v2/main.js" ; 15:19
     1  Return r0
 
 fn index.deep (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #2 "build/v2/main.js" ; 18:17
     1  Return r0
 
 fn index.files (src/index.sk8) params=0 captures=0 frame=42
+    ; () => Result<Routes<{}, {}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg4 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4
     0  LoadConst r0, type {}                ; 20:18
     1  Move r13, r0
@@ -281,10 +288,12 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=42
    51  Return r12
 
 fn index.tag (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "\"bb4263d9ed62ec8064343107746123e9\"" ; 24:16
     1  Return r0
 
 fn index.send#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 30:66
@@ -295,6 +304,7 @@ fn index.send#1 (src/index.sk8) params=1 captures=1 frame=6
     6  Return r2
 
 fn index.send#default.holding (src/index.sk8) params=1 captures=0 frame=2
+    ; (path: string) => null | string
     ; r0=path
     0  LoadNull r1                          ; 26:57
     1  Return r1

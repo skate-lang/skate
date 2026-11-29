@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "setters: under a stored field a gate every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); under a getter a computed write, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file"
 ---
 fn index.Product.price (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: Product) => integer
     ; r0=self
     0  GetField r2, r0, .cents, #2          ; 18:39
     1  LoadInt r3, 100                      ; 18:62
@@ -11,6 +12,7 @@ fn index.Product.price (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.sku (src/index.sk8) params=1 captures=0 frame=4
+    ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 14:27
     1  Call r3, @skate.string.string.trim
@@ -20,6 +22,7 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     5  Return r1
 
 fn index.price (src/index.sk8) params=2 captures=0 frame=4 mutable_self
+    ; (self: Product, value: integer) => void
     ; r0=self r1=value
     0  LoadInt r3, 100                      ; 20:30
     1  MulS64 r2, r1, r3                    ; 20:22
@@ -27,6 +30,7 @@ fn index.price (src/index.sk8) params=2 captures=0 frame=4 mutable_self
     3  ReturnNull
 
 fn index.labelOf (src/index.sk8) params=1 captures=0 frame=3
+    ; (named: Named) => string
     ; r0=named
     0  Move r2, r0                          ; 30:46
     1  CallRequired r2, required label, 1
@@ -34,6 +38,7 @@ fn index.labelOf (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.stored (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<string, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=mug
     0  LoadConst r6, "sqlite::memory:"      ; 36:42
     1  Call r6, @skate.sql.Database.configure ; 36:23
@@ -87,6 +92,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=12
    49  Return r6
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=98
+    ; () => { array: string, assigned: string, built: string, compound: string, computed: string, decoded: string, environment: string, form: string, inherited: string, private: integer, provided: string, query: string, row: string, spread: string }
     ; r0=lamp r1=built r2=assigned r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=result r8=desk r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=result r14=listed r15=arg0 r16=arg1 r17=arg3 r18=arg4 r19=arg2 r20=arg5 r21=arg6 r22=posted r23=arg0 r24=arg1 r25=arg2 r26=arg3 r27=result r28=fan r29=arg0 r30=arg1 r31=arg2 r32=arg3 r33=arg4 r34=arg5 r35=arg6 r36=asked r37=arg0 r38=arg1 r39=arg2 r40=arg3 r41=result r42=cup r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=result r48=set r49=account r50=entry r51=value r52=result r53=spread r54=sku
     0  LoadConst r55, "Lamp"                ; 59:37
     1  LoadConst r58, "  l-1 "              ; 59:50
@@ -399,6 +405,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   308  Return r55
 
 fn index.Tag.label (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Tag) => string
     ; r0=self
     0  GetField r1, r0, .label, #0          ; 28:6
     1  Return r1

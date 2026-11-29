@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "an `HttpClient` sends a request to its destination with its own headers, a 2xx reply is the result, any other a `StatusError` holding the reply; `decodeJson` reads a reply's body; a destination not in `[network] destinations` is refused"
 ---
 fn index.service (src/index.sk8) params=2 captures=0 frame=15
+    ; (request: Request<{}>, response: Response) => Response
     ; r0=request r1=response
     0  GetField r6, r0, .url, #3            ; 13:9
     1  GetField r4, r6, .query, #5
@@ -32,6 +33,7 @@ fn index.service (src/index.sk8) params=2 captures=0 frame=15
    25  Return r2
 
 fn index.run (src/index.sk8) params=0 captures=0 frame=117
+    ; () => Result<Seen, Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=result r7=stripe r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=arg6 r15=result r16=reply r17=arg0 r18=arg1 r19=arg2 r20=result r21=charge r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=arg4 r27=arg5 r28=arg6 r29=declining r30=matched r31=failed r32=arg0 r33=arg1 r34=arg2 r35=result r36=failed r37=declined r38=arg0 r39=arg1 r40=arg2 r41=arg3 r42=arg4 r43=arg5 r44=arg6 r45=result r46=again r47=arg0 r48=arg1 r49=arg2 r50=matched r51=failed r52=misshapen r53=arg0 r54=arg1 r55=arg2 r56=arg3 r57=arg4 r58=arg5 r59=matched r60=failed r61=listed r62=host r63=arg0 r64=arg1 r65=arg2 r66=arg3 r67=arg4 r68=arg5 r69=matched r70=failed r71=unlisted r72=entry r73=first
     0  LoadConst r0, "https://api.example.com" ; 31:9
     1  LoadConst r77, "Bearer sk_test"      ; 32:34
@@ -530,6 +532,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   494  Return r74
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Seen
     ; r0=result
     0  Call r2, index.run                   ; 80:36
     1  Move r0, r2

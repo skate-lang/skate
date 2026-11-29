@@ -18,7 +18,7 @@ use std::collections::HashMap;
 
 use skate_bytecode::{
     Code, Constant, Dispatch, FieldId, Function, FunctionId, Global, HookTable, KnownErrors,
-    Layout, Location, Tag, TypeDesc, Width,
+    Layout, Location, Native, Signature, Tag, TypeDesc, Width,
 };
 use skate_diagnostics::FileId;
 use skate_semantics::ir::{self, Module};
@@ -155,6 +155,17 @@ impl<'a> Compiler<'a> {
             compiled.symbol = std::mem::take(&mut self.code.functions[id.0 as usize].symbol);
             self.code.functions[id.0 as usize] = compiled;
         }
+        // A top-level `try` leaves a constant's initialiser with the
+        // failure, which stops the load: what it returns is a `Result`
+        // whatever the constant's type.
+        for global in &self.code.globals {
+            if !global.result {
+                let signature = &mut self.code.functions[global.init.0 as usize].signature;
+                let ret = std::mem::take(&mut signature.ret);
+                signature.ret =
+                    TypeDesc::Result(Box::new(ret), Box::new(TypeDesc::Var("$Error".to_string())));
+            }
+        }
         for &(file, function) in &module.test_top_levels {
             let file = self.file(file);
             self.code.test_files.push((file, self.ids[&function]));
@@ -209,6 +220,7 @@ impl<'a> Compiler<'a> {
             params: 0,
             captures: 0,
             frame_size: 0,
+            signature: Signature::default(),
             mutable_self: false,
             ops: Vec::new(),
             source_map: Vec::new(),
@@ -357,14 +369,89 @@ impl<'a> Compiler<'a> {
         id
     }
 
-    pub(crate) fn native(&mut self, name: &str) -> u16 {
+    /// A native's id, its entry made with `signature` the first time.
+    pub(crate) fn native(
+        &mut self,
+        name: &str,
+        signature: impl FnOnce(&mut Self) -> Signature,
+    ) -> u16 {
         if let Some(&id) = self.natives.get(name) {
             return id;
         }
+        let signature = signature(self);
         let id = self.code.natives.len() as u16;
-        self.code.natives.push(name.to_string());
+        self.code.natives.push(Native {
+            name: name.to_string(),
+            signature,
+        });
         self.natives.insert(name.to_string(), id);
         id
+    }
+
+    /// One of the language's own natives, which no `native` declaration
+    /// describes: the signature is written here. What it takes is
+    /// whatever the operation is lowered from, so a type the checker
+    /// had there and the native doesn't care about is a `Var`.
+    pub(crate) fn builtin_native(&mut self, name: &str) -> u16 {
+        self.native(name, |c| {
+            let any = |name: &str| TypeDesc::Var(name.to_string());
+            let boxed = |ty: TypeDesc| Box::new(ty);
+            let item = || boxed(any("$Item"));
+            let (params, ret) = match name {
+                "iterate" => (vec![any("$Items")], TypeDesc::Iterator(item())),
+                "iterator_done" => (vec![TypeDesc::Iterator(item())], TypeDesc::Bool),
+                "iterator_next" => (vec![TypeDesc::Iterator(item())], any("$Item")),
+                "map_entries" => (
+                    vec![
+                        TypeDesc::Map(boxed(any("$Key")), boxed(any("$Value"))),
+                        TypeDesc::Type(boxed(any("$Entry"))),
+                    ],
+                    TypeDesc::Iterator(boxed(any("$Entry"))),
+                ),
+                "map_from_record" => (
+                    vec![any("$Record"), TypeDesc::Type(boxed(any("$Record")))],
+                    TypeDesc::Map(boxed(TypeDesc::String), boxed(any("$Value"))),
+                ),
+                "set_from" => (vec![any("$Items")], TypeDesc::Set(item())),
+                "bytes_from_text" => (vec![TypeDesc::String], TypeDesc::Bytes),
+                "text_from_bytes" => {
+                    let error = match c.std_tag("InvalidUtf8") {
+                        Some(tag) => TypeDesc::Record {
+                            tag,
+                            args: Vec::new(),
+                            defaults: Vec::new(),
+                        },
+                        None => any("InvalidUtf8"),
+                    };
+                    (
+                        vec![TypeDesc::Bytes],
+                        TypeDesc::Result(boxed(TypeDesc::String), boxed(error)),
+                    )
+                }
+                "template_join" => (
+                    vec![TypeDesc::Array(boxed(any("$Template"))), TypeDesc::String],
+                    any("$Template"),
+                ),
+                "sql_join" => (
+                    vec![TypeDesc::Array(boxed(any("Sql"))), any("Sql")],
+                    any("Sql"),
+                ),
+                "shape_test" => (
+                    vec![any("$Value"), TypeDesc::Type(boxed(any("$Shape")))],
+                    TypeDesc::Bool,
+                ),
+                "shape_read" => (
+                    vec![any("$Value"), TypeDesc::Type(boxed(any("$Shape")))],
+                    any("$Shape"),
+                ),
+                other => unreachable!("`{other}` is one of the language's own natives"),
+            };
+            Signature {
+                params,
+                captures: Vec::new(),
+                ret,
+            }
+        })
     }
 
     /// The table a `CallHook` of this name dispatches through.
@@ -409,6 +496,7 @@ impl<'a> Compiler<'a> {
                 ancestors: decl.ancestors.iter().map(|&a| tag(a)).collect(),
                 field_types: Vec::new(),
                 named: true,
+                opaque: None,
                 gates: Vec::new(),
                 defaults: Vec::new(),
             });
@@ -437,7 +525,10 @@ impl<'a> Compiler<'a> {
                 .iter()
                 .map(|f| self.type_desc(f.ty, &params))
                 .collect();
-            self.code.layouts[id.0 as usize].field_types = field_types;
+            let opaque = decl.opaque.map(|hidden| self.type_desc(hidden, &params));
+            let layout = &mut self.code.layouts[id.0 as usize];
+            layout.field_types = field_types;
+            layout.opaque = opaque;
         }
     }
 
@@ -474,6 +565,7 @@ impl<'a> Compiler<'a> {
             ancestors: vec![tag],
             field_types: Vec::new(),
             named: false,
+            opaque: None,
             gates: Vec::new(),
             defaults: Vec::new(),
         });
@@ -560,9 +652,52 @@ impl<'a> Compiler<'a> {
             },
             TypeKind::Param(param) => match substitution.get(&param) {
                 Some(desc) => desc.clone(),
-                None => TypeDesc::Other(self.types.display(ty)),
+                None => TypeDesc::Var(self.types.display(ty)),
             },
+            // `$Row: type`'s parameter: the descriptor of what `$Row`
+            // stands for in the instance.
+            TypeKind::TypeArg(param) => {
+                let var = self.types.intern(TypeKind::Param(param));
+                TypeDesc::Type(Box::new(self.type_desc(var, substitution)))
+            }
+            TypeKind::Void => TypeDesc::Void,
+            TypeKind::Never => TypeDesc::Never,
+            TypeKind::Result(value, error) => TypeDesc::Result(
+                Box::new(self.type_desc(value, substitution)),
+                Box::new(self.type_desc(error, substitution)),
+            ),
+            TypeKind::Function(function) => TypeDesc::Function(
+                function
+                    .params
+                    .iter()
+                    .map(|p| self.type_desc(p.ty, substitution))
+                    .collect(),
+                Box::new(self.type_desc(function.ret, substitution)),
+            ),
+            TypeKind::Iterator(item) => {
+                TypeDesc::Iterator(Box::new(self.type_desc(item, substitution)))
+            }
             _ => TypeDesc::Other(self.types.display(ty)),
+        }
+    }
+
+    /// A function's signature, with an instance's type parameters
+    /// replaced.
+    pub(crate) fn signature(
+        &mut self,
+        function: &ir::Function,
+        substitution: &Substitution,
+    ) -> Signature {
+        let types = |c: &mut Self, locals: &[ir::LocalId]| -> Vec<TypeDesc> {
+            locals
+                .iter()
+                .map(|l| c.type_desc(function.locals[l.0 as usize].ty, substitution))
+                .collect()
+        };
+        Signature {
+            params: types(self, &function.params),
+            captures: types(self, &function.captures),
+            ret: self.type_desc(function.ret, substitution),
         }
     }
 

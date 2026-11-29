@@ -2,7 +2,8 @@
 //! listing` and snapshot tests.
 //!
 //! One block per function: a header with its symbol, file, parameter
-//! count and frame size, the names of the registers holding locals, then
+//! count and frame size, its signature (`; (order: Order) => string`),
+//! the names of the registers holding locals, then
 //! one instruction per line with its operands resolved (constants
 //! inline, jump targets as `-> pc`) and, where the source location
 //! changes, `; line:column`.
@@ -86,14 +87,16 @@ fn write_function(out: &mut String, code: &Code, function: &Function) {
         let name = code
             .natives
             .get(usize::from(native))
-            .map_or("?", String::as_str);
+            .map_or("?", |native| native.name.as_str());
         let _ = writeln!(out, " = native {name}");
+        let _ = writeln!(out, "    ; {}", signature_text(code, function));
         return;
     }
     if function.not_compiled {
         out.push_str(" not_compiled");
     }
     out.push('\n');
+    let _ = writeln!(out, "    ; {}", signature_text(code, function));
     let named: Vec<String> = function
         .register_names
         .iter()
@@ -177,7 +180,9 @@ fn operand_text(code: &Code, function: &Function, pc: usize, operand: Operand) -
         Operand::Native(n) => code
             .natives
             .get(usize::from(n.0))
-            .map_or(format!("native{}?", n.0), |name| format!("native {name}")),
+            .map_or(format!("native{}?", n.0), |native| {
+                format!("native {}", native.name)
+            }),
         Operand::Requirement(r) => code
             .requirements
             .get(usize::from(r.0))
@@ -308,6 +313,58 @@ pub fn type_text(code: &Code, ty: &TypeDesc) -> String {
         TypeDesc::Map(k, v) => format!("Map<{}, {}>", type_text(code, k), type_text(code, v)),
         TypeDesc::Set(item) => format!("Set<{}>", type_text(code, item)),
         TypeDesc::Json => "Json".to_string(),
+        TypeDesc::Void => "void".to_string(),
+        TypeDesc::Never => "never".to_string(),
+        TypeDesc::Result(value, error) => format!(
+            "Result<{}, {}>",
+            type_text(code, value),
+            type_text(code, error)
+        ),
+        // A function value's parameters carry no names that matter, so
+        // none are written.
+        TypeDesc::Function(params, ret) => {
+            let params: Vec<String> = params.iter().map(|p| type_text(code, p)).collect();
+            format!("({}) => {}", params.join(", "), type_text(code, ret))
+        }
+        TypeDesc::Iterator(item) => format!("Iterator<{}>", type_text(code, item)),
+        TypeDesc::Var(name) => name.clone(),
+        TypeDesc::Type(ty) => format!("type {}", type_text(code, ty)),
         TypeDesc::Other(text) => text.clone(),
     }
+}
+
+/// A function's signature as the listing writes it, with its
+/// parameters' and captures' names: `(order: Order) => string`, and
+/// `; captures (total: integer)` after it for a lambda holding values.
+pub fn signature_text(code: &Code, function: &Function) -> String {
+    let name = |at: usize| {
+        function
+            .register_names
+            .get(at)
+            .filter(|n| !n.is_empty())
+            .map_or_else(|| format!("r{at}"), String::clone)
+    };
+    let typed = |at: usize, ty: &TypeDesc| format!("{}: {}", name(at), type_text(code, ty));
+    let signature = &function.signature;
+    let params: Vec<String> = signature
+        .params
+        .iter()
+        .enumerate()
+        .map(|(at, ty)| typed(at, ty))
+        .collect();
+    let mut text = format!(
+        "({}) => {}",
+        params.join(", "),
+        type_text(code, &signature.ret)
+    );
+    if !signature.captures.is_empty() {
+        let captures: Vec<String> = signature
+            .captures
+            .iter()
+            .enumerate()
+            .map(|(at, ty)| typed(signature.params.len() + at, ty))
+            .collect();
+        let _ = write!(text, "; captures ({})", captures.join(", "));
+    }
+    text
 }

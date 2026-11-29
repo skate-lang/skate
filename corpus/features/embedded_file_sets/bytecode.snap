@@ -20,6 +20,7 @@ embedded #13 "pages/a/b/c.md" (matched by "pages/**/b/*.md"): 8 bytes, sha256 f6
 embedded #14 "pages/a.md": 4 bytes, sha256 5ddbce254c08372e429a250112c6f4593868687ab01e9a126193e5a83560362b
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=7
+    ; (files: EmbeddedFile[]) => string
     ; r0=files
     0  Move r4, r0                          ; 17:53
     1  MakeClosure r6, index.shown#1        ; 17:63
@@ -32,6 +33,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=7
     8  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; () => { between: string, contents: string, count: integer, every: string, names: string, oneFolder: string, paths: string, written: string }
     ; r0=again r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
     0  LoadConst r9, embedded #0 "pages/Z.md" ; 31:22
     1  LoadConst r10, embedded #1 "pages/a-b.md"
@@ -95,6 +97,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    59  Return r9
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<EmbeddedFile[], $Error>
     0  LoadConst r1, embedded #0 "pages/Z.md" ; 15:34
     1  LoadConst r2, embedded #1 "pages/a-b.md"
     2  LoadConst r3, embedded #2 "pages/a.md"
@@ -104,6 +107,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=6
     6  Return r0
 
 fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r2, r0                          ; 17:73
     1  Call r2, @skate.embed.EmbeddedFile.path
@@ -111,6 +115,7 @@ fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r2, r0                          ; 35:36
     1  Call r2, @skate.embed.EmbeddedFile.name
@@ -118,6 +123,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r3, r0                          ; 48:39
     1  Call r3, @skate.embed.EmbeddedFile.contents

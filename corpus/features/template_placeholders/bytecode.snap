@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "open placeholders in a text template, filled later with `fill`"
 ---
 fn index.letter (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Text<{ day: string, name: string }>
     0  TemplateNew r0                       ; 7:62
     1  TemplateText r0, "Dear "
     2  TemplateSlot r0, "name", text
@@ -12,6 +13,7 @@ fn index.letter (src/index.sk8) params=0 captures=0 frame=1
     6  Return r0
 
 fn index.greet (src/index.sk8) params=1 captures=0 frame=7
+    ; (who: string) => string
     ; r0=who r1=template r2=values
     0  TemplateNew r1                       ; 11:49
     1  TemplateText r1, "hello "
@@ -25,6 +27,7 @@ fn index.greet (src/index.sk8) params=1 captures=0 frame=7
     9  Return r3
 
 fn index.mixed (src/index.sk8) params=1 captures=0 frame=7
+    ; (count: integer) => string
     ; r0=count r1=template r2=values
     0  TemplateNew r1                       ; 18:25
     1  ToText r3, r0, s64                   ; 18:27
@@ -40,6 +43,7 @@ fn index.mixed (src/index.sk8) params=1 captures=0 frame=7
    11  Return r3
 
 fn index.counted (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     ; r0=template r1=values
     0  TemplateNew r0                       ; 25:51
     1  TemplateSlot r0, "count", text
@@ -54,6 +58,7 @@ fn index.counted (src/index.sk8) params=0 captures=0 frame=7
    10  Return r2
 
 fn index.partly (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=values r1=values
     0  LoadConst r3, "Friday"               ; 31:76
     1  MakeRecord r1, { day: string }, r3   ; 31:69
@@ -70,6 +75,7 @@ fn index.partly (src/index.sk8) params=0 captures=0 frame=10
    12  Return r2
 
 fn index.joined (src/index.sk8) params=0 captures=0 frame=8
+    ; () => string
     ; r0=both r1=values
     0  TemplateNew r0                       ; 35:21
     1  TemplateNew r2
@@ -91,12 +97,14 @@ fn index.joined (src/index.sk8) params=0 captures=0 frame=8
    17  Return r2
 
 fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Text<{ name: string }>
     0  TemplateNew r0                       ; 43:51
     1  TemplateText r0, "hello "
     2  TemplateSlot r0, "name", text
     3  Return r0
 
 fn index.nested (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     ; r0=values
     0  LoadConst r2, "Bo"                   ; 45:66
     1  MakeRecord r0, { name: string }, r2  ; 45:58
@@ -111,11 +119,13 @@ fn index.nested (src/index.sk8) params=0 captures=0 frame=7
    10  Return r1
 
 fn index.plain (src/index.sk8) params=1 captures=0 frame=2
+    ; (text: string) => string
     ; r0=text
     0  Move r1, r0                          ; 48:46
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=22
+    ; () => { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
     0  Call r8, index.nested                ; 59:13
     1  Move r0, r8

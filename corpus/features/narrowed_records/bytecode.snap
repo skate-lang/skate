@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a value held as an anonymous record type with fewer fields than it has is written out with only the fields that type lists: JSON, `setJson`, `setForm` (urlencoded and multipart), `Map`, `Query`, `Headers` and a value's rendering"
 ---
 fn index.direct (src/index.sk8) params=1 captures=0 frame=4
+    ; (user: { name: string }) => string
     ; r0=user
     0  LoadConst r2, type { name: string }  ; 36:67
     1  Move r3, r0                          ; 36:90
@@ -11,6 +12,7 @@ fn index.direct (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.inUnion (src/index.sk8) params=1 captures=0 frame=4
+    ; (user: null | { name: string }) => string
     ; r0=user
     0  LoadConst r2, type null | { name: string } ; 38:17
     1  Move r3, r0                          ; 38:47
@@ -19,6 +21,7 @@ fn index.inUnion (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.inArray (src/index.sk8) params=1 captures=0 frame=4
+    ; (users: { name: string }[]) => string
     ; r0=users
     0  LoadConst r2, type { name: string }[] ; 40:17
     1  Move r3, r0                          ; 40:42
@@ -27,6 +30,7 @@ fn index.inArray (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.nested (src/index.sk8) params=1 captures=0 frame=4
+    ; (post: { author: { name: string } }) => string
     ; r0=post
     0  LoadConst r2, type { author: { name: string } } ; 43:17
     1  Move r3, r0                          ; 43:52
@@ -35,6 +39,7 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.instant (src/index.sk8) params=1 captures=0 frame=4
+    ; (stamp: { at: Timestamp }) => string
     ; r0=stamp
     0  LoadConst r2, type { at: Timestamp } ; 46:70
     1  Move r3, r0                          ; 46:94
@@ -43,6 +48,7 @@ fn index.instant (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.fromData (src/index.sk8) params=1 captures=0 frame=6
+    ; (user: { name: string }) => string
     ; r0=user
     0  LoadConst r2, type Json              ; 48:17
     1  LoadConst r4, type { name: string }  ; 48:37
@@ -54,6 +60,7 @@ fn index.fromData (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.setJson (src/index.sk8) params=1 captures=0 frame=45
+    ; (user: { name: string }) => string
     ; r0=user r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=result
     0  LoadConst r1, "POST"                 ; 50:27
     1  LoadConst r2, "/users"               ; 50:35
@@ -113,6 +120,7 @@ fn index.setJson (src/index.sk8) params=1 captures=0 frame=45
    55  Return r9
 
 fn index.subtype (src/index.sk8) params=1 captures=0 frame=4
+    ; (named: Named) => string
     ; r0=named
     0  LoadConst r2, type Named             ; 52:58
     1  Move r3, r0                          ; 52:65
@@ -121,6 +129,7 @@ fn index.subtype (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.urlencoded (src/index.sk8) params=1 captures=0 frame=45
+    ; (user: { name: string }) => string
     ; r0=user r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=result
     0  LoadConst r1, "POST"                 ; 55:27
     1  LoadConst r2, "/users"               ; 55:35
@@ -180,6 +189,7 @@ fn index.urlencoded (src/index.sk8) params=1 captures=0 frame=45
    55  Return r9
 
 fn index.multipart (src/index.sk8) params=1 captures=0 frame=54
+    ; (upload: { caption: string, picture: FormFile }) => string
     ; r0=upload r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=request r9=result r10=leaked r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=matched r16=e r17=e r18=e r19=read
     0  LoadConst r1, "POST"                 ; 60:9
     1  LoadConst r2, "/avatar"              ; 61:9
@@ -311,6 +321,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=54
   127  Return r20
 
 fn index.map (src/index.sk8) params=1 captures=0 frame=8
+    ; (user: { name: string }) => string
     ; r0=user
     0  Move r6, r0                          ; 74:56
     1  LoadConst r7, type { name: string }
@@ -326,6 +337,7 @@ fn index.map (src/index.sk8) params=1 captures=0 frame=8
    11  Return r1
 
 fn index.mapSubtype (src/index.sk8) params=1 captures=0 frame=8
+    ; (named: Named) => string
     ; r0=named
     0  Move r6, r0                          ; 78:53
     1  LoadConst r7, type Named
@@ -341,6 +353,7 @@ fn index.mapSubtype (src/index.sk8) params=1 captures=0 frame=8
    11  Return r1
 
 fn index.query (src/index.sk8) params=1 captures=0 frame=8
+    ; (user: { name: string }) => string
     ; r0=user
     0  Move r6, r0                          ; 79:60
     1  LoadConst r7, type { name: string }
@@ -356,6 +369,7 @@ fn index.query (src/index.sk8) params=1 captures=0 frame=8
    11  Return r1
 
 fn index.headers (src/index.sk8) params=1 captures=0 frame=8
+    ; (user: { name: string }) => string
     ; r0=user
     0  Move r6, r0                          ; 80:64
     1  LoadConst r7, type { name: string }
@@ -371,11 +385,13 @@ fn index.headers (src/index.sk8) params=1 captures=0 frame=8
    11  Return r1
 
 fn index.same (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: { name: string }, b: { name: string }) => boolean
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 85:72
     1  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=53
+    ; () => { compared: { narrowed: boolean, same: boolean }, forms: { multipart: string, urlencoded: string }, json: { direct: string, fromData: string, inArray: string, inUnion: string, instant: string, nested: string, setJson: string, subtype: string }, maps: { headers: string, map: string, query: string, subtype: string }, shown: Shown }
     ; r0=user r1=admin r2=epoch r3=stamp r4=cat
     0  LoadConst r5, "ann"                  ; 103:34
     1  LoadConst r6, "SECRET"               ; 103:55

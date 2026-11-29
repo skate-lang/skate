@@ -7,6 +7,7 @@ global g16 labelled = index.labelled
 global g17 expected = index.expected
 
 fn index.count (src/index.sk8) params=1 captures=0 frame=3
+    ; (page: Page<integer, {}>) => integer
     ; r0=page
     0  GetField r2, r0, .items, #0          ; 10:52
     1  Call r2, @skate.array.$Item[].length
@@ -14,6 +15,7 @@ fn index.count (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.both (src/index.sk8) params=1 captures=0 frame=4
+    ; (pair: Pair<string, string>) => string
     ; r0=pair
     0  GetField r2, r0, .key, #0            ; 11:51
     1  GetField r3, r0, .value, #1          ; 11:61
@@ -21,6 +23,7 @@ fn index.both (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.full (src/index.sk8) params=1 captures=0 frame=3
+    ; (page: Page<integer, {}>) => integer
     ; r0=page
     0  Move r2, r0                          ; 14:61
     1  Call r2, index.count                 ; 14:55
@@ -28,18 +31,21 @@ fn index.full (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.tagged (src/index.sk8) params=1 captures=0 frame=3
+    ; (page: Page<integer, { tag: string }>) => string
     ; r0=page
     0  GetField r2, r0, .meta, #1           ; 15:69
     1  GetField r1, r2, .tag, #0
     2  Return r1
 
 fn index.createShown (src/index.sk8) params=1 captures=0 frame=3
+    ; (show: ($Item, $Meta) => string) => Shown<$Item, $Meta>
     ; r0=show
     0  Move r2, r0                          ; 25:13
     1  MakeRecord r1, Shown, r2             ; 25:11
     2  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=47
+    ; () => { both: string, counted: integer, expected: string, explicit: integer, labelled: string, meta: string, plain: string }
     ; r0=page r1=kept r2=written r3=written r4=written r5=written r6=written r7=written r8=written
     0  LoadInt r11, 1                       ; 40:51
     1  LoadInt r12, 2                       ; 40:54
@@ -99,6 +105,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=47
    55  Return r9
 
 fn index.plain#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (item: integer) => string
     ; r0=item
     0  LoadConst r2, "item "                ; 27:49
     1  ToText r3, r0, s64                   ; 27:56
@@ -106,6 +113,7 @@ fn index.plain#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.plain (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shown<integer, {}>, $Error>
     0  MakeClosure r2, index.plain#1        ; 27:30
     1  Move r1, r2
     2  Call r1, index.createShown           ; 27:18
@@ -113,6 +121,7 @@ fn index.plain (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.labelled#1 (src/index.sk8) params=2 captures=0 frame=7
+    ; (item: integer, meta: { label: string }) => string
     ; r0=item r1=meta
     0  GetField r4, r1, .label, #0          ; 28:79
     1  LoadConst r5, " "                    ; 28:77
@@ -122,6 +131,7 @@ fn index.labelled#1 (src/index.sk8) params=2 captures=0 frame=7
     5  Return r2
 
 fn index.labelled (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shown<integer, { label: string }>, $Error>
     0  MakeClosure r2, index.labelled#1     ; 28:33
     1  Move r1, r2
     2  Call r1, index.createShown           ; 28:21
@@ -129,6 +139,7 @@ fn index.labelled (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.expected#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (item: integer) => string
     ; r0=item
     0  LoadConst r2, "top "                 ; 29:87
     1  ToText r3, r0, s64                   ; 29:93
@@ -136,6 +147,7 @@ fn index.expected#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.expected (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shown<integer, { label: string }>, $Error>
     0  MakeClosure r2, index.expected#1     ; 29:68
     1  Move r1, r2
     2  Call r1, index.createShown           ; 29:56

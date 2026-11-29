@@ -7,6 +7,7 @@ global g16 helloWorldSvg = index.helloWorldSvg
 global g17 unborderedStart = index.unborderedStart
 
 fn index.encode (src/index.sk8) params=2 captures=0 frame=8
+    ; (text: string, correction: 'low' | 'medium' | 'quartile' | 'high') => QrCode
     ; r0=text r1=correction r2=result
     0  Move r4, r0                          ; 50:19
     1  Move r5, r1                          ; 50:25
@@ -21,6 +22,7 @@ fn index.encode (src/index.sk8) params=2 captures=0 frame=8
    10  Return r3
 
 fn index.side (src/index.sk8) params=2 captures=0 frame=10
+    ; (count: integer, correction: 'low' | 'medium' | 'quartile' | 'high') => integer
     ; r0=count r1=correction
     0  LoadConst r7, ""                     ; 54:12
     1  Move r8, r0                          ; 54:22
@@ -37,6 +39,7 @@ fn index.side (src/index.sk8) params=2 captures=0 frame=10
    12  Return r2
 
 fn index.steps (src/index.sk8) params=2 captures=0 frame=28
+    ; (correction: 'low' | 'medium' | 'quartile' | 'high', most: integer) => string
     ; r0=correction r1=most
     0  ToText r10, r0, s64                  ; 59:7
     1  LoadConst r11, " "                   ; 59:5
@@ -69,6 +72,7 @@ fn index.steps (src/index.sk8) params=2 captures=0 frame=28
    28  Return r2
 
 fn index.refusal (src/index.sk8) params=2 captures=0 frame=23
+    ; (count: integer, correction: 'low' | 'medium' | 'quartile' | 'high') => QrTooLong
     ; r0=count r1=correction r2=matched r3=failed
     0  LoadConst r7, ""                     ; 64:38
     1  Copy r8, r0                          ; 64:48
@@ -106,6 +110,7 @@ fn index.refusal (src/index.sk8) params=2 captures=0 frame=23
    33  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=88
+    ; () => { bordered: boolean, holeInPage: boolean, largest: integer, levels: string, lowAndHigh: string, overHigh: string, overLow: string, sameAsSegno: boolean, tooLong: string, unbordered: boolean }
     ; r0=code r1=drawn r2=overLow r3=arg0 r4=arg1 r5=page r6=arg0 r7=arg1 r8=written r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written
     0  LoadConst r18, "HELLO WORLD"         ; 81:28
     1  LoadConst r19, "quartile"            ; 81:43
@@ -234,6 +239,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
   124  Return r18
 
 fn index.helloWorld (src/index.sk8) params=0 captures=0 frame=22
+    ; () => Result<string[], $Error>
     0  LoadConst r1, "#######.#..#..#######" ; 16:5
     1  LoadConst r2, "#.....#..#....#.....#" ; 17:5
     2  LoadConst r3, "#.###.#.#..#..#.###.#" ; 18:5
@@ -259,14 +265,17 @@ fn index.helloWorld (src/index.sk8) params=0 captures=0 frame=22
    22  Return r0
 
 fn index.helloWorldSvg (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 29 29\" shape-rendering=\"crispEdges\"><rect width=\"29\" height=\"29\" fill=\"#fff\"/><path d=\"M4 4h7v1h-7zM12 4h1v1h-1zM15 4h1v1h-1zM18 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 6h1v1h-1zM20 6h3v1h-3zM24 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h2v1h-2zM18 7h1v1h-1zM20 7h3v1h-3zM24 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM13 8h2v1h-2zM16 8h1v1h-1zM18 8h1v1h-1zM20 8h3v1h-3zM24 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h2v1h-2zM15 9h1v1h-1zM18 9h1v1h-1zM24 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h7v1h-7zM12 11h1v1h-1zM14 11h3v1h-3zM5 12h1v1h-1zM7 12h1v1h-1zM9 12h4v1h-4zM15 12h5v1h-5zM21 12h2v1h-2zM24 12h1v1h-1zM6 13h4v1h-4zM13 13h1v1h-1zM18 13h2v1h-2zM23 13h1v1h-1zM5 14h1v1h-1zM8 14h1v1h-1zM10 14h2v1h-2zM13 14h1v1h-1zM15 14h2v1h-2zM19 14h1v1h-1zM21 14h2v1h-2zM24 14h1v1h-1zM4 15h1v1h-1zM6 15h3v1h-3zM11 15h1v1h-1zM13 15h4v1h-4zM18 15h1v1h-1zM20 15h2v1h-2zM23 15h2v1h-2zM5 16h1v1h-1zM7 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h2v1h-2zM17 16h4v1h-4zM22 16h1v1h-1zM12 17h2v1h-2zM16 17h1v1h-1zM20 17h1v1h-1zM22 17h1v1h-1zM4 18h7v1h-7zM12 18h2v1h-2zM15 18h1v1h-1zM18 18h6v1h-6zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h5v1h-5zM19 19h1v1h-1zM24 19h1v1h-1zM4 20h1v1h-1zM6 20h3v1h-3zM10 20h1v1h-1zM13 20h1v1h-1zM16 20h3v1h-3zM22 20h2v1h-2zM4 21h1v1h-1zM6 21h3v1h-3zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h6v1h-6zM4 22h1v1h-1zM6 22h3v1h-3zM10 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM14 23h2v1h-2zM17 23h1v1h-1zM4 24h7v1h-7zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM21 24h3v1h-3z\" fill=\"#000\"/></svg>" ; 43:26
     1  Return r0
 
 fn index.unborderedStart (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 21 21\" shape-rendering=\"crispEdges\"><rect width=\"21\" height=\"21\" fill=\"#fff\"/><path d=\"M0 0h7v1h-7zM8 0h1v1h-1zM11 0h1v1h-1zM14 0h7v1h-7zM0 1h1v1h-1z" ; 47:28
     1  Return r0
 
 fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (dark: boolean) => string
     ; r0=dark
     0  JumpIfFalse r0, -> 3                 ; 82:66
     1  LoadConst r1, "#"                    ; 82:75
@@ -275,6 +284,7 @@ fn index.main#1#1 (src/index.sk8) params=1 captures=0 frame=2
     4  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (row: boolean[]) => string
     ; r0=row
     0  Move r4, r0                          ; 82:48
     1  MakeClosure r6, index.main#1#1       ; 82:56

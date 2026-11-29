@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union"
 ---
 fn index.Card.initial (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Card) => string
     ; r0=self
     0  GetField r2, r0, .holder, #0         ; 8:40
     1  Call r2, @skate.string.string.toUpperCase
@@ -10,6 +11,7 @@ fn index.Card.initial (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.Transfer.initial (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Transfer) => string
     ; r0=self
     0  GetField r2, r0, .bank, #1           ; 13:40
     1  Call r2, @skate.string.string.toUpperCase
@@ -17,11 +19,13 @@ fn index.Transfer.initial (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.holder (src/index.sk8) params=1 captures=0 frame=2
+    ; (payment: Card | Transfer) => string
     ; r0=payment
     0  GetField r1, r0, .holder, #0         ; 19:49
     1  Return r1
 
 fn index.Card.describe (src/index.sk8) params=2 captures=0 frame=6
+    ; (self: Card, prefix: string) => string
     ; r0=self r1=prefix
     0  LoadConst r4, " card "               ; 25:61
     1  ConcatStr r3, r1, r4
@@ -30,6 +34,7 @@ fn index.Card.describe (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.Transfer.describe (src/index.sk8) params=2 captures=0 frame=6
+    ; (self: Transfer, prefix: string) => string
     ; r0=self r1=prefix
     0  LoadConst r4, " "                    ; 26:65
     1  ConcatStr r3, r1, r4
@@ -38,6 +43,7 @@ fn index.Transfer.describe (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.described (src/index.sk8) params=1 captures=0 frame=8
+    ; (payment: Card | Transfer) => string
     ; r0=payment r1=value
     0  Move r1, r0                          ; 28:52
     1  IsTag r3, r1, Card
@@ -54,6 +60,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=8
    12  Return r2
 
 fn index.maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
+    ; (payment: null | Card | Transfer) => string
     ; r0=payment r1=value r2=value
     0  Move r1, r0                          ; 32:5
     1  IsNull r4, r1
@@ -78,6 +85,7 @@ fn index.maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
    20  Return r3
 
 fn index.Card.firstOf (src/index.sk8) params=2 captures=0 frame=6
+    ; (self: Card, items: $Item[]) => null | $Item
     ; r0=self r1=items r2=entry
     0  LoadInt r4, 0                        ; 37:72
     1  IndexGet r2, r1, r4                  ; 37:66
@@ -89,6 +97,7 @@ fn index.Card.firstOf (src/index.sk8) params=2 captures=0 frame=6
     7  Return r3
 
 fn index.Transfer.firstOf (src/index.sk8) params=2 captures=0 frame=6
+    ; (self: Transfer, items: $Item[]) => null | $Item
     ; r0=self r1=items r2=entry
     0  LoadInt r4, 0                        ; 38:76
     1  IndexGet r2, r1, r4                  ; 38:70
@@ -100,11 +109,13 @@ fn index.Transfer.firstOf (src/index.sk8) params=2 captures=0 frame=6
     7  Return r3
 
 fn index.named (src/index.sk8) params=1 captures=0 frame=2
+    ; (someone: Admin | Owner) => string
     ; r0=someone
     0  GetField r1, r0, .name, #0           ; 46:54
     1  Return r1
 
 fn index.Person.greet (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: Person) => string
     ; r0=self
     0  LoadConst r2, "hello "               ; 51:44
     1  GetField r3, r0, .name, #0           ; 51:52
@@ -112,6 +123,7 @@ fn index.Person.greet (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.greeted (src/index.sk8) params=1 captures=0 frame=3
+    ; (someone: Admin | Owner) => string
     ; r0=someone
     0  Move r2, r0                          ; 53:56
     1  Call r2, index.Person.greet
@@ -119,6 +131,7 @@ fn index.greeted (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.colour (src/index.sk8) params=1 captures=0 frame=8
+    ; (status: 'pending' | 'paid' | 'refunded') => string
     ; r0=status r1=matched
     0  Move r1, r0                          ; 58:54
     1  LoadConst r4, "paid"                 ; 58:47
@@ -138,6 +151,7 @@ fn index.colour (src/index.sk8) params=1 captures=0 frame=8
    15  Return r2
 
 fn index.nickname (src/index.sk8) params=1 captures=0 frame=6
+    ; (user: User) => string
     ; r0=user r1=value
     0  GetField r1, r0, .nickname, #1       ; 67:45
     1  IsNull r3, r1
@@ -153,6 +167,7 @@ fn index.nickname (src/index.sk8) params=1 captures=0 frame=6
    11  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=108
+    ; () => { described: string, dispatched: string, generic: string, greeted: string, holder: string, inherited: string, initial: string, matched: string, nickname: string, status: string }
     ; r0=first r1=payments r2=holders r3=matched r4=items r5=index r6=payment r7=matched r8=card r9=transfer r10=entry r11=entry r12=entry r13=value r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written
     0  LoadConst r24, "Ada"                 ; 81:37
     1  LoadConst r25, "4242"                ; 81:51

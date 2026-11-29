@@ -9,6 +9,7 @@ global g18 app = index.app
 global g19 bare = index.bare
 
 fn index.handleHome (src/index.sk8) params=2 captures=0 frame=9
+    ; (request: Request<{}>, response: Response) => Result<Response, Error>
     ; r0=request r1=response
     0  Move r4, r1                          ; 23:8
     1  LoadConst r6, "home "                ; 23:25
@@ -21,6 +22,7 @@ fn index.handleHome (src/index.sk8) params=2 captures=0 frame=9
     8  Return r2
 
 fn index.handleSite (src/index.sk8) params=3 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 29:34
     1  LoadConst r9, "site "                ; 29:51
@@ -37,6 +39,7 @@ fn index.handleSite (src/index.sk8) params=3 captures=0 frame=14
    12  Return r3
 
 fn index.closeAll (src/index.sk8) params=3 captures=0 frame=9
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>) => Result<Response, Error>
     ; r0=request r1=response r2=next
     0  Move r7, r1                          ; 37:34
     1  LoadInt r8, 503                      ; 37:53
@@ -49,6 +52,7 @@ fn index.closeAll (src/index.sk8) params=3 captures=0 frame=9
     8  Return r3
 
 fn index.echo (src/index.sk8) params=3 captures=0 frame=11
+    ; (socket: WebSocket, state: {}, text: string) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=result
     0  Move r5, r0                          ; 40:9
     1  LoadConst r7, "seen: "               ; 40:25
@@ -66,6 +70,7 @@ fn index.echo (src/index.sk8) params=3 captures=0 frame=11
    13  Return r4
 
 fn index.greet (src/index.sk8) params=2 captures=0 frame=14
+    ; (stream: EventStream, state: {}) => Result<{}, Error>
     ; r0=stream r1=state r2=result
     0  Copy r4, r0                          ; 45:9
     1  LoadConst r6, "opened "              ; 45:25
@@ -88,6 +93,7 @@ fn index.greet (src/index.sk8) params=2 captures=0 frame=14
    18  Return r3
 
 fn index.get (src/index.sk8) params=1 captures=0 frame=45
+    ; (path: string) => string
     ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=sent r9=result
     0  LoadGlobal r11, g18 app              ; 84:21
     1  GetField r10, r11, .onRequest, #1
@@ -156,6 +162,7 @@ fn index.get (src/index.sk8) params=1 captures=0 frame=45
    64  Return r10
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=81
+    ; () => { bare: string, closed: string, home: string, site: string, socket: string, stream: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=arg6 r7=socket r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=arg6 r15=answered r16=result r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg5 r23=arg6
     0  LoadGlobal r24, g18 app              ; 96:40
     1  LoadConst r0, "GET"                  ; 96:60
@@ -342,6 +349,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=81
   182  Return r24
 
 fn index.echoes (src/index.sk8) params=0 captures=0 frame=15
+    ; () => Result<WebSocketHandler<{}, {}>, $Error>
     ; r0=arg1 r1=arg0 r2=arg2 r3=arg3
     0  MakeClosure r0, index.echo           ; 51:59
     1  Call r5, @skate.http.websocket.WebSocketHandler.create#default.onOpen ; 51:19
@@ -364,6 +372,7 @@ fn index.echoes (src/index.sk8) params=0 captures=0 frame=15
    18  Return r4
 
 fn index.greets (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<EventStreamHandler<{}, {}>, $Error>
     ; r0=arg0 r1=arg1
     0  MakeClosure r0, index.greet          ; 52:54
     1  Copy r3, r0
@@ -376,6 +385,7 @@ fn index.greets (src/index.sk8) params=0 captures=0 frame=6
     8  Return r2
 
 fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=25
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5
     0  Move r3, r1                          ; 61:13
     1  Move r4, r0                          ; 61:30
@@ -405,6 +415,7 @@ fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=25
    25  Return r9
 
 fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=20
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4
     0  Move r3, r1                          ; 67:16
     1  Move r4, r0                          ; 67:40
@@ -428,6 +439,7 @@ fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=20
    19  Return r8
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=35
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 54:32
     1  Move r30, r0
@@ -475,6 +487,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=35
    43  Return r2
 
 fn index.app#1#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 74:72
@@ -491,6 +504,7 @@ fn index.app#1#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.app#1 (src/index.sk8) params=3 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context r3=result
     0  LoadGlobal r5, g17 pages             ; 74:9
     1  Move r6, r0                          ; 74:24
@@ -511,6 +525,7 @@ fn index.app#1 (src/index.sk8) params=3 captures=0 frame=14
    16  Return r4
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Application<Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r4, index.app#1          ; 73:17
     1  Move r0, r4
@@ -528,6 +543,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=11
    13  Return r3
 
 fn index.bare#1 (src/index.sk8) params=2 captures=0 frame=8
+    ; (request: Request<{}>, response: Response) => Response
     ; r0=request r1=response
     0  Move r3, r1                          ; 80:40
     1  LoadConst r5, "hello "               ; 80:57
@@ -539,6 +555,7 @@ fn index.bare#1 (src/index.sk8) params=2 captures=0 frame=8
     7  Return r2
 
 fn index.bare (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r4, index.bare#1         ; 80:17
     1  Move r0, r4

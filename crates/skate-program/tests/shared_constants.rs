@@ -80,7 +80,7 @@ fn load(source: &str) -> (tempfile::TempDir, Loaded) {
     let loaded = skate_program::load_with(
         &project,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &Default::default(),
         skate_program::Tests::LeaveOut,
     )
@@ -105,7 +105,7 @@ const ROWS: &str = "'1:a,2:b,3:c'";
 #[test]
 fn a_change_to_a_constant_stays_in_its_request() {
     let (_dir, loaded) = load(PROGRAM);
-    let limits = Limits::default();
+    let limits = Limits::default().enable_checks();
     assert_eq!(request(&loaded, "read", limits), Ok(ROWS.to_string()));
     assert_eq!(
         request(&loaded, "changed", limits),
@@ -135,7 +135,7 @@ fn a_change_to_a_constant_stays_in_its_request() {
 fn a_request_is_charged_for_copies_of_a_constant_not_for_reading_it() {
     let small = Limits {
         memory: Some(1024 * 1024),
-        ..Limits::default()
+        ..Limits::default().enable_checks()
     };
     let (_dir, loaded) = load(PROGRAM);
     let counted = "'200000 199999'";
@@ -151,7 +151,7 @@ fn a_request_is_charged_for_copies_of_a_constant_not_for_reading_it() {
     assert_eq!(heap::used(), start);
     assert_eq!(request(&loaded, "counted", small), Ok(counted.to_string()));
     assert_eq!(
-        request(&loaded, "copied", Limits::default()),
+        request(&loaded, "copied", Limits::default().enable_checks()),
         Ok((ITEMS + 1).to_string())
     );
     assert_eq!(heap::used(), start);
@@ -161,7 +161,7 @@ fn a_request_is_charged_for_copies_of_a_constant_not_for_reading_it() {
 /// turn and while a request of the other is still open.
 #[test]
 fn each_program_reads_its_own_constants() {
-    let limits = Limits::default();
+    let limits = Limits::default().enable_checks();
     let (_a, first) = load(PROGRAM);
     let (_b, second) = load(OTHER);
     assert_eq!(request(&first, "read", limits), Ok(ROWS.to_string()));
@@ -187,7 +187,7 @@ fn entering_the_new_program_drops_the_old_one_s_copies() {
     let (_b, new) = load(OTHER);
     assert_eq!(heap::kept(), 0);
     assert_eq!(
-        request(&old, "counted", Limits::default()),
+        request(&old, "counted", Limits::default().enable_checks()),
         Ok("'200000 199999'".to_string())
     );
     // The old program's large constant, thawed and kept by this thread.
@@ -196,7 +196,7 @@ fn entering_the_new_program_drops_the_old_one_s_copies() {
     assert_eq!(heap::kept(), 0);
     // And the new program's are made when a request reads them.
     assert_eq!(
-        request(&new, "read", Limits::default()),
+        request(&new, "read", Limits::default().enable_checks()),
         Ok("'7:xy'".to_string())
     );
     assert!(heap::kept() > 0);

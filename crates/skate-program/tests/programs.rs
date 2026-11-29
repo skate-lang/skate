@@ -18,7 +18,7 @@ fn locate_case(index: &std::path::Path) -> &std::path::Path {
 }
 
 fn run(case: &std::path::Path) -> Result<String, String> {
-    run_with(case, Limits::default())
+    run_with(case, Limits::default().enable_checks())
 }
 
 /// Runs on a thread with a worker's stack: each call back into Skate from
@@ -68,7 +68,7 @@ fn run_compiled(
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
-            let limits = Limits::default();
+            let limits = Limits::default().enable_checks();
             let loaded = skate_program::load_compiled(
                 compiled,
                 program,
@@ -187,7 +187,7 @@ fn limits_stop_loads_and_runs() {
         let limits = Limits {
             time: Some(Duration::from_millis(time)),
             memory: Some(1024 * 1024),
-            ..Limits::default()
+            ..Limits::default().enable_checks()
         };
         match run_with(case, limits) {
             Ok(result) => panic!("expected an error, got {result}"),
@@ -212,13 +212,13 @@ fn a_bug_in_a_native_stops_only_its_run() {
     let loaded = skate_program::load_with(
         &project,
         natives,
-        Limits::default(),
+        Limits::default().enable_checks(),
         &Default::default(),
         skate_program::Tests::LeaveOut,
     )
     .unwrap();
     let main = loaded.entry_function("main").unwrap();
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let trap = run.call(main, Vec::new()).unwrap_err();
     assert_eq!(trap.kind, skate_vm::TrapKind::Internal);
     assert_eq!(
@@ -247,7 +247,7 @@ fn the_routing_benchmark_answers_hits_and_misses() {
                 compiled,
                 Some(program),
                 skate_std::natives(),
-                Limits::default(),
+                Limits::default().enable_checks(),
                 &Default::default(),
                 project.root.clone(),
             )
@@ -261,7 +261,9 @@ fn the_routing_benchmark_answers_hits_and_misses() {
                 ("miss1000", 404),
             ] {
                 let function = loaded.entry_function(entry).expect("an entry");
-                let answered = loaded.run(Limits::default()).call(function, Vec::new());
+                let answered = loaded
+                    .run(Limits::default().enable_checks())
+                    .call(function, Vec::new());
                 assert!(
                     matches!(answered, Ok(skate_vm::Value::Int(found)) if found == status),
                     "{entry} answered {answered:?}, not {status}"
@@ -724,13 +726,18 @@ fn a_program_calling_a_missing_native_is_refused() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok/collections");
     let project = Project::load_case(&config).unwrap();
     let compiled = skate_program::compile(&project).unwrap();
-    let wanted = compiled.code.natives.clone();
+    let wanted: Vec<String> = compiled
+        .code
+        .natives
+        .iter()
+        .map(|n| n.name.clone())
+        .collect();
     assert!(!wanted.is_empty(), "the program calls natives");
     let error = skate_program::load_compiled(
         compiled,
         None,
         skate_vm::NativeTable::new(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &Default::default(),
         project.root.clone(),
     )
@@ -829,13 +836,13 @@ fn an_embedded_file_is_read_when_the_program_is_compiled() {
         compiled,
         None,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &parameters,
         project.root.clone(),
     )
     .unwrap();
     let main = loaded.entry_function("main").expect("a `main`");
-    let mut running = loaded.run(Limits::default());
+    let mut running = loaded.run(Limits::default().enable_checks());
     let value = running.call(main, Vec::new()).unwrap();
     assert_eq!(running.render(&value), from_source);
 

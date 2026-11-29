@@ -6,6 +6,7 @@ global g15 readOnly = index.readOnly
 global g16 unlisted = index.unlisted
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=17
+    ; (inside: string) => string
     ; r0=inside r1=matched r2=error
     0  Move r4, r0                          ; 8:82
     1  Call r4, @skate.io.File.createTemporaryFolder ; 8:55
@@ -38,6 +39,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=17
    28  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; () => { absent: string, distinct: boolean, kind: string, named: boolean, readOnly: string, unlisted: string, written: string }
     ; r0=result r1=first r2=result r3=second r4=result r5=name r6=matched r7=found r8=tested r9=result r10=result
     0  LoadConst r11, "work"                ; 28:49
     1  Call r11, @skate.io.File.createTemporaryFolder ; 28:22
@@ -150,9 +152,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
   108  Return r11
 
 fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf"                ; 16:21
     1  Return r0
 
 fn index.unlisted (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "elsewhere"            ; 17:21
     1  Return r0

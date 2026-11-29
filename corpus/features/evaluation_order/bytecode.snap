@@ -5,6 +5,7 @@ description: "expressions are evaluated left to right, in the order written: a r
 global g15 log = index.log
 
 fn index.mark (src/index.sk8) params=1 captures=0 frame=9
+    ; (name: string) => string
     ; r0=name r1=before
     0  LoadGlobal r2, g15 log               ; 12:23
     1  Call r2, @skate.process.Shared.get
@@ -24,6 +25,7 @@ fn index.mark (src/index.sk8) params=1 captures=0 frame=9
    15  Return r2
 
 fn index.taken (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     ; r0=ran
     0  LoadGlobal r1, g15 log               ; 19:20
     1  Call r1, @skate.process.Shared.get
@@ -36,6 +38,7 @@ fn index.taken (src/index.sk8) params=0 captures=0 frame=4
     8  Return r1
 
 fn index.at (src/index.sk8) params=2 captures=0 frame=4
+    ; (name: string, index: integer) => integer
     ; r0=name r1=index
     0  Move r3, r0                          ; 26:10
     1  Call r3, index.mark                  ; 26:5
@@ -44,23 +47,27 @@ fn index.at (src/index.sk8) params=2 captures=0 frame=4
     4  Return r2
 
 fn index.pair (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: string, b: string) => string
     ; r0=a r1=b
     0  ConcatStr r2, r0, r1                 ; 32:51
     1  Return r2
 
 fn index.three (src/index.sk8) params=3 captures=0 frame=5
+    ; (a: string, b: string, c: string) => string
     ; r0=a r1=b r2=c
     0  ConcatStr r4, r0, r1                 ; 35:90
     1  ConcatStr r3, r4, r2
     2  Return r3
 
 fn index.Box.open (src/index.sk8) params=2 captures=0 frame=4
+    ; (self: Box, with: string) => string
     ; r0=self r1=with
     0  GetField r3, r0, .label, #0          ; 39:54
     1  ConcatStr r2, r3, r1
     2  Return r2
 
 fn index.boxed (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Box
     0  LoadConst r2, "receiver"             ; 41:47
     1  Call r2, index.mark                  ; 41:42
     2  Move r1, r2
@@ -68,6 +75,7 @@ fn index.boxed (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.items (src/index.sk8) params=0 captures=0 frame=3
+    ; () => string[]
     0  LoadConst r1, "items"                ; 44:10
     1  Call r1, index.mark                  ; 44:5
     2  Move r0, r1
@@ -77,6 +85,7 @@ fn index.items (src/index.sk8) params=0 captures=0 frame=3
     6  Return r0
 
 fn index.pick (src/index.sk8) params=0 captures=0 frame=2
+    ; () => (string) => string
     0  LoadConst r1, "pick"                 ; 49:10
     1  Call r1, index.mark                  ; 49:5
     2  Move r0, r1
@@ -85,6 +94,7 @@ fn index.pick (src/index.sk8) params=0 captures=0 frame=2
     5  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=104
+    ; () => { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }
     ; r0=written r1=written r2=record r3=fromRecord r4=written r5=written r6=point r7=fromConstructor r8=spread r9=b r10=a r11=spread r12=fromSpread r13=written r14=written r15=written r16=written r17=nested r18=fromNested r19=positional r20=fromArguments r21=written r22=written r23=named r24=fromNamed r25=arg2 r26=arg0 r27=arg1 r28=defaulted r29=fromDefaults r30=array r31=fromArray r32=written r33=written r34=map r35=fromMap r36=holes r37=fromHoles r38=operands r39=fromOperands r40=opened r41=fromMethod r42=called r43=fromCallee r44=entry r45=indexed r46=fromIndex r47=stack r48=written r49=written r50=popped r51=slots r52=fromAssignment r53=entry r54=entry r55=entry r56=values r57=written r58=written r59=written r60=written r61=written r62=written r63=written r64=written r65=written r66=written r67=written r68=written r69=written r70=written r71=written r72=written
     0  LoadConst r73, "second"              ; 71:38
     1  Call r73, index.mark                 ; 71:33
@@ -370,6 +380,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   281  Return r73
 
 fn index.log (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string>, $Error>
     0  LoadConst r1, ""                     ; 8:30
     1  LoadConst r2, type string            ; 8:16
     2  Call r1, @skate.process.Shared.create
@@ -377,11 +388,13 @@ fn index.log (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.pick#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (text: string) => string
     ; r0=text
     0  Move r1, r0                          ; 50:38
     1  Return r1
 
 fn index.three#default.b (src/index.sk8) params=1 captures=0 frame=4
+    ; (a: string) => string
     ; r0=a
     0  LoadConst r3, "b="                   ; 35:47
     1  ConcatStr r2, r3, r0

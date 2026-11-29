@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "an arm of a `match` expression may be a block when it ends by leaving, so it can log on its way out"
 ---
 fn index.greet (src/index.sk8) params=1 captures=0 frame=10
+    ; (found: null | User) => string
     ; r0=found r1=matched r2=u r3=user
     0  Move r1, r0                          ; 12:28
     1  IsTag r4, r1, User                   ; 12:21
@@ -27,6 +28,7 @@ fn index.greet (src/index.sk8) params=1 captures=0 frame=10
    20  Return r4
 
 fn index.total (src/index.sk8) params=1 captures=0 frame=12
+    ; (items: null | A | B[]) => integer
     ; r0=items r1=sum r2=items r3=index r4=item r5=matched r6=n
     0  LoadInt r1, 0                        ; 30:19
     1  Move r2, r0                          ; 31:27
@@ -62,6 +64,7 @@ fn index.total (src/index.sk8) params=1 captures=0 frame=12
    31  Return r7
 
 fn index.required (src/index.sk8) params=1 captures=0 frame=8
+    ; (x: null | A) => integer
     ; r0=x r1=matched r2=n
     0  Copy r1, r0                          ; 47:25
     1  IsNull r3, r1                        ; 47:18
@@ -80,6 +83,7 @@ fn index.required (src/index.sk8) params=1 captures=0 frame=8
    14  Return r3
 
 fn index.doubled (src/index.sk8) params=1 captures=0 frame=16
+    ; (x: null | A | B) => Result<integer, Error>
     ; r0=x r1=matched r2=n
     0  Copy r1, r0                          ; 56:25
     1  IsTag r3, r1, A                      ; 56:18
@@ -111,6 +115,7 @@ fn index.doubled (src/index.sk8) params=1 captures=0 frame=16
    27  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=45
+    ; () => { found: string, kinds: string, logged: string, missing: string }
     ; r0=found r1=missing r2=result r3=written r4=written r5=written r6=written
     0  LoadConst r8, "Ada"                  ; 69:41
     1  MakeRecord r7, User, r8              ; 69:33
@@ -173,6 +178,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    58  Return r7
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r1, r0, .message, #1        ; 74:42
     1  Return r1

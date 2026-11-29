@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "an alias with type variables is its type with them filled in: `Step<string>` and the function type it names fit each other both ways, an alias can be used inside another, and a generic function typed through one runs"
 ---
 fn index.runStep (src/index.sk8) params=2 captures=0 frame=6
+    ; (step: (string, integer) => integer, count: integer) => integer
     ; r0=step r1=count
     0  Move r3, r0                          ; 16:69
     1  LoadConst r4, "abc"                  ; 16:74
@@ -12,6 +13,7 @@ fn index.runStep (src/index.sk8) params=2 captures=0 frame=6
     5  Return r2
 
 fn index.runPlain (src/index.sk8) params=1 captures=0 frame=5
+    ; (step: (string, integer) => integer) => integer
     ; r0=step
     0  Move r2, r0                          ; 20:5
     1  LoadConst r3, "hello"                ; 20:10
@@ -21,6 +23,7 @@ fn index.runPlain (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.runTwice (src/index.sk8) params=2 captures=0 frame=13
+    ; (step: ($Context, integer) => integer, context: $Context) => integer
     ; r0=step r1=context
     0  Copy r5, r0                          ; 24:5
     1  Copy r6, r1                          ; 24:10
@@ -38,6 +41,7 @@ fn index.runTwice (src/index.sk8) params=2 captures=0 frame=13
    13  Return r2
 
 fn index.runAll (src/index.sk8) params=2 captures=0 frame=12
+    ; (steps: (string, integer) => integer[], context: string) => integer
     ; r0=steps r1=context r2=total r3=items r4=index r5=step
     0  LoadInt r2, 0                        ; 28:21
     1  Move r3, r0                          ; 29:27
@@ -61,6 +65,7 @@ fn index.runAll (src/index.sk8) params=2 captures=0 frame=12
    19  Return r6
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=4
+    ; (labelled: null | { item: integer, label: string }) => string
     ; r0=labelled
     0  LoadNull r2                          ; 36:21
     1  Eq r1, r0, r2                        ; 36:9
@@ -73,11 +78,13 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=4
     8  Return r1
 
 fn index.across (src/index.sk8) params=1 captures=0 frame=2
+    ; (point: { x: integer }) => integer
     ; r0=point
     0  GetField r1, r0, .x, #0              ; 42:46
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; () => { generic: integer, nested: integer, optional: string, plain: integer, same: integer, step: integer }
     ; r0=measured r1=written r2=written r3=written r4=written r5=written r6=written r7=written
     0  MakeClosure r8, index.main#1         ; 52:39
     1  Move r0, r8
@@ -126,6 +133,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=35
    44  Return r8
 
 fn index.main#1 (src/index.sk8) params=2 captures=0 frame=5
+    ; (context: string, count: integer) => integer
     ; r0=context r1=count
     0  Move r4, r0                          ; 52:76
     1  Call r4, @skate.string.string.length
@@ -134,6 +142,7 @@ fn index.main#1 (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.main#2 (src/index.sk8) params=2 captures=0 frame=5
+    ; (context: string, count: integer) => integer
     ; r0=context r1=count
     0  Move r4, r0                          ; 56:57
     1  Call r4, @skate.string.string.length
@@ -142,6 +151,7 @@ fn index.main#2 (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.main#3 (src/index.sk8) params=2 captures=0 frame=3
+    ; (context: integer, count: integer) => integer
     ; r0=context r1=count
     0  SubS64 r2, r0, r1                    ; 60:65
     1  Return r2

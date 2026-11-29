@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`@skate.session` keeps a typed session under a random identifier in a secure cookie; `read` doesn't lock, `lock` then `save` writes; an identifier it didn't issue is refused, `renew` replaces the old one, a session ends at its lifetime or when idle, data no longer fitting its type reads as none, and the size is limited"
 ---
 fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
+    ; (response: Response) => Request<{}>
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 16:21
     1  LoadConst r14, "set-cookie"          ; 16:42
@@ -78,6 +79,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    71  Return r13
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
+    ; (visitor: null | Visitor) => string
     ; r0=visitor r1=value
     0  Move r1, r0                          ; 20:56
     1  IsNull r3, r1
@@ -92,6 +94,7 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
    10  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=390
+    ; () => { cookie: string, expiry: string, insecure: string, large: string, read: string, removed: string, renewed: string, retyped: string, unissued: string }
     ; r0=result r1=db r2=store r3=arg0 r4=arg1 r5=arg5 r6=arg2 r7=arg3 r8=arg4 r9=arg6 r10=arg7 r11=result r12=sessions r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=arg4 r18=arg5 r19=arg6 r20=result r21=first r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=saved r28=again r29=arg0 r30=arg1 r31=arg2 r32=result r33=plain r34=result r35=waited r36=line r37=arg0 r38=arg1 r39=arg2 r40=parts r41=arg0 r42=arg1 r43=arg3 r44=arg2 r45=arg4 r46=arg5 r47=arg6 r48=forged r49=result r50=unknown r51=arg0 r52=arg1 r53=arg2 r54=arg3 r55=result r56=fresh r57=freshLine r58=result r59=held r60=result r61=renewed r62=arg0 r63=arg1 r64=arg2 r65=result r66=oldAfterRenew r67=arg0 r68=arg1 r69=arg2 r70=result r71=newAfterRenew r72=result r73=ending r74=result r75=gone r76=arg0 r77=arg1 r78=arg2 r79=arg3 r80=arg5 r81=arg4 r82=arg6 r83=arg7 r84=result r85=absolute r86=arg0 r87=arg1 r88=arg3 r89=arg5 r90=arg2 r91=arg4 r92=arg6 r93=arg7 r94=result r95=idle r96=arg0 r97=arg1 r98=arg3 r99=arg5 r100=arg2 r101=arg4 r102=arg6 r103=arg7 r104=result r105=lasting r106=arg0 r107=arg1 r108=arg2 r109=arg3 r110=arg4 r111=arg5 r112=arg6 r113=result r114=arg0 r115=arg1 r116=arg2 r117=arg3 r118=result r119=kept r120=arg0 r121=arg1 r122=arg5 r123=arg2 r124=arg3 r125=arg4 r126=arg6 r127=arg7 r128=result r129=older r130=arg0 r131=arg1 r132=arg2 r133=arg3 r134=arg4 r135=arg5 r136=arg6 r137=result r138=arg0 r139=arg1 r140=arg2 r141=arg3 r142=big r143=arg0 r144=arg1 r145=arg2 r146=arg3 r147=arg4 r148=arg5 r149=arg6 r150=arg7 r151=result r152=plainHttp r153=arg0 r154=arg1 r155=arg2 r156=arg3 r157=arg4 r158=arg5 r159=arg6 r160=result r161=arg0 r162=arg1 r163=arg2 r164=arg3 r165=result r166=insecure r167=entry r168=arg0 r169=arg1 r170=arg2 r171=entry r172=entry r173=entry r174=entry r175=entry r176=entry r177=arg0 r178=arg1 r179=arg2 r180=result r181=arg0 r182=arg1 r183=arg2 r184=entry r185=arg0 r186=arg1 r187=arg2 r188=result r189=arg0 r190=arg1 r191=arg2 r192=result r193=arg0 r194=arg1 r195=arg2 r196=result r197=arg0 r198=arg1 r199=arg2 r200=result r201=tested r202=arg0 r203=arg1 r204=arg2 r205=entry r206=written r207=written r208=written r209=written r210=written r211=written r212=written r213=written r214=written
     0  LoadConst r215, "sqlite::memory:"    ; 33:38
     1  Call r215, @skate.sql.Database.configure ; 33:19

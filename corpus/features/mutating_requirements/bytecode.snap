@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `mutable self` requirement called through its abstract type writes the provider's final `self` back to the place the receiver came from"
 ---
 fn index.Small.bump (src/index.sk8) params=2 captures=0 frame=4 mutable_self
+    ; (self: Small, by: integer) => void
     ; r0=self r1=by
     0  GetField r3, r0, .count, #0          ; 11:18
     1  AddS64 r2, r3, r1
@@ -10,11 +11,13 @@ fn index.Small.bump (src/index.sk8) params=2 captures=0 frame=4 mutable_self
     3  ReturnNull
 
 fn index.Small.total (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Small) => integer
     ; r0=self
     0  GetField r1, r0, .count, #0          ; 13:44
     1  Return r1
 
 fn index.Big.bump (src/index.sk8) params=2 captures=0 frame=6 mutable_self
+    ; (self: Big, by: integer) => void
     ; r0=self r1=by
     0  GetField r3, r0, .count, #0          ; 17:18
     1  LoadInt r5, 200                      ; 17:36
@@ -24,11 +27,13 @@ fn index.Big.bump (src/index.sk8) params=2 captures=0 frame=6 mutable_self
     5  ReturnNull
 
 fn index.Big.total (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Big) => integer
     ; r0=self
     0  GetField r1, r0, .count, #0          ; 19:42
     1  Return r1
 
 fn index.viaLocal (src/index.sk8) params=1 captures=0 frame=5
+    ; (start: Counter) => integer
     ; r0=start r1=counter
     0  Move r1, r0                          ; 23:23
     1  Copy r3, r1                          ; 24:5
@@ -42,6 +47,7 @@ fn index.viaLocal (src/index.sk8) params=1 captures=0 frame=5
     9  Return r2
 
 fn index.viaBound (src/index.sk8) params=1 captures=0 frame=5
+    ; (start: $C) => integer
     ; r0=start r1=counter
     0  Move r1, r0                          ; 30:23
     1  Copy r3, r1                          ; 31:5
@@ -55,6 +61,7 @@ fn index.viaBound (src/index.sk8) params=1 captures=0 frame=5
     9  Return r2
 
 fn index.viaField (src/index.sk8) params=1 captures=0 frame=5
+    ; (start: Counter) => integer
     ; r0=start r1=holder
     0  Move r2, r0                          ; 38:40
     1  MakeRecord r1, Holder, r2            ; 38:29
@@ -69,6 +76,7 @@ fn index.viaField (src/index.sk8) params=1 captures=0 frame=5
    10  Return r2
 
 fn index.twiceOver (src/index.sk8) params=1 captures=0 frame=5
+    ; (start: Counter) => integer
     ; r0=start r1=counter
     0  Move r1, r0                          ; 45:23
     1  Copy r3, r1                          ; 46:5
@@ -87,6 +95,7 @@ fn index.twiceOver (src/index.sk8) params=1 captures=0 frame=5
    14  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    ; () => { bound: integer[], field: integer[], local: integer[], twice: integer[] }
     ; r0=small r1=big r2=written r3=written r4=written r5=written
     0  LoadInt r6, 101                      ; 57:37
     1  MakeRecord r0, Small, r6             ; 57:28

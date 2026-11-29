@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`bytes`, an immutable sequence of bytes beside `string`: the conversions both ways, counting, indexing, slicing and joining"
 ---
 fn index.counted (src/index.sk8) params=1 captures=0 frame=4
+    ; (text: string) => integer
     ; r0=text
     0  Move r3, r0                          ; 10:53
     1  CallNative r3, native bytes_from_text, 1 ; 10:47
@@ -12,6 +13,7 @@ fn index.counted (src/index.sk8) params=1 captures=0 frame=4
     5  Return r1
 
 fn index.readable (src/index.sk8) params=1 captures=0 frame=8
+    ; (data: bytes) => Result<string, InvalidUtf8>
     ; r0=data r1=result
     0  Move r4, r0                          ; 15:81
     1  CallNative r4, native text_from_bytes, 1 ; 15:74
@@ -27,6 +29,7 @@ fn index.readable (src/index.sk8) params=1 captures=0 frame=8
    11  Return r2
 
 fn index.byteAt (src/index.sk8) params=2 captures=0 frame=13
+    ; (data: bytes, index: integer) => string
     ; r0=data r1=index r2=matched r3=error r4=byte
     0  IndexGet r2, r0, r1                  ; 20:67
     1  IsFailure r7, r2                     ; 20:60
@@ -53,6 +56,7 @@ fn index.byteAt (src/index.sk8) params=2 captures=0 frame=13
    22  Return r5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=67
+    ; () => { agrees: string, first: string, found: string, joined: string, length: string, missing: string, past: string, same: string, sliced: string, text: string }
     ; r0=written r1=data r2=result r3=entry r4=arg0 r5=arg1 r6=arg2 r7=result r8=result r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written
     0  LoadConst r0, "hi café"             ; 37:24
     1  Copy r19, r0                         ; 38:27

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a function that takes fewer parameters fits a function type that passes more, as an argument, a binding, a field, a returned value, a union's member and an alias, generic or not; it's given the type's first arguments, in order, and the rest are dropped when it's called"
 ---
 fn index.apply (src/index.sk8) params=1 captures=0 frame=6
+    ; (f: (integer, integer, integer) => integer) => integer
     ; r0=f
     0  Move r2, r0                          ; 12:83
     1  LoadInt r3, 3                        ; 12:85
@@ -13,16 +14,19 @@ fn index.apply (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.tenfold (src/index.sk8) params=1 captures=0 frame=3
+    ; (a: integer) => integer
     ; r0=a
     0  LoadInt r2, 10                       ; 14:49
     1  MulS64 r1, r0, r2                    ; 14:45
     2  Return r1
 
 fn index.seven (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 7                        ; 16:33
     1  Return r0
 
 fn index.decorate (src/index.sk8) params=2 captures=0 frame=6
+    ; (item: $Item, f: ($Item, integer) => $Item) => $Item
     ; r0=item r1=f
     0  Move r3, r1                          ; 19:88
     1  Move r4, r0                          ; 19:90
@@ -32,17 +36,20 @@ fn index.decorate (src/index.sk8) params=2 captures=0 frame=6
     5  Return r2
 
 fn index.addMark (src/index.sk8) params=1 captures=0 frame=3
+    ; (item: string) => string
     ; r0=item
     0  LoadConst r2, "!"                    ; 21:46
     1  ConcatStr r1, r0, r2
     2  Return r1
 
 fn index.describe (src/index.sk8) params=0 captures=0 frame=2
+    ; () => (integer, string) => string
     0  MakeClosure r1, index.describe#1     ; 23:70
     1  Move r0, r1
     2  Return r0
 
 fn index.runStep (src/index.sk8) params=1 captures=0 frame=5
+    ; (step: (integer, string) => string) => string
     ; r0=step
     0  Move r2, r0                          ; 25:52
     1  LoadInt r3, 8                        ; 25:57
@@ -52,6 +59,7 @@ fn index.runStep (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.runOptional (src/index.sk8) params=1 captures=0 frame=7
+    ; (f: null | (integer, integer) => integer) => integer
     ; r0=f r1=tested
     0  Copy r1, r0                          ; 28:6
     1  IsNull r3, r1
@@ -66,6 +74,7 @@ fn index.runOptional (src/index.sk8) params=1 captures=0 frame=7
    10  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; () => { alias: string, binding: string, field: integer, generic: string, lambda: integer, mapped: string, named: integer, none: integer, optional: integer, returned: string }
     ; r0=pick r1=counter
     0  MakeClosure r2, index.main#1         ; 42:55
     1  Move r0, r2
@@ -125,6 +134,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=41
    55  Return r2
 
 fn index.describe#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (count: integer) => string
     ; r0=count
     0  LoadConst r2, "r: "                  ; 23:81
     1  ToText r3, r0, s64                   ; 23:86
@@ -132,17 +142,20 @@ fn index.describe#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (x: string) => string
     ; r0=x
     0  Move r1, r0                          ; 42:62
     1  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; (count: integer) => integer
     ; r0=count
     0  LoadInt r2, 1                        ; 43:59
     1  AddS64 r1, r0, r2                    ; 43:51
     2  Return r1
 
 fn index.main#3 (src/index.sk8) params=1 captures=0 frame=4
+    ; (count: integer) => string
     ; r0=count
     0  LoadConst r2, "step "                ; 45:35
     1  ToText r3, r0, s64                   ; 45:42
@@ -150,11 +163,13 @@ fn index.main#3 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.main#4 (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: integer, b: integer) => integer
     ; r0=a r1=b
     0  SubS64 r2, r0, r1                    ; 50:33
     1  Return r2
 
 fn index.main#5 (src/index.sk8) params=1 captures=0 frame=4
+    ; (item: integer) => string
     ; r0=item
     0  LoadInt r3, 1                        ; 52:50
     1  AddS64 r2, r0, r3                    ; 52:43
@@ -162,6 +177,7 @@ fn index.main#5 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.main#6 (src/index.sk8) params=1 captures=0 frame=2
+    ; (a: integer) => integer
     ; r0=a
     0  Move r1, r0                          ; 55:38
     1  Return r1

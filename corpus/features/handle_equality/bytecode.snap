@@ -8,6 +8,7 @@ global g17 client = index.client
 global g18 services = index.services
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=61
+    ; () => { kinds: string, named: string, position: null | integer, same: string, services: integer }
     ; r0=result r1=again r2=byService r3=entry r4=entry r5=entry
     0  LoadConst r6, "sqlite::memory:"      ; 38:50
     1  Call r6, @skate.sql.Database.configure ; 38:31
@@ -118,6 +119,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
   106  Return r6
 
 fn index.database (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Database | Redis | HttpClient, $Error>
     ; r0=result
     0  LoadConst r2, "sqlite::memory:"      ; 24:49
     1  Call r2, @skate.sql.Database.configure ; 24:30
@@ -131,6 +133,7 @@ fn index.database (src/index.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn index.cache (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Database | Redis | HttpClient, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://cache.internal" ; 25:43
     1  Copy r7, r0
@@ -167,6 +170,7 @@ fn index.cache (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.client (src/index.sk8) params=0 captures=0 frame=31
+    ; () => Result<Database | Redis | HttpClient, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=result
     0  LoadConst r0, "https://api.example.com" ; 26:49
     1  Copy r8, r0
@@ -211,6 +215,7 @@ fn index.client (src/index.sk8) params=0 captures=0 frame=31
    40  Return r7
 
 fn index.services (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Set<Database | Redis | HttpClient>, $Error>
     0  LoadGlobal r2, g15 database          ; 29:26
     1  LoadGlobal r3, g16 cache             ; 29:36
     2  LoadGlobal r4, g17 client            ; 29:43

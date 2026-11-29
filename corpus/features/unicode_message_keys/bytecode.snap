@@ -5,6 +5,7 @@ description: "a message key may use letters from any script; a hyphen still make
 global g15 translator = index.translator
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=11
+    ; () => { café: string, court: string, han: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=t
     0  LoadGlobal r0, g15 translator        ; 10:18
     1  Copy r4, r0
@@ -27,6 +28,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=11
    18  Return r4
 
 fn index.translator (src/index.sk8) params=0 captures=0 frame=22
+    ; () => Result<Translator<{ café: string, locale: string, prénomCourt: string, 名前: string }>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  LoadConst r8, "fr"                   ; 7:23
     1  MakeArray r9, r11, 0

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a type passed as an ordinary argument, for a variable that appears only in the return type"
 ---
 fn index.decode (src/index.sk8) params=1 captures=0 frame=20
+    ; (text: string) => Result<User[], DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r1, type User[]            ; 29:24
     1  Move r2, r0                          ; 29:32
@@ -32,6 +33,7 @@ fn index.decode (src/index.sk8) params=1 captures=0 frame=20
    25  Return r6
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; () => { constrained: integer, decoded: string, nothing: string, paged: string, pushed: integer, rows: integer }
     ; r0=names r1=rows r2=result r3=users r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=result r9=page r10=entry r11=value r12=written r13=written r14=written r15=written r16=written r17=written
     0  LoadConst r18, type string           ; 41:31
     1  Call r18, index.emptyList<string>    ; 41:21
@@ -135,11 +137,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    99  Return r18
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (error: DecodeError | InvalidJson) => never[]
     ; r0=error
     0  MakeArray r1, r2, 0                  ; 44:76
     1  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=5
+    ; (error: DecodeError | InvalidJson) => Page<integer>
     ; r0=error
     0  LoadInt r4, 0                        ; 46:27
     1  MakeArray r2, r4, 1                  ; 46:26
@@ -148,21 +152,25 @@ fn index.main#2 (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type string) => string[]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 18:48
     1  Return r1
 
 fn index.emptyList<User[]> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type User[]) => User[][]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 18:48
     1  Return r1
 
 fn index.noneOf<null | string> (src/index.sk8) params=1 captures=0 frame=2
+    ; ($Item: type null | string) => null | null | string
     ; r0=$Item
     0  LoadNull r1                          ; 20:50
     1  Return r1
 
 fn index.listOf<s64> (src/index.sk8) params=2 captures=0 frame=4
+    ; ($Item: type integer, count: integer) => integer[]
     ; r0=$Item r1=count
     0  MakeArray r2, r3, 0                  ; 24:74
     1  Return r2

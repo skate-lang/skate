@@ -6,6 +6,7 @@ global g15 pages = index.pages
 global g16 app = index.app
 
 fn index.named (src/index.sk8) params=1 captures=0 frame=4
+    ; (address: null | IpAddress) => string
     ; r0=address
     0  LoadNull r2                          ; 19:20
     1  Eq r1, r0, r2                        ; 19:9
@@ -18,6 +19,7 @@ fn index.named (src/index.sk8) params=1 captures=0 frame=4
     8  Return r1
 
 fn index.showEntry (src/index.sk8) params=3 captures=0 frame=16
+    ; (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 30:8
     1  LoadConst r9, "/entries/"            ; 30:25
@@ -37,6 +39,7 @@ fn index.showEntry (src/index.sk8) params=3 captures=0 frame=16
    15  Return r3
 
 fn index.opened (src/index.sk8) params=3 captures=0 frame=13
+    ; (socket: WebSocket, state: {}, context: {}) => Result<{}, Error>
     ; r0=socket r1=state r2=context r3=result
     0  Copy r5, r0                          ; 35:9
     1  Move r9, r0                          ; 35:31
@@ -58,6 +61,7 @@ fn index.opened (src/index.sk8) params=3 captures=0 frame=13
    17  Return r4
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=45
+    ; (request: Request<{}>, response: Response, context: {}) => Response
     ; r0=request r1=response r2=context r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5 r13=result
     0  Copy r7, r1                          ; 40:5
     1  Move r8, r0                          ; 40:22
@@ -115,6 +119,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=45
    53  Return r14
 
 fn index.parsed (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => IpAddress
     ; r0=text r1=result
     0  Move r3, r0                          ; 45:64
     1  Call r3, @skate.network.IpAddress.parse ; 45:48
@@ -128,6 +133,7 @@ fn index.parsed (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=103
+    ; () => { given: string, none: string, routed: string, socket: string, unread: string }
     ; r0=client r1=arg0 r2=arg1 r3=arg6 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=given r9=arg0 r10=arg1 r11=arg3 r12=arg6 r13=arg2 r14=arg4 r15=arg5 r16=forged r17=response r18=arg0 r19=arg1 r20=arg6 r21=arg2 r22=arg3 r23=arg4 r24=arg5 r25=result r26=routed r27=arg0 r28=arg1 r29=arg6 r30=arg2 r31=arg3 r32=arg4 r33=arg5 r34=socket r35=arg0 r36=arg1 r37=arg2 r38=arg3 r39=arg4 r40=arg5 r41=arg6 r42=result r43=written r44=written r45=written r46=written r47=written
     0  LoadConst r48, "203.0.113.9"         ; 54:30
     1  Call r48, index.parsed               ; 54:23
@@ -385,6 +391,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=103
   253  Return r48
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 32:32
     1  Move r8, r0
@@ -403,6 +410,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=11
    14  Return r2
 
 fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Forbidden | UpgradeRequired) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 41:12
@@ -419,6 +427,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 43:54
     1  MakeRecord r1, {}, r4                ; 43:73
@@ -434,6 +443,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
    11  Return r3
 
 fn index.main#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 69:27

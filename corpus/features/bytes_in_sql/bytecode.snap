@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`bytes` binds as a BLOB in a `sql` hole and reads back from a BLOB column into a `bytes` field, byte for byte"
 ---
 fn index.sample (src/index.sk8) params=0 captures=0 frame=5
+    ; () => bytes
     ; r0=result
     0  LoadConst r2, "00ff7f800a00"         ; 11:46
     1  Call r2, @skate.bytes.bytes.fromHex  ; 11:32
@@ -16,6 +17,7 @@ fn index.sample (src/index.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn index.run (src/index.sk8) params=0 captures=0 frame=22
+    ; () => Result<{ kind: string, roundTrip: string, same: boolean, textColumn: string }, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=kind r6=result r7=stored r8=fromText r9=matched r10=failed r11=textColumn
     0  LoadConst r12, "sqlite::memory:"     ; 17:42
     1  Call r12, @skate.sql.Database.configure ; 17:23
@@ -122,6 +124,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
   102  Return r12
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => { kind: string, roundTrip: string, same: boolean, textColumn: string }
     ; r0=result
     0  Call r2, index.run                   ; 37:5
     1  Move r0, r2

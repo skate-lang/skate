@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`message.bodyFormat`, which reader a body is for"
 ---
 fn index.sent (src/index.sk8) params=1 captures=0 frame=28
+    ; (headers: Headers) => Request<{}>
     ; r0=headers r1=default r2=default r3=written r4=written r5=written r6=written r7=default r8=default
     0  LoadConst r3, "POST"                 ; 10:13
     1  Call r10, @skate.http.Url#default.query ; 11:14
@@ -33,6 +34,7 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=28
    26  Return r9
 
 fn index.format (src/index.sk8) params=1 captures=0 frame=6
+    ; (headers: Headers) => string
     ; r0=headers r1=found
     0  Move r3, r0                          ; 26:46
     1  Call r3, index.sent                  ; 26:41
@@ -49,6 +51,7 @@ fn index.format (src/index.sk8) params=1 captures=0 frame=6
    12  Return r2
 
 fn index.of (src/index.sk8) params=1 captures=0 frame=7
+    ; (contentType: string) => string
     ; r0=contentType
     0  Move r6, r0                          ; 30:81
     1  MakeRecord r4, { content-type: string }, r6 ; 30:63
@@ -62,6 +65,7 @@ fn index.of (src/index.sk8) params=1 captures=0 frame=7
     9  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=32
+    ; () => { absent: string, form: string, formUpper: string, json: string, jsonSuffix: string, jsonUpper: string, jsonish: string, multipart: string, other: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
     0  LoadConst r10, "application/json"    ; 44:18
     1  Call r10, index.of                   ; 44:15

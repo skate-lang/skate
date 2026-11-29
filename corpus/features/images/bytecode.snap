@@ -16,6 +16,7 @@ embedded #4 "assets/truncated.jpg": 313 bytes, sha256 f4f4f67a46eae477e27c6fa11e
 embedded #5 "assets/start.heic": 24 bytes, sha256 99fa2182f97726a156cf1b7b591a8988b928f7f8c6e1f32c9e0182bbcfce36fc
 
 fn index.read (src/index.sk8) params=1 captures=0 frame=10
+    ; (data: bytes) => Image
     ; r0=data r1=arg0 r2=arg1 r3=result
     0  Move r1, r0                          ; 32:53
     1  Copy r5, r1
@@ -34,6 +35,7 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=10
    14  Return r4
 
 fn index.size (src/index.sk8) params=1 captures=0 frame=10
+    ; (image: Image) => string
     ; r0=image
     0  Copy r5, r0                          ; 34:45
     1  Call r5, @skate.image.Image.width
@@ -49,6 +51,7 @@ fn index.size (src/index.sk8) params=1 captures=0 frame=10
    11  Return r1
 
 fn index.problem (src/index.sk8) params=2 captures=0 frame=13
+    ; (data: bytes, maxPixels: integer) => string
     ; r0=data r1=maxPixels r2=matched r3=failed
     0  Move r5, r0                          ; 39:33
     1  Move r6, r1                          ; 39:51
@@ -75,6 +78,7 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
    22  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=174
+    ; () => { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string }
     ; r0=upright r1=wide r2=seeThrough r3=arg0 r4=arg1 r5=rewritten r6=arg0 r7=arg1 r8=matched r9=failed r10=heicReason r11=result r12=fits r13=arg0 r14=arg1 r15=result r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg0 r39=arg1 r40=result r41=arg0 r42=arg1 r43=arg0 r44=arg1 r45=arg0 r46=arg1 r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written r55=written r56=written r57=written r58=written r59=written r60=written r61=written r62=written
     0  LoadGlobal r63, g15 rotated          ; 62:29
     1  Call r63, index.read                 ; 62:24
@@ -350,42 +354,49 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   271  Return r63
 
 fn index.rotated (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #0 "assets/rotated-exif6.jpg" ; 13:20
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.alpha (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #1 "assets/alpha.png" ; 16:18
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.wideFile (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #2 "assets/wide.png" ; 20:21
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.bomb (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #3 "assets/bomb.png" ; 24:17
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.truncated (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #4 "assets/truncated.jpg" ; 27:22
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.heic (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #5 "assets/start.heic" ; 30:17
     1  Call r1, @skate.embed.EmbeddedFile.contents
     2  Move r0, r1
     3  Return r0
 
 fn index.problem#default.maxPixels (src/index.sk8) params=1 captures=0 frame=2
+    ; (data: bytes) => integer
     ; r0=data
     0  LoadInt r1, 25000000                 ; 38:26
     1  Return r1

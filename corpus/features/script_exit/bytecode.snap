@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`ScriptExit`, the ending a script chooses: an error like any other, carrying its status and reason, passed on by `try` and told apart by `is`"
 ---
 fn index.check (src/index.sk8) params=1 captures=0 frame=10
+    ; (offers: integer) => Result<void, Error>
     ; r0=offers
     0  LoadInt r2, 0                        ; 12:18
     1  CmpS64 r1, r0, r2, >                 ; 12:9
@@ -23,6 +24,7 @@ fn index.check (src/index.sk8) params=1 captures=0 frame=10
    16  ReturnNull
 
 fn index.ending (src/index.sk8) params=1 captures=0 frame=16
+    ; (offers: integer) => string
     ; r0=offers r1=matched r2=chosen
     0  Move r4, r0                          ; 20:61
     1  Call r4, index.check                 ; 20:55
@@ -51,6 +53,7 @@ fn index.ending (src/index.sk8) params=1 captures=0 frame=16
    24  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=13
+    ; () => { caught: string, other: string, quiet: string, said: string }
     0  LoadInt r5, 2                        ; 31:20
     1  Call r5, index.ending                ; 31:13
     2  Move r1, r5

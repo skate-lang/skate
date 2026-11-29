@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`match` on types and literals, with alternatives, an `else` arm, and as a statement"
 ---
 fn index.kind (src/index.sk8) params=1 captures=0 frame=5
+    ; (shape: Circle | Square | Line) => string
     ; r0=shape r1=matched
     0  Move r1, r0                          ; 13:50
     1  IsTag r3, r1, Circle                 ; 13:43
@@ -19,6 +20,7 @@ fn index.kind (src/index.sk8) params=1 captures=0 frame=5
    12  Return r2
 
 fn index.area (src/index.sk8) params=1 captures=0 frame=10
+    ; (shape: Circle | Square | Line) => integer
     ; r0=shape r1=matched r2=circle
     0  Move r1, r0                          ; 20:51
     1  IsTag r4, r1, Circle                 ; 20:44
@@ -38,6 +40,7 @@ fn index.area (src/index.sk8) params=1 captures=0 frame=10
    15  Return r3
 
 fn index.colour (src/index.sk8) params=1 captures=0 frame=9
+    ; (status: 'pending' | 'paid' | 'refunded' | 'void') => string
     ; r0=status r1=matched
     0  Move r1, r0                          ; 29:54
     1  LoadConst r4, "paid"                 ; 29:47
@@ -61,6 +64,7 @@ fn index.colour (src/index.sk8) params=1 captures=0 frame=9
    19  Return r2
 
 fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NotFound) => string
     ; r0=self
     0  LoadConst r2, "no user "             ; 37:40
     1  GetField r4, r0, .id, #0             ; 37:50
@@ -69,6 +73,7 @@ fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=7
+    ; (id: integer) => Result<string, NotFound>
     ; r0=id
     0  LoadInt r2, 1                        ; 41:40
     1  CmpS64 r1, r0, r2, <                 ; 41:35
@@ -83,6 +88,7 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=7
    10  Return r1
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=11
+    ; (id: integer) => string
     ; r0=id r1=matched r2=name
     0  Move r4, r0                          ; 46:58
     1  Call r4, index.find                  ; 46:53
@@ -108,6 +114,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.statement (src/index.sk8) params=1 captures=0 frame=5
+    ; (shape: Circle | Square | Line) => string
     ; r0=shape r1=out r2=matched
     0  LoadConst r1, ""                     ; 53:19
     1  Move r2, r0                          ; 54:12
@@ -122,6 +129,7 @@ fn index.statement (src/index.sk8) params=1 captures=0 frame=5
    10  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; () => { colours: string, kinds: string, results: string, statement: string }
     ; r0=shapes r1=kinds r2=items r3=index r4=shape r5=written r6=written r7=written r8=written
     0  LoadInt r12, 2                       ; 71:50
     1  MakeRecord r9, Circle, r12           ; 71:40

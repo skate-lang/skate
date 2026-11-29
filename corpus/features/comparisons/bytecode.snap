@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`<`, `<=`, `>`, `>=` on every ordered type, and `== false` for negation"
 ---
 fn index.integers (src/index.sk8) params=2 captures=0 frame=19
+    ; (a: integer, b: integer) => string
     ; r0=a r1=b
     0  CmpS64 r9, r0, r1, <                 ; 7:59
     1  ToText r8, r9, s64
@@ -24,6 +25,7 @@ fn index.integers (src/index.sk8) params=2 captures=0 frame=19
    17  Return r2
 
 fn index.floats (src/index.sk8) params=2 captures=0 frame=19
+    ; (a: float, b: float) => string
     ; r0=a r1=b
     0  CmpF64 r9, r0, r1, <                 ; 9:53
     1  ToText r8, r9, s64
@@ -45,6 +47,7 @@ fn index.floats (src/index.sk8) params=2 captures=0 frame=19
    17  Return r2
 
 fn index.decimals (src/index.sk8) params=2 captures=0 frame=19
+    ; (a: decimal, b: decimal) => string
     ; r0=a r1=b
     0  CmpDec r9, r0, r1, <                 ; 11:59
     1  ToText r8, r9, s64
@@ -66,6 +69,7 @@ fn index.decimals (src/index.sk8) params=2 captures=0 frame=19
    17  Return r2
 
 fn index.widths (src/index.sk8) params=2 captures=0 frame=19
+    ; (a: u8, b: u8) => string
     ; r0=a r1=b
     0  LtW r9, r0, r1, u8                   ; 13:47
     1  ToText r8, r9, s64
@@ -87,6 +91,7 @@ fn index.widths (src/index.sk8) params=2 captures=0 frame=19
    17  Return r2
 
 fn index.strings (src/index.sk8) params=2 captures=0 frame=19
+    ; (a: string, b: string) => string
     ; r0=a r1=b
     0  CmpStr r9, r0, r1, <                 ; 16:56
     1  ToText r8, r9, s64
@@ -108,6 +113,7 @@ fn index.strings (src/index.sk8) params=2 captures=0 frame=19
    17  Return r2
 
 fn index.negated (src/index.sk8) params=1 captures=0 frame=18
+    ; (flag: boolean) => string
     ; r0=flag
     0  LoadBool r7, false                   ; 22:15
     1  Eq r6, r0, r7                        ; 22:7
@@ -131,6 +137,7 @@ fn index.negated (src/index.sk8) params=1 captures=0 frame=18
    19  Return r1
 
 fn index.equality (src/index.sk8) params=4 captures=0 frame=23
+    ; (a: Point, b: Point, name: string, other: string) => string
     ; r0=a r1=b r2=name r3=other
     0  Eq r11, r0, r1                       ; 29:7
     1  ToText r10, r11, s64
@@ -154,16 +161,19 @@ fn index.equality (src/index.sk8) params=4 captures=0 frame=23
    19  Return r4
 
 fn index.sameData (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: $Plain, b: $Plain) => boolean
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 35:69
     1  Return r2
 
 fn index.sameOrdered (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: $Ord, b: $Ord) => boolean
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 36:76
     1  Return r2
 
 fn index.generic (src/index.sk8) params=0 captures=0 frame=18
+    ; () => string
     0  LoadInt r6, 1                        ; 38:45
     1  LoadInt r7, 1                        ; 38:48
     2  Call r6, index.sameData              ; 38:36
@@ -188,6 +198,7 @@ fn index.generic (src/index.sk8) params=0 captures=0 frame=18
    21  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=37
+    ; () => { decimals: string, equality: string, floats: string, generic: string, integers: string, negated: string, strings: string, widths: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written
     0  LoadInt r9, 2                        ; 50:24
     1  LoadInt r10, 9                       ; 50:27

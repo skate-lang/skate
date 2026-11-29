@@ -6,6 +6,7 @@ global g15 readme = index.readme
 global g16 untrusted = index.untrusted
 
 fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
+    ; (markup: Html) => string[]
     ; r0=markup r1=arg0 r2=arg1 r3=arg2
     0  ToText r1, r0, s64                   ; 16:48
     1  LoadConst r2, "\n"                   ; 16:65
@@ -21,6 +22,7 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    11  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=50
+    ; () => { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }
     ; r0=arg0 r1=arg1 r2=arg2 r3=article r4=arg0 r5=arg1 r6=arg0 r7=arg1 r8=arg2 r9=page r10=lines r11=arg0 r12=arg1 r13=arg2 r14=arg0 r15=arg1 r16=arg2 r17=written r18=written r19=written r20=written
     0  LoadConst r22, "<article>"           ; 25:24
     1  LoadGlobal r0, g15 readme            ; 25:54
@@ -122,9 +124,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    97  Return r21
 
 fn index.readme (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n" ; 10:19
     1  Return r0
 
 fn index.untrusted (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "<script>alert(1)</script>\n\n[x](javascript:alert(1)) and 1 < 2" ; 13:22
     1  Return r0

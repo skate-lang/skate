@@ -3,16 +3,19 @@ source: crates/skate-conformance/tests/features.rs
 description: "opaque types: a type of its own, whose representation only its own file can see"
 ---
 fn index.Timestamp.fromEpochMillis (src/index.sk8) params=1 captures=0 frame=2
+    ; (millis: integer) => Timestamp
     ; r0=millis
     0  Move r1, r0                          ; 18:83
     1  Return r1
 
 fn index.Timestamp.toEpochMillis (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Timestamp) => integer
     ; r0=self
     0  Move r1, r0                          ; 20:59
     1  Return r1
 
 fn index.@compare (src/index.sk8) params=2 captures=0 frame=7
+    ; (left: Timestamp, right: Timestamp) => 'less' | 'equal' | 'greater'
     ; r0=left r1=right
     0  Move r5, r0                          ; 26:5
     1  Call r5, index.Timestamp.toEpochMillis
@@ -25,6 +28,7 @@ fn index.@compare (src/index.sk8) params=2 captures=0 frame=7
     8  Return r2
 
 fn index.Label.create (src/index.sk8) params=1 captures=0 frame=5
+    ; (text: string) => Label
     ; r0=text
     0  Copy r2, r0                          ; 41:25
     1  Move r4, r0                          ; 41:43
@@ -34,18 +38,21 @@ fn index.Label.create (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.Label.text (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Label) => string
     ; r0=self
     0  Move r2, r0                          ; 43:49
     1  GetField r1, r2, .storedText, #0
     2  Return r1
 
 fn index.Label.size (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Label) => integer
     ; r0=self
     0  Move r2, r0                          ; 45:50
     1  GetField r1, r2, .characters, #1
     2  Return r1
 
 fn index.sizeOrNull (src/index.sk8) params=1 captures=0 frame=5
+    ; (maybe: null | Label) => null | integer
     ; r0=maybe r1=value
     0  Move r1, r0                          ; 48:64
     1  IsNull r3, r1
@@ -57,6 +64,7 @@ fn index.sizeOrNull (src/index.sk8) params=1 captures=0 frame=5
     7  Return r2
 
 fn index.label (src/index.sk8) params=0 captures=0 frame=21
+    ; () => string
     ; r0=made
     0  LoadConst r1, "hi"                   ; 51:34
     1  Call r1, index.Label.create          ; 51:21
@@ -88,6 +96,7 @@ fn index.label (src/index.sk8) params=0 captures=0 frame=21
    27  Return r1
 
 fn index.roundTrip (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     0  LoadConst r3, 1700000000000          ; 57:64
     1  Call r3, index.Timestamp.fromEpochMillis ; 57:38
     2  Move r2, r3
@@ -97,6 +106,7 @@ fn index.roundTrip (src/index.sk8) params=0 captures=0 frame=4
     6  Return r0
 
 fn index.compared (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=a r1=b r2=c
     0  LoadConst r3, 1700000000000          ; 62:44
     1  Call r3, index.Timestamp.fromEpochMillis ; 62:18
@@ -117,6 +127,7 @@ fn index.compared (src/index.sk8) params=0 captures=0 frame=10
    16  Return r3
 
 fn index.encoded (src/index.sk8) params=0 captures=0 frame=6
+    ; () => string
     0  LoadConst r1, type Order             ; 72:17
     1  LoadInt r3, 1                        ; 72:36
     2  LoadConst r5, 1700000000000          ; 72:76
@@ -128,6 +139,7 @@ fn index.encoded (src/index.sk8) params=0 captures=0 frame=6
     8  Return r0
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
+    ; () => string
     ; r0=a r1=b
     0  LoadInt r2, 1                        ; 77:44
     1  Call r2, index.Timestamp.fromEpochMillis ; 77:18
@@ -165,6 +177,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
    33  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=16
+    ; () => { compared: string, encoded: string, label: string, ordered: string, roundTrip: string }
     ; r0=written r1=written r2=written r3=written r4=written
     0  Call r6, index.roundTrip             ; 89:16
     1  Move r0, r6

@@ -6,6 +6,7 @@ input_file: corpus/semantic/ok/patterns/skate.toml
 global g15 app = index.app
 
 fn index.route (src/index.sk8) params=1 captures=0 frame=8
+    ; (path: string) => integer
     ; r0=path r1=matched
     0  Move r1, r0                          ; 13:52
     1  LoadConst r4, "/"                    ; 13:45
@@ -26,6 +27,7 @@ fn index.route (src/index.sk8) params=1 captures=0 frame=8
    16  Return r2
 
 fn index.settled (src/index.sk8) params=1 captures=0 frame=8
+    ; (status: 'pending' | 'paid' | 'refunded') => boolean
     ; r0=status r1=matched
     0  Move r1, r0                          ; 19:56
     1  LoadConst r4, "paid"                 ; 19:49
@@ -45,6 +47,7 @@ fn index.settled (src/index.sk8) params=1 captures=0 frame=8
    15  Return r2
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=6
+    ; (payment: Card | Transfer) => string
     ; r0=payment r1=matched r2=card
     0  Move r1, r0                          ; 24:58
     1  IsTag r4, r1, Card                   ; 24:51
@@ -60,6 +63,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.greet (src/index.sk8) params=1 captures=0 frame=12
+    ; (person: null | Person) => string
     ; r0=person r1=tested r2=admin r3=tested r4=owner r5=tested
     0  Copy r1, r0                          ; 30:9
     1  IsTag r6, r1, Admin
@@ -92,6 +96,7 @@ fn index.greet (src/index.sk8) params=1 captures=0 frame=12
    28  Return r6
 
 fn index.staff (src/index.sk8) params=1 captures=0 frame=6
+    ; (person: Person) => string
     ; r0=person r1=matched r2=someone
     0  Move r1, r0                          ; 40:53
     1  IsTag r4, r1, Admin                  ; 40:46
@@ -109,6 +114,7 @@ fn index.staff (src/index.sk8) params=1 captures=0 frame=6
    13  Return r3
 
 fn index.flag (src/index.sk8) params=1 captures=0 frame=7
+    ; (on: boolean) => string
     ; r0=on r1=matched
     0  Move r1, r0                          ; 45:49
     1  LoadBool r4, true                    ; 45:42
@@ -125,6 +131,7 @@ fn index.flag (src/index.sk8) params=1 captures=0 frame=7
    12  Return r2
 
 fn index.optional (src/index.sk8) params=1 captures=0 frame=5
+    ; (name: null | string) => string
     ; r0=name r1=matched
     0  Move r1, r0                          ; 50:61
     1  IsNull r3, r1                        ; 50:54
@@ -139,6 +146,7 @@ fn index.optional (src/index.sk8) params=1 captures=0 frame=5
    10  Return r2
 
 fn index.pages (src/index.sk8) params=1 captures=0 frame=5
+    ; (result: Page<Person> | Missing) => integer
     ; r0=result r1=tested r2=page
     0  Move r1, r0                          ; 56:9
     1  IsTag r3, r1, Page
@@ -152,6 +160,7 @@ fn index.pages (src/index.sk8) params=1 captures=0 frame=5
     9  Return r3
 
 fn index.kind (src/index.sk8) params=1 captures=0 frame=4
+    ; (value: null | string) => string
     ; r0=value r1=tested
     0  Move r1, r0                          ; 62:52
     1  IsKind r3, r1, string
@@ -162,6 +171,7 @@ fn index.kind (src/index.sk8) params=1 captures=0 frame=4
     6  Return r2
 
 fn index.statements (src/index.sk8) params=1 captures=0 frame=6
+    ; (status: 'pending' | 'paid' | 'refunded') => integer
     ; r0=status r1=total r2=matched
     0  LoadInt r1, 0                        ; 65:21
     1  Move r2, r0                          ; 66:12
@@ -177,6 +187,7 @@ fn index.statements (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: {}) => Response
     ; r0=request r1=response r2=context r3=code
     0  GetField r5, r0, .url, #3            ; 78:27
     1  GetField r4, r5, .path, #3
@@ -189,6 +200,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=7
     8  Return r4
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 82:54
     1  MakeRecord r1, {}, r4                ; 82:73

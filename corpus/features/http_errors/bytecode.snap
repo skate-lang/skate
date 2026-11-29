@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "an `HttpError` is an `Error`, so one `match` arm answers any of them with its status and message"
 ---
 fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NoEntry) => string
     ; r0=self
     0  LoadConst r2, "no entry "            ; 15:40
     1  GetField r4, r0, .id, #0             ; 15:51
@@ -11,11 +12,13 @@ fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.NoEntry.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: NoEntry) => integer
     ; r0=self
     0  LoadGlobal r1, g5 Status.notFound    ; 16:40
     1  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=7
+    ; (id: integer) => Result<string, Error>
     ; r0=id
     0  LoadInt r2, 7                        ; 22:36
     1  Eq r1, r0, r2                        ; 22:30
@@ -40,6 +43,7 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=7
    20  Return r1
 
 fn index.parse (src/index.sk8) params=1 captures=0 frame=22
+    ; (text: string) => Result<string, Error>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r8, type Json              ; 29:20
     1  LoadConst r1, type Json              ; 29:42
@@ -72,6 +76,7 @@ fn index.parse (src/index.sk8) params=1 captures=0 frame=22
    28  Return r6
 
 fn index.answer (src/index.sk8) params=1 captures=0 frame=7
+    ; (handled: Result<string, Error>) => string
     ; r0=handled r1=result
     0  Move r1, r0                          ; 35:5
     1  IsFailure r3, r1
@@ -86,6 +91,7 @@ fn index.answer (src/index.sk8) params=1 captures=0 frame=7
    10  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=17
+    ; () => { missing: string, notJson: string, other: string, succeeded: string }
     ; r0=written r1=written r2=written r3=written
     0  LoadInt r6, 3                        ; 49:28
     1  Call r6, index.find                  ; 49:23
@@ -115,6 +121,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=17
    25  Return r4
 
 fn index.answer#1 (src/index.sk8) params=1 captures=0 frame=13
+    ; (error: Error) => string
     ; r0=error r1=matched r2=e
     0  Move r1, r0                          ; 37:20
     1  IsTag r4, r1, HttpError              ; 37:13

@@ -19,6 +19,7 @@ global g28 notes = index.notes
 global g29 app = index.app
 
 fn index.note (src/index.sk8) params=2 captures=0 frame=6
+    ; (context: Context, line: string) => void
     ; r0=context r1=line r2=kept
     0  GetField r3, r0, .notes, #4          ; 59:20
     1  Call r3, @skate.process.Shared.get
@@ -35,6 +36,7 @@ fn index.note (src/index.sk8) params=2 captures=0 frame=6
    12  ReturnNull
 
 fn index.chosen (src/index.sk8) params=2 captures=0 frame=7
+    ; (request: Request<{}>, context: Context) => Broadcast
     ; r0=request r1=context r2=via
     0  GetField r5, r0, .url, #3            ; 66:20
     1  GetField r3, r5, .query, #5
@@ -58,6 +60,7 @@ fn index.chosen (src/index.sk8) params=2 captures=0 frame=7
    19  Return r3
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
+    ; (request: Request<{}>) => string
     ; r0=request
     0  GetField r4, r0, .url, #3            ; 76:49
     1  GetField r2, r4, .query, #5
@@ -70,6 +73,7 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
     8  Return r1
 
 fn index.obey (src/index.sk8) params=4 captures=0 frame=24
+    ; (socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=parts r5=entry r6=group r7=broadcast r8=entry r9=entry
     0  Move r10, r2                         ; 86:22
     1  LoadConst r11, "|"                   ; 86:33
@@ -127,6 +131,7 @@ fn index.obey (src/index.sk8) params=4 captures=0 frame=24
    53  Return r10
 
 fn index.goodbye (src/index.sk8) params=4 captures=0 frame=20
+    ; (socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>
     ; r0=socket r1=state r2=closed r3=context
     0  Move r5, r3                          ; 103:10
     1  Move r13, r0                         ; 103:28
@@ -152,6 +157,7 @@ fn index.goodbye (src/index.sk8) params=4 captures=0 frame=20
    21  Return r4
 
 fn index.follow (src/index.sk8) params=3 captures=0 frame=16
+    ; (stream: EventStream, state: {}, context: Context) => Result<{}, Error>
     ; r0=stream r1=state r2=context
     0  Copy r9, r0                          ; 111:12
     1  Call r9, @skate.http.EventStream.request
@@ -177,6 +183,7 @@ fn index.follow (src/index.sk8) params=3 captures=0 frame=16
    21  Return r3
 
 fn index.ended (src/index.sk8) params=3 captures=0 frame=10
+    ; (stream: EventStream, state: {}, context: Context) => Result<void, Error>
     ; r0=stream r1=state r2=context
     0  Move r4, r2                          ; 116:10
     1  Move r8, r0                          ; 116:28
@@ -193,6 +200,7 @@ fn index.ended (src/index.sk8) params=3 captures=0 frame=10
    12  Return r3
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context r3=result
     0  LoadGlobal r5, g23 pages             ; 137:5
     1  Move r6, r0                          ; 137:20
@@ -213,6 +221,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
    16  Return r4
 
 fn index.joined (src/index.sk8) params=3 captures=0 frame=45
+    ; (name: string, group: string, via: string) => WebSocketClient
     ; r0=name r1=group r2=via r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5 r9=arg6 r10=client
     0  LoadGlobal r11, g29 app              ; 152:40
     1  LoadConst r3, "GET"                  ; 152:60
@@ -272,6 +281,7 @@ fn index.joined (src/index.sk8) params=3 captures=0 frame=45
    55  Return r11
 
 fn index.streaming (src/index.sk8) params=2 captures=0 frame=44
+    ; (name: string, group: string) => EventStreamClient
     ; r0=name r1=group r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6
     0  LoadGlobal r10, g29 app              ; 158:24
     1  LoadConst r2, "GET"                  ; 158:44
@@ -325,6 +335,7 @@ fn index.streaming (src/index.sk8) params=2 captures=0 frame=44
    49  Return r9
 
 fn index.seen (src/index.sk8) params=1 captures=0 frame=9
+    ; (client: WebSocketClient) => string
     ; r0=client
     0  LoadConst r3, "["                    ; 161:54
     1  Move r7, r0                          ; 161:57
@@ -339,6 +350,7 @@ fn index.seen (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.seenStream (src/index.sk8) params=1 captures=0 frame=9
+    ; (client: EventStreamClient) => string
     ; r0=client
     0  LoadConst r3, "["                    ; 163:62
     1  Move r7, r0                          ; 163:65
@@ -353,6 +365,7 @@ fn index.seenStream (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     ; r0=said
     0  LoadGlobal r3, g28 notes             ; 167:21
     1  Call r3, @skate.process.Shared.get
@@ -368,6 +381,7 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=4
    11  Return r1
 
 fn index.sent (src/index.sk8) params=1 captures=0 frame=10
+    ; (result: Result<void, Error>) => string
     ; r0=result r1=matched
     0  Copy r1, r0                          ; 172:65
     1  IsFailure r4, r1                     ; 172:58
@@ -392,6 +406,7 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.localOnly (src/index.sk8) params=0 captures=0 frame=24
+    ; () => string
     ; r0=ann r1=bob r2=cat r3=result r4=result
     0  LoadConst r5, "ann"                  ; 181:27
     1  LoadConst r6, "a"                    ; 181:34
@@ -460,6 +475,7 @@ fn index.localOnly (src/index.sk8) params=0 captures=0 frame=24
    64  Return r5
 
 fn index.listening (src/index.sk8) params=0 captures=0 frame=24
+    ; () => string
     ; r0=before r1=arg0 r2=arg1 r3=arg2 r4=dan r5=result
     0  LoadGlobal r6, g18 lines             ; 194:23
     1  Call r6, @skate.channel.Channel.subscribed
@@ -510,6 +526,7 @@ fn index.listening (src/index.sk8) params=0 captures=0 frame=24
    46  Return r6
 
 fn index.once (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=eve r4=arg0 r5=arg1 r6=arg2 r7=fay r8=result
     0  LoadConst r0, "eve"                  ; 203:27
     1  LoadConst r1, "o"                    ; 203:34
@@ -556,6 +573,7 @@ fn index.once (src/index.sk8) params=0 captures=0 frame=16
    42  Return r9
 
 fn index.exact (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=gus r4=text r5=result r6=entry
     0  LoadConst r0, "gus"                  ; 212:27
     1  LoadConst r1, "x"                    ; 212:34
@@ -598,6 +616,7 @@ fn index.exact (src/index.sk8) params=0 captures=0 frame=15
    38  Return r7
 
 fn index.envelope (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=hal r4=result
     0  LoadConst r0, "hal"                  ; 221:27
     1  LoadConst r1, "e"                    ; 221:34
@@ -626,6 +645,7 @@ fn index.envelope (src/index.sk8) params=0 captures=0 frame=10
    24  Return r5
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=ida r4=result r5=result r6=result
     0  LoadConst r0, "ida"                  ; 229:27
     1  LoadConst r1, "n"                    ; 229:34
@@ -679,6 +699,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=16
    49  Return r7
 
 fn index.malformed (src/index.sk8) params=0 captures=0 frame=19
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=jan r4=result r5=result r6=entry r7=entry r8=head
     0  LoadConst r0, "jan"                  ; 239:27
     1  LoadConst r1, "m"                    ; 239:34
@@ -751,6 +772,7 @@ fn index.malformed (src/index.sk8) params=0 captures=0 frame=19
    68  Return r9
 
 fn index.failed (src/index.sk8) params=0 captures=0 frame=14
+    ; () => string
     ; r0=kim r1=refused
     0  LoadConst r2, "kim"                  ; 254:27
     1  LoadConst r3, "p"                    ; 254:34
@@ -785,6 +807,7 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=14
    30  Return r2
 
 fn index.counted (src/index.sk8) params=0 captures=0 frame=48
+    ; () => string
     ; r0=unused r1=arg0 r2=arg1 r3=arg2 r4=lee r5=elsewhere r6=twice r7=arg0 r8=arg1 r9=arg2 r10=mia r11=both r12=left r13=result
     0  LoadGlobal r14, g25 shared           ; 263:23
     1  LoadConst r15, "c"                   ; 263:36
@@ -886,6 +909,7 @@ fn index.counted (src/index.sk8) params=0 captures=0 frame=48
    97  Return r14
 
 fn index.removed (src/index.sk8) params=0 captures=0 frame=12
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=ned r4=result r5=result
     0  LoadConst r0, "ned"                  ; 278:27
     1  LoadConst r1, "r"                    ; 278:34
@@ -930,6 +954,7 @@ fn index.removed (src/index.sk8) params=0 captures=0 frame=12
    40  Return r6
 
 fn index.mixed (src/index.sk8) params=0 captures=0 frame=13
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=oli r4=pia r5=result
     0  LoadConst r0, "oli"                  ; 287:27
     1  LoadConst r1, "both"                 ; 287:34
@@ -969,6 +994,7 @@ fn index.mixed (src/index.sk8) params=0 captures=0 frame=13
    35  Return r6
 
 fn index.lost (src/index.sk8) params=0 captures=0 frame=27
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=gil r4=hal r5=ivy r6=value r7=gone r8=open r9=arg0 r10=arg1 r11=arg2 r12=again r13=result
     0  LoadGlobal r15, g28 notes            ; 298:5
     1  LoadGlobal r16, g15 empty            ; 298:15
@@ -1065,6 +1091,7 @@ fn index.lost (src/index.sk8) params=0 captures=0 frame=27
    92  Return r14
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; () => { count: string, envelope: string, exact: string, failed: string, listening: string, local: string, lost: string, malformed: string, mixed: string, once: string, ordered: string, removed: string }
     ; r0=localSeen r1=listeningSeen r2=onceSeen r3=exactSeen r4=envelopeSeen r5=orderedSeen r6=malformedSeen r7=failedSeen r8=countSeen r9=removedSeen r10=mixedSeen r11=lostSeen
     0  Call r12, index.localOnly            ; 325:26
     1  Move r0, r12
@@ -1108,10 +1135,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    39  Return r12
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
     0  MakeArray r0, r1, 0                  ; 30:28
     1  Return r0
 
 fn index.cache (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:1"  ; 34:34
     1  Copy r7, r0
@@ -1148,6 +1177,7 @@ fn index.cache (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.pg (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Database, $Error>
     ; r0=result
     0  LoadConst r2, "postgres://app@127.0.0.1:3/app?sslmode=disable" ; 35:34
     1  Call r2, @skate.sql.Database.configure ; 35:15
@@ -1161,6 +1191,7 @@ fn index.pg (src/index.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn index.lines (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Channel, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=result
     0  LoadGlobal r0, g16 cache             ; 38:36
     1  LoadConst r1, "lines"                ; 38:43
@@ -1182,6 +1213,7 @@ fn index.lines (src/index.sk8) params=0 captures=0 frame=12
    17  Return r4
 
 fn index.quiet (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Channel, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=result
     0  LoadGlobal r0, g16 cache             ; 39:36
     1  LoadConst r1, "quiet"                ; 39:43
@@ -1203,6 +1235,7 @@ fn index.quiet (src/index.sk8) params=0 captures=0 frame=12
    17  Return r4
 
 fn index.big (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Channel, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=result
     0  LoadGlobal r0, g17 pg                ; 40:34
     1  LoadConst r1, "big"                  ; 40:38
@@ -1224,6 +1257,7 @@ fn index.big (src/index.sk8) params=0 captures=0 frame=12
    17  Return r4
 
 fn index.member (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<WebSocketHandler<Context, {}>, $Error>
     ; r0=arg1 r1=arg3 r2=arg0 r3=arg2
     0  MakeClosure r0, index.obey           ; 107:59
     1  MakeClosure r1, index.goodbye        ; 107:75
@@ -1242,6 +1276,7 @@ fn index.member (src/index.sk8) params=0 captures=0 frame=12
    14  Return r4
 
 fn index.follower (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<EventStreamHandler<Context, {}>, $Error>
     0  MakeClosure r1, index.follow         ; 120:56
     1  MakeClosure r2, index.ended          ; 120:74
     2  Call r1, @skate.http.EventStreamHandler.create ; 120:21
@@ -1249,6 +1284,7 @@ fn index.follower (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=25
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5
     0  Move r3, r1                          ; 127:13
     1  Move r4, r0                          ; 127:30
@@ -1278,6 +1314,7 @@ fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=25
    25  Return r9
 
 fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=12
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 133:16
     1  Move r6, r0                          ; 133:40
@@ -1291,6 +1328,7 @@ fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=12
     9  Return r3
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 122:32
     1  Move r13, r0
@@ -1317,6 +1355,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=18
    22  Return r2
 
 fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 137:68
@@ -1333,6 +1372,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.local (src/index.sk8) params=0 captures=0 frame=4
+    ; () => Result<Broadcast, $Error>
     ; r0=arg0
     0  Call r2, @skate.broadcast.Broadcast.create#default.channel ; 139:18
     1  Move r0, r2
@@ -1342,24 +1382,28 @@ fn index.local (src/index.sk8) params=0 captures=0 frame=4
     5  Return r1
 
 fn index.shared (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Broadcast, $Error>
     0  LoadGlobal r1, g18 lines             ; 140:36
     1  Call r1, @skate.broadcast.Broadcast.create ; 140:19
     2  Move r0, r1
     3  Return r0
 
 fn index.unheard (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Broadcast, $Error>
     0  LoadGlobal r1, g19 quiet             ; 141:37
     1  Call r1, @skate.broadcast.Broadcast.create ; 141:20
     2  Move r0, r1
     3  Return r0
 
 fn index.onPostgres (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Broadcast, $Error>
     0  LoadGlobal r1, g20 big               ; 142:40
     1  Call r1, @skate.broadcast.Broadcast.create ; 142:23
     2  Move r0, r1
     3  Return r0
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string[]>, $Error>
     0  LoadGlobal r1, g15 empty             ; 143:32
     1  LoadConst r2, type string[]          ; 143:18
     2  Call r1, @skate.process.Shared.create
@@ -1367,6 +1411,7 @@ fn index.notes (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=14
+    ; () => Result<Application<Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 146:17
     1  LoadGlobal r4, g24 local             ; 147:25
@@ -1387,11 +1432,13 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=14
    16  Return r3
 
 fn index.joined#default.via (src/index.sk8) params=2 captures=0 frame=3
+    ; (name: string, group: string) => string
     ; r0=name r1=group
     0  LoadConst r2, "shared"               ; 151:63
     1  Return r2
 
 fn index.malformed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .level, #0          ; 242:48
     1  LoadConst r3, "error"                ; 242:63

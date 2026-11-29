@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute"
 ---
 fn index.greet (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
     ; r0=name
     0  LoadConst r3, "<button"              ; 10:5
     1  Escape r4, r0, Attribute whole "data-name" ; 10:30
@@ -12,6 +13,7 @@ fn index.greet (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.like (src/index.sk8) params=1 captures=0 frame=6
+    ; (id: string) => Html
     ; r0=id
     0  LoadConst r3, "<button hx-post=\"/like\"" ; 15:5
     1  Escape r4, r0, Attribute whole "data-id" ; 15:44
@@ -21,6 +23,7 @@ fn index.like (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
+    ; (token: string) => Html
     ; r0=token
     0  LoadConst r3, "<body"                ; 20:5
     1  Escape r4, r0, Attribute whole "data-token" ; 20:29
@@ -30,6 +33,7 @@ fn index.csrf (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.poll (src/index.sk8) params=2 captures=0 frame=11
+    ; (fast: boolean, row: string) => Html
     ; r0=fast r1=row
     0  JumpIfFalse r0, -> 7                 ; 26:5
     1  LoadConst r4, "<div hx-get=\"/clock\" hx-trigger=\"every 1s\" hx-target=\"#row-" ; 27:11
@@ -46,6 +50,7 @@ fn index.poll (src/index.sk8) params=2 captures=0 frame=11
    12  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; () => { csrf: Html, greet: Html, like: Html, poll: Html }
     ; r0=written r1=written r2=written r3=written
     0  LoadConst r5, "');alert(1);('"       ; 36:18
     1  Call r5, index.greet                 ; 36:12

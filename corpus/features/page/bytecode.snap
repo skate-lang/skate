@@ -5,6 +5,7 @@ description: "`Page.create` makes a whole document; additions keep its head open
 global g15 page = index.page
 
 fn index.entryPage (src/index.sk8) params=1 captures=0 frame=22
+    ; (title: string) => Html
     ; r0=title r1=written r2=written
     0  LoadGlobal r14, g15 page             ; 18:47
     1  LoadConst r15, "/entry.css"          ; 19:20
@@ -35,6 +36,7 @@ fn index.entryPage (src/index.sk8) params=1 captures=0 frame=22
    26  Return r3
 
 fn index.plain (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Html
     ; r0=arg0 r1=arg1
     0  LoadConst r0, "fr"                   ; 27:28
     1  Copy r5, r0
@@ -52,6 +54,7 @@ fn index.plain (src/index.sk8) params=0 captures=0 frame=10
    13  Return r2
 
 fn index.blocked (src/index.sk8) params=0 captures=0 frame=13
+    ; () => Html
     ; r0=arg0 r1=arg1
     0  Call r7, @skate.html.Page.create#default.language ; 30:32
     1  Move r0, r7
@@ -73,6 +76,7 @@ fn index.blocked (src/index.sk8) params=0 captures=0 frame=13
    17  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=37
+    ; () => { blocked: string[], plain: string[], site: string[] }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2 r9=written r10=written r11=written
     0  LoadConst r14, "Tom & \"Jerry\" <3"  ; 41:23
     1  Call r14, index.entryPage            ; 41:13
@@ -121,6 +125,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    44  Return r12
 
 fn index.page (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Html<{ body: Html, head: Html, title: string }>, $Error>
     ; r0=arg1 r1=arg0
     0  LoadConst r0, "/icon.svg"            ; 9:39
     1  Call r9, @skate.html.Page.create#default.language ; 9:17

@@ -10,6 +10,7 @@ global g19 notes = index.notes
 global g20 app = index.app
 
 fn index.note (src/index.sk8) params=2 captures=0 frame=6
+    ; (context: Context, line: string) => void
     ; r0=context r1=line r2=lines
     0  GetField r3, r0, .notes, #0          ; 32:21
     1  Call r3, @skate.process.Shared.get
@@ -26,6 +27,7 @@ fn index.note (src/index.sk8) params=2 captures=0 frame=6
    12  ReturnNull
 
 fn index.countOpen (src/index.sk8) params=3 captures=0 frame=10
+    ; (socket: WebSocket, state: Count, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=context r3=result
     0  Move r5, r0                          ; 45:9
     1  LoadConst r6, "ready"                ; 45:25
@@ -46,6 +48,7 @@ fn index.countOpen (src/index.sk8) params=3 captures=0 frame=10
    16  Return r4
 
 fn index.count (src/index.sk8) params=4 captures=0 frame=15
+    ; (socket: WebSocket, state: Count, text: string, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=text r3=context r4=seen r5=result
     0  GetField r6, r1, .seen, #0           ; 57:21
     1  LoadInt r7, 1                        ; 57:34
@@ -70,6 +73,7 @@ fn index.count (src/index.sk8) params=4 captures=0 frame=15
    20  Return r6
 
 fn index.countClose (src/index.sk8) params=4 captures=0 frame=19
+    ; (socket: WebSocket, state: Count, closed: Closed, context: Context) => Result<void, Error>
     ; r0=socket r1=state r2=closed r3=context
     0  Move r5, r3                          ; 69:10
     1  LoadConst r11, "close "              ; 69:19
@@ -92,6 +96,7 @@ fn index.countClose (src/index.sk8) params=4 captures=0 frame=19
    18  Return r4
 
 fn index.pair (src/index.sk8) params=4 captures=0 frame=12
+    ; (socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=result r5=result
     0  Copy r7, r0                          ; 86:9
     1  LoadConst r8, "a"                    ; 86:25
@@ -119,6 +124,7 @@ fn index.pair (src/index.sk8) params=4 captures=0 frame=12
    23  Return r6
 
 fn index.failing (src/index.sk8) params=4 captures=0 frame=10
+    ; (socket: WebSocket, state: Count, text: string, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=text r3=context
     0  LoadConst r5, "fail"                 ; 98:17
     1  Eq r4, r2, r5                        ; 98:9
@@ -136,6 +142,7 @@ fn index.failing (src/index.sk8) params=4 captures=0 frame=10
    13  Return r4
 
 fn index.keep (src/index.sk8) params=4 captures=0 frame=7
+    ; (socket: WebSocket, state: Kept, text: string, context: Context) => Result<Kept, Error>
     ; r0=socket r1=state r2=text r3=context
     0  Move r6, r2                          ; 112:43
     1  MakeRecord r5, Kept, r6              ; 112:35
@@ -143,6 +150,7 @@ fn index.keep (src/index.sk8) params=4 captures=0 frame=7
     3  Return r4
 
 fn index.keepClose (src/index.sk8) params=4 captures=0 frame=16
+    ; (socket: WebSocket, state: Kept, closed: Closed, context: Context) => Result<void, Error>
     ; r0=socket r1=state r2=closed r3=context
     0  Move r5, r3                          ; 120:10
     1  LoadConst r9, "close "               ; 120:19
@@ -163,6 +171,7 @@ fn index.keepClose (src/index.sk8) params=4 captures=0 frame=16
    16  Return r4
 
 fn index.welcome (src/index.sk8) params=3 captures=0 frame=10
+    ; (socket: WebSocket, state: {}, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=context r3=result
     0  Move r5, r0                          ; 126:9
     1  LoadConst r6, "welcome"              ; 126:25
@@ -179,6 +188,7 @@ fn index.welcome (src/index.sk8) params=3 captures=0 frame=10
    12  Return r4
 
 fn index.closing (src/index.sk8) params=4 captures=0 frame=19
+    ; (socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=sent r5=matched r6=said r7=sentBytes r8=matched r9=saidBytes
     0  Copy r11, r0                         ; 137:5
     1  LoadInt r12, 4000                    ; 137:18
@@ -249,6 +259,7 @@ fn index.closing (src/index.sk8) params=4 captures=0 frame=19
    66  Return r10
 
 fn index.echoBytes (src/index.sk8) params=4 captures=0 frame=11
+    ; (socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=data r3=context r4=result
     0  Move r6, r0                          ; 160:9
     1  Move r7, r2                          ; 160:26
@@ -265,6 +276,7 @@ fn index.echoBytes (src/index.sk8) params=4 captures=0 frame=11
    12  Return r5
 
 fn index.tellText (src/index.sk8) params=4 captures=0 frame=17
+    ; (socket: WebSocket, state: Count, text: string, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=text r3=context r4=seen r5=result
     0  GetField r6, r1, .seen, #0           ; 172:21
     1  LoadInt r7, 1                        ; 172:34
@@ -291,6 +303,7 @@ fn index.tellText (src/index.sk8) params=4 captures=0 frame=17
    22  Return r6
 
 fn index.tellBytes (src/index.sk8) params=4 captures=0 frame=20
+    ; (socket: WebSocket, state: Count, data: bytes, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=data r3=context r4=seen r5=result r6=result
     0  GetField r7, r1, .seen, #0           ; 183:21
     1  LoadInt r8, 1                        ; 183:34
@@ -331,6 +344,7 @@ fn index.tellBytes (src/index.sk8) params=4 captures=0 frame=20
    36  Return r7
 
 fn index.measure (src/index.sk8) params=4 captures=0 frame=14
+    ; (socket: WebSocket, state: {}, data: bytes, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=data r3=context r4=result r5=result
     0  Copy r7, r0                          ; 197:9
     1  Copy r10, r2                         ; 197:27
@@ -361,6 +375,7 @@ fn index.measure (src/index.sk8) params=4 captures=0 frame=14
    26  Return r6
 
 fn index.sayProtocol (src/index.sk8) params=3 captures=0 frame=12
+    ; (socket: WebSocket, state: {}, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=context r3=result
     0  Copy r5, r0                          ; 204:9
     1  Move r7, r0                          ; 204:25
@@ -382,6 +397,7 @@ fn index.sayProtocol (src/index.sk8) params=3 captures=0 frame=12
    17  Return r4
 
 fn index.whoAsks (src/index.sk8) params=4 captures=0 frame=25
+    ; (socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=asked r5=name r6=result r7=result
     0  Copy r8, r0                          ; 215:22
     1  Call r8, @skate.http.websocket.WebSocket.request
@@ -436,6 +452,7 @@ fn index.whoAsks (src/index.sk8) params=4 captures=0 frame=25
    50  Return r8
 
 fn index.whoCloses (src/index.sk8) params=4 captures=0 frame=15
+    ; (socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>
     ; r0=socket r1=state r2=closed r3=context
     0  Move r5, r3                          ; 228:10
     1  Move r12, r0                         ; 228:21
@@ -458,6 +475,7 @@ fn index.whoCloses (src/index.sk8) params=4 captures=0 frame=15
    18  Return r4
 
 fn index.echoJson (src/index.sk8) params=4 captures=0 frame=15
+    ; (socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=result
     0  Move r6, r0                          ; 238:9
     1  LoadConst r7, type Said              ; 238:25
@@ -478,6 +496,7 @@ fn index.echoJson (src/index.sk8) params=4 captures=0 frame=15
    16  Return r5
 
 fn index.greeted (src/index.sk8) params=1 captures=0 frame=8
+    ; (inner: WebSocketHandler<Context, Count>) => WebSocketHandler<Context, Count>
     ; r0=inner r1=open r2=greet
     0  GetField r1, r0, .onOpen, #0         ; 245:21
     1  Move r4, r1                          ; 246:22
@@ -492,6 +511,7 @@ fn index.greeted (src/index.sk8) params=1 captures=0 frame=8
    10  Return r3
 
 fn index.dropFirst (src/index.sk8) params=4 captures=0 frame=19
+    ; (socket: WebSocket, state: Count, data: bytes, context: Context) => Result<Count, Error>
     ; r0=socket r1=state r2=data r3=context r4=arg0 r5=arg1 r6=arg2 r7=result
     0  Move r9, r0                          ; 268:9
     1  Move r4, r2                          ; 268:26
@@ -518,6 +538,7 @@ fn index.dropFirst (src/index.sk8) params=4 captures=0 frame=19
    22  Return r8
 
 fn index.upgraded (src/index.sk8) params=2 captures=0 frame=6
+    ; (handler: WebSocketHandler<Context, $State>, state: $State) => (Request<{}>, Response, Context) => Result<Response, Error>
     ; r0=handler r1=state
     0  Move r4, r0                          ; 282:6
     1  Move r5, r1
@@ -526,6 +547,7 @@ fn index.upgraded (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context r3=result
     0  LoadGlobal r5, g18 pages             ; 359:5
     1  Move r6, r0                          ; 359:20
@@ -546,6 +568,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
    16  Return r4
 
 fn index.connect (src/index.sk8) params=2 captures=0 frame=37
+    ; (path: string, headers: Headers) => WebSocketClient
     ; r0=path r1=headers r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=arg5 r8=arg6
     0  LoadGlobal r10, g20 app              ; 366:22
     1  LoadConst r2, "GET"                  ; 366:42
@@ -591,6 +614,7 @@ fn index.connect (src/index.sk8) params=2 captures=0 frame=37
    41  Return r9
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     ; r0=lines
     0  LoadGlobal r3, g19 notes             ; 370:22
     1  Call r3, @skate.process.Shared.get
@@ -606,6 +630,7 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=4
    11  Return r1
 
 fn index.all (src/index.sk8) params=1 captures=0 frame=5
+    ; (client: WebSocketClient) => string
     ; r0=client
     0  Move r4, r0                          ; 375:53
     1  Call r4, @skate.test.WebSocketClient.received
@@ -616,6 +641,7 @@ fn index.all (src/index.sk8) params=1 captures=0 frame=5
     6  Return r1
 
 fn index.allBytes (src/index.sk8) params=1 captures=0 frame=8
+    ; (client: WebSocketClient) => string
     ; r0=client
     0  Move r6, r0                          ; 380:5
     1  Call r6, @skate.test.WebSocketClient.receivedBytes
@@ -630,6 +656,7 @@ fn index.allBytes (src/index.sk8) params=1 captures=0 frame=8
    10  Return r1
 
 fn index.code (src/index.sk8) params=1 captures=0 frame=7
+    ; (client: WebSocketClient) => integer
     ; r0=client r1=value
     0  Move r3, r0                          ; 382:55
     1  Call r3, @skate.test.WebSocketClient.closed
@@ -646,6 +673,7 @@ fn index.code (src/index.sk8) params=1 captures=0 frame=7
    12  Return r2
 
 fn index.counted (src/index.sk8) params=0 captures=0 frame=6
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/count"               ; 385:31
     1  Copy r3, r0
@@ -675,6 +703,7 @@ fn index.counted (src/index.sk8) params=0 captures=0 frame=6
    25  Return r3
 
 fn index.normal (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2
     0  LoadConst r0, "/count"               ; 395:31
     1  Copy r9, r0
@@ -727,6 +756,7 @@ fn index.normal (src/index.sk8) params=0 captures=0 frame=16
    48  Return r9
 
 fn index.away (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/count"               ; 405:31
     1  Copy r3, r0
@@ -750,6 +780,7 @@ fn index.away (src/index.sk8) params=0 captures=0 frame=7
    19  Return r3
 
 fn index.order (src/index.sk8) params=0 captures=0 frame=6
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/pair"                ; 412:31
     1  Copy r3, r0
@@ -769,6 +800,7 @@ fn index.order (src/index.sk8) params=0 captures=0 frame=6
    15  Return r3
 
 fn index.failed (src/index.sk8) params=0 captures=0 frame=21
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=entry
     0  LoadConst r0, "/fails"               ; 418:31
     1  Copy r4, r0
@@ -817,6 +849,7 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=21
    44  Return r4
 
 fn index.big (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=entry r4=named
     0  LoadConst r0, "/big"                 ; 426:31
     1  Copy r5, r0
@@ -871,6 +904,7 @@ fn index.big (src/index.sk8) params=0 captures=0 frame=16
    50  Return r5
 
 fn index.push (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/push"                ; 437:31
     1  Copy r3, r0
@@ -897,6 +931,7 @@ fn index.push (src/index.sk8) params=0 captures=0 frame=11
    22  Return r3
 
 fn index.late (src/index.sk8) params=0 captures=0 frame=25
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=value r4=reason
     0  LoadConst r0, "/late"                ; 443:31
     1  Copy r5, r0
@@ -948,6 +983,7 @@ fn index.late (src/index.sk8) params=0 captures=0 frame=25
    47  Return r5
 
 fn index.status (src/index.sk8) params=1 captures=0 frame=7
+    ; (headers: Headers) => string
     ; r0=headers
     0  LoadConst r5, "/count"               ; 449:59
     1  Move r6, r0                          ; 449:69
@@ -960,6 +996,7 @@ fn index.status (src/index.sk8) params=1 captures=0 frame=7
     8  Return r1
 
 fn index.origins (src/index.sk8) params=0 captures=0 frame=35
+    ; () => string
     ; r0=statuses
     0  MakeRecord r8, {}, r10               ; 453:24
     1  LoadConst r9, type {}
@@ -1019,6 +1056,7 @@ fn index.origins (src/index.sk8) params=0 captures=0 frame=35
    55  Return r1
 
 fn index.protocols (src/index.sk8) params=0 captures=0 frame=27
+    ; () => string
     ; r0=chosen r1=refused r2=arg0 r3=arg1 r4=none r5=header r6=version
     0  LoadConst r7, "/protocols"           ; 464:31
     1  LoadConst r12, "v1, v2"              ; 464:81
@@ -1094,6 +1132,7 @@ fn index.protocols (src/index.sk8) params=0 captures=0 frame=27
    71  Return r7
 
 fn index.who (src/index.sk8) params=0 captures=0 frame=40
+    ; () => string
     ; r0=ann r1=bob r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2 r8=a r9=b r10=entry r11=entry r12=kept r13=entry r14=entry r15=apart r16=entry r17=entry
     0  LoadConst r18, "/who?name=ann"       ; 473:28
     1  LoadConst r23, "Ann"                 ; 473:65
@@ -1234,6 +1273,7 @@ fn index.who (src/index.sk8) params=0 captures=0 frame=40
   136  Return r18
 
 fn index.json (src/index.sk8) params=0 captures=0 frame=6
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/json"                ; 488:31
     1  Copy r3, r0
@@ -1253,6 +1293,7 @@ fn index.json (src/index.sk8) params=0 captures=0 frame=6
    15  Return r3
 
 fn index.wrapped (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client
     0  LoadConst r0, "/wrapped"             ; 494:31
     1  Copy r3, r0
@@ -1284,6 +1325,7 @@ fn index.wrapped (src/index.sk8) params=0 captures=0 frame=10
    27  Return r3
 
 fn index.echoed (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=echoes
     0  LoadConst r0, "/bytes"               ; 504:31
     1  Copy r4, r0
@@ -1320,6 +1362,7 @@ fn index.echoed (src/index.sk8) params=0 captures=0 frame=10
    32  Return r4
 
 fn index.mixed (src/index.sk8) params=0 captures=0 frame=12
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=result r4=result
     0  LoadConst r0, "/mixed"               ; 515:31
     1  Copy r5, r0
@@ -1373,6 +1416,7 @@ fn index.mixed (src/index.sk8) params=0 captures=0 frame=12
    49  Return r5
 
 fn index.unhandled (src/index.sk8) params=0 captures=0 frame=21
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=closedBefore r4=entry r5=named r6=before
     0  LoadConst r0, "/count"               ; 526:31
     1  Copy r7, r0
@@ -1438,6 +1482,7 @@ fn index.unhandled (src/index.sk8) params=0 captures=0 frame=21
    61  Return r7
 
 fn index.limit (src/index.sk8) params=0 captures=0 frame=23
+    ; () => string
     ; r0=arg0 r1=arg1 r2=client r3=fits r4=entry r5=echo r6=same r7=open
     0  LoadConst r0, "/measure"             ; 543:31
     1  Copy r8, r0
@@ -1502,6 +1547,7 @@ fn index.limit (src/index.sk8) params=0 captures=0 frame=23
    60  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; () => { away: string, big: string, counted: string, echoed: string, failed: string, json: string, late: string, limit: string, mixed: string, normal: string, order: string, origins: string, protocols: string, push: string, unhandled: string, who: string, wrapped: string }
     ; r0=countedSeen r1=normalSeen r2=awaySeen r3=orderSeen r4=failedSeen r5=bigSeen r6=pushSeen r7=lateSeen r8=originsSeen r9=protocolsSeen r10=whoSeen r11=jsonSeen r12=wrappedSeen r13=echoedSeen r14=mixedSeen r15=unhandledSeen r16=limitSeen
     0  Call r17, index.counted              ; 573:28
     1  Move r0, r17
@@ -1558,10 +1604,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=35
    52  Return r17
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
     0  MakeArray r0, r1, 0                  ; 20:28
     1  Return r0
 
 fn index.notText (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<bytes, $Error>
     ; r0=result
     0  LoadConst r2, "00ff80"               ; 25:34
     1  Call r2, @skate.bytes.bytes.fromHex  ; 25:20
@@ -1575,6 +1623,7 @@ fn index.notText (src/index.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn index.counter (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<WebSocketHandler<Context, Count>, $Error>
     ; r0=arg0 r1=arg1 r2=arg3 r3=arg2
     0  MakeClosure r0, index.countOpen      ; 74:14
     1  MakeClosure r1, index.count          ; 75:21
@@ -1592,6 +1641,7 @@ fn index.counter (src/index.sk8) params=0 captures=0 frame=11
    13  Return r4
 
 fn index.greeted#1 (src/index.sk8) params=3 captures=1 frame=12
+    ; (socket: WebSocket, state: Count, context: Context) => Result<Count, Error>; captures (open: null | (WebSocket, Count, Context) => Result<Count, Error>)
     ; r0=socket r1=state r2=context r3=open r4=result r5=tested
     0  GetCapture r3, capture 0
     1  Copy r7, r0                          ; 247:13
@@ -1619,6 +1669,7 @@ fn index.greeted#1 (src/index.sk8) params=3 captures=1 frame=12
    23  Return r6
 
 fn index.upgraded#1 (src/index.sk8) params=3 captures=2 frame=23
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (handler: WebSocketHandler<Context, $State>, state: $State)
     ; r0=request r1=response r2=context r3=handler r4=state r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=arg4 r10=arg5
     0  GetCapture r3, capture 0
     1  GetCapture r4, capture 1
@@ -1645,6 +1696,7 @@ fn index.upgraded#1 (src/index.sk8) params=3 captures=2 frame=23
    22  Return r11
 
 fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=39
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg1 r4=arg0 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
     0  Move r7, r1                          ; 313:13
     1  Move r8, r0                          ; 313:30
@@ -1691,6 +1743,7 @@ fn index.pages#1 (src/index.sk8) params=3 captures=0 frame=39
    42  Return r13
 
 fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=36
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg5 r12=arg4
     0  Move r7, r1                          ; 319:13
     1  Move r8, r0                          ; 320:17
@@ -1734,6 +1787,7 @@ fn index.pages#2 (src/index.sk8) params=3 captures=0 frame=36
    39  Return r13
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=223
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg1 r3=arg0 r4=arg2 r5=arg3 r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg1 r11=arg3 r12=arg0 r13=arg2 r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=arg1 r19=arg3 r20=arg0 r21=arg2 r22=arg1 r23=arg0 r24=arg2 r25=arg3 r26=arg2 r27=arg0 r28=arg1 r29=arg3 r30=arg1 r31=arg2 r32=arg0 r33=arg3 r34=arg2 r35=arg0 r36=arg1 r37=arg3
     0  LoadConst r0, type Context           ; 285:32
     1  Move r104, r0
@@ -2007,6 +2061,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=223
   269  Return r38
 
 fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 359:68
@@ -2023,6 +2078,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string[]>, $Error>
     0  LoadGlobal r1, g15 empty             ; 361:32
     1  LoadConst r2, type string[]          ; 361:18
     2  Call r1, @skate.process.Shared.create
@@ -2030,6 +2086,7 @@ fn index.notes (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 363:54
     1  LoadGlobal r4, g19 notes             ; 363:83
@@ -2046,6 +2103,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
    12  Return r3
 
 fn index.allBytes#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (data: bytes) => string
     ; r0=data
     0  LoadConst r3, "["                    ; 380:40
     1  Move r5, r0                          ; 380:43
@@ -2057,6 +2115,7 @@ fn index.allBytes#1 (src/index.sk8) params=1 captures=0 frame=7
     7  Return r1
 
 fn index.connect#default.headers (src/index.sk8) params=1 captures=0 frame=6
+    ; (path: string) => Headers
     ; r0=path
     0  MakeRecord r3, {}, r5                ; 365:62
     1  LoadConst r4, type {}
@@ -2067,6 +2126,7 @@ fn index.connect#default.headers (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .level, #0          ; 421:48
     1  LoadConst r3, "error"                ; 421:63
@@ -2074,6 +2134,7 @@ fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.big#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 429:48
     1  LoadConst r3, "state"                ; 429:71
@@ -2082,6 +2143,7 @@ fn index.big#1 (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.unhandled#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 531:9
     1  LoadConst r3, "a binary message arrived" ; 531:32

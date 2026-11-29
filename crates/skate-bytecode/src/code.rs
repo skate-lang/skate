@@ -18,7 +18,7 @@ pub struct Code {
     pub fields: Vec<String>,
     /// Native functions by `NativeId`: the standard library's `native`
     /// declarations and the language's own (`map_entries`, …).
-    pub natives: Vec<String>,
+    pub natives: Vec<Native>,
     /// Every function's trace sites; each function has a window.
     pub sites: Vec<Location>,
     /// For each requirement called on an abstract type: the function
@@ -123,9 +123,13 @@ pub struct Function {
     /// function. Built in `skate_semantics::symbols`.
     pub symbol: String,
     pub file: u32,
+    /// How many parameters it takes: `signature.params.len()`, kept
+    /// apart because every call reads it.
     pub params: u16,
     pub captures: u16,
     pub frame_size: u16,
+    /// Its parameters' and captures' types, and its result's.
+    pub signature: Signature,
     /// Declared `(self: mutable T, …)`: a call also gets back the final
     /// `self`, in the register after the result.
     pub mutable_self: bool,
@@ -143,6 +147,45 @@ pub struct Function {
     pub not_compiled: bool,
     /// Names of the registers that hold locals, for the disassembler.
     pub register_names: Vec<String>,
+}
+
+/// A native function: the name the runtime binds it by, and the
+/// signature the checker saw for it (its `native` declaration in the
+/// standard library, or the language's own for its operations).
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct Native {
+    pub name: String,
+    pub signature: Signature,
+}
+
+/// A function's type as the checker saw it: what a call passes, what it
+/// gets back, and what a closure of it holds. What the verifier checks a
+/// call's argument count against, and what a checked run tests each
+/// argument and result against.
+///
+/// - A `self` function's receiver is the first parameter. For one
+///   declared `(self: mutable T, …)` (`Function::mutable_self`), the
+///   final `self` a call also gets back, in the register after the
+///   result, has that first parameter's type.
+/// - A `$X: type` parameter is [`TypeDesc::Type`] of what `$X` stands
+///   for in the instance: the descriptor the caller passes as a
+///   constant. A function that isn't instantiated (a native) has
+///   [`TypeDesc::Var`] inside instead.
+/// - A type variable a generic body runs on without knowing it is
+///   [`TypeDesc::Var`]: any value.
+/// - A function returning nothing returns [`TypeDesc::Void`], whose
+///   value is `null`; one that can't return, [`TypeDesc::Never`].
+/// - A `Result` is [`TypeDesc::Result`]: see it for how its values are
+///   held.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
+pub struct Signature {
+    /// Each parameter's type, in order.
+    pub params: Vec<TypeDesc>,
+    /// The values a closure of it holds, in the order `MakeClosure`
+    /// stores them: a lambda's captures. A call doesn't pass them.
+    pub captures: Vec<TypeDesc>,
+    /// The result's type.
+    pub ret: TypeDesc,
 }
 
 /// A source location.
@@ -166,6 +209,11 @@ pub struct Layout {
     pub field_types: Vec<TypeDesc>,
     /// A named record type, rather than an anonymous shape.
     pub named: bool,
+    /// What an opaque type (`type SessionId = opaque(string)`) hides,
+    /// in terms of its parameters: how its values are held, since none
+    /// is built with this layout's tag.
+    #[serde(default)]
+    pub opaque: Option<TypeDesc>,
     /// The stored fields with a setter, by position in `fields`: what a
     /// decoder passes each value through before storing it.
     #[serde(default)]
@@ -328,10 +376,11 @@ impl std::fmt::Display for DecimalBits {
     }
 }
 
-/// A type as natives see it: enough to decode data into it and to name
-/// it in messages.
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
+/// A type as natives and signatures see it: enough to decode data into
+/// it, to test a value against it and to name it in messages.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub enum TypeDesc {
+    #[default]
     Null,
     Bool,
     Int(crate::op::Width),
@@ -377,8 +426,28 @@ pub enum TypeDesc {
     /// The built-in `Secret<$Value>`: decoders read the inner type and
     /// wrap it; nothing encodes one.
     Secret(Box<TypeDesc>),
-    /// Anything else (functions, handles): written as the checker
-    /// writes it; natives that decode reject it.
+    /// Only as a return type: the function returns nothing, and its
+    /// value is `null`.
+    Void,
+    /// No values: what a function that can't return (`panic`) returns.
+    Never,
+    /// `Result<T, E>`. A success is held as its value itself, unless
+    /// that value is itself a failure or a wrapped success, which is
+    /// wrapped once more (the VM's `Value::Ok`); a failure holds an `E`.
+    Result(Box<TypeDesc>, Box<TypeDesc>),
+    /// A function value: its parameters' types and its result's. A
+    /// function may take fewer parameters than its type passes.
+    Function(Vec<TypeDesc>, Box<TypeDesc>),
+    /// `Iterator<T>`: a lazy sequence of `T`s.
+    Iterator(Box<TypeDesc>),
+    /// A type variable a generic body runs on without knowing what it
+    /// stands for, by its name (`$Item`): any value.
+    Var(String),
+    /// The argument of a `$X: type` parameter: the descriptor of the
+    /// type `$X` stands for.
+    Type(Box<TypeDesc>),
+    /// Anything else (handles, templates, queries): written as the
+    /// checker writes it; natives that decode reject it.
     Other(String),
 }
 

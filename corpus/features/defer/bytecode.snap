@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`defer` runs a statement when its block ends, on every way out of it, newest first"
 ---
 fn index.steps (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     0  Call r5, @skate.test.readLog         ; 10:32
     1  Move r3, r5
     2  MakeClosure r6, index.steps#1        ; 10:46
@@ -15,6 +16,7 @@ fn index.steps (src/index.sk8) params=0 captures=0 frame=7
     9  Return r0
 
 fn index.note (src/index.sk8) params=1 captures=0 frame=4
+    ; (text: string) => void
     ; r0=text
     0  LoadConst r2, "info"                 ; 11:45
     1  Move r3, r0                          ; 11:53
@@ -23,6 +25,7 @@ fn index.note (src/index.sk8) params=1 captures=0 frame=4
     4  ReturnNull
 
 fn index.order (src/index.sk8) params=0 captures=0 frame=2
+    ; () => void
     0  LoadConst r1, "body"                 ; 17:10
     1  Call r1, index.note                  ; 17:5
     2  Move r0, r1
@@ -35,6 +38,7 @@ fn index.order (src/index.sk8) params=0 captures=0 frame=2
     9  ReturnNull
 
 fn index.blockScope (src/index.sk8) params=0 captures=0 frame=3
+    ; () => void
     0  LoadBool r0, true                    ; 23:9
     1  JumpIfFalse r0, -> 8
     2  LoadConst r2, "in block"             ; 25:14
@@ -49,6 +53,7 @@ fn index.blockScope (src/index.sk8) params=0 captures=0 frame=3
    11  ReturnNull
 
 fn index.returned (src/index.sk8) params=0 captures=0 frame=7
+    ; () => integer
     ; r0=count
     0  LoadInt r0, 1                        ; 33:21
     1  LoadInt r0, 2                        ; 35:13
@@ -62,6 +67,7 @@ fn index.returned (src/index.sk8) params=0 captures=0 frame=7
     9  Return r1
 
 fn index.failing (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<integer, SimpleError>
     0  LoadConst r3, "no"                   ; 43:32
     1  MakeRecord r2, SimpleError, r3       ; 43:22
     2  MakeFailure r1, r2, site 43:5        ; 43:5
@@ -76,6 +82,7 @@ fn index.failing (src/index.sk8) params=0 captures=0 frame=6
    11  ReturnNull
 
 fn index.propagated (src/index.sk8) params=0 captures=0 frame=8
+    ; () => Result<integer, SimpleError>
     ; r0=result r1=value
     0  Call r2, index.failing               ; 47:26
     1  Move r0, r2
@@ -102,6 +109,7 @@ fn index.propagated (src/index.sk8) params=0 captures=0 frame=8
    22  Return r2
 
 fn index.loop (src/index.sk8) params=0 captures=0 frame=9
+    ; () => void
     ; r0=items r1=index r2=n
     0  LoadInt r3, 1                        ; 55:25
     1  LoadInt r4, 2                        ; 55:28
@@ -147,6 +155,7 @@ fn index.loop (src/index.sk8) params=0 captures=0 frame=9
    41  ReturnNull
 
 fn index.skipped (src/index.sk8) params=1 captures=0 frame=6
+    ; (keep: boolean) => void
     ; r0=keep r1=kept
     0  LoadBool r1, false                   ; 66:20
     1  Move r1, r0                          ; 70:12
@@ -159,6 +168,7 @@ fn index.skipped (src/index.sk8) params=1 captures=0 frame=6
     8  ReturnNull
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=56
+    ; () => { blockScope: string, loop: string, order: string, propagated: string, returned: string, skipped: string }
     ; r0=ordered r1=arg0 r2=arg1 r3=arg2 r4=arg0 r5=arg1 r6=arg2 r7=scoped r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=afterReturn r15=tested r16=arg0 r17=arg1 r18=arg2 r19=arg0 r20=arg1 r21=arg2 r22=passedOn r23=arg0 r24=arg1 r25=arg2 r26=arg0 r27=arg1 r28=arg2 r29=looped r30=arg0 r31=arg1 r32=arg2 r33=arg0 r34=arg1 r35=arg2 r36=undone r37=written r38=written r39=written r40=written r41=written r42=written
     0  Call r44, index.order                ; 81:5
     1  Move r43, r44
@@ -335,6 +345,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=56
   172  Return r43
 
 fn index.steps#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r1, r0, .message, #1        ; 10:57
     1  Return r1

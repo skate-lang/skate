@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy"
 ---
 fn index.headers (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Headers
     0  LoadConst r4, "application/json"     ; 10:61
     1  LoadConst r5, "abc"                  ; 10:92
     2  MakeRecord r2, { Content-Type: string, x-trace: string }, r4 ; 10:43
@@ -14,6 +15,7 @@ fn index.headers (src/index.sk8) params=0 captures=0 frame=6
     8  Return r0
 
 fn index.address (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Url
     0  LoadConst r1, "http"                 ; 15:13
     1  LoadConst r2, "example.test"         ; 16:11
     2  LoadInt r3, 80                       ; 17:11
@@ -31,6 +33,7 @@ fn index.address (src/index.sk8) params=0 captures=0 frame=12
    14  Return r0
 
 fn index.described (src/index.sk8) params=1 captures=0 frame=8
+    ; (message: Message) => string
     ; r0=message r1=result
     0  GetField r3, r0, .body, #1           ; 31:12
     1  CallNative r3, native text_from_bytes, 1 ; 31:5
@@ -47,6 +50,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=8
    12  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=115
+    ; () => { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=default r6=request r7=twice r8=plain r9=chained r10=result r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written
     0  LoadConst r0, "GET"                  ; 48:17
     1  Call r23, index.address              ; 49:14
@@ -246,6 +250,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=115
   195  Return r23
 
 fn index.described#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (error: InvalidUtf8) => string
     ; r0=error
     0  Move r2, r0                          ; 31:46
     1  Call r2, @skate.errors.InvalidUtf8.message

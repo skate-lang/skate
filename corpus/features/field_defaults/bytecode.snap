@@ -6,6 +6,7 @@ global g15 log = index.log
 global g16 limit = index.limit
 
 fn index.mark (src/index.sk8) params=1 captures=0 frame=9
+    ; (name: string) => string
     ; r0=name r1=before
     0  LoadGlobal r2, g15 log               ; 13:23
     1  Call r2, @skate.process.Shared.get
@@ -25,6 +26,7 @@ fn index.mark (src/index.sk8) params=1 captures=0 frame=9
    15  Return r2
 
 fn index.taken (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     ; r0=ran
     0  LoadGlobal r1, g15 log               ; 20:20
     1  Call r1, @skate.process.Shared.get
@@ -37,6 +39,7 @@ fn index.taken (src/index.sk8) params=0 captures=0 frame=4
     8  Return r1
 
 fn index.a (src/index.sk8) params=1 captures=0 frame=3
+    ; (a: string) => string
     ; r0=a
     0  LoadConst r2, "gate"                 ; 42:14
     1  Call r2, index.mark                  ; 42:9
@@ -45,6 +48,7 @@ fn index.a (src/index.sk8) params=1 captures=0 frame=3
     4  Return r1
 
 fn index.sku (src/index.sk8) params=1 captures=0 frame=4
+    ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 54:27
     1  Call r3, @skate.string.string.trim
@@ -54,11 +58,13 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     5  Return r1
 
 fn index.roleOf (src/index.sk8) params=1 captures=0 frame=2
+    ; (account: Account) => string
     ; r0=account
     0  GetField r1, r0, .role, #1           ; 62:49
     1  Return r1
 
 fn index.search (src/index.sk8) params=1 captures=0 frame=7
+    ; (options: { limit: integer, term: string }) => string
     ; r0=options
     0  GetField r3, r0, .term, #1           ; 79:7
     1  LoadConst r4, ":"                    ; 79:5
@@ -69,17 +75,20 @@ fn index.search (src/index.sk8) params=1 captures=0 frame=7
     6  Return r1
 
 fn index.settle (src/index.sk8) params=1 captures=0 frame=2
+    ; (settings: Settings) => Settings
     ; r0=settings
     0  Move r1, r0                          ; 81:53
     1  Return r1
 
 fn index.opened (src/index.sk8) params=1 captures=0 frame=3
+    ; (box: Box<{ size: integer }>) => integer
     ; r0=box
     0  GetField r2, r0, .item, #0           ; 87:61
     1  GetField r1, r2, .size, #0
     2  Return r1
 
 fn index.local (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     ; r0=default
     0  Call r4, index.Sized#default.size    ; 91:20
     1  Move r0, r4
@@ -91,6 +100,7 @@ fn index.local (src/index.sk8) params=0 captures=0 frame=7
     7  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=285
+    ; () => { built: string, copied: string, each: string, encoded: string, equal: string, generic: string, given: string, inherited: string, inline: string, local: string, nullable: string, order: string, redeclared: string, setter: string, spread: string, structural: string, value: string }
     ; r0=default r1=default r2=default r3=guestbook r4=default r5=default r6=annotated r7=default r8=default r9=default r10=passed r11=default r12=default r13=each r14=written r15=written r16=default r17=default r18=order r19=draft r20=darkDraft r21=overrides r22=spread r23=title r24=default r25=default r26=fromSpread r27=written r28=default r29=default r30=dark r31=spread r32=pageSize r33=wider r34=default r35=default r36=page r37=written r38=default r39=default r40=other r41=default r42=box r43=sizes r44=plainSizes r45=default r46=default r47=default r48=default r49=written r50=default r51=default r52=written r53=default r54=default r55=default r56=default r57=default r58=default r59=value r60=default r61=default r62=value r63=default r64=default r65=value r66=default r67=default r68=value r69=default r70=default
     0  Call r71, index.Settings#default.theme ; 113:35
     1  Move r0, r71
@@ -479,6 +489,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=285
   384  Return r71
 
 fn index.log (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string>, $Error>
     0  LoadConst r1, ""                     ; 9:30
     1  LoadConst r2, type string            ; 9:16
     2  Call r1, @skate.process.Shared.create
@@ -486,92 +497,113 @@ fn index.log (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.limit (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<integer, $Error>
     0  LoadInt r0, 10                       ; 75:18
     1  Return r0
 
 fn index.Sized#default.size (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 3                        ; 90:50
     1  Return r0
 
 fn index.Settings#default.theme (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'light' | 'dark'
     0  LoadConst r0, "light"                ; 26:31
     1  Return r0
 
 fn index.Settings#default.pageSize (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 20                       ; 27:25
     1  Return r0
 
 fn index.Settings#default.retries (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | integer
     0  LoadInt r0, 3                        ; 30:31
     1  Return r0
 
 fn index.Stamped#default.stamp (src/index.sk8) params=0 captures=0 frame=2
+    ; () => string
     0  LoadConst r1, "stamp"                ; 37:39
     1  Call r1, index.mark                  ; 37:34
     2  Move r0, r1
     3  Return r0
 
 fn index.Ordered#default.c (src/index.sk8) params=0 captures=0 frame=2
+    ; () => string
     0  LoadConst r1, "c"                    ; 47:22
     1  Call r1, index.mark                  ; 47:17
     2  Move r0, r1
     3  Return r0
 
 fn index.Ordered#default.d (src/index.sk8) params=0 captures=0 frame=2
+    ; () => string
     0  LoadConst r1, "d"                    ; 48:22
     1  Call r1, index.mark                  ; 48:17
     2  Move r0, r1
     3  Return r0
 
 fn index.Page#default.items (src/index.sk8) params=0 captures=0 frame=2
+    ; () => $Item[]
     0  MakeArray r0, r1, 0                  ; 70:22
     1  Return r0
 
 fn index.Page#default.next (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | $Cursor
     0  LoadNull r0                          ; 72:28
     1  Return r0
 
 fn index.Page#default.total (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 0                        ; 71:22
     1  Return r0
 
 fn index.type#default.size (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 3                        ; 132:41
     1  Return r0
 
 fn index.Account#default.role (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'member' | 'admin'
     0  LoadConst r0, "member"               ; 57:60
     1  Return r0
 
 fn index.type#default.limit (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadGlobal r0, g16 limit             ; 78:62
     1  Return r0
 
 fn index.Admin#default.role (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'member' | 'admin'
     0  LoadConst r0, "admin"                ; 60:59
     1  Return r0
 
 fn index.Settled#default.tier (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 3                        ; 67:52
     1  Return r0
 
 fn index.Product#default.sku (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
     0  LoadConst r0, "  ab  "               ; 53:19
     1  Return r0
 
 fn index.Guarded#default.flag (src/index.sk8) params=0 captures=0 frame=2
+    ; () => boolean
     0  LoadConst r1, "a default that runs when the field is given" ; 34:40
     1  Panic r1                             ; 34:34
     2  Return r0
 
 fn index.Low#default.tier (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 65:30
     1  Return r0
 
 fn index.High#default.tier (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 2                        ; 66:31
     1  Return r0
 
 fn index.type#default.size~2 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 2                        ; 133:43
     1  Return r0

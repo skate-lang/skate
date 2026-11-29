@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Environment.decode(Type, variables)`, environment variables read into a record type"
 ---
 fn index.settings (src/index.sk8) params=1 captures=0 frame=35
+    ; (variables: Map<string, string>) => string
     ; r0=variables r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=read r6=matched r7=failed r8=found
     0  LoadConst r1, type Settings          ; 35:71
     1  Move r2, r0                          ; 35:81
@@ -67,6 +68,7 @@ fn index.settings (src/index.sk8) params=1 captures=0 frame=35
    60  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=58
+    ; () => { arrayField: string, emptyIsSet: string, notANumber: string, notInTheUnion: string, read: string, realEnvironment: boolean, unset: string }
     ; r0=listed r1=matched r2=failed r3=written r4=written r5=written r6=written r7=written r8=written r9=written
     0  LoadConst r10, type Listed           ; 56:60
     1  LoadConst r14, "a,b"                 ; 56:80
@@ -156,14 +158,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=58
    85  Return r10
 
 fn index.Settings#default.MODE (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'dev' | 'prod'
     0  LoadConst r0, "prod"                 ; 14:28
     1  Return r0
 
 fn index.Settings#default.DEBUG (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | boolean
     0  LoadNull r0                          ; 17:29
     1  Return r0
 
 fn index.decoded<Listed> (src/index.sk8) params=2 captures=0 frame=16
+    ; ($Read: type Listed, variables: Map<string, string>) => Result<Listed, DecodeError>
     ; r0=$Read r1=variables r2=arg0 r3=arg1 r4=arg2 r5=arg3
     0  LoadConst r2, type Listed            ; 30:53
     1  Move r3, r1                          ; 30:60

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a record type written inline as an argument, marked by `type`"
 ---
 fn index.person (src/index.sk8) params=1 captures=0 frame=20
+    ; (text: string) => Result<{ name: string, tags: string[] }, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r1, type { name: string, tags: string[] } ; 17:24
     1  Move r2, r0                          ; 17:63
@@ -32,6 +33,7 @@ fn index.person (src/index.sk8) params=1 captures=0 frame=20
    25  Return r6
 
 fn index.ids (src/index.sk8) params=1 captures=0 frame=22
+    ; (text: string) => Result<integer, DecodeError | InvalidJson>
     ; r0=text r1=total r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=items r8=index r9=row
     0  LoadInt r1, 0                        ; 21:21
     1  LoadConst r2, type { id: integer }[] ; 22:42
@@ -72,6 +74,7 @@ fn index.ids (src/index.sk8) params=1 captures=0 frame=22
    36  Return r10
 
 fn index.absent (src/index.sk8) params=1 captures=0 frame=21
+    ; (text: string) => Result<string, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=row r7=tested r8=found
     0  LoadConst r1, type null | { id: integer } ; 29:36
     1  Move r2, r0                          ; 29:65
@@ -112,6 +115,7 @@ fn index.absent (src/index.sk8) params=1 captures=0 frame=21
    36  Return r9
 
 fn index.label (src/index.sk8) params=1 captures=0 frame=21
+    ; (text: string) => Result<string, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r1, type { id: string }    ; 42:25
     1  Move r2, r0                          ; 42:46
@@ -142,6 +146,7 @@ fn index.label (src/index.sk8) params=1 captures=0 frame=21
    26  Return r6
 
 fn index.nested (src/index.sk8) params=1 captures=0 frame=19
+    ; (text: string) => Result<string, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=post
     0  LoadConst r1, type { user: { name: string } } ; 47:37
     1  Move r2, r0                          ; 47:70
@@ -173,6 +178,7 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=19
    27  Return r7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=47
+    ; () => { absent: string, encoded: string, label: string, listed: integer, nested: string, sum: integer, tags: string }
     ; r0=result r1=ada r2=result r3=result r4=result r5=result r6=written r7=written r8=written r9=written r10=written r11=written r12=written
     0  LoadConst r13, "{\"name\":\"Ada\",\"tags\":[\"x\",\"y\"]}" ; 60:27
     1  Call r13, index.person               ; 60:20
@@ -258,6 +264,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=47
    81  Return r13
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=5
+    ; (error: DecodeError | InvalidJson) => { name: string, tags: never[] }
     ; r0=error
     0  LoadConst r2, ""                     ; 61:20
     1  MakeArray r3, r4, 0                  ; 61:30
@@ -265,26 +272,31 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=5
     3  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; (error: DecodeError | InvalidJson) => integer
     ; r0=error
     0  LoadInt r1, 0                        ; 65:61
     1  Return r1
 
 fn index.main#3 (src/index.sk8) params=1 captures=0 frame=2
+    ; (error: DecodeError | InvalidJson) => string
     ; r0=error
     0  LoadConst r1, "error"                ; 66:52
     1  Return r1
 
 fn index.main#4 (src/index.sk8) params=1 captures=0 frame=2
+    ; (error: DecodeError | InvalidJson) => string
     ; r0=error
     0  LoadConst r1, "error"                ; 67:71
     1  Return r1
 
 fn index.main#5 (src/index.sk8) params=1 captures=0 frame=2
+    ; (error: DecodeError | InvalidJson) => string
     ; r0=error
     0  LoadConst r1, "error"                ; 68:57
     1  Return r1
 
 fn index.emptyList<{ id: integer }> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type { id: integer }) => { id: integer }[]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 8:48
     1  Return r1

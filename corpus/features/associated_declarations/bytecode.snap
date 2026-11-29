@@ -5,6 +5,7 @@ description: "associated functions and constants, declared as `Type.name` and ca
 global g15 Circle.unit = index.Circle.unit
 
 fn index.Circle.fromDiameter (src/index.sk8) params=1 captures=0 frame=4
+    ; (diameter: decimal) => Circle
     ; r0=diameter
     0  LoadConst r3, 2.0d                   ; 11:33
     1  DivDec r2, r0, r3                    ; 11:22
@@ -12,12 +13,14 @@ fn index.Circle.fromDiameter (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.Circle.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Circle
     0  LoadConst r1, 0.00d                  ; 17:66
     1  Call r1, index.Circle.fromDiameter   ; 17:46
     2  Move r0, r1
     3  Return r0
 
 fn index.Routes.match (src/index.sk8) params=2 captures=0 frame=5
+    ; (routes: Routes, path: string) => boolean
     ; r0=routes r1=path
     0  Move r3, r1                          ; 24:5
     1  GetField r4, r0, .prefix, #0         ; 24:21
@@ -26,6 +29,7 @@ fn index.Routes.match (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=28
+    ; () => { fromDiameter: string, matched: string, unit: string, zero: string }
     ; r0=routes r1=written r2=written r3=written r4=written
     0  LoadConst r5, "/users"               ; 32:40
     1  MakeRecord r0, Routes, r5            ; 32:30
@@ -62,6 +66,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=28
    32  Return r5
 
 fn index.Circle.unit (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Circle, $Error>
     0  LoadConst r1, 1.00d                  ; 14:48
     1  MakeRecord r0, Circle, r1            ; 14:38
     2  Return r0

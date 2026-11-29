@@ -3,10 +3,12 @@ source: crates/skate-conformance/tests/features.rs
 description: "`log(level, message)` from `@skate.log`, passed in a context or called directly"
 ---
 fn index.quiet (src/index.sk8) params=2 captures=0 frame=2
+    ; (level: 'debug' | 'info' | 'warning' | 'error', message: string) => void
     ; r0=level r1=message
     0  ReturnNull
 
 fn index.handle (src/index.sk8) params=2 captures=0 frame=11
+    ; (context: Context, count: integer) => void
     ; r0=context r1=count r2=level
     0  GetField r4, r0, .log, #0            ; 18:5
     1  LoadConst r5, "debug"                ; 18:17
@@ -33,6 +35,7 @@ fn index.handle (src/index.sk8) params=2 captures=0 frame=11
    22  ReturnNull
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=19
+    ; () => Seen
     ; r0=quietly r1=entries r2=written r3=written r4=written
     0  MakeClosure r8, index.quiet          ; 27:19
     1  MakeRecord r6, Context, r8           ; 27:12
@@ -88,6 +91,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=19
    51  Return r5
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r4, r0, .level, #0          ; 36:43
     1  ToText r3, r4, s64
@@ -98,6 +102,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
     6  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=2
+    ; (entry: LogEntry) => 'debug' | 'info' | 'warning' | 'error'
     ; r0=entry
     0  GetField r1, r0, .level, #0          ; 38:40
     1  Return r1

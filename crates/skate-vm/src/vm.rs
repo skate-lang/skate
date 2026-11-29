@@ -17,6 +17,7 @@ use rust_decimal::prelude::ToPrimitive;
 use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, TypeDesc, Width};
 use skate_html::Fill;
 
+use crate::conform;
 use crate::frozen::{self, FrozenGlobals, FrozenValue};
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
@@ -72,7 +73,10 @@ impl NativeTable {
     /// this table has none (calling it traps). Done once per program, so
     /// a session doesn't look every name up again.
     pub fn resolve(&self, code: &Code) -> Vec<Option<NativeFn>> {
-        code.natives.iter().map(|name| self.get(name)).collect()
+        code.natives
+            .iter()
+            .map(|native| self.get(&native.name))
+            .collect()
     }
 }
 
@@ -89,6 +93,12 @@ pub struct Limits {
     /// Bytes of Skate values made during the run and still alive (see
     /// [`crate::heap`]): not the process's memory. None means no limit.
     pub memory: Option<usize>,
+    /// Test every call's arguments, and what it returns, against the
+    /// callee's signature, and trap as a compiler bug on a value that
+    /// isn't of its type: what the checker promised and the VM was
+    /// handed disagree. For test runs; it costs every call a walk over
+    /// its values, so a server's runs leave it off.
+    pub checked: bool,
 }
 
 impl Default for Limits {
@@ -98,6 +108,17 @@ impl Default for Limits {
             max_native_depth: 64,
             time: None,
             memory: None,
+            checked: false,
+        }
+    }
+}
+
+impl Limits {
+    /// These limits, with every call checked (see [`Limits::checked`]).
+    pub fn enable_checks(self) -> Limits {
+        Limits {
+            checked: true,
+            ..self
         }
     }
 }
@@ -861,17 +882,25 @@ impl<'c> Vm<'c> {
         // passes: the arguments it doesn't take are dropped here, so its
         // registers past them start empty, as for any call.
         let count = count.min(usize::from(f.params));
+        if self.limits.checked {
+            let captures = closure.as_ref().map(|c| c.captures.as_slice());
+            self.check_arguments(function, base, count, captures)?;
+        }
         if let Some(native) = f.native {
             let Some(native_fn) = self.natives[usize::from(native)] else {
                 let name = &self.code.natives[usize::from(native)];
                 return Err(Trap::new(
                     TrapKind::MissingNative,
-                    format!("`{name}` isn't available yet"),
+                    format!("`{}` isn't available yet", name.name),
                 ));
             };
             let result = native_fn(self, Args { base, count })?;
             self.check_memory()?;
             let f = &self.code.functions[function as usize];
+            if self.limits.checked {
+                let final_self = f.mutable_self.then(|| &self.regs[base]);
+                self.check_result(function, &result, final_self)?;
+            }
             // A `mutable self` native changed its receiver in place: it
             // goes back to the caller in `base + 1`, as from a Skate
             // function.
@@ -920,6 +949,13 @@ impl<'c> Vm<'c> {
     /// Pops the current frame with its result; the value when it was the
     /// frame `run` was called for.
     fn leave(&mut self, value: Value) -> Result<Option<Value>, Trap> {
+        if self.limits.checked {
+            // Before the frame goes, so a trap's stack has it.
+            let frame = self.frames.last().expect("a frame to return from");
+            let f = &self.code.functions[frame.function as usize];
+            let final_self = f.mutable_self.then(|| &self.regs[frame.base]);
+            self.check_result(frame.function, &value, final_self)?;
+        }
         let frame = self.frames.pop().expect("a frame to return from");
         let f = &self.code.functions[frame.function as usize];
         let final_self = f
@@ -953,6 +989,112 @@ impl<'c> Vm<'c> {
         if let Some(caller) = self.frames.last() {
             self.regs.truncate(caller.end);
         }
+    }
+
+    // ---- checked runs ----
+
+    /// A checked run's test of a call's arguments, in the window at
+    /// `base` (`count` of them passed; any parameter past them is
+    /// `null`), and of a closure's captures, against the callee's
+    /// signature.
+    fn check_arguments(
+        &self,
+        function: u32,
+        base: usize,
+        count: usize,
+        captures: Option<&[Value]>,
+    ) -> Result<(), Trap> {
+        let f = &self.code.functions[function as usize];
+        let null = Value::Null;
+        for (at, ty) in f.signature.params.iter().enumerate() {
+            let value = if at < count {
+                self.regs.get(base + at).unwrap_or(&null)
+            } else {
+                &null
+            };
+            if !conform::fits(self.code, ty, value) {
+                let what = format!("parameter `{}`", register_name(f, at));
+                return Err(self.mistyped(&f.name, &what, ty, value));
+            }
+        }
+        for (at, (ty, value)) in f
+            .signature
+            .captures
+            .iter()
+            .zip(captures.unwrap_or_default())
+            .enumerate()
+        {
+            if !conform::fits(self.code, ty, value) {
+                let what = format!(
+                    "capture `{}`",
+                    register_name(f, f.signature.params.len() + at)
+                );
+                return Err(self.mistyped(&f.name, &what, ty, value));
+            }
+        }
+        Ok(())
+    }
+
+    /// A checked run's test of what a call returned, and of the final
+    /// `self` a `mutable self` function gives back, against its
+    /// signature.
+    fn check_result(
+        &self,
+        function: u32,
+        value: &Value,
+        final_self: Option<&Value>,
+    ) -> Result<(), Trap> {
+        let f = &self.code.functions[function as usize];
+        if !conform::fits(self.code, &f.signature.ret, value) {
+            return Err(self.mistyped(&f.name, "result", &f.signature.ret, value));
+        }
+        if let (Some(value), Some(ty)) = (final_self, f.signature.params.first())
+            && !conform::fits(self.code, ty, value)
+        {
+            return Err(self.mistyped(&f.name, "final `self`", ty, value));
+        }
+        Ok(())
+    }
+
+    /// A checked run's test of a call of one of the language's own
+    /// natives, which has no function of its own: its arguments before
+    /// the call (`result` `None`), or its result after.
+    fn check_native(
+        &self,
+        native: usize,
+        base: usize,
+        count: usize,
+        result: Option<&Value>,
+    ) -> Result<(), Trap> {
+        let entry = &self.code.natives[native];
+        let signature = &entry.signature;
+        if let Some(value) = result {
+            if !conform::fits(self.code, &signature.ret, value) {
+                return Err(self.mistyped(&entry.name, "result", &signature.ret, value));
+            }
+            return Ok(());
+        }
+        for (at, ty) in signature.params.iter().enumerate().take(count) {
+            let value = &self.regs[base + at];
+            if !conform::fits(self.code, ty, value) {
+                let what = format!("argument {}", at + 1);
+                return Err(self.mistyped(&entry.name, &what, ty, value));
+            }
+        }
+        Ok(())
+    }
+
+    /// A checked run's trap: `what` of `function` held a value that
+    /// isn't of its type in the signature.
+    #[cold]
+    #[inline(never)]
+    fn mistyped(&self, function: &str, what: &str, ty: &TypeDesc, value: &Value) -> Trap {
+        internal(&format!(
+            "checked call: the {what} of `{function}` was {}, where its signature says `{}` \
+             -- the checker promised one type and the VM got another",
+            conform::describe_value(self.code, value),
+            skate_bytecode::type_text(self.code, ty),
+        ))
     }
 
     /// Runs until the frame at `depth` returns.
@@ -1366,18 +1508,22 @@ impl<'c> Vm<'c> {
                     let Some(native) = self.natives[usize::from(n.0)] else {
                         return Err(Trap::new(
                             TrapKind::MissingNative,
-                            format!("`{}` isn't available yet", code.natives[usize::from(n.0)]),
+                            format!(
+                                "`{}` isn't available yet",
+                                code.natives[usize::from(n.0)].name
+                            ),
                         ));
                     };
                     let at = base + usize::from(window.0);
-                    let result = native(
-                        self,
-                        Args {
-                            base: at,
-                            count: usize::from(count.0),
-                        },
-                    )?;
+                    let count = usize::from(count.0);
+                    if self.limits.checked {
+                        self.check_native(usize::from(n.0), at, count, None)?;
+                    }
+                    let result = native(self, Args { base: at, count })?;
                     self.check_memory()?;
+                    if self.limits.checked {
+                        self.check_native(usize::from(n.0), at, count, Some(&result))?;
+                    }
                     self.regs[at] = result;
                 }
                 Op::CallClosure {
@@ -2037,6 +2183,15 @@ fn unwrap_success(value: Value) -> Result<Value, Trap> {
     match value {
         Value::Failure(_) => Err(internal("unwrapped the value of a failed result")),
         success => Ok(success.unwrap_ok()),
+    }
+}
+
+/// A register's name in a function, for a message: the local's, or its
+/// number where it holds none.
+fn register_name(function: &skate_bytecode::Function, at: usize) -> String {
+    match function.register_names.get(at) {
+        Some(name) if !name.is_empty() => name.clone(),
+        _ => format!("#{}", at + 1),
     }
 }
 
@@ -2738,5 +2893,211 @@ mod decimal_scales {
         assert_eq!(rem("7", "2"), "1");
         // `rust_decimal` gives a bare `0` here.
         assert_eq!(rem("1.50", "1.5"), "0.00");
+    }
+}
+
+#[cfg(test)]
+mod checked_calls {
+    //! A checked run against values of the wrong type. No Skate program
+    //! can pass one -- the checker refuses it, and a compiler bug is what
+    //! the mode is there to catch -- so each test builds the bytecode
+    //! itself and calls it from Rust with the values it wants.
+
+    use super::*;
+    use skate_bytecode::{FieldId, Function, Layout, Signature, Tag};
+
+    const USER: u16 = 0;
+    const PET: u16 = 1;
+
+    /// A function taking one `ty`, named `param`, and returning `ret`:
+    /// its body hands back what it was passed.
+    fn function(name: &str, param: &str, ty: TypeDesc, ret: TypeDesc) -> Function {
+        Function {
+            name: name.to_string(),
+            symbol: name.to_string(),
+            file: 0,
+            params: 1,
+            captures: 0,
+            frame_size: 1,
+            signature: Signature {
+                params: vec![ty],
+                captures: Vec::new(),
+                ret,
+            },
+            mutable_self: false,
+            ops: vec![Op::Return { r: Reg(0) }],
+            source_map: Vec::new(),
+            consts: 0..0,
+            sites: 0..0,
+            native: None,
+            not_compiled: false,
+            register_names: vec![param.to_string()],
+        }
+    }
+
+    fn record(tag: u16) -> TypeDesc {
+        TypeDesc::Record {
+            tag: Tag(tag),
+            args: Vec::new(),
+            defaults: Vec::new(),
+        }
+    }
+
+    /// Two record types with the same field, `name: string`.
+    fn program(functions: Vec<Function>) -> Code {
+        let layout = |name: &str, tag: u16| Layout {
+            name: name.to_string(),
+            fields: vec![FieldId(0)],
+            ancestors: vec![Tag(tag)],
+            field_types: vec![TypeDesc::String],
+            named: true,
+            opaque: None,
+            gates: Vec::new(),
+            defaults: Vec::new(),
+        };
+        Code {
+            functions,
+            layouts: vec![layout("User", USER), layout("Pet", PET)],
+            fields: vec!["name".to_string()],
+            files: vec!["src/index.sk8".to_string()],
+            ..Code::default()
+        }
+    }
+
+    /// Calls the program's only function with `arg`, in a checked run
+    /// or not.
+    fn call(code: &Code, arg: Value, checked: bool) -> Result<Value, Trap> {
+        let limits = Limits {
+            checked,
+            ..Limits::default()
+        };
+        let mut vm = Vm::loading(code, &[], limits);
+        vm.call(0, vec![arg])
+    }
+
+    fn named(tag: u16) -> Value {
+        Value::record(tag, vec![Value::str("Rex")])
+    }
+
+    fn trap_message(result: Result<Value, Trap>) -> String {
+        let trap = result.expect_err("a trap");
+        assert_eq!(trap.kind, TrapKind::Unreachable);
+        trap.message
+    }
+
+    #[test]
+    fn a_record_of_another_type_with_the_same_fields_traps() {
+        let code = program(vec![function("greet", "user", record(USER), record(USER))]);
+        assert!(call(&code, named(USER), true).is_ok());
+        // Unchecked, the VM can't tell: a `Pet` has every field a `User`
+        // has.
+        assert!(call(&code, named(PET), false).is_ok());
+        assert_eq!(
+            trap_message(call(&code, named(PET), true)),
+            "checked call: the parameter `user` of `greet` was a `Pet`, where its signature \
+             says `User` -- the checker promised one type and the VM got another (a compiler bug)"
+        );
+    }
+
+    #[test]
+    fn null_where_the_type_isnt_nullable_traps() {
+        let code = program(vec![function(
+            "greet",
+            "name",
+            TypeDesc::String,
+            TypeDesc::String,
+        )]);
+        assert!(call(&code, Value::str("Ada"), true).is_ok());
+        assert_eq!(
+            trap_message(call(&code, Value::Null, true)),
+            "checked call: the parameter `name` of `greet` was `null`, where its signature \
+             says `string` -- the checker promised one type and the VM got another (a compiler bug)"
+        );
+        let nullable = TypeDesc::Union(vec![TypeDesc::String, TypeDesc::Null]);
+        let code = program(vec![function("greet", "name", nullable.clone(), nullable)]);
+        assert!(call(&code, Value::Null, true).is_ok());
+    }
+
+    #[test]
+    fn a_value_outside_a_union_traps() {
+        let size = TypeDesc::Union(vec![
+            TypeDesc::StrLiteral("small".to_string()),
+            TypeDesc::StrLiteral("large".to_string()),
+        ]);
+        let code = program(vec![function("order", "size", size.clone(), size)]);
+        assert!(call(&code, Value::str("large"), true).is_ok());
+        assert_eq!(
+            trap_message(call(&code, Value::str("medium"), true)),
+            "checked call: the parameter `size` of `order` was a string, where its \
+             signature says `'small' | 'large'` -- the checker promised one type and the VM got another (a compiler bug)"
+        );
+    }
+
+    #[test]
+    fn a_result_of_the_wrong_type_traps() {
+        let int = TypeDesc::Int(Width::S64);
+        let code = program(vec![function(
+            "label",
+            "count",
+            int.clone(),
+            TypeDesc::String,
+        )]);
+        // The argument is right; what comes back isn't.
+        assert_eq!(
+            trap_message(call(&code, Value::Int(3), true)),
+            "checked call: the result of `label` was the integer 3, where its signature \
+             says `string` -- the checker promised one type and the VM got another (a compiler bug)"
+        );
+        let code = program(vec![function("label", "count", int.clone(), int)]);
+        assert!(call(&code, Value::Int(3), true).is_ok());
+    }
+
+    /// A native's result is tested as a Skate function's is.
+    #[test]
+    fn a_native_returning_the_wrong_type_traps() {
+        fn length(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
+            Ok(Value::str("three"))
+        }
+        let int = TypeDesc::Int(Width::S64);
+        let mut native = function("length", "text", TypeDesc::String, int);
+        native.ops.clear();
+        native.native = Some(0);
+        let code = program(vec![native]);
+        let natives: [Option<NativeFn>; 1] = [Some(length)];
+        let mut vm = Vm::loading(&code, &natives, Limits::default().enable_checks());
+        assert_eq!(
+            trap_message(vm.call(0, vec![Value::str("abc")])),
+            "checked call: the result of `length` was a string, where its signature says \
+             `integer` -- the checker promised one type and the VM got another (a compiler bug)"
+        );
+    }
+
+    /// A checked call looks at a bounded number of the values inside an
+    /// argument, so its cost doesn't grow with them: a wrong item early
+    /// in an array traps, one past the budget doesn't.
+    #[test]
+    fn a_checked_call_looks_at_the_first_values_inside_an_argument() {
+        let strings = TypeDesc::Array(Box::new(TypeDesc::String));
+        let code = program(vec![function("join", "parts", strings.clone(), strings)]);
+        let with_int_at = |at: usize| {
+            let mut items = vec![Value::str("a"); 1000];
+            items[at] = Value::Int(1);
+            Value::array(items)
+        };
+        assert!(call(&code, with_int_at(0), true).is_err());
+        assert!(call(&code, with_int_at(10), true).is_err());
+        assert!(call(&code, with_int_at(999), true).is_ok());
+    }
+
+    /// A `Result`'s success is held bare, so a bare value of the success
+    /// type is one, and so is a failure holding the error type.
+    #[test]
+    fn a_result_is_its_success_or_a_failure() {
+        let result = TypeDesc::Result(Box::new(record(USER)), Box::new(record(PET)));
+        let code = program(vec![function("find", "found", result.clone(), result)]);
+        assert!(call(&code, named(USER), true).is_ok());
+        assert!(call(&code, Value::failure(named(PET), Vec::new()), true).is_ok());
+        assert!(call(&code, Value::failure(named(USER), Vec::new()), true).is_err());
+        assert!(call(&code, named(PET), true).is_err());
     }
 }

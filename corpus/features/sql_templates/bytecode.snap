@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
 ---
 fn index.byName (src/index.sk8) params=1 captures=0 frame=2
+    ; (name: string) => Sql
     ; r0=name
     0  SqlNew r1                            ; 9:42
     1  SqlText r1, "SELECT * FROM users WHERE name = "
@@ -10,6 +11,7 @@ fn index.byName (src/index.sk8) params=1 captures=0 frame=2
     3  Return r1
 
 fn index.types (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Sql
     0  SqlNew r0                            ; 12:29
     1  SqlText r0, "SELECT "
     2  LoadInt r1, 1                        ; 12:41
@@ -26,6 +28,7 @@ fn index.types (src/index.sk8) params=0 captures=0 frame=5
    13  Return r0
 
 fn index.sorted (src/index.sk8) params=2 captures=0 frame=3
+    ; (column: string, direction: 'ASC' | 'DESC') => Sql
     ; r0=column r1=direction
     0  SqlNew r2                            ; 17:5
     1  SqlText r2, "SELECT * FROM users ORDER BY "
@@ -35,6 +38,7 @@ fn index.sorted (src/index.sk8) params=2 captures=0 frame=3
     5  Return r2
 
 fn index.conditions (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Sql[]
     0  SqlNew r1                            ; 21:37
     1  SqlText r1, "active = "
     2  LoadBool r3, true                    ; 21:51
@@ -47,6 +51,7 @@ fn index.conditions (src/index.sk8) params=0 captures=0 frame=5
     9  Return r0
 
 fn index.spliced (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Sql
     0  SqlNew r0                            ; 23:31
     1  SqlNew r1
     2  SqlText r1, "SELECT * FROM users WHERE "
@@ -61,6 +66,7 @@ fn index.spliced (src/index.sk8) params=0 captures=0 frame=6
    11  Return r0
 
 fn index.recent (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Sql<{ limit: integer, since: string }>
     0  SqlNew r0                            ; 28:5
     1  SqlText r0, "SELECT * FROM users WHERE created > "
     2  SqlSlot r0, "since"
@@ -69,6 +75,7 @@ fn index.recent (src/index.sk8) params=0 captures=0 frame=1
     5  Return r0
 
 fn index.logged (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => string
     ; r0=name
     0  LoadConst r2, "running "             ; 35:45
     1  Move r5, r0                          ; 35:62
@@ -79,6 +86,7 @@ fn index.logged (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.shownUnusable (src/index.sk8) params=1 captures=0 frame=3
+    ; (direction: string) => string
     ; r0=direction
     0  SqlNew r2                            ; 41:7
     1  SqlText r2, "SELECT * FROM users ORDER BY name "
@@ -87,6 +95,7 @@ fn index.shownUnusable (src/index.sk8) params=1 captures=0 frame=3
     4  Return r1
 
 fn index.shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
+    ; (query: null | Sql) => string
     ; r0=query
     0  LoadConst r3, "["                    ; 44:58
     1  ToText r4, r0, s64                   ; 44:61
@@ -96,6 +105,7 @@ fn index.shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=38
+    ; () => { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }
     ; r0=values r1=values r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written
     0  LoadConst r12, "x' OR 1=1 --"        ; 57:19
     1  Call r12, index.byName               ; 57:12

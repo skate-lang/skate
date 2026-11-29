@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`toCodePoints` turns text into its characters' Unicode code points and `string.fromCodePoints` turns them back, refusing a number that isn't a character with an `InvalidCodePoint` naming the first"
 ---
 fn index.joined (src/index.sk8) params=1 captures=0 frame=7
+    ; (points: integer[]) => string
     ; r0=points
     0  Move r4, r0                          ; 7:50
     1  MakeClosure r6, index.joined#1       ; 7:61
@@ -15,6 +16,7 @@ fn index.joined (src/index.sk8) params=1 captures=0 frame=7
     8  Return r1
 
 fn index.edge (src/index.sk8) params=1 captures=0 frame=25
+    ; (point: integer) => string
     ; r0=point r1=matched r2=error r3=text
     0  Copy r6, r0                          ; 11:75
     1  MakeArray r5, r6, 1                  ; 11:74
@@ -60,6 +62,7 @@ fn index.edge (src/index.sk8) params=1 captures=0 frame=25
    41  Return r4
 
 fn index.made (src/index.sk8) params=1 captures=0 frame=20
+    ; (points: integer[]) => string
     ; r0=points r1=matched r2=error r3=text
     0  Move r5, r0                          ; 16:77
     1  Call r5, @skate.string.string.fromCodePoints ; 16:55
@@ -94,6 +97,7 @@ fn index.made (src/index.sk8) params=1 captures=0 frame=20
    30  Return r4
 
 fn index.message (src/index.sk8) params=1 captures=0 frame=13
+    ; (points: integer[]) => string
     ; r0=points r1=matched r2=error r3=text
     0  Move r5, r0                          ; 21:80
     1  Call r5, @skate.string.string.fromCodePoints ; 21:58
@@ -122,6 +126,7 @@ fn index.message (src/index.sk8) params=1 captures=0 frame=13
    24  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=51
+    ; () => { edges: string, empty: string, first: string, hi: string, message: string, points: string, roundTrip: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r9, "é!😀"              ; 36:20
     1  Call r9, @skate.string.string.toCodePoints
@@ -188,6 +193,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    62  Return r7
 
 fn index.joined#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (point: integer) => string
     ; r0=point
     0  ToText r1, r0, s64                   ; 7:72
     1  Return r1

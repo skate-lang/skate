@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "every decoder gives a field whose key is absent its default (JSON, `readAs`, a form, a query, the environment, a database row and a route's optional parameter), in records nested anywhere and in a record type with no name, through the field's setter, and a subtype's new default; a key whose field has no default is required, even one that can be `null`; an explicit `null` for a field that can't hold it is an issue, not the default; and a decode with an issue runs no default"
 ---
 fn index.sku (src/index.sk8) params=1 captures=0 frame=4
+    ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 34:27
     1  Call r3, @skate.string.string.trim
@@ -12,6 +13,7 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     5  Return r1
 
 fn index.reason (src/index.sk8) params=1 captures=0 frame=9
+    ; (result: Result<{}, Error>) => string
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 47:65
     1  IsFailure r5, r1                     ; 47:58
@@ -33,6 +35,7 @@ fn index.reason (src/index.sk8) params=1 captures=0 frame=9
    17  Return r3
 
 fn index.summary (src/index.sk8) params=1 captures=0 frame=15
+    ; (order: Order) => string
     ; r0=order
     0  GetField r6, r0, .currency, #3       ; 53:7
     1  ToText r5, r6, s64
@@ -55,6 +58,7 @@ fn index.summary (src/index.sk8) params=1 captures=0 frame=15
    18  Return r1
 
 fn index.stored (src/index.sk8) params=0 captures=0 frame=14
+    ; () => Result<string, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=plain r6=result r7=chosen
     0  LoadConst r8, "sqlite::memory:"      ; 56:42
     1  Call r8, @skate.sql.Database.configure ; 56:23
@@ -125,6 +129,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
    66  Return r8
 
 fn index.posted (src/index.sk8) params=1 captures=0 frame=35
+    ; (body: string) => Request<{}>
     ; r0=body r1=arg0 r2=arg1 r3=arg3 r4=arg4 r5=arg2 r6=arg5 r7=arg6
     0  LoadConst r1, "POST"                 ; 67:9
     1  LoadConst r2, "/subscribe"           ; 68:9
@@ -170,6 +175,7 @@ fn index.posted (src/index.sk8) params=1 captures=0 frame=35
    41  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=344
+    ; () => { environment: string, environmentRequired: string, failed: string, form: string, inline: string, json: string, jsonNull: string, jsonRequired: string, map: string, nested: string, query: string, readAs: string, redeclared: string, route: string, row: string, setter: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=absent r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=present r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=cart r18=arg0 r19=arg1 r20=arg2 r21=arg3 r22=result r23=byName r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=note r30=arg0 r31=arg1 r32=arg2 r33=arg3 r34=result r35=line r36=arg0 r37=arg1 r38=arg2 r39=arg3 r40=result r41=plain r42=arg0 r43=arg1 r44=arg2 r45=arg3 r46=result r47=ticked r48=arg0 r49=arg1 r50=arg2 r51=arg3 r52=arg4 r53=arg5 r54=arg6 r55=arg0 r56=arg1 r57=arg2 r58=arg3 r59=result r60=first r61=arg0 r62=arg1 r63=arg2 r64=arg3 r65=arg4 r66=arg5 r67=arg6 r68=arg0 r69=arg1 r70=arg2 r71=arg3 r72=result r73=third r74=arg0 r75=arg1 r76=arg2 r77=arg3 r78=result r79=unset r80=arg0 r81=arg1 r82=arg2 r83=arg3 r84=result r85=dev r86=pages r87=arg0 r88=arg1 r89=arg2 r90=arg3 r91=arg4 r92=arg5 r93=arg6 r94=listing r95=arg0 r96=arg1 r97=arg2 r98=arg3 r99=arg4 r100=arg5 r101=arg6 r102=later r103=arg0 r104=arg1 r105=arg2 r106=arg3 r107=arg0 r108=arg1 r109=arg2 r110=arg3 r111=arg0 r112=arg1 r113=arg2 r114=arg3 r115=arg0 r116=arg1 r117=arg2 r118=arg3 r119=entry r120=value r121=entry r122=value r123=entry r124=value r125=entry r126=value r127=value r128=arg0 r129=arg1 r130=arg2 r131=arg3 r132=result r133=value r134=value r135=value r136=value r137=result r138=arg0 r139=arg1 r140=arg2 r141=arg3 r142=result
     0  LoadConst r0, type Order             ; 91:35
     1  LoadConst r1, "{\"id\":1,\"items\":[\"tea\"],\"giftNote\":null}" ; 91:42
@@ -984,86 +990,107 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   810  Return r143
 
 fn index.Order#default.currency (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'EUR' | 'USD'
     0  LoadConst r0, "EUR"                  ; 19:31
     1  Return r0
 
 fn index.Order#default.priority (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | integer
     0  LoadNull r0                          ; 20:32
     1  Return r0
 
 fn index.Order#default.retries (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | integer
     0  LoadInt r0, 3                        ; 22:31
     1  Return r0
 
 fn index.Line#default.quantity (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 25:48
     1  Return r0
 
 fn index.Guarded#default.label (src/index.sk8) params=0 captures=0 frame=2
+    ; () => string
     0  LoadConst r1, "a default run for a decode that failed" ; 30:56
     1  Panic r1                             ; 30:50
     2  Return r0
 
 fn index.Product#default.sku (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
     0  LoadConst r0, "  ab  "               ; 33:19
     1  Return r0
 
 fn index.Account#default.role (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'member' | 'admin'
     0  LoadConst r0, "member"               ; 37:60
     1  Return r0
 
 fn index.Admin#default.role (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'member' | 'admin'
     0  LoadConst r0, "admin"                ; 38:59
     1  Return r0
 
 fn index.Settings#default.MODE (src/index.sk8) params=0 captures=0 frame=1
+    ; () => 'dev' | 'prod'
     0  LoadConst r0, "prod"                 ; 41:28
     1  Return r0
 
 fn index.Settings#default.PORT (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 8080                     ; 42:21
     1  Return r0
 
 fn index.Settings#default.SENTRY_DSN (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | string
     0  LoadNull r0                          ; 43:33
     1  Return r0
 
 fn index.Person#default.role (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
     0  LoadConst r0, "member"               ; 59:50
     1  Return r0
 
 fn index.type#default.note (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | string
     0  LoadNull r0                          ; 101:62
     1  Return r0
 
 fn index.type#default.size (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 7                        ; 101:84
     1  Return r0
 
 fn index.type#default.newsletter (src/index.sk8) params=0 captures=0 frame=1
+    ; () => boolean
     0  LoadBool r0, false                   ; 106:61
     1  Return r0
 
 fn index.type#default.page (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 106:84
     1  Return r0
 
 fn index.type#default.newsletter~2 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => boolean
     0  LoadBool r0, false                   ; 110:61
     1  Return r0
 
 fn index.type#default.page~2 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 110:84
     1  Return r0
 
 fn index.type#default.page~3 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 116:61
     1  Return r0
 
 fn index.type#default.page~4 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 121:61
     1  Return r0
 
 fn index.type#default.page~5 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 1                        ; 124:77
     1  Return r0

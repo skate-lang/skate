@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Data` and `Json`: plain data encoded and decoded, and JSON whose shape isn't known"
 ---
 fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
+    ; (order: Order) => string
     ; r0=order
     0  LoadConst r2, type Order             ; 18:58
     1  Move r3, r0                          ; 18:65
@@ -11,6 +12,7 @@ fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.decoded (src/index.sk8) params=1 captures=0 frame=38
+    ; (text: string) => string
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=order
     0  LoadConst r1, type Order             ; 23:65
     1  Move r2, r0                          ; 23:72
@@ -73,6 +75,7 @@ fn index.decoded (src/index.sk8) params=1 captures=0 frame=38
    58  Return r7
 
 fn index.walked (src/index.sk8) params=1 captures=0 frame=45
+    ; (text: string) => string
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result r6=event r7=value r8=value r9=name r10=value r11=second r12=value r13=absent r14=value r15=tags r16=value r17=live r18=value r19=wrong
     0  LoadConst r1, type Json              ; 36:34
     1  Move r2, r0                          ; 36:40
@@ -224,6 +227,7 @@ fn index.walked (src/index.sk8) params=1 captures=0 frame=45
   147  Return r20
 
 fn index.escapes (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     0  LoadConst r1, type { back: string, dq: string, nl: string, tab: string } ; 57:17
     1  LoadConst r3, "a\\b"                 ; 58:15
     2  LoadConst r4, "a\"b"                 ; 59:13
@@ -235,6 +239,7 @@ fn index.escapes (src/index.sk8) params=0 captures=0 frame=7
     8  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    ; () => { decoded: string, empty: string, encoded: string, escapes: string, refused: string, walked: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written
     0  Call r7, index.escapes               ; 72:14
     1  Move r0, r7

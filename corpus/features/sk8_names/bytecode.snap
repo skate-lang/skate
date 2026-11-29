@@ -5,6 +5,7 @@ description: "`sk8` can name a local, a parameter or a field, but nothing at the
 global g15 sk8Version = lib.version.sk8Version
 
 fn index.addPatch (src/index.sk8) params=1 captures=0 frame=4
+    ; (sk8: integer) => integer
     ; r0=sk8
     0  LoadGlobal r3, g15 sk8Version        ; 8:54
     1  GetField r2, r3, .patch, #1
@@ -12,6 +13,7 @@ fn index.addPatch (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=9
+    ; () => { field: integer, local: integer, parameter: integer }
     ; r0=sk8
     0  LoadInt r0, 8                        ; 11:20
     1  LoadGlobal r5, g15 sk8Version        ; 12:21
@@ -26,6 +28,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=9
    10  Return r1
 
 fn lib.version.sk8Version (src/lib/version.sk8) params=0 captures=0 frame=3
+    ; () => Result<Release, $Error>
     0  LoadInt r1, 3                        ; 6:45
     1  LoadInt r2, 1                        ; 6:55
     2  MakeRecord r0, Release, r1           ; 6:38

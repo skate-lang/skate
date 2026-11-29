@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields"
 ---
 fn index.text (src/index.sk8) params=1 captures=0 frame=6
+    ; (request: Request<{}>) => string
     ; r0=request r1=result
     0  GetField r3, r0, .body, #1           ; 26:54
     1  CallNative r3, native text_from_bytes, 1 ; 26:47
@@ -16,6 +17,7 @@ fn index.text (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.script (src/index.sk8) params=1 captures=0 frame=9
+    ; (person: Public) => Html
     ; r0=person
     0  LoadConst r3, "<script type=\"application/json\">" ; 35:45
     1  LoadConst r6, type Public            ; 35:83
@@ -29,6 +31,7 @@ fn index.script (src/index.sk8) params=1 captures=0 frame=9
     9  Return r1
 
 fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
+    ; (upload: Upload) => string
     ; r0=upload r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=request r9=leaked r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=matched r15=e r16=e r17=e r18=read
     0  LoadConst r1, "POST"                 ; 38:39
     1  LoadConst r2, "/avatar"              ; 38:47
@@ -154,6 +157,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
   121  Return r19
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=265
+    ; () => { anonymous: { encode: string, form: string, fromData: string, setJson: string }, generic: { encode: string, form: string, setJson: string }, named: { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, subtypes: { asItself: string, inUnion: string }, union: { encode: string, form: string, nullable: string } }
     ; r0=user r1=admin r2=cat r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5 r9=arg6 r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=arg4 r15=arg5 r16=arg6 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg5 r23=arg6 r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=arg4 r29=arg5 r30=arg6 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg5 r37=arg6
     0  LoadConst r38, "ann"                 ; 66:34
     1  LoadConst r39, "SECRET"              ; 66:55
@@ -492,6 +496,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   334  Return r38
 
 fn index.written<Public> (src/index.sk8) params=2 captures=0 frame=5
+    ; ($Body: type Public, value: Public) => string
     ; r0=$Body r1=value
     0  LoadConst r3, type Public            ; 33:84
     1  Move r4, r1                          ; 33:91
@@ -500,6 +505,7 @@ fn index.written<Public> (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.post<Public> (src/index.sk8) params=2 captures=0 frame=41
+    ; ($Body: type Public, value: Public) => Request<{}>
     ; r0=$Body r1=value r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6
     0  LoadConst r2, "POST"                 ; 32:20
     1  LoadConst r3, "/users"               ; 32:28
@@ -550,6 +556,7 @@ fn index.post<Public> (src/index.sk8) params=2 captures=0 frame=41
    46  Return r9
 
 fn index.send<Public> (src/index.sk8) params=2 captures=0 frame=41
+    ; ($Body: type Public, value: Public) => Request<{}>
     ; r0=$Body r1=value r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6
     0  LoadConst r2, "POST"                 ; 30:20
     1  LoadConst r3, "/users"               ; 30:28

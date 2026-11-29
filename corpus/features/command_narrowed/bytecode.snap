@@ -5,6 +5,7 @@ description: "`Command.configure`'s `fixedArguments` start every run's arguments
 global g15 git = index.git
 
 fn index.NotHttps.message (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: NotHttps) => string
     ; r0=self
     0  GetField r2, r0, .remote, #0         ; 27:42
     1  LoadConst r3, " isn't an https:// URL" ; 27:40
@@ -12,6 +13,7 @@ fn index.NotHttps.message (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.fetchMirror (src/index.sk8) params=2 captures=0 frame=20
+    ; (name: string, remote: string) => Result<CommandOutput, StartError | ExitError | StopError | NotHttps>
     ; r0=name r1=remote r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=result
     0  Copy r9, r1                          ; 36:35
     1  LoadConst r10, "https://"            ; 36:53
@@ -51,6 +53,7 @@ fn index.fetchMirror (src/index.sk8) params=2 captures=0 frame=20
    35  Return r7
 
 fn index.show (src/index.sk8) params=1 captures=0 frame=35
+    ; (ran: Result<CommandOutput, StartError | ExitError | StopError>) => string
     ; r0=ran r1=matched r2=failed r3=failed r4=failed r5=done r6=result
     0  Move r1, r0                          ; 57:74
     1  IsFailure r9, r1                     ; 57:67
@@ -113,6 +116,7 @@ fn index.show (src/index.sk8) params=1 captures=0 frame=35
    58  Return r7
 
 fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
+    ; (configured: Result<Command, Error>) => string
     ; r0=configured r1=matched r2=failed
     0  Move r1, r0                          ; 65:75
     1  IsFailure r5, r1                     ; 65:68
@@ -138,6 +142,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.run (src/index.sk8) params=0 captures=0 frame=109
+    ; () => Result<Seen, Error>
     ; r0=arg0 r1=arg2 r2=arg1 r3=arg3 r4=arg4 r5=arg5 r6=result r7=printf r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=fixed r13=arg0 r14=arg1 r15=arg2 r16=arg3 r17=nul r18=arguments r19=arg0 r20=arg3 r21=arg1 r22=arg2 r23=arg4 r24=arg5 r25=result r26=cat r27=arg0 r28=arg1 r29=arg2 r30=arg3 r31=started r32=arg0 r33=arg1 r34=arg3 r35=arg2 r36=inside r37=arg0 r38=arg1 r39=arg3 r40=arg2 r41=nearMiss r42=arg0 r43=arg3 r44=arg1 r45=arg2 r46=arg4 r47=arg5 r48=ungranted r49=arg0 r50=arg2 r51=arg1 r52=arg3 r53=arg4 r54=arg5 r55=fixedNul r56=arg0 r57=arg1 r58=arg2 r59=arg3 r60=arg4 r61=arg5 r62=ld r63=arg0 r64=arg1 r65=arg2 r66=arg3 r67=arg4 r68=arg5 r69=dyld r70=arg0 r71=arg1 r72=arg2 r73=arg3 r74=arg4 r75=arg5 r76=ldLike r77=matched r78=failed r79=notHttps r80=matched r81=failed r82=failed r83=missingMirror
     0  LoadConst r0, "printf"               ; 73:45
     1  LoadConst r84, "%s|"                 ; 73:73
@@ -587,6 +592,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   445  Return r84
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Seen
     ; r0=result
     0  Call r2, index.run                   ; 124:36
     1  Move r0, r2
@@ -599,6 +605,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=5
     8  Return r1
 
 fn index.git (src/index.sk8) params=0 captures=0 frame=35
+    ; () => Result<Command, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=result
     0  LoadConst r0, "git"                  ; 14:5
     1  LoadConst r10, "https"               ; 19:29
@@ -645,6 +652,7 @@ fn index.git (src/index.sk8) params=0 captures=0 frame=35
    42  Return r7
 
 fn index.run#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 77:28
     1  LoadConst r3, "printf arguments"     ; 77:53
@@ -653,6 +661,7 @@ fn index.run#1 (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.run#2 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r4, r0, .level, #0          ; 78:27
     1  ToText r3, r4, s64

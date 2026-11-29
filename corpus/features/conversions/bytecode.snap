@@ -3,21 +3,25 @@ source: crates/skate-conformance/tests/features.rs
 description: "conversions between built-in types, widening to the type and narrowing to a `Result`"
 ---
 fn index.widened (src/index.sk8) params=1 captures=0 frame=2
+    ; (count: integer) => decimal
     ; r0=count
     0  Convert r1, r0, s64, decimal         ; 9:49
     1  Return r1
 
 fn index.narrowed (src/index.sk8) params=1 captures=0 frame=2
+    ; (count: integer) => Result<u8, OutOfRange>
     ; r0=count
     0  Convert r1, r0, s64, u8              ; 13:65
     1  Return r1
 
 fn index.asFloat (src/index.sk8) params=1 captures=0 frame=2
+    ; (count: integer) => Result<float, OutOfRange>
     ; r0=count
     0  Convert r1, r0, s64, f64             ; 17:67
     1  Return r1
 
 fn index.parsed (src/index.sk8) params=1 captures=0 frame=3
+    ; (text: string) => Result<integer, InvalidNumber>
     ; r0=text
     0  Move r2, r0                          ; 20:83
     1  Call r2, @skate.number.integer.parse ; 20:69
@@ -25,6 +29,7 @@ fn index.parsed (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=27
+    ; () => { narrowing: string, parsed: string, typedLiteral: u8, widened: string }
     ; r0=narrowing r1=tested r2=small r3=tested r4=parsedText r5=tested r6=answer r7=tested r8=result r9=written r10=written r11=written
     0  LoadConst r0, "none"                 ; 28:25
     1  LoadInt r13, 8                       ; 29:18

@@ -4,6 +4,7 @@ expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/indexing/skate.toml
 ---
 fn index.firstOr (src/index.sk8) params=2 captures=0 frame=7
+    ; (counts: integer[], fallback: integer) => integer
     ; r0=counts r1=fallback r2=entry
     0  LoadInt r4, 0                        ; 5:85
     1  IndexGet r2, r0, r4                  ; 5:78
@@ -18,6 +19,7 @@ fn index.firstOr (src/index.sk8) params=2 captures=0 frame=7
    10  Return r3
 
 fn index.price (src/index.sk8) params=2 captures=0 frame=5
+    ; (prices: Map<string, decimal>, name: string) => null | decimal
     ; r0=prices r1=name r2=entry
     0  IndexGet r2, r0, r1                  ; 8:5
     1  IsFailure r4, r2
@@ -28,17 +30,20 @@ fn index.price (src/index.sk8) params=2 captures=0 frame=5
     6  Return r3
 
 fn index.priceOf (src/index.sk8) params=2 captures=0 frame=3
+    ; (prices: Map<string, decimal>, name: string) => Result<decimal, MissingKey>
     ; r0=prices r1=name
     0  IndexGet r2, r0, r1                  ; 14:35
     1  Return r2
 
 fn index.third (src/index.sk8) params=1 captures=0 frame=3
+    ; (counts: integer[]) => Result<integer, IndexOutOfRange>
     ; r0=counts
     0  LoadInt r2, 2                        ; 16:96
     1  IndexGet r1, r0, r2                  ; 16:82
     2  Return r1
 
 fn index.update (src/index.sk8) params=2 captures=0 frame=13
+    ; (counts: integer[], prices: Map<string, decimal>) => integer[]
     ; r0=counts r1=prices r2=changed r3=entry r4=byName r5=grid
     0  Move r2, r0                          ; 19:23
     1  LoadInt r6, 0                        ; 20:13
@@ -73,11 +78,13 @@ fn index.update (src/index.sk8) params=2 captures=0 frame=13
    30  Return r6
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=2
+    ; (user: { email: string, name: string }) => string
     ; r0=user
     0  GetField r1, r0, .name, #1           ; 30:77
     1  Return r1
 
 fn index.nested (src/index.sk8) params=1 captures=0 frame=12
+    ; (data: Map<string, Map<string, string>>) => string
     ; r0=data r1=entry r2=value r3=entry
     0  LoadConst r5, "user"                 ; 33:10
     1  IndexGet r1, r0, r5                  ; 33:5
@@ -104,6 +111,7 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=12
    22  Return r4
 
 fn index.shout (src/index.sk8) params=1 captures=0 frame=11
+    ; (lines: Lines) => Lines
     ; r0=lines r1=copy r2=entry r3=first r4=iterator r5=line
     0  Move r1, r0                          ; 36:20
     1  Copy r6, r1                          ; 37:22
@@ -143,12 +151,14 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=11
    35  Return r6
 
 fn lib.lines.@get (src/lib/lines.sk8) params=2 captures=0 frame=4
+    ; (self: Lines, index: integer) => Result<string, IndexOutOfRange>
     ; r0=self r1=index
     0  GetField r3, r0, .all, #0            ; 8:5
     1  IndexGet r2, r3, r1
     2  Return r2
 
 fn lib.lines.@set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
+    ; (self: Lines, index: integer, line: string) => void
     ; r0=self r1=index r2=line
     0  Move r3, r2                          ; 11:23
     1  TakeField r4, r0, .all, #0
@@ -157,6 +167,7 @@ fn lib.lines.@set (src/lib/lines.sk8) params=3 captures=0 frame=5 mutable_self
     4  ReturnNull
 
 fn lib.lines.@iterate (src/lib/lines.sk8) params=1 captures=0 frame=2
+    ; (self: Lines) => Iterator<string>
     ; r0=self
     0  GetField r1, r0, .source, #1         ; 14:63
     1  Return r1

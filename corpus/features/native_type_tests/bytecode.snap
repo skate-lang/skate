@@ -5,6 +5,7 @@ description: "a value of a standard-library type the runtime holds natively (a k
 global g15 pem = index.pem
 
 fn index.named (src/index.sk8) params=1 captures=0 frame=7
+    ; (value: Lock | EncryptionKey | SigningKey | VerifyingKey) => string
     ; r0=value r1=matched
     0  Move r1, r0                          ; 16:21
     1  IsTag r3, r1, EncryptionKey          ; 16:14
@@ -27,6 +28,7 @@ fn index.named (src/index.sk8) params=1 captures=0 frame=7
    18  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; () => { encryption: string, lock: string, signing: string, verifying: string }
     ; r0=result r1=signing r2=arg0 r3=arg1 r4=result r5=encryption r6=arg0 r7=arg1 r8=arg2 r9=result r10=held r11=written r12=written r13=written r14=written
     0  LoadGlobal r16, g15 pem              ; 29:55
     1  Call r16, @skate.secret.Secret.create ; 29:41
@@ -100,5 +102,6 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    69  Return r15
 
 fn index.pem (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "-----BEGIN PRIVATE KEY-----\nMDQCAQAwCwYJYIZIAWUDBAMTBCKAIEszrnGLM2UvQDC3YJU/nRsZjtX+f4qkhAix\nLlWNqtxH\n-----END PRIVATE KEY-----\n" ; 10:16
     1  Return r0

@@ -5,6 +5,7 @@ description: "a stateless signed token (a JWT, HS256) built in plain Skate from 
 global g15 example = index.example
 
 fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
+    ; (data: bytes) => string
     ; r0=data
     0  Move r2, r0                          ; 12:45
     1  LoadBool r3, true                    ; 12:69
@@ -13,6 +14,7 @@ fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.decoded (src/index.sk8) params=1 captures=0 frame=9
+    ; (text: string) => Result<bytes, Forbidden>
     ; r0=text r1=result
     0  Move r3, r0                          ; 15:22
     1  LoadBool r4, true                    ; 15:38
@@ -31,6 +33,7 @@ fn index.decoded (src/index.sk8) params=1 captures=0 frame=9
    14  Return r2
 
 fn index.sign (src/index.sk8) params=2 captures=0 frame=13
+    ; (key: Secret<bytes>, claims: Claims) => string
     ; r0=key r1=claims r2=signed
     0  LoadConst r6, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}" ; 20:39
     1  CallNative r6, native bytes_from_text, 1 ; 20:33
@@ -63,6 +66,7 @@ fn index.sign (src/index.sk8) params=2 captures=0 frame=13
    28  Return r3
 
 fn index.verify (src/index.sk8) params=2 captures=0 frame=50
+    ; (key: Secret<bytes>, token: string) => Result<Claims, Forbidden>
     ; r0=key r1=token r2=refused r3=arg0 r4=arg1 r5=arg2 r6=parts r7=entry r8=entry r9=signed r10=entry r11=result r12=signature r13=entry r14=result r15=result r16=headerText r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=result r22=result r23=header r24=entry r25=result r26=result r27=claimsText r28=arg0 r29=arg1 r30=arg2 r31=arg3 r32=result
     0  LoadConst r33, "not a valid token"   ; 26:44
     1  MakeRecord r2, Forbidden, r33        ; 26:34
@@ -275,6 +279,7 @@ fn index.verify (src/index.sk8) params=2 captures=0 frame=50
   208  Return r33
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
+    ; (result: Result<Claims, Forbidden>) => string
     ; r0=result r1=matched r2=claims
     0  Move r1, r0                          ; 42:74
     1  IsFailure r5, r1                     ; 42:67
@@ -303,6 +308,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
    24  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=51
+    ; () => { changed: string, otherAlgorithm: string, otherKey: string, read: string, written: string }
     ; r0=key r1=arg0 r2=arg1 r3=arg2 r4=entry r5=other r6=otherSigned r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=written r12=written r13=written r14=written r15=written
     0  LoadConst r17, "your-256-bit-secret" ; 57:40
     1  CallNative r17, native bytes_from_text, 1 ; 57:34
@@ -413,6 +419,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
   106  Return r16
 
 fn index.decoded#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (error: InvalidBase64) => Result<never, Forbidden>
     ; r0=error
     0  LoadConst r3, "not a valid token"    ; 16:37
     1  MakeRecord r2, Forbidden, r3         ; 16:27
@@ -420,17 +427,20 @@ fn index.decoded#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.verify#1 (src/index.sk8) params=1 captures=1 frame=3
+    ; (error: DecodeError | InvalidJson) => Result<never, Forbidden>; captures (refused: Forbidden)
     ; r0=error r1=refused
     0  GetCapture r1, capture 0
     1  MakeFailure r2, r1, site 36:76       ; 36:76
     2  Return r2
 
 fn index.verify#2 (src/index.sk8) params=1 captures=1 frame=3
+    ; (error: DecodeError | InvalidJson) => Result<never, Forbidden>; captures (refused: Forbidden)
     ; r0=error r1=refused
     0  GetCapture r1, capture 0
     1  MakeFailure r2, r1, site 39:61       ; 39:61
     2  Return r2
 
 fn index.example (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c" ; 48:20
     1  Return r0

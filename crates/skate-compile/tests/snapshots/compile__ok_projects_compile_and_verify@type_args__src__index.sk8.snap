@@ -4,6 +4,7 @@ expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/type_args/skate.toml
 ---
 fn index.run (src/index.sk8) params=1 captures=0 frame=11
+    ; (store: Store) => void
     ; r0=store r1=names r2=groups r3=maybe r4=user r5=users r6=rows r7=first
     0  LoadConst r8, type string            ; 12:32
     1  Call r8, index.emptyList<string>     ; 12:22
@@ -34,36 +35,43 @@ fn index.run (src/index.sk8) params=1 captures=0 frame=11
    26  ReturnNull
 
 fn index.emptyList<string> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type string) => string[]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
 fn index.emptyList<string[]> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type string[]) => string[][]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
 fn index.emptyList<null | User> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Item: type null | User) => null | User[]
     ; r0=$Item
     0  MakeArray r1, r2, 0                  ; 5:55
     1  Return r1
 
 fn lib.store.Store.one<User> (src/lib/store.sk8) params=3 captures=0 frame=4
+    ; (self: Store, $Row: type User, key: string) => null | User
     ; r0=self r1=$Row r2=key
     0  LoadNull r3                          ; 5:91
     1  Return r3
 
 fn lib.store.Store.all<User> (src/lib/store.sk8) params=2 captures=0 frame=4
+    ; (self: Store, $Row: type User) => User[]
     ; r0=self r1=$Row
     0  MakeArray r2, r3, 0                  ; 7:73
     1  Return r2
 
 fn lib.store.Store.all<Row> (src/lib/store.sk8) params=2 captures=0 frame=4
+    ; (self: Store, $Row: type Row) => Row[]
     ; r0=self r1=$Row
     0  MakeArray r2, r3, 0                  ; 7:73
     1  Return r2
 
 fn index.firstRow<User> (src/index.sk8) params=2 captures=0 frame=6
+    ; (store: Store, $Row: type User) => null | User
     ; r0=store r1=$Row
     0  Move r3, r0                          ; 9:5
     1  LoadConst r4, type User              ; 9:15

@@ -5,6 +5,7 @@ description: "a route's parameters pass through their fields' setters, as every 
 global g15 orders = index.orders
 
 fn index.code (src/index.sk8) params=1 captures=0 frame=4
+    ; (code: string) => string
     ; r0=code
     0  Move r3, r0                          ; 13:29
     1  Call r3, @skate.string.string.trim
@@ -14,6 +15,7 @@ fn index.code (src/index.sk8) params=1 captures=0 frame=4
     5  Return r1
 
 fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<Order>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 20:34
     1  LoadConst r7, "order "               ; 20:51
@@ -26,6 +28,7 @@ fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.dispatched (src/index.sk8) params=1 captures=0 frame=47
+    ; (path: string) => string
     ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=result r9=sent r10=result
     0  LoadGlobal r11, g15 orders           ; 25:21
     1  LoadConst r1, "GET"                  ; 26:24
@@ -94,6 +97,7 @@ fn index.dispatched (src/index.sk8) params=1 captures=0 frame=47
    64  Return r11
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=41
+    ; () => { byHand: string, dispatched: string, plain: string }
     ; r0=route r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=matched
     0  LoadConst r9, "/orders/:code"        ; 35:35
     1  LoadConst r10, type Order            ; 35:52
@@ -160,6 +164,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=41
    62  Return r9
 
 fn index.orders (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 22:33
     1  Move r8, r0

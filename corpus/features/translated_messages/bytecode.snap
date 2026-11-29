@@ -6,6 +6,7 @@ global g15 translator = index.translator
 global g16 link = index.link
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=164
+    ; () => { belgian: string, byQuality: string, canadian: string, chosen: string, dePrice: string, enGreeting: string, enPrice: string, enRules: string, enVisits: string, frRules: string, swissGerman: string, unmatched: string, zhCn: string, zhTw: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=en r4=arg0 r5=arg1 r6=arg2 r7=de r8=arg0 r9=arg1 r10=arg2 r11=canada r12=arg0 r13=arg1 r14=arg2 r15=swiss r16=arg0 r17=arg1 r18=arg2 r19=arg0 r20=arg1 r21=arg2 r22=values r23=arg0 r24=arg1 r25=arg2 r26=arg0 r27=arg1 r28=arg2 r29=arg0 r30=arg1 r31=arg2 r32=values r33=values r34=values r35=values r36=values r37=arg0 r38=arg2 r39=arg1 r40=values r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written
     0  LoadGlobal r0, g15 translator        ; 33:19
     1  LoadConst r1, "en-US"                ; 33:51
@@ -228,6 +229,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=164
   218  Return r55
 
 fn index.translator (src/index.sk8) params=0 captures=0 frame=95
+    ; () => Result<Translator<{ form: { sign: string }, greeting: Text<{ name: string }>, locale: string, price: Text<{ amount: decimal }>, rules: Html<{ link: Html<{ content: Html }>, name: string }>, title: string, visits: Text<{ count: integer }> }>, $Error>
     0  LoadConst r5, "en"                   ; 8:23
     1  LoadConst r8, "gsw"
     2  MakeArray r6, r8, 1
@@ -390,6 +392,7 @@ fn index.translator (src/index.sk8) params=0 captures=0 frame=95
   159  Return r0
 
 fn index.link (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Html<{ content: Html | { @toString } }>, $Error>
     0  TemplateNew r0                       ; 15:17
     1  TemplateText r0, "<a href=\"/rules\">"
     2  TemplateSlot r0, "content", Text

@@ -4,6 +4,7 @@ expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/constraints/skate.toml
 ---
 fn index.@add (src/index.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => Money
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 8:70
     1  GetField r5, r1, .cents, #0          ; 8:83
@@ -12,6 +13,7 @@ fn index.@add (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.@compare (src/index.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => 'less' | 'equal' | 'greater'
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 11:9
     1  GetField r4, r1, .cents, #0          ; 11:22
@@ -29,6 +31,7 @@ fn index.@compare (src/index.sk8) params=2 captures=0 frame=6
    13  Return r2
 
 fn index.sum (src/index.sk8) params=2 captures=0 frame=8
+    ; (items: $Number[], start: $Number) => $Number
     ; r0=items r1=start r2=total r3=items r4=index r5=item
     0  Move r2, r1                          ; 18:21
     1  Move r3, r0                          ; 19:27
@@ -48,6 +51,7 @@ fn index.sum (src/index.sk8) params=2 captures=0 frame=8
    15  Return r6
 
 fn index.largest (src/index.sk8) params=2 captures=0 frame=8
+    ; (a: $Item, b: $Item) => $Item
     ; r0=a r1=b
     0  Copy r5, r0                          ; 25:75
     1  Copy r6, r1                          ; 25:79
@@ -62,6 +66,7 @@ fn index.largest (src/index.sk8) params=2 captures=0 frame=8
    10  Return r2
 
 fn index.firstName (src/index.sk8) params=1 captures=0 frame=9
+    ; (people: $Person[]) => string
     ; r0=people r1=entry r2=value
     0  LoadInt r4, 0                        ; 28:12
     1  IndexGet r1, r0, r4                  ; 28:5
@@ -82,6 +87,7 @@ fn index.firstName (src/index.sk8) params=1 captures=0 frame=9
    16  Return r3
 
 fn index.totals (src/index.sk8) params=0 captures=0 frame=10
+    ; () => void
     ; r0=cents r1=money r2=word r3=bigger r4=who
     0  LoadInt r7, 1                        ; 31:27
     1  LoadInt r8, 2                        ; 31:30

@@ -5,6 +5,7 @@ description: "`cache.sendPipeline(Type, commands)` sends several commands in one
 global g15 nowhere = index.nowhere
 
 fn index.said (src/index.sk8) params=1 captures=0 frame=7
+    ; (result: Result<string, DecodeError | ConnectError | CommandError>) => string
     ; r0=result r1=result
     0  Move r1, r0                          ; 23:5
     1  IsFailure r3, r1
@@ -19,6 +20,7 @@ fn index.said (src/index.sk8) params=1 captures=0 frame=7
    10  Return r2
 
 fn index.counted (src/index.sk8) params=2 captures=0 frame=26
+    ; (cache: Redis, visitor: string) => Result<string, DecodeError | ConnectError | CommandError>
     ; r0=cache r1=visitor r2=result r3=window
     0  Move r4, r0                          ; 34:27
     1  LoadConst r5, type Window            ; 35:9
@@ -61,6 +63,7 @@ fn index.counted (src/index.sk8) params=2 captures=0 frame=26
    38  Return r4
 
 fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
+    ; (cache: Redis, keys: string[]) => Result<string, DecodeError | ConnectError | CommandError>
     ; r0=cache r1=keys r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=all
     0  Move r2, r0                          ; 44:24
     1  LoadConst r3, type integer[]         ; 44:43
@@ -95,6 +98,7 @@ fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
    30  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=26
+    ; () => { atomic: string, plain: string, unnamed: string }
     0  LoadGlobal r5, g15 nowhere           ; 64:26
     1  LoadConst r6, "ann"                  ; 64:35
     2  Call r5, index.counted               ; 64:18
@@ -132,6 +136,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=26
    34  Return r0
 
 fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:1"  ; 20:36
     1  Copy r7, r0
@@ -168,6 +173,7 @@ fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
+    ; (error: DecodeError | ConnectError | CommandError) => string
     ; r0=error r1=matched r2=e r3=e r4=e
     0  Move r1, r0                          ; 25:20
     1  IsTag r6, r1, ConnectError           ; 25:13
@@ -208,6 +214,7 @@ fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
    36  Return r5
 
 fn index.lengths#1 (src/index.sk8) params=1 captures=0 frame=10
+    ; (key: string) => RedisCommand
     ; r0=key
     0  LoadConst r7, "LLEN"                 ; 44:72
     1  MakeArray r5, r7, 1
@@ -224,6 +231,7 @@ fn index.lengths#1 (src/index.sk8) params=1 captures=0 frame=10
    12  Return r1
 
 fn index.passedOn<Window> (src/index.sk8) params=3 captures=0 frame=19
+    ; (cache: Redis, $Replies: type Window, commands: RedisCommand[]) => Result<string, DecodeError | ConnectError | CommandError>
     ; r0=cache r1=$Replies r2=commands r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=result
     0  Move r3, r0                          ; 55:9
     1  LoadConst r4, type Window            ; 55:28

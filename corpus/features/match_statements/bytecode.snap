@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `match` statement whose arms return, as the last statement of a function"
 ---
 fn index.chosen (src/index.sk8) params=1 captures=0 frame=6
+    ; (n: integer) => integer
     ; r0=n r1=matched
     0  Move r1, r0                          ; 10:12
     1  LoadInt r3, 1                        ; 10:5
@@ -18,6 +19,7 @@ fn index.chosen (src/index.sk8) params=1 captures=0 frame=6
    11  ReturnNull
 
 fn index.nested (src/index.sk8) params=1 captures=0 frame=7
+    ; (n: integer) => string
     ; r0=n r1=matched
     0  Copy r1, r0                          ; 22:12
     1  LoadInt r3, 1                        ; 22:5
@@ -39,6 +41,7 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=7
    17  ReturnNull
 
 fn index.trailing (src/index.sk8) params=1 captures=0 frame=4
+    ; (n: integer) => integer
     ; r0=n
     0  LoadInt r2, 0                        ; 38:13
     1  CmpS64 r1, r0, r2, >                 ; 38:9
@@ -51,6 +54,7 @@ fn index.trailing (src/index.sk8) params=1 captures=0 frame=4
     8  ReturnNull
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    ; () => { chosen: string, nested: string, trailing: string }
     0  LoadInt r7, 1                        ; 49:26
     1  Call r7, index.chosen                ; 49:19
     2  Move r6, r7

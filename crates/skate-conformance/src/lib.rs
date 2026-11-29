@@ -585,7 +585,7 @@ fn run_on_a_worker(folder: &Path, checked: Option<(Program, Analysis)>) -> Resul
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
-            let limits = skate_vm::Limits::default();
+            let limits = skate_vm::Limits::default().enable_checks();
             let project = Project::load_case(&folder).map_err(|error| error.to_string())?;
             // Under `development`'s parameters, as `skate test` runs.
             let parameters = skate_program::development_parameters(&project)?;

@@ -6,6 +6,7 @@ global g15 readOnly = index.readOnly
 global g16 unlisted = index.unlisted
 
 fn index.save (src/index.sk8) params=3 captures=0 frame=15
+    ; (path: string, mode: 'create' | 'replace' | 'append', data: bytes) => Result<void, WriteError | FileError>
     ; r0=path r1=mode r2=data r3=result r4=file r5=result r6=result
     0  Move r7, r0                          ; 23:41
     1  Move r8, r1                          ; 23:47
@@ -57,6 +58,7 @@ fn index.save (src/index.sk8) params=3 captures=0 frame=15
    47  ReturnNull
 
 fn index.drain (src/index.sk8) params=1 captures=0 frame=3
+    ; (from: Reader) => Result<bytes, ReadError>
     ; r0=from
     0  Move r2, r0                          ; 31:62
     1  Call r2, @skate.io.Reader.readAll
@@ -64,6 +66,7 @@ fn index.drain (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.text (src/index.sk8) params=1 captures=0 frame=14
+    ; (path: string) => string
     ; r0=path r1=result r2=file r3=result r4=result
     0  Move r5, r0                          ; 35:37
     1  Call r5, @skate.io.FileReader.open   ; 35:21
@@ -97,6 +100,7 @@ fn index.text (src/index.sk8) params=1 captures=0 frame=14
    29  Return r5
 
 fn index.linesOf (src/index.sk8) params=1 captures=0 frame=18
+    ; (from: LineReader) => null | string[]
     ; r0=from r1=found r2=matched r3=line r4=error
     0  MakeArray r1, r5, 0                  ; 43:40
     1  LoadBool r5, true                    ; 44:12
@@ -149,6 +153,7 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=18
    48  ReturnNull
 
 fn index.opening (src/index.sk8) params=1 captures=0 frame=9
+    ; (opened: Result<FileReader | FileWriter, FileError>) => string
     ; r0=opened r1=matched r2=error
     0  Move r1, r0                          ; 61:91
     1  IsFailure r5, r1                     ; 61:84
@@ -170,6 +175,7 @@ fn index.opening (src/index.sk8) params=1 captures=0 frame=9
    17  Return r3
 
 fn index.removing (src/index.sk8) params=1 captures=0 frame=9
+    ; (removed: Result<void, FileError>) => string
     ; r0=removed r1=matched r2=error
     0  Move r1, r0                          ; 66:74
     1  IsFailure r5, r1                     ; 66:67
@@ -191,6 +197,7 @@ fn index.removing (src/index.sk8) params=1 captures=0 frame=9
    17  Return r3
 
 fn index.problemOf (src/index.sk8) params=1 captures=0 frame=8
+    ; (result: Result<$Value, FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 72:76
     1  IsFailure r5, r1                     ; 72:69
@@ -210,6 +217,7 @@ fn index.problemOf (src/index.sk8) params=1 captures=0 frame=8
    15  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=120
+    ; () => { afterAppend: string, afterReplace: string, badLine: null | string[], climbing: string, createAgain: string, gone: string, lines: null | string[], path: string, problems: string[], readOnly: string, removeReadOnly: string, removedAgain: string, roundTrip: string, unlisted: string, whileAppending: string, whileReplacing: string }
     ; r0=result r1=written r2=result r3=result r4=reader r5=result r6=roundTrip r7=createAgain r8=exists r9=result r10=result r11=afterAppend r12=result r13=appending r14=result r15=whileAppending r16=result r17=replacing r18=result r19=result r20=whileReplacing r21=afterReplace r22=result r23=result r24=lines r25=result r26=bad r27=result r28=result r29=badLine r30=result r31=path r32=arg0 r33=arg1 r34=result r35=arg0 r36=arg1 r37=result r38=arg0 r39=arg1 r40=arg0 r41=arg1 r42=arg0 r43=arg1 r44=arg0 r45=arg1 r46=written r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written r55=written r56=written r57=written r58=written r59=written r60=written r61=written
     0  LoadConst r62, "ff 00 fe 0d 0a"      ; 103:38
     1  Call r62, @skate.bytes.bytes.fromHex ; 103:24
@@ -581,9 +589,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=120
   367  Return r62
 
 fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "notes.txt"            ; 80:21
     1  Return r0
 
 fn index.unlisted (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "secret.txt"           ; 81:21
     1  Return r0

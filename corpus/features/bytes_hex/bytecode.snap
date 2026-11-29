@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "hexadecimal, base64 and base32 both ways (`bytes.fromHex`, `toHex`, `bytes.fromBase64`, `toBase64`, `bytes.fromBase32`, `toBase32`), and `bytes.generateRandom`; a refusal never repeats the text"
 ---
 fn index.parsed (src/index.sk8) params=1 captures=0 frame=8
+    ; (hex: string) => Result<bytes, InvalidHex>
     ; r0=hex r1=result
     0  Move r4, r0                          ; 10:84
     1  Call r4, @skate.bytes.bytes.fromHex  ; 10:70
@@ -18,6 +19,7 @@ fn index.parsed (src/index.sk8) params=1 captures=0 frame=8
    11  Return r2
 
 fn index.hexProblem (src/index.sk8) params=1 captures=0 frame=14
+    ; (hex: string) => string
     ; r0=hex r1=matched r2=error r3=data
     0  Move r5, r0                          ; 13:69
     1  Call r5, @skate.bytes.bytes.fromHex  ; 13:55
@@ -48,6 +50,7 @@ fn index.hexProblem (src/index.sk8) params=1 captures=0 frame=14
    26  Return r4
 
 fn index.base64Problem (src/index.sk8) params=1 captures=0 frame=22
+    ; (text: string) => string
     ; r0=text r1=arg0 r2=arg1 r3=matched r4=error r5=data r6=arg0 r7=arg1
     0  Move r1, r0                          ; 18:76
     1  Copy r9, r1
@@ -88,6 +91,7 @@ fn index.base64Problem (src/index.sk8) params=1 captures=0 frame=22
    36  Return r8
 
 fn index.base32Problem (src/index.sk8) params=1 captures=0 frame=14
+    ; (text: string) => string
     ; r0=text r1=matched r2=error r3=data
     0  Move r5, r0                          ; 23:76
     1  Call r5, @skate.bytes.bytes.fromBase32 ; 23:59
@@ -118,6 +122,7 @@ fn index.base32Problem (src/index.sk8) params=1 captures=0 frame=14
    26  Return r4
 
 fn index.readable (src/index.sk8) params=1 captures=0 frame=13
+    ; (data: bytes) => string
     ; r0=data r1=matched r2=error r3=text
     0  Move r5, r0                          ; 30:60
     1  CallNative r5, native text_from_bytes, 1 ; 30:53
@@ -146,6 +151,7 @@ fn index.readable (src/index.sk8) params=1 captures=0 frame=13
    24  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=72
+    ; () => { bad: string, base32: string, base32Back: string, base32Lowercase: string, base32StrayBits: string, decoded: string, notUtf8: string, padded: string, random: string, roundTrip: string, truncated: string }
     ; r0=result r1=signature r2=result r3=arg0 r4=arg1 r5=arg0 r6=arg1 r7=result r8=written r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written
     0  LoadConst r19, "89 50 4E 47"         ; 50:33
     1  Call r19, index.parsed               ; 50:26

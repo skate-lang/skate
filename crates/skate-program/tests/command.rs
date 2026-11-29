@@ -65,7 +65,7 @@ export constant main = (): string => {{
     let config = root.join("skate.toml");
     let limits = Limits {
         time: Some(Duration::from_secs(1)),
-        ..Limits::default()
+        ..Limits::default().enable_checks()
     };
     let started = Instant::now();
     let outcome = std::thread::Builder::new()
@@ -77,7 +77,7 @@ export constant main = (): string => {{
             let loaded = skate_program::load_with(
                 &project,
                 skate_std::natives(),
-                Limits::default(),
+                Limits::default().enable_checks(),
                 &Default::default(),
                 skate_program::Tests::LeaveOut,
             )

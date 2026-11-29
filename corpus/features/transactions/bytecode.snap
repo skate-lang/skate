@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`beginTransaction`, `commit` and a deferred `rollback`: a transfer is kept whole or not at all"
 ---
 fn index.opened (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Database, Error>
     ; r0=result r1=db r2=result r3=result
     0  LoadConst r4, "sqlite::memory:"      ; 11:42
     1  Call r4, @skate.sql.Database.configure ; 11:23
@@ -42,6 +43,7 @@ fn index.opened (src/index.sk8) params=0 captures=0 frame=10
    35  Return r4
 
 fn index.balances (src/index.sk8) params=1 captures=0 frame=10
+    ; (db: Database) => Result<string, Error>
     ; r0=db r1=result r2=rows
     0  Move r3, r0                          ; 18:25
     1  LoadConst r4, type Balance           ; 18:37
@@ -68,6 +70,7 @@ fn index.balances (src/index.sk8) params=1 captures=0 frame=10
    22  Return r3
 
 fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
+    ; (db: Database, amount: integer, failHalfway: boolean) => Result<void, Error>
     ; r0=db r1=amount r2=failHalfway r3=result r4=result r5=result r6=result
     0  Copy r8, r0                          ; 25:9
     1  Call r8, @skate.sql.Database.beginTransaction
@@ -152,6 +155,7 @@ fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
    80  Return r7
 
 fn index.reason (src/index.sk8) params=1 captures=0 frame=14
+    ; (outcome: Result<void, ConnectError | QueryError>) => string
     ; r0=outcome r1=matched r2=failed r3=value
     0  Move r1, r0                          ; 34:76
     1  IsFailure r6, r1                     ; 34:69
@@ -186,6 +190,7 @@ fn index.reason (src/index.sk8) params=1 captures=0 frame=14
    30  Return r4
 
 fn index.run (src/index.sk8) params=0 captures=0 frame=35
+    ; () => Result<{ committed: string, doubleBegin: string, failedHalfway: string, noTransaction: string }, Error>
     ; r0=result r1=halfway r2=stopped r3=result r4=whole r5=result r6=result r7=twice r8=result r9=again r10=result r11=none r12=tested r13=result r14=result r15=written r16=written r17=written r18=written
     0  Call r19, index.opened               ; 43:28
     1  Move r0, r19
@@ -302,6 +307,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=35
   112  Return r19
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => { committed: string, doubleBegin: string, failedHalfway: string, noTransaction: string }
     ; r0=result
     0  Call r2, index.run                   ; 67:6
     1  Move r0, r2
@@ -314,6 +320,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=5
     8  Return r1
 
 fn index.balances#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (row: Balance) => string
     ; r0=row
     0  GetField r3, r0, .name, #0           ; 19:35
     1  LoadConst r4, " "                    ; 19:33

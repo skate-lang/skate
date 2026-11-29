@@ -9,11 +9,13 @@ global g18 ß = index.ß
 global g19 ss = index.ss
 
 fn index.setИмя (src/index.sk8) params=1 captures=0 frame=2
+    ; (имя: string) => string
     ; r0=имя
     0  Move r1, r0                          ; 11:44
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=12
+    ; () => { ascii: integer, mixed: string, russian: string, sharp: string }
     0  LoadGlobal r5, g16 l1                ; 27:16
     1  LoadGlobal r6, g17 ll                ; 27:21
     2  AddS64 r1, r5, r6                    ; 27:16
@@ -30,21 +32,26 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=12
    13  Return r0
 
 fn index.хорошо (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "good"                 ; 7:19
     1  Return r0
 
 fn index.l1 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<integer, $Error>
     0  LoadInt r0, 1                        ; 15:15
     1  Return r0
 
 fn index.ll (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<integer, $Error>
     0  LoadInt r0, 2                        ; 16:15
     1  Return r0
 
 fn index.ß (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "Straße"              ; 19:14
     1  Return r0
 
 fn index.ss (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "Strasse"              ; 20:15
     1  Return r0

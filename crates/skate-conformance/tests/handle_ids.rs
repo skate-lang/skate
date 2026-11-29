@@ -22,7 +22,7 @@ fn handles_of_three_kinds_with_one_id_are_three_values() {
     let (ids, result) = std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
         .spawn(move || {
-            let limits = skate_vm::Limits::default();
+            let limits = skate_vm::Limits::default().enable_checks();
             let project = Project::load_case(&folder).expect("a project");
             let parameters = skate_program::development_parameters(&project).expect("parameters");
             skate_std::set_destinations(

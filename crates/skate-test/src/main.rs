@@ -46,6 +46,7 @@ const LIMITS: Limits = Limits {
     max_native_depth: 64,
     time: Some(Duration::from_secs(30)),
     memory: Some(1024 * 1024 * 1024),
+    checked: true,
 };
 
 fn main() -> ExitCode {

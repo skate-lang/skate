@@ -4,6 +4,7 @@ expression: "skate_bytecode::disassemble_files(&code, &keep)"
 input_file: corpus/semantic/ok/loops/skate.toml
 ---
 fn index.total (src/index.sk8) params=1 captures=0 frame=7
+    ; (counts: integer[]) => integer
     ; r0=counts r1=sum r2=items r3=index r4=count
     0  LoadInt r1, 0                        ; 4:19
     1  Move r2, r0                          ; 5:28
@@ -20,6 +21,7 @@ fn index.total (src/index.sk8) params=1 captures=0 frame=7
    12  Return r5
 
 fn index.cheapest (src/index.sk8) params=1 captures=0 frame=9
+    ; (prices: Map<string, decimal>) => string
     ; r0=prices r1=best r2=lowest r3=iterator r4=value r5=key r6=value
     0  LoadConst r1, ""                     ; 12:20
     1  LoadConst r2, 1000.0d                ; 13:22
@@ -45,6 +47,7 @@ fn index.cheapest (src/index.sk8) params=1 captures=0 frame=9
    21  Return r7
 
 fn index.hasTag (src/index.sk8) params=2 captures=0 frame=6
+    ; (tags: Set<string>, wanted: string) => boolean
     ; r0=tags r1=wanted r2=iterator r3=tag
     0  Move r4, r0                          ; 24:26
     1  CallNative r4, native iterate, 1     ; 24:5
@@ -65,6 +68,7 @@ fn index.hasTag (src/index.sk8) params=2 captures=0 frame=6
    16  Return r4
 
 fn index.firstLong (src/index.sk8) params=1 captures=0 frame=5
+    ; (words: Iterator<string>) => null | string
     ; r0=words r1=iterator r2=word
     0  Move r1, r0                          ; 33:26
     1  Copy r4, r1                          ; 33:5
@@ -87,6 +91,7 @@ fn index.firstLong (src/index.sk8) params=1 captures=0 frame=5
    18  Return r3
 
 fn index.countdown (src/index.sk8) params=1 captures=0 frame=5
+    ; (from: integer) => integer
     ; r0=from r1=steps r2=step
     0  LoadInt r1, 0                        ; 44:21
     1  Move r2, r0                          ; 45:20

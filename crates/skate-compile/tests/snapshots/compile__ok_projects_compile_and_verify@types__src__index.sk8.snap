@@ -13,11 +13,13 @@ global g21 origin = lib.shapes.origin
 global g22 app = index.app
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=2
+    ; (user: User) => string
     ; r0=user
     0  GetField r1, r0, .name, #1           ; 15:45
     1  Return r1
 
 fn index.label (src/index.sk8) params=3 captures=0 frame=5
+    ; (user: User, prefix: string, suffix: string) => string
     ; r0=user r1=prefix r2=suffix r3=base
     0  Move r4, r0                          ; 18:30
     1  Call r4, index.describe              ; 18:21
@@ -26,6 +28,7 @@ fn index.label (src/index.sk8) params=3 captures=0 frame=5
     4  Return r4
 
 fn index.promote (src/index.sk8) params=2 captures=0 frame=8
+    ; (user: User, level: u8) => Admin
     ; r0=user r1=level
     0  GetField r3, r0, .id, #0             ; 23:17
     1  GetField r4, r0, .name, #1           ; 23:32
@@ -36,11 +39,13 @@ fn index.promote (src/index.sk8) params=2 captures=0 frame=8
     6  Return r2
 
 fn index.first (src/index.sk8) params=1 captures=0 frame=2
+    ; (items: $Item[]) => null | $Item
     ; r0=items
     0  LoadNull r1                          ; 25:52
     1  Return r1
 
 fn index.apply (src/index.sk8) params=2 captures=0 frame=5
+    ; (value: integer, step: (integer) => integer) => integer
     ; r0=value r1=step
     0  Move r3, r1                          ; 27:78
     1  Move r4, r0                          ; 27:83
@@ -49,6 +54,7 @@ fn index.apply (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.counter (src/index.sk8) params=1 captures=0 frame=8
+    ; (start: integer) => integer
     ; r0=start r1=count
     0  Move r1, r0                          ; 30:21
     1  LoadInt r2, 1                        ; 31:14
@@ -80,6 +86,7 @@ fn index.counter (src/index.sk8) params=1 captures=0 frame=8
    27  Return r2
 
 fn index.nicknameOrName (src/index.sk8) params=1 captures=0 frame=3
+    ; (user: User) => string
     ; r0=user
     0  GetField r1, r0, .nickname, #2       ; 44:51
     1  IsNull r2, r1
@@ -88,6 +95,7 @@ fn index.nicknameOrName (src/index.sk8) params=1 captures=0 frame=3
     4  Return r1
 
 fn index.summary (src/index.sk8) params=1 captures=0 frame=19
+    ; (admin: Admin) => string
     ; r0=admin r1=user r2=value r3=id r4=fullName r5=big r6=arg0 r7=arg2 r8=arg1 r9=also r10=doubled r11=tripled r12=top r13=point r14=far
     0  Copy r1, r0                          ; 47:27
     1  Copy r2, r0                          ; 48:41
@@ -134,6 +142,7 @@ fn index.summary (src/index.sk8) params=1 captures=0 frame=19
    42  Return r15
 
 fn index.drafts (src/index.sk8) params=0 captures=0 frame=6
+    ; () => User
     ; r0=draft
     0  LoadInt r1, 1                        ; 60:28
     1  LoadConst r2, "ann"                  ; 60:37
@@ -147,6 +156,7 @@ fn index.drafts (src/index.sk8) params=0 captures=0 frame=6
     9  Return r1
 
 fn index.local (src/index.sk8) params=1 captures=0 frame=4
+    ; (count: integer) => integer
     ; r0=count r1=row
     0  Move r2, r0                          ; 66:30
     1  LoadNull r3                          ; 66:43
@@ -155,6 +165,7 @@ fn index.local (src/index.sk8) params=1 captures=0 frame=4
     4  Return r2
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=5
+    ; (request: Request<{}>, response: Response, context: {}) => Response
     ; r0=request r1=response r2=context r3=user
     0  Call r4, index.drafts                ; 71:21
     1  Move r3, r4
@@ -162,6 +173,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=5
     3  Return r4
 
 fn lib.shapes.distance (src/lib/shapes.sk8) params=2 captures=0 frame=7
+    ; (a: Point, b: Point) => float
     ; r0=a r1=b r2=dx r3=dy
     0  GetField r4, r0, .x, #0              ; 8:19
     1  GetField r5, r1, .x, #0              ; 8:25
@@ -175,6 +187,7 @@ fn lib.shapes.distance (src/lib/shapes.sk8) params=2 captures=0 frame=7
     9  Return r4
 
 fn lib.shapes.scale (src/lib/shapes.sk8) params=2 captures=0 frame=7
+    ; (circle: Circle, factor: float) => Circle
     ; r0=circle r1=factor
     0  GetField r3, r0, .name, #0           ; 14:20
     1  GetField r4, r0, .center, #1         ; 14:41
@@ -184,57 +197,68 @@ fn lib.shapes.scale (src/lib/shapes.sk8) params=2 captures=0 frame=7
     5  Return r2
 
 fn index.limit (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<u8, $Error>
     0  LoadInt r0, 200                      ; 8:22
     1  Return r0
 
 fn index.ratio (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<decimal, $Error>
     0  LoadInt r1, 7                        ; 9:18
     1  LoadInt r2, 2                        ; 9:22
     2  DivS64 r0, r1, r2                    ; 9:18
     3  Return r0
 
 fn index.pi (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<float, $Error>
     0  LoadConst r0, 3.14159                ; 10:22
     1  Return r0
 
 fn index.names (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<string[], $Error>
     0  LoadConst r1, "ann"                  ; 11:19
     1  LoadConst r2, "bob"                  ; 11:26
     2  MakeArray r0, r1, 2                  ; 11:18
     3  Return r0
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
     0  MakeArray r0, r1, 0                  ; 12:28
     1  Return r0
 
 fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "hello"                ; 13:21
     1  Return r0
 
 fn index.label#default.prefix (src/index.sk8) params=1 captures=0 frame=2
+    ; (user: User) => string
     ; r0=user
     0  LoadConst r1, "user"                 ; 17:48
     1  Return r1
 
 fn index.summary#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (n: integer) => integer
     ; r0=n
     0  LoadInt r2, 2                        ; 51:45
     1  MulS64 r1, r0, r2                    ; 51:41
     2  Return r1
 
 fn index.summary#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; (n: integer) => integer
     ; r0=n
     0  LoadInt r2, 3                        ; 52:62
     1  MulS64 r1, r0, r2                    ; 52:58
     2  Return r1
 
 fn lib.shapes.origin (src/lib/shapes.sk8) params=0 captures=0 frame=3
+    ; () => Result<Point, $Error>
     0  LoadConst r1, 0.0                    ; 5:37
     1  LoadConst r2, 0.0                    ; 5:45
     2  MakeRecord r0, Point, r1             ; 5:32
     3  Return r0
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 75:54
     1  MakeRecord r1, {}, r4                ; 75:73

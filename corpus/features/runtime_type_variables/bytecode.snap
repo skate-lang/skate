@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a type variable known only from an argument's type, or captured by a closure, reaches the code that needs it as a type when it runs"
 ---
 fn index.main (src/index.sk8) params=0 captures=0 frame=33
+    ; () => { boxed: string, handed: string, read: string[], wrong: string }
     ; r0=result r1=visitor r2=result r3=order r4=readOrder r5=readVisitor r6=result r7=first r8=result r9=second r10=result r11=handed r12=matched r13=wrong r14=result r15=check
     0  LoadConst r19, type Visitor          ; 35:35
     1  LoadConst r20, "a"                   ; 35:44
@@ -130,6 +131,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=33
   123  Return r16
 
 fn index.reader#1 (src/index.sk8) params=1 captures=0 frame=15
+    ; (text: string) => Result<$Data, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
     0  LoadConst r1, type $Data             ; 25:88
     1  Move r2, r0                          ; 25:95
@@ -151,6 +153,7 @@ fn index.reader#1 (src/index.sk8) params=1 captures=0 frame=15
    17  Return r5
 
 fn index.Box.open<Visitor> (src/index.sk8) params=3 captures=0 frame=17
+    ; (self: Box<Visitor>, text: string, $Data: type Visitor) => Result<Visitor, DecodeError | InvalidJson>
     ; r0=self r1=text r2=$Data r3=arg0 r4=arg1 r5=arg2 r6=arg3
     0  LoadConst r3, type Visitor           ; 20:60
     1  Move r4, r1                          ; 20:67
@@ -172,12 +175,14 @@ fn index.Box.open<Visitor> (src/index.sk8) params=3 captures=0 frame=17
    17  Return r7
 
 fn index.Box.create<Visitor> (src/index.sk8) params=2 captures=0 frame=4
+    ; ($Data: type Visitor, label: string) => Box<Visitor>
     ; r0=$Data r1=label
     0  Move r3, r1                          ; 13:86
     1  MakeRecord r2, Box, r3               ; 13:84
     2  Return r2
 
 fn index.Box.open<Order> (src/index.sk8) params=3 captures=0 frame=17
+    ; (self: Box<Order>, text: string, $Data: type Order) => Result<Order, DecodeError | InvalidJson>
     ; r0=self r1=text r2=$Data r3=arg0 r4=arg1 r5=arg2 r6=arg3
     0  LoadConst r3, type Order             ; 20:60
     1  Move r4, r1                          ; 20:67
@@ -199,24 +204,28 @@ fn index.Box.open<Order> (src/index.sk8) params=3 captures=0 frame=17
    17  Return r7
 
 fn index.Box.create<Order> (src/index.sk8) params=2 captures=0 frame=4
+    ; ($Data: type Order, label: string) => Box<Order>
     ; r0=$Data r1=label
     0  Move r3, r1                          ; 13:86
     1  MakeRecord r2, Box, r3               ; 13:84
     2  Return r2
 
 fn index.reader<Order> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Data: type Order) => (string) => Result<Order, DecodeError | InvalidJson>
     ; r0=$Data
     0  MakeClosure r2, index.reader#1<Order> ; 25:66
     1  Move r1, r2
     2  Return r1
 
 fn index.reader<Visitor> (src/index.sk8) params=1 captures=0 frame=3
+    ; ($Data: type Visitor) => (string) => Result<Visitor, DecodeError | InvalidJson>
     ; r0=$Data
     0  MakeClosure r2, index.reader#1<Visitor> ; 25:66
     1  Move r1, r2
     2  Return r1
 
 fn index.viaBox<Visitor> (src/index.sk8) params=2 captures=0 frame=8
+    ; ($Data: type Visitor, text: string) => Result<Visitor, DecodeError | InvalidJson>
     ; r0=$Data r1=text
     0  LoadConst r6, type Visitor           ; 31:59
     1  LoadConst r7, "handed"               ; 31:66
@@ -229,6 +238,7 @@ fn index.viaBox<Visitor> (src/index.sk8) params=2 captures=0 frame=8
     8  Return r2
 
 fn index.reader#1<Visitor> (src/index.sk8) params=1 captures=0 frame=15
+    ; (text: string) => Result<Visitor, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
     0  LoadConst r1, type Visitor           ; 25:88
     1  Move r2, r0                          ; 25:95
@@ -250,6 +260,7 @@ fn index.reader#1<Visitor> (src/index.sk8) params=1 captures=0 frame=15
    17  Return r5
 
 fn index.reader#1<Order> (src/index.sk8) params=1 captures=0 frame=15
+    ; (text: string) => Result<Order, DecodeError | InvalidJson>
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3
     0  LoadConst r1, type Order             ; 25:88
     1  Move r2, r0                          ; 25:95

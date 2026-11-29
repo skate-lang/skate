@@ -124,7 +124,8 @@ pub enum Tests {
 }
 
 /// Loads a project with the standard library's natives, under the
-/// `development` profile's parameters (as `skate test` does by default).
+/// `development` profile's parameters, computing its top-level constants
+/// in a checked run (`Limits::checked`), as `skate test` does by default.
 pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let parameters = development_parameters(project).map_err(LoadError::Io)?;
     let destinations = development_destinations(project).map_err(LoadError::Io)?;
@@ -145,7 +146,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let loaded = load_with(
         project,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &parameters,
         Tests::Include,
     )?;
@@ -642,8 +643,8 @@ pub fn validate(code: &Code, natives: &NativeTable) -> Result<(), LoadError> {
     let missing: Vec<String> = code
         .natives
         .iter()
-        .filter(|name| natives.get(name).is_none())
-        .cloned()
+        .filter(|native| natives.get(&native.name).is_none())
+        .map(|native| native.name.clone())
         .collect();
     if missing.is_empty() {
         Ok(())

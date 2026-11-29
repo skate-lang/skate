@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`self` functions and getters, called or read with `.` on a value of their type"
 ---
 fn index.User.fullName (src/index.sk8) params=1 captures=0 frame=6
+    ; (self: User) => string
     ; r0=self
     0  GetField r3, r0, .first, #0          ; 10:43
     1  LoadConst r4, " "                    ; 10:41
@@ -12,6 +13,7 @@ fn index.User.fullName (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
+    ; (self: User) => string
     ; r0=self r1=arg0 r2=arg1 r3=arg2 r4=entry r5=arg0 r6=arg1 r7=arg2 r8=entry
     0  GetField r1, r0, .first, #0          ; 18:7
     1  LoadConst r2, ""                     ; 18:24
@@ -59,6 +61,7 @@ fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
    43  Return r9
 
 fn index.Admin.describe (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: Admin) => string
     ; r0=self
     0  Move r3, r0                          ; 22:55
     1  Call r3, index.User.fullName
@@ -68,6 +71,7 @@ fn index.Admin.describe (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.shout (src/index.sk8) params=1 captures=0 frame=5
+    ; (user: User) => string
     ; r0=user
     0  Move r4, r0                          ; 25:42
     1  Call r4, index.User.fullName
@@ -79,6 +83,7 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=5
     7  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=19
+    ; () => { chained: string, length: integer, property: string, self: string, subtype: string }
     ; r0=ada r1=user r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r7, "Ada"                  ; 34:35
     1  LoadConst r8, "L"                    ; 34:48

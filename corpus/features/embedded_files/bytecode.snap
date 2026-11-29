@@ -10,6 +10,7 @@ embedded #2 "assets/raw.bin": 3 bytes, sha256 c933d2fe5a3675b959c287c271739ac2db
 embedded #3 "assets/empty.txt": 0 bytes, sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=37
+    ; () => { emptyLength: integer, oneHash: string, oneHex: string, oneName: string, onePath: string, rawHash: string, rawHex: string, same: boolean, twoHash: string, twoHex: string }
     ; r0=raw r1=again
     0  LoadConst r0, embedded #2 "assets/raw.bin" ; 26:20
     1  LoadConst r1, embedded #0 "assets/one.txt" ; 28:22
@@ -73,9 +74,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    59  Return r2
 
 fn index.one (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #0 "assets/one.txt" ; 9:16
     1  Return r0
 
 fn index.two (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #1 "assets/two.txt" ; 10:30
     1  Return r0

@@ -8,6 +8,7 @@ global g17 twoMembers = index.twoMembers
 global g18 zeros = index.zeros
 
 fn index.fromHex (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => bytes
     ; r0=text r1=result
     0  Move r3, r0                          ; 27:59
     1  Call r3, @skate.bytes.bytes.fromHex  ; 27:45
@@ -21,6 +22,7 @@ fn index.fromHex (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.asText (src/index.sk8) params=1 captures=0 frame=6
+    ; (data: bytes) => string
     ; r0=data r1=result
     0  Move r3, r0                          ; 29:51
     1  CallNative r3, native text_from_bytes, 1 ; 29:44
@@ -34,6 +36,7 @@ fn index.asText (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.outcome (src/index.sk8) params=3 captures=0 frame=22
+    ; (data: bytes, format: 'gzip' | 'zstd', maxBytes: integer) => string
     ; r0=data r1=format r2=maxBytes r3=matched r4=failed r5=plain
     0  Move r7, r0                          ; 36:32
     1  Move r8, r1                          ; 36:38
@@ -69,6 +72,7 @@ fn index.outcome (src/index.sk8) params=3 captures=0 frame=22
    31  Return r6
 
 fn index.problem (src/index.sk8) params=3 captures=0 frame=18
+    ; (data: bytes, format: 'gzip' | 'zstd', maxBytes: integer) => string
     ; r0=data r1=format r2=maxBytes r3=matched r4=failed r5=plain
     0  Move r7, r0                          ; 45:32
     1  Move r8, r1                          ; 45:38
@@ -100,6 +104,7 @@ fn index.problem (src/index.sk8) params=3 captures=0 frame=18
    27  Return r6
 
 fn index.sample (src/index.sk8) params=0 captures=0 frame=30
+    ; () => bytes
     ; r0=lines r1=i r2=entry
     0  MakeArray r0, r3, 0                  ; 52:31
     1  LoadInt r1, 0                        ; 53:17
@@ -151,6 +156,7 @@ fn index.sample (src/index.sk8) params=0 captures=0 frame=30
    47  Return r3
 
 fn index.roundTrips (src/index.sk8) params=1 captures=0 frame=23
+    ; (data: bytes) => boolean
     ; r0=data r1=formats r2=levels r3=items r4=index r5=format r6=items r7=index r8=level r9=packed r10=arg0 r11=arg1 r12=arg2 r13=result r14=back
     0  LoadConst r15, "gzip"                ; 62:46
     1  LoadConst r16, "zstd"                ; 62:54
@@ -217,6 +223,7 @@ fn index.roundTrips (src/index.sk8) params=1 captures=0 frame=23
    62  Return r15
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=159
+    ; () => { bomb: string, bombFits: integer, cutShort: string, empty: string, exact: string, gzipHeader: string, levels: boolean, members: string, oneOver: string, readGzip: string, readZstd: string, roundTrips: boolean, trailing: string, wrongFormat: string, zstdHeader: string }
     ; r0=data r1=hello r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2 r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg0 r19=arg1 r20=arg2 r21=arg0 r22=arg1 r23=arg2 r24=arg0 r25=arg1 r26=arg2 r27=arg0 r28=arg1 r29=arg2 r30=arg0 r31=arg1 r32=arg2 r33=written r34=written r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written
     0  Call r48, index.sample               ; 93:21
     1  Move r0, r48
@@ -427,24 +434,29 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
   206  Return r48
 
 fn index.helloGzip (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "1f8b0800000000000003cb48cdc9c9d75128ce4e2c4905004bf6356e0c000000" ; 17:22
     1  Return r0
 
 fn index.helloZstd (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "28b52ffd045861000068656c6c6f2c20736b617465db8bec25" ; 19:22
     1  Return r0
 
 fn index.twoMembers (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<string, $Error>
     0  LoadConst r1, "1f8b0800000000000003cbcf4b5500004961ac2304000000" ; 22:23
     1  LoadConst r2, "1f8b08000000000000032b29cf0700668aca1103000000" ; 23:5
     2  ConcatStr r0, r1, r2                 ; 22:23
     3  Return r0
 
 fn index.zeros (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "28b52ffd04684c000008000100fcff39100202001000020010000200100002001000020010000200100003120a00ccaeca39" ; 25:18
     1  Return r0
 
 fn index.outcome#default.maxBytes (src/index.sk8) params=2 captures=0 frame=3
+    ; (data: bytes, format: 'gzip' | 'zstd') => integer
     ; r0=data r1=format
     0  LoadInt r2, 8388608                  ; 35:25
     1  Return r2

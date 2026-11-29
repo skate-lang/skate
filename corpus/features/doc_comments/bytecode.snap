@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "doc comments on a file, declarations, a record's field, getter and setter, and a union's alternatives, with code that runs as it would without them"
 ---
 fn index.Shape.label (src/index.sk8) params=1 captures=0 frame=8
+    ; (self: Shape) => string
     ; r0=self
     0  GetField r4, r0, .kind, #0           ; 27:40
     1  ToText r3, r4, s64
@@ -14,6 +15,7 @@ fn index.Shape.label (src/index.sk8) params=1 captures=0 frame=8
     7  Return r1
 
 fn index.name (src/index.sk8) params=1 captures=0 frame=3
+    ; (name: string) => string
     ; r0=name
     0  Move r2, r0                          ; 25:29
     1  Call r2, @skate.string.string.toUpperCase
@@ -21,6 +23,7 @@ fn index.name (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.Shape.square (src/index.sk8) params=1 captures=0 frame=6
+    ; (side: integer) => Shape
     ; r0=side
     0  LoadConst r2, "square"               ; 31:65
     1  Move r3, r0                          ; 31:75
@@ -31,6 +34,7 @@ fn index.Shape.square (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.Shape.area (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: Shape) => integer
     ; r0=self
     0  GetField r2, r0, .side, #1           ; 34:43
     1  GetField r3, r0, .side, #1           ; 34:55
@@ -38,6 +42,7 @@ fn index.Shape.area (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=8
+    ; () => { area: integer, kind: 'circle' | 'square', label: string, name: string }
     ; r0=square
     0  LoadInt r1, 2                        ; 38:36
     1  Call r1, index.Shape.square          ; 38:23

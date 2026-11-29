@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a step can take the handler it hands on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes"
 ---
 fn index.greet (src/index.sk8) params=3 captures=0 frame=11
+    ; (request: Request<{}>, response: Response, context: Named) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 13:8
     1  GetField r8, r2, .site, #0           ; 13:27
@@ -16,6 +17,7 @@ fn index.greet (src/index.sk8) params=3 captures=0 frame=11
     9  Return r3
 
 fn index.requireName (src/index.sk8) params=4 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Named) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context
     0  GetField r6, r0, .url, #3            ; 22:9
     1  GetField r5, r6, .path, #3
@@ -43,6 +45,7 @@ fn index.requireName (src/index.sk8) params=4 captures=0 frame=14
    23  Return r4
 
 fn index.wrap (src/index.sk8) params=1 captures=0 frame=4
+    ; (next: (Request<{}>, Response, Named) => Result<Response, Error>) => (Request<{}>, Response, Context) => Result<Response, Error>
     ; r0=next r1=wrapped
     0  Move r3, r0                          ; 30:24
     1  MakeClosure r2, index.wrap#1
@@ -51,6 +54,7 @@ fn index.wrap (src/index.sk8) params=1 captures=0 frame=4
     4  Return r2
 
 fn index.show (src/index.sk8) params=1 captures=0 frame=13
+    ; (sent: Result<Response, Error>) => string
     ; r0=sent r1=result r2=response r3=result
     0  Move r1, r0                          ; 39:25
     1  IsFailure r4, r1
@@ -76,6 +80,7 @@ fn index.show (src/index.sk8) params=1 captures=0 frame=13
    21  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=132
+    ; () => { direct: string, refused: string, routed: string }
     ; r0=context r1=arg0 r2=arg1 r3=routes r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=arg4 r9=arg5 r10=arg6 r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=arg4 r16=arg5 r17=arg6 r18=arg0 r19=arg1 r20=arg2 r21=arg3 r22=arg4 r23=arg5 r24=arg6
     0  LoadConst r25, "docs"                ; 44:40
     1  MakeRecord r0, Context, r25          ; 44:32
@@ -251,6 +256,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=132
   171  Return r25
 
 fn index.wrap#1 (src/index.sk8) params=3 captures=1 frame=9
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (next: (Request<{}>, Response, Named) => Result<Response, Error>)
     ; r0=request r1=response r2=context r3=next
     0  GetCapture r3, capture 0
     1  Move r5, r0                          ; 34:47

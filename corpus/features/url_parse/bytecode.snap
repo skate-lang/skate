@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports"
 ---
 fn index.destination (src/index.sk8) params=1 captures=0 frame=14
+    ; (text: string) => string
     ; r0=text r1=matched r2=url r3=failed
     0  Move r5, r0                          ; 7:67
     1  Call r5, @skate.http.Url.parse       ; 7:57
@@ -33,6 +34,7 @@ fn index.destination (src/index.sk8) params=1 captures=0 frame=14
    26  Return r4
 
 fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
+    ; (text: string) => string
     ; r0=text r1=matched r2=failed
     0  Move r4, r0                          ; 12:63
     1  Call r4, @skate.http.Url.parse       ; 12:53
@@ -58,6 +60,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=56
+    ; () => { destinations: string[], parts: string, refused: string[], root: string }
     ; r0=result r1=url r2=result
     0  LoadConst r3, "HTTPS://API.Example.com/v1/hooks/a%2Fb?id=7&x=1" ; 23:30
     1  Call r3, @skate.http.Url.parse       ; 23:20

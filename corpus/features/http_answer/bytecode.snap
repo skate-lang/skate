@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`response.answer(failed)` gives an `HttpError` its status and message, and anything else a bare 500 with its message logged, never sent"
 ---
 fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NoEntry) => string
     ; r0=self
     0  LoadConst r2, "no entry "            ; 12:40
     1  GetField r4, r0, .id, #0             ; 12:51
@@ -11,11 +12,13 @@ fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.NoEntry.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: NoEntry) => integer
     ; r0=self
     0  LoadGlobal r1, g5 Status.notFound    ; 13:40
     1  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=10
+    ; (id: integer) => Result<Response, Error>
     ; r0=id
     0  LoadInt r2, 7                        ; 17:36
     1  Eq r1, r0, r2                        ; 17:30
@@ -47,6 +50,7 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=10
    27  Return r1
 
 fn index.sent (src/index.sk8) params=1 captures=0 frame=18
+    ; (answered: Response) => string
     ; r0=answered r1=result
     0  GetField r7, r0, .status, #2         ; 24:7
     1  ToText r6, r7, s64
@@ -75,6 +79,7 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=18
    24  Return r2
 
 fn index.handle (src/index.sk8) params=1 captures=0 frame=9
+    ; (id: integer) => string
     ; r0=id r1=result
     0  Move r4, r0                          ; 27:15
     1  Call r4, index.find                  ; 27:10
@@ -93,6 +98,7 @@ fn index.handle (src/index.sk8) params=1 captures=0 frame=9
    14  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=16
+    ; () => { client: string, kept: string, logged: string[], server: string }
     ; r0=client r1=server r2=written r3=written r4=written r5=written
     0  LoadInt r6, 7                        ; 30:30
     1  Call r6, index.handle                ; 30:23
@@ -119,6 +125,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=16
    22  Return r6
 
 fn index.handle#1 (src/index.sk8) params=1 captures=0 frame=11
+    ; (error: Error) => Response
     ; r0=error r1=arg0 r2=arg1 r3=arg2
     0  Call r5, @skate.test.createResponse  ; 27:39
     1  Move r1, r5
@@ -135,6 +142,7 @@ fn index.handle#1 (src/index.sk8) params=1 captures=0 frame=11
    12  Return r4
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r4, r0, .level, #0          ; 35:44
     1  ToText r3, r4, s64

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "an SVG animation's timing takes holes, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
 ---
 fn index.fade (src/index.sk8) params=2 captures=0 frame=11
+    ; (duration: string, trigger: string) => Html
     ; r0=duration r1=trigger
     0  LoadConst r6, "<svg><rect width=\"10\" height=\"10\"><animate attributeName=\"opacity\" values=\"0;1\"" ; 10:5
     1  Escape r7, r0, Attribute whole "dur" ; 10:96
@@ -16,6 +17,7 @@ fn index.fade (src/index.sk8) params=2 captures=0 frame=11
     9  Return r2
 
 fn index.unknown (src/index.sk8) params=1 captures=0 frame=6
+    ; (value: string) => Html
     ; r0=value
     0  LoadConst r3, "<set"                 ; 13:45
     1  Escape r4, r0, Attribute whole "to"  ; 13:60
@@ -25,6 +27,7 @@ fn index.unknown (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=6
+    ; () => { fade: Html, unknown: Html }
     0  LoadConst r3, "2s"                   ; 18:20
     1  LoadConst r4, "tap\""                ; 18:26
     2  Call r3, index.fade                  ; 18:15

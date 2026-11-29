@@ -8,6 +8,7 @@ global g16 prices = index.prices
 global g17 entries = index.entries
 
 fn index.average (src/index.sk8) params=2 captures=0 frame=5
+    ; (total: integer, count: u8) => decimal
     ; r0=total r1=count
     0  Convert r3, r0, s64, decimal         ; 6:67
     1  Convert r4, r1, u8, decimal          ; 6:84
@@ -15,6 +16,7 @@ fn index.average (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.level (src/index.sk8) params=1 captures=0 frame=6
+    ; (score: integer) => Result<u8, OutOfRange>
     ; r0=score r1=result r2=small
     0  Convert r1, r0, s64, u8              ; 10:26
     1  IsFailure r3, r1                     ; 10:22
@@ -28,6 +30,7 @@ fn index.level (src/index.sk8) params=1 captures=0 frame=6
     9  Return r3
 
 fn index.names (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Map<integer, string>
     ; r0=out
     0  MakeRecord r1, {}, r3                ; 22:41
     1  LoadConst r2, type {}
@@ -49,6 +52,7 @@ fn index.names (src/index.sk8) params=0 captures=0 frame=5
    17  Return r1
 
 fn index.tags (src/index.sk8) params=1 captures=0 frame=3
+    ; (words: string[]) => Set<string>
     ; r0=words
     0  Move r2, r0                          ; 28:62
     1  CallNative r2, native set_from, 1    ; 28:58
@@ -56,10 +60,12 @@ fn index.tags (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.limit (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<u16, $Error>
     0  LoadInt r0, 1000                     ; 15:29
     1  Return r0
 
 fn index.prices (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Map<string, decimal>, $Error>
     0  LoadConst r3, 1.20d                  ; 17:39
     1  LoadConst r4, 0.95d                  ; 17:51
     2  MakeRecord r1, { apple: decimal, pear: decimal }, r3 ; 17:30
@@ -69,6 +75,7 @@ fn index.prices (src/index.sk8) params=0 captures=0 frame=5
     6  Return r0
 
 fn index.entries (src/index.sk8) params=0 captures=0 frame=4
+    ; () => Result<Set<{ key: string, value: decimal }>, $Error>
     0  LoadGlobal r2, g16 prices            ; 30:31
     1  LoadConst r3, type { key: string, value: decimal }
     2  CallNative r2, native map_entries, 2

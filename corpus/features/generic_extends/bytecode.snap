@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a generic record is a subtype of what it extends, with its own type arguments put into the parent"
 ---
 fn index.$N extends Named.greet (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: $N) => string
     ; r0=self
     0  LoadConst r2, "hi "                  ; 13:54
     1  GetField r3, r0, .name, #0           ; 13:59
@@ -10,11 +11,13 @@ fn index.$N extends Named.greet (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=2
+    ; (named: Named) => string
     ; r0=named
     0  GetField r1, r0, .name, #0           ; 14:45
     1  Return r1
 
 fn index.total (src/index.sk8) params=1 captures=0 frame=7
+    ; (listing: Listing<integer>) => integer
     ; r0=listing r1=sum r2=items r3=index r4=n
     0  LoadInt r1, 0                        ; 16:19
     1  GetField r2, r0, .items, #0          ; 17:24
@@ -31,6 +34,7 @@ fn index.total (src/index.sk8) params=1 captures=0 frame=7
    12  Return r5
 
 fn index.count (src/index.sk8) params=1 captures=0 frame=3
+    ; (listing: Listing<$Item>) => integer
     ; r0=listing
     0  GetField r2, r0, .items, #0          ; 22:56
     1  Call r2, @skate.array.$Item[].length
@@ -38,6 +42,7 @@ fn index.count (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    ; () => { counted: integer, greeted: string, named: string, total: integer }
     ; r0=tagged r1=page r2=written r3=written r4=written r5=written
     0  LoadConst r6, "Ada"                  ; 25:38
     1  LoadInt r7, 3                        ; 25:50

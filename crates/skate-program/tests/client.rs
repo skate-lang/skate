@@ -122,7 +122,7 @@ export constant main = (): string => match (HttpClient.configure(
 }
 
 fn quick(call: &Call<'_>) -> String {
-    run(call, Limits::default())
+    run(call, Limits::default().enable_checks())
 }
 
 /// A server on 127.0.0.1 that answers each connection with `answer`,
@@ -241,7 +241,7 @@ fn the_requests_own_deadline_cuts_the_timeout_short() {
     // The client would wait 10 seconds; the request has half of one.
     let limits = Limits {
         time: Some(Duration::from_millis(500)),
-        ..Limits::default()
+        ..Limits::default().enable_checks()
     };
     let outcome = run(
         &Call {

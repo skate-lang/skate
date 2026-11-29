@@ -7,6 +7,7 @@ global g16 others = index.others
 global g17 empty = index.empty
 
 fn index.append (src/index.sk8) params=1 captures=0 frame=5
+    ; (note: Note) => Result<void, Error>
     ; r0=note r1=names
     0  GetField r2, r0, .table, #0          ; 24:21
     1  Call r2, @skate.process.Shared.get
@@ -25,6 +26,7 @@ fn index.append (src/index.sk8) params=1 captures=0 frame=5
    14  Return r2
 
 fn index.appendThenFail (src/index.sk8) params=1 captures=0 frame=7
+    ; (note: Note) => Result<void, Error>
     ; r0=note r1=result
     0  Move r3, r0                          ; 32:16
     1  Call r3, index.append                ; 32:9
@@ -44,6 +46,7 @@ fn index.appendThenFail (src/index.sk8) params=1 captures=0 frame=7
    15  ReturnNull
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=9
+    ; (table: Shared<string[]>) => string
     ; r0=table
     0  LoadConst r3, "["                    ; 37:55
     1  Move r7, r0                          ; 37:58
@@ -58,6 +61,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.later (src/index.sk8) params=1 captures=0 frame=6
+    ; (seconds: integer) => Timestamp
     ; r0=seconds
     0  Call r4, @skate.timestamp.Timestamp.now ; 40:51
     1  Move r2, r4
@@ -69,6 +73,7 @@ fn index.later (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.wait (src/index.sk8) params=1 captures=0 frame=4
+    ; (seconds: integer) => void
     ; r0=seconds
     0  Move r3, r0                          ; 42:78
     1  Call r3, @skate.timestamp.Duration.fromSeconds ; 42:57
@@ -78,6 +83,7 @@ fn index.wait (src/index.sk8) params=1 captures=0 frame=4
     5  ReturnNull
 
 fn index.tenSeconds (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=table r1=before
     0  LoadGlobal r2, g17 empty             ; 46:36
     1  LoadConst r3, type string[]          ; 46:22
@@ -112,6 +118,7 @@ fn index.tenSeconds (src/index.sk8) params=0 captures=0 frame=11
    30  Return r2
 
 fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=table r1=before
     0  LoadGlobal r2, g17 empty             ; 57:36
     1  LoadConst r3, type string[]          ; 57:22
@@ -157,6 +164,7 @@ fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
    41  Return r2
 
 fn index.cancelled (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=table
     0  LoadGlobal r1, g17 empty             ; 69:36
     1  LoadConst r2, type string[]          ; 69:22
@@ -190,6 +198,7 @@ fn index.cancelled (src/index.sk8) params=0 captures=0 frame=10
    29  Return r1
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=table
     0  LoadGlobal r1, g17 empty             ; 79:36
     1  LoadConst r2, type string[]          ; 79:22
@@ -226,6 +235,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=10
    32  Return r1
 
 fn index.tick (src/index.sk8) params=1 captures=0 frame=9
+    ; (context: Tick) => Result<void, Error>
     ; r0=context r1=since
     0  LoadGlobal r3, g15 timers            ; 92:5
     1  LoadConst r4, "tick"                 ; 92:16
@@ -251,6 +261,7 @@ fn index.tick (src/index.sk8) params=1 captures=0 frame=9
    21  Return r2
 
 fn index.repeating (src/index.sk8) params=0 captures=0 frame=13
+    ; () => string
     ; r0=table r1=started
     0  LoadGlobal r2, g17 empty             ; 99:36
     1  LoadConst r3, type string[]          ; 99:22
@@ -285,6 +296,7 @@ fn index.repeating (src/index.sk8) params=0 captures=0 frame=13
    30  Return r2
 
 fn index.past (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=table r1=before
     0  LoadGlobal r2, g17 empty             ; 110:36
     1  LoadConst r3, type string[]          ; 110:22
@@ -316,6 +328,7 @@ fn index.past (src/index.sk8) params=0 captures=0 frame=11
    27  Return r2
 
 fn index.kept (src/index.sk8) params=0 captures=0 frame=9
+    ; () => string
     ; r0=table r1=note
     0  LoadGlobal r2, g17 empty             ; 119:36
     1  LoadConst r3, type string[]          ; 119:22
@@ -344,6 +357,7 @@ fn index.kept (src/index.sk8) params=0 captures=0 frame=9
    24  Return r2
 
 fn index.separate (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=table
     0  LoadGlobal r1, g17 empty             ; 129:36
     1  LoadConst r2, type string[]          ; 129:22
@@ -380,6 +394,7 @@ fn index.separate (src/index.sk8) params=0 captures=0 frame=10
    32  Return r1
 
 fn index.failed (src/index.sk8) params=0 captures=0 frame=17
+    ; () => string
     ; r0=table r1=once r2=entry
     0  LoadGlobal r3, g17 empty             ; 139:36
     1  LoadConst r4, type string[]          ; 139:22
@@ -433,6 +448,7 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=17
    49  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=28
+    ; () => { cancelled: string, failed: string, kept: string, ordered: string, past: string, repeating: string, replaced: string, separate: string, tenSeconds: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
     0  LoadInt r10, 0                       ; 161:10
     1  Call r10, index.wait                 ; 161:5
@@ -468,20 +484,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=28
    31  Return r9
 
 fn index.timers (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Timers, $Error>
     0  Call r1, @skate.process.Timers.create ; 14:19
     1  Move r0, r1
     2  Return r0
 
 fn index.others (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Timers, $Error>
     0  Call r1, @skate.process.Timers.create ; 15:19
     1  Move r0, r1
     2  Return r0
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
     0  MakeArray r0, r1, 0                  ; 17:28
     1  Return r0
 
 fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .level, #0          ; 144:48
     1  LoadConst r3, "error"                ; 144:63

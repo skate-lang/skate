@@ -5,6 +5,7 @@ description: "`cache.call(Type, command)` sends a command and reads the reply as
 global g15 nowhere = index.nowhere
 
 fn index.said (src/index.sk8) params=1 captures=0 frame=7
+    ; (result: Result<string, DecodeError | ConnectError | CommandError>) => string
     ; r0=result r1=result
     0  Move r1, r0                          ; 25:5
     1  IsFailure r3, r1
@@ -19,6 +20,7 @@ fn index.said (src/index.sk8) params=1 captures=0 frame=7
    10  Return r2
 
 fn index.connected (src/index.sk8) params=1 captures=0 frame=7
+    ; (cache: Redis) => Result<string, DecodeError | ConnectError | CommandError>
     ; r0=cache r1=result
     0  Move r3, r0                          ; 35:9
     1  Call r3, @skate.redis.Redis.connect
@@ -35,6 +37,7 @@ fn index.connected (src/index.sk8) params=1 captures=0 frame=7
    12  Return r2
 
 fn index.read (src/index.sk8) params=3 captures=0 frame=60
+    ; (cache: Redis, page: string, visitor: string) => Result<string, DecodeError | ConnectError | CommandError>
     ; r0=cache r1=page r2=visitor r3=result r4=hits r5=result r6=body r7=result r8=known r9=result r10=top r11=result r12=profile r13=result r14=members r15=result r16=fields r17=result r18=set r19=value
     0  Copy r20, r0                         ; 46:25
     1  LoadConst r21, type integer          ; 46:36
@@ -240,6 +243,7 @@ fn index.read (src/index.sk8) params=3 captures=0 frame=60
   201  Return r20
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; () => { called: string, connected: string, refused: string, unanswered: string }
     ; r0=written r1=written r2=written r3=written
     0  LoadGlobal r6, g15 nowhere           ; 65:31
     1  Call r6, index.connected             ; 65:21
@@ -275,6 +279,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    31  Return r4
 
 fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:1"  ; 21:36
     1  Copy r7, r0
@@ -311,6 +316,7 @@ fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
+    ; (error: DecodeError | ConnectError | CommandError) => string
     ; r0=error r1=matched r2=e r3=e r4=e
     0  Move r1, r0                          ; 27:20
     1  IsTag r6, r1, ConnectError           ; 27:13

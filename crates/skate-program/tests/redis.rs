@@ -15,13 +15,13 @@ fn arguments() -> Vec<Vec<u8>> {
     let loaded = skate_program::load_with(
         &project,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &parameters,
         skate_program::Tests::LeaveOut,
     )
     .unwrap();
     let binary = loaded.entry_function("binary").expect("a `binary`");
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let command = run.call(binary, Vec::new()).expect("it runs");
     let Value::Record(record) = &command else {
         panic!("a command is a record: {command:?}");

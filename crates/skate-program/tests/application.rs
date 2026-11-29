@@ -28,7 +28,7 @@ fn load(project: &Project) -> skate_program::Loaded {
     skate_program::load_with(
         project,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &Default::default(),
         skate_program::Tests::LeaveOut,
     )
@@ -60,7 +60,7 @@ fn on_request_is_called_with_the_apps_context() {
     let (_dir, built) = project(&GREETING.replace("GREETING", "hello"));
     let loaded = load(&built);
     let app = *loaded.app.as_ref().expect("an app");
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let request = skate_std::http::request(
         run.vm(),
         "GET",
@@ -92,7 +92,7 @@ export constant app = Application.create(
     );
     let loaded = load(&built);
     let app = *loaded.app.as_ref().expect("an app");
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let request = skate_std::http::request(
         run.vm(),
         "GET",
@@ -116,12 +116,18 @@ fn on_start_reports_its_failure() {
     let (_dir, built) = project(&GREETING.replace("GREETING", "hello"));
     let loaded = load(&built);
     let app = *loaded.app.as_ref().unwrap();
-    assert_eq!(loaded.run(Limits::default()).on_start(app), Ok(()));
+    assert_eq!(
+        loaded.run(Limits::default().enable_checks()).on_start(app),
+        Ok(())
+    );
 
     let (_dir, built) = project(&GREETING.replace("GREETING", "quiet"));
     let loaded = load(&built);
     let app = *loaded.app.as_ref().unwrap();
-    let trap = loaded.run(Limits::default()).on_start(app).unwrap_err();
+    let trap = loaded
+        .run(Limits::default().enable_checks())
+        .on_start(app)
+        .unwrap_err();
     assert_eq!(trap.kind, TrapKind::StartFailure);
     assert_eq!(
         trap.message,

@@ -3,11 +3,13 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Timestamp`: an instant, hiding the number it holds, written as RFC 3339 on a JSON wire"
 ---
 fn index.Ticket.of (src/index.sk8) params=1 captures=0 frame=2
+    ; (number: integer) => Ticket
     ; r0=number
     0  Move r1, r0                          ; 16:61
     1  Return r1
 
 fn index.counts (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=t
     0  LoadInt r1, -1500                    ; 24:46
     1  Call r1, @skate.timestamp.Timestamp.fromMilliseconds ; 24:18
@@ -33,6 +35,7 @@ fn index.counts (src/index.sk8) params=0 captures=0 frame=16
    21  Return r1
 
 fn index.fraction (src/index.sk8) params=0 captures=0 frame=3
+    ; () => string
     0  LoadConst r2, 1700000000500000       ; 30:62
     1  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 30:35
     2  Move r1, r2
@@ -41,6 +44,7 @@ fn index.fraction (src/index.sk8) params=0 captures=0 frame=3
     5  Return r0
 
 fn index.micros (src/index.sk8) params=0 captures=0 frame=3
+    ; () => string
     0  LoadConst r2, 1700000000123456       ; 38:60
     1  Call r2, @skate.timestamp.Timestamp.fromMicroseconds ; 38:33
     2  Move r1, r2
@@ -49,6 +53,7 @@ fn index.micros (src/index.sk8) params=0 captures=0 frame=3
     5  Return r0
 
 fn index.parsed (src/index.sk8) params=0 captures=0 frame=6
+    ; () => string
     ; r0=result
     0  LoadConst r3, "2026-10-29T14:03:00+02:00" ; 43:51
     1  Call r3, @skate.timestamp.Timestamp.parse ; 43:35
@@ -64,6 +69,7 @@ fn index.parsed (src/index.sk8) params=0 captures=0 frame=6
    11  Return r1
 
 fn index.refused (src/index.sk8) params=0 captures=0 frame=18
+    ; () => string
     ; r0=matched r1=error
     0  LoadConst r3, "2026-10-29T14:03:00"  ; 48:57
     1  Call r3, @skate.timestamp.Timestamp.parse ; 48:41
@@ -97,6 +103,7 @@ fn index.refused (src/index.sk8) params=0 captures=0 frame=18
    29  Return r2
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=17
+    ; () => string
     ; r0=earlier r1=later
     0  LoadInt r2, 1762041600               ; 58:46
     1  Call r2, @skate.timestamp.Timestamp.fromSeconds ; 58:24
@@ -124,6 +131,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=17
    23  Return r2
 
 fn index.clock (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=now
     0  Call r1, @skate.timestamp.Timestamp.now ; 66:20
     1  Move r0, r1
@@ -149,6 +157,7 @@ fn index.clock (src/index.sk8) params=0 captures=0 frame=16
    21  Return r1
 
 fn index.encoded (src/index.sk8) params=0 captures=0 frame=9
+    ; () => string
     0  LoadConst r1, type Event             ; 76:9
     1  LoadConst r3, "launch"               ; 78:19
     2  LoadInt r7, 1762041600               ; 79:39
@@ -164,6 +173,7 @@ fn index.encoded (src/index.sk8) params=0 captures=0 frame=9
    12  Return r0
 
 fn index.whether (src/index.sk8) params=1 captures=0 frame=7
+    ; (at: null | Timestamp) => string
     ; r0=at r1=matched r2=t
     0  Move r1, r0                          ; 89:61
     1  IsNotNull r4, r1                     ; 89:54
@@ -181,6 +191,7 @@ fn index.whether (src/index.sk8) params=1 captures=0 frame=7
    13  Return r3
 
 fn index.optional (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
     ; r0=tested
     0  LoadInt r7, 0                        ; 94:67
     1  Call r7, @skate.timestamp.Timestamp.fromSeconds ; 94:45
@@ -204,6 +215,7 @@ fn index.optional (src/index.sk8) params=0 captures=0 frame=15
    19  Return r1
 
 fn index.shownOptional (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=none r1=value
     0  LoadNull r0                          ; 101:39
     1  LoadConst r6, "["                    ; 102:12
@@ -233,6 +245,7 @@ fn index.shownOptional (src/index.sk8) params=0 captures=0 frame=16
    25  Return r2
 
 fn index.decoded (src/index.sk8) params=0 captures=0 frame=27
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=zulu r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=result r11=local r12=value
     0  LoadConst r0, type Reading           ; 112:33
     1  LoadConst r1, "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}" ; 112:42
@@ -307,6 +320,7 @@ fn index.decoded (src/index.sk8) params=0 captures=0 frame=27
    70  Return r13
 
 fn index.refusedJson (src/index.sk8) params=0 captures=0 frame=21
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=matched r5=error
     0  LoadConst r0, type Reading           ; 124:57
     1  LoadConst r1, "{\"at\":\"tuesday\",\"ended\":null}" ; 124:66
@@ -344,6 +358,7 @@ fn index.refusedJson (src/index.sk8) params=0 captures=0 frame=21
    33  Return r6
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=14
+    ; () => string
     ; r0=at r1=half
     0  LoadInt r2, 1762041600               ; 132:41
     1  Call r2, @skate.timestamp.Timestamp.fromSeconds ; 132:19
@@ -369,6 +384,7 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=14
    21  Return r2
 
 fn index.shared (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=count
     0  LoadInt r1, 3                        ; 142:28
     1  MakeRecord r0, { at: integer }, r1   ; 142:22
@@ -387,6 +403,7 @@ fn index.shared (src/index.sk8) params=0 captures=0 frame=11
    14  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; () => { clock: string, counts: string, decoded: string, encoded: string, fraction: string, micros: string, optional: string, ordered: string, parsed: string, refused: string, refusedJson: string, shared: string, shownOptional: string, written: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written r11=written r12=written r13=written
     0  Call r15, index.clock                ; 162:12
     1  Move r0, r15

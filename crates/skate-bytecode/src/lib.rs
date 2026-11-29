@@ -10,9 +10,9 @@ mod verify;
 
 pub use code::{
     Code, Constant, DecimalBits, Dispatch, EmbeddedFile, Function, Global, HookTable, KnownErrors,
-    Layout, Location, TypeDesc,
+    Layout, Location, Native, Signature, TypeDesc,
 };
-pub use disasm::{disassemble, disassemble_files, disassemble_where, type_text};
+pub use disasm::{disassemble, disassemble_files, disassemble_where, signature_text, type_text};
 pub use op::{
     Capture, CmpOp, Count, FieldId, FunctionId, GlobalId, Hint, HookId, Kind, Konst, NativeId, Off,
     Op, Operand, Reg, RequirementId, Site, SlotId, Tag, Width,

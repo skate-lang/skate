@@ -327,6 +327,7 @@ const LOADING: Limits = Limits {
     max_native_depth: 64,
     time: Some(Duration::from_secs(60)),
     memory: Some(512 * 1024 * 1024),
+    checked: false,
 };
 
 fn main() -> ExitCode {

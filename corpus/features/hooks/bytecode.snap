@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "hooks the language calls for you: the operators, `[ ]` and `for`"
 ---
 fn index.@add (src/index.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => Money
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 12:70
     1  GetField r5, r1, .cents, #0          ; 12:83
@@ -11,6 +12,7 @@ fn index.@add (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.@subtract (src/index.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => Money
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 15:20
     1  GetField r5, r1, .cents, #0          ; 15:33
@@ -19,6 +21,7 @@ fn index.@subtract (src/index.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.@multiply (src/index.sk8) params=2 captures=0 frame=5
+    ; (left: Money, times: integer) => Money
     ; r0=left r1=times
     0  GetField r4, r0, .cents, #0          ; 19:77
     1  MulS64 r3, r4, r1
@@ -26,6 +29,7 @@ fn index.@multiply (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.@divide (src/index.sk8) params=2 captures=0 frame=6
+    ; (left: Money, by: integer) => Money
     ; r0=left r1=by
     0  GetField r4, r0, .cents, #0          ; 22:20
     1  Move r5, r1                          ; 22:43
@@ -35,6 +39,7 @@ fn index.@divide (src/index.sk8) params=2 captures=0 frame=6
     5  Return r2
 
 fn index.@remainder (src/index.sk8) params=2 captures=0 frame=5
+    ; (left: Money, by: integer) => Money
     ; r0=left r1=by
     0  GetField r4, r0, .cents, #0          ; 24:75
     1  RemS64 r3, r4, r1
@@ -42,6 +47,7 @@ fn index.@remainder (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.@negate (src/index.sk8) params=1 captures=0 frame=4
+    ; (value: Money) => Money
     ; r0=value
     0  GetField r3, r0, .cents, #0          ; 26:61
     1  NegS64 r2, r3                        ; 26:60
@@ -49,6 +55,7 @@ fn index.@negate (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.@compare (src/index.sk8) params=2 captures=0 frame=5
+    ; (left: Money, right: Money) => 'less' | 'equal' | 'greater'
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 30:62
     1  GetField r4, r1, .cents, #0          ; 30:81
@@ -57,12 +64,14 @@ fn index.@compare (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.@get (src/index.sk8) params=2 captures=0 frame=4
+    ; (self: Shelf, index: integer) => Result<string, IndexOutOfRange>
     ; r0=self r1=index
     0  GetField r3, r0, .books, #0          ; 38:5
     1  IndexGet r2, r3, r1
     2  Return r2
 
 fn index.@set (src/index.sk8) params=3 captures=0 frame=5 mutable_self
+    ; (self: Shelf, index: integer, book: string) => void
     ; r0=self r1=index r2=book
     0  Move r3, r2                          ; 41:25
     1  TakeField r4, r0, .books, #0
@@ -71,6 +80,7 @@ fn index.@set (src/index.sk8) params=3 captures=0 frame=5 mutable_self
     4  ReturnNull
 
 fn index.@iterate (src/index.sk8) params=1 captures=0 frame=6
+    ; (self: Countdown) => Iterator<integer>
     ; r0=self r1=steps r2=at
     0  MakeArray r1, r3, 0                  ; 49:32
     1  GetField r2, r0, .from, #0           ; 50:18
@@ -93,6 +103,7 @@ fn index.@iterate (src/index.sk8) params=1 captures=0 frame=6
    18  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=85
+    ; () => { arithmetic: string, compared: string, indexed: string, walked: string }
     ; r0=a r1=b r2=shelf r3=steps r4=iterator r5=step r6=entry r7=entry r8=indexed r9=tested r10=operand r11=operand
     0  LoadInt r12, 150                     ; 64:33
     1  MakeRecord r0, Money, r12            ; 64:24

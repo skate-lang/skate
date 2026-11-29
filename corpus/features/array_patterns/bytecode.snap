@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "array patterns in `match`, by shape, with the rest of the array bound"
 ---
 fn index.describe (src/index.sk8) params=1 captures=0 frame=40
+    ; (xs: string[]) => string
     ; r0=xs r1=matched r2=items r3=only r4=items r5=first r6=second r7=items r8=head r9=rest
     0  Move r1, r0                          ; 7:54
     1  ArrayLen r12, r1                     ; 7:47
@@ -60,6 +61,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=40
    53  Return r10
 
 fn index.total (src/index.sk8) params=1 captures=0 frame=18
+    ; (xs: integer[]) => integer
     ; r0=xs r1=matched r2=items r3=first r4=rest
     0  Move r1, r0                          ; 16:53
     1  ArrayLen r7, r1                      ; 16:46
@@ -89,6 +91,7 @@ fn index.total (src/index.sk8) params=1 captures=0 frame=18
    25  Return r5
 
 fn index.report (src/index.sk8) params=1 captures=0 frame=17
+    ; (xs: string[]) => string
     ; r0=xs r1=out r2=matched r3=items r4=first r5=rest
     0  LoadConst r1, "none"                 ; 24:19
     1  Move r2, r0                          ; 25:12
@@ -121,6 +124,7 @@ fn index.report (src/index.sk8) params=1 captures=0 frame=17
    28  Return r6
 
 fn index.firstOf (src/index.sk8) params=1 captures=0 frame=19
+    ; (xs: null | string[]) => string
     ; r0=xs r1=matched r2=items r3=first r4=rest
     0  Move r1, r0                          ; 38:60
     1  IsNull r6, r1                        ; 38:53
@@ -157,6 +161,7 @@ fn index.firstOf (src/index.sk8) params=1 captures=0 frame=19
    32  Return r5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=62
+    ; () => string
     ; r0=three
     0  LoadConst r1, "a"                    ; 45:23
     1  LoadConst r2, "b"                    ; 45:28

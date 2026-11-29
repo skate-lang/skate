@@ -3,11 +3,13 @@ source: crates/skate-conformance/tests/features.rs
 description: "a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type"
 ---
 fn index.Circle.label (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Circle) => string
     ; r0=self
     0  LoadConst r1, "circle"               ; 15:51
     1  Return r1
 
 fn index.Circle.area (src/index.sk8) params=1 captures=0 frame=6
+    ; (self: Circle) => integer
     ; r0=self
     0  GetField r3, r0, .radius, #0         ; 17:51
     1  GetField r4, r0, .radius, #0         ; 17:65
@@ -17,11 +19,13 @@ fn index.Circle.area (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.Square.label (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Square) => string
     ; r0=self
     0  LoadConst r1, "square"               ; 19:51
     1  Return r1
 
 fn index.Square.area (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: Square) => integer
     ; r0=self
     0  GetField r2, r0, .side, #0           ; 21:51
     1  GetField r3, r0, .side, #0           ; 21:63
@@ -29,6 +33,7 @@ fn index.Square.area (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=9
+    ; (shape: Shape) => string
     ; r0=shape
     0  Copy r4, r0                          ; 28:49
     1  CallRequired r4, required label, 1
@@ -43,6 +48,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.widest (src/index.sk8) params=1 captures=0 frame=10
+    ; (shapes: Shape[]) => string
     ; r0=shapes r1=best r2=area r3=items r4=index r5=shape
     0  LoadConst r1, "none"                 ; 31:20
     1  LoadInt r2, 0                        ; 32:20
@@ -70,11 +76,13 @@ fn index.widest (src/index.sk8) params=1 captures=0 frame=10
    23  Return r6
 
 fn index.Person.name (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Person) => string
     ; r0=self
     0  GetField r1, r0, .first, #0          ; 46:50
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=17
+    ; () => { named: string, shapes: string, widest: string }
     ; r0=shapes r1=described r2=items r3=index r4=shape r5=person r6=written r7=written r8=written
     0  LoadInt r11, 2                       ; 49:50
     1  MakeRecord r9, Circle, r11           ; 49:40

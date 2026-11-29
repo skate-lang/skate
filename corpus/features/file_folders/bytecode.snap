@@ -6,6 +6,7 @@ global g15 readOnly = index.readOnly
 global g16 entry = index.entry
 
 fn index.kindOf (src/index.sk8) params=1 captures=0 frame=16
+    ; (path: string) => string
     ; r0=path r1=matched r2=found r3=error
     0  Move r5, r0                          ; 8:65
     1  Call r5, @skate.io.File.inspect      ; 8:52
@@ -42,6 +43,7 @@ fn index.kindOf (src/index.sk8) params=1 captures=0 frame=16
    32  Return r4
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
+    ; (result: Result<void, FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 15:72
     1  IsFailure r5, r1                     ; 15:65
@@ -70,6 +72,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=15
    24  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=66
+    ; () => { aboveEntry: string, again: string, deep: string, emptyRemoved: string, entryAgain: string, entryRemoved: string, fileInTheWay: string, fileItself: string, fullRefused: string, fullStill: string, gone: string, inside: string, message: string, readOnly: string, recursive: string, shelfKept: string }
     ; r0=deep r1=inside r2=again r3=entryAgain r4=result r5=fileInTheWay r6=fileItself r7=arg0 r8=arg1 r9=fullRefused r10=fullStill r11=result r12=arg0 r13=arg1 r14=emptyRemoved r15=recursive r16=matched r17=error r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written
     0  LoadConst r35, "work/a/b/c"          ; 45:47
     1  Call r35, @skate.io.File.createFolder ; 45:29
@@ -221,9 +224,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=66
   147  Return r34
 
 fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/new"            ; 23:21
     1  Return r0
 
 fn index.entry (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "work"                 ; 24:18
     1  Return r0

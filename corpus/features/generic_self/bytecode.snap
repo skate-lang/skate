@@ -3,16 +3,19 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type"
 ---
 fn index.User.label (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: User) => string
     ; r0=self
     0  GetField r1, r0, .name, #3           ; 13:42
     1  Return r1
 
 fn index.Pet.label (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Pet) => string
     ; r0=self
     0  GetField r1, r0, .nick, #3           ; 14:41
     1  Return r1
 
 fn index.$E extends Entity.withAt (src/index.sk8) params=2 captures=0 frame=4
+    ; (self: $E, at: integer) => $E
     ; r0=self r1=at r2=copy
     0  Move r2, r0                          ; 20:20
     1  Move r3, r1                          ; 21:15
@@ -21,6 +24,7 @@ fn index.$E extends Entity.withAt (src/index.sk8) params=2 captures=0 frame=4
     4  Return r3
 
 fn index.$E extends Entity.movedTwice (src/index.sk8) params=2 captures=0 frame=7
+    ; (self: $E, at: integer) => $E
     ; r0=self r1=at
     0  Move r5, r0                          ; 26:69
     1  Copy r6, r1                          ; 26:81
@@ -32,12 +36,14 @@ fn index.$E extends Entity.movedTwice (src/index.sk8) params=2 captures=0 frame=
     7  Return r2
 
 fn index.$E extends Entity.moveTo (src/index.sk8) params=2 captures=0 frame=3 mutable_self
+    ; (self: $E, at: integer) => void
     ; r0=self r1=at
     0  Move r2, r1                          ; 29:15
     1  SetField r0, .at, #1, r2
     2  ReturnNull
 
 fn index.$E extends Entity.doubled (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: $E) => integer
     ; r0=self
     0  GetField r2, r0, .id, #0             ; 32:65
     1  LoadInt r3, 2                        ; 32:75
@@ -45,16 +51,19 @@ fn index.$E extends Entity.doubled (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.Entity.idOf (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Entity) => integer
     ; r0=self
     0  GetField r1, r0, .id, #0             ; 36:44
     1  Return r1
 
 fn index.takesEntity (src/index.sk8) params=1 captures=0 frame=2
+    ; (entity: Entity) => integer
     ; r0=entity
     0  GetField r1, r0, .id, #0             ; 37:53
     1  Return r1
 
 fn index.$E extends Entity.viaFunction (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: $E) => integer
     ; r0=self
     0  Move r2, r0                          ; 38:62
     1  Call r2, index.Entity.idOf
@@ -62,6 +71,7 @@ fn index.$E extends Entity.viaFunction (src/index.sk8) params=1 captures=0 frame
     3  Return r1
 
 fn index.$E extends Entity.viaProperty (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: $E) => integer
     ; r0=self
     0  Move r2, r0                          ; 39:62
     1  Call r2, index.$E extends Entity.doubled
@@ -69,6 +79,7 @@ fn index.$E extends Entity.viaProperty (src/index.sk8) params=1 captures=0 frame
     3  Return r1
 
 fn index.$E extends Entity.viaParameter (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: $E) => integer
     ; r0=self
     0  Move r2, r0                          ; 40:75
     1  Call r2, index.takesEntity           ; 40:63
@@ -76,6 +87,7 @@ fn index.$E extends Entity.viaParameter (src/index.sk8) params=1 captures=0 fram
     3  Return r1
 
 fn index.$T extends Tagged.labelled (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: $T) => string
     ; r0=self
     0  Move r2, r0                          ; 43:58
     1  CallRequired r2, required label, 1
@@ -83,6 +95,7 @@ fn index.$T extends Tagged.labelled (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.nameOf (src/index.sk8) params=1 captures=0 frame=3
+    ; (value: $N) => string
     ; r0=value
     0  Move r2, r0                          ; 46:56
     1  CallRequired r2, required label, 1
@@ -90,6 +103,7 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=68
+    ; () => { chained: string, changedInPlace: string, fromParent: string, original: string, ownWay: string, parent: string, passed: string, read: string, sameEntity: string, throughGeneric: string }
     ; r0=user r1=pet r2=entity r3=held r4=moved r5=written r6=written r7=written r8=written r9=written r10=written r11=written r12=written r13=written r14=written
     0  LoadInt r15, 2                       ; 60:32
     1  LoadInt r16, 0                       ; 60:39

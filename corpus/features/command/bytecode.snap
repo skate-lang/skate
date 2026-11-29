@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `Command` runs a program `[commands] run` lists, its arguments a list that reaches it unchanged and its input written to it; a status of 0 is the `CommandOutput`, another an `ExitError` holding the status; an argument with a NUL is a `StartError`; a program that isn't listed is refused at `configure`; each run is logged with its status, at `warning` when it isn't 0, and its arguments at `debug`"
 ---
 fn index.show (src/index.sk8) params=1 captures=0 frame=35
+    ; (ran: Result<CommandOutput, StartError | ExitError | StopError>) => string
     ; r0=ran r1=matched r2=failed r3=failed r4=failed r5=done r6=result
     0  Move r1, r0                          ; 19:74
     1  IsFailure r9, r1                     ; 19:67
@@ -65,6 +66,7 @@ fn index.show (src/index.sk8) params=1 captures=0 frame=35
    58  Return r7
 
 fn index.run (src/index.sk8) params=0 captures=0 frame=78
+    ; () => Result<Seen, Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=result r7=printf r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=result r15=cat r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=printed r21=result r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=echoed r28=arg0 r29=arg1 r30=arg2 r31=arg3 r32=exited r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=nul r38=name r39=arg0 r40=arg1 r41=arg2 r42=arg3 r43=arg4 r44=arg5 r45=matched r46=failed r47=unlisted r48=logged r49=arguments
     0  LoadConst r0, "printf"               ; 27:45
     1  Copy r50, r0
@@ -341,6 +343,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   272  Return r50
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Seen
     ; r0=result
     0  Call r2, index.run                   ; 59:36
     1  Move r0, r2
@@ -353,6 +356,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=5
     8  Return r1
 
 fn index.run#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r3, r0, .message, #1        ; 47:28
     1  LoadConst r4, " arguments "          ; 47:51
@@ -363,6 +367,7 @@ fn index.run#1 (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.run#2 (src/index.sk8) params=1 captures=0 frame=20
+    ; (entry: LogEntry) => string
     ; r0=entry r1=arg0 r2=arg1 r3=arg2
     0  GetField r7, r0, .level, #0          ; 48:27
     1  ToText r6, r7, s64
@@ -390,6 +395,7 @@ fn index.run#2 (src/index.sk8) params=1 captures=0 frame=20
    23  Return r4
 
 fn index.run#3 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 51:28
     1  LoadConst r3, "cat arguments"        ; 51:53
@@ -398,6 +404,7 @@ fn index.run#3 (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.run#4 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r4, r0, .level, #0          ; 52:27
     1  ToText r3, r4, s64

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a locked session is saved, removed or released once; `release` gives the lock back without writing, so another request can change the session during a slow task, and locking again reads that change"
 ---
 fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
+    ; (response: Response) => Request<{}>
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 14:21
     1  LoadConst r14, "set-cookie"          ; 14:42
@@ -78,6 +79,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    71  Return r13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=124
+    ; () => { held: string, released: string, reread: string, stored: string }
     ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg7 r10=result r11=sessions r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg5 r18=arg6 r19=result r20=fresh r21=heldNew r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=result r27=made r28=request r29=result r30=first r31=before r32=spread r33=job r34=arg0 r35=arg1 r36=arg2 r37=arg3 r38=result r39=started r40=result r41=other r42=seen r43=spread r44=note r45=arg0 r46=arg1 r47=arg2 r48=arg3 r49=result r50=result r51=second r52=now r53=spread r54=job r55=arg0 r56=arg1 r57=arg2 r58=arg3 r59=result r60=arg0 r61=arg1 r62=arg2 r63=result r64=stored r65=result r66=looked r67=heldLocked r68=heldReleased r69=result r70=renaming r71=renamed r72=spread r73=name r74=arg0 r75=arg1 r76=arg2 r77=arg3 r78=result r79=arg0 r80=arg1 r81=arg2 r82=result r83=written r84=written r85=written r86=written
     0  LoadConst r87, "sqlite::memory:"     ; 19:38
     1  Call r87, @skate.sql.Database.configure ; 19:19

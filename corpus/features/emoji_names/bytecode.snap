@@ -12,11 +12,13 @@ global g21 translator = index.translator
 global g22 🍰 = lib.🧁.🍰
 
 fn index.🪞 (src/index.sk8) params=1 captures=0 frame=2
+    ; (value: $📦) => $📦
     ; r0=value
     0  Move r1, r0                          ; 26:33
     1  Return r1
 
 fn index.🧮 (src/index.sk8) params=2 captures=0 frame=5
+    ; (🍎: integer, 🍐: integer) => integer
     ; r0=🍎 r1=🍐
     0  LoadInt r4, 10                       ; 29:55
     1  MulS64 r3, r0, r4                    ; 29:51
@@ -24,6 +26,7 @@ fn index.🧮 (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.🔎 (src/index.sk8) params=1 captures=0 frame=41
+    ; (path: string) => string
     ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=found
     0  LoadGlobal r9, g20 🪪              ; 37:22
     1  LoadConst r1, "GET"                  ; 37:45
@@ -80,6 +83,7 @@ fn index.🔎 (src/index.sk8) params=1 captures=0 frame=41
    52  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=60
+    ; () => { basket: integer, candles: string, family: string, flags: string, heart: string, heartBytes: integer, imported: string, looped: integer, messages: string, named: integer, placeholder: string, route: string, thumb: string, toneBytes: integer, toneKept: boolean, typeVariable: string }
     ; r0=🛒 r1=total r2=arg0 r3=arg1 r4=arg2 r5=t r6=items r7=index r8=🍓 r9=values r10=entry
     0  LoadInt r11, 3                       ; 63:25
     1  LoadInt r12, 2                       ; 63:31
@@ -181,6 +185,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=60
    97  Return r11
 
 fn lib.🧁.🎂 (src/lib/🧁.sk8) params=1 captures=0 frame=4
+    ; (🕯️: integer) => string
     ; r0=🕯️
     0  ToText r2, r0, s64                   ; 6:48
     1  LoadConst r3, " candles"             ; 6:46
@@ -188,28 +193,34 @@ fn lib.🧁.🎂 (src/lib/🧁.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.👨‍👩‍👧 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "family"               ; 13:18
     1  Return r0
 
 fn index.👍🏽 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "thumbs up"            ; 16:15
     1  Return r0
 
 fn index.🇫🇷🇩🇪 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "France and Germany"   ; 19:17
     1  Return r0
 
 fn index.❤️ (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "love"                 ; 23:15
     1  Return r0
 
 fn index.💌 (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Text<{ 🙂: string }>, $Error>
     0  TemplateNew r0                       ; 31:35
     1  TemplateText r0, "Hi "
     2  TemplateSlot r0, "🙂", text
     3  Return r0
 
 fn index.🪪 (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{ 🆔: string }>, $Error>
     0  LoadConst r1, "/u/:🆔"             ; 34:27
     1  LoadConst r2, type { 🆔: string }  ; 34:36
     2  Call r1, @skate.http.Route.create    ; 34:14
@@ -217,6 +228,7 @@ fn index.🪪 (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.translator (src/index.sk8) params=0 captures=0 frame=20
+    ; () => Result<Translator<{ locale: string, ❤️: string, 🚀: string }>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  LoadConst r8, "en"                   ; 43:23
     1  MakeArray r9, r11, 0
@@ -238,5 +250,6 @@ fn index.translator (src/index.sk8) params=0 captures=0 frame=20
    17  Return r3
 
 fn lib.🧁.🍰 (src/lib/🧁.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "cake"                 ; 4:21
     1  Return r0

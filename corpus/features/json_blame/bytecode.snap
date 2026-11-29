@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "text that isn't JSON is the client's mistake (400) only when it's a request's body; `Json.decode` of the app's own text fails with a plain `InvalidJson`, which `answer` sends as a bare 500"
 ---
 fn index.answered (src/index.sk8) params=1 captures=0 frame=24
+    ; (result: Result<Order, Error>) => string
     ; r0=result r1=matched r2=failed r3=arg0 r4=arg1 r5=arg2 r6=order r7=response
     0  Move r1, r0                          ; 12:42
     1  IsFailure r9, r1                     ; 12:35
@@ -55,6 +56,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=24
    48  Return r8
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=45
+    ; () => { body: string, own: string, ownIsHttp: string }
     ; r0=broken r1=arg0 r2=arg1 r3=arg3 r4=arg4 r5=arg2 r6=arg5 r7=arg6 r8=request r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=own r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=matched
     0  LoadConst r0, "{\"id\": 7,}"         ; 20:23
     1  LoadConst r1, "POST"                 ; 22:9

@@ -9,6 +9,7 @@ global g18 measures = index.measures
 global g19 floats = index.floats
 
 fn index.readMoment (src/index.sk8) params=1 captures=0 frame=19
+    ; (text: string) => Timestamp
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r1, type Moment            ; 117:18
     1  Move r2, r0                          ; 117:26
@@ -37,6 +38,7 @@ fn index.readMoment (src/index.sk8) params=1 captures=0 frame=19
    24  Return r6
 
 fn index.describeInvalid (src/index.sk8) params=1 captures=0 frame=32
+    ; (text: string) => string
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=failed
     0  LoadConst r1, type Site              ; 121:73
     1  Move r2, r0                          ; 121:79
@@ -84,6 +86,7 @@ fn index.describeInvalid (src/index.sk8) params=1 captures=0 frame=32
    43  Return r7
 
 fn index.listIssues (src/index.sk8) params=1 captures=0 frame=12
+    ; (result: Result<$Value, Error>) => string[]
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 126:75
     1  IsFailure r5, r1                     ; 126:68
@@ -107,6 +110,7 @@ fn index.listIssues (src/index.sk8) params=1 captures=0 frame=12
    19  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=128
+    ; () => { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, pages: string, prices: string, published: string, server: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=read r6=utc r7=plusOne r8=prices r9=iterator r10=name r11=entry r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=written r30=written r31=written r32=written r33=written r34=written r35=written r36=written r37=written r38=written r39=written r40=written
     0  LoadConst r0, type Site              ; 156:33
     1  LoadGlobal r1, g15 site              ; 156:39
@@ -315,6 +319,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=128
   204  Return r41
 
 fn index.site (src/index.sk8) params=0 captures=0 frame=23
+    ; () => Result<string, $Error>
     0  LoadConst r3, "name = \"Manual\""    ; 44:5
     1  LoadConst r4, "ignored = \"a key the type has no field for\"" ; 45:5
     2  LoadConst r5, "published = 2026-11-23T09:30:00+01:00" ; 46:5
@@ -342,6 +347,7 @@ fn index.site (src/index.sk8) params=0 captures=0 frame=23
    24  Return r0
 
 fn index.broken (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<string, $Error>
     0  LoadConst r3, "name = \"Manual\""    ; 70:5
     1  LoadConst r4, "published = 2026-11-23" ; 71:5
     2  LoadConst r5, ""                     ; 72:5
@@ -358,6 +364,7 @@ fn index.broken (src/index.sk8) params=0 captures=0 frame=12
    13  Return r0
 
 fn index.moments (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<string, $Error>
     0  LoadConst r3, "opens = 09:00:00"     ; 88:5
     1  LoadConst r4, "closes = 17:00:00"    ; 89:5
     2  LoadConst r5, "updated = 2026-11-23T09:30:00Z" ; 90:5
@@ -372,10 +379,12 @@ fn index.moments (src/index.sk8) params=0 captures=0 frame=10
    11  Return r0
 
 fn index.measures (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "count = 3\nratio = 3\nscale = 2.5" ; 99:21
     1  Return r0
 
 fn index.floats (src/index.sk8) params=0 captures=0 frame=9
+    ; () => Result<string, $Error>
     0  LoadConst r3, "count = 3.0"          ; 106:5
     1  LoadConst r4, "zero = -0.0"          ; 107:5
     2  LoadConst r5, "port = 1e3"           ; 108:5
@@ -389,6 +398,7 @@ fn index.floats (src/index.sk8) params=0 captures=0 frame=9
    10  Return r0
 
 fn index.listIssues#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r3, r0, .path, #0           ; 127:59
     1  LoadConst r4, " "                    ; 127:57
@@ -398,6 +408,7 @@ fn index.listIssues#1 (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
+    ; (page: Page) => string
     ; r0=page
     0  GetField r5, r0, .title, #0          ; 166:43
     1  LoadConst r6, " "                    ; 166:41
@@ -412,18 +423,22 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
    10  Return r1
 
 fn index.Page#default.draft (src/index.sk8) params=0 captures=0 frame=1
+    ; () => boolean
     0  LoadBool r0, false                   ; 11:61
     1  Return r0
 
 fn index.Floats#default.maybe (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | integer
     0  LoadNull r0                          ; 27:29
     1  Return r0
 
 fn index.Moments#default.closes (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | Timestamp
     0  LoadNull r0                          ; 31:32
     1  Return r0
 
 fn index.describeFailure<Json> (src/index.sk8) params=2 captures=0 frame=23
+    ; ($Value: type Json, text: string) => string
     ; r0=$Value r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=matched r7=failed
     0  LoadConst r2, type Json              ; 137:33
     1  Move r3, r1                          ; 137:41

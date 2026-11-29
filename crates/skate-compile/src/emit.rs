@@ -50,6 +50,7 @@ pub(crate) fn function(
         .map(|p| &f.locals[p.0 as usize])
         .is_some_and(|l| l.name == "self" && l.mutable);
     let file = c.file(f.file);
+    let signature = c.signature(f, substitution);
     let mut function = Function {
         name: f.name.clone(),
         symbol: symbol.to_string(),
@@ -57,6 +58,7 @@ pub(crate) fn function(
         params: f.params.len() as u16,
         captures: f.captures.len() as u16,
         frame_size: next,
+        signature,
         mutable_self,
         ops: Vec::new(),
         source_map: Vec::new(),
@@ -67,7 +69,9 @@ pub(crate) fn function(
         register_names,
     };
     if f.native {
-        function.native = Some(c.native(symbol));
+        // The native's entry carries the signature its declaration has.
+        let signature = function.signature.clone();
+        function.native = Some(c.native(symbol, |_| signature));
         return function;
     }
     if f.poisoned {
@@ -524,7 +528,7 @@ impl Emitter<'_, '_> {
             d: Reg(base.0 + 1),
             k,
         });
-        let n = skate_bytecode::NativeId(self.c.native(name));
+        let n = skate_bytecode::NativeId(self.c.builtin_native(name));
         self.push(Op::CallNative {
             base,
             n,
@@ -1120,7 +1124,7 @@ impl Emitter<'_, '_> {
                     PrimOp::SqlJoin => "sql_join",
                     _ => "set_from",
                 };
-                let n = skate_bytecode::NativeId(self.c.native(name));
+                let n = skate_bytecode::NativeId(self.c.builtin_native(name));
                 let base = self.window(args, 1);
                 self.push(Op::CallNative {
                     base,

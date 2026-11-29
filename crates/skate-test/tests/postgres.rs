@@ -420,6 +420,7 @@ test('runs', () => {{
         max_native_depth: 64,
         time: Some(time),
         memory: None,
+        checked: true,
     };
     let loaded = skate_program::load_with(
         &project,
@@ -491,6 +492,7 @@ export constant keptBackend = (): integer =>
         max_native_depth: 64,
         time: Some(Duration::from_secs(30)),
         memory: None,
+        checked: true,
     };
     let loaded = skate_program::load_with(
         &project,
@@ -655,6 +657,7 @@ fn load_main(grants: &str, source: &str, time: Duration) -> Main {
         max_native_depth: 64,
         time: Some(time),
         memory: None,
+        checked: true,
     };
     let loaded = skate_program::load_with(
         &project,

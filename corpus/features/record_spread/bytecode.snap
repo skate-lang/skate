@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "record spread, as an annotated literal, a constructor argument and an anonymous record"
 ---
 fn index.withEmail (src/index.sk8) params=2 captures=0 frame=8
+    ; (user: User, email: string) => User
     ; r0=user r1=email r2=spread r3=email
     0  Move r2, r0                          ; 10:65
     1  Move r3, r1                          ; 10:78
@@ -13,6 +14,7 @@ fn index.withEmail (src/index.sk8) params=2 captures=0 frame=8
     6  Return r4
 
 fn index.withName (src/index.sk8) params=2 captures=0 frame=8
+    ; (user: User, name: string) => User
     ; r0=user r1=name r2=spread r3=name
     0  Move r2, r0                          ; 13:67
     1  Move r3, r1                          ; 13:79
@@ -23,6 +25,7 @@ fn index.withName (src/index.sk8) params=2 captures=0 frame=8
     6  Return r4
 
 fn index.listed (src/index.sk8) params=2 captures=0 frame=9
+    ; (user: User, posts: integer) => { email: string, id: integer, name: string, postCount: integer }
     ; r0=user r1=posts r2=spread r3=postCount
     0  Move r2, r0                          ; 25:12
     1  Move r3, r1                          ; 25:29
@@ -34,6 +37,7 @@ fn index.listed (src/index.sk8) params=2 captures=0 frame=9
     7  Return r4
 
 fn index.fetched (src/index.sk8) params=1 captures=0 frame=5
+    ; (id: integer) => User
     ; r0=id
     0  Move r2, r0                          ; 27:54
     1  LoadConst r3, "ada@example.com"      ; 27:65
@@ -42,6 +46,7 @@ fn index.fetched (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.lastWins (src/index.sk8) params=1 captures=0 frame=12
+    ; (id: integer) => string
     ; r0=id r1=spread r2=email r3=replaced r4=email r5=spread r6=kept
     0  Copy r7, r0                          ; 34:38
     1  Call r7, index.fetched               ; 34:30
@@ -67,6 +72,7 @@ fn index.lastWins (src/index.sk8) params=1 captures=0 frame=12
    21  Return r7
 
 fn index.demoted (src/index.sk8) params=1 captures=0 frame=12
+    ; (admin: Admin) => { email: string, id: integer, kept: integer, name: string }
     ; r0=admin r1=value r2=permissions r3=plain r4=spread r5=kept
     0  Move r1, r0                          ; 45:42
     1  GetField r2, r1, .permissions, #3
@@ -86,6 +92,7 @@ fn index.demoted (src/index.sk8) params=1 captures=0 frame=12
    15  Return r6
 
 fn index.renamed (src/index.sk8) params=2 captures=0 frame=4
+    ; (person: $Person, name: string) => $Person
     ; r0=person r1=name r2=updated
     0  Move r2, r0                          ; 52:23
     1  Move r3, r1                          ; 53:20
@@ -94,6 +101,7 @@ fn index.renamed (src/index.sk8) params=2 captures=0 frame=4
     4  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=45
+    ; () => string
     ; r0=ada r1=bo r2=grace r3=counted r4=admin r5=stillAdmin
     0  LoadInt r6, 1                        ; 58:28
     1  Call r6, index.fetched               ; 58:20

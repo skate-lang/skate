@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a binding with no annotation has its value's type, so a call's `Ordering` stays an `Ordering`, and only a literal's type widens, to `string` or `integer`"
 ---
 fn index.kept (src/index.sk8) params=2 captures=0 frame=5
+    ; (a: integer, b: integer) => 'less' | 'equal' | 'greater'
     ; r0=a r1=b r2=order
     0  Move r3, r0                          ; 8:22
     1  Move r4, r1                          ; 8:32
@@ -12,6 +13,7 @@ fn index.kept (src/index.sk8) params=2 captures=0 frame=5
     5  Return r3
 
 fn index.held (src/index.sk8) params=2 captures=0 frame=8
+    ; (a: string, b: string) => string
     ; r0=a r1=b r2=order r3=first
     0  Copy r4, r0                          ; 15:21
     1  Copy r5, r1                          ; 15:31
@@ -34,6 +36,7 @@ fn index.held (src/index.sk8) params=2 captures=0 frame=8
    18  Return r4
 
 fn index.widened (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=label r1=before r2=count
     0  LoadConst r0, "none"                 ; 24:21
     1  Move r1, r0                          ; 25:23
@@ -51,6 +54,7 @@ fn index.widened (src/index.sk8) params=0 captures=0 frame=10
    13  Return r3
 
 fn index.chosen (src/index.sk8) params=1 captures=0 frame=6
+    ; (early: boolean) => string
     ; r0=early r1=pick r2=first
     0  JumpIfFalse r0, -> 3                 ; 35:20
     1  LoadConst r1, "a"                    ; 35:30
@@ -64,6 +68,7 @@ fn index.chosen (src/index.sk8) params=1 captures=0 frame=6
     9  Return r3
 
 fn index.defaulted (src/index.sk8) params=1 captures=0 frame=6
+    ; (maybe: null | 'less' | 'equal' | 'greater') => string
     ; r0=maybe r1=order r2=first
     0  Move r1, r0                          ; 44:21
     1  IsNull r3, r1
@@ -77,6 +82,7 @@ fn index.defaulted (src/index.sk8) params=1 captures=0 frame=6
     9  Return r3
 
 fn index.record (src/index.sk8) params=2 captures=0 frame=6
+    ; (a: decimal, b: decimal) => { order: 'less' | 'equal' | 'greater' }
     ; r0=a r1=b r2=made
     0  Move r4, r0                          ; 52:30
     1  Move r5, r1                          ; 52:40
@@ -87,6 +93,7 @@ fn index.record (src/index.sk8) params=2 captures=0 frame=6
     6  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=32
+    ; () => { chosen: string, defaulted: string, held: string, kept: string, record: string, widened: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written
     0  LoadInt r12, 1                       ; 64:17
     1  LoadInt r13, 2                       ; 64:20

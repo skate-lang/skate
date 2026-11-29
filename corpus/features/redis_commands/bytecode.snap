@@ -5,6 +5,7 @@ description: "`` redis`…` `` commands: words split at spaces and line breaks, 
 global g15 expiry = index.expiry
 
 fn index.binary (src/index.sk8) params=0 captures=0 frame=22
+    ; () => RedisCommand
     ; r0=result r1=body r2=big
     0  LoadConst r3, "00ff7f800a0d20"       ; 20:35
     1  Call r3, @skate.bytes.bytes.fromHex  ; 20:21
@@ -43,6 +44,7 @@ fn index.binary (src/index.sk8) params=0 captures=0 frame=22
    34  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=169
+    ; () => { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string }
     ; r0=path r1=result r2=body r3=keys r4=none r5=id r6=visitor r7=minute r8=score r9=big r10=price r11=token r12=written r13=written r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written
     0  LoadConst r0, "/about us"            ; 38:21
     1  LoadConst r23, "00ff7f800a0d20"      ; 39:35
@@ -274,6 +276,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=169
   227  Return r23
 
 fn index.expiry (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<RedisCommand, $Error>
     0  LoadConst r3, "EX"                   ; 14:19
     1  LoadConst r4, "300"
     2  MakeArray r1, r3, 2

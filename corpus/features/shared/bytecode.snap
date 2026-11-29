@@ -8,6 +8,7 @@ global g17 seen = index.seen
 global g18 timers = index.timers
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=13
+    ; (value: Flags) => string
     ; r0=value
     0  LoadConst r5, "beta "                ; 24:5
     1  GetField r7, r0, .beta, #0           ; 24:13
@@ -28,6 +29,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=13
    16  Return r1
 
 fn index.turnOn (src/index.sk8) params=1 captures=0 frame=8
+    ; (context: Nothing) => Result<void, Error>
     ; r0=context
     0  LoadGlobal r2, g15 flags             ; 32:5
     1  LoadBool r4, true                    ; 32:29
@@ -43,6 +45,7 @@ fn index.turnOn (src/index.sk8) params=1 captures=0 frame=8
    11  Return r1
 
 fn index.look (src/index.sk8) params=1 captures=0 frame=6
+    ; (context: Nothing) => Result<void, Error>
     ; r0=context
     0  LoadGlobal r2, g17 seen              ; 38:5
     1  LoadGlobal r5, g15 flags             ; 38:23
@@ -57,6 +60,7 @@ fn index.look (src/index.sk8) params=1 captures=0 frame=6
    10  Return r1
 
 fn index.inAnotherRun (src/index.sk8) params=2 captures=0 frame=10
+    ; (key: string, run: (Nothing) => Result<void, Error>) => void
     ; r0=key r1=run
     0  LoadGlobal r3, g18 timers            ; 44:5
     1  Move r4, r0                          ; 44:16
@@ -75,6 +79,7 @@ fn index.inAnotherRun (src/index.sk8) params=2 captures=0 frame=10
    14  ReturnNull
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; () => { initial: string, mine: string, other: string, theirs: string }
     ; r0=initial r1=mine r2=written r3=written r4=written r5=written
     0  LoadGlobal r7, g15 flags             ; 49:33
     1  Call r7, @skate.process.Shared.get
@@ -115,6 +120,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=14
    36  Return r6
 
 fn index.flags (src/index.sk8) params=0 captures=0 frame=7
+    ; () => Result<Shared<Flags>, $Error>
     0  LoadBool r3, false                   ; 17:46
     1  LoadConst r5, "eu"                   ; 17:63
     2  LoadConst r6, "us"                   ; 17:69
@@ -126,6 +132,7 @@ fn index.flags (src/index.sk8) params=0 captures=0 frame=7
     8  Return r0
 
 fn index.other (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string>, $Error>
     0  LoadConst r1, "off"                  ; 18:32
     1  LoadConst r2, type string            ; 18:18
     2  Call r1, @skate.process.Shared.create
@@ -133,6 +140,7 @@ fn index.other (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.seen (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<string>, $Error>
     0  LoadConst r1, "nothing yet"          ; 19:31
     1  LoadConst r2, type string            ; 19:17
     2  Call r1, @skate.process.Shared.create
@@ -140,6 +148,7 @@ fn index.seen (src/index.sk8) params=0 captures=0 frame=3
     4  Return r0
 
 fn index.timers (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Timers, $Error>
     0  Call r1, @skate.process.Timers.create ; 21:19
     1  Move r0, r1
     2  Return r0

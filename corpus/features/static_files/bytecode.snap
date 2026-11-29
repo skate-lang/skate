@@ -13,6 +13,7 @@ embedded #2 "assets/LOGO.PNG": 4 bytes, sha256 e1dd52c4fded473678d49aa9270d577e5
 embedded #3 "assets/chair.glb": 5 bytes, sha256 887517902c5efefdb6c65d5d95b3043f8b99a80eaf5c143c7e247871cd3f13bd
 
 fn index.send (src/index.sk8) params=3 captures=0 frame=42
+    ; (method: 'GET' | 'HEAD' | 'POST', path: string, holding: null | string) => Response
     ; r0=method r1=path r2=holding r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5 r9=arg6 r10=asked r11=request r12=response r13=result
     0  Move r3, r0                          ; 31:37
     1  Move r4, r1                          ; 31:45
@@ -88,6 +89,7 @@ fn index.send (src/index.sk8) params=3 captures=0 frame=42
    71  Return r14
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=10
+    ; (sent: Response) => string
     ; r0=sent
     0  GetField r4, r0, .status, #2         ; 40:7
     1  ToText r3, r4, s64
@@ -104,6 +106,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=10
    12  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=170
+    ; () => { anyTag: string, contentTypeGiven: string, head: string, listed: string, matched: string, otherFile: string, post: string, sent: string, unknownExtension: string, upperCase: string, weak: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=sent r4=matched r5=arg0 r6=arg1 r7=arg2 r8=arg0 r9=arg1 r10=arg2 r11=arg0 r12=arg1 r13=arg2 r14=arg0 r15=arg1 r16=arg2 r17=arg0 r18=arg1 r19=arg2 r20=arg0 r21=arg1 r22=arg2 r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written
     0  LoadConst r0, "GET"                  ; 55:26
     1  LoadConst r1, "/css/site.css"        ; 55:33
@@ -334,14 +337,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=170
   226  Return r34
 
 fn index.site (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #0 "assets/site.css" ; 11:17
     1  Return r0
 
 fn index.next (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
     0  LoadConst r0, embedded #1 "assets/next.css" ; 14:17
     1  Return r0
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=85
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg4 r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=arg4
     0  LoadConst r0, type Context           ; 16:32
     1  Move r28, r0
@@ -446,14 +452,17 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=85
   100  Return r27
 
 fn index.siteTag (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "\"eac0e790573fb6424e6008c9f3a1bdf2\"" ; 23:20
     1  Return r0
 
 fn index.nextTag (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "\"b286bef54a96031c3b9d1036a8851f18\"" ; 24:20
     1  Return r0
 
 fn index.send#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 35:12
@@ -464,6 +473,7 @@ fn index.send#1 (src/index.sk8) params=1 captures=1 frame=6
     6  Return r2
 
 fn index.send#default.holding (src/index.sk8) params=2 captures=0 frame=3
+    ; (method: 'GET' | 'HEAD' | 'POST', path: string) => null | string
     ; r0=method r1=path
     0  LoadNull r2                          ; 29:30
     1  Return r2

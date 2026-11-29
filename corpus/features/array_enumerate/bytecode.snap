@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`enumerate()` gives an array's items with their indexes, from 0, as `{ index, item }` records a `for` destructures or a chain reads"
 ---
 fn index.entries (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=shown r1=items r2=index r3=value r4=index r5=letter
     0  MakeArray r0, r6, 0                  ; 10:31
     1  LoadConst r7, "c"                    ; 11:49
@@ -34,6 +35,7 @@ fn index.entries (src/index.sk8) params=0 captures=0 frame=10
    27  Return r6
 
 fn index.last (src/index.sk8) params=0 captures=0 frame=9
+    ; () => integer
     ; r0=found r1=items r2=index r3=value r4=index
     0  LoadInt r0, -1                       ; 19:22
     1  LoadConst r6, "c"                    ; 20:33
@@ -56,6 +58,7 @@ fn index.last (src/index.sk8) params=0 captures=0 frame=9
    18  Return r5
 
 fn index.duplicates (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=shown r1=items r2=index r3=value r4=index r5=item
     0  MakeArray r0, r6, 0                  ; 29:31
     1  LoadConst r7, "x"                    ; 30:39
@@ -86,6 +89,7 @@ fn index.duplicates (src/index.sk8) params=0 captures=0 frame=10
    26  Return r6
 
 fn index.continued (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=shown r1=items r2=index r3=value r4=index r5=item
     0  MakeArray r0, r6, 0                  ; 39:31
     1  LoadConst r7, "c"                    ; 40:39
@@ -121,6 +125,7 @@ fn index.continued (src/index.sk8) params=0 captures=0 frame=10
    31  Return r6
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=14
+    ; () => string
     ; r0=none r1=runs r2=items r3=index r4=value r5=index
     0  MakeArray r0, r6, 0                  ; 49:31
     1  LoadInt r1, 0                        ; 50:20
@@ -152,6 +157,7 @@ fn index.empty (src/index.sk8) params=0 captures=0 frame=14
    27  Return r6
 
 fn index.grown (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=letters r1=shown r2=items r3=index r4=value r5=index r6=item
     0  LoadConst r7, "c"                    ; 60:24
     1  LoadConst r8, "a"                    ; 60:29
@@ -196,6 +202,7 @@ fn index.grown (src/index.sk8) params=0 captures=0 frame=16
    40  Return r7
 
 fn index.nulls (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
     ; r0=maybe r1=shown r2=items r3=index r4=value r5=index r6=item
     0  LoadNull r7                          ; 72:42
     1  LoadConst r8, "a"                    ; 72:48
@@ -233,6 +240,7 @@ fn index.nulls (src/index.sk8) params=0 captures=0 frame=15
    33  Return r7
 
 fn index.chained (src/index.sk8) params=0 captures=0 frame=13
+    ; () => string
     0  LoadConst r8, "c"                    ; 83:6
     1  LoadConst r9, "a"                    ; 83:11
     2  LoadConst r10, "b"                   ; 83:16
@@ -253,6 +261,7 @@ fn index.chained (src/index.sk8) params=0 captures=0 frame=13
    17  Return r0
 
 fn index.lineNumbers (src/index.sk8) params=0 captures=0 frame=17
+    ; () => string
     ; r0=shown r1=arg0 r2=arg1 r3=arg2 r4=items r5=index r6=value r7=index r8=line
     0  MakeArray r0, r9, 0                  ; 92:31
     1  LoadConst r1, "one\ntwo\n"           ; 93:46
@@ -295,6 +304,7 @@ fn index.lineNumbers (src/index.sk8) params=0 captures=0 frame=17
    38  Return r9
 
 fn index.whole (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=shown r1=items r2=index r3=entry
     0  MakeArray r0, r4, 0                  ; 101:31
     1  LoadConst r5, "c"                    ; 102:29
@@ -326,6 +336,7 @@ fn index.whole (src/index.sk8) params=0 captures=0 frame=10
    27  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=21
+    ; () => { chained: string, continued: string, duplicates: string, empty: string, entries: string, grown: string, last: integer, lineNumbers: string, nulls: string, whole: string }
     0  Call r11, index.chained              ; 120:14
     1  Move r1, r11
     2  Call r12, index.continued            ; 121:16
@@ -350,6 +361,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=21
    21  Return r0
 
 fn index.chained#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (param: { index: integer, item: string }) => boolean
     ; r0=param r1=value r2=index
     0  Move r1, r0                          ; 85:18
     1  GetField r2, r1, .index, #0
@@ -360,6 +372,7 @@ fn index.chained#1 (src/index.sk8) params=1 captures=0 frame=7
     6  Return r3
 
 fn index.chained#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; (param: { index: integer, item: string }) => string
     ; r0=param r1=value r2=item
     0  Move r1, r0                          ; 86:15
     1  GetField r2, r1, .item, #1

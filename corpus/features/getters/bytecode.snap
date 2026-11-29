@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "getters, computed members in a record type's body, read without `()` on the type, through a required getter, a union, `?.` and a bounded variable; never stored, so `==` and encoding don't see them"
 ---
 fn index.Product.label (src/index.sk8) params=1 captures=0 frame=8
+    ; (self: Product) => string
     ; r0=self
     0  GetField r4, r0, .title, #0          ; 10:40
     1  LoadConst r5, " ("                   ; 10:38
@@ -14,6 +15,7 @@ fn index.Product.label (src/index.sk8) params=1 captures=0 frame=8
     7  Return r1
 
 fn index.Product.summary (src/index.sk8) params=1 captures=0 frame=9
+    ; (self: Product) => string
     ; r0=self r1=letters
     0  GetField r3, r0, .title, #0          ; 14:28
     1  Call r3, @skate.string.string.length
@@ -32,6 +34,7 @@ fn index.Product.summary (src/index.sk8) params=1 captures=0 frame=9
    14  Return r2
 
 fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NotFound) => string
     ; r0=self
     0  LoadConst r2, "no user "             ; 23:40
     1  GetField r4, r0, .id, #0             ; 23:50
@@ -40,6 +43,7 @@ fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.Unavailable.message (src/index.sk8) params=1 captures=0 frame=6
+    ; (self: Unavailable) => string
     ; r0=self
     0  LoadConst r3, "the "                 ; 27:40
     1  GetField r4, r0, .service, #0        ; 27:46
@@ -49,6 +53,7 @@ fn index.Unavailable.message (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.through (src/index.sk8) params=1 captures=0 frame=3
+    ; (failed: Error) => string
     ; r0=failed
     0  Move r2, r0                          ; 30:47
     1  CallRequired r2, required message, 1
@@ -56,6 +61,7 @@ fn index.through (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.bounded (src/index.sk8) params=1 captures=0 frame=3
+    ; (failed: $F) => string
     ; r0=failed
     0  Move r2, r0                          ; 31:58
     1  CallRequired r2, required message, 1
@@ -63,6 +69,7 @@ fn index.bounded (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.either (src/index.sk8) params=1 captures=0 frame=6
+    ; (failed: NotFound | Unavailable) => string
     ; r0=failed r1=value
     0  Move r1, r0                          ; 32:63
     1  IsTag r3, r1, NotFound
@@ -77,6 +84,7 @@ fn index.either (src/index.sk8) params=1 captures=0 frame=6
    10  Return r2
 
 fn index.maybe (src/index.sk8) params=1 captures=0 frame=6
+    ; (failed: null | Error) => string
     ; r0=failed r1=value
     0  Move r1, r0                          ; 33:52
     1  IsNull r3, r1
@@ -92,6 +100,7 @@ fn index.maybe (src/index.sk8) params=1 captures=0 frame=6
    11  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; () => { block: string, bound: string, compared: boolean, direct: string, encoded: string, maybe: string, through: string, union: string }
     ; r0=lamp r1=away r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written
     0  LoadConst r10, "Lamp"                ; 45:38
     1  LoadConst r11, "L-1"                 ; 45:51

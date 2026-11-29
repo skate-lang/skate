@@ -99,9 +99,9 @@ fn frozen_bytes(loaded: &Loaded) -> *const u8 {
 fn a_constants_bytes_are_shared_by_every_request() {
     let small = Limits {
         memory: Some(1024 * 1024),
-        ..Limits::default()
+        ..Limits::default().enable_checks()
     };
-    let (_dir, loaded) = load(Limits::default());
+    let (_dir, loaded) = load(Limits::default().enable_checks());
     let read = "{ length: 2097152, start: '00010203' }";
     assert_eq!(request(&loaded, "read", small), Ok(read.to_string()));
     assert_eq!(request(&loaded, "read", small), Ok(read.to_string()));
@@ -111,7 +111,7 @@ fn a_constants_bytes_are_shared_by_every_request() {
     );
     assert_eq!(request(&loaded, "read", small), Ok(read.to_string()));
     assert_eq!(
-        request(&loaded, "copied", Limits::default()),
+        request(&loaded, "copied", Limits::default().enable_checks()),
         Ok((SIZE - 1).to_string())
     );
 }
@@ -121,9 +121,9 @@ fn a_constants_bytes_are_shared_by_every_request() {
 /// moved out of the response; both arrive whole.
 #[test]
 fn a_body_is_handed_to_the_server_without_a_copy() {
-    let (_dir, loaded) = load(Limits::default());
+    let (_dir, loaded) = load(Limits::default().enable_checks());
     let app = *loaded.app.as_ref().unwrap();
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let request = skate_std::http::request(
         run.vm(),
         "GET",
@@ -141,7 +141,7 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
     drop(run);
 
     let page = loaded.entry_function("page").unwrap();
-    let mut run = loaded.run(Limits::default());
+    let mut run = loaded.run(Limits::default().enable_checks());
     let request = skate_std::http::request(
         run.vm(),
         "GET",

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "base64url (`urlSafe`) writes and reads `-`/`_` without padding, refusing the standard alphabet and `=`; `Json.fromData` turns a `Data` value into the `Json` that `Json.encode` writes, read back with `as`"
 ---
 fn index.shown (src/index.sk8) params=1 captures=0 frame=11
+    ; (result: Result<bytes, Error>) => string
     ; r0=result r1=matched r2=data
     0  Move r1, r0                          ; 10:67
     1  IsFailure r5, r1                     ; 10:60
@@ -28,6 +29,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=87
+    ; () => { fromJson: string, read: string, written: string }
     ; r0=result r1=data r2=result r3=three r4=result r5=visitor r6=json r7=back r8=arg0 r9=arg1 r10=value r11=value r12=value r13=written r14=written r15=written
     0  LoadConst r16, "fbff"                ; 17:35
     1  Call r16, @skate.bytes.bytes.fromHex ; 17:21

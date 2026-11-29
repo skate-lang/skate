@@ -11,6 +11,7 @@ global g20 avatarRules = uploads.avatarRules
 global g21 cat = uploads.cat
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=33
+    ; (body: string, contentType: string) => Request<{}>
     ; r0=body r1=contentType r2=default r3=default r4=written r5=written r6=written r7=written r8=written r9=default
     0  LoadConst r4, "POST"                 ; 13:13
     1  Call r11, @skate.http.Url#default.query ; 14:14
@@ -48,6 +49,7 @@ fn index.posted (src/index.sk8) params=2 captures=0 frame=33
    33  Return r10
 
 fn index.read (src/index.sk8) params=2 captures=0 frame=53
+    ; (body: string, contentType: string) => string
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=matched r7=e r8=e r9=e r10=signed
     0  Move r12, r0                         ; 31:28
     1  Move r13, r1                         ; 31:34
@@ -131,6 +133,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    79  Return r11
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=28
+    ; () => { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r8, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 69:24
     1  LoadGlobal r9, g15 urlencoded        ; 69:82
@@ -169,6 +172,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=28
    34  Return r7
 
 fn uploads.part (src/uploads.sk8) params=2 captures=0 frame=17
+    ; (disposition: string, contents: bytes) => bytes
     ; r0=disposition r1=contents
     0  LoadConst r10, "--XyZ"               ; 30:11
     1  LoadGlobal r11, g18 crlf             ; 30:18
@@ -190,6 +194,7 @@ fn uploads.part (src/uploads.sk8) params=2 captures=0 frame=17
    17  Return r2
 
 fn uploads.filePart (src/uploads.sk8) params=3 captures=0 frame=27
+    ; (name: string, fileName: string, contents: bytes) => bytes
     ; r0=name r1=fileName r2=contents
     0  LoadConst r16, "--XyZ"               ; 36:9
     1  LoadGlobal r17, g18 crlf             ; 36:16
@@ -220,6 +225,7 @@ fn uploads.filePart (src/uploads.sk8) params=3 captures=0 frame=27
    26  Return r3
 
 fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=35
+    ; (body: bytes, contentType: string) => Request<{}>
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg3 r5=arg4 r6=arg2 r7=arg5 r8=arg6
     0  LoadConst r2, "POST"                 ; 43:9
     1  LoadConst r3, "/avatar"              ; 44:9
@@ -263,6 +269,7 @@ fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=35
    39  Return r9
 
 fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
+    ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg3 r4=arg2 r5=matched r6=e r7=e r8=e r9=read
     0  Move r1, r0                          ; 58:21
     1  LoadConst r2, type NewAvatar         ; 58:40
@@ -340,6 +347,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
    73  Return r10
 
 fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
+    ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=e r7=e r8=e r9=read r10=matched r11=picture
     0  Move r1, r0                          ; 65:55
     1  LoadConst r2, type MaybeAvatar       ; 65:74
@@ -420,6 +428,7 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
    76  Return r12
 
 fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
+    ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=e r7=e r8=e r9=read
     0  Move r1, r0                          ; 75:61
     1  LoadConst r2, type UndefaultedAvatar ; 75:80
@@ -484,6 +493,7 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
    60  Return r10
 
 fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
+    ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=e r7=e r8=e r9=read
     0  Move r1, r0                          ; 82:57
     1  LoadConst r2, type Gallery           ; 82:76
@@ -555,6 +565,7 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    67  Return r10
 
 fn uploads.parts (src/uploads.sk8) params=1 captures=0 frame=10
+    ; (count: integer) => bytes
     ; r0=count r1=body r2=made
     0  LoadConst r3, ""                     ; 92:26
     1  CallNative r3, native bytes_from_text, 1 ; 92:20
@@ -584,6 +595,7 @@ fn uploads.parts (src/uploads.sk8) params=1 captures=0 frame=10
    25  Return r3
 
 fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=251
+    ; () => { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string }
     ; r0=caption r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=arg6 r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written
     0  LoadConst r31, "name=\"caption\""    ; 121:29
     1  LoadConst r33, "A cat"               ; 121:53
@@ -916,10 +928,12 @@ fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=251
   328  Return r31
 
 fn index.urlencoded (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "application/x-www-form-urlencoded" ; 38:23
     1  Return r0
 
 fn uploads.witness (src/uploads.sk8) params=0 captures=0 frame=5
+    ; () => Result<bytes, $Error>
     ; r0=result
     0  LoadConst r2, "ff 00 0d 0a 0d 0a 0a 2d 2d 58 79 5a 0d 2d 2d 58 79 5a 2d 2d fe" ; 20:5
     1  Call r2, @skate.bytes.bytes.fromHex  ; 19:20
@@ -933,20 +947,24 @@ fn uploads.witness (src/uploads.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn uploads.multipart (src/uploads.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "multipart/form-data; boundary=XyZ" ; 23:22
     1  Return r0
 
 fn uploads.crlf (src/uploads.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "\r\n"                 ; 26:17
     1  Return r0
 
 fn uploads.closing (src/uploads.sk8) params=0 captures=0 frame=2
+    ; () => Result<bytes, $Error>
     0  LoadConst r1, "--XyZ--\r\n"          ; 39:26
     1  CallNative r1, native bytes_from_text, 1 ; 39:20
     2  Move r0, r1
     3  Return r0
 
 fn uploads.avatarRules#1 (src/uploads.sk8) params=1 captures=0 frame=6
+    ; (sent: NewAvatar) => boolean
     ; r0=sent
     0  GetField r4, r0, .picture, #1        ; 52:15
     1  GetField r3, r4, .contents, #2
@@ -957,6 +975,7 @@ fn uploads.avatarRules#1 (src/uploads.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn uploads.avatarRules (src/uploads.sk8) params=0 captures=0 frame=7
+    ; () => Result<Validator<NewAvatar>, $Error>
     0  LoadConst r5, type NewAvatar         ; 50:41
     1  Call r5, @skate.errors.Validator.create<NewAvatar> ; 50:24
     2  Move r1, r5
@@ -969,6 +988,7 @@ fn uploads.avatarRules (src/uploads.sk8) params=0 captures=0 frame=7
     9  Return r0
 
 fn uploads.gallery#1 (src/uploads.sk8) params=1 captures=0 frame=7
+    ; (p: FormFile) => string
     ; r0=p
     0  GetField r3, r0, .clientName, #0     ; 86:49
     1  LoadConst r4, "="                    ; 86:47
@@ -980,6 +1000,7 @@ fn uploads.gallery#1 (src/uploads.sk8) params=1 captures=0 frame=7
     7  Return r1
 
 fn uploads.cat (src/uploads.sk8) params=0 captures=0 frame=4
+    ; () => Result<FormFile, $Error>
     0  LoadConst r1, "a \"cat\".png"        ; 101:39
     1  LoadConst r2, "image/png"            ; 101:66
     2  LoadGlobal r3, g16 witness           ; 101:89
@@ -987,5 +1008,6 @@ fn uploads.cat (src/uploads.sk8) params=0 captures=0 frame=4
     4  Return r0
 
 fn uploads.MaybeAvatar#default.picture (src/uploads.sk8) params=0 captures=0 frame=1
+    ; () => null | FormFile
     0  LoadNull r0                          ; 9:66
     1  Return r0

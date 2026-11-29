@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`[ ]` reads and writes on arrays, maps and records, lenient beside the precise `lookup`"
 ---
 fn index.lenient (src/index.sk8) params=2 captures=0 frame=16
+    ; (items: string[], prices: Map<string, decimal>) => string
     ; r0=items r1=prices r2=entry r3=third r4=entry r5=pear r6=entry r7=apple
     0  LoadInt r8, 2                        ; 12:28
     1  IndexGet r2, r0, r8                  ; 12:22
@@ -45,6 +46,7 @@ fn index.lenient (src/index.sk8) params=2 captures=0 frame=16
    38  Return r8
 
 fn index.precise (src/index.sk8) params=2 captures=0 frame=16
+    ; (items: string[], prices: Map<string, decimal>) => string
     ; r0=items r1=prices r2=ninth r3=pear r4=apple r5=out r6=tested r7=tested r8=tested r9=price
     0  LoadInt r10, 9                       ; 21:68
     1  IndexGet r2, r0, r10                 ; 21:55
@@ -88,11 +90,13 @@ fn index.precise (src/index.sk8) params=2 captures=0 frame=16
    39  Return r10
 
 fn index.byKey (src/index.sk8) params=1 captures=0 frame=2
+    ; (settings: Settings) => string
     ; r0=settings
     0  GetField r1, r0, .theme, #0          ; 39:50
     1  Return r1
 
 fn index.written (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
     ; r0=items r1=counts r2=entry r3=entry
     0  LoadConst r4, "a"                    ; 46:22
     1  LoadConst r5, "b"                    ; 46:27
@@ -138,6 +142,7 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=15
    41  Return r4
 
 fn index.safe (src/index.sk8) params=1 captures=0 frame=15
+    ; (rows: null | string[][]) => string
     ; r0=rows r1=value r2=entry r3=value r4=entry
     0  Move r1, r0                          ; 54:54
     1  IsNull r6, r1
@@ -170,6 +175,7 @@ fn index.safe (src/index.sk8) params=1 captures=0 frame=15
    28  Return r5
 
 fn index.nested (src/index.sk8) params=0 captures=0 frame=44
+    ; () => string
     ; r0=teams r1=before r2=entry r3=value r4=entry r5=value r6=value r7=entry r8=entry r9=value r10=value r11=entry
     0  LoadConst r13, "red"                 ; 63:35
     1  LoadConst r15, "Ada"                 ; 63:52
@@ -272,6 +278,7 @@ fn index.nested (src/index.sk8) params=0 captures=0 frame=44
    98  Return r12
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=35
+    ; () => { byKey: string, lenient: string, nested: string, precise: string, safe: string, written: string }
     ; r0=prices r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r9, 1.20d                  ; 78:36
     1  MakeRecord r7, { apple: decimal }, r9 ; 78:27

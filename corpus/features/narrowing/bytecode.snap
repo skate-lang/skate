@@ -6,6 +6,7 @@ global g15 configured = index.configured
 global g16 unset = index.unset
 
 fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NoEntry) => string
     ; r0=self
     0  LoadConst r2, "no entry "            ; 11:40
     1  GetField r4, r0, .id, #0             ; 11:51
@@ -14,11 +15,13 @@ fn index.NoEntry.message (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.NoEntry.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: NoEntry) => integer
     ; r0=self
     0  LoadGlobal r1, g5 Status.notFound    ; 12:40
     1  Return r1
 
 fn index.shout (src/index.sk8) params=1 captures=0 frame=3
+    ; (name: string) => string
     ; r0=name
     0  Move r2, r0                          ; 22:44
     1  Call r2, @skate.string.string.toUpperCase
@@ -26,6 +29,7 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.postfix (src/index.sk8) params=1 captures=0 frame=5
+    ; (failed: Error) => integer
     ; r0=failed r1=tested
     0  Copy r1, r0                          ; 27:30
     1  IsTag r2, r1, HttpError
@@ -38,6 +42,7 @@ fn index.postfix (src/index.sk8) params=1 captures=0 frame=5
     8  Return r2
 
 fn index.guard (src/index.sk8) params=1 captures=0 frame=4
+    ; (name: null | string) => string
     ; r0=name
     0  LoadNull r2                          ; 33:31
     1  Eq r1, r0, r2                        ; 33:23
@@ -50,6 +55,7 @@ fn index.guard (src/index.sk8) params=1 captures=0 frame=4
     8  Return r1
 
 fn index.branches (src/index.sk8) params=1 captures=0 frame=5
+    ; (name: null | string) => string
     ; r0=name
     0  LoadNull r2                          ; 39:17
     1  Ne r1, r0, r2                        ; 39:9
@@ -64,6 +70,7 @@ fn index.branches (src/index.sk8) params=1 captures=0 frame=5
    10  ReturnNull
 
 fn index.ternary (src/index.sk8) params=1 captures=0 frame=12
+    ; (person: Admin | Guest) => string
     ; r0=person r1=tested
     0  Copy r1, r0                          ; 48:6
     1  IsTag r3, r1, Admin
@@ -82,6 +89,7 @@ fn index.ternary (src/index.sk8) params=1 captures=0 frame=12
    14  Return r2
 
 fn index.andThen (src/index.sk8) params=2 captures=0 frame=8
+    ; (name: null | string, count: null | integer) => boolean
     ; r0=name r1=count
     0  LoadNull r3                          ; 54:13
     1  Ne r2, r0, r3                        ; 54:5
@@ -97,6 +105,7 @@ fn index.andThen (src/index.sk8) params=2 captures=0 frame=8
    11  Return r2
 
 fn index.orElse (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: null | string) => boolean
     ; r0=name
     0  LoadNull r2                          ; 55:61
     1  Eq r1, r0, r2                        ; 55:53
@@ -109,6 +118,7 @@ fn index.orElse (src/index.sk8) params=1 captures=0 frame=6
     8  Return r1
 
 fn index.matched (src/index.sk8) params=1 captures=0 frame=9
+    ; (payment: Card | Cash | Voucher) => string
     ; r0=payment r1=matched
     0  Copy r1, r0                          ; 59:71
     1  IsTag r3, r1, Card                   ; 59:64
@@ -130,6 +140,7 @@ fn index.matched (src/index.sk8) params=1 captures=0 frame=9
    17  Return r2
 
 fn index.withinLambda (src/index.sk8) params=1 captures=0 frame=8
+    ; (prefix: null | string) => string[]
     ; r0=prefix
     0  LoadNull r2                          ; 68:29
     1  Eq r1, r0, r2                        ; 68:19
@@ -147,6 +158,7 @@ fn index.withinLambda (src/index.sk8) params=1 captures=0 frame=8
    13  Return r1
 
 fn index.topLevel (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     0  LoadGlobal r1, g15 configured        ; 78:23
     1  LoadNull r2                          ; 78:37
     2  Eq r0, r1, r2                        ; 78:23
@@ -159,6 +171,7 @@ fn index.topLevel (src/index.sk8) params=0 captures=0 frame=4
     9  Return r0
 
 fn index.topLevelUnset (src/index.sk8) params=0 captures=0 frame=4
+    ; () => string
     0  LoadGlobal r1, g16 unset             ; 82:23
     1  LoadNull r2                          ; 82:32
     2  Eq r0, r1, r2                        ; 82:23
@@ -171,6 +184,7 @@ fn index.topLevelUnset (src/index.sk8) params=0 captures=0 frame=4
     9  Return r0
 
 fn index.blockGuard (src/index.sk8) params=1 captures=0 frame=4
+    ; (name: null | string) => string
     ; r0=name
     0  LoadNull r2                          ; 89:17
     1  Eq r1, r0, r2                        ; 89:9
@@ -183,6 +197,7 @@ fn index.blockGuard (src/index.sk8) params=1 captures=0 frame=4
     8  Return r1
 
 fn index.chain (src/index.sk8) params=1 captures=0 frame=10
+    ; (x: null | Admin | Guest) => string
     ; r0=x r1=tested
     0  LoadNull r3                          ; 95:14
     1  Eq r2, r0, r3                        ; 95:9
@@ -207,6 +222,7 @@ fn index.chain (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.negated (src/index.sk8) params=1 captures=0 frame=7
+    ; (failed: Error) => integer
     ; r0=failed r1=tested
     0  Copy r1, r0                          ; 105:7
     1  IsTag r4, r1, HttpError
@@ -221,6 +237,7 @@ fn index.negated (src/index.sk8) params=1 captures=0 frame=7
    10  Return r2
 
 fn index.countdown (src/index.sk8) params=1 captures=0 frame=5
+    ; (start: null | integer) => integer
     ; r0=start r1=total
     0  LoadInt r1, 0                        ; 109:21
     1  LoadNull r3                          ; 110:21
@@ -236,6 +253,7 @@ fn index.countdown (src/index.sk8) params=1 captures=0 frame=5
    11  Return r2
 
 fn index.literal (src/index.sk8) params=1 captures=0 frame=15
+    ; (n: null | integer) => string
     ; r0=n r1=matched
     0  Copy r1, r0                          ; 118:58
     1  LoadInt r4, 1                        ; 118:51
@@ -263,6 +281,7 @@ fn index.literal (src/index.sk8) params=1 captures=0 frame=15
    23  Return r2
 
 fn index.flag (src/index.sk8) params=1 captures=0 frame=6
+    ; (on: null | boolean) => string
     ; r0=on r1=matched
     0  Copy r1, r0                          ; 123:56
     1  IsNull r3, r1                        ; 123:49
@@ -281,6 +300,7 @@ fn index.flag (src/index.sk8) params=1 captures=0 frame=6
    14  Return r2
 
 fn index.pairs (src/index.sk8) params=1 captures=0 frame=23
+    ; (items: null | string[]) => integer
     ; r0=items r1=matched r2=items r3=first r4=rest
     0  Copy r1, r0                          ; 129:62
     1  IsKind r6, r1, array                 ; 129:55
@@ -323,11 +343,13 @@ fn index.pairs (src/index.sk8) params=1 captures=0 frame=23
    38  Return r5
 
 fn index.Broken.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Broken) => string
     ; r0=self
     0  GetField r1, r0, .why, #0            ; 140:40
     1  Return r1
 
 fn index.load (src/index.sk8) params=1 captures=0 frame=7
+    ; (id: integer) => Result<Post, NoEntry | Broken>
     ; r0=id
     0  LoadInt r2, 0                        ; 143:36
     1  Eq r1, r0, r2                        ; 143:30
@@ -353,6 +375,7 @@ fn index.load (src/index.sk8) params=1 captures=0 frame=7
    21  Return r1
 
 fn index.loaded (src/index.sk8) params=1 captures=0 frame=12
+    ; (id: integer) => string
     ; r0=id r1=result r2=tested r3=tested
     0  Move r4, r0                          ; 148:28
     1  Call r4, index.load                  ; 148:23
@@ -387,6 +410,7 @@ fn index.loaded (src/index.sk8) params=1 captures=0 frame=12
    30  Return r4
 
 fn index.orReturn (src/index.sk8) params=1 captures=0 frame=7
+    ; (name: null | string) => string
     ; r0=name r1=fallback
     0  Copy r1, r0                          ; 158:25
     1  IsNull r2, r1
@@ -403,6 +427,7 @@ fn index.orReturn (src/index.sk8) params=1 captures=0 frame=7
    12  Return r2
 
 fn index.ternaryReturn (src/index.sk8) params=1 captures=0 frame=6
+    ; (x: null | Admin) => integer
     ; r0=x r1=first
     0  LoadNull r3                          ; 162:28
     1  Eq r2, r0, r3                        ; 162:23
@@ -419,6 +444,7 @@ fn index.ternaryReturn (src/index.sk8) params=1 captures=0 frame=6
    12  Return r2
 
 fn index.matchReturn (src/index.sk8) params=1 captures=0 frame=12
+    ; (x: null | Admin | Guest) => integer
     ; r0=x r1=matched r2=n
     0  Copy r1, r0                          ; 166:25
     1  IsTag r3, r1, Admin                  ; 166:18
@@ -448,6 +474,7 @@ fn index.matchReturn (src/index.sk8) params=1 captures=0 frame=12
    25  Return r3
 
 fn index.statementReturn (src/index.sk8) params=1 captures=0 frame=6
+    ; (x: Admin | Guest) => integer
     ; r0=x r1=matched
     0  Copy r1, r0                          ; 178:12
     1  IsTag r2, r1, Guest                  ; 178:5
@@ -465,6 +492,7 @@ fn index.statementReturn (src/index.sk8) params=1 captures=0 frame=6
    13  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=240
+    ; () => { andThen: string, blockGuard: string, branches: string, chain: string, countdown: string, flag: string, guard: string, leaving: string, literal: string, loaded: string, matched: string, negated: string, orElse: string, pairs: string, postfix: string, ternary: string, topLevel: string, withinLambda: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written r11=written r12=written r13=written r14=written r15=written r16=written r17=written
     0  LoadInt r23, 1                       ; 208:42
     1  MakeRecord r22, NoEntry, r23         ; 208:36
@@ -763,6 +791,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   294  Return r18
 
 fn index.withinLambda#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; (n: integer) => string; captures (prefix: null | string)
     ; r0=n r1=prefix
     0  GetCapture r1, capture 0
     1  Move r4, r1                          ; 69:38
@@ -773,9 +802,11 @@ fn index.withinLambda#1 (src/index.sk8) params=1 captures=1 frame=6
     6  Return r2
 
 fn index.configured (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<null | string, $Error>
     0  LoadConst r0, "ada"                  ; 73:38
     1  Return r0
 
 fn index.unset (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<null | string, $Error>
     0  LoadNull r0                          ; 75:33
     1  Return r0

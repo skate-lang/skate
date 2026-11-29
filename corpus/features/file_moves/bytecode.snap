@@ -7,6 +7,7 @@ global g16 entry = index.entry
 global g17 folder = index.folder
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=20
+    ; (result: Result<void, FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 9:72
     1  IsFailure r5, r1                     ; 9:65
@@ -41,6 +42,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=20
    30  Return r3
 
 fn index.problemOf (src/index.sk8) params=1 captures=0 frame=10
+    ; (result: Result<void, FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 16:74
     1  IsFailure r5, r1                     ; 16:67
@@ -64,6 +66,7 @@ fn index.problemOf (src/index.sk8) params=1 captures=0 frame=10
    19  Return r3
 
 fn index.holds (src/index.sk8) params=1 captures=0 frame=30
+    ; (path: string) => string
     ; r0=path r1=matched r2=found r3=result r4=result r5=error
     0  Copy r7, r0                          ; 22:64
     1  Call r7, @skate.io.File.inspect      ; 22:51
@@ -125,6 +128,7 @@ fn index.holds (src/index.sk8) params=1 captures=0 frame=30
    57  Return r6
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=104
+    ; () => { copied: string, copyAgain: string, copyFolder: string, copyLink: string, copyLinkKind: string, copyOut: string, copyReplaced: string, moveEntry: string, moveFolder: string, moveFolderLeft: string, moveMissing: string, moveOnto: string, moveOntoKept: string, moveReadOnly: string, moveReplace: string, moveReplaceLeft: string }
     ; r0=result r1=result r2=arg0 r3=arg1 r4=arg2 r5=moveOnto r6=moveOntoKept r7=moveReplace r8=moveReplaceLeft r9=result r10=result r11=arg0 r12=arg1 r13=arg2 r14=moveFolder r15=moveFolderLeft r16=arg0 r17=arg1 r18=arg2 r19=copied r20=arg0 r21=arg1 r22=arg2 r23=copyAgain r24=copyReplaced r25=arg0 r26=arg1 r27=arg2 r28=copyLink r29=matched r30=found r31=copyLinkKind r32=arg0 r33=arg1 r34=arg2 r35=arg0 r36=arg1 r37=arg2 r38=arg0 r39=arg1 r40=arg2 r41=arg0 r42=arg1 r43=arg2 r44=arg0 r45=arg1 r46=arg2 r47=result r48=arg0 r49=arg1 r50=result r51=arg0 r52=arg1 r53=result r54=arg0 r55=arg1 r56=result r57=result
     0  LoadConst r59, "work/a.txt"          ; 55:16
     1  LoadConst r62, "first"               ; 55:36
@@ -454,13 +458,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   325  Return r58
 
 fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/a.txt"          ; 33:21
     1  Return r0
 
 fn index.entry (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "work"                 ; 34:18
     1  Return r0
 
 fn index.folder (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/inner"          ; 35:19
     1  Return r0

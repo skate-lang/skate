@@ -85,6 +85,7 @@ fn every_std_native_is_implemented() {
     let missing: Vec<&String> = code
         .natives
         .iter()
+        .map(|native| &native.name)
         .filter(|name| natives.get(name).is_none())
         .collect();
     assert!(missing.is_empty(), "natives without a body: {missing:#?}");
@@ -104,6 +105,7 @@ fn every_std_native_is_classified() {
     let unclassified: Vec<&String> = code
         .natives
         .iter()
+        .map(|native| &native.name)
         .filter(|name| classify(name).is_empty() && !NEEDS_NONE.contains(&name.as_str()))
         .collect();
     assert!(
@@ -118,7 +120,7 @@ fn every_std_native_is_classified() {
     assert!(both.is_empty(), "classified twice: {both:#?}");
     let gone: Vec<&&str> = NEEDS_NONE
         .iter()
-        .filter(|name| !code.natives.iter().any(|n| n == *name))
+        .filter(|name| !code.natives.iter().any(|n| n.name == **name))
         .collect();
     assert!(gone.is_empty(), "listed but not a native: {gone:#?}");
 }

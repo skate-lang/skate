@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`integer.fromHex` reads hex digits in either case with an optional `-`, and `toHex` writes them in lowercase with no leading zeros; anything else, or a number too big for an `integer`, is an `InvalidNumber`"
 ---
 fn index.read (src/index.sk8) params=1 captures=0 frame=11
+    ; (text: string) => string
     ; r0=text r1=matched r2=n
     0  Move r4, r0                          ; 7:66
     1  Call r4, @skate.number.integer.fromHex ; 7:50
@@ -28,12 +29,14 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.smallest (src/index.sk8) params=0 captures=0 frame=3
+    ; () => integer
     0  LoadConst r1, -9223372036854775807   ; 13:37
     1  LoadInt r2, 1                        ; 13:59
     2  SubS64 r0, r1, r2                    ; 13:36
     3  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=44
+    ; () => { codePoint: string, extremes: string, message: string, read: string, refused: string, roundTrip: string, written: string }
     ; r0=written r1=readBack r2=refused r3=samples r4=kept r5=matched r6=error r7=n r8=message r9=written r10=written r11=written r12=written r13=written r14=written r15=written
     0  LoadInt r18, 0                       ; 26:25
     1  LoadInt r19, 255                     ; 26:28
@@ -160,6 +163,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
   122  Return r16
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (n: integer) => string
     ; r0=n
     0  Move r2, r0                          ; 26:76
     1  Call r2, @skate.number.integer.toHex
@@ -167,6 +171,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
+    ; (n: integer) => boolean
     ; r0=n
     0  Copy r4, r0                          ; 52:58
     1  Call r4, @skate.number.integer.toHex
@@ -178,6 +183,7 @@ fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.main#3 (src/index.sk8) params=1 captures=0 frame=7
+    ; (point: integer) => string
     ; r0=point
     0  Move r6, r0                          ; 66:13
     1  Call r6, @skate.number.integer.toHex

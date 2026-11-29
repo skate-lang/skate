@@ -8,6 +8,7 @@ global g17 notAPayment = index.notAPayment
 global g18 noPageSize = index.noPageSize
 
 fn index.described (src/index.sk8) params=1 captures=0 frame=41
+    ; (source: Json) => string
     ; r0=source r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=read r6=matched r7=failed r8=found
     0  LoadConst r1, type Parameters        ; 25:79
     1  Move r2, r0                          ; 25:91
@@ -80,6 +81,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=41
    68  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=68
+    ; () => { handWritten: string, keys: string, missing: string, profile: string, read: string, wrongValue: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written
     0  LoadGlobal r20, g15 parameters       ; 60:17
     1  GetField r19, r20, .payments, #0
@@ -164,6 +166,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=68
    80  Return r6
 
 fn index.parameters (src/index.sk8) params=0 captures=0 frame=19
+    ; () => Result<Parameters, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
     0  LoadConst r0, type Parameters        ; 21:52
     1  Call r6, @skate.process.ProfileParameters.read ; 21:64
@@ -193,6 +196,7 @@ fn index.parameters (src/index.sk8) params=0 captures=0 frame=19
    25  Return r5
 
 fn index.productionLike (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<Json, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
     0  LoadConst r0, type Json              ; 37:5
     1  LoadConst r1, "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }" ; 38:5
@@ -221,6 +225,7 @@ fn index.productionLike (src/index.sk8) params=0 captures=0 frame=18
    24  Return r5
 
 fn index.notAPayment (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<Json, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
     0  LoadConst r0, type Json              ; 41:5
     1  LoadConst r1, "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }" ; 42:5
@@ -249,6 +254,7 @@ fn index.notAPayment (src/index.sk8) params=0 captures=0 frame=18
    24  Return r5
 
 fn index.noPageSize (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<Json, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
     0  LoadConst r0, type Json              ; 45:5
     1  LoadConst r1, "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }" ; 46:5
@@ -277,9 +283,11 @@ fn index.noPageSize (src/index.sk8) params=0 captures=0 frame=18
    24  Return r5
 
 fn index.Parameters#default.banner (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | string
     0  LoadNull r0                          ; 17:29
     1  Return r0
 
 fn index.type#default.retries (src/index.sk8) params=0 captures=0 frame=1
+    ; () => null | integer
     0  LoadNull r0                          ; 18:53
     1  Return r0

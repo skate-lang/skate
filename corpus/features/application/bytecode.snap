@@ -6,6 +6,7 @@ global g15 app = index.app
 global g16 bare = lib.greeting.bare
 
 fn index.answer (src/index.sk8) params=2 captures=0 frame=45
+    ; (context: Context, path: string) => string
     ; r0=context r1=path r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=sent r10=result
     0  LoadGlobal r12, g15 app              ; 19:21
     1  GetField r11, r12, .onRequest, #1
@@ -73,6 +74,7 @@ fn index.answer (src/index.sk8) params=2 captures=0 frame=45
    63  Return r11
 
 fn index.started (src/index.sk8) params=2 captures=0 frame=14
+    ; (application: Application<Context>, context: Context) => string
     ; r0=application r1=context r2=result r3=matched
     0  GetField r4, r0, .onStart, #2        ; 24:23
     1  Move r5, r1                          ; 24:43
@@ -103,6 +105,7 @@ fn index.started (src/index.sk8) params=2 captures=0 frame=14
    26  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=30
+    ; () => { bareStarted: string, held: string, mine: string, refused: string, started: string, top: string }
     ; r0=mine r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r7, "hello from the test"  ; 40:41
     1  MakeRecord r0, Context, r7           ; 40:29
@@ -143,11 +146,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=30
    36  Return r7
 
 fn lib.greeting.EmptyGreeting.message (src/lib/greeting.sk8) params=1 captures=0 frame=2
+    ; (self: EmptyGreeting) => string
     ; r0=self
     0  LoadConst r1, "the greeting is empty" ; 10:40
     1  Return r1
 
 fn lib.greeting.respond (src/lib/greeting.sk8) params=3 captures=0 frame=11
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context
     0  Move r4, r1                          ; 14:5
     1  GetField r7, r2, .greeting, #0       ; 14:24
@@ -161,6 +166,7 @@ fn lib.greeting.respond (src/lib/greeting.sk8) params=3 captures=0 frame=11
     9  Return r3
 
 fn lib.greeting.prepare (src/lib/greeting.sk8) params=1 captures=0 frame=8
+    ; (context: Context) => Result<void, Error>
     ; r0=context
     0  GetField r2, r0, .greeting, #0       ; 18:9
     1  LoadConst r3, ""                     ; 18:29
@@ -175,6 +181,7 @@ fn lib.greeting.prepare (src/lib/greeting.sk8) params=1 captures=0 frame=8
    10  Return r1
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Application<Context>, $Error>
     0  MakeClosure r1, lib.greeting.respond ; 12:17
     1  LoadConst r4, "hello from the app"   ; 13:35
     2  MakeRecord r2, Context, r4           ; 13:23
@@ -184,6 +191,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=5
     6  Return r0
 
 fn lib.greeting.bare (src/lib/greeting.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, lib.greeting.respond ; 47:30
     1  LoadConst r4, ""                     ; 47:36

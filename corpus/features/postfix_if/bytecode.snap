@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "postfix `if`, guarding a `return`, a `fail`, a `continue`, a `break` and a `panic`"
 ---
 fn index.clamp (src/index.sk8) params=1 captures=0 frame=4
+    ; (value: integer) => integer
     ; r0=value
     0  LoadInt r2, 0                        ; 10:26
     1  CmpS64 r1, r0, r2, <                 ; 10:18
@@ -18,6 +19,7 @@ fn index.clamp (src/index.sk8) params=1 captures=0 frame=4
    11  Return r1
 
 fn index.check (src/index.sk8) params=1 captures=0 frame=10
+    ; (name: string) => Result<string, SimpleError>
     ; r0=name
     0  Copy r4, r0                          ; 17:58
     1  Call r4, @skate.string.string.trim
@@ -39,6 +41,7 @@ fn index.check (src/index.sk8) params=1 captures=0 frame=10
    17  Return r1
 
 fn index.sumSmall (src/index.sk8) params=1 captures=0 frame=9
+    ; (numbers: integer[]) => integer
     ; r0=numbers r1=total r2=items r3=index r4=number
     0  LoadInt r1, 0                        ; 23:21
     1  Move r2, r0                          ; 24:29
@@ -64,6 +67,7 @@ fn index.sumSmall (src/index.sk8) params=1 captures=0 frame=9
    21  Return r5
 
 fn index.guarded (src/index.sk8) params=1 captures=0 frame=5
+    ; (count: integer) => integer
     ; r0=count
     0  LoadInt r2, 0                        ; 36:52
     1  CmpS64 r1, r0, r2, <                 ; 36:44
@@ -74,6 +78,7 @@ fn index.guarded (src/index.sk8) params=1 captures=0 frame=5
     6  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=34
+    ; () => { clamped: string, guarded: integer, refused: string, sum: integer }
     ; r0=refused r1=tested r2=error r3=written r4=written r5=written r6=written
     0  LoadConst r0, "none"                 ; 41:23
     1  LoadConst r8, "  "                   ; 42:15

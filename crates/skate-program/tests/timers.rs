@@ -37,7 +37,7 @@ fn run(config: &str, index: &str) -> Result<String, String> {
             let (_dir, project) = project(&config, &index);
             let loaded = skate_program::load(&project).map_err(|e| e.to_string())?;
             let main = loaded.entry_function("main").expect("a `main`");
-            let mut run = loaded.run(Limits::default());
+            let mut run = loaded.run(Limits::default().enable_checks());
             let value = run
                 .call(main, Vec::new())
                 .map_err(|trap| trap.to_string())?;

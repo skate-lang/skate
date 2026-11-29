@@ -7,6 +7,7 @@ global g16 unlisted = index.unlisted
 global g17 climbing = index.climbing
 
 fn index.readIfThere (src/index.sk8) params=1 captures=0 frame=12
+    ; (path: string) => Result<null | string, Error>
     ; r0=path r1=read r2=tested r3=result
     0  Move r4, r0                          ; 10:31
     1  Call r4, @skate.io.File.read         ; 10:21
@@ -39,6 +40,7 @@ fn index.readIfThere (src/index.sk8) params=1 captures=0 frame=12
    28  Return r4
 
 fn index.failed (src/index.sk8) params=1 captures=0 frame=19
+    ; (result: Result<$Value, ReadError | FileError>) => string
     ; r0=result r1=matched r2=error r3=error
     0  Move r1, r0                          ; 18:85
     1  IsFailure r6, r1                     ; 18:78
@@ -74,6 +76,7 @@ fn index.failed (src/index.sk8) params=1 captures=0 frame=19
    31  Return r4
 
 fn index.problem (src/index.sk8) params=1 captures=0 frame=8
+    ; (result: Result<$Value, ReadError | FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 25:86
     1  IsFailure r5, r1                     ; 25:79
@@ -93,6 +96,7 @@ fn index.problem (src/index.sk8) params=1 captures=0 frame=8
    15  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=124
+    ; () => { climbing: string, everything: string[], folderRead: string, inner: string[], innerSlash: string[], listFile: string, listMissing: string, listMissingMessage: string, listParent: string, listUnlisted: string, listed: string[], missing: string, missingMessage: string, outRead: string, skipped: null | string[], text: string, throughLink: string }
     ; r0=matched r1=error r2=missingMessage r3=arg0 r4=arg1 r5=result r6=arg0 r7=arg1 r8=result r9=arg0 r10=arg1 r11=result r12=arg0 r13=arg1 r14=arg0 r15=arg1 r16=arg0 r17=arg1 r18=matched r19=error r20=arg0 r21=arg1 r22=arg0 r23=arg1 r24=arg0 r25=arg1 r26=result r27=result r28=result r29=result r30=result r31=result r32=result
     0  LoadConst r33, "shelf/none.txt"      ; 57:48
     1  Call r33, @skate.io.File.read        ; 57:38
@@ -312,13 +316,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   215  Return r33
 
 fn index.parent (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "."                    ; 33:19
     1  Return r0
 
 fn index.unlisted (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "notes"                ; 35:21
     1  Return r0
 
 fn index.climbing (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/../shelf"       ; 36:21
     1  Return r0

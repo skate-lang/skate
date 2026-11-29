@@ -7,11 +7,13 @@ global g16 count = lib.counts.count
 global g17 secret = lib.users.secret
 
 fn index.typed (src/index.sk8) params=1 captures=0 frame=2
+    ; (user: User) => string
     ; r0=user
     0  GetField r1, r0, .name, #0           ; 17:42
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; () => { associated: string, imported: string, renamed: string, shared: integer, typed: string }
     ; r0=ada r1=written r2=written r3=written r4=written
     0  LoadInt r5, 1                        ; 26:25
     1  Call r5, lib.users.loadUser          ; 26:20
@@ -45,16 +47,19 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    29  Return r5
 
 fn lib.archive.Plan.basic (src/lib/archive.sk8) params=0 captures=0 frame=2
+    ; () => Plan
     0  LoadConst r1, "archived basic"       ; 6:55
     1  MakeRecord r0, Plan, r1              ; 6:47
     2  Return r0
 
 fn lib.plans.Plan.basic (src/lib/plans.sk8) params=0 captures=0 frame=2
+    ; () => Plan
     0  LoadConst r1, "basic"                ; 5:55
     1  MakeRecord r0, Plan, r1              ; 5:47
     2  Return r0
 
 fn lib.users.User.label (src/lib/users.sk8) params=1 captures=0 frame=8
+    ; (self: User) => string
     ; r0=self
     0  GetField r4, r0, .name, #0           ; 10:51
     1  LoadConst r5, " <"                   ; 10:49
@@ -66,6 +71,7 @@ fn lib.users.User.label (src/lib/users.sk8) params=1 captures=0 frame=8
     7  Return r1
 
 fn lib.users.loadUser (src/lib/users.sk8) params=1 captures=0 frame=4
+    ; (id: integer) => User
     ; r0=id
     0  LoadConst r2, "Ada"                  ; 12:64
     1  LoadConst r3, "ada@example.com"      ; 12:78
@@ -73,13 +79,16 @@ fn lib.users.loadUser (src/lib/users.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn lib.users.adminRole (src/lib/users.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "admin"                ; 6:29
     1  Return r0
 
 fn lib.counts.count (src/lib/counts.sk8) params=0 captures=0 frame=1
+    ; () => Result<integer, $Error>
     0  LoadInt r0, 1                        ; 3:25
     1  Return r0
 
 fn lib.users.secret (src/lib/users.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "kept here"            ; 18:19
     1  Return r0

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `$Name: type` parameter's default is a type, written as the argument would be; a call that leaves the parameter out passes the default as if it had written it (the parameters after it given by name), so the value is read as that type when the program runs, and a call that gives one passes its own, with the parameters after it left to their defaults too"
 ---
 fn index.readId (src/index.sk8) params=1 captures=0 frame=9
+    ; (text: string) => string
     ; r0=text r1=arg1 r2=arg0 r3=result r4=found
     0  Move r1, r0                          ; 17:34
     1  LoadConst r2, type { id: integer }   ; 17:22
@@ -24,6 +25,7 @@ fn index.readId (src/index.sk8) params=1 captures=0 frame=9
    17  Return r5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=34
+    ; () => { defaulted: string, given: string, named: string, strict: string, typeGiven: string }
     ; r0=arg0 r1=arg1 r2=result r3=row r4=arg1 r5=arg0 r6=result r7=other r8=result r9=named r10=strict r11=arg0 r12=arg1 r13=result r14=counted
     0  LoadConst r0, type { id: integer }   ; 29:20
     1  Move r15, r0
@@ -100,15 +102,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=34
    72  Return r15
 
 fn index.type#default.more (src/index.sk8) params=0 captures=0 frame=1
+    ; () => integer
     0  LoadInt r0, 2                        ; 37:65
     1  Return r0
 
 fn index.read#default.text (src/index.sk8) params=1 captures=0 frame=2
+    ; ($Row: type $Row) => string
     ; r0=$Row
     0  LoadConst r1, "{\"id\": 7}"          ; 12:20
     1  Return r1
 
 fn index.read<{ id: integer }> (src/index.sk8) params=2 captures=0 frame=16
+    ; ($Row: type { id: integer }, text: string) => Result<{ id: integer }, Error>
     ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
     0  LoadConst r2, type { id: integer }   ; 13:39
     1  Move r3, r1                          ; 13:45
@@ -130,6 +135,7 @@ fn index.read<{ id: integer }> (src/index.sk8) params=2 captures=0 frame=16
    17  Return r6
 
 fn index.read<Named> (src/index.sk8) params=2 captures=0 frame=16
+    ; ($Row: type Named, text: string) => Result<Named, Error>
     ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
     0  LoadConst r2, type Named             ; 13:39
     1  Move r3, r1                          ; 13:45
@@ -151,6 +157,7 @@ fn index.read<Named> (src/index.sk8) params=2 captures=0 frame=16
    17  Return r6
 
 fn index.read<{ id: integer, more: integer }> (src/index.sk8) params=2 captures=0 frame=16
+    ; ($Row: type { id: integer, more: integer }, text: string) => Result<{ id: integer, more: integer }, Error>
     ; r0=$Row r1=text r2=arg0 r3=arg1 r4=arg2 r5=arg3
     0  LoadConst r2, type { id: integer, more: integer } ; 13:39
     1  Move r3, r1                          ; 13:45

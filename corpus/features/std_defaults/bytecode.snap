@@ -3,11 +3,13 @@ source: crates/skate-conformance/tests/features.rs
 description: "the standard library's records give a field a default where the value means \"nothing\" or is one the library already applies: a hand-built request needs no headers, body, query or client address, a response is 200 with no headers or body, an error's optional details are `null`, a handler's functions are `null`, and an application starts by doing nothing"
 ---
 fn index.respond (src/index.sk8) params=3 captures=0 frame=4
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context
     0  Move r3, r1                          ; 13:90
     1  Return r3
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=3
+    ; (value: null | string) => string
     ; r0=value
     0  Move r1, r0                          ; 16:52
     1  IsNull r2, r1
@@ -16,6 +18,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=3
     4  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=150
+    ; () => { application: string, decodeError: string, handlers: string, request: string, response: string, unreadable: string }
     ; r0=default r1=default r2=written r3=written r4=written r5=default r6=default r7=default r8=request r9=default r10=default r11=default r12=response r13=default r14=default r15=default r16=default r17=socket r18=default r19=default r20=stream r21=written r22=default r23=app r24=default r25=default r26=unsupported r27=tested r28=written r29=default r30=tested r31=tested r32=tested r33=tested r34=tested r35=tested r36=default r37=default
     0  LoadConst r2, "GET"                  ; 27:17
     1  Call r38, @skate.http.Url#default.query ; 28:18

@@ -12,6 +12,7 @@ global g21 guarded = index.guarded
 global g22 app = index.app
 
 fn index.requireUser (src/index.sk8) params=4 captures=0 frame=17
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, UserContext) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=name r5=user r6=spread r7=user
     0  GetField r8, r0, .headers, #0        ; 26:21
     1  LoadConst r9, "x-user"               ; 26:41
@@ -46,6 +47,7 @@ fn index.requireUser (src/index.sk8) params=4 captures=0 frame=17
    30  Return r8
 
 fn index.requireAdmin (src/index.sk8) params=4 captures=0 frame=13
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, AdminContext) => Result<Response, Error>, context: UserContext) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=spread
     0  GetField r7, r3, .user, #1           ; 39:9
     1  GetField r6, r7, .admin, #1
@@ -69,6 +71,7 @@ fn index.requireAdmin (src/index.sk8) params=4 captures=0 frame=13
    19  Return r5
 
 fn index.marked (src/index.sk8) params=5 captures=0 frame=19
+    ; (name: string, context: $Context, request: Request<{}>, response: Response, next: (Request<{}>, Response, $Context) => Result<Response, Error>) => Result<Response, Error>
     ; r0=name r1=context r2=request r3=response r4=next r5=going r6=result r7=answered
     0  Copy r8, r3                          ; 55:22
     1  LoadConst r9, "x-in"                 ; 55:41
@@ -115,6 +118,7 @@ fn index.marked (src/index.sk8) params=5 captures=0 frame=19
    42  Return r8
 
 fn index.outer (src/index.sk8) params=4 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, $Context) => Result<Response, Error>, context: $Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context
     0  LoadConst r5, "outer"                ; 64:38
     1  Move r6, r3                          ; 64:47
@@ -126,6 +130,7 @@ fn index.outer (src/index.sk8) params=4 captures=0 frame=10
     7  Return r4
 
 fn index.inner (src/index.sk8) params=4 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, $Context) => Result<Response, Error>, context: $Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context
     0  LoadConst r5, "inner"                ; 70:38
     1  Move r6, r3                          ; 70:47
@@ -137,6 +142,7 @@ fn index.inner (src/index.sk8) params=4 captures=0 frame=10
     7  Return r4
 
 fn index.timed (src/index.sk8) params=4 captures=0 frame=18
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=started r5=result r6=answered r7=took r8=shown
     0  Call r9, @skate.timestamp.Timestamp.now ; 79:24
     1  Move r4, r9
@@ -179,6 +185,7 @@ fn index.timed (src/index.sk8) params=4 captures=0 frame=18
    38  Return r9
 
 fn index.answeredAsJson (src/index.sk8) params=4 captures=0 frame=16
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=result
     0  Move r7, r2                          ; 94:8
     1  Move r8, r0                          ; 94:13
@@ -200,6 +207,7 @@ fn index.answeredAsJson (src/index.sk8) params=4 captures=0 frame=16
    17  Return r5
 
 fn index.catchAll (src/index.sk8) params=4 captures=0 frame=16
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=result
     0  Move r7, r2                          ; 104:8
     1  Move r8, r0                          ; 104:13
@@ -221,6 +229,7 @@ fn index.catchAll (src/index.sk8) params=4 captures=0 frame=16
    17  Return r5
 
 fn index.rewritten (src/index.sk8) params=4 captures=0 frame=44
+    ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=arg4 r9=arg5 r10=arg6
     0  Move r12, r2                         ; 112:31
     1  LoadConst r4, "GET"                  ; 112:51
@@ -272,6 +281,7 @@ fn index.rewritten (src/index.sk8) params=4 captures=0 frame=44
    47  Return r11
 
 fn index.handleHome (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 118:34
     1  LoadConst r6, "home"                 ; 118:51
@@ -281,6 +291,7 @@ fn index.handleHome (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handleTrail (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 123:34
     1  LoadConst r6, "trail"                ; 123:51
@@ -290,6 +301,7 @@ fn index.handleTrail (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handlePosted (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 128:34
     1  LoadConst r6, "posted"               ; 128:51
@@ -299,6 +311,7 @@ fn index.handlePosted (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handleAccount (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: UserContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 133:34
     1  LoadConst r7, "account of "          ; 133:51
@@ -311,6 +324,7 @@ fn index.handleAccount (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.handleSettings (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: UserContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 138:34
     1  LoadConst r7, "settings of "         ; 138:51
@@ -323,6 +337,7 @@ fn index.handleSettings (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.handleAdminHome (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: AdminContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 143:34
     1  LoadConst r6, "admin home"           ; 143:51
@@ -332,6 +347,7 @@ fn index.handleAdminHome (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handleUsers (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: AdminContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 148:34
     1  LoadConst r7, "users for "           ; 148:51
@@ -344,6 +360,7 @@ fn index.handleUsers (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.handleDaily (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: AdminContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 153:34
     1  LoadConst r7, "daily report for "    ; 153:51
@@ -356,6 +373,7 @@ fn index.handleDaily (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.handleSection (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{ section: string }>, response: Response, context: UserContext) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 158:34
     1  LoadConst r7, "section "             ; 158:51
@@ -368,6 +386,7 @@ fn index.handleSection (src/index.sk8) params=3 captures=0 frame=10
     8  Return r3
 
 fn index.handleCreated (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 163:34
     1  LoadInt r6, 201                      ; 163:53
@@ -377,6 +396,7 @@ fn index.handleCreated (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handleBroken (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  LoadConst r6, "no order 7"           ; 168:55
     1  MakeRecord r5, NotFound, r6          ; 168:45
@@ -386,6 +406,7 @@ fn index.handleBroken (src/index.sk8) params=3 captures=0 frame=7
     5  Return r3
 
 fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=16
+    ; (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 174:8
     1  LoadConst r9, "order "               ; 174:25
@@ -404,6 +425,7 @@ fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=16
    14  Return r3
 
 fn index.greeted (src/index.sk8) params=4 captures=0 frame=15
+    ; (socket: WebSocket, state: {}, text: string, context: UserContext) => Result<{}, Error>
     ; r0=socket r1=state r2=text r3=context r4=result
     0  Move r6, r0                          ; 181:9
     1  GetField r10, r3, .user, #1          ; 181:27
@@ -424,6 +446,7 @@ fn index.greeted (src/index.sk8) params=4 captures=0 frame=15
    16  Return r5
 
 fn index.handleChat (src/index.sk8) params=3 captures=0 frame=36
+    ; (request: Request<{}>, response: Response, context: UserContext) => Result<Response, Error>
     ; r0=request r1=response r2=context r3=arg1 r4=arg0 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
     0  Move r7, r1                          ; 189:5
     1  Move r8, r0                          ; 189:22
@@ -465,6 +488,7 @@ fn index.handleChat (src/index.sk8) params=3 captures=0 frame=36
    37  Return r13
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=14
+    ; (request: Request<{}>, response: Response, context: Context) => Response
     ; r0=request r1=response r2=context r3=result
     0  LoadGlobal r5, g19 pages             ; 238:5
     1  Move r6, r0                          ; 238:20
@@ -485,6 +509,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
    16  Return r4
 
 fn index.chatted (src/index.sk8) params=1 captures=0 frame=38
+    ; (user: null | string) => string
     ; r0=user r1=headers r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=arg5 r8=arg6 r9=client
     0  MakeRecord r10, {}, r12              ; 245:44
     1  LoadConst r11, type {}
@@ -570,6 +595,7 @@ fn index.chatted (src/index.sk8) params=1 captures=0 frame=38
    81  Return r10
 
 fn index.run (src/index.sk8) params=5 captures=0 frame=58
+    ; (table: Routes<Context, $Inner>, path: string, user: null | string, method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY', headers: Map<string, string>) => string
     ; r0=table r1=path r2=user r3=method r4=headers r5=response r6=sent r7=arg0 r8=arg1 r9=arg3 r10=arg2 r11=arg4 r12=arg5 r13=arg6 r14=result r15=answered r16=result r17=body r18=going r19=coming r20=marks r21=timing
     0  Call r22, @skate.test.createResponse ; 267:25
     1  Move r5, r22
@@ -695,6 +721,7 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
   121  Return r22
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=440
+    ; () => { admin: string, after: string, caught: string, covered: string, differentUser: string, head: string, json: string, nested: string, noPrefix: string, notAdmin: string, onlyOuter: string, params: string, rootOfGroup: string, sectionBesideGroup: string, stranger: string, text: string, uncheckedGroup: string, uncovered: string, unmatched: string, webSocket: string }
     ; r0=crossSite r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg0 r7=arg1 r8=arg2 r9=arg3 r10=arg4 r11=arg0 r12=arg1 r13=arg3 r14=arg2 r15=arg4 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg4 r21=arg0 r22=arg1 r23=arg2 r24=arg3 r25=arg4 r26=arg0 r27=arg1 r28=arg2 r29=arg3 r30=arg4 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg4 r36=arg0 r37=arg1 r38=arg2 r39=arg3 r40=arg4 r41=arg0 r42=arg1 r43=arg2 r44=arg3 r45=arg4 r46=arg0 r47=arg1 r48=arg2 r49=arg3 r50=arg4 r51=arg0 r52=arg1 r53=arg2 r54=arg3 r55=arg4 r56=arg0 r57=arg1 r58=arg2 r59=arg3 r60=arg4 r61=arg0 r62=arg1 r63=arg2 r64=arg3 r65=arg4 r66=arg0 r67=arg1 r68=arg3 r69=arg4 r70=arg2 r71=arg0 r72=arg1 r73=arg3 r74=arg4 r75=arg2 r76=arg0 r77=arg1 r78=arg2 r79=arg3 r80=arg4 r81=arg0 r82=arg1 r83=arg2 r84=arg3 r85=arg4 r86=arg0 r87=arg1 r88=arg2 r89=arg3 r90=arg4 r91=arg0 r92=arg1 r93=arg2 r94=arg3 r95=arg4 r96=arg0 r97=arg1 r98=arg2 r99=arg3 r100=arg4 r101=arg0 r102=arg1 r103=arg2 r104=arg3 r105=arg4 r106=arg0 r107=arg1 r108=arg3 r109=arg2 r110=arg4 r111=written r112=written r113=written r114=written r115=written r116=written r117=written r118=written r119=written r120=written r121=written r122=written r123=written r124=written r125=written r126=written r127=written r128=written r129=written r130=written
     0  LoadConst r133, "https://evil.example" ; 307:40
     1  LoadConst r134, "cross-site"         ; 307:82
@@ -1219,6 +1246,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=440
   520  Return r131
 
 fn index.answeredAsJson#1 (src/index.sk8) params=1 captures=1 frame=6
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 94:61
@@ -1229,6 +1257,7 @@ fn index.answeredAsJson#1 (src/index.sk8) params=1 captures=1 frame=6
     6  Return r2
 
 fn index.catchAll#1 (src/index.sk8) params=1 captures=1 frame=5
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 104:61
@@ -1238,6 +1267,7 @@ fn index.catchAll#1 (src/index.sk8) params=1 captures=1 frame=5
     5  Return r2
 
 fn index.reports (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Routes<AdminContext, AdminContext>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type AdminContext      ; 192:34
     1  Move r8, r0
@@ -1256,6 +1286,7 @@ fn index.reports (src/index.sk8) params=0 captures=0 frame=11
    14  Return r2
 
 fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
+    ; () => Result<Routes<UserContext, AdminContext>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type UserContext       ; 194:37
     1  Move r18, r0
@@ -1287,6 +1318,7 @@ fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
    27  Return r2
 
 fn index.memberPages (src/index.sk8) params=0 captures=0 frame=13
+    ; () => Result<Routes<Context, UserContext>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 201:38
     1  Move r10, r0
@@ -1308,6 +1340,7 @@ fn index.memberPages (src/index.sk8) params=0 captures=0 frame=13
    17  Return r2
 
 fn index.hooks (src/index.sk8) params=0 captures=0 frame=8
+    ; () => Result<Routes<Context, Context>, $Error>
     0  LoadConst r6, type Context           ; 206:32
     1  LoadBool r7, false                   ; 206:55
     2  Call r6, @skate.http.Routes.create<Context> ; 206:18
@@ -1321,6 +1354,7 @@ fn index.hooks (src/index.sk8) params=0 captures=0 frame=8
    10  Return r0
 
 fn index.pages (src/index.sk8) params=0 captures=0 frame=61
+    ; () => Result<Routes<Context, UserContext>, $Error>
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg0 r6=arg1 r7=arg2
     0  LoadConst r0, type Context           ; 208:32
     1  Move r48, r0
@@ -1402,6 +1436,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=61
    77  Return r8
 
 fn index.api (src/index.sk8) params=0 captures=0 frame=40
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg0 r3=arg1
     0  LoadConst r0, type Context           ; 224:30
     1  Move r27, r0
@@ -1458,6 +1493,7 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=40
    52  Return r4
 
 fn index.guarded (src/index.sk8) params=0 captures=0 frame=13
+    ; () => Result<Routes<Context, Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 235:34
     1  Move r10, r0
@@ -1479,6 +1515,7 @@ fn index.guarded (src/index.sk8) params=0 captures=0 frame=13
    17  Return r2
 
 fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 238:68
@@ -1495,6 +1532,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<Context>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 240:54
     1  LoadConst r4, "test"                 ; 240:89
@@ -1511,6 +1549,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
    12  Return r3
 
 fn index.run#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
     ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
     0  GetCapture r1, capture 0
     1  Move r2, r1                          ; 276:27
@@ -1527,16 +1566,19 @@ fn index.run#1 (src/index.sk8) params=1 captures=1 frame=11
    12  Return r5
 
 fn index.run#default.user (src/index.sk8) params=2 captures=0 frame=3
+    ; (table: Routes<Context, $Inner>, path: string) => null | string
     ; r0=table r1=path
     0  LoadNull r2                          ; 263:27
     1  Return r2
 
 fn index.run#default.method (src/index.sk8) params=3 captures=0 frame=4
+    ; (table: Routes<Context, $Inner>, path: string, user: null | string) => 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY'
     ; r0=table r1=path r2=user
     0  LoadConst r3, "GET"                  ; 264:22
     1  Return r3
 
 fn index.run#default.headers (src/index.sk8) params=4 captures=0 frame=8
+    ; (table: Routes<Context, $Inner>, path: string, user: null | string, method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY') => Map<string, string>
     ; r0=table r1=path r2=user r3=method
     0  MakeRecord r5, {}, r7                ; 265:36
     1  LoadConst r6, type {}

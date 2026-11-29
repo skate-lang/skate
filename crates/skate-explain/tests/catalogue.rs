@@ -342,7 +342,7 @@ fn load_codes(example: &str) -> Vec<String> {
     match skate_program::load_with(
         &project,
         skate_std::natives(),
-        skate_vm::Limits::default(),
+        skate_vm::Limits::default().enable_checks(),
         &profile.parameters,
         skate_program::Tests::LeaveOut,
     ) {

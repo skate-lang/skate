@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`Duration`, a span of time: made from counts, read back rounded toward zero, added to and between instants, and read from text in exactly two forms, `14d`/`1h30m` and ISO 8601's `PT1H30M`, from JSON and `skate.toml` too"
 ---
 fn index.iso (src/index.sk8) params=1 captures=0 frame=12
+    ; (text: string) => string
     ; r0=text r1=matched r2=parsed
     0  Move r4, r0                          ; 12:64
     1  Call r4, @skate.timestamp.Duration.parse ; 12:49
@@ -30,6 +31,7 @@ fn index.iso (src/index.sk8) params=1 captures=0 frame=12
    23  Return r3
 
 fn index.span (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Duration
     ; r0=text r1=result
     0  Move r3, r0                          ; 17:60
     1  Call r3, @skate.timestamp.Duration.parse ; 17:45
@@ -43,6 +45,7 @@ fn index.span (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.read (src/index.sk8) params=1 captures=0 frame=10
+    ; (text: string) => string
     ; r0=text r1=matched
     0  Move r3, r0                          ; 19:65
     1  Call r3, @skate.timestamp.Duration.parse ; 19:50
@@ -67,6 +70,7 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=201
+    ; () => { arithmetic: string, backward: integer[], counts: integer[], equal: string, exact: string, json: string, lifetime: string, parsed: string[], refused: string, rounded: integer[], shown: string }
     ; r0=start r1=later r2=result r3=microsecond r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=result r9=settings r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=result r15=wait r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written
     0  LoadInt r27, 1700000000              ; 37:44
     1  Call r27, @skate.timestamp.Timestamp.fromSeconds ; 37:22

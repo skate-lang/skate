@@ -5,6 +5,7 @@ description: "a `Validator` states rules for a type; `check` and a decoder's `ru
 global g15 entryRules = index.entryRules
 
 fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
+    ; (result: Result<$Value, Error>) => Issue[]
     ; r0=result r1=matched r2=failed
     0  Move r1, r0                          ; 17:72
     1  IsFailure r5, r1                     ; 17:65
@@ -24,6 +25,7 @@ fn index.issuesOf (src/index.sk8) params=1 captures=0 frame=9
    15  Return r3
 
 fn index.posted (src/index.sk8) params=2 captures=0 frame=36
+    ; (contentType: string, body: string) => Request<{}>
     ; r0=contentType r1=body r2=arg0 r3=arg1 r4=arg3 r5=arg4 r6=arg2 r7=arg5 r8=arg6
     0  LoadConst r2, "POST"                 ; 24:9
     1  LoadConst r3, "/entries"             ; 25:9
@@ -69,6 +71,7 @@ fn index.posted (src/index.sk8) params=2 captures=0 frame=36
    41  Return r9
 
 fn index.refused (src/index.sk8) params=1 captures=0 frame=26
+    ; (result: Result<NewEntry, Error>) => string
     ; r0=result r1=matched r2=failed r3=failed
     0  Move r1, r0                          ; 31:72
     1  IsFailure r6, r1                     ; 31:65
@@ -115,6 +118,7 @@ fn index.refused (src/index.sk8) params=1 captures=0 frame=26
    42  Return r4
 
 fn index.typed (src/index.sk8) params=0 captures=0 frame=19
+    ; () => string
     ; r0=blank r1=matched r2=failed r3=asBody r4=matched r5=failed r6=plain
     0  LoadConst r7, ""                     ; 40:39
     1  LoadConst r8, "hi"                   ; 40:52
@@ -177,6 +181,7 @@ fn index.typed (src/index.sk8) params=0 captures=0 frame=19
    58  Return r7
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=76
+    ; () => { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }
     ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg3 r6=arg2 r7=arg0 r8=arg1 r9=arg3 r10=arg2 r11=arg0 r12=arg1 r13=arg3 r14=arg2 r15=written r16=written r17=written r18=written r19=written r20=written
     0  LoadConst r21, " "                   ; 61:39
     1  LoadConst r22, ""                    ; 61:53
@@ -285,6 +290,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=76
   104  Return r21
 
 fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r4, r0, .name, #0           ; 13:34
     1  Call r4, @skate.string.string.trim
@@ -296,6 +302,7 @@ fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.entryRules#2 (src/index.sk8) params=1 captures=0 frame=6
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r4, r0, .message, #1        ; 14:37
     1  Call r4, @skate.string.string.trim
@@ -307,6 +314,7 @@ fn index.entryRules#2 (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.entryRules#3 (src/index.sk8) params=1 captures=0 frame=5
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r3, r0, .message, #1        ; 15:37
     1  Call r3, @skate.string.string.length
@@ -316,6 +324,7 @@ fn index.entryRules#3 (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.entryRules (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Validator<NewEntry>, $Error>
     0  LoadConst r13, type NewEntry         ; 12:40
     1  Call r13, @skate.errors.Validator.create<NewEntry> ; 12:23
     2  Move r9, r13
@@ -340,11 +349,13 @@ fn index.entryRules (src/index.sk8) params=0 captures=0 frame=17
    21  Return r0
 
 fn index.refused#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r1, r0, .path, #0           ; 32:75
     1  Return r1
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r3, r0, .path, #0           ; 65:15
     1  LoadConst r4, " "                    ; 65:13
@@ -354,6 +365,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
+    ; (issue: Issue) => string
     ; r0=issue
     0  GetField r3, r0, .path, #0           ; 88:28
     1  LoadConst r4, " "                    ; 88:26

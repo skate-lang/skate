@@ -5,6 +5,7 @@ description: "a heading that ends in a written `{#id}` gets that `id` and loses 
 global g15 notes = index.notes
 
 fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
+    ; (markup: Html) => string[]
     ; r0=markup r1=arg0 r2=arg1 r3=arg2
     0  ToText r1, r0, s64                   ; 14:48
     1  LoadConst r2, "\n"                   ; 14:65
@@ -20,6 +21,7 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    11  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=24
+    ; () => { moved: string[], written: string[] }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=written r7=written
     0  LoadGlobal r0, g15 notes             ; 18:41
     1  Copy r10, r0
@@ -55,5 +57,6 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=24
    31  Return r8
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n" ; 11:18
     1  Return r0

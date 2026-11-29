@@ -47,7 +47,7 @@ fn load() -> (tempfile::TempDir, Loaded) {
     let loaded = skate_program::load_with(
         &project,
         skate_std::natives(),
-        Limits::default(),
+        Limits::default().enable_checks(),
         &Default::default(),
         skate_program::Tests::LeaveOut,
     )
@@ -88,7 +88,7 @@ fn the_figure_is_what_a_worker_keeps() {
         scope
             .spawn(|| {
                 let touch = loaded.entry_function("touch").unwrap();
-                let mut run = loaded.run(Limits::default());
+                let mut run = loaded.run(Limits::default().enable_checks());
                 run.call(touch, Vec::new()).unwrap();
                 drop(run);
                 heap::kept()

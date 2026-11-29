@@ -5,6 +5,7 @@ description: "`BadRequest`, `Forbidden`, `NotFound` and `Conflict` carry a `reas
 global g15 entryRules = index.entryRules
 
 fn index.sent (src/index.sk8) params=1 captures=0 frame=18
+    ; (answered: Response) => string
     ; r0=answered r1=result
     0  GetField r7, r0, .status, #2         ; 31:7
     1  ToText r6, r7, s64
@@ -33,6 +34,7 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=18
    24  Return r2
 
 fn index.statusOf (src/index.sk8) params=1 captures=0 frame=9
+    ; (failed: HttpError) => string
     ; r0=failed
     0  Copy r5, r0                          ; 33:54
     1  CallRequired r5, required status, 1
@@ -47,6 +49,7 @@ fn index.statusOf (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.invalid (src/index.sk8) params=0 captures=0 frame=41
+    ; () => string
     ; r0=arg0 r1=arg1 r2=arg3 r3=arg4 r4=arg2 r5=arg5 r6=arg6 r7=request r8=arg0 r9=arg1 r10=arg3 r11=arg2 r12=matched r13=failed r14=answered
     0  LoadConst r0, "POST"                 ; 38:9
     1  LoadConst r1, "/entries"             ; 39:9
@@ -128,6 +131,7 @@ fn index.invalid (src/index.sk8) params=0 captures=0 frame=41
    77  Return r15
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=50
+    ; () => { extended: string, invalid: string, json: string, logged: string[], serverJson: string, serverText: string, statuses: string, text: string }
     ; r0=missing r1=full r2=statuses r3=arg0 r4=arg1 r5=arg2 r6=serverText r7=serverJson r8=arg0 r9=arg1 r10=arg2 r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written
     0  LoadConst r19, "no entry 7"          ; 60:43
     1  MakeRecord r0, NotFound, r19         ; 60:33
@@ -224,6 +228,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    92  Return r19
 
 fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r4, r0, .name, #0           ; 21:34
     1  Call r4, @skate.string.string.trim
@@ -235,6 +240,7 @@ fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.entryRules#2 (src/index.sk8) params=1 captures=0 frame=6
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r4, r0, .message, #1        ; 22:37
     1  Call r4, @skate.string.string.trim
@@ -246,6 +252,7 @@ fn index.entryRules#2 (src/index.sk8) params=1 captures=0 frame=6
     7  Return r1
 
 fn index.entryRules#3 (src/index.sk8) params=1 captures=0 frame=5
+    ; (entry: NewEntry) => boolean
     ; r0=entry
     0  GetField r3, r0, .message, #1        ; 23:37
     1  Call r3, @skate.string.string.length
@@ -255,6 +262,7 @@ fn index.entryRules#3 (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.entryRules (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Validator<NewEntry>, $Error>
     0  LoadConst r13, type NewEntry         ; 20:40
     1  Call r13, @skate.errors.Validator.create<NewEntry> ; 20:23
     2  Move r9, r13
@@ -279,6 +287,7 @@ fn index.entryRules (src/index.sk8) params=0 captures=0 frame=17
    21  Return r0
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
     ; r0=entry
     0  GetField r4, r0, .level, #0          ; 81:44
     1  ToText r3, r4, s64

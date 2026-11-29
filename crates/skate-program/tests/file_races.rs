@@ -82,6 +82,7 @@ const LIMITS: Limits = Limits {
     max_native_depth: 64,
     time: Some(std::time::Duration::from_secs(60)),
     memory: None,
+    checked: true,
 };
 
 /// How many runs race in each round.

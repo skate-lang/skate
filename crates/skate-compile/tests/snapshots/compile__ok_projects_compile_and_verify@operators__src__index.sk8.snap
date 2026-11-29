@@ -6,6 +6,7 @@ input_file: corpus/semantic/ok/operators/skate.toml
 global g15 receipt = index.receipt
 
 fn index.total (src/index.sk8) params=2 captures=0 frame=11
+    ; (prices: Money[], tax: Percent) => Money
     ; r0=prices r1=tax r2=sum r3=items r4=index r5=price
     0  LoadInt r6, 0                        ; 5:34
     1  MakeRecord r2, Money, r6             ; 5:25
@@ -32,6 +33,7 @@ fn index.total (src/index.sk8) params=2 captures=0 frame=11
    22  Return r6
 
 fn index.refund (src/index.sk8) params=1 captures=0 frame=3
+    ; (paid: Money) => Money
     ; r0=paid
     0  Move r2, r0                          ; 12:51
     1  Call r2, lib.money.@negate           ; 12:50
@@ -39,6 +41,7 @@ fn index.refund (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.triple (src/index.sk8) params=1 captures=0 frame=6
+    ; (paid: Money) => Money
     ; r0=paid r1=operand r2=operand
     0  LoadInt r1, 3                        ; 15:50
     1  Move r2, r0                          ; 15:54
@@ -49,6 +52,7 @@ fn index.triple (src/index.sk8) params=1 captures=0 frame=6
     6  Return r3
 
 fn index.cheaper (src/index.sk8) params=2 captures=0 frame=8
+    ; (a: Money, b: Money) => Money
     ; r0=a r1=b
     0  Copy r5, r0                          ; 17:59
     1  Copy r6, r1                          ; 17:64
@@ -63,6 +67,7 @@ fn index.cheaper (src/index.sk8) params=2 captures=0 frame=8
    10  Return r2
 
 fn index.over (src/index.sk8) params=2 captures=0 frame=7
+    ; (a: Money, limit: Money) => boolean
     ; r0=a r1=limit
     0  Move r4, r1                          ; 20:61
     1  Move r5, r0                          ; 20:69
@@ -73,11 +78,13 @@ fn index.over (src/index.sk8) params=2 captures=0 frame=7
     6  Return r2
 
 fn index.same (src/index.sk8) params=2 captures=0 frame=3
+    ; (a: Money, b: Money) => boolean
     ; r0=a r1=b
     0  Eq r2, r0, r1                        ; 22:57
     1  Return r2
 
 fn index.label (src/index.sk8) params=1 captures=0 frame=5
+    ; (price: Money) => string
     ; r0=price
     0  LoadConst r2, "costs "               ; 24:51
     1  Move r4, r0                          ; 24:59
@@ -87,6 +94,7 @@ fn index.label (src/index.sk8) params=1 captures=0 frame=5
     5  Return r1
 
 fn index.share (src/index.sk8) params=2 captures=0 frame=5
+    ; (part: Money, whole: Money) => decimal
     ; r0=part r1=whole
     0  Move r3, r0                          ; 26:65
     1  Move r4, r1                          ; 26:72
@@ -95,6 +103,7 @@ fn index.share (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.leftover (src/index.sk8) params=1 captures=0 frame=4
+    ; (amount: Money) => Money
     ; r0=amount
     0  Move r2, r0                          ; 28:54
     1  LoadInt r3, 3                        ; 28:63
@@ -103,6 +112,7 @@ fn index.leftover (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.printed (src/index.sk8) params=1 captures=0 frame=7
+    ; (paid: Money) => string
     ; r0=paid r1=values
     0  Move r3, r0                          ; 32:75
     1  MakeRecord r1, { amount: Money }, r3 ; 32:65
@@ -115,6 +125,7 @@ fn index.printed (src/index.sk8) params=1 captures=0 frame=7
     8  Return r2
 
 fn lib.money.@add (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => Money
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 7:20
     1  GetField r5, r1, .cents, #0          ; 7:33
@@ -123,6 +134,7 @@ fn lib.money.@add (src/lib/money.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn lib.money.@subtract (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => Money
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 9:20
     1  GetField r5, r1, .cents, #0          ; 9:33
@@ -131,6 +143,7 @@ fn lib.money.@subtract (src/lib/money.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn lib.money.@multiply (src/lib/money.sk8) params=2 captures=0 frame=5
+    ; (left: Money, times: integer) => Money
     ; r0=left r1=times
     0  GetField r4, r0, .cents, #0          ; 11:20
     1  MulS64 r3, r4, r1
@@ -138,6 +151,7 @@ fn lib.money.@multiply (src/lib/money.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn lib.money.@divide (src/lib/money.sk8) params=2 captures=0 frame=7
+    ; (left: Money, right: Money) => decimal
     ; r0=left r1=right
     0  GetField r4, r0, .cents, #0          ; 14:13
     1  Convert r3, r4, s64, decimal         ; 14:5
@@ -147,6 +161,7 @@ fn lib.money.@divide (src/lib/money.sk8) params=2 captures=0 frame=7
     5  Return r2
 
 fn lib.money.@remainder (src/lib/money.sk8) params=2 captures=0 frame=5
+    ; (left: Money, parts: integer) => Money
     ; r0=left r1=parts
     0  GetField r4, r0, .cents, #0          ; 16:20
     1  RemS64 r3, r4, r1
@@ -154,6 +169,7 @@ fn lib.money.@remainder (src/lib/money.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn lib.money.@negate (src/lib/money.sk8) params=1 captures=0 frame=4
+    ; (value: Money) => Money
     ; r0=value
     0  GetField r3, r0, .cents, #0          ; 17:68
     1  NegS64 r2, r3                        ; 17:67
@@ -161,6 +177,7 @@ fn lib.money.@negate (src/lib/money.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn lib.money.@compare (src/lib/money.sk8) params=2 captures=0 frame=6
+    ; (left: Money, right: Money) => 'less' | 'equal' | 'greater'
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 20:9
     1  GetField r4, r1, .cents, #0          ; 20:22
@@ -178,6 +195,7 @@ fn lib.money.@compare (src/lib/money.sk8) params=2 captures=0 frame=6
    13  Return r2
 
 fn lib.money.@toString (src/lib/money.sk8) params=1 captures=0 frame=5
+    ; (self: Money) => string
     ; r0=self
     0  GetField r3, r0, .cents, #0          ; 29:56
     1  ToText r2, r3, s64
@@ -186,6 +204,7 @@ fn lib.money.@toString (src/lib/money.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn lib.percent.@multiply (src/lib/percent.sk8) params=2 captures=0 frame=6
+    ; (amount: Money, rate: Percent) => Money
     ; r0=amount r1=rate
     0  GetField r4, r0, .cents, #0          ; 9:20
     1  GetField r5, r1, .points, #0         ; 9:35
@@ -194,6 +213,7 @@ fn lib.percent.@multiply (src/lib/percent.sk8) params=2 captures=0 frame=6
     4  Return r2
 
 fn index.receipt (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Text<{ amount: { @toString } }>, $Error>
     0  TemplateNew r0                       ; 31:27
     1  TemplateText r0, "paid "
     2  TemplateSlot r0, "amount", text

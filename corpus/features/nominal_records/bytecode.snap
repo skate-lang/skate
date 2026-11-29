@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a type declared with a record body is its own type: construction keeps only its fields, and `is` tells it from another type with the same fields"
 ---
 fn index.built (src/index.sk8) params=0 captures=0 frame=7
+    ; () => string
     ; r0=wide r1=value
     0  LoadInt r2, 1                        ; 13:26
     1  LoadInt r3, 2                        ; 13:32
@@ -18,6 +19,7 @@ fn index.built (src/index.sk8) params=0 captures=0 frame=7
    11  Return r2
 
 fn index.kind (src/index.sk8) params=1 captures=0 frame=4
+    ; (value: Point | Pair) => string
     ; r0=value r1=tested
     0  Move r1, r0                          ; 18:51
     1  IsTag r3, r1, Point
@@ -28,6 +30,7 @@ fn index.kind (src/index.sk8) params=1 captures=0 frame=4
     6  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
+    ; () => { built: string, tested: string }
     0  Call r3, index.built                 ; 23:16
     1  Move r1, r3
     2  LoadInt r7, 1                        ; 23:51

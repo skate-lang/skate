@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`clamp(minimum, maximum)` holds an `integer`, `float` or `decimal` between two bounds: the bound it passed, or the number itself"
 ---
 fn index.integers (src/index.sk8) params=0 captures=0 frame=12
+    ; () => string
     ; r0=held
     0  LoadInt r3, -1                       ; 9:23
     1  LoadInt r4, 0                        ; 9:26
@@ -30,6 +31,7 @@ fn index.integers (src/index.sk8) params=0 captures=0 frame=12
    23  Return r1
 
 fn index.floats (src/index.sk8) params=1 captures=0 frame=7
+    ; (values: float[]) => string
     ; r0=values
     0  Move r4, r0                          ; 14:5
     1  MakeClosure r6, index.floats#1       ; 14:16
@@ -42,6 +44,7 @@ fn index.floats (src/index.sk8) params=1 captures=0 frame=7
     8  Return r1
 
 fn index.decimals (src/index.sk8) params=0 captures=0 frame=12
+    ; () => string
     ; r0=held
     0  LoadConst r3, 12.345d                ; 20:22
     1  LoadConst r4, 5.5d                   ; 20:30
@@ -67,6 +70,7 @@ fn index.decimals (src/index.sk8) params=0 captures=0 frame=12
    21  Return r1
 
 fn index.window (src/index.sk8) params=2 captures=0 frame=6
+    ; (start: integer, size: integer) => integer
     ; r0=start r1=size
     0  SubS64 r3, r0, r1                    ; 25:64
     1  LoadInt r4, 0                        ; 25:84
@@ -76,6 +80,7 @@ fn index.window (src/index.sk8) params=2 captures=0 frame=6
     5  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
+    ; () => { decimals: string, floats: string, integers: string, window: string }
     ; r0=written r1=written r2=written r3=written
     0  Call r5, index.integers              ; 33:15
     1  Move r0, r5
@@ -108,6 +113,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=25
    28  Return r4
 
 fn index.integers#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (value: integer) => string
     ; r0=value
     0  Move r3, r0                          ; 9:57
     1  LoadInt r4, 0                        ; 9:69
@@ -118,6 +124,7 @@ fn index.integers#1 (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.floats#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (value: float) => string
     ; r0=value
     0  Move r3, r0                          ; 14:29
     1  LoadConst r4, 0.0                    ; 14:41
@@ -128,6 +135,7 @@ fn index.floats#1 (src/index.sk8) params=1 captures=0 frame=6
     6  Return r1
 
 fn index.decimals#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (value: decimal) => string
     ; r0=value
     0  Move r3, r0                          ; 20:59
     1  LoadConst r4, 0.00d                  ; 20:71

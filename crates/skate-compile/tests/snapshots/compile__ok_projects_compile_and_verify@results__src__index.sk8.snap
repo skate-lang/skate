@@ -6,16 +6,19 @@ input_file: corpus/semantic/ok/results/skate.toml
 global g15 settings = index.settings
 
 fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: NotFound) => string
     ; r0=self
     0  LoadConst r1, "not found"            ; 5:40
     1  Return r1
 
 fn index.Invalid.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Invalid) => string
     ; r0=self
     0  LoadConst r1, "invalid"              ; 9:40
     1  Return r1
 
 fn index.find (src/index.sk8) params=1 captures=0 frame=7
+    ; (id: integer) => Result<User, NotFound>
     ; r0=id
     0  LoadInt r2, 0                        ; 14:36
     1  CmpS64 r1, r0, r2, <                 ; 14:31
@@ -32,6 +35,7 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=7
    12  Return r1
 
 fn index.check (src/index.sk8) params=1 captures=0 frame=8
+    ; (user: User) => Result<User, Invalid>
     ; r0=user
     0  GetField r2, r0, .name, #1           ; 19:9
     1  LoadConst r3, ""                     ; 19:22
@@ -46,6 +50,7 @@ fn index.check (src/index.sk8) params=1 captures=0 frame=8
    10  Return r1
 
 fn index.load (src/index.sk8) params=1 captures=0 frame=9
+    ; (id: integer) => Result<User, NotFound | Invalid>
     ; r0=id r1=result r2=user r3=result r4=checked
     0  Move r5, r0                          ; 26:30
     1  Call r5, index.find                  ; 26:25
@@ -71,6 +76,7 @@ fn index.load (src/index.sk8) params=1 captures=0 frame=9
    21  Return r5
 
 fn index.name (src/index.sk8) params=1 captures=0 frame=6
+    ; (id: integer) => string
     ; r0=id r1=result r2=user
     0  Move r3, r0                          ; 32:26
     1  Call r3, index.find                  ; 32:21
@@ -86,6 +92,7 @@ fn index.name (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.fallback (src/index.sk8) params=1 captures=0 frame=8
+    ; (id: integer) => User
     ; r0=id r1=result
     0  Move r3, r0                          ; 37:10
     1  Call r3, index.find                  ; 37:5
@@ -102,6 +109,7 @@ fn index.fallback (src/index.sk8) params=1 captures=0 frame=8
    12  Return r2
 
 fn index.translated (src/index.sk8) params=1 captures=0 frame=8
+    ; (id: integer) => Result<User, Invalid>
     ; r0=id r1=result
     0  Move r3, r0                          ; 40:10
     1  Call r3, index.find                  ; 40:5
@@ -119,6 +127,7 @@ fn index.translated (src/index.sk8) params=1 captures=0 frame=8
    13  Return r2
 
 fn index.describe (src/index.sk8) params=1 captures=0 frame=13
+    ; (id: integer) => string
     ; r0=id r1=matched r2=user r3=missing
     0  Move r5, r0                          ; 42:58
     1  Call r5, index.find                  ; 42:53
@@ -147,6 +156,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=13
    24  Return r4
 
 fn index.loop (src/index.sk8) params=1 captures=0 frame=6
+    ; (ids: integer[]) => integer
     ; r0=ids r1=count r2=result r3=user
     0  LoadInt r1, 0                        ; 48:21
     1  LoadInt r5, 10                       ; 49:20
@@ -168,6 +178,7 @@ fn index.loop (src/index.sk8) params=1 captures=0 frame=6
    17  Return r4
 
 fn index.panicking (src/index.sk8) params=1 captures=0 frame=6
+    ; (id: integer) => User
     ; r0=id r1=result
     0  Move r3, r0                          ; 56:50
     1  Call r3, index.find                  ; 56:45
@@ -181,12 +192,14 @@ fn index.panicking (src/index.sk8) params=1 captures=0 frame=6
     9  Return r2
 
 fn index.simple (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<integer, SimpleError>
     0  LoadConst r2, "nope"                 ; 58:85
     1  MakeRecord r1, SimpleError, r2       ; 58:75
     2  MakeFailure r0, r1, site 58:55       ; 58:55
     3  Return r0
 
 fn index.fallback#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (error: NotFound) => User
     ; r0=error
     0  LoadInt r2, 0                        ; 37:42
     1  LoadConst r3, "guest"                ; 37:51
@@ -194,6 +207,7 @@ fn index.fallback#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.translated#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (error: NotFound) => Result<never, Invalid>
     ; r0=error
     0  LoadConst r3, "id"                   ; 40:56
     1  MakeRecord r2, Invalid, r3           ; 40:47
@@ -201,6 +215,7 @@ fn index.translated#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.settings (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<User, $Error>
     ; r0=result
     0  LoadInt r2, 1                        ; 60:30
     1  Call r2, index.find                  ; 60:25

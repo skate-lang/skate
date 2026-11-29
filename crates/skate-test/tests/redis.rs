@@ -295,6 +295,7 @@ const LIMITS: Limits = Limits {
     max_native_depth: 64,
     time: Some(Duration::from_secs(30)),
     memory: None,
+    checked: true,
 };
 
 /// A project in a temporary folder: `src/index.sk8` holding `source`

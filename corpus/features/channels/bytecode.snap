@@ -9,6 +9,7 @@ global g18 pg = index.pg
 global g19 empty = index.empty
 
 fn index.note (src/index.sk8) params=2 captures=0 frame=7
+    ; (into: Seen, what: string) => Result<void, Error>
     ; r0=into r1=what r2=names
     0  GetField r3, r0, .table, #0          ; 34:21
     1  Call r3, @skate.process.Shared.get
@@ -28,6 +29,7 @@ fn index.note (src/index.sk8) params=2 captures=0 frame=7
    15  Return r3
 
 fn index.text (src/index.sk8) params=2 captures=0 frame=5
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into
     0  Move r3, r1                          ; 42:10
     1  GetField r4, r0, .text, #1           ; 42:16
@@ -36,6 +38,7 @@ fn index.text (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.which (src/index.sk8) params=2 captures=0 frame=5
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into
     0  Move r3, r1                          ; 46:10
     1  GetField r4, r0, .channel, #0        ; 46:16
@@ -44,6 +47,7 @@ fn index.which (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.missed (src/index.sk8) params=2 captures=0 frame=6
+    ; (channel: string, into: Seen) => Result<void, Error>
     ; r0=channel r1=into
     0  Move r3, r1                          ; 50:10
     1  LoadConst r5, "missed "              ; 50:16
@@ -53,6 +57,7 @@ fn index.missed (src/index.sk8) params=2 captures=0 frame=6
     5  Return r2
 
 fn index.shown (src/index.sk8) params=1 captures=0 frame=9
+    ; (table: Shared<string[]>) => string
     ; r0=table
     0  LoadConst r3, "["                    ; 52:55
     1  Move r7, r0                          ; 52:58
@@ -67,6 +72,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=9
    10  Return r1
 
 fn index.named (src/index.sk8) params=1 captures=0 frame=13
+    ; (name: string) => Channel
     ; r0=name r1=arg0 r2=arg1 r3=arg2 r4=result
     0  LoadGlobal r1, g15 cache             ; 54:63
     1  Move r2, r0                          ; 54:70
@@ -88,6 +94,7 @@ fn index.named (src/index.sk8) params=1 captures=0 frame=13
    17  Return r5
 
 fn index.writer (src/index.sk8) params=2 captures=0 frame=5
+    ; (table: Shared<string[]>, prefix: string) => Seen
     ; r0=table r1=prefix
     0  Move r3, r0                          ; 56:82
     1  Move r4, r1                          ; 56:89
@@ -95,6 +102,7 @@ fn index.writer (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.routed (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=table r1=result
     0  LoadGlobal r2, g19 empty             ; 60:36
     1  LoadConst r3, type string[]          ; 60:22
@@ -140,6 +148,7 @@ fn index.routed (src/index.sk8) params=0 captures=0 frame=10
    41  Return r2
 
 fn index.ordered (src/index.sk8) params=0 captures=0 frame=14
+    ; () => string
     ; r0=table r1=numbers r2=arg0 r3=arg1 r4=result r5=result
     0  LoadGlobal r6, g19 empty             ; 69:36
     1  LoadConst r7, type string[]          ; 69:22
@@ -187,6 +196,7 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=14
    43  Return r6
 
 fn index.exact (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=table r1=sent r2=arg0 r3=arg1 r4=result r5=entry r6=got
     0  LoadGlobal r7, g19 empty             ; 80:36
     1  LoadConst r8, type string[]          ; 80:22
@@ -246,6 +256,7 @@ fn index.exact (src/index.sk8) params=0 captures=0 frame=16
    55  Return r7
 
 fn index.told (src/index.sk8) params=0 captures=0 frame=23
+    ; () => string
     ; r0=messages r1=losses r2=items r3=index r4=name r5=arg0 r6=arg1 r7=result r8=result r9=items r10=index r11=name r12=arg0 r13=arg1
     0  LoadGlobal r14, g19 empty            ; 91:39
     1  LoadConst r15, type string[]         ; 91:25
@@ -348,6 +359,7 @@ fn index.told (src/index.sk8) params=0 captures=0 frame=23
    98  Return r14
 
 fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=table r1=twice r2=result
     0  LoadGlobal r3, g19 empty             ; 109:36
     1  LoadConst r4, type string[]          ; 109:22
@@ -392,6 +404,7 @@ fn index.replaced (src/index.sk8) params=0 captures=0 frame=11
    40  Return r3
 
 fn index.unsubscribed (src/index.sk8) params=0 captures=0 frame=18
+    ; () => string
     ; r0=table r1=gone r2=arg0 r3=arg1 r4=before r5=result
     0  LoadGlobal r6, g19 empty             ; 127:36
     1  LoadConst r7, type string[]          ; 127:22
@@ -446,6 +459,7 @@ fn index.unsubscribed (src/index.sk8) params=0 captures=0 frame=18
    50  Return r6
 
 fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into r2=result
     0  Move r4, r1                          ; 138:14
     1  GetField r5, r0, .text, #1           ; 138:20
@@ -472,6 +486,7 @@ fn index.fussy (src/index.sk8) params=2 captures=0 frame=10
    22  Return r3
 
 fn index.failed (src/index.sk8) params=0 captures=0 frame=18
+    ; () => string
     ; r0=table r1=f r2=arg0 r3=arg1 r4=result r5=result r6=entry
     0  LoadGlobal r7, g19 empty             ; 148:36
     1  LoadConst r8, type string[]          ; 148:22
@@ -538,6 +553,7 @@ fn index.failed (src/index.sk8) params=0 captures=0 frame=18
    62  Return r7
 
 fn index.missedOnly (src/index.sk8) params=0 captures=0 frame=12
+    ; () => string
     ; r0=table r1=arg0 r2=arg1
     0  LoadGlobal r3, g19 empty             ; 159:36
     1  LoadConst r4, type string[]          ; 159:22
@@ -569,6 +585,7 @@ fn index.missedOnly (src/index.sk8) params=0 captures=0 frame=12
    27  Return r3
 
 fn index.pattern (src/index.sk8) params=0 captures=0 frame=19
+    ; () => string
     ; r0=table r1=result r2=orders r3=arg0 r4=arg1 r5=result r6=result r7=result r8=result r9=matched r10=said
     0  LoadGlobal r11, g19 empty            ; 168:36
     1  LoadConst r12, type string[]         ; 168:22
@@ -667,6 +684,7 @@ fn index.pattern (src/index.sk8) params=0 captures=0 frame=19
    94  Return r11
 
 fn index.lost (src/index.sk8) params=0 captures=0 frame=16
+    ; () => string
     ; r0=table r1=m r2=arg0 r3=arg1 r4=result r5=fits r6=result
     0  LoadGlobal r7, g19 empty             ; 185:36
     1  LoadConst r8, type string[]          ; 185:22
@@ -733,6 +751,7 @@ fn index.lost (src/index.sk8) params=0 captures=0 frame=16
    62  Return r7
 
 fn index.same (src/index.sk8) params=0 captures=0 frame=20
+    ; () => string
     ; r0=table r1=arg0 r2=arg1 r3=arg0 r4=arg1 r5=arg2 r6=result r7=elsewhere
     0  LoadGlobal r8, g19 empty             ; 202:36
     1  LoadConst r9, type string[]          ; 202:22
@@ -788,6 +807,7 @@ fn index.same (src/index.sk8) params=0 captures=0 frame=20
    51  Return r8
 
 fn index.reason (src/index.sk8) params=1 captures=0 frame=10
+    ; (made: Result<Channel, Error>) => string
     ; r0=made r1=matched
     0  Copy r1, r0                          ; 209:68
     1  IsFailure r4, r1                     ; 209:61
@@ -812,6 +832,7 @@ fn index.reason (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.postgres (src/index.sk8) params=0 captures=0 frame=27
+    ; () => string
     ; r0=table r1=arg0 r2=arg1 r3=arg2 r4=result r5=jobs r6=arg0 r7=arg1 r8=arg2 r9=result r10=capitals r11=result r12=result r13=again r14=arg0 r15=arg1 r16=arg2 r17=result r18=alike
     0  LoadGlobal r19, g19 empty            ; 220:36
     1  LoadConst r20, type string[]         ; 220:22
@@ -923,6 +944,7 @@ fn index.postgres (src/index.sk8) params=0 captures=0 frame=27
   107  Return r19
 
 fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
+    ; (result: Result<void, Error>) => string
     ; r0=result r1=matched
     0  Copy r1, r0                          ; 233:68
     1  IsFailure r4, r1                     ; 233:61
@@ -947,6 +969,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
    20  Return r2
 
 fn index.postgresLimits (src/index.sk8) params=0 captures=0 frame=42
+    ; () => string
     ; r0=longest r1=arg0 r2=arg1 r3=arg2 r4=result r5=big r6=arg0 r7=arg1 r8=arg2 r9=arg0 r10=arg1 r11=arg2
     0  LoadConst r12, ""                    ; 243:24
     1  LoadInt r13, 63                      ; 243:34
@@ -1021,6 +1044,7 @@ fn index.postgresLimits (src/index.sk8) params=0 captures=0 frame=42
    70  Return r12
 
 fn index.refused (src/index.sk8) params=0 captures=0 frame=26
+    ; () => string
     ; r0=result r1=db r2=nameless r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg1 r8=arg2
     0  LoadConst r9, "sqlite::memory:"      ; 255:38
     1  Call r9, @skate.sql.Database.configure ; 255:19
@@ -1068,6 +1092,7 @@ fn index.refused (src/index.sk8) params=0 captures=0 frame=26
    43  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=43
+    ; () => { exact: string, failed: string, lost: string, missedOnly: string, ordered: string, pattern: string, postgres: string, postgresLimits: string, refused: string, replaced: string, routed: string, same: string, told: string, unsubscribed: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written r11=written r12=written r13=written
     0  Call r15, @skate.test.interceptChannels ; 276:5
     1  Move r14, r15
@@ -1117,6 +1142,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
    45  Return r14
 
 fn index.cache (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:1"  ; 17:34
     1  Copy r7, r0
@@ -1153,6 +1179,7 @@ fn index.cache (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.other (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:2"  ; 18:34
     1  Copy r7, r0
@@ -1189,10 +1216,12 @@ fn index.other (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.postgresUrl (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "postgres://app@127.0.0.1:3/app?sslmode=disable" ; 24:24
     1  Return r0
 
 fn index.pg (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Database, $Error>
     ; r0=result
     0  LoadGlobal r2, g17 postgresUrl       ; 25:34
     1  Call r2, @skate.sql.Database.configure ; 25:15
@@ -1206,15 +1235,18 @@ fn index.pg (src/index.sk8) params=0 captures=0 frame=5
     9  Return r1
 
 fn index.empty (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
     0  MakeArray r0, r1, 0                  ; 27:28
     1  Return r0
 
 fn index.writer#default.prefix (src/index.sk8) params=1 captures=0 frame=2
+    ; (table: Shared<string[]>) => string
     ; r0=table
     0  LoadConst r1, ""                     ; 56:62
     1  Return r1
 
 fn index.replaced#1 (src/index.sk8) params=2 captures=0 frame=5
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into
     0  Move r3, r1                          ; 113:55
     1  LoadConst r4, ""                     ; 113:61
@@ -1223,6 +1255,7 @@ fn index.replaced#1 (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.replaced#2 (src/index.sk8) params=2 captures=0 frame=5
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into
     0  Move r3, r1                          ; 118:55
     1  LoadConst r4, ""                     ; 118:61
@@ -1231,6 +1264,7 @@ fn index.replaced#2 (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (entry: LogEntry) => boolean
     ; r0=entry
     0  GetField r2, r0, .level, #0          ; 153:48
     1  LoadConst r3, "error"                ; 153:63
@@ -1238,6 +1272,7 @@ fn index.failed#1 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.lost#1 (src/index.sk8) params=2 captures=0 frame=7
+    ; (message: ChannelMessage, into: Seen) => Result<void, Error>
     ; r0=message r1=into
     0  Move r3, r1                          ; 189:55
     1  GetField r6, r0, .text, #1           ; 189:63

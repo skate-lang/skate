@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `Json` value binds as its JSON text in a `sql` hole and reads back from a text column into a `Json` field"
 ---
 fn index.run (src/index.sk8) params=0 captures=0 frame=47
+    ; () => Result<{ notJson: string, number: string, same: boolean, stored: string }, Error>
     ; r0=result r1=db r2=result r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=result r8=document r9=result r10=result r11=stored r12=result r13=read r14=arg0 r15=arg1 r16=arg2 r17=arg3 r18=result r19=result r20=result r21=number r22=result r23=matched r24=failed r25=notJson r26=written r27=written r28=written r29=written
     0  LoadConst r30, "sqlite::memory:"     ; 14:42
     1  Call r30, @skate.sql.Database.configure ; 14:23
@@ -193,6 +194,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=47
   186  Return r30
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => { notJson: string, number: string, same: boolean, stored: string }
     ; r0=result
     0  Call r2, index.run                   ; 43:5
     1  Move r0, r2

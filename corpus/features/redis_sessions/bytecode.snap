@@ -5,6 +5,7 @@ description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `Red
 global g15 nowhere = index.nowhere
 
 fn index.took (src/index.sk8) params=1 captures=0 frame=13
+    ; (result: Result<Lock, ConnectError | CommandError | LockBusy>) => string
     ; r0=result r1=tested r2=tested r3=failed r4=tested r5=failed
     0  Copy r1, r0                          ; 25:9
     1  IsFailure r7, r1
@@ -51,6 +52,7 @@ fn index.took (src/index.sk8) params=1 captures=0 frame=13
    42  Return r6
 
 fn index.answered (src/index.sk8) params=1 captures=0 frame=33
+    ; (result: Result<null | Response | Visitor, Error>) => string
     ; r0=result r1=tested r2=busy r3=arg0 r4=arg1 r5=arg2 r6=tested r7=failed r8=arg0 r9=arg1 r10=arg2 r11=tested r12=failed r13=arg0 r14=arg1 r15=arg2
     0  Copy r1, r0                          ; 40:9
     1  IsFailure r17, r1
@@ -141,6 +143,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=33
    86  Return r16
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=95
+    ; () => { expired: string, locked: string, lockedAgain: string, read: string, saved: string, updated: string }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=locked r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=again r10=backend r11=tested r12=expired r13=arg0 r14=arg1 r15=arg5 r16=arg2 r17=arg3 r18=arg4 r19=arg6 r20=arg7 r21=result r22=sessions r23=arg0 r24=arg1 r25=arg3 r26=arg2 r27=arg4 r28=arg5 r29=arg6 r30=returning r31=changed r32=arg0 r33=arg1 r34=arg2 r35=read r36=arg0 r37=arg1 r38=arg5 r39=arg2 r40=arg3 r41=arg4 r42=arg6 r43=arg7 r44=result r45=stored r46=arg0 r47=arg1 r48=arg2 r49=arg3 r50=arg4 r51=arg5 r52=arg6 r53=first r54=written r55=written r56=written r57=written r58=written r59=written
     0  LoadGlobal r0, g15 nowhere           ; 62:28
     1  LoadConst r1, "jobs/nightly"         ; 62:41
@@ -440,6 +443,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=95
   295  Return r60
 
 fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<Redis, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=result
     0  LoadConst r0, "redis://127.0.0.1:1"  ; 21:36
     1  Copy r7, r0
@@ -476,12 +480,14 @@ fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
    32  Return r6
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r2, "Ada"                  ; 82:38
     1  MakeRecord r1, Visitor, r2           ; 82:30
     2  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r2, "Ada"                  ; 91:38
     1  MakeRecord r1, Visitor, r2           ; 91:30

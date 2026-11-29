@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429), any other failure being the backend's own (a 500)"
 ---
 fn index.VisitsBackend.load (src/index.sk8) params=2 captures=0 frame=11
+    ; (self: VisitsBackend, key: string) => Result<null | string, Error>
     ; r0=self r1=key r2=result r3=row r4=value
     0  GetField r5, r0, .db, #0             ; 20:24
     1  LoadConst r6, type { data: string }  ; 21:9
@@ -29,6 +30,7 @@ fn index.VisitsBackend.load (src/index.sk8) params=2 captures=0 frame=11
    22  Return r5
 
 fn index.VisitsBackend.save (src/index.sk8) params=4 captures=0 frame=13
+    ; (self: VisitsBackend, key: string, text: string, expires: Timestamp) => Result<void, Error>
     ; r0=self r1=key r2=text r3=expires r4=result
     0  GetField r6, r0, .db, #0             ; 33:9
     1  SqlNew r7                            ; 34:9
@@ -54,6 +56,7 @@ fn index.VisitsBackend.save (src/index.sk8) params=4 captures=0 frame=13
    21  ReturnNull
 
 fn index.VisitsBackend.remove (src/index.sk8) params=2 captures=0 frame=9
+    ; (self: VisitsBackend, key: string) => Result<void, Error>
     ; r0=self r1=key r2=result
     0  GetField r4, r0, .db, #0             ; 41:9
     1  SqlNew r5                            ; 41:25
@@ -71,6 +74,7 @@ fn index.VisitsBackend.remove (src/index.sk8) params=2 captures=0 frame=9
    13  ReturnNull
 
 fn index.VisitsBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=11
+    ; (self: VisitsBackend, at: Timestamp) => Result<void, Error>
     ; r0=self r1=at r2=result
     0  GetField r4, r0, .db, #0             ; 45:9
     1  SqlNew r5                            ; 45:25
@@ -91,6 +95,7 @@ fn index.VisitsBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=1
    16  ReturnNull
 
 fn index.VisitsBackend.lock (src/index.sk8) params=3 captures=0 frame=18
+    ; (self: VisitsBackend, key: string, wait: Duration) => Result<Lock, Error>
     ; r0=self r1=key r2=wait r3=result r4=arg0 r5=arg1 r6=arg2 r7=result r8=held
     0  GetField r10, r0, .db, #0            ; 50:9
     1  SqlNew r11                           ; 51:9
@@ -129,11 +134,13 @@ fn index.VisitsBackend.lock (src/index.sk8) params=3 captures=0 frame=18
    34  Return r9
 
 fn index.Down.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Down) => string
     ; r0=self
     0  LoadConst r1, "the lock server is down" ; 64:40
     1  Return r1
 
 fn index.FailingBackend.load (src/index.sk8) params=2 captures=0 frame=5
+    ; (self: FailingBackend, key: string) => Result<null | string, Error>
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 68:5
     1  Move r4, r1                          ; 68:21
@@ -142,6 +149,7 @@ fn index.FailingBackend.load (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.FailingBackend.save (src/index.sk8) params=4 captures=0 frame=9
+    ; (self: FailingBackend, key: string, text: string, expires: Timestamp) => Result<void, Error>
     ; r0=self r1=key r2=text r3=expires
     0  GetField r5, r0, .inner, #0          ; 75:27
     1  Move r6, r1                          ; 75:43
@@ -152,6 +160,7 @@ fn index.FailingBackend.save (src/index.sk8) params=4 captures=0 frame=9
     6  Return r4
 
 fn index.FailingBackend.remove (src/index.sk8) params=2 captures=0 frame=5
+    ; (self: FailingBackend, key: string) => Result<void, Error>
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 78:5
     1  Move r4, r1                          ; 78:23
@@ -160,6 +169,7 @@ fn index.FailingBackend.remove (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.FailingBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=5
+    ; (self: FailingBackend, at: Timestamp) => Result<void, Error>
     ; r0=self r1=at
     0  GetField r3, r0, .inner, #0          ; 81:5
     1  Move r4, r1                          ; 81:30
@@ -168,6 +178,7 @@ fn index.FailingBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=
     4  Return r2
 
 fn index.FailingBackend.lock (src/index.sk8) params=3 captures=0 frame=8
+    ; (self: FailingBackend, key: string, wait: Duration) => Result<Lock, Error>
     ; r0=self r1=key r2=wait
     0  GetField r3, r0, .busy, #1           ; 84:41
     1  JumpIfFalse r3, -> 7
@@ -183,6 +194,7 @@ fn index.FailingBackend.lock (src/index.sk8) params=3 captures=0 frame=8
    11  ReturnNull
 
 fn index.answered (src/index.sk8) params=1 captures=0 frame=28
+    ; (result: Result<Response, Error>) => string
     ; r0=result r1=tested r2=busy r3=arg0 r4=arg1 r5=arg2 r6=tested r7=failed r8=arg0 r9=arg1 r10=arg2
     0  Copy r1, r0                          ; 91:9
     1  IsFailure r12, r1
@@ -246,6 +258,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=28
    59  Return r11
 
 fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
+    ; (response: Response) => Request<{}>
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 102:21
     1  LoadConst r14, "set-cookie"          ; 102:42
@@ -321,6 +334,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    71  Return r13
 
 fn index.count (src/index.sk8) params=1 captures=0 frame=8
+    ; (db: Database) => integer
     ; r0=db r1=result
     0  Move r3, r0                          ; 107:5
     1  LoadConst r4, type integer           ; 107:17
@@ -337,6 +351,7 @@ fn index.count (src/index.sk8) params=1 captures=0 frame=8
    12  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=110
+    ; () => { broken: string, busy: string, keyLength: integer, locked: string, read: string, removed: integer, stored: integer }
     ; r0=result r1=db r2=result r3=result r4=backend r5=arg0 r6=arg1 r7=arg5 r8=arg2 r9=arg3 r10=arg4 r11=arg6 r12=arg7 r13=result r14=sessions r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=arg5 r21=arg6 r22=result r23=first r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=saved r30=again r31=arg0 r32=arg1 r33=arg2 r34=result r35=read r36=stored r37=result r38=key r39=arg0 r40=arg1 r41=arg5 r42=arg2 r43=arg3 r44=arg4 r45=arg6 r46=arg7 r47=result r48=held r49=busy r50=arg0 r51=arg1 r52=arg5 r53=arg2 r54=arg3 r55=arg4 r56=arg6 r57=arg7 r58=result r59=down r60=broken r61=result r62=result r63=ending r64=result r65=result r66=locks r67=whose r68=value r69=written r70=written r71=written r72=written r73=written r74=written r75=written
     0  LoadConst r76, "sqlite::memory:"     ; 118:38
     1  Call r76, @skate.sql.Database.configure ; 118:19
@@ -750,12 +765,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   409  Return r76
 
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r2, "Eve"                  ; 142:75
     1  MakeRecord r1, Visitor, r2           ; 142:67
     2  Return r1
 
 fn index.main#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; (current: null | Visitor) => Visitor
     ; r0=current
     0  LoadConst r2, "Eve"                  ; 152:75
     1  MakeRecord r1, Visitor, r2           ; 152:67

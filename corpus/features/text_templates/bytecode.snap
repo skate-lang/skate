@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "what a text template's holes show, and how templates are combined"
 ---
 fn index.@toString (src/index.sk8) params=1 captures=0 frame=7
+    ; (self: Money) => string
     ; r0=self
     0  LoadConst r3, "Money("               ; 11:54
     1  GetField r5, r0, .cents, #0          ; 11:62
@@ -13,6 +14,7 @@ fn index.@toString (src/index.sk8) params=1 captures=0 frame=7
     6  Return r1
 
 fn index.numbers (src/index.sk8) params=4 captures=0 frame=17
+    ; (count: integer, price: decimal, ratio: float, ready: boolean) => string
     ; r0=count r1=price r2=ratio r3=ready
     0  ToText r10, r0, s64                  ; 16:7
     1  LoadConst r11, " "                   ; 16:5
@@ -30,6 +32,7 @@ fn index.numbers (src/index.sk8) params=4 captures=0 frame=17
    13  Return r4
 
 fn index.nothing (src/index.sk8) params=1 captures=0 frame=6
+    ; (missing: null | string) => string
     ; r0=missing
     0  LoadConst r3, "before"               ; 19:56
     1  ToText r4, r0, s64                   ; 19:64
@@ -39,10 +42,12 @@ fn index.nothing (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.escapes (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
     0  LoadConst r0, "a `tick`, a {brace}, a \\ and \\d, \\n" ; 25:34
     1  Return r0
 
 fn index.lineBreak (src/index.sk8) params=0 captures=0 frame=7
+    ; () => boolean
     0  LoadConst r3, "one"                  ; 28:37
     1  LoadConst r4, "\n"                   ; 28:42
     2  ConcatStr r2, r3, r4                 ; 28:37
@@ -53,6 +58,7 @@ fn index.lineBreak (src/index.sk8) params=0 captures=0 frame=7
     7  Return r0
 
 fn index.combined (src/index.sk8) params=2 captures=0 frame=5
+    ; (first: string, second: string) => string
     ; r0=first r1=second
     0  LoadConst r4, " and "                ; 31:64
     1  ConcatStr r3, r0, r4
@@ -60,6 +66,7 @@ fn index.combined (src/index.sk8) params=2 captures=0 frame=5
     3  Return r2
 
 fn index.joined (src/index.sk8) params=2 captures=0 frame=17
+    ; (counts: integer[], prices: Money[]) => string
     ; r0=counts r1=prices
     0  Move r7, r0                          ; 37:7
     1  MakeClosure r9, index.joined#1       ; 37:18
@@ -83,6 +90,7 @@ fn index.joined (src/index.sk8) params=2 captures=0 frame=17
    19  Return r2
 
 fn index.listItem (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
     ; r0=name
     0  LoadConst r3, "<li>"                 ; 43:45
     1  Escape r4, r0, Text                  ; 43:55
@@ -92,6 +100,7 @@ fn index.listItem (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.markup (src/index.sk8) params=0 captures=0 frame=5
+    ; () => string
     0  LoadConst r1, "row: "                ; 45:33
     1  LoadConst r4, "Ada & co"             ; 45:49
     2  Call r4, index.listItem              ; 45:40
@@ -101,6 +110,7 @@ fn index.markup (src/index.sk8) params=0 captures=0 frame=5
     6  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=38
+    ; () => { combined: string, escapes: string, joined: string, lineBreak: boolean, markup: string, nothing: string, numbers: string, own: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written
     0  Call r9, index.markup                ; 60:13
     1  Move r0, r9
@@ -148,11 +158,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=38
    43  Return r8
 
 fn index.joined#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (item: integer) => string
     ; r0=item
     0  ToText r1, r0, s64                   ; 37:28
     1  Return r1
 
 fn index.joined#2 (src/index.sk8) params=1 captures=0 frame=3
+    ; (item: Money) => string
     ; r0=item
     0  Move r2, r0                          ; 37:74
     1  Call r2, index.@toString             ; 37:72

@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`setJson`, `setText` and `setForm` give a request or a response its body and content type; a response keeps its status, and a form flattens nested records as `name[field]`"
 ---
 fn index.shown (src/index.sk8) params=1 captures=0 frame=13
+    ; (message: Request<{}>) => string
     ; r0=message r1=result
     0  GetField r5, r0, .headers, #0        ; 19:7
     1  LoadConst r6, "content-type"         ; 19:27
@@ -26,6 +27,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=13
    19  Return r2
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=52
+    ; () => { form: string, json: string, kept: string, method: string }
     ; r0=charge r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=formed r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg4 r14=arg5 r15=arg6 r16=json r17=made r18=result
     0  LoadInt r19, 2000                    ; 23:17
     1  LoadConst r20, "usd"                 ; 24:19

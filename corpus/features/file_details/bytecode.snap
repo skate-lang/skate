@@ -9,6 +9,7 @@ global g18 climbing = index.climbing
 global g19 readOnly = index.readOnly
 
 fn index.described (src/index.sk8) params=1 captures=0 frame=26
+    ; (path: string) => string
     ; r0=path r1=matched r2=found r3=error
     0  Move r5, r0                          ; 10:68
     1  Call r5, @skate.io.File.inspect      ; 10:55
@@ -54,6 +55,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=26
    41  Return r4
 
 fn index.problemOf (src/index.sk8) params=1 captures=0 frame=11
+    ; (result: Result<$Value, WriteError | FileError>) => string
     ; r0=result r1=matched r2=error
     0  Move r1, r0                          ; 18:89
     1  IsFailure r5, r1                     ; 18:82
@@ -81,6 +83,7 @@ fn index.problemOf (src/index.sk8) params=1 captures=0 frame=11
    23  Return r3
 
 fn index.writing (src/index.sk8) params=1 captures=0 frame=16
+    ; (written: Result<void, WriteError | FileError>) => string
     ; r0=written r1=matched r2=error r3=error
     0  Move r1, r0                          ; 25:86
     1  IsFailure r6, r1                     ; 25:79
@@ -117,6 +120,7 @@ fn index.writing (src/index.sk8) params=1 captures=0 frame=16
    32  Return r4
 
 fn index.textOf (src/index.sk8) params=1 captures=0 frame=10
+    ; (path: string) => string
     ; r0=path r1=result r2=result
     0  Move r5, r0                          ; 33:22
     1  Call r5, @skate.io.File.read         ; 33:12
@@ -138,6 +142,7 @@ fn index.textOf (src/index.sk8) params=1 captures=0 frame=10
    17  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=79
+    ; () => { afterAppend: string, afterReplace: string, climbing: string, createAgain: string, dangling: string, entryFolder: string, file: string, folder: string, fresh: boolean, keptAfterCreate: string, listedFile: string, made: string, middleFile: string, missing: string, noFolder: string, notes: string, notesMessage: string, nowhere: string, readOnly: string, removed: string, secret: string, shelf: string, shelfSlash: string, throughLink: string, throughLinkOut: string }
     ; r0=before r1=result r2=after r3=result r4=made r5=slack r6=fresh r7=createAgain r8=keptAfterCreate r9=result r10=afterReplace r11=result r12=afterAppend r13=madeAll r14=arg0 r15=arg1 r16=result r17=matched r18=error
     0  Call r19, @skate.timestamp.Timestamp.now ; 76:23
     1  Move r0, r19
@@ -352,21 +357,26 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=79
   210  Return r19
 
 fn index.secret (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "secret.txt"           ; 39:19
     1  Return r0
 
 fn index.nowhere (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "nowhere.txt"          ; 40:20
     1  Return r0
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "notes"                ; 43:18
     1  Return r0
 
 fn index.climbing (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/../secret.txt"  ; 44:21
     1  Return r0
 
 fn index.readOnly (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "shelf/a.txt"          ; 45:21
     1  Return r0

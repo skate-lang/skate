@@ -7,6 +7,7 @@ global g15 Circle.zero = lib.shapes.Circle.zero
 global g16 app = index.app
 
 fn index.total (src/index.sk8) params=2 captures=0 frame=11
+    ; (shapes: Shape[], first: Shape) => float
     ; r0=shapes r1=first r2=one r3=named r4=unit r5=zero r6=made
     0  Copy r7, r1                          ; 7:20
     1  CallRequired r7, required area, 1
@@ -26,6 +27,7 @@ fn index.total (src/index.sk8) params=2 captures=0 frame=11
    15  Return r7
 
 fn index.counting (src/index.sk8) params=0 captures=0 frame=10
+    ; () => integer
     ; r0=counter r1=arg0 r2=arg1 r3=boxes r4=arg0 r5=arg1
     0  LoadInt r6, 0                        ; 16:40
     1  MakeRecord r0, Counter, r6           ; 16:31
@@ -59,6 +61,7 @@ fn index.counting (src/index.sk8) params=0 captures=0 frame=10
    29  Return r6
 
 fn index.handled (src/index.sk8) params=1 captures=0 frame=4
+    ; (handler: Handler) => integer
     ; r0=handler
     0  GetField r2, r0, .run, #0            ; 24:51
     1  LoadInt r3, 3                        ; 24:63
@@ -67,6 +70,7 @@ fn index.handled (src/index.sk8) params=1 captures=0 frame=4
     4  Return r1
 
 fn index.local (src/index.sk8) params=1 captures=0 frame=7
+    ; (n: integer) => integer
     ; r0=n r1=Row.make r2=double r3=row
     0  MakeClosure r4, index.local#1        ; 28:25
     1  Move r1, r4
@@ -83,11 +87,13 @@ fn index.local (src/index.sk8) params=1 captures=0 frame=7
    12  Return r4
 
 fn index.Timestamp.first (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Timestamp
     0  LoadInt r1, 0                        ; 43:63
     1  MakeRecord r0, Timestamp, r1         ; 43:55
     2  Return r0
 
 fn index.Timestamp.next (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: Timestamp) => Timestamp
     ; r0=self
     0  GetField r3, r0, .tick, #0           ; 45:67
     1  LoadInt r4, 1                        ; 45:79
@@ -96,6 +102,7 @@ fn index.Timestamp.next (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.ticked (src/index.sk8) params=0 captures=0 frame=4
+    ; () => integer
     0  Call r3, index.Timestamp.first       ; 47:34
     1  Move r2, r3
     2  Call r2, index.Timestamp.next
@@ -104,6 +111,7 @@ fn index.ticked (src/index.sk8) params=0 captures=0 frame=4
     5  Return r0
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: {}) => Response
     ; r0=request r1=response r2=context r3=c r4=s r5=sum
     0  LoadConst r6, "c"                    ; 50:33
     1  LoadConst r7, 2.0                    ; 50:46
@@ -121,6 +129,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=10
    13  Return r6
 
 fn lib.shapes.Circle.area (src/lib/shapes.sk8) params=1 captures=0 frame=6
+    ; (self: Circle) => float
     ; r0=self
     0  LoadConst r3, 3.14                   ; 5:49
     1  GetField r4, r0, .radius, #1         ; 5:56
@@ -130,17 +139,20 @@ fn lib.shapes.Circle.area (src/lib/shapes.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn lib.shapes.Circle.unit (src/lib/shapes.sk8) params=0 captures=0 frame=3
+    ; () => Circle
     0  LoadConst r1, "unit"                 ; 6:60
     1  LoadConst r2, 1.0                    ; 6:76
     2  MakeRecord r0, Circle, r1            ; 6:52
     3  Return r0
 
 fn lib.shapes.Shape.label (src/lib/shapes.sk8) params=1 captures=0 frame=2
+    ; (self: Shape) => string
     ; r0=self
     0  GetField r1, r0, .name, #0           ; 9:50
     1  Return r1
 
 fn lib.shapes.Counter.bump (src/lib/shapes.sk8) params=2 captures=0 frame=4 mutable_self
+    ; (self: Counter, by: integer) => void
     ; r0=self r1=by
     0  GetField r3, r0, .count, #0          ; 13:18
     1  AddS64 r2, r3, r1
@@ -148,11 +160,13 @@ fn lib.shapes.Counter.bump (src/lib/shapes.sk8) params=2 captures=0 frame=4 muta
     3  ReturnNull
 
 fn lib.shapes.Square.secret (src/lib/shapes.sk8) params=1 captures=0 frame=2
+    ; (self: Square) => float
     ; r0=self
     0  GetField r1, r0, .side, #1           ; 16:44
     1  Return r1
 
 fn lib.shapes.Square.area (src/lib/shapes.sk8) params=1 captures=0 frame=4
+    ; (self: Square) => float
     ; r0=self
     0  GetField r2, r0, .side, #1           ; 17:49
     1  GetField r3, r0, .side, #1           ; 17:61
@@ -160,21 +174,25 @@ fn lib.shapes.Square.area (src/lib/shapes.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn lib.shapes.Circle.zero (src/lib/shapes.sk8) params=0 captures=0 frame=1
+    ; () => Result<float, $Error>
     0  LoadConst r0, 0.0                    ; 7:38
     1  Return r0
 
 fn lib.shapes.bump#default.by (src/lib/shapes.sk8) params=1 captures=0 frame=2
+    ; (self: Counter) => integer
     ; r0=self
     0  LoadInt r1, 1                        ; 12:62
     1  Return r1
 
 fn index.local#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (id: integer) => Row
     ; r0=id
     0  Move r2, r0                          ; 28:53
     1  MakeRecord r1, Row, r2               ; 28:51
     2  Return r1
 
 fn index.local#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; (self: Row) => integer
     ; r0=self
     0  GetField r2, r0, .id, #0             ; 29:47
     1  LoadInt r3, 2                        ; 29:57
@@ -182,6 +200,7 @@ fn index.local#2 (src/index.sk8) params=1 captures=0 frame=4
     3  Return r1
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 56:54
     1  MakeRecord r1, {}, r4                ; 56:73

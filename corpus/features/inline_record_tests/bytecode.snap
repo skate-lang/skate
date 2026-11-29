@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`is` and `match` test a record type written inline structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means \"isn't null\""
 ---
 fn index.matched (src/index.sk8) params=1 captures=0 frame=6
+    ; (point: null | { x: integer }) => integer
     ; r0=point r1=matched r2=p
     0  Move r1, r0                          ; 22:70
     1  IsNotNull r4, r1                     ; 22:63
@@ -18,6 +19,7 @@ fn index.matched (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.missing (src/index.sk8) params=1 captures=0 frame=6
+    ; (point: null | { x: integer }) => integer
     ; r0=point r1=matched r2=p
     0  Move r1, r0                          ; 30:70
     1  IsNotNull r4, r1                     ; 30:63
@@ -33,6 +35,7 @@ fn index.missing (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.tested (src/index.sk8) params=1 captures=0 frame=4
+    ; (point: null | { x: integer }) => string
     ; r0=point r1=tested
     0  Move r1, r0                          ; 36:6
     1  IsNotNull r3, r1
@@ -43,6 +46,7 @@ fn index.tested (src/index.sk8) params=1 captures=0 frame=4
     6  Return r2
 
 fn index.narrowed (src/index.sk8) params=1 captures=0 frame=5
+    ; (point: null | { x: integer }) => integer
     ; r0=point r1=tested
     0  Copy r1, r0                          ; 40:9
     1  IsNotNull r2, r1
@@ -54,6 +58,7 @@ fn index.narrowed (src/index.sk8) params=1 captures=0 frame=5
     7  Return r2
 
 fn index.widened (src/index.sk8) params=1 captures=0 frame=6
+    ; (point: null | { x: integer, y: integer }) => integer
     ; r0=point r1=matched r2=p
     0  Move r1, r0                          ; 48:82
     1  IsNotNull r4, r1                     ; 48:75
@@ -69,6 +74,7 @@ fn index.widened (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.load (src/index.sk8) params=1 captures=0 frame=7
+    ; (n: integer) => Result<{ x: integer }, SimpleError>
     ; r0=n
     0  LoadInt r2, 1                        ; 56:50
     1  CmpS64 r1, r0, r2, <                 ; 56:46
@@ -84,6 +90,7 @@ fn index.load (src/index.sk8) params=1 captures=0 frame=7
    11  Return r1
 
 fn index.loaded (src/index.sk8) params=1 captures=0 frame=11
+    ; (n: integer) => integer
     ; r0=n r1=matched r2=p
     0  Move r4, r0                          ; 60:56
     1  Call r4, index.load                  ; 60:51
@@ -109,6 +116,7 @@ fn index.loaded (src/index.sk8) params=1 captures=0 frame=11
    21  Return r3
 
 fn index.parts (src/index.sk8) params=1 captures=0 frame=9
+    ; (shape: Circle | Square) => string
     ; r0=shape r1=matched r2=r
     0  Move r1, r0                          ; 67:61
     1  IsTag r4, r1, Circle                 ; 67:54
@@ -127,6 +135,7 @@ fn index.parts (src/index.sk8) params=1 captures=0 frame=9
    14  Return r3
 
 fn index.split (src/index.sk8) params=1 captures=0 frame=5
+    ; (shape: Circle | Square) => integer
     ; r0=shape r1=tested
     0  Copy r1, r0                          ; 74:9
     1  IsTag r2, r1, Circle
@@ -139,6 +148,7 @@ fn index.split (src/index.sk8) params=1 captures=0 frame=5
     8  Return r2
 
 fn index.whole (src/index.sk8) params=1 captures=0 frame=5
+    ; (shape: Circle | Ring) => integer
     ; r0=shape r1=matched r2=r
     0  Move r1, r0                          ; 81:60
     1  LoadBool r4, true                    ; 81:53
@@ -150,6 +160,7 @@ fn index.whole (src/index.sk8) params=1 captures=0 frame=5
     7  Return r3
 
 fn index.typed (src/index.sk8) params=1 captures=0 frame=9
+    ; (shape: Circle | Label) => string
     ; r0=shape r1=matched r2=r
     0  Move r1, r0                          ; 87:60
     1  IsTag r4, r1, Circle                 ; 87:53
@@ -168,6 +179,7 @@ fn index.typed (src/index.sk8) params=1 captures=0 frame=9
    14  Return r3
 
 fn index.subtype (src/index.sk8) params=1 captures=0 frame=6
+    ; (base: Base) => integer
     ; r0=base r1=matched r2=w
     0  Move r1, r0                          ; 93:52
     1  IsTag r4, r1, Wheel                  ; 93:45
@@ -183,6 +195,7 @@ fn index.subtype (src/index.sk8) params=1 captures=0 frame=6
    11  Return r3
 
 fn index.pinned (src/index.sk8) params=1 captures=0 frame=7
+    ; (value: Pin | Marker) => integer
     ; r0=value r1=matched r2=p
     0  Move r1, r0                          ; 100:60
     1  IsTag r4, r1, Pin                    ; 100:53
@@ -199,6 +212,7 @@ fn index.pinned (src/index.sk8) params=1 captures=0 frame=7
    12  Return r3
 
 fn index.json (src/index.sk8) params=1 captures=0 frame=9
+    ; (value: Json) => integer
     ; r0=value r1=tested
     0  Copy r1, r0                          ; 108:9
     1  Copy r3, r1
@@ -216,6 +230,7 @@ fn index.json (src/index.sk8) params=1 captures=0 frame=9
    13  Return r2
 
 fn index.deep (src/index.sk8) params=1 captures=0 frame=10
+    ; (value: Json) => integer
     ; r0=value r1=tested r2=found
     0  Move r1, r0                          ; 115:9
     1  Copy r4, r1
@@ -236,6 +251,7 @@ fn index.deep (src/index.sk8) params=1 captures=0 frame=10
    16  Return r3
 
 fn index.generic (src/index.sk8) params=1 captures=0 frame=9
+    ; (value: $Item) => integer
     ; r0=value r1=tested r2=p
     0  Move r1, r0                          ; 124:9
     1  Copy r4, r1
@@ -255,6 +271,7 @@ fn index.generic (src/index.sk8) params=1 captures=0 frame=9
    15  Return r3
 
 fn index.nest (src/index.sk8) params=1 captures=0 frame=10
+    ; (value: $Item) => integer
     ; r0=value r1=tested r2=p
     0  Move r1, r0                          ; 131:9
     1  Copy r4, r1
@@ -275,6 +292,7 @@ fn index.nest (src/index.sk8) params=1 captures=0 frame=10
    16  Return r3
 
 fn index.parse (src/index.sk8) params=1 captures=0 frame=18
+    ; (text: string) => Json
     ; r0=text r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=result
     0  LoadConst r1, type Json              ; 137:54
     1  Move r2, r0                          ; 137:60
@@ -302,6 +320,7 @@ fn index.parse (src/index.sk8) params=1 captures=0 frame=18
    23  Return r6
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=189
+    ; () => { failed: integer, generic: string, json: string, matched: integer, missing: string, narrowed: integer, nested: string, parts: string, passed: integer, split: string, subtype: string, tested: string, typed: string, whole: string, widened: integer }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written r11=written r12=written r13=written r14=written
     0  LoadInt r17, 2                       ; 156:27
     1  MakeRecord r16, { x: integer }, r17  ; 156:22

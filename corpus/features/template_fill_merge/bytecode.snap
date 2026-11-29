@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "`fill` given a template of its own language merges it, as a hole does: its open placeholders join the template's, by name"
 ---
 fn index.text (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=intro r1=values r2=merged r3=values
     0  TemplateNew r0                       ; 11:22
     1  TemplateText r0, "my name is "
@@ -30,6 +31,7 @@ fn index.text (src/index.sk8) params=0 captures=0 frame=10
    23  Return r4
 
 fn index.page (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=start r1=values r2=one r3=values r4=two r5=values
     0  TemplateNew r0                       ; 19:22
     1  TemplateText r0, "<head>"
@@ -61,6 +63,7 @@ fn index.page (src/index.sk8) params=0 captures=0 frame=11
    27  Return r6
 
 fn index.annotated (src/index.sk8) params=0 captures=0 frame=9
+    ; () => string
     ; r0=start r1=values r2=next r3=values
     0  TemplateNew r0                       ; 30:28
     1  TemplateText r0, "<head>"
@@ -84,6 +87,7 @@ fn index.annotated (src/index.sk8) params=0 captures=0 frame=9
    19  Return r4
 
 fn index.query (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Sql
     ; r0=base r1=values r2=narrowed r3=values
     0  SqlNew r0                            ; 38:21
     1  SqlText r0, "SELECT name FROM people WHERE "
@@ -112,6 +116,7 @@ fn index.query (src/index.sk8) params=0 captures=0 frame=10
    24  Return r4
 
 fn index.finishedQuery (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Sql
     ; r0=values
     0  SqlNew r2                            ; 45:71
     1  SqlText r2, "active = "
@@ -127,6 +132,7 @@ fn index.finishedQuery (src/index.sk8) params=0 captures=0 frame=6
    11  Return r1
 
 fn index.typed (src/index.sk8) params=0 captures=0 frame=11
+    ; () => string
     ; r0=counted r1=values r2=values
     0  TemplateNew r0                       ; 50:64
     1  TemplateSlot r0, "count", text
@@ -150,6 +156,7 @@ fn index.typed (src/index.sk8) params=0 captures=0 frame=11
    19  Return r3
 
 fn index.sameName (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=greeting r1=values r2=values
     0  TemplateNew r0                       ; 57:25
     1  TemplateText r0, "Hello "
@@ -172,6 +179,7 @@ fn index.sameName (src/index.sk8) params=0 captures=0 frame=10
    18  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=22
+    ; () => { annotated: string, finishedQuery: Sql, page: string, query: Sql, sameName: string, text: string, typed: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
     0  Call r8, index.text                  ; 70:11
     1  Move r0, r8

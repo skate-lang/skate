@@ -11,6 +11,7 @@ global g19 app = index.app
 global g20 internal = lib.users.internal
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=10
+    ; (request: Request<{}>, response: Response, context: {}) => Response
     ; r0=request r1=response r2=context r3=user
     0  GetField r5, r0, .url, #3            ; 11:28
     1  GetField r4, r5, .path, #3
@@ -33,6 +34,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=10
    18  Return r4
 
 fn index.home (src/index.sk8) params=1 captures=0 frame=3
+    ; (request: Request<{}>) => integer
     ; r0=request
     0  LoadGlobal r2, g15 routes            ; 15:48
     1  Call r2, @skate.array.$Item[].length
@@ -40,6 +42,7 @@ fn index.home (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.about (src/index.sk8) params=1 captures=0 frame=3
+    ; (request: Request<{}>) => integer
     ; r0=request
     0  Move r2, r0                          ; 17:54
     1  Call r2, index.home                  ; 17:49
@@ -47,6 +50,7 @@ fn index.about (src/index.sk8) params=1 captures=0 frame=3
     3  Return r1
 
 fn index.page (src/index.sk8) params=1 captures=0 frame=17
+    ; (user: User) => integer
     ; r0=user r1=tested r2=admin r3=tested r4=guest r5=items r6=index r7=item r8=value r9=id r10=address r11=matched r12=admin r13=label
     0  Copy r1, r0                          ; 20:9
     1  IsTag r14, r1, Admin
@@ -101,6 +105,7 @@ fn index.page (src/index.sk8) params=1 captures=0 frame=17
    50  Return r14
 
 fn index.isEven (src/index.sk8) params=1 captures=0 frame=6
+    ; (n: integer) => boolean
     ; r0=n
     0  LoadInt r3, 0                        ; 40:50
     1  Eq r2, r0, r3                        ; 40:45
@@ -114,6 +119,7 @@ fn index.isEven (src/index.sk8) params=1 captures=0 frame=6
     9  Return r1
 
 fn index.isOdd (src/index.sk8) params=1 captures=0 frame=6
+    ; (n: integer) => boolean
     ; r0=n
     0  LoadInt r3, 0                        ; 41:49
     1  Eq r2, r0, r3                        ; 41:44
@@ -127,36 +133,43 @@ fn index.isOdd (src/index.sk8) params=1 captures=0 frame=6
     9  Return r1
 
 fn lib.users.findUser (src/lib/users.sk8) params=1 captures=0 frame=2
+    ; (path: string) => null | User
     ; r0=path
     0  LoadNull r1                          ; 3:59
     1  Return r1
 
 fn lib.users.User.describe (src/lib/users.sk8) params=1 captures=0 frame=2
+    ; (self: User) => string
     ; r0=self
     0  GetField r1, r0, .email, #1          ; 5:52
     1  Return r1
 
 fn lib.users.User.anonymous (src/lib/users.sk8) params=0 captures=0 frame=3
+    ; () => User
     0  LoadInt r1, 0                        ; 7:57
     1  LoadConst r2, ""                     ; 7:67
     2  MakeRecord r0, User, r1              ; 7:51
     3  Return r0
 
 fn index.routes (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<(Request<{}>) => integer[], $Error>
     0  MakeClosure r1, index.home           ; 8:20
     1  MakeClosure r2, index.about          ; 8:26
     2  MakeArray r0, r1, 2                  ; 8:19
     3  Return r0
 
 fn index.items (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<{ hidden: boolean }[], $Error>
     0  MakeArray r0, r1, 0                  ; 43:41
     1  Return r0
 
 fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
     0  LoadConst r0, "Hello"                ; 38:21
     1  Return r0
 
 fn index.title (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<Html, $Error>
     0  LoadConst r2, "<h1>"                 ; 37:18
     1  LoadGlobal r4, g17 greeting          ; 37:28
     2  Escape r3, r4, Text
@@ -166,6 +179,7 @@ fn index.title (src/index.sk8) params=0 captures=0 frame=6
     6  Return r0
 
 fn index.app (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Application<{}>, $Error>
     ; r0=arg0 r1=arg1 r2=arg2
     0  MakeClosure r0, index.respond        ; 48:54
     1  MakeRecord r1, {}, r4                ; 48:73
@@ -181,10 +195,12 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
    11  Return r3
 
 fn lib.users.internal (src/lib/users.sk8) params=0 captures=0 frame=1
+    ; () => Result<integer, $Error>
     0  LoadInt r0, 1                        ; 9:21
     1  Return r0
 
 fn users.test.top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
+    ; () => void
     0  LoadConst r3, "/"                    ; 6:30
     1  Call r3, lib.users.findUser          ; 6:21
     2  Move r1, r3
@@ -194,6 +210,7 @@ fn users.test.top level#1#1 (src/users.test.sk8) params=0 captures=0 frame=4
     6  ReturnNull
 
 fn users.test.top level#1 (src/users.test.sk8) params=0 captures=0 frame=10
+    ; () => void
     ; r0=arg0 r1=arg1 r2=arg2
     0  LoadConst r0, "finds nobody yet"     ; 5:10
     1  MakeClosure r4, users.test.top level#1#1 ; 5:30
@@ -210,6 +227,7 @@ fn users.test.top level#1 (src/users.test.sk8) params=0 captures=0 frame=10
    12  ReturnNull
 
 fn users.test.top level (src/users.test.sk8) params=0 captures=0 frame=4
+    ; () => void
     0  LoadConst r1, "findUser"             ; 4:10
     1  MakeClosure r3, users.test.top level#1 ; 4:22
     2  Move r2, r3
