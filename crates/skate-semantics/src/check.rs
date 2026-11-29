@@ -207,8 +207,10 @@ struct Checker<'a> {
 }
 
 /// The checker's state between the standard library's files and the
-/// program's own: everything but the syntax, which can't be shared
-/// between threads, and what's only set while a body is checked.
+/// program's own: everything but what's only set while a body is
+/// checked, and the message catalogs read, which only a program's own
+/// code reads. It holds no syntax, which can't be shared between
+/// threads: the checker finds that again (see [`Checker::decl_at`]).
 #[derive(Clone, Default)]
 pub(crate) struct Saved {
     module: Module,
