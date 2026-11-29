@@ -4,10 +4,11 @@
 //! loader's verifier accepts. Code that checks but can't be lowered
 //! must say so as a diagnostic (E0800), never by a panic later.
 //!
-//! Slow: each input checks the whole standard library again (about
-//! 80 ms in a debug build), so it finds less per minute than `parse`.
-//! Seeds are the corpus's `.sk8` files, copied into
-//! `fuzz/corpus/check` by `make fuzz`.
+//! The standard library is checked once, by the first input, and kept
+//! (see `skate_semantics::analyze`), so each input after it costs only
+//! its own file: still slower than `parse`, as checking is. Seeds are
+//! the corpus's `.sk8` files, copied into `fuzz/corpus/check` by
+//! `make fuzz`.
 
 #![no_main]
 

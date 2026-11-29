@@ -526,9 +526,26 @@ impl Analysis {
 /// The standard library's files are analysed first, on their own, and
 /// the program's own files after them, carrying on from what each part
 /// of the analysis made of the standard library: it never imports a
-/// program's files, so that is the same whatever follows it. The checks
-/// that look at every file at once run last, over all of them.
+/// program's files, so that is the same whatever follows it. So it's
+/// analysed once per process and kept, and a program pays only for its
+/// own files and for the checks that look at every file at once, which
+/// run last, over all of them. A program whose standard library isn't
+/// the built-in one, file for file (a test's extra file, or its doc
+/// comments asked for), has its own analysed, the same way.
 pub fn analyze(program: &Program) -> Analysis {
+    let parsed = collect::parse_all(program);
+    let base = match cached_base(program) {
+        Some(base) => base.clone(),
+        None => analyze_std(program, &parsed),
+    };
+    analyze_rest(program, &parsed, base)
+}
+
+/// [`analyze`] without the kept standard library: its files analysed
+/// again for this program. For the tests that hold the two to the same
+/// result.
+#[doc(hidden)]
+pub fn analyze_uncached(program: &Program) -> Analysis {
     let parsed = collect::parse_all(program);
     let base = analyze_std(program, &parsed);
     analyze_rest(program, &parsed, base)
@@ -537,6 +554,7 @@ pub fn analyze(program: &Program) -> Analysis {
 /// The standard library's analysis, as each part of the analysis leaves
 /// it before the program's own files: [`analyze_rest`] carries on from
 /// it.
+#[derive(Clone)]
 struct StdAnalysis {
     /// The files it covers: the program's first ones.
     ids: Vec<FileId>,
@@ -547,6 +565,37 @@ struct StdAnalysis {
     signatures: signatures::Saved,
     hooks: hooks::Hooks,
     checker: check::Saved,
+}
+
+/// The built-in standard library's analysis, made the first time it's
+/// asked for; `None` when `program`'s standard library isn't that one,
+/// file for file.
+fn cached_base(program: &Program) -> Option<&'static StdAnalysis> {
+    static BASE: std::sync::OnceLock<StdAnalysis> = std::sync::OnceLock::new();
+    if program.std_docs || program.infos.len() < STD_FILES.len() {
+        return None;
+    }
+    let (std, rest) = program.infos.split_at(STD_FILES.len());
+    let same = std.iter().zip(STD_FILES).all(|(info, (module, text))| {
+        let file = program.files.get(info.id);
+        info.is_std
+            && !info.is_test
+            && info.package.is_none()
+            && info.module == *module
+            && file.text == *text
+            && file.name == format!("<{module}>")
+    });
+    if !same || rest.first().is_some_and(|info| info.is_std) {
+        return None;
+    }
+    let base = BASE.get_or_init(|| {
+        let program = Program::new();
+        analyze_std(&program, &collect::parse_all(&program))
+    });
+    std.iter()
+        .map(|info| info.id)
+        .eq(base.ids.iter().copied())
+        .then_some(base)
 }
 
 /// Analyses the standard library's files, the leading ones of `program`.
@@ -953,6 +1002,64 @@ fn upstream_errors(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The kept analysis is the built-in standard library's alone: a
+    /// program whose standard library differs from it, even by a line,
+    /// has its own analysed. Each is analysed after the built-in one is
+    /// kept, so a check of the wrong thing would hand them it.
+    #[test]
+    fn only_the_built_in_standard_library_is_kept() {
+        let errors = |program: &Program| -> Vec<FileId> {
+            analyze(program)
+                .diagnostics
+                .iter()
+                .filter(|d| d.level == Level::Error)
+                .filter_map(|d| d.primary_span().map(|span| span.file))
+                .collect()
+        };
+        let mut plain = Program::new();
+        plain.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
+        assert_eq!(errors(&plain), [], "the built-in one is clean");
+
+        // One file with a mistake added to its end.
+        let mut changed = Program::new();
+        changed.files = skate_diagnostics::Files::new();
+        let broken = "\nexport constant broken = (): integer => 'one';\n";
+        for (index, (module, text)) in STD_FILES.iter().enumerate() {
+            let text = if index == 0 {
+                format!("{text}{broken}")
+            } else {
+                text.to_string()
+            };
+            let id = changed.files.add(format!("<{module}>"), text);
+            assert_eq!(id, changed.infos[index].id);
+        }
+        changed.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
+        assert_eq!(
+            errors(&changed),
+            [changed.infos[0].id],
+            "the changed file's mistake"
+        );
+
+        // A file more.
+        let mut extra = Program::new();
+        let id = extra.add_file("@skate.extra", "<@skate.extra>", broken.to_string());
+        extra.infos.last_mut().expect("the file was added").is_std = true;
+        extra.add_file("index", "src/index.sk8", "constant one = 1;\n".into());
+        assert_eq!(errors(&extra), [id], "the extra file's mistake");
+
+        // Its doc comments, which the kept one leaves out.
+        let mut documented = Program::new();
+        documented.std_docs = true;
+        assert!(
+            analyze(&documented)
+                .docs
+                .files
+                .iter()
+                .any(|file| file.doc.is_some()),
+            "the standard library's doc comments"
+        );
+    }
 
     /// The backstop is reported per function, so that a mistake in one
     /// file can't hide an uncompilable function in another: `skate check

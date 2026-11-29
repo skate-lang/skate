@@ -52,6 +52,12 @@ do for you.
 
 ### Other changes
 
+- **The language server and `skate serve` check a change in a
+  fraction of the time.** Each check used to check the whole standard
+  library again, which was most of its work; now it's checked once,
+  when they start, and each edit or reload checks only the project's
+  own files: a one-file project goes from about 25 ms to about 2.
+
 - **`[project] buildSize` sets the largest program `skate build`
   writes**, measured before compression: `buildSize = '1GB'` for a
   site that embeds its videos. It's 256 MB by default and at most
