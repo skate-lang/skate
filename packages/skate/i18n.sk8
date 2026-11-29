@@ -225,12 +225,13 @@ constant make = (
 ): Translator<{ locale: string }> => native;
 
 // What `addMessages` compiles to: each catalog's locale, and its
-// messages by key (the names code reads them by, joined with `.`).
+// messages by key (the names code reads them by, joined with `.`). A
+// message is text, or a template when it has placeholders.
 constant addCatalogs = (
     translator: Translator<$Messages>,
     locales: string[],
     keys: string[][],
-    messages: string[][],
+    messages: $Message[][],
 ): Translator<$Messages> => native;
 
 // What `matchLocale` compiles to: the bound translator's type passed in,

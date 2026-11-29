@@ -477,6 +477,10 @@ impl Checker<'_> {
         let mut locales = Vec::new();
         let mut keys = Vec::new();
         let mut values = Vec::new();
+        // Each catalog's messages are texts and templates, and the
+        // arrays holding them have their types: a message with
+        // placeholders is a template, not a `string`.
+        let mut catalog_types = Vec::new();
         for catalog in &group.catalogs {
             locales.push(self.string_const(catalog.locale.clone(), span_id));
             let mut catalog_keys = Vec::new();
@@ -516,12 +520,17 @@ impl Checker<'_> {
                 ty: strings,
                 span: span_id,
             });
+            let item = self.sig.types.union(catalog_values.iter().map(|v| v.ty));
+            let ty = self.sig.types.intern(TypeKind::Array(item));
+            catalog_types.push(ty);
             values.push(Expr {
                 kind: ExprKind::MakeArray(catalog_values),
-                ty: strings,
+                ty,
                 span: span_id,
             });
         }
+        let catalog = self.sig.types.union(catalog_types);
+        let catalogs = self.sig.types.intern(TypeKind::Array(catalog));
         let args = vec![
             translator,
             Expr {
@@ -536,7 +545,7 @@ impl Checker<'_> {
             },
             Expr {
                 kind: ExprKind::MakeArray(values),
-                ty: nested,
+                ty: catalogs,
                 span: span_id,
             },
         ];
