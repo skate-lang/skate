@@ -64,7 +64,7 @@ pub(crate) struct Checked {
 
 /// A top-level value's type while bodies are checked.
 #[derive(Clone, Copy)]
-enum GlobalState {
+pub(crate) enum GlobalState {
     Pending,
     InProgress,
     Done(TypeId),
@@ -138,12 +138,15 @@ struct Checker<'a> {
     analysis: &'a mut Analysis,
     sig: &'a mut Signatures,
     hooks: &'a Hooks,
+    /// Every file's syntax, which the declarations below are found in.
+    parsed: &'a [(FileId, Parse)],
     module: Module,
     functions: HashMap<DefId, FunctionId>,
     globals: HashMap<DefId, GlobalId>,
     global_states: HashMap<DefId, GlobalState>,
-    /// Top-level declarations by file and start.
-    decls: HashMap<(FileId, usize), SyntaxNode>,
+    /// Top-level declarations by file and start, found the first time
+    /// each is asked for: see [`Checker::decl_at`].
+    decls: std::cell::RefCell<HashMap<(FileId, usize), Option<SyntaxNode>>>,
     /// Defaults of top-level functions' parameters, lowered on first use:
     /// a function taking the earlier parameters.
     defaults: HashMap<(DefId, usize), FunctionId>,
@@ -185,8 +188,6 @@ struct Checker<'a> {
     field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
     /// Each field default's function, once lowered.
     field_defaults: HashMap<crate::types::DefaultAt, FunctionId>,
-    /// Each field default's value, by where the default is written.
-    default_nodes: HashMap<crate::types::DefaultAt, SyntaxNode>,
     /// The folder each of `module.embedded` was read from, parallel to it:
     /// the same path in two packages is two files.
     embedded_roots: Vec<Option<std::path::PathBuf>>,
@@ -205,142 +206,172 @@ struct Checker<'a> {
     checked_translators: std::collections::HashSet<(FileId, usize, Vec<String>)>,
 }
 
+/// The checker's state between the standard library's files and the
+/// program's own: everything but the syntax, which can't be shared
+/// between threads, and what's only set while a body is checked.
+#[derive(Clone, Default)]
+pub(crate) struct Saved {
+    module: Module,
+    functions: HashMap<DefId, FunctionId>,
+    globals: HashMap<DefId, GlobalId>,
+    global_states: HashMap<DefId, GlobalState>,
+    defaults: HashMap<(DefId, usize), FunctionId>,
+    type_defaults: HashMap<(DefId, usize), Option<TypeId>>,
+    /// The type of each checked expression so far.
+    pub(crate) expr_types: Vec<(FileId, Range<usize>, TypeId)>,
+    local_members: HashMap<(crate::types::TypeDeclId, String), Range<usize>>,
+    local_getters: std::collections::HashSet<(crate::types::TypeDeclId, String)>,
+    tests: HashMap<(FileId, usize, usize), narrowing::Facts>,
+    afters: HashMap<(FileId, usize, usize), Vec<narrowing::Narrow>>,
+    members: HashMap<crate::types::TypeDeclId, setters::Members>,
+    field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
+    field_defaults: HashMap<crate::types::DefaultAt, FunctionId>,
+    embedded_roots: Vec<Option<std::path::PathBuf>>,
+    checked_translators: std::collections::HashSet<(FileId, usize, Vec<String>)>,
+}
+
+impl<'a> Checker<'a> {
+    /// A checker carrying on from `saved`, with every file's syntax in
+    /// `parsed`.
+    fn resume(
+        program: &'a Program,
+        parsed: &'a [(FileId, Parse)],
+        analysis: &'a mut Analysis,
+        sig: &'a mut Signatures,
+        hooks: &'a Hooks,
+        saved: Saved,
+    ) -> Self {
+        let Saved {
+            module,
+            functions,
+            globals,
+            global_states,
+            defaults,
+            type_defaults,
+            expr_types,
+            local_members,
+            local_getters,
+            tests,
+            afters,
+            members,
+            field_readers,
+            field_defaults,
+            embedded_roots,
+            checked_translators,
+        } = saved;
+        Checker {
+            program,
+            analysis,
+            sig,
+            hooks,
+            parsed,
+            module,
+            functions,
+            globals,
+            global_states,
+            decls: Default::default(),
+            defaults,
+            type_defaults,
+            frames: Vec::new(),
+            recovering: None,
+            expr_types,
+            changed_by: None,
+            local_members,
+            local_getters,
+            narrowed: Vec::new(),
+            tests,
+            afters,
+            members,
+            placed: None,
+            placed_setter: None,
+            field_readers,
+            field_defaults,
+            embedded_roots,
+            translator_call_at: None,
+            groups: HashMap::new(),
+            checked_translators,
+            message_views: HashMap::new(),
+        }
+    }
+
+    /// What [`Checker::resume`] carries on from.
+    fn save(self) -> Saved {
+        assert!(
+            self.frames.is_empty()
+                && self.narrowed.is_empty()
+                && self.recovering.is_none()
+                && self.changed_by.is_none()
+                && self.placed.is_none()
+                && self.placed_setter.is_none()
+                && self.translator_call_at.is_none(),
+            "saved while a body is being checked"
+        );
+        // A translator's catalogs are the program's own, never the
+        // standard library's, which is all that's saved.
+        assert!(
+            self.groups.is_empty() && self.message_views.is_empty(),
+            "saved with message catalogs read"
+        );
+        Saved {
+            module: self.module,
+            functions: self.functions,
+            globals: self.globals,
+            global_states: self.global_states,
+            defaults: self.defaults,
+            type_defaults: self.type_defaults,
+            expr_types: self.expr_types,
+            local_members: self.local_members,
+            local_getters: self.local_getters,
+            tests: self.tests,
+            afters: self.afters,
+            members: self.members,
+            field_readers: self.field_readers,
+            field_defaults: self.field_defaults,
+            embedded_roots: self.embedded_roots,
+            checked_translators: self.checked_translators,
+        }
+    }
+}
+
+/// Checks and lowers the bodies of the files of `parsed` from index
+/// `new` on, carrying on from `saved`, which checked the files before
+/// them. Their definitions start at `defs`, and the type declarations
+/// their signatures added at `decls`. What only the whole program can
+/// fill in is left to [`check_rest`], which checks the last files.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn check(
     program: &Program,
     parsed: &[(FileId, Parse)],
+    new: usize,
     analysis: &mut Analysis,
     sig: &mut Signatures,
     hooks: &Hooks,
+    saved: Saved,
+    defs: usize,
+    decls: usize,
+) -> Saved {
+    let mut checker = Checker::resume(program, parsed, analysis, sig, hooks, saved);
+    checker.check_files(&parsed[new..], defs, decls);
+    checker.save()
+}
+
+/// Like [`check`], for the program's last files, then fills in what
+/// only the whole program can: the dispatch tables, the hooks and gates
+/// the backends look up, every field default, and the route tables.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn check_rest(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    new: usize,
+    analysis: &mut Analysis,
+    sig: &mut Signatures,
+    hooks: &Hooks,
+    saved: Saved,
+    defs: usize,
+    decls: usize,
 ) -> Checked {
-    let mut checker = Checker {
-        program,
-        analysis,
-        sig,
-        hooks,
-        module: Module::default(),
-        functions: HashMap::new(),
-        globals: HashMap::new(),
-        global_states: HashMap::new(),
-        decls: HashMap::new(),
-        defaults: HashMap::new(),
-        type_defaults: HashMap::new(),
-        frames: Vec::new(),
-        recovering: None,
-        expr_types: Vec::new(),
-        changed_by: None,
-        local_members: HashMap::new(),
-        local_getters: std::collections::HashSet::new(),
-        narrowed: Vec::new(),
-        tests: HashMap::new(),
-        afters: HashMap::new(),
-        members: HashMap::new(),
-        placed: None,
-        placed_setter: None,
-        field_readers: HashMap::new(),
-        field_defaults: HashMap::new(),
-        default_nodes: HashMap::new(),
-        embedded_roots: Vec::new(),
-        translator_call_at: None,
-        groups: HashMap::new(),
-        checked_translators: std::collections::HashSet::new(),
-        message_views: HashMap::new(),
-    };
-    for (file, parse) in parsed {
-        for decl in parse
-            .syntax_node()
-            .children()
-            .filter(|c| c.kind() == BINDING_DECL)
-        {
-            checker
-                .decls
-                .insert((*file, trimmed_range(&decl).start), decl);
-        }
-        // A getter is declared by its entry in a record type's body.
-        for getter in parse
-            .syntax_node()
-            .children()
-            .filter(|c| c.kind() == TYPE_DECL)
-            .filter_map(|decl| decl.children().find(|c| c.kind() == RECORD_TYPE))
-            .flat_map(|body| {
-                body.children()
-                    .filter(|c| matches!(c.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER))
-                    .collect::<Vec<_>>()
-            })
-        {
-            checker
-                .decls
-                .insert((*file, trimmed_range(&getter).start), getter);
-        }
-    }
-    // Every top-level function gets its id first, so calls can refer to
-    // functions checked later.
-    let defs: Vec<(DefId, crate::Def)> = checker
-        .analysis
-        .defs
-        .iter()
-        .enumerate()
-        .map(|(i, d)| (DefId(i as u32), d.clone()))
-        .collect();
-    for (id, def) in &defs {
-        if checker.sig.functions.contains_key(id) {
-            let ret = checker.function_ret(*id);
-            let fid = checker.add_function(Function {
-                name: def.name.clone(),
-                file: def.file,
-                def: Some(*id),
-                params: Vec::new(),
-                locals: Vec::new(),
-                captures: Vec::new(),
-                ret,
-                body: Block::default(),
-                native: false,
-                poisoned: false,
-            });
-            checker.functions.insert(*id, fid);
-        } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) {
-            checker.global_states.insert(*id, GlobalState::Pending);
-        }
-    }
-    checker.collect_members(parsed);
-    checker.collect_field_defaults(parsed);
-    checker.check_field_providers();
-    checker.check_private_parents();
-    checker.check_self_functions();
-    checker.check_properties();
-    for (id, def) in &defs {
-        let std = program.info(def.file).is_std;
-        if checker.functions.contains_key(id) {
-            checker.enter_site(def);
-            checker.check_function(*id, def);
-            checker.sig.types.leave_site();
-        } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) && !std {
-            checker.global_type(*id);
-        }
-    }
-    for (file, parse) in parsed {
-        if program.info(*file).is_test {
-            checker.check_test_top_level(*file, &parse.syntax_node());
-        }
-    }
-    // `skate run` fills a parameter a script's `main` leaves out by its
-    // default, calling the function that computes it: lowered here, as
-    // no call in the program may need it.
-    for (id, def) in &defs {
-        let info = program.info(def.file);
-        if def.name == "main"
-            && def.exported
-            && def.kind == DefKind::Function
-            && !info.is_std
-            && !info.is_test
-            && let Some(function) = checker.function_type(*id)
-        {
-            for (index, param) in function.params.iter().enumerate() {
-                if param.has_default {
-                    checker.default_function(*id, index);
-                }
-            }
-        }
-    }
+    let mut checker = Checker::resume(program, parsed, analysis, sig, hooks, saved);
+    checker.check_files(&parsed[new..], defs, decls);
     if let Some(error) = checker.sig.error_decl {
         checker.module.error_message = Some(checker.requirement_id(error, "message"));
     }
@@ -354,6 +385,85 @@ pub(crate) fn check(
     Checked {
         module: checker.module,
         expr_types: checker.expr_types,
+    }
+}
+
+impl Checker<'_> {
+    /// The bodies of the files of `parsed`, whose definitions start at
+    /// `defs` and whose signatures' type declarations start at `decls`.
+    fn check_files(&mut self, parsed: &[(FileId, Parse)], defs: usize, decls: usize) {
+        let program = self.program;
+        // Every top-level function gets its id first, so calls can refer
+        // to functions checked later.
+        let defs: Vec<(DefId, crate::Def)> = self
+            .analysis
+            .defs
+            .iter()
+            .enumerate()
+            .skip(defs)
+            .map(|(i, d)| (DefId(i as u32), d.clone()))
+            .collect();
+        for (id, def) in &defs {
+            if self.sig.functions.contains_key(id) {
+                let ret = self.function_ret(*id);
+                let fid = self.add_function(Function {
+                    name: def.name.clone(),
+                    file: def.file,
+                    def: Some(*id),
+                    params: Vec::new(),
+                    locals: Vec::new(),
+                    captures: Vec::new(),
+                    ret,
+                    body: Block::default(),
+                    native: false,
+                    poisoned: false,
+                });
+                self.functions.insert(*id, fid);
+            } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) {
+                self.global_states.insert(*id, GlobalState::Pending);
+            }
+        }
+        self.collect_members(parsed);
+        self.collect_field_defaults(parsed);
+        self.check_field_providers(decls);
+        self.check_private_parents(decls);
+        let first = defs.first().map_or(u32::MAX, |(id, _)| id.0);
+        self.check_self_functions(first);
+        self.check_properties(first);
+        for (id, def) in &defs {
+            let std = program.info(def.file).is_std;
+            if self.functions.contains_key(id) {
+                self.enter_site(def);
+                self.check_function(*id, def);
+                self.sig.types.leave_site();
+            } else if matches!(def.kind, DefKind::Value | DefKind::Associated { .. }) && !std {
+                self.global_type(*id);
+            }
+        }
+        for (file, parse) in parsed {
+            if program.info(*file).is_test {
+                self.check_test_top_level(*file, &parse.syntax_node());
+            }
+        }
+        // `skate run` fills a parameter a script's `main` leaves out by
+        // its default, calling the function that computes it: lowered
+        // here, as no call in the program may need it.
+        for (id, def) in &defs {
+            let info = program.info(def.file);
+            if def.name == "main"
+                && def.exported
+                && def.kind == DefKind::Function
+                && !info.is_std
+                && !info.is_test
+                && let Some(function) = self.function_type(*id)
+            {
+                for (index, param) in function.params.iter().enumerate() {
+                    if param.has_default {
+                        self.default_function(*id, index);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -408,7 +518,51 @@ impl Checker<'_> {
     }
 
     fn decl(&self, def: &crate::Def) -> Option<SyntaxNode> {
-        self.decls.get(&(def.file, def.range.start)).cloned()
+        self.decl_at(def.file, def.range.start)
+    }
+
+    /// The tree of `file`, when it declares something at the top level
+    /// (a binding, or a getter or setter in a record type's body).
+    fn declaring_root(&self, file: FileId) -> Option<SyntaxNode> {
+        let (_, parse) = self.parsed.iter().find(|(f, _)| *f == file)?;
+        let root = parse.syntax_node();
+        let declares = root.children().any(|item| {
+            item.kind() == BINDING_DECL
+                || item.kind() == TYPE_DECL
+                    && item
+                        .children()
+                        .filter(|c| c.kind() == RECORD_TYPE)
+                        .flat_map(|body| body.children())
+                        .any(|c| matches!(c.kind(), RECORD_TYPE_GETTER | RECORD_TYPE_SETTER))
+        });
+        declares.then_some(root)
+    }
+
+    /// The top-level declaration starting at `start` in `file`: a
+    /// binding, or a getter or setter in a record type's body (which
+    /// declares one). Found from where it is, the first time it's asked
+    /// for, rather than collected for every file up front: most of the
+    /// standard library's are never asked for again once its own bodies
+    /// are checked.
+    fn decl_at(&self, file: FileId, start: usize) -> Option<SyntaxNode> {
+        if let Some(found) = self.decls.borrow().get(&(file, start)) {
+            return found.clone();
+        }
+        let top_level = |node: &SyntaxNode| node.parent().is_some_and(|p| p.parent().is_none());
+        let found = crate::collect::find_node(self.parsed, file, start, |node| {
+            let declares = match node.kind() {
+                BINDING_DECL => top_level(node),
+                RECORD_TYPE_GETTER | RECORD_TYPE_SETTER => node
+                    .parent()
+                    .filter(|body| body.kind() == RECORD_TYPE)
+                    .and_then(|body| body.parent())
+                    .is_some_and(|decl| decl.kind() == TYPE_DECL && top_level(&decl)),
+                _ => false,
+            };
+            declares && trimmed_range(node).start == start
+        });
+        self.decls.borrow_mut().insert((file, start), found.clone());
+        found
     }
 
     /// Whether a definition's body is `native`, read from the source as
@@ -1883,11 +2037,7 @@ impl Checker<'_> {
     /// `decl`, for the "declare it `mutable`" fix.
     fn binding_keyword(&self, decl: usize) -> Option<Range<usize>> {
         let file = self.file();
-        let parse_root = self
-            .decls
-            .iter()
-            .find(|((f, _), _)| *f == file)
-            .map(|(_, node)| node.ancestors().last().expect("a root"))?;
+        let parse_root = self.declaring_root(file)?;
         let token = parse_root
             .token_at_offset((decl as u32).into())
             .right_biased()?;
@@ -1909,11 +2059,7 @@ impl Checker<'_> {
     /// name with no annotation, so its type came from its value.
     fn unannotated_binding(&self, decl: usize) -> Option<Range<usize>> {
         let file = self.file();
-        let parse_root = self
-            .decls
-            .iter()
-            .find(|((f, _), _)| *f == file)
-            .map(|(_, node)| node.ancestors().last().expect("a root"))?;
+        let parse_root = self.declaring_root(file)?;
         let token = parse_root
             .token_at_offset((decl as u32).into())
             .right_biased()?;

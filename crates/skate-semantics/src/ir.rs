@@ -30,7 +30,7 @@ pub struct SpanId(pub u32);
 pub struct RequirementId(pub u32);
 
 /// The whole program, lowered.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Module {
     pub functions: Vec<Function>,
     /// The stable name each function is rendered by, parallel to
@@ -68,7 +68,7 @@ pub struct Module {
     pub announcements: Vec<Vec<String>>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct OperatorHook {
     pub name: String,
     pub decl: TypeDeclId,
@@ -76,7 +76,7 @@ pub struct OperatorHook {
 }
 
 /// One requirement's dispatch table.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Dispatch {
     /// The abstract type that declares the requirement.
     pub declared_on: TypeDeclId,
@@ -113,7 +113,7 @@ impl Module {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Function {
     /// For stack traces: the constant's name, or the enclosing one's with
     /// an ordinal for a lambda (`main#1`).
@@ -142,7 +142,7 @@ pub struct Local {
     pub mutable: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Global {
     pub name: String,
     pub def: DefId,

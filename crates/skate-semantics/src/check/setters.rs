@@ -266,8 +266,14 @@ impl Checker<'_> {
 
     /// A type extending one with private members, from another file:
     /// refused, since the subtype couldn't be built there.
-    pub(super) fn check_private_parents(&mut self) {
-        let decls: Vec<TypeDeclId> = self.sig.types.decls().map(|(id, _)| id).collect();
+    pub(super) fn check_private_parents(&mut self, from: usize) {
+        let decls: Vec<TypeDeclId> = self
+            .sig
+            .types
+            .decls()
+            .skip(from)
+            .map(|(id, _)| id)
+            .collect();
         for decl in decls {
             let info = self.sig.types.decl(decl).clone();
             for &parent in info.ancestors.iter().skip(1) {
@@ -303,8 +309,14 @@ impl Checker<'_> {
     }
 
     /// A stored field providing a required getter has the getter's type.
-    pub(super) fn check_field_providers(&mut self) {
-        let decls: Vec<TypeDeclId> = self.sig.types.decls().map(|(id, _)| id).collect();
+    pub(super) fn check_field_providers(&mut self, from: usize) {
+        let decls: Vec<TypeDeclId> = self
+            .sig
+            .types
+            .decls()
+            .skip(from)
+            .map(|(id, _)| id)
+            .collect();
         for decl in decls {
             let info = self.sig.types.decl(decl).clone();
             for requirement in info.requirements.iter().filter(|r| r.getter) {

@@ -70,8 +70,23 @@ fn parse_std(text: &str) -> Parse {
     parse
 }
 
+/// The innermost node of `file` around the token starting at `at` that
+/// `wanted` accepts: syntax found again from where it was, for state
+/// kept without its trees (see [`crate::analyze`]).
+pub(crate) fn find_node(
+    parsed: &[(FileId, Parse)],
+    file: FileId,
+    at: usize,
+    wanted: impl Fn(&SyntaxNode) -> bool,
+) -> Option<SyntaxNode> {
+    let (_, parse) = parsed.iter().find(|(id, _)| *id == file)?;
+    let offset = rowan::TextSize::try_from(at).ok()?;
+    let token = parse.syntax_node().token_at_offset(offset).right_biased()?;
+    token.parent_ancestors().find(wanted)
+}
+
 /// What a file's code can refer to at the top level.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct FileScope {
     /// Top-level plain names declared in the file and imported names,
     /// with the range where the name is introduced.
@@ -83,7 +98,7 @@ pub(crate) struct FileScope {
     pub poisoned: std::collections::HashSet<String>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Tables {
     pub scopes: HashMap<FileId, FileScope>,
     pub module_files: HashMap<String, FileId>,
@@ -97,7 +112,7 @@ pub(crate) struct Tables {
     own_type_checks: Vec<OwnTypeCheck>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct OwnTypeCheck {
     file: FileId,
     type_name: String,
@@ -141,14 +156,20 @@ pub(crate) fn name_range(node: &SyntaxNode) -> Range<usize> {
     trimmed_range(node)
 }
 
+/// Adds the files of `parsed` to `tables`: their definitions, then
+/// their imports. Imports only reach files added before or with them,
+/// so the standard library is added first, on its own, and the
+/// program's own files after it (see [`crate::analyze`]).
 pub(crate) fn collect(
     program: &Program,
     parsed: &[(FileId, Parse)],
     analysis: &mut Analysis,
-) -> Tables {
-    let mut tables = Tables::default();
-    for info in &program.infos {
-        tables.module_files.insert(info.module.clone(), info.id);
+    tables: &mut Tables,
+) {
+    for (file, _) in parsed {
+        tables
+            .module_files
+            .insert(program.info(*file).module.clone(), *file);
     }
 
     // Pass 1: every file's own top-level definitions.
@@ -172,11 +193,11 @@ pub(crate) fn collect(
                         exported,
                     });
                     declare(analysis, &mut scope, *file, id, info.is_std);
-                    collect_getters(analysis, &mut tables, &mut scope, *file, &item);
+                    collect_getters(analysis, tables, &mut scope, *file, &item);
                 }
                 BINDING_DECL => {
                     reject_mutable(analysis, *file, info.is_test, &item);
-                    collect_binding(analysis, &mut tables, &mut scope, *file, info.is_std, &item)
+                    collect_binding(analysis, tables, &mut scope, *file, info.is_std, &item)
                 }
                 IMPORT_DECL => {}
                 // `x = 5;`: a value declared the Python or PHP way.
@@ -259,10 +280,9 @@ pub(crate) fn collect(
             .children()
             .filter(|c| c.kind() == IMPORT_DECL)
         {
-            resolve_import(program, analysis, &mut tables, *file, &item);
+            resolve_import(program, analysis, tables, *file, &item);
         }
     }
-    tables
 }
 
 /// The getters in a record type's body with a function, `getter label:

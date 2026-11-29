@@ -256,7 +256,7 @@ impl Checker<'_> {
         let frame = self.frames.first()?;
         let def = frame.def?;
         let info = self.analysis.def(def);
-        let decl = self.decls.get(&(info.file, info.range.start))?;
+        let decl = self.decl_at(info.file, info.range.start)?;
         let lambda = decl.children().find(|c| c.kind() == LAMBDA_EXPR)?;
         let ret = lambda.children().find(|c| c.kind() == RET_TYPE)?;
         ret.children()

@@ -21,7 +21,7 @@ use crate::collect::{
 use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
 
 /// What a top-level definition's code needs while it's being computed.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Needs {
     /// Top-level values it reads, with where.
     pub reads: Vec<(DefId, Range<usize>)>,
@@ -29,13 +29,15 @@ pub(crate) struct Needs {
     pub calls: Vec<(DefId, Range<usize>)>,
 }
 
+/// Resolves the names in the files of `parsed`, adding what each of
+/// their definitions needs to `needs`.
 pub(crate) fn resolve(
     program: &Program,
     parsed: &[(FileId, Parse)],
     tables: &Tables,
     analysis: &mut Analysis,
-) -> HashMap<DefId, Needs> {
-    let mut needs: HashMap<DefId, Needs> = HashMap::new();
+    needs: &mut HashMap<DefId, Needs>,
+) {
     for (file, parse) in parsed {
         let info = program.info(*file);
         let mut resolver = Resolver {
@@ -55,13 +57,12 @@ pub(crate) fn resolve(
             current: Vec::new(),
             depth: 0,
             loops: vec![0],
-            needs: &mut needs,
+            needs: &mut *needs,
         };
         for item in parse.syntax_node().children() {
             resolver.item(&item);
         }
     }
-    needs
 }
 
 /// Where a new import goes: after the last import, or at the top.

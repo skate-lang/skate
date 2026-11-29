@@ -114,7 +114,7 @@ pub enum Resolution {
 }
 
 /// The result of analysing a program.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Analysis {
     pub diagnostics: Vec<Diagnostic>,
     /// Warnings the checker finds on the way, for the lint stage of `skate check` (which
@@ -522,25 +522,149 @@ impl Analysis {
 }
 
 /// Analyses a whole program.
+///
+/// The standard library's files are analysed first, on their own, and
+/// the program's own files after them, carrying on from what each part
+/// of the analysis made of the standard library: it never imports a
+/// program's files, so that is the same whatever follows it. The checks
+/// that look at every file at once run last, over all of them.
 pub fn analyze(program: &Program) -> Analysis {
-    let mut analysis = Analysis::default();
     let parsed = collect::parse_all(program);
-    let tables = collect::collect(program, &parsed, &mut analysis);
-    lookalikes::check(program, &parsed, &mut analysis);
-    forms::check(program, &parsed, &mut analysis);
-    let calls = resolve::resolve(program, &parsed, &tables, &mut analysis);
-    cycles::report(program, &tables, &calls, &mut analysis);
+    let base = analyze_std(program, &parsed);
+    analyze_rest(program, &parsed, base)
+}
+
+/// The standard library's analysis, as each part of the analysis leaves
+/// it before the program's own files: [`analyze_rest`] carries on from
+/// it.
+struct StdAnalysis {
+    /// The files it covers: the program's first ones.
+    ids: Vec<FileId>,
+    analysis: Analysis,
+    tables: collect::Tables,
+    names: Vec<lookalikes::Declared>,
+    needs: HashMap<DefId, resolve::Needs>,
+    signatures: signatures::Saved,
+    hooks: hooks::Hooks,
+    checker: check::Saved,
+}
+
+/// Analyses the standard library's files, the leading ones of `program`.
+fn analyze_std(program: &Program, parsed: &[(FileId, skate_syntax::Parse)]) -> StdAnalysis {
+    let ids: Vec<FileId> = program
+        .infos
+        .iter()
+        .take_while(|info| info.is_std)
+        .map(|info| info.id)
+        .collect();
+    let parsed = &parsed[..ids.len()];
+    let mut analysis = Analysis::default();
+    let mut tables = collect::Tables::default();
+    collect::collect(program, parsed, &mut analysis, &mut tables);
+    let names = lookalikes::declared(program, parsed);
+    let mut needs = HashMap::new();
+    resolve::resolve(program, parsed, &tables, &mut analysis, &mut needs);
+    let mut signatures = signatures::Signatures::new();
+    let top_level = signatures::declare(parsed, &analysis, &mut signatures, 0);
+    signatures::find_known(program, &mut analysis, &mut signatures);
+    signatures::lower(parsed, &mut analysis, &mut signatures, top_level, 0);
+    let mut hooks = hooks::start(program, &mut analysis, &mut signatures);
+    hooks::collect(
+        program,
+        parsed,
+        &mut analysis,
+        &mut signatures,
+        &mut hooks,
+        0,
+    );
+    let mut checker = check::check(
+        program,
+        parsed,
+        0,
+        &mut analysis,
+        &mut signatures,
+        &hooks,
+        check::Saved::default(),
+        0,
+        0,
+    );
+    // Its items, for links to resolve against, read with the types the
+    // checker found.
+    std::mem::swap(&mut analysis.types, &mut signatures.types);
+    std::mem::swap(&mut analysis.expr_types, &mut checker.expr_types);
+    docs::collect(program, parsed, &tables, &mut analysis);
+    std::mem::swap(&mut analysis.types, &mut signatures.types);
+    std::mem::swap(&mut analysis.expr_types, &mut checker.expr_types);
+    StdAnalysis {
+        ids,
+        analysis,
+        tables,
+        names,
+        needs,
+        signatures: signatures.save(),
+        hooks,
+        checker,
+    }
+}
+
+/// Analyses the files after the standard library's, carrying on from
+/// `base`, then runs the checks that look at every file at once.
+fn analyze_rest(
+    program: &Program,
+    parsed: &[(FileId, skate_syntax::Parse)],
+    base: StdAnalysis,
+) -> Analysis {
+    let StdAnalysis {
+        ids,
+        mut analysis,
+        mut tables,
+        names,
+        mut needs,
+        signatures,
+        mut hooks,
+        checker,
+    } = base;
+    let files = ids.len();
+    let rest = &parsed[files..];
+    let defs = analysis.defs.len();
+    collect::collect(program, rest, &mut analysis, &mut tables);
+    lookalikes::check(program, rest, &names, &mut analysis);
+    forms::check(program, parsed, &mut analysis);
+    resolve::resolve(program, rest, &tables, &mut analysis, &mut needs);
+    cycles::report(program, &tables, &needs, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
-    let mut signatures = signatures::collect(program, &parsed, &mut analysis);
-    let hooks = hooks::collect(program, &parsed, &mut analysis, &mut signatures);
-    let checked = check::check(program, &parsed, &mut analysis, &mut signatures, &hooks);
+    let mut signatures = signatures::Signatures::restore(signatures, parsed);
+    let decls = signatures.types.decls().count();
+    let top_level = signatures::declare(rest, &analysis, &mut signatures, defs);
+    signatures::lower(rest, &mut analysis, &mut signatures, top_level, defs);
+    signatures::opaque_member_names(&signatures, &mut analysis);
+    hooks::collect(
+        program,
+        rest,
+        &mut analysis,
+        &mut signatures,
+        &mut hooks,
+        defs,
+    );
+    let checked = check::check_rest(
+        program,
+        parsed,
+        files,
+        &mut analysis,
+        &mut signatures,
+        &hooks,
+        checker,
+        defs,
+        decls,
+    );
     check_package_api(program, &signatures, &mut analysis);
     analysis.alias_sites = std::mem::take(&mut signatures.alias_sites);
     analysis.types = signatures.types;
     analysis.module = checked.module;
     analysis.expr_types = checked.expr_types;
     symbols::assign(program, &mut analysis);
-    docs::collect(program, &parsed, &tables, &mut analysis);
+    docs::collect(program, rest, &tables, &mut analysis);
+    docs::finish(program, &tables, &mut analysis);
     let at = |diagnostic: &Diagnostic| {
         diagnostic
             .primary_span()
@@ -549,7 +673,7 @@ pub fn analyze(program: &Program) -> Analysis {
     returns::check(&mut analysis);
     entrypoint::check(program, &mut analysis);
     scripts::check(program, &mut analysis);
-    report_unlowered(program, &parsed, &mut analysis);
+    report_unlowered(program, parsed, &mut analysis);
     analysis.diagnostics.sort_by_key(at);
     analysis.lints.sort_by_key(at);
     analysis

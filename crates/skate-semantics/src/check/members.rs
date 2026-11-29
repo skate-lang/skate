@@ -2355,8 +2355,8 @@ impl Checker<'_> {
         }
     }
 
-    pub(super) fn check_properties(&mut self) {
-        let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
+    pub(super) fn check_properties(&mut self, from: u32) {
+        let defs: Vec<DefId> = (from..self.analysis.defs.len() as u32)
             .map(DefId)
             .filter(|&d| self.is_property(d))
             .collect();
@@ -2430,8 +2430,8 @@ impl Checker<'_> {
         }
     }
 
-    pub(super) fn check_self_functions(&mut self) {
-        let defs: Vec<DefId> = (0..self.analysis.defs.len() as u32)
+    pub(super) fn check_self_functions(&mut self, from: u32) {
+        let defs: Vec<DefId> = (from..self.analysis.defs.len() as u32)
             .map(DefId)
             .filter(|&d| matches!(self.analysis.def(d).kind, DefKind::SelfFunction { .. }))
             .collect();

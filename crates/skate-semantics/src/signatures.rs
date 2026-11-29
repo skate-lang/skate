@@ -1515,35 +1515,148 @@ fn type_argument_count(
     );
 }
 
-/// Collects every type declaration and lowers the top-level ones, then
-/// the signatures of top-level functions.
-pub(crate) fn collect(
-    program: &crate::Program,
+impl Signatures {
+    pub(crate) fn new() -> Self {
+        Signatures {
+            types: Types::new(),
+            entries: HashMap::new(),
+            functions: HashMap::new(),
+            generic_aliases: Vec::new(),
+            alias_sites: Vec::new(),
+            field_defaults: HashMap::new(),
+            decl_nodes: HashMap::new(),
+            in_progress: Vec::new(),
+            def_keys: HashMap::new(),
+            current_self: None,
+            error_decl: None,
+            html_decl: None,
+            opaque_def: None,
+            sql_decl: None,
+        }
+    }
+
+    /// Everything but the syntax, which can't be shared between threads:
+    /// see [`Signatures::restore`].
+    pub(crate) fn save(self) -> Saved {
+        let Signatures {
+            types,
+            entries,
+            functions,
+            generic_aliases,
+            alias_sites,
+            field_defaults,
+            decl_nodes,
+            in_progress,
+            def_keys,
+            current_self,
+            error_decl,
+            html_decl,
+            sql_decl,
+            opaque_def,
+        } = self;
+        assert!(
+            in_progress.is_empty() && current_self.is_none(),
+            "saved between declarations"
+        );
+        Saved {
+            types,
+            entries,
+            functions,
+            generic_aliases,
+            alias_sites,
+            field_defaults,
+            decl_keys: decl_nodes.into_keys().collect(),
+            def_keys,
+            error_decl,
+            html_decl,
+            sql_decl,
+            opaque_def,
+        }
+    }
+
+    /// The signatures [`Signatures::save`] kept, with each top-level
+    /// declaration's syntax found again in `parsed`. A local type's
+    /// isn't: it's lowered with the body it's in, and nothing outside
+    /// that body can name it, so nothing reads it again.
+    pub(crate) fn restore(saved: Saved, parsed: &[(FileId, Parse)]) -> Signatures {
+        let Saved {
+            types,
+            entries,
+            functions,
+            generic_aliases,
+            alias_sites,
+            field_defaults,
+            decl_keys,
+            def_keys,
+            error_decl,
+            html_decl,
+            sql_decl,
+            opaque_def,
+        } = saved;
+        let saved: std::collections::HashSet<DeclKey> = decl_keys.into_iter().collect();
+        let mut decl_nodes = HashMap::new();
+        for (file, parse) in parsed {
+            for decl in parse
+                .syntax_node()
+                .children()
+                .filter(|c| c.kind() == TYPE_DECL)
+            {
+                if let Some(name) = decl.children().find(|c| c.kind() == NAME) {
+                    let key = (*file, name_range(&name).start);
+                    if saved.contains(&key) {
+                        decl_nodes.insert(key, decl);
+                    }
+                }
+            }
+        }
+        Signatures {
+            types,
+            entries,
+            functions,
+            generic_aliases,
+            alias_sites,
+            field_defaults,
+            decl_nodes,
+            in_progress: Vec::new(),
+            def_keys,
+            current_self: None,
+            error_decl,
+            html_decl,
+            opaque_def,
+            sql_decl,
+        }
+    }
+}
+
+/// [`Signatures`] without its syntax, which can be shared between
+/// threads: the standard library's, kept with its analysis.
+#[derive(Clone)]
+pub(crate) struct Saved {
+    types: Types,
+    entries: HashMap<DeclKey, TypeEntry>,
+    functions: HashMap<DefId, Signature>,
+    generic_aliases: Vec<GenericAlias>,
+    alias_sites: Vec<AliasSite>,
+    field_defaults: HashMap<DefaultAt, DefaultField>,
+    /// Where each declaration in `decl_nodes` is.
+    decl_keys: Vec<DeclKey>,
+    def_keys: HashMap<DefId, DeclKey>,
+    error_decl: Option<TypeDeclId>,
+    html_decl: Option<TypeDeclId>,
+    sql_decl: Option<TypeDeclId>,
+    opaque_def: Option<DefId>,
+}
+
+/// Collects the type declarations of the files of `parsed`, ready to be
+/// lowered on demand, and returns where each top-level one is, for
+/// [`lower`]. `defs` is where their definitions start.
+pub(crate) fn declare(
     parsed: &[(FileId, Parse)],
-    analysis: &mut Analysis,
-) -> Signatures {
-    let mut signatures = Signatures {
-        types: Types::new(),
-        entries: HashMap::new(),
-        functions: HashMap::new(),
-        generic_aliases: Vec::new(),
-        alias_sites: Vec::new(),
-        field_defaults: HashMap::new(),
-        decl_nodes: HashMap::new(),
-        in_progress: Vec::new(),
-        def_keys: HashMap::new(),
-        current_self: None,
-        error_decl: None,
-        html_decl: None,
-        opaque_def: None,
-        sql_decl: None,
-    };
-    signatures.opaque_def = analysis
-        .defs
-        .iter()
-        .position(|def| def.name == "opaque" && program.info(def.file).module == "@skate.typing")
-        .map(|id| DefId(id as u32));
-    for (id, def) in analysis.defs.iter().enumerate() {
+    analysis: &Analysis,
+    signatures: &mut Signatures,
+    defs: usize,
+) -> Vec<DeclKey> {
+    for (id, def) in analysis.defs.iter().enumerate().skip(defs) {
         if def.kind == DefKind::Type {
             signatures
                 .def_keys
@@ -1564,6 +1677,21 @@ pub(crate) fn collect(
             }
         }
     }
+    top_level
+}
+
+/// Finds the types the compiler knows by name, in the standard library,
+/// once its declarations are collected.
+pub(crate) fn find_known(
+    program: &crate::Program,
+    analysis: &mut Analysis,
+    signatures: &mut Signatures,
+) {
+    signatures.opaque_def = analysis
+        .defs
+        .iter()
+        .position(|def| def.name == "opaque" && program.info(def.file).module == "@skate.typing")
+        .map(|id| DefId(id as u32));
     // `Error` first: other declarations and signatures name it.
     let error_key = analysis
         .defs
@@ -1654,7 +1782,18 @@ pub(crate) fn collect(
     {
         signatures.types.form_file_decl = Some(decl);
     }
+}
 
+/// Lowers the top-level type declarations [`declare`] found, then the
+/// signatures of the top-level functions of the files of `parsed`,
+/// whose definitions start at `defs`.
+pub(crate) fn lower(
+    parsed: &[(FileId, Parse)],
+    analysis: &mut Analysis,
+    signatures: &mut Signatures,
+    top_level: Vec<DeclKey>,
+    defs: usize,
+) {
     for key in top_level {
         signatures.entry(analysis, key);
     }
@@ -1662,6 +1801,7 @@ pub(crate) fn collect(
         .defs
         .iter()
         .enumerate()
+        .skip(defs)
         .filter(|(_, def)| {
             matches!(
                 def.kind,
@@ -1725,6 +1865,7 @@ pub(crate) fn collect(
         .defs
         .iter()
         .enumerate()
+        .skip(defs)
         .filter(|(_, def)| {
             matches!(
                 def.kind,
@@ -1745,8 +1886,6 @@ pub(crate) fn collect(
             signatures.functions.insert(def, signature);
         }
     }
-    opaque_member_names(&signatures, analysis);
-    signatures
 }
 
 /// E0215 for an opaque type: a property or `self` function declared in
@@ -1756,7 +1895,7 @@ pub(crate) fn collect(
 /// itself forever. `forms::member_names` can't see this one: an opaque
 /// type's declaration has no record body, and whether its body is
 /// `opaque(…)` at all is a matter of what `opaque` resolves to.
-fn opaque_member_names(signatures: &Signatures, analysis: &mut Analysis) {
+pub(crate) fn opaque_member_names(signatures: &Signatures, analysis: &mut Analysis) {
     let types = &signatures.types;
     let mut found = Vec::new();
     for (def, signature) in &signatures.functions {

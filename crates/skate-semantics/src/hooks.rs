@@ -60,7 +60,7 @@ pub(crate) struct Operator {
     pub vars: Vec<TypeParamId>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct Hooks {
     /// Operator hooks by name.
     pub operators: HashMap<String, Vec<Operator>>,
@@ -75,27 +75,39 @@ pub(crate) struct Hooks {
     pub invalid_utf8: Option<TypeId>,
     /// The error types `@get` may fail with: `MissingKey | IndexOutOfRange`.
     pub absent: Option<TypeId>,
+    /// Where each operator hook (by name and operands) was first
+    /// declared.
+    seen: HashMap<(String, Vec<Head>), DefId>,
 }
 
-pub(crate) fn collect(
-    program: &Program,
-    parsed: &[(FileId, Parse)],
-    analysis: &mut Analysis,
-    sig: &mut Signatures,
-) -> Hooks {
+/// No hooks yet, and the standard errors of language operations, once
+/// the standard library's signatures are known.
+pub(crate) fn start(program: &Program, analysis: &mut Analysis, sig: &mut Signatures) -> Hooks {
     let missing_key = std_error(program, analysis, sig, "MissingKey");
     let index_out_of_range = std_error(program, analysis, sig, "IndexOutOfRange");
     let absent = missing_key
         .zip(index_out_of_range)
         .map(|(a, b)| sig.types.union([a, b]));
-    let mut hooks = Hooks {
+    Hooks {
         missing_key,
         index_out_of_range,
         out_of_range: std_error(program, analysis, sig, "OutOfRange"),
         invalid_utf8: std_error(program, analysis, sig, "InvalidUtf8"),
         absent,
         ..Hooks::default()
-    };
+    }
+}
+
+/// Adds the hooks the files of `parsed` declare, whose definitions
+/// start at `defs`.
+pub(crate) fn collect(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    analysis: &mut Analysis,
+    sig: &mut Signatures,
+    hooks: &mut Hooks,
+    defs: usize,
+) {
     let lambdas: HashMap<(FileId, usize), SyntaxNode> = parsed
         .iter()
         .flat_map(|(file, parse)| {
@@ -113,11 +125,10 @@ pub(crate) fn collect(
         .defs
         .iter()
         .enumerate()
+        .skip(defs)
         .filter(|(_, d)| d.kind == DefKind::Hook)
         .map(|(i, d)| (DefId(i as u32), d.clone()))
         .collect();
-    // Where each (hook, left, right) was first declared.
-    let mut seen: HashMap<(String, Vec<Head>), DefId> = HashMap::new();
     for (id, def) in defs {
         let Some(signature) = sig.functions.get(&id).cloned() else {
             continue;
@@ -212,7 +223,7 @@ pub(crate) fn collect(
             }
             let heads: Vec<Head> = params.iter().map(|&p| head(&sig.types, p)).collect();
             let key = (def.name.clone(), heads.clone());
-            if let Some(&first) = seen.get(&key) {
+            if let Some(&first) = hooks.seen.get(&key) {
                 let first = analysis.def(first).clone();
                 let shown: Vec<String> = params.iter().map(|&p| sig.types.display(p)).collect();
                 analysis
@@ -222,7 +233,7 @@ pub(crate) fn collect(
             }
             if heads.len() == 2 && heads[0] != heads[1] && either_order(name) {
                 let flipped = (def.name.clone(), vec![heads[1], heads[0]]);
-                if let Some(&first) = seen.get(&flipped) {
+                if let Some(&first) = hooks.seen.get(&flipped) {
                     let first = analysis.def(first).clone();
                     let shown: Vec<String> = params.iter().map(|&p| sig.types.display(p)).collect();
                     analysis
@@ -231,7 +242,7 @@ pub(crate) fn collect(
                     continue;
                 }
             }
-            seen.insert(key, id);
+            hooks.seen.insert(key, id);
             hooks
                 .operators
                 .entry(def.name.clone())
@@ -278,8 +289,7 @@ pub(crate) fn collect(
                 continue;
             }
         };
-        if let Some(problem) = own_hook_shape(sig, &hooks, name, &function, signature.mutable_self)
-        {
+        if let Some(problem) = own_hook_shape(sig, hooks, name, &function, signature.mutable_self) {
             analysis.diagnostics.push(hook_shape(
                 &place,
                 name,
@@ -301,7 +311,6 @@ pub(crate) fn collect(
         }
         hooks.own.insert(key, id);
     }
-    hooks
 }
 
 /// Where a hook is declared, for diagnostics.

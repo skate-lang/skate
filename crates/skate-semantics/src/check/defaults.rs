@@ -11,25 +11,29 @@ use crate::collect::span;
 use crate::types::DefaultAt;
 
 impl Checker<'_> {
-    /// Finds every field default in the program, so one can be lowered
-    /// wherever it's first needed.
+    /// Warns about each field default in the files of `parsed` that
+    /// nothing can use.
     pub(super) fn collect_field_defaults(&mut self, parsed: &[(FileId, Parse)]) {
         for (file, parse) in parsed {
             for default in parse.syntax_node().descendants().filter(|n| {
                 n.kind() == DEFAULT && n.parent().is_some_and(|p| p.kind() == RECORD_TYPE_FIELD)
             }) {
-                let at = DefaultAt {
-                    file: *file,
-                    offset: trimmed_range(&default).start as u32,
-                };
-                if let Some(value) = default.children().find(|c| is_expr(c.kind())) {
-                    self.default_nodes.insert(at, value);
-                }
                 if let Some(lint) = unused_default(*file, &default) {
                     self.analysis.lints.push(lint);
                 }
             }
         }
+    }
+
+    /// The value of the field default written at `at`.
+    fn default_value_at(&self, at: DefaultAt) -> Option<SyntaxNode> {
+        let offset = at.offset as usize;
+        let default = crate::collect::find_node(self.parsed, at.file, offset, |node| {
+            node.kind() == DEFAULT
+                && node.parent().is_some_and(|p| p.kind() == RECORD_TYPE_FIELD)
+                && trimmed_range(node).start == offset
+        })?;
+        default.children().find(|c| is_expr(c.kind()))
     }
 
     /// The function computing the default written at `at`, lowered the
@@ -41,7 +45,7 @@ impl Checker<'_> {
             return Some(id);
         }
         let field = self.sig.field_defaults.get(&at)?.clone();
-        let value = self.default_nodes.get(&at)?.clone();
+        let value = self.default_value_at(at)?;
         let saved = std::mem::take(&mut self.frames);
         // Another body: what tests narrowed where it was reached from
         // doesn't hold in it.

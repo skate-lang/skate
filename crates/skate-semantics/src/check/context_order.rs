@@ -235,11 +235,11 @@ impl Checker<'_> {
     /// call to `id` with `count` arguments, in any file of the project.
     fn rotated_calls(&self, id: DefId, def: &crate::Def, count: usize) -> Vec<Edit> {
         let mut roots: HashMap<FileId, SyntaxNode> = HashMap::new();
-        for ((file, _), decl) in &self.decls {
-            if !self.program.info(*file).is_std {
-                roots
-                    .entry(*file)
-                    .or_insert_with(|| decl.ancestors().last().unwrap_or(decl.clone()));
+        for (file, _) in self.parsed {
+            if !self.program.info(*file).is_std
+                && let Some(root) = self.declaring_root(*file)
+            {
+                roots.insert(*file, root);
             }
         }
         let uses: Vec<(FileId, Range<usize>)> = self

@@ -51,6 +51,11 @@ pub struct Docs {
     pub files: Vec<FileDocs>,
     /// Item ids to (file index, item index).
     pub(crate) index: HashMap<String, (usize, usize)>,
+    /// The constants whose signature has no type yet, by (file index,
+    /// item index), and how many expressions had a type when it was
+    /// collected: a standard-library constant's type is known once
+    /// something reads it, which may be the program's own code.
+    untyped: Vec<(usize, usize, usize)>,
 }
 
 #[derive(Debug, Clone)]
@@ -379,13 +384,17 @@ impl Docs {
 
 /// Collects every file's items and resolves their links, reporting the
 /// ones that name nothing (L0012).
+/// Adds the items of the files of `parsed` to the analysis's docs,
+/// after the files already there. Their links are resolved by
+/// [`finish`], once every file's items are known.
 pub(crate) fn collect(
     program: &Program,
     parsed: &[(FileId, Parse)],
     tables: &Tables,
     analysis: &mut Analysis,
 ) {
-    let mut docs = Docs::default();
+    let mut docs = std::mem::take(&mut analysis.docs);
+    let first = docs.files.len();
     for (file, parse) in parsed {
         let module = program.info(*file).module.clone();
         let root = parse.syntax_node();
@@ -417,7 +426,14 @@ pub(crate) fn collect(
                     let key = declaration_key(*file, &item);
                     for id in tables.declared.get(&key).into_iter().flatten() {
                         let def = analysis.def(*id);
-                        if let Some(found) = binding_item(analysis, &item, def, &doc_of) {
+                        if let Some((found, typed)) = binding_item(analysis, &item, def, &doc_of) {
+                            if !typed {
+                                docs.untyped.push((
+                                    docs.files.len(),
+                                    items.len(),
+                                    analysis.expr_types.len(),
+                                ));
+                            }
                             items.push(found);
                         }
                     }
@@ -432,12 +448,52 @@ pub(crate) fn collect(
             items,
         });
     }
-    for (f, file) in docs.files.iter_mut().enumerate() {
+    for (f, file) in docs.files.iter_mut().enumerate().skip(first) {
         for item in &mut file.items {
             item.id = item_id(&file.module, &item.path);
         }
         for (i, item) in file.items.iter().enumerate() {
             docs.index.entry(item.id.clone()).or_insert((f, i));
+        }
+    }
+    analysis.docs = docs;
+}
+
+/// Resolves the links in every file's doc comments, and gives each
+/// constant read since its item was collected its type.
+pub(crate) fn finish(program: &Program, tables: &Tables, analysis: &mut Analysis) {
+    let mut docs = std::mem::take(&mut analysis.docs);
+    // What `Analysis::type_of` finds for each, in one pass: the last
+    // type recorded at its name since it was collected.
+    let mut found: HashMap<(FileId, Range<usize>), Option<crate::types::TypeId>> = docs
+        .untyped
+        .iter()
+        .map(|&(f, i, _)| {
+            (
+                (
+                    docs.files[f].file,
+                    docs.files[f].items[i].name_range.clone(),
+                ),
+                None,
+            )
+        })
+        .collect();
+    let since = docs.untyped.iter().map(|&(_, _, since)| since).min();
+    for (file, range, ty) in since.map_or(&[][..], |since| &analysis.expr_types[since..]) {
+        if let Some(slot) = found.get_mut(&(*file, range.clone())) {
+            *slot = Some(*ty);
+        }
+    }
+    let checked = analysis.expr_types.len();
+    for (f, i, since) in std::mem::take(&mut docs.untyped) {
+        let file = docs.files[f].file;
+        let item = &mut docs.files[f].items[i];
+        let ty = found[&(file, item.name_range.clone())].filter(|ty| !analysis.types.is_error(*ty));
+        match ty {
+            Some(ty) => {
+                item.signature = format!("{}: {}", item.signature, analysis.types.display(ty))
+            }
+            None => docs.untyped.push((f, i, since.max(checked))),
         }
     }
     resolve_links(program, tables, analysis, &mut docs);
@@ -546,12 +602,13 @@ fn binding_item(
     decl: &SyntaxNode,
     def: &Def,
     doc_of: &dyn Fn(&SyntaxNode) -> Option<DocText>,
-) -> Option<Item> {
+) -> Option<(Item, bool)> {
     let value = decl
         .children()
         .filter(|c| !c.kind().is_declaration_pattern() && c.kind() != TYPE_ANNOTATION)
         .last();
     let (path, kind) = def_path(def, value.as_ref())?;
+    let mut typed = true;
     let signature = match &value {
         // A function: its parameters and result, without its body.
         Some(lambda) if lambda.kind() == LAMBDA_EXPR => {
@@ -575,11 +632,14 @@ fn binding_item(
                 .map(|ty| analysis.types.display(ty));
             match ty {
                 Some(ty) => format!("{keyword} {}: {ty}", def.name),
-                None => format!("{keyword} {}", def.name),
+                None => {
+                    typed = false;
+                    format!("{keyword} {}", def.name)
+                }
             }
         }
     };
-    Some(Item {
+    let item = Item {
         id: String::new(),
         path,
         kind,
@@ -587,7 +647,8 @@ fn binding_item(
         signature,
         doc: doc_of(decl),
         name_range: def.name_range.clone(),
-    })
+    };
+    Some((item, typed))
 }
 
 /// A definition's path in its file and its kind. `value` is the

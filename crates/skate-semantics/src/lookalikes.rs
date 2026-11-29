@@ -192,21 +192,24 @@ fn other_label(name: &str, here: &str) -> String {
 }
 
 /// A declared name: the first place it's declared.
-struct Declared {
+#[derive(Debug, Clone)]
+pub(crate) struct Declared {
     name: String,
     file: FileId,
     range: Range<usize>,
     is_std: bool,
+    /// What it looks like: [`skeleton`] of the name, worked out once.
+    looks: String,
 }
 
-/// Every name the program declares: bindings, parameters, fields,
-/// types and type variables, in the program's own files first, then
-/// the standard library's.
-fn declared(program: &Program, parsed: &[(FileId, Parse)]) -> Vec<Declared> {
+/// Every name the files of `parsed` declare, in order: bindings,
+/// parameters, fields, types and type variables. The standard
+/// library's are worked out once and kept with its analysis (see
+/// [`crate::analyze`]), as finding a name's skeleton is most of what
+/// this check costs.
+pub(crate) fn declared(program: &Program, parsed: &[(FileId, Parse)]) -> Vec<Declared> {
     let mut found = Vec::new();
-    let mut order: Vec<&(FileId, Parse)> = parsed.iter().collect();
-    order.sort_by_key(|(file, _)| program.info(*file).is_std);
-    for (file, parse) in order {
+    for (file, parse) in parsed {
         let is_std = program.info(*file).is_std;
         for element in parse.syntax_node().descendants_with_tokens() {
             let (name, range) = match &element {
@@ -227,11 +230,13 @@ fn declared(program: &Program, parsed: &[(FileId, Parse)]) -> Vec<Declared> {
             if !names::is_name(&name) {
                 continue;
             }
+            let looks = skeleton(&name);
             found.push(Declared {
                 name,
                 file: *file,
                 range,
                 is_std,
+                looks,
             });
         }
     }
@@ -249,18 +254,33 @@ fn span(file: FileId, range: Range<usize>) -> Span {
 /// E0228 for each name that looks the same as another declared in the
 /// program, and L0019 for each of the program's own names that mixes
 /// Latin with look-alike letters of another script.
-pub(crate) fn check(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut Analysis) {
-    let declared = declared(program, parsed);
+///
+/// `std` is what [`declared`] found in the standard library, and
+/// `parsed` the files after it. The names are taken in the program's
+/// own files first, then the standard library's.
+pub(crate) fn check(
+    program: &Program,
+    parsed: &[(FileId, Parse)],
+    std: &[Declared],
+    analysis: &mut Analysis,
+) {
+    let rest = declared(program, parsed);
+    let declared: Vec<&Declared> = rest
+        .iter()
+        .filter(|d| !d.is_std)
+        .chain(std)
+        .chain(rest.iter().filter(|d| d.is_std))
+        .collect();
     // The first declaration of each name, then the names by skeleton.
     let mut first: HashMap<&str, &Declared> = HashMap::new();
     let mut by_skeleton: HashMap<String, Vec<&Declared>> = HashMap::new();
-    for declaration in &declared {
+    for declaration in declared {
         if first.contains_key(declaration.name.as_str()) {
             continue;
         }
         first.insert(&declaration.name, declaration);
         by_skeleton
-            .entry(skeleton(&declaration.name))
+            .entry(declaration.looks.clone())
             .or_default()
             .push(declaration);
     }
