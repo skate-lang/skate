@@ -675,10 +675,14 @@ fn report_unlowered(
     // name or type its file couldn't import or declare. So an error on
     // one of its file's imports or type declarations, or anywhere in a
     // file it imports (transitively), explains it too. A mistake in a
-    // file it doesn't depend on still can't hide it.
-    let upstream = upstream_errors(program, parsed, &errors);
+    // file it doesn't depend on still can't hide it. Worked out only
+    // for a poisoned function, which a program without errors never has:
+    // it reads every file's imports, the standard library's too.
+    let upstream = std::cell::OnceCell::new();
     let explained = |file: FileId, range: &Range<usize>| {
-        upstream.contains(&file)
+        upstream
+            .get_or_init(|| upstream_errors(program, parsed, &errors))
+            .contains(&file)
             || errors
                 .iter()
                 .any(|&(f, at)| f == file && range.contains(&at))
