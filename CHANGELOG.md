@@ -64,6 +64,18 @@ do for you.
   `skate serve`'s refusal now names the table and the line, with the
   next port filled in: under `[profiles.development.server]`,
   `address = '127.0.0.1:8081'`.
+
+- **The bytecode carries each function's signature**, its parameters'
+  types and its result's, and a native's beside its name. Loading a
+  `.sk8r` (and `skate check app.sk8r`) refuses one where a call passes
+  a native, a requirement or a hook another number of arguments than
+  its signature takes. `skate build --emit listing` shows each
+  signature under the function's header:
+  `; (order: Order) => string`. `skate test` tests every call's
+  arguments and result against them as it runs, so a value of the
+  wrong type, which only a compiler bug can make, stops the test as
+  one rather than passing silently.
+
 - **`enumerate()` gives an array's items with their indexes**, as
   `{ index, item }` records counted from 0:
   `for (constant { index, item as line } in lines.enumerate())`, with

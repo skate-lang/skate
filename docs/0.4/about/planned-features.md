@@ -203,6 +203,13 @@ language as currently designed; this file lists what comes after it.
   check for what's read in, since the compiler trusts the intermediate
   form only because its own checker made it.
 
+- **A typed bytecode verifier.** Loading a `.sk8r` would check the type
+  of every value flowing through its registers, not only its structure,
+  as the JVM's verifier does, so bytecode the checker's types don't
+  describe is refused for every program rather than caught by a test.
+  The bytecode already carries each function's signature, which
+  `skate test` checks each call against as it runs.
+
 - **Requirement members with their own type variables.** `get: (self:
   Self, $Value: type extends Data, key: string) => $Value | null`, so any
   `Cache` can read any type. Refused for now (E0352); built for the first
