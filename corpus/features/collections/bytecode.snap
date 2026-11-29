@@ -3,6 +3,7 @@ source: crates/skate-conformance/tests/features.rs
 description: "arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order"
 ---
 fn index.shown (src/index.sk8) params=1 captures=0 frame=7
+    ; (numbers: integer[]) => string
     ; r0=numbers
     0  Move r4, r0                          ; 7:50
     1  MakeClosure r6, index.shown#1        ; 7:62
@@ -15,6 +16,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=7
     8  Return r1
 
 fn index.transformed (src/index.sk8) params=1 captures=0 frame=15
+    ; (numbers: integer[]) => string
     ; r0=numbers r1=doubled r2=evens r3=total
     0  Copy r4, r0                          ; 12:24
     1  MakeClosure r6, index.transformed#1  ; 12:36
@@ -48,6 +50,7 @@ fn index.transformed (src/index.sk8) params=1 captures=0 frame=15
    29  Return r4
 
 fn index.searched (src/index.sk8) params=1 captures=0 frame=24
+    ; (numbers: integer[]) => string
     ; r0=numbers r1=big r2=at r3=missing
     0  Copy r4, r0                          ; 21:20
     1  MakeClosure r6, index.searched#1     ; 21:33
@@ -94,6 +97,7 @@ fn index.searched (src/index.sk8) params=1 captures=0 frame=24
    42  Return r4
 
 fn index.grown (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
     ; r0=items r1=all r2=last
     0  LoadInt r3, 1                        ; 31:22
     1  LoadInt r4, 2                        ; 31:25
@@ -130,6 +134,7 @@ fn index.grown (src/index.sk8) params=0 captures=0 frame=15
    32  Return r3
 
 fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
+    ; () => string
     ; r0=names r1=arg0 r2=arg1 r3=counts r4=ascending r5=products
     0  LoadConst r6, "cy"                   ; 46:22
     1  LoadConst r7, "ada"                  ; 46:28
@@ -198,6 +203,7 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
    64  Return r6
 
 fn index.maps (src/index.sk8) params=0 captures=0 frame=28
+    ; () => string
     ; r0=prices r1=numbered r2=entry
     0  LoadConst r5, 1.50d                  ; 70:33
     1  MakeRecord r3, { tea: decimal }, r5  ; 70:26
@@ -260,6 +266,7 @@ fn index.maps (src/index.sk8) params=0 captures=0 frame=28
    58  Return r3
 
 fn index.sets (src/index.sk8) params=0 captures=0 frame=38
+    ; () => string
     ; r0=tags r1=none r2=entries
     0  LoadConst r4, "b"                    ; 83:26
     1  LoadConst r5, "a"                    ; 83:31
@@ -331,6 +338,7 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
    67  Return r3
 
 fn index.setsCompare (src/index.sk8) params=0 captures=0 frame=10
+    ; () => string
     ; r0=same r1=sized
     0  LoadConst r4, "a"                    ; 99:26
     1  LoadConst r5, "b"                    ; 99:31
@@ -362,6 +370,7 @@ fn index.setsCompare (src/index.sk8) params=0 captures=0 frame=10
    27  Return r2
 
 fn index.walked (src/index.sk8) params=0 captures=0 frame=17
+    ; () => string
     ; r0=prices r1=keys r2=iterator r3=key r4=total r5=iterator r6=price r7=tags r8=iterator r9=tag
     0  LoadConst r12, 1.50d                 ; 109:33
     1  MakeRecord r10, { tea: decimal }, r12 ; 109:26
@@ -436,6 +445,7 @@ fn index.walked (src/index.sk8) params=0 captures=0 frame=17
    70  Return r10
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=32
+    ; () => { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written
     0  LoadInt r10, 1                       ; 137:31
     1  LoadInt r11, 2                       ; 137:34
@@ -474,17 +484,20 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=32
    34  Return r8
 
 fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (number: integer) => string
     ; r0=number
     0  ToText r1, r0, s64                   ; 7:74
     1  Return r1
 
 fn index.transformed#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (number: integer) => integer
     ; r0=number
     0  LoadInt r2, 2                        ; 12:57
     1  MulS64 r1, r0, r2                    ; 12:48
     2  Return r1
 
 fn index.transformed#2 (src/index.sk8) params=1 captures=0 frame=5
+    ; (number: integer) => boolean
     ; r0=number
     0  LoadInt r3, 2                        ; 13:58
     1  RemS64 r2, r0, r3                    ; 13:49
@@ -493,17 +506,20 @@ fn index.transformed#2 (src/index.sk8) params=1 captures=0 frame=5
     4  Return r1
 
 fn index.transformed#3 (src/index.sk8) params=2 captures=0 frame=3
+    ; (sum: integer, number: integer) => integer
     ; r0=sum r1=number
     0  AddS64 r2, r0, r1                    ; 14:54
     1  Return r2
 
 fn index.searched#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (number: integer) => boolean
     ; r0=number
     0  LoadInt r2, 3                        ; 21:54
     1  CmpS64 r1, r0, r2, >                 ; 21:45
     2  Return r1
 
 fn index.sorted#1 (src/index.sk8) params=2 captures=0 frame=5
+    ; (a: Product, b: Product) => 'less' | 'equal' | 'greater'
     ; r0=a r1=b
     0  GetField r3, r1, .price, #1          ; 60:22
     1  GetField r4, r0, .price, #1          ; 60:38
@@ -512,6 +528,7 @@ fn index.sorted#1 (src/index.sk8) params=2 captures=0 frame=5
     4  Return r2
 
 fn index.sorted#2 (src/index.sk8) params=1 captures=0 frame=5
+    ; (product: Product) => string
     ; r0=product
     0  GetField r2, r0, .name, #0           ; 61:95
     1  GetField r4, r0, .price, #1          ; 61:109
