@@ -50,7 +50,7 @@ use crate::{Analysis, Def, DefKind, Program};
 pub struct Docs {
     pub files: Vec<FileDocs>,
     /// Item ids to (file index, item index).
-    index: HashMap<String, (usize, usize)>,
+    pub(crate) index: HashMap<String, (usize, usize)>,
 }
 
 #[derive(Debug, Clone)]

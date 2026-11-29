@@ -427,6 +427,92 @@ impl Analysis {
         Some((range, shown, expanded))
     }
 
+    /// Everything the analysis holds, written out with its maps sorted:
+    /// two analyses of one program are the same exactly when their
+    /// fingerprints are. The first part doesn't depend on how types and
+    /// functions are numbered (types are written as messages show them,
+    /// the IR by its symbols); the second is every field as it is, ids
+    /// and all. For the tests that hold the standard library's cached
+    /// analysis to a fresh one.
+    #[doc(hidden)]
+    pub fn fingerprint(&self) -> (String, String) {
+        use std::fmt::Write;
+        let types = &self.types;
+        let mut named = String::new();
+        let mut resolutions: Vec<_> = self.resolutions.iter().collect();
+        resolutions.sort_by_key(|(key, _)| **key);
+        let mut expr_types: Vec<_> = self
+            .expr_types
+            .iter()
+            .map(|(file, range, ty)| (*file, range.start, range.end, types.display(*ty)))
+            .collect();
+        expr_types.sort();
+        let mut alias_sites: Vec<_> = self
+            .alias_sites
+            .iter()
+            .map(|site| {
+                (
+                    site.file,
+                    site.at,
+                    types.display(site.ty),
+                    &site.name.name,
+                    site.name
+                        .args
+                        .iter()
+                        .map(|&arg| types.display(arg))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        // In the order lowered, which keeps each file's in order.
+        alias_sites.sort_by_key(|site| site.0);
+        let profile_decodes: Vec<_> = self
+            .profile_decodes
+            .iter()
+            .map(|decode| (types.display(decode.ty), decode.file, &decode.range))
+            .collect();
+        let mut index: Vec<_> = self.docs.index.iter().collect();
+        index.sort();
+        // The functions in order of their symbols, which name them.
+        let ir = ir::pretty(&self.module, types);
+        let mut ir: Vec<&str> = ir.split("\n\n").collect();
+        ir.sort();
+        let ir = ir.join("\n\n");
+        let _ = write!(
+            named,
+            "diagnostics {:#?}\nlints {:#?}\ndefs {:#?}\nresolutions {resolutions:#?}\n\
+             expr types {expr_types:#?}\nalias sites {alias_sites:#?}\n\
+             profile decodes {profile_decodes:#?}\nclient destinations {:#?}\n\
+             database urls {:#?}\nfile paths {:#?}\ncommand programs {:#?}\n\
+             locals {:#?}\ndocs {:#?}\ndocs index {index:#?}\nmessages {:#?}\n\
+             translators {:#?}\nroute tables {:#?}\nir {}\n",
+            self.diagnostics,
+            self.lints,
+            self.defs,
+            self.client_destinations,
+            self.database_urls,
+            self.file_paths,
+            self.command_programs,
+            self.locals,
+            self.docs.files,
+            self.messages,
+            self.translators,
+            self.route_tables,
+            ir,
+        );
+        let mut by_name: Vec<_> = self.by_name.iter().collect();
+        by_name.sort();
+        let exact = format!(
+            "by name {by_name:?}\ntypes {}\nmodule {:?}\nexpr types {:?}\nalias sites {:?}\nprofile decodes {:?}\n",
+            types.write_sorted(),
+            self.module,
+            self.expr_types,
+            self.alias_sites,
+            self.profile_decodes,
+        );
+        (named, exact)
+    }
+
     /// The top-level definitions of a file, in order (for outlines).
     pub fn symbols(&self, file: FileId) -> Vec<&Def> {
         let mut symbols: Vec<&Def> = self.defs.iter().filter(|def| def.file == file).collect();

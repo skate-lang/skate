@@ -335,6 +335,55 @@ impl Default for Types {
 }
 
 impl Types {
+    /// Everything the interner holds, written out with its maps sorted,
+    /// so two interners that hold the same types write the same text:
+    /// what [`crate::Analysis::fingerprint`] compares.
+    pub(crate) fn write_sorted(&self) -> String {
+        fn sorted<K: std::fmt::Debug + Ord, V: std::fmt::Debug>(
+            map: impl IntoIterator<Item = (K, V)>,
+        ) -> String {
+            let mut entries: Vec<(K, V)> = map.into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            format!("{entries:?}")
+        }
+        let mut type_args: Vec<_> = self.type_args.iter().collect();
+        type_args.sort();
+        let mut sites = Vec::new();
+        for site in &self.sites {
+            sites.push(sorted(site.iter()));
+        }
+        format!(
+            "kinds {:?}\nids {}\ndecls {:?}\nparam names {:?}\nparam owners {}\naliases {}\nsites {sites:?}\nbounds {}\nbuilt in {:?}\ntype args {type_args:?}\n",
+            self.kinds,
+            sorted(self.ids.iter().map(|(kind, id)| (*id, kind))),
+            self.decls,
+            self.param_names,
+            sorted(self.param_owners.iter()),
+            sorted(self.aliases.iter()),
+            sorted(self.bounds.iter()),
+            (
+                [
+                    self.error,
+                    self.never,
+                    self.void,
+                    self.null,
+                    self.boolean,
+                    self.integer,
+                    self.float,
+                    self.decimal,
+                    self.string,
+                    self.bytes,
+                    self.empty_record,
+                ],
+                self.json_decl,
+                self.timestamp_decl,
+                self.duration_decl,
+                self.secret_decl,
+                self.form_file_decl,
+            ),
+        )
+    }
+
     pub fn new() -> Self {
         let mut types = Types {
             kinds: Vec::new(),
