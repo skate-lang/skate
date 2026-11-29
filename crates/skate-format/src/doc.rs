@@ -22,6 +22,12 @@ pub enum Doc {
     SoftLine,
     /// Always a newline.
     HardLine,
+    /// A newline unless the line so far is only indentation: what a
+    /// comment on its own line starts with, wherever the layout has got
+    /// to. A `//` comment runs to the end of its line, so one printed
+    /// after other text, a trailing comment waiting there included,
+    /// would take that text into it.
+    FreshLine,
     /// Printed flat if it fits, broken otherwise.
     Group(Vec<Doc>),
     /// A lambda's expression body after `=>`, as `[space, line, body]`:
@@ -113,7 +119,18 @@ pub fn print(doc: &Doc) -> String {
                     column += 1;
                 }
             }
-            Doc::Line | Doc::SoftLine | Doc::HardLine => {
+            Doc::FreshLine
+                if suffixes.is_empty()
+                    && out
+                        .rsplit('\n')
+                        .next()
+                        .is_some_and(|line| line.bytes().all(|b| b == b' ')) => {}
+            Doc::Line | Doc::SoftLine | Doc::HardLine | Doc::FreshLine => {
+                // A trailing comment follows the text before it with one
+                // space, its own, whatever that text ended with.
+                if !suffixes.is_empty() {
+                    trim_trailing_spaces(&mut out);
+                }
                 for suffix in suffixes.drain(..) {
                     out.push_str(&suffix);
                 }
@@ -194,6 +211,9 @@ pub fn print(doc: &Doc) -> String {
             }
         }
     }
+    if !suffixes.is_empty() {
+        trim_trailing_spaces(&mut out);
+    }
     for suffix in suffixes {
         out.push_str(&suffix);
     }
@@ -206,7 +226,12 @@ fn flat_width(doc: &Doc) -> usize {
     match doc {
         Doc::Text(text) => columns(text),
         Doc::Line => 1,
-        Doc::SoftLine | Doc::HardLine | Doc::IfBreak(_) | Doc::LineSuffix(_) | Doc::MayEndLine => 0,
+        Doc::SoftLine
+        | Doc::HardLine
+        | Doc::FreshLine
+        | Doc::IfBreak(_)
+        | Doc::LineSuffix(_)
+        | Doc::MayEndLine => 0,
         Doc::Group(docs) | Doc::Concat(docs) | Doc::Indent(docs) => {
             docs.iter().map(flat_width).sum()
         }
@@ -253,7 +278,9 @@ fn fits(docs: &[Doc], width: usize, rest: &[(usize, Mode, &Doc)]) -> bool {
             }
             Doc::Line if mode == Mode::Flat => remaining -= 1,
             Doc::SoftLine if mode == Mode::Flat => {}
-            Doc::HardLine => return (in_rest || mode == Mode::Break) && remaining >= 0,
+            Doc::HardLine | Doc::FreshLine => {
+                return (in_rest || mode == Mode::Break) && remaining >= 0;
+            }
             Doc::Line | Doc::SoftLine => return remaining >= 0,
             Doc::IfBreak(text) => {
                 if mode == Mode::Break {

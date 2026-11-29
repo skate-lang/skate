@@ -65,6 +65,11 @@ do for you.
   next port filled in: under `[profiles.development.server]`,
   `address = '127.0.0.1:8081'`.
 
+- **The formatter no longer merges a comment into the one before
+  it.** A comment on its own line after a line ending in a comment
+  (`constant x = // one` then `// two`) was printed after the `=` and
+  came out as one comment, `// two // one`; it now keeps its own line.
+
 - **On macOS, a file saved just after the development server
   rebuilt is no longer missed.** Watching another folder restarts the
   system's notifications from that moment, so a save made meanwhile

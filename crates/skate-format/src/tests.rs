@@ -500,3 +500,18 @@ fn a_comment_above_a_statement_leaves_its_line_alone() {
         assert_eq!(fmt(text), text, "a commented statement was reformatted");
     }
 }
+
+/// A comment on its own line starts a line wherever the layout has got
+/// to: printed straight after `= `, it took the trailing comment waiting
+/// for the end of that line into it (`constant x = // two // one`), one
+/// comment where there were two, in the other order.
+#[test]
+fn a_comment_on_its_own_line_after_a_trailing_one_stays_on_its_own_line() {
+    let text = "constant x = // one\n    // two\n    1;\n";
+    let once = "constant x = // one\n// two\n1;\n";
+    assert_eq!(fmt(text), once);
+    assert_eq!(fmt(once), once);
+    let text = "constant f = (\n    a: integer = // one\n    // two\n    1,\n): integer => a;\n";
+    let once = "constant f = (\n    a: integer = // one\n    // two\n    1,\n): integer => a;\n";
+    assert_eq!(fmt(text), once);
+}

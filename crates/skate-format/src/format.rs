@@ -163,6 +163,9 @@ impl Formatter {
         let blank_after = std::mem::take(&mut entry.blank_after_leading);
         self.emitted += leading.len();
         let mut docs = Vec::new();
+        if !leading.is_empty() {
+            docs.push(Doc::FreshLine);
+        }
         for (i, comment) in leading.into_iter().enumerate() {
             if i > 0 && comment.blank_before {
                 docs.push(Doc::HardLine);
