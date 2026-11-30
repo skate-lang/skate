@@ -136,7 +136,8 @@ constant handleOnline = (
 constant pages = Routes.create(Desk)
     .add('GET', '/inbox/:user', handleInbox)
     .add('POST', '/notify/:user', handleNotify)
-    .add('GET', '/online/:user', handleOnline);
+    .add('GET', '/online/:user', handleOnline)
+    .finish();
 
 constant respond = (request: Request, response: Response, desk: Desk): Response =>
     pages.dispatch(request, response, desk).catch((error) => ok(response.answer(error)));

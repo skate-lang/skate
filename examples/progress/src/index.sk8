@@ -209,7 +209,8 @@ constant start = (context: Context): Result<void, Error> => {
 constant pages = Routes.create(Context)
     .add('POST', '/imports', handleImport)
     .add('GET', '/imports/:id', handlePage)
-    .add('GET', '/imports/:id/progress', handleProgress);
+    .add('GET', '/imports/:id/progress', handleProgress)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

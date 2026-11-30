@@ -71,7 +71,8 @@ constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/entries/:id', handleEntry)
     .add('POST', '/entries', handleSigning)
-    .add('GET', '/greetings/:name', handleGreeting);
+    .add('GET', '/greetings/:name', handleGreeting)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
