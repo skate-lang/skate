@@ -801,9 +801,13 @@ impl Signatures {
                     .collect();
                 let ty = self.types.union(parts.iter().map(|(_, t)| *t));
                 if let Some(problem) = union_problem(&self.types, ty) {
-                    analysis
-                        .diagnostics
-                        .push(invalid_union(&self.types, file, node, ty, problem));
+                    analysis.diagnostics.push(invalid_union(
+                        &mut self.types,
+                        file,
+                        node,
+                        ty,
+                        problem,
+                    ));
                     return self.types.error;
                 }
                 ty
@@ -1281,15 +1285,29 @@ impl Signatures {
 
 /// Whether a type is opaque over something that may itself be `null`,
 /// so that `T | null` has two ways to be `null` and no way to tell them
-/// apart.
+/// apart. A generic one is asked with its arguments in: `Box<string | null>`
+/// over `opaque($Value)` can hold `null`, and `Box<string>` can't.
 fn opaque_over_null(types: &Types, ty: TypeId) -> bool {
-    match types.kind(ty) {
-        TypeKind::Named(decl, _) => types
-            .decl(*decl)
-            .opaque
-            .is_some_and(|representation| types.members(representation).contains(&types.null)),
-        _ => false,
-    }
+    let TypeKind::Named(decl, args) = types.kind(ty) else {
+        return false;
+    };
+    let decl = types.decl(*decl);
+    let Some(representation) = decl.opaque else {
+        return false;
+    };
+    types.members(representation).into_iter().any(|member| {
+        if member == types.null {
+            return true;
+        }
+        let TypeKind::Param(param) = types.kind(member) else {
+            return false;
+        };
+        decl.params
+            .iter()
+            .position(|p| p == param)
+            .and_then(|i| args.get(i))
+            .is_some_and(|&arg| types.members(arg).contains(&types.null))
+    })
 }
 
 /// Why a union isn't allowed: its members (other than `null`) must be
@@ -1334,7 +1352,7 @@ pub(crate) fn union_problem(types: &Types, ty: TypeId) -> Option<(TypeId, TypeId
 }
 
 fn invalid_union(
-    types: &Types,
+    types: &mut Types,
     file: FileId,
     node: &SyntaxNode,
     ty: TypeId,
@@ -1350,14 +1368,10 @@ fn invalid_union(
     let _ = ty;
     if let Some(opaque) = opaque {
         let shown = types.display(opaque);
-        let held = match types.kind(opaque) {
-            TypeKind::Named(decl, _) => types
-                .decl(*decl)
-                .opaque
-                .map(|representation| types.display(representation))
-                .unwrap_or_default(),
-            _ => String::new(),
-        };
+        let held = types
+            .representation(opaque)
+            .map(|representation| types.display(representation))
+            .unwrap_or_default();
         // `T | null` where `T` itself holds a `null` is the same
         // problem from the other side, and needs its own sentence: the
         // reader is looking at a union that *is* the allowed shape.

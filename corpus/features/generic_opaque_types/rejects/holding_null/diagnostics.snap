@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic opaque type whose type argument can be `null` can't be `| null`"
+---
+error[E0320]: a union can't mix `Box<string | null>` and `null`
+   ╭▸ src/index.sk8:14:21
+   │
+14 │ type Held = { name: Box<string | null> | null, other: Box<string> | null };
+   │                     ━━━━━━━━━━━━━━━━━━━━━━━━━ these can't share a union
+   │
+   ├ note: `Box<string | null>` holds a `string | null`, which can already be `null`. `Box<string | null> | null` would have two kinds of `null`, and a running program couldn't tell them apart.
+   ╰ help: drop the `| null` and let `Box<string | null>` hold the absence, or make what it holds non-null and keep the `| null`

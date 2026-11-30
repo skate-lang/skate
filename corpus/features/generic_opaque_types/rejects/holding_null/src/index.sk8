@@ -1,0 +1,16 @@
+// feature: a generic opaque type whose type argument can be `null` can't be `| null`
+// describes: "language/records#opaque-types"
+// expect: error E0320
+
+import @skate.typing [opaque];
+
+export type Box<$Value> = opaque($Value);
+
+export constant Box.create = (value: $Value): Box<$Value> => Box(value);
+
+// A `Box<string | null>` holds a `string | null`, so `| null` on it
+// would have two ways to be `null` that a running program can't tell
+// apart. A `Box<string> | null` is fine: what it holds can't be `null`.
+type Held = { name: Box<string | null> | null, other: Box<string> | null };
+
+export constant main = (): string => 'unreachable';

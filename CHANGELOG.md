@@ -72,7 +72,8 @@ do for you.
   "expected `$Value`, found `$Value`": what it holds kept the
   declaration's own `$Value` instead of the one the code was about.
   Encoding a field of one, `Box<integer>`, was refused as not plain
-  data for the same reason.
+  data for the same reason, and `Box<string | null> | null` was
+  accepted with two kinds of `null` in it (E0320 now refuses it).
 
 - **A server whose address is taken says what to write instead.**
   `skate serve`'s refusal now names the table and the line, with the
