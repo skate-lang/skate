@@ -52,7 +52,12 @@ its file, since a command needs one.
   it wrote to standard output and standard error, if anything, each as
   a quoted string: `null stdout: "one\ntwo\n" stderr: "three\n"`. For code the
   language turns down, it's `error E0123` instead, and the case's
-  diagnostics are snapshotted as `diagnostics.snap`.
+  diagnostics are snapshotted as `diagnostics.snap`. For a program that
+  checks and compiles but is refused as it loads, by a check that can
+  only run then (`finish`'s E0692 for a route table), it's `refused
+  E0123`: the case is checked, lowered and compiled like one that runs,
+  the load must stop with that code and no other, and what it says is
+  snapshotted as `refusal.snap`.
 
 ## Code the language turns down
 

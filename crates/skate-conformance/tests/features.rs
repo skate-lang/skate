@@ -175,7 +175,7 @@ struct Prepared {
 fn prepare_case(case: &Case) -> Prepared {
     let (program, analysis) = skate_conformance::analyse_case(case);
     let errors = skate_conformance::render_errors(&program, &analysis);
-    let clean = errors.is_empty() && matches!(case.expect, Expect::Value(_));
+    let clean = errors.is_empty() && !matches!(case.expect, Expect::Error(_));
     let checked = Checked {
         codes: skate_conformance::list_codes(&program, &analysis),
         ir: clean.then(|| skate_conformance::render_ir(&program, &analysis)),
@@ -279,7 +279,7 @@ fn cases_check_compile_and_run() {
 /// the code it expects.
 fn check_lowered(case: &Case, checked: Checked) {
     match &case.expect {
-        Expect::Value(_) => {
+        Expect::Value(_) | Expect::Refused(_) => {
             let errors = &checked.errors;
             assert!(
                 errors.is_empty(),
@@ -336,6 +336,9 @@ fn refuse_shared_symbols(case: &str, rendering: &str, symbols: impl Iterator<Ite
 /// The stage the others exist for: the declared result is compared, never
 /// snapshotted, so a case can't quietly bless the wrong answer.
 fn check_result(case: &Case, ran: Option<Result<String, String>>) {
+    if let (Expect::Refused(code), Some(ran)) = (&case.expect, &ran) {
+        return check_refusal(case, code, ran);
+    }
     let (Expect::Value(expected), Some(ran)) = (&case.expect, ran) else {
         return;
     };
@@ -347,6 +350,32 @@ fn check_result(case: &Case, ran: Option<Result<String, String>>) {
         ),
         Err(error) => panic!("{} ({}): {error}", case.name, case.feature),
     }
+}
+
+/// A case the load refuses: `main` never ran, and what stopped the load
+/// is one or more diagnostics of the expected code and no other, said
+/// with the source as the checker's are. Their rendering is snapshotted
+/// beside the case as `refusal.snap`, the code compared by hand.
+fn check_refusal(case: &Case, code: &str, ran: &Result<String, String>) {
+    let refusal = match ran {
+        Ok(result) => panic!(
+            "{} ({}): `main` returned `{result}`, and the case declares that loading it is refused with {code}",
+            case.name, case.feature
+        ),
+        Err(refusal) => refusal,
+    };
+    let codes: Vec<&str> = refusal
+        .lines()
+        .filter_map(|line| line.strip_prefix("error["))
+        .filter_map(|rest| rest.split(']').next())
+        .collect();
+    assert!(
+        !codes.is_empty() && codes.iter().all(|reported| reported == &code),
+        "{} ({}): loading should be refused with {code} and nothing else, got {codes:?}:\n{refusal}",
+        case.name,
+        case.feature
+    );
+    snapshot(case, "refusal", refusal);
 }
 
 /// The formatter reads every syntactic element too, so the corpus holds

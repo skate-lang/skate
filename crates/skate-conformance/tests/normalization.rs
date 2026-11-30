@@ -136,7 +136,7 @@ fn decomposed_names_mean_what_composed_ones_do() {
         let (program, analysis) = skate_conformance::analyse_case(&case);
         let (other_program, other_analysis) = skate_conformance::analyse_case(&other);
         match &case.expect {
-            Expect::Value(_) => {
+            Expect::Value(_) | Expect::Refused(_) => {
                 let errors = skate_conformance::render_errors(&other_program, &other_analysis);
                 assert!(
                     errors.is_empty(),

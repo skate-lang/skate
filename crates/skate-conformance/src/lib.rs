@@ -35,6 +35,10 @@ pub enum Expect {
     Value(String),
     /// The checker reports this code, and the program isn't run.
     Error(String),
+    /// The program checks, compiles and starts to load, and a check that
+    /// can only run as it loads refuses it with this code (`finish`'s
+    /// E0692 for a route table's conflicts): `main` never runs.
+    Refused(String),
 }
 
 /// One case: a project, the feature it covers, and what it should do.
@@ -59,7 +63,7 @@ impl Case {
     pub fn rejects_at_parse(&self) -> bool {
         match &self.expect {
             Expect::Error(code) => code.starts_with("E00") || code.starts_with("E01"),
-            Expect::Value(_) => false,
+            Expect::Value(_) | Expect::Refused(_) => false,
         }
     }
 }
@@ -130,7 +134,7 @@ fn read_case(features: &Path, directory: PathBuf) -> Case {
 pub const HEADER_FORM: &str = "\nEvery case opens with a header:\n\n\
     // feature: a short name for what this proves\n\
     // describes: \"language/records\", \"language/records#field-defaults\" or \"@skate.redis.sk8\": a page, section or std file of the docs (several are fine)\n\
-    // expect: the text `main`'s result renders as, or `error E0123`\n";
+    // expect: the text `main`'s result renders as, `error E0123`, or `refused E0123`\n";
 
 struct Header {
     feature: String,
@@ -174,10 +178,14 @@ impl Header {
             return Err("no quoted id on the `// describes:` line".to_string());
         }
         let expect = expect.ok_or("no `// expect:` line")?;
-        let expect = match expect.strip_prefix("error ") {
-            Some(code) => Expect::Error(code.trim().to_string()),
-            None if expect.is_empty() => return Err("the `// expect:` line is empty".to_string()),
-            None => Expect::Value(expect),
+        let expect = if let Some(code) = expect.strip_prefix("error ") {
+            Expect::Error(code.trim().to_string())
+        } else if let Some(code) = expect.strip_prefix("refused ") {
+            Expect::Refused(code.trim().to_string())
+        } else if expect.is_empty() {
+            return Err("the `// expect:` line is empty".to_string());
+        } else {
+            Expect::Value(expect)
         };
         Ok(Header {
             feature,
@@ -708,6 +716,7 @@ pub fn summarise_cases(cases: &[Case]) -> String {
         let expect = match &case.expect {
             Expect::Value(value) => value.clone(),
             Expect::Error(code) => format!("error {code}"),
+            Expect::Refused(code) => format!("refused {code}"),
         };
         let _ = writeln!(text, "{}: {} -> {expect}", case.name, case.feature);
     }
