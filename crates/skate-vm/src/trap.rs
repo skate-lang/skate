@@ -1,5 +1,6 @@
-//! Traps: why a run stopped. A plain value (kind, message, stack trace)
-//! that `skate test`, the dev error page and the loader all report.
+//! Traps: why a run stopped. A plain value (kind, message, stack trace,
+//! and any diagnostics a check that refused the program gave) that
+//! `skate test`, the dev error page and the loader all report.
 
 use std::fmt;
 
@@ -64,6 +65,79 @@ pub struct Trap {
     /// The failure that caused it: the one `?? panic(…)` was given, or a
     /// top-level constant's.
     pub failure: Option<Box<FailureReport>>,
+    /// What a check that refused the program found, said as a checker
+    /// error is: a route table's conflicts, which `finish` finds as the
+    /// program loads. A tool that has the program's source renders them
+    /// with it, as it renders the checker's; without, [`Trap`]'s text
+    /// gives each with its lines.
+    pub diagnostics: Vec<TrapDiagnostic>,
+}
+
+/// A diagnostic a trap carries: a code `skate explain` knows, a headline,
+/// the program's lines it's about, and what to do, as the checker would
+/// have said it. Any native can refuse with some, so a library's check
+/// that can only run as the program loads reports like one that runs
+/// when it's checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrapDiagnostic {
+    /// `E0692`.
+    pub code: String,
+    /// One line saying what is wrong.
+    pub message: String,
+    /// The lines it's about, the primary one first.
+    pub labels: Vec<TrapLabel>,
+    pub notes: Vec<String>,
+    pub help: Vec<String>,
+}
+
+/// A line of the program a [`TrapDiagnostic`] points at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrapLabel {
+    pub at: Location,
+    /// Short text shown there.
+    pub message: String,
+    /// Whether this is where the problem is, rather than context.
+    pub primary: bool,
+}
+
+impl TrapDiagnostic {
+    pub fn error(code: impl Into<String>, message: impl Into<String>) -> TrapDiagnostic {
+        TrapDiagnostic {
+            code: code.into(),
+            message: message.into(),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            help: Vec::new(),
+        }
+    }
+
+    pub fn primary(mut self, at: Location, message: impl Into<String>) -> TrapDiagnostic {
+        self.labels.push(TrapLabel {
+            at,
+            message: message.into(),
+            primary: true,
+        });
+        self
+    }
+
+    pub fn secondary(mut self, at: Location, message: impl Into<String>) -> TrapDiagnostic {
+        self.labels.push(TrapLabel {
+            at,
+            message: message.into(),
+            primary: false,
+        });
+        self
+    }
+
+    pub fn note(mut self, note: impl Into<String>) -> TrapDiagnostic {
+        self.notes.push(note.into());
+        self
+    }
+
+    pub fn help(mut self, help: impl Into<String>) -> TrapDiagnostic {
+        self.help.push(help.into());
+        self
+    }
 }
 
 /// A failed `Result`, as a trap reports it.
@@ -87,6 +161,16 @@ impl Trap {
             message: message.into(),
             stack: Vec::new(),
             failure: None,
+            diagnostics: Vec::new(),
+        }
+    }
+
+    /// A panic that refuses the program with `diagnostics`, `message`
+    /// summing them up in a line.
+    pub fn refusing(message: impl Into<String>, diagnostics: Vec<TrapDiagnostic>) -> Trap {
+        Trap {
+            diagnostics,
+            ..Trap::new(TrapKind::Panic, message)
         }
     }
 }
@@ -115,6 +199,32 @@ impl fmt::Display for Trap {
         }
         if let Some(failure) = &self.failure {
             write!(f, "\n{failure}")?;
+        }
+        for diagnostic in &self.diagnostics {
+            write!(f, "\n{diagnostic}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Without the source at hand: the headline, then each line it's about
+/// as `file:line:column`, which terminals and editors open.
+impl fmt::Display for TrapDiagnostic {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "error[{}]: {}", self.code, self.message)?;
+        for label in &self.labels {
+            let at = &label.at;
+            write!(
+                f,
+                "\n    {}:{}:{}: {}",
+                at.file, at.line, at.column, label.message
+            )?;
+        }
+        for note in &self.notes {
+            write!(f, "\n    note: {note}")?;
+        }
+        for help in &self.help {
+            write!(f, "\n    help: {help}")?;
         }
         Ok(())
     }

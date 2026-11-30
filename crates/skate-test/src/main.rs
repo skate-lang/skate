@@ -145,7 +145,10 @@ fn main() -> ExitCode {
         directory,
     ) {
         Ok(loaded) => loaded,
-        Err(LoadError::Diagnostics { diagnostics, files }) => {
+        Err(
+            LoadError::Diagnostics { diagnostics, files }
+            | LoadError::Refused { diagnostics, files },
+        ) => {
             skate_cli::report(&diagnostics, &files, &output);
             return ExitCode::from(exit::FAILURE);
         }

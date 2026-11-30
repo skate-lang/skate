@@ -685,6 +685,11 @@ impl Reloader {
         .map_err(|error| {
             forget(number);
             match error {
+                LoadError::Refused { diagnostics, files } => Failure::diagnostics(
+                    "computing the top-level values stopped",
+                    diagnostics,
+                    files,
+                ),
                 LoadError::Trap(trap) => {
                     let (first, detail) = problem::lines(&trap);
                     Failure {

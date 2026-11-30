@@ -80,6 +80,26 @@ impl SourceFile {
             column: column + 1,
         }
     }
+
+    /// The byte offset of a position, [`position`](Self::position)'s
+    /// inverse: a 1-based line and column, the column in characters.
+    /// `None` when the file has no such line, or the line no such column.
+    pub fn offset(&self, position: Position) -> Option<usize> {
+        let start = *self.line_starts.get(position.line.checked_sub(1)?)?;
+        let end = self
+            .line_starts
+            .get(position.line)
+            .copied()
+            .unwrap_or(self.text.len());
+        let line = &self.text[start..end];
+        let column = position.column.checked_sub(1)?;
+        match line.char_indices().nth(column) {
+            Some((at, _)) => Some(start + at),
+            // Just past the last character, as an end of file can be.
+            None if line.chars().count() == column => Some(end),
+            None => None,
+        }
+    }
 }
 
 /// The source files diagnostics can point into.
@@ -101,6 +121,14 @@ impl Files {
 
     pub fn get(&self, id: FileId) -> &SourceFile {
         &self.files[id.0 as usize]
+    }
+
+    /// The file of this display name, if there is one.
+    pub fn find(&self, name: &str) -> Option<FileId> {
+        self.files
+            .iter()
+            .position(|file| file.name == name)
+            .map(|at| FileId(u32::try_from(at).expect("fewer than 2^32 files")))
     }
 
     /// A span in `file` covering `range` (byte offsets).

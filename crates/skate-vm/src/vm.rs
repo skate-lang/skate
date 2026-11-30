@@ -779,7 +779,7 @@ impl<'c> Vm<'c> {
     /// Where the running native was called from.
     /// The innermost caller outside the standard library: the app's line
     /// a standard-library function was called from.
-    fn app_caller(&self) -> Location {
+    pub fn app_caller(&self) -> Location {
         for frame in self.frames.iter().rev() {
             let function = &self.code.functions[frame.function as usize];
             let in_std = self

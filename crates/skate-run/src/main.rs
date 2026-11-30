@@ -738,6 +738,14 @@ fn execute(
     );
     let loaded = match loaded {
         Ok(loaded) => loaded,
+        Err(LoadError::Refused { diagnostics, files }) => {
+            report_check(&diagnostics, &files, output);
+            if let Some(child) = starting.take() {
+                let (_, text) = skate_cli::rendered(&diagnostics, &files, output);
+                child.refused("", &text);
+            }
+            return Err(Stop::Reported(exit::FAILURE));
+        }
         Err(LoadError::Trap(trap)) => {
             return Err(stopped(
                 &log,
@@ -867,6 +875,7 @@ fn execute(
                         message: message.clone(),
                         stack: Vec::new(),
                         failure: Some(Box::new(failure)),
+                        diagnostics: Vec::new(),
                     };
                     json_failure("run", &trap);
                 }

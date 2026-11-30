@@ -440,6 +440,11 @@ impl Startup {
                 "not starting: the project has errors",
                 &[],
             ),
+            LoadError::Refused { diagnostics, files } => self.refuse(
+                Some((&diagnostics, &files)),
+                "not starting: computing the top-level values stopped",
+                &[],
+            ),
             LoadError::Trap(trap) => {
                 let (first, detail) = problem::lines(&trap);
                 self.refuse(

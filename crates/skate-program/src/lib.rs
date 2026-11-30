@@ -71,6 +71,14 @@ pub enum LoadError {
     Compiler(skate_bytecode::VerifyError),
     /// Computing the top-level constants stopped.
     Trap(Trap),
+    /// Computing the top-level constants stopped at a check that
+    /// refused the program with diagnostics (a route table's
+    /// conflicts), said with the source as the checker's are: what a
+    /// trap that carries some becomes when the source is at hand.
+    Refused {
+        diagnostics: Vec<Diagnostic>,
+        files: Files,
+    },
     /// The project couldn't be read.
     Io(String),
     /// A compiled program calls natives this runtime doesn't have: it was
@@ -81,7 +89,8 @@ pub enum LoadError {
 impl std::fmt::Display for LoadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LoadError::Diagnostics { diagnostics, files } => {
+            LoadError::Diagnostics { diagnostics, files }
+            | LoadError::Refused { diagnostics, files } => {
                 write!(
                     f,
                     "{}",
@@ -720,7 +729,7 @@ pub fn load_compiled_logging(
     // go back now, as a request's do when it ends, rather than staying
     // with the thread that loaded it.
     skate_std::end_run(&mut loading);
-    let globals = globals.map_err(LoadError::Trap)?;
+    let globals = globals.map_err(|trap| load_stopped(trap, program.as_ref()))?;
     Ok(Loaded {
         program,
         files,
@@ -733,6 +742,76 @@ pub fn load_compiled_logging(
         parameters,
         scripts,
     })
+}
+
+/// Why computing the top-level constants stopped: the diagnostics a
+/// trap carries, with the source, when it carries some and the source
+/// is at hand; the trap otherwise, whose text gives them with their
+/// lines.
+fn load_stopped(trap: Trap, program: Option<&Program>) -> LoadError {
+    match program {
+        Some(program) if !trap.diagnostics.is_empty() => LoadError::Refused {
+            diagnostics: diagnose(&trap, &program.files),
+            files: program.files.clone(),
+        },
+        _ => LoadError::Trap(trap),
+    }
+}
+
+/// The diagnostics a trap carries, as the checker's are: each label on
+/// the word at its line and column in `files` (a call, a name). A label
+/// in no file of `files` becomes a note naming its line.
+pub fn diagnose(trap: &Trap, files: &Files) -> Vec<Diagnostic> {
+    trap.diagnostics
+        .iter()
+        .map(|carried| {
+            let mut diagnostic = Diagnostic::error(&carried.code, &carried.message);
+            for label in &carried.labels {
+                let at = &label.at;
+                match locate(files, at) {
+                    Some(span) if label.primary => {
+                        diagnostic = diagnostic.primary(span, &label.message);
+                    }
+                    Some(span) => diagnostic = diagnostic.secondary(span, &label.message),
+                    None => {
+                        diagnostic = diagnostic.note(format!(
+                            "{} ({}:{}:{})",
+                            label.message, at.file, at.line, at.column
+                        ));
+                    }
+                }
+            }
+            for note in &carried.notes {
+                diagnostic = diagnostic.note(note);
+            }
+            for help in &carried.help {
+                diagnostic = diagnostic.help(help);
+            }
+            diagnostic
+        })
+        .collect()
+}
+
+/// The span of the word a trap's location starts, or of its one
+/// character when no word starts there.
+fn locate(files: &Files, at: &skate_vm::Location) -> Option<skate_diagnostics::Span> {
+    let file = files.find(&at.file)?;
+    let source = files.get(file);
+    let start = source.offset(skate_diagnostics::Position {
+        line: at.line as usize,
+        column: at.column as usize,
+    })?;
+    let rest = &source.text[start..];
+    let word: usize = rest
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$')
+        .map(char::len_utf8)
+        .sum();
+    let end = match word {
+        0 => start + rest.chars().next().map_or(0, char::len_utf8),
+        word => start + word,
+    };
+    Some(files.span(file, start..end))
 }
 
 /// The entrypoint's exported `app`, the `Application` a server serves

@@ -104,3 +104,21 @@ fn positions_count_characters_from_one() {
     assert_eq!(source.position(5), Position { line: 2, column: 2 });
     assert_eq!(source.position(100), Position { line: 3, column: 1 });
 }
+
+#[test]
+fn offsets_find_a_position_again() {
+    let mut files = Files::new();
+    let file = files.add("a.sk8", "ab\n\u{e9}t\u{e9}\n");
+    files.add("b.sk8", "");
+    assert_eq!(files.find("a.sk8"), Some(file));
+    assert_eq!(files.find("c.sk8"), None);
+    let source = files.get(file);
+    // Every character's position leads back to its first byte, the
+    // second line's `t` past a two-byte `é` included.
+    for offset in [0, 1, 2, 3, 5, 6, 8] {
+        assert_eq!(source.offset(source.position(offset)), Some(offset));
+    }
+    assert_eq!(source.offset(Position { line: 2, column: 9 }), None);
+    assert_eq!(source.offset(Position { line: 4, column: 1 }), None);
+    assert_eq!(source.offset(Position { line: 0, column: 1 }), None);
+}

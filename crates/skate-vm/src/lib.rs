@@ -21,7 +21,7 @@ pub use conform::holds;
 pub use fields::{Narrowing, substitute, written_as, written_fields};
 pub use frozen::{FrozenGlobals, FrozenValue, SharedSizes};
 pub use render::{redact_url, render, text};
-pub use trap::{FailureReport, Location, Trap, TrapKind};
+pub use trap::{FailureReport, Location, Trap, TrapDiagnostic, TrapKind, TrapLabel};
 pub use value::{
     Blob, Closure, Dec, Failure, Format, Handle, Iter, IterSource, Json, Key, Piece, Query, Record,
     Resource, Selection, Selector, Shared, SqlPiece, Template, Value, Variant, Wrap, equal,
