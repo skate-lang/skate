@@ -1,6 +1,6 @@
 // feature: opaque types: a type of its own, whose representation only its own file can see
 // describes: "language/records#opaque-types"
-// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', label: 'hi/2/2/', ordered: 'true/false/true', roundTrip: '1700000000000' }
+// expect: { compared: 'true/false', encoded: '{"id":1,"createdAt":1700000000000}', framed: '[hi]', label: 'hi/2/2/', ordered: 'true/false/true', roundTrip: '1700000000000' }
 
 import @skate.json [Json];
 import @skate.typing [opaque];
@@ -47,6 +47,19 @@ export constant size = (self: Label): integer => self.characters;
 // `?.` reaches a held field too: `null` when there's no label.
 constant sizeOrNull = (maybe: Label | null): integer | null => maybe?.characters;
 
+// A held field that holds a function is called through the opaque type
+// in this file, as it's read: `self.wrap(text)`.
+type FrameData = { wrap: (text: string) => string };
+
+export type Frame = opaque(FrameData);
+
+export constant Frame.create = (left: string, right: string): Frame =>
+    Frame({ wrap: (text: string): string => `{left}{text}{right}` });
+
+export constant frame = (self: Frame, text: string): string => self.wrap(text);
+
+constant framed = (): string => Frame.create('[', ']').frame('hi');
+
 constant label = (): string => {
     constant made = Label.create('hi');
     return `{made.text}/{made.size()}/{sizeOrNull(made)}/{sizeOrNull(null)}`;
@@ -84,11 +97,13 @@ export constant main = (): {
     compared: string,
     ordered: string,
     encoded: string,
+    framed: string,
     label: string,
 } => ({
     roundTrip: roundTrip(),
     compared: compared(),
     ordered: ordered(),
     encoded: encoded(),
+    framed: framed(),
     label: label(),
 });

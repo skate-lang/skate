@@ -33,6 +33,18 @@ fn index.sizeOrNull(maybe%0: Label | null): integer | null {
     }
 }
 
+fn index.Frame.create(left%0: string, right%1: string): Frame {
+    return FrameData { closure index.Frame.create#1 [left%0, right%1] }
+}
+
+fn index.Frame.frame(self%0: Frame, text%1: string): string {
+    return call_value coerce(self%0 to FrameData).wrap#0(text%1)
+}
+
+fn index.framed(): string {
+    return call index.Frame.frame(call index.Frame.create("[", "]"), "hi")
+}
+
 fn index.label(): string {
     let made%0: Label = call index.Label.create("hi")
     return add(add(add(add(add(add(call index.Label.text(made%0), "/"), to_text(call index.Label.size(made%0))), "/"), to_text(call index.sizeOrNull(coerce(made%0 to Label | null)))), "/"), to_text(call index.sizeOrNull(coerce(null to Label | null))))
@@ -59,13 +71,18 @@ fn index.ordered(): string {
     return add(add(add(add(to_text(equal(call index.@compare(a%0, b%1), "less")), "/"), to_text(equal(call index.@compare(a%0, b%1), "greater"))), "/"), to_text(not_equal(call index.@compare(a%0, a%0), "greater")))
 }
 
-fn index.main(): { compared: string, encoded: string, label: string, ordered: string, roundTrip: string } {
+fn index.main(): { compared: string, encoded: string, framed: string, label: string, ordered: string, roundTrip: string } {
     return {
         let written%0: string = call index.roundTrip()
         let written%1: string = call index.compared()
         let written%2: string = call index.ordered()
         let written%3: string = call index.encoded()
-        let written%4: string = call index.label()
-        record { written%1, written%3, written%4, written%2, written%0 }
+        let written%4: string = call index.framed()
+        let written%5: string = call index.label()
+        record { written%1, written%3, written%4, written%5, written%2, written%0 }
     }
+}
+
+fn index.Frame.create#1(text%0: string): string captures [left%1: string, right%2: string] {
+    return add(add(left%1, text%0), right%2)
 }

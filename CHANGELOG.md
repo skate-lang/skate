@@ -74,6 +74,9 @@ do for you.
   Encoding a field of one, `Box<integer>`, was refused as not plain
   data for the same reason, and `Box<string | null> | null` was
   accepted with two kinds of `null` in it (E0320 now refuses it).
+  And a field of what an opaque type holds that holds a function can
+  be called in its own file, `self.wrap(text)`, as it could be read:
+  the call was refused (E0325) as if from another file.
 
 - **A server whose address is taken says what to write instead.**
   `skate serve`'s refusal now names the table and the line, with the

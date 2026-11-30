@@ -1724,7 +1724,26 @@ impl Checker<'_> {
                 expected,
             );
         }
-        // A field holding a function: called without a receiver.
+        // A field holding a function: called without a receiver. In the
+        // file that declares an opaque type, a field of what it holds
+        // too, as `.` reads one there (`self.wrap(handler)`).
+        let mut receiver = receiver;
+        let mut receiver_ty = receiver_ty;
+        if let Some(representation) = self.opaque_view(receiver_ty)
+            && self
+                .sig
+                .types
+                .fields(representation)
+                .is_some_and(|fields| fields.iter().any(|f| f.name == name))
+        {
+            let span = receiver.span;
+            receiver = Expr {
+                kind: ExprKind::Coerce(Box::new(receiver)),
+                ty: representation,
+                span,
+            };
+            receiver_ty = representation;
+        }
         let fields = self.sig.types.fields(receiver_ty);
         if let Some(fields) = &fields
             && let Some(index) = fields.iter().position(|f| f.name == name)
