@@ -188,9 +188,6 @@ struct Checker<'a> {
     field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
     /// Each field default's function, once lowered.
     field_defaults: HashMap<crate::types::DefaultAt, FunctionId>,
-    /// The folder each of `module.embedded` was read from, parallel to it:
-    /// the same path in two packages is two files.
-    embedded_roots: Vec<Option<std::path::PathBuf>>,
     /// The translator call being checked as declared, by where it is,
     /// before the checker lowers it itself (`check/i18n.rs`).
     translator_call_at: Option<(FileId, Range<usize>)>,
@@ -228,7 +225,6 @@ pub(crate) struct Saved {
     members: HashMap<crate::types::TypeDeclId, setters::Members>,
     field_readers: HashMap<(crate::types::TypeDeclId, String), FunctionId>,
     field_defaults: HashMap<crate::types::DefaultAt, FunctionId>,
-    embedded_roots: Vec<Option<std::path::PathBuf>>,
     checked_translators: std::collections::HashSet<(FileId, usize, Vec<String>)>,
 }
 
@@ -258,7 +254,6 @@ impl<'a> Checker<'a> {
             members,
             field_readers,
             field_defaults,
-            embedded_roots,
             checked_translators,
         } = saved;
         Checker {
@@ -288,7 +283,6 @@ impl<'a> Checker<'a> {
             placed_setter: None,
             field_readers,
             field_defaults,
-            embedded_roots,
             translator_call_at: None,
             groups: HashMap::new(),
             checked_translators,
@@ -329,7 +323,6 @@ impl<'a> Checker<'a> {
             members: self.members,
             field_readers: self.field_readers,
             field_defaults: self.field_defaults,
-            embedded_roots: self.embedded_roots,
             checked_translators: self.checked_translators,
         }
     }

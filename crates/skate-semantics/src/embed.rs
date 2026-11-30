@@ -40,9 +40,14 @@ const FOLDERS: &str = "**";
 pub struct Embedded {
     /// The path as written in the call: `assets/app.*.css`.
     pub written: String,
-    /// The path read, from the project's folder: `assets/app.3f9a1c.css`,
-    /// the same as `written` for a path with no `*`.
+    /// The path read, from the project's folder or `package`'s:
+    /// `assets/app.3f9a1c.css`, the same as `written` for a path with no
+    /// `*`.
     pub path: String,
+    /// The package whose file embeds it, which `path` starts from its
+    /// folder; `None` for the project's own files. The same path in two
+    /// packages is two files.
+    pub package: Option<String>,
     pub contents: Vec<u8>,
     /// SHA-256 of `contents`.
     pub hash: [u8; 32],
@@ -483,6 +488,7 @@ pub fn read(root: Option<&Path>, path: &str, nearby: &[String]) -> Result<Embedd
     Ok(Embedded {
         written: path.to_string(),
         path: path.to_string(),
+        package: None,
         hash: sha256(&contents),
         contents,
     })

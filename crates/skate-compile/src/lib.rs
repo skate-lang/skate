@@ -111,6 +111,7 @@ impl<'a> Compiler<'a> {
             .map(|file| skate_bytecode::EmbeddedFile {
                 written: file.written.clone(),
                 path: file.path.clone(),
+                package: file.package.clone(),
                 hash: file.hash,
                 contents: file.contents.clone(),
             })

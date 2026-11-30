@@ -84,6 +84,10 @@ pub struct Program {
     /// Each package's own folder, by name: where its files' `embedFile`
     /// paths start from.
     pub package_roots: Vec<(String, PathBuf)>,
+    /// The packages read in place, through path dependencies, by name:
+    /// edited beside the project, so the development server watches
+    /// the files theirs embed. A package from the cache never changes.
+    pub packages_in_place: Vec<String>,
     /// Whether to collect the standard library's doc comments too (its
     /// items are always collected, for links to resolve against). Off
     /// by default: checking a program never reads them, and collecting
@@ -114,6 +118,7 @@ impl Program {
             dependencies: Vec::new(),
             root: None,
             package_roots: Vec::new(),
+            packages_in_place: Vec::new(),
             std_docs: false,
             catalogs: Vec::new(),
         };
@@ -295,6 +300,7 @@ impl Program {
         program.dependencies = self.dependencies.clone();
         program.root = self.root.clone();
         program.package_roots = self.package_roots.clone();
+        program.packages_in_place = self.packages_in_place.clone();
         program.std_docs = self.std_docs;
         for info in &self.infos {
             if info.is_std || !keep(info) {
@@ -429,6 +435,9 @@ impl Program {
             program
                 .package_roots
                 .push((package.info.name.clone(), package.root.clone()));
+            if package.path.is_some() {
+                program.packages_in_place.push(package.info.name.clone());
+            }
             let mut paths = Vec::new();
             collect(&package.source_root, &mut paths)?;
             paths.sort();

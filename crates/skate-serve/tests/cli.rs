@@ -1312,6 +1312,7 @@ fn serves_a_program_built_larger_than_the_default() {
     compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
         written: "padding.bin".to_string(),
         path: "padding.bin".to_string(),
+        package: None,
         hash: skate_semantics::embed::sha256(&contents),
         contents,
     });

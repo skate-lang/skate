@@ -57,8 +57,13 @@ pub struct EmbeddedFile {
     /// (`assets/app.*.css`, or `pages/**/*.md` for `embedFiles`), or the
     /// same as `path`. What the development server watches.
     pub written: String,
-    /// The path read, from the project's folder: `file.path`.
+    /// The path read, from the project's folder or `package`'s:
+    /// `file.path`.
     pub path: String,
+    /// The package whose file embeds it, by name; `None` for the
+    /// project's own files. The development server watches a file a
+    /// path dependency embeds in that library's folder.
+    pub package: Option<String>,
     /// SHA-256 of `contents`, worked out when the file was read: checked
     /// again by `skate check` on a built program.
     pub hash: [u8; 32],

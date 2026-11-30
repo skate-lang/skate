@@ -611,6 +611,7 @@ fn a_built_program_larger_than_the_default_runs() {
     compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
         written: "padding.bin".to_string(),
         path: "padding.bin".to_string(),
+        package: None,
         hash: skate_semantics::embed::sha256(&contents),
         contents,
     });

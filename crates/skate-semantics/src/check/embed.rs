@@ -86,10 +86,11 @@ impl Checker<'_> {
         let file = self.file();
         let nearby = self.nearby_folders(file);
         let root = self.program.embed_root(file).map(Path::to_path_buf);
-        // One read per file and root: two calls naming it share the
+        let package = self.program.info(file).package.clone();
+        // One read per file and package: two calls naming it share the
         // entry. A pattern `embedFiles` read into several is looked for
         // again, and refused as matching more than one.
-        let index = match self.embedded_in(root.as_deref(), &path)[..] {
+        let index = match self.embedded_in(package.as_deref(), &path)[..] {
             [index] => index,
             // A pattern's one match is then read as a path written out,
             // and what's wrong with it is said under its own name.
@@ -112,6 +113,7 @@ impl Checker<'_> {
                 Ok((_, Ok(read))) => {
                     let read = embed::Embedded {
                         written: path.clone(),
+                        package,
                         ..read
                     };
                     let large = read.contents.len() as u64 > LARGE;
@@ -122,7 +124,6 @@ impl Checker<'_> {
                             .push(embed::large(file, at.clone(), &path, size));
                     }
                     self.module.embedded.push(read);
-                    self.embedded_roots.push(root.clone());
                     self.module.embedded.len() as u32 - 1
                 }
             },
@@ -167,7 +168,8 @@ impl Checker<'_> {
         };
         let file = self.file();
         let root = self.program.embed_root(file).map(Path::to_path_buf);
-        let mut indices = self.embedded_in(root.as_deref(), &pattern);
+        let package = self.program.info(file).package.clone();
+        let mut indices = self.embedded_in(package.as_deref(), &pattern);
         if indices.is_empty() {
             let found = match embed::find_all(root.as_deref(), &pattern) {
                 Ok(found) => found,
@@ -205,9 +207,9 @@ impl Checker<'_> {
                 }
                 self.module.embedded.push(embed::Embedded {
                     written: pattern.clone(),
+                    package: package.clone(),
                     ..one
                 });
-                self.embedded_roots.push(root.clone());
                 indices.push(self.module.embedded.len() as u32 - 1);
             }
         }
@@ -228,14 +230,13 @@ impl Checker<'_> {
     }
 
     /// The entries already read for `written`, a path or pattern as
-    /// written, under `root`, in order.
-    fn embedded_in(&self, root: Option<&Path>, written: &str) -> Vec<u32> {
+    /// written, by `package`'s files (`None`: the project's), in order.
+    fn embedded_in(&self, package: Option<&str>, written: &str) -> Vec<u32> {
         self.module
             .embedded
             .iter()
-            .zip(&self.embedded_roots)
             .enumerate()
-            .filter(|(_, (e, r))| e.written == written && r.as_deref() == root)
+            .filter(|(_, e)| e.written == written && e.package.as_deref() == package)
             .map(|(i, _)| i as u32)
             .collect()
     }

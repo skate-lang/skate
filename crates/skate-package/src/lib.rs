@@ -614,6 +614,9 @@ fn infer(
         });
         // A package's `embedFile` paths start from its own folder.
         program.package_roots.push((name.clone(), dir.clone()));
+        if path.is_some() {
+            program.packages_in_place.push(name.clone());
+        }
         let source = dir.join(&package_config.project.source);
         let mut files = Vec::new();
         collect(&source, &mut files)?;

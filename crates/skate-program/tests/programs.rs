@@ -630,6 +630,7 @@ fn pad_past_the_default(mut compiled: skate_program::Compiled) -> skate_program:
     let file = |contents: Vec<u8>| skate_bytecode::EmbeddedFile {
         written: "padding.bin".to_string(),
         path: "padding.bin".to_string(),
+        package: None,
         hash: skate_semantics::embed::sha256(&contents),
         contents,
     };

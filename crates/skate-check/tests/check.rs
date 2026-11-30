@@ -287,6 +287,7 @@ fn a_compiled_file_is_read_as_far_as_its_header_records() {
     compiled.code.embedded.push(skate_bytecode::EmbeddedFile {
         written: "padding.bin".to_string(),
         path: "padding.bin".to_string(),
+        package: None,
         hash: skate_semantics::embed::sha256(&contents),
         contents,
     });
