@@ -427,6 +427,8 @@ impl Checker<'_> {
         }
         let lookup = if fields_only {
             Lookup::Field
+        } else if let Some((building, made)) = self.finished_with(receiver, name) {
+            Lookup::Unfinished { building, made }
         } else if matches!(self.sig.types.kind(receiver), TypeKind::Record(_)) {
             Lookup::Anonymous
         } else if let Some(new) = (built_in || std)
@@ -450,6 +452,34 @@ impl Checker<'_> {
             &known,
             lookup,
         ));
+    }
+
+    /// The name of a value's type, still being built, and of the type it
+    /// ends in, when that one has `name` and this one doesn't: `Routes`
+    /// and `Router`, whose `dispatch` a `Routes` has once its `finish()`
+    /// makes one.
+    fn finished_with(&mut self, receiver: TypeId, name: &str) -> Option<(String, String)> {
+        let TypeKind::Named(building, _) = *self.sig.types.kind(receiver) else {
+            return None;
+        };
+        let finish = self.find_self_function(receiver, "finish")?;
+        let TypeKind::Function(function) = self.sig.types.kind(self.sig.functions[&finish].ty)
+        else {
+            return None;
+        };
+        if function.params.len() != 1 {
+            return None;
+        }
+        let made = function.ret;
+        let TypeKind::Named(decl, _) = *self.sig.types.kind(made) else {
+            return None;
+        };
+        self.find_self_function(made, name)?;
+        let types = &self.sig.types;
+        Some((
+            types.decl(building).name.clone(),
+            types.decl(decl).name.clone(),
+        ))
     }
 
     /// The types extending `decl` that have a member called `name`, and

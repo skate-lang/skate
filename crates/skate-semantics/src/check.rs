@@ -374,7 +374,6 @@ pub(crate) fn check_rest(
     checker.fill_operator_hooks();
     checker.fill_gates();
     checker.fill_defaults();
-    checker.collect_route_tables();
     // Globals are created once their initialiser is checked, after the
     // values it reads: creation order is evaluation order.
     Checked {
@@ -3189,6 +3188,9 @@ impl Checker<'_> {
         found: TypeId,
         expected: TypeId,
     ) -> Option<errors::Shape> {
+        if let Some(shape) = self.unfinished_shape(text, found, expected) {
+            return Some(shape);
+        }
         let held = self.opaque_view(found);
         let types = &mut self.sig.types;
         let (found_kind, expected_kind) = (types.kind(found).clone(), types.kind(expected).clone());
@@ -6372,7 +6374,7 @@ impl Checker<'_> {
                     self.sig.types.display(ty) == "$Params"
                 })
                 .and_then(|var| bound.get(var).copied());
-            self.check_route_call(node, &name, &slots, params);
+            self.check_route_call(&name, &slots, params);
         }
         if routes
             && name == "addRoutes"
@@ -6673,7 +6675,7 @@ impl Checker<'_> {
         (!self.sig.types.involves_error(ty)).then_some(ty)
     }
 
-    /// For a call to `Routes`' `dispatch`, the routes as written and the
+    /// For a call to `Router`'s `dispatch`, the routes as written and the
     /// arguments given, for the message when the context is left out.
     fn dispatch_written(
         &self,
@@ -6681,7 +6683,7 @@ impl Checker<'_> {
         callee: &crate::Def,
         name: &str,
     ) -> Option<(String, Vec<String>)> {
-        let on_routes = matches!(&callee.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Routes");
+        let on_routes = matches!(&callee.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Router");
         if !on_routes
             || name != "dispatch"
             || self.program.info(callee.file).module != "@skate.http"
@@ -7484,11 +7486,29 @@ impl Checker<'_> {
             if self.file() != self.sig.types.decl(decl).file {
                 let _ = self.infer(arg);
                 let declared = self.sig.types.decl(decl).name.clone();
+                // The functions declared with it that a file elsewhere
+                // can call: how to make one (`Routes.create`).
+                let prefix = format!("{declared}.");
+                let declared_in = self.sig.types.decl(decl).file;
+                let mut makers: Vec<String> = self
+                    .analysis
+                    .defs
+                    .iter()
+                    .filter(|def| {
+                        def.file == declared_in
+                            && def.exported
+                            && def.name.starts_with(&prefix)
+                            && matches!(def.kind, DefKind::Associated { .. })
+                    })
+                    .map(|def| def.name.clone())
+                    .collect();
+                makers.sort();
                 self.analysis.diagnostics.push(errors::opaque_construction(
                     file,
                     trimmed_range(node),
                     &type_name,
                     &declared,
+                    &makers,
                 ));
                 return self.error_expr(node);
             }
@@ -7587,6 +7607,36 @@ impl Checker<'_> {
             because,
         ));
         self.error_expr(node)
+    }
+
+    /// A value still being built where what it builds is expected: a type
+    /// whose `finish()`, given nothing, makes the expected one (a
+    /// `Routes` where a `Router` is). Any library's builder that ends
+    /// that way gets the fix.
+    fn unfinished_shape(
+        &mut self,
+        text: &str,
+        found: TypeId,
+        expected: TypeId,
+    ) -> Option<errors::Shape> {
+        let TypeKind::Named(building, _) = *self.sig.types.kind(found) else {
+            return None;
+        };
+        let TypeKind::Named(made, _) = *self.sig.types.kind(expected) else {
+            return None;
+        };
+        let finish = self.find_self_function(found, "finish")?;
+        let TypeKind::Function(function) = self.sig.types.kind(self.sig.functions[&finish].ty)
+        else {
+            return None;
+        };
+        let finishes = function.params.len() == 1
+            && matches!(*self.sig.types.kind(function.ret), TypeKind::Named(ret, _) if ret == made);
+        finishes.then(|| errors::Shape::Unfinished {
+            text: text.to_string(),
+            building: self.sig.types.decl(building).name.clone(),
+            made: self.sig.types.decl(made).name.clone(),
+        })
     }
 
     /// What an opaque type holds, with the type's arguments in it, when

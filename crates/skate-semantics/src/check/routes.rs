@@ -5,57 +5,16 @@
 //! The pattern's syntax (URL Pattern, path part), its names against the
 //! parameters' type (the type argument, or the handler's
 //! `Request<{ … }>`), each field's shape (a repeated parameter fills an
-//! array, an optional one takes its field's default), a group's prefix, and, for a
-//! table the checker can read, conflicts between its routes. The runtime
-//! checks the same for patterns built while the program runs.
-//!
-//! A table is read from its code: a chain of `add`, `addFile`, `addStep`
-//! and `addRoutes` calls from `Routes.create`, where a group is written
-//! in place or is the name of a top-level constant (in this file or
-//! imported) whose value is one. The reader stops at anything else, and
-//! what it read is what the conflict check judges and what `skate routes`
-//! lists.
+//! array, an optional one takes its field's default), and a group's
+//! prefix: each a check of one call's own arguments. The runtime checks
+//! the same for patterns built while the program runs. Whether two
+//! routes of a table conflict is `finish`'s to say, as the program
+//! loads, for every table however it was built.
 
 use super::*;
 use crate::collect::span;
-use crate::{ReadRoute, RouteTable};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
-use skate_route::{Pattern, PrefixProblem, Relation};
-
-/// A table as read so far: its routes, and the steps a route added now
-/// runs inside, outermost first.
-#[derive(Debug, Default, Clone)]
-struct Reading {
-    routes: Vec<ReadRoute>,
-    steps: Vec<Option<String>>,
-    unread: Option<(FileId, Range<usize>)>,
-    /// Whether the chain starts at `Routes.create`, so it's a table.
-    created: bool,
-}
-
-/// The argument for a parameter, written in its place or by name.
-fn argument(args: &[SyntaxNode], index: usize, name: &str) -> Option<SyntaxNode> {
-    let named = args.iter().find_map(|arg| {
-        (arg.kind() == NAMED_ARG
-            && arg
-                .children()
-                .find(|c| c.kind() == NAME_REF)
-                .is_some_and(|key| name_text(&key) == name))
-        .then(|| arg.children().filter(|c| is_expr(c.kind())).last())
-        .flatten()
-    });
-    named.or_else(|| {
-        args.iter()
-            .filter(|arg| arg.kind() != NAMED_ARG)
-            .nth(index)
-            .cloned()
-    })
-}
-
-/// A function written by name, as a listing shows it.
-fn written_name(node: &SyntaxNode) -> Option<String> {
-    (node.kind() == NAME_REF).then(|| crate::collect::spelled(node))
-}
+use skate_route::{Pattern, PrefixProblem};
 
 /// Where a string literal's text is, for pointing into it: the literal's
 /// range, and the offset of its first character when the text has no
@@ -69,18 +28,6 @@ fn literal_string(node: &SyntaxNode) -> Option<(String, Range<usize>, Option<usi
     let range = trimmed_range(node);
     let inner = (!text.contains('\\')).then_some(range.start + 1);
     Some((value, range, inner))
-}
-
-/// The arguments of a call node, in order.
-fn call_args(call: &SyntaxNode) -> Vec<SyntaxNode> {
-    call.children()
-        .find(|c| c.kind() == ARG_LIST)
-        .map(|list| {
-            list.children()
-                .filter(|c| is_expr(c.kind()) || c.kind() == NAMED_ARG)
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 /// For a method call `base.name(…)`: the base and the name.
@@ -131,24 +78,23 @@ impl Checker<'_> {
 
     /// Checks a call to `Route.create` or `Routes`'s `add` whose pattern
     /// is a literal. `params` is the parameters' type as bound for the
-    /// call; `pattern_at` and `method_at` index `slots`.
+    /// call; `pattern_at` indexes `slots`.
     pub(super) fn check_route_call(
         &mut self,
-        node: &SyntaxNode,
         callee: &str,
         slots: &[Option<SyntaxNode>],
         params: Option<TypeId>,
     ) {
-        let (pattern_at, method_at) = match callee {
-            "Route.create" => (0, None),
-            "add" => (2, Some(1)),
+        let pattern_at = match callee {
+            "Route.create" => 0,
+            "add" => 2,
             // A fixed path, answering `GET` (and with it `HEAD`).
             "addFile" => {
                 self.check_file_type(slots);
-                (1, None)
+                1
             }
             // A request's path: a pattern up to any `?`, its query after.
-            "Request.create" => (1, None),
+            "Request.create" => 1,
             _ => return,
         };
         let Some(Some(literal)) = slots.get(pattern_at) else {
@@ -214,19 +160,6 @@ impl Checker<'_> {
                     .note("A file added with `addFile` is served at exactly the path written. To choose what to send from part of the path, use `add` with a handler.")
                     .help(help),
                 );
-                return;
-            }
-            self.check_route_conflicts(node, "GET", &pattern, &range);
-            return;
-        }
-        if let Some(method_at) = method_at {
-            let method = slots
-                .get(method_at)
-                .and_then(|s| s.as_ref())
-                .and_then(literal_string)
-                .map(|(m, _, _)| m);
-            if let Some(method) = method {
-                self.check_route_conflicts(node, &method, &pattern, &range);
             }
         }
     }
@@ -334,115 +267,20 @@ impl Checker<'_> {
         }
     }
 
-    /// For `….add(method, pattern, …)` (or `addFile`) on a table the
-    /// checker can read: whether this route conflicts with one already
-    /// in it for the same method, a group's included.
-    fn check_route_conflicts(
-        &mut self,
-        node: &SyntaxNode,
-        method: &str,
-        pattern: &Pattern,
-        at: &Range<usize>,
-    ) {
-        let file = self.file();
-        let Some((base, _)) = method_parts(node) else {
-            return;
-        };
-        let before = self.read_table(file, &base, 0);
-        // The nearest first, as the routes were added.
-        for other in before.routes.iter().rev() {
-            if other.method == method
-                && let Ok(parsed) = skate_route::parse(&other.pattern)
-                && pattern.relation(&parsed) == Relation::Conflict
-            {
-                let diagnostic = Diagnostic::error(
-                    "E0692",
-                    format!(
-                        "the routes `{method} {}` and `{method} {}` conflict",
-                        pattern.source, other.pattern
-                    ),
-                )
-                .primary(span(file, at.clone()), "this route")
-                .secondary(span(other.file, other.range.clone()), "and this one");
-                let diagnostic = with_groups(diagnostic, other);
-                self.analysis
-                    .diagnostics
-                    .push(conflict_advice(diagnostic, !other.via.is_empty()));
-                return;
-            }
-        }
-    }
-
     /// `routes.addRoutes(group, prefix = …)`: the prefix, when it's a
-    /// literal, and, for tables the checker can read, each of the
-    /// group's routes against the routes already here.
+    /// literal.
     pub(super) fn check_group_call(&mut self, node: &SyntaxNode, slots: &[Option<SyntaxNode>]) {
-        let file = self.file();
-        let prefix = match slots.get(2).and_then(Option::as_ref) {
-            None => String::new(),
-            Some(written) => {
-                let Some((prefix, range, inner)) = literal_string(written) else {
-                    return;
-                };
-                if let Err(problem) = skate_route::check_prefix(&prefix) {
-                    let diagnostic = self.prefix_refusal(node, &prefix, &problem, range, inner);
-                    self.analysis.diagnostics.push(diagnostic);
-                    return;
-                }
-                prefix
-            }
-        };
-        let Some(group_arg) = slots.get(1).and_then(Option::as_ref) else {
+        let Some(written) = slots.get(2).and_then(Option::as_ref) else {
             return;
         };
-        let Some((base, _)) = method_parts(node) else {
+        let Some((prefix, range, inner)) = literal_string(written) else {
             return;
         };
-        let before = self.read_table(file, &base, 0);
-        let group = self.read_table(file, group_arg, 0);
-        let group_name = written_name(group_arg);
-        for route in &group.routes {
-            let joined = skate_route::join_prefix(&prefix, &route.pattern);
-            let Ok(pattern) = skate_route::parse(&joined) else {
-                continue;
-            };
-            let Some(other) = before.routes.iter().rev().find(|other| {
-                other.method == route.method
-                    && skate_route::parse(&other.pattern)
-                        .is_ok_and(|parsed| pattern.relation(&parsed) == Relation::Conflict)
-            }) else {
-                continue;
-            };
-            let method = &route.method;
-            let adds = match &group_name {
-                Some(name) => format!("`{name}` adds `{method} {joined}`"),
-                None => format!("this group adds `{method} {joined}`"),
-            };
-            let added = if prefix.is_empty() {
-                "from this route".to_string()
-            } else {
-                format!("from this route, under `{prefix}`")
-            };
-            let diagnostic = Diagnostic::error(
-                "E0692",
-                format!(
-                    "the routes `{method} {}` and `{method} {joined}` conflict",
-                    other.pattern
-                ),
-            )
-            .primary(span(file, trimmed_range(group_arg)), adds)
-            .secondary(
-                span(other.file, other.range.clone()),
-                "conflicting with this one",
-            );
-            let diagnostic = with_groups(diagnostic, other)
-                .secondary(span(route.file, route.range.clone()), added);
-            self.analysis
-                .diagnostics
-                .push(conflict_advice(diagnostic, true));
+        if let Err(problem) = skate_route::check_prefix(&prefix) {
+            let diagnostic = self.prefix_refusal(node, &prefix, &problem, range, inner);
+            self.analysis.diagnostics.push(diagnostic);
         }
     }
-
     /// E0765 for a prefix that isn't fixed segments starting with `/`.
     fn prefix_refusal(
         &self,
@@ -527,202 +365,4 @@ impl Checker<'_> {
             .help("write the prefix as fixed segments, such as `'/admin'`"),
         }
     }
-
-    /// Reads the table `expr` builds, in `file`, as far as its code can
-    /// be followed without running it.
-    fn read_table(&self, file: FileId, expr: &SyntaxNode, depth: usize) -> Reading {
-        let unread = |node: &SyntaxNode| Reading {
-            unread: Some((file, trimmed_range(node))),
-            ..Reading::default()
-        };
-        // A constant can't hold itself, but a mistake in one shouldn't
-        // loop here.
-        if depth > 64 {
-            return unread(expr);
-        }
-        match expr.kind() {
-            PAREN_EXPR => {
-                return match expr.children().find(|c| is_expr(c.kind())) {
-                    Some(inner) => self.read_table(file, &inner, depth + 1),
-                    None => unread(expr),
-                };
-            }
-            NAME_REF => {
-                let Some(Resolution::Def(id)) = self
-                    .analysis
-                    .resolution(file, name_range(expr).start)
-                    .cloned()
-                else {
-                    return unread(expr);
-                };
-                let def = self.analysis.def(id).clone();
-                if def.kind != DefKind::Value {
-                    return unread(expr);
-                }
-                let value = self
-                    .decl(&def)
-                    .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last());
-                return match value {
-                    Some(value) => self.read_table(def.file, &value, depth + 1),
-                    None => unread(expr),
-                };
-            }
-            CALL_EXPR => {}
-            _ => return unread(expr),
-        }
-        let Some((base, name)) = method_parts(expr) else {
-            return unread(expr);
-        };
-        if name == "create" && base.kind() == NAME_REF && name_text(&base) == "Routes" {
-            return Reading {
-                created: true,
-                ..Reading::default()
-            };
-        }
-        if !matches!(name.as_str(), "add" | "addFile" | "addStep" | "addRoutes") {
-            return unread(expr);
-        }
-        let mut table = self.read_table(file, &base, depth + 1);
-        let args = call_args(expr);
-        // Where reading stopped: the argument that isn't a literal, or
-        // the call when one is missing.
-        let stop = |table: &mut Reading, argument: Option<&SyntaxNode>| {
-            let at = argument.unwrap_or(expr);
-            table.unread.get_or_insert((file, trimmed_range(at)));
-        };
-        match name.as_str() {
-            "add" => {
-                let method_arg = argument(&args, 0, "method");
-                let pattern_arg = argument(&args, 1, "pattern");
-                let method = method_arg.as_ref().and_then(literal_string);
-                let pattern = pattern_arg.as_ref().and_then(literal_string);
-                let handler = argument(&args, 2, "handler");
-                match (method, pattern) {
-                    (None, _) => stop(&mut table, method_arg.as_ref()),
-                    (_, None) => stop(&mut table, pattern_arg.as_ref()),
-                    (Some((method, _, _)), Some((pattern, range, _))) => {
-                        table.routes.push(ReadRoute {
-                            method,
-                            pattern,
-                            handler: handler.as_ref().and_then(written_name),
-                            steps: table.steps.clone(),
-                            file,
-                            range,
-                            via: Vec::new(),
-                        });
-                    }
-                }
-            }
-            // A `GET` route at a fixed path, answered with the file.
-            "addFile" => match argument(&args, 0, "path")
-                .as_ref()
-                .map(|p| (p, self.route_path(file, p)))
-            {
-                Some((_, Some((pattern, range, _)))) => table.routes.push(ReadRoute {
-                    method: "GET".to_string(),
-                    pattern,
-                    handler: argument(&args, 1, "file")
-                        .map(|file| file.text().to_string().trim().to_string()),
-                    steps: table.steps.clone(),
-                    file,
-                    range,
-                    via: Vec::new(),
-                }),
-                Some((path, None)) => stop(&mut table, Some(path)),
-                None => stop(&mut table, None),
-            },
-            "addStep" => {
-                let step = argument(&args, 0, "step");
-                table.steps.push(step.as_ref().and_then(written_name));
-            }
-            _ => {
-                let prefix_arg = argument(&args, 1, "prefix");
-                let prefix = match &prefix_arg {
-                    None => Some(String::new()),
-                    Some(written) => literal_string(written)
-                        .map(|(prefix, _, _)| prefix)
-                        .filter(|prefix| skate_route::check_prefix(prefix).is_ok()),
-                };
-                let Some(group_arg) = argument(&args, 0, "group") else {
-                    stop(&mut table, None);
-                    return table;
-                };
-                let Some(prefix) = prefix else {
-                    stop(&mut table, prefix_arg.as_ref());
-                    return table;
-                };
-                let group = self.read_table(file, &group_arg, depth + 1);
-                if let Some(unread) = group.unread {
-                    table.unread.get_or_insert(unread);
-                }
-                for route in group.routes {
-                    let mut via = route.via;
-                    via.push((file, trimmed_range(&group_arg), prefix.clone()));
-                    table.routes.push(ReadRoute {
-                        pattern: skate_route::join_prefix(&prefix, &route.pattern),
-                        steps: table.steps.iter().cloned().chain(route.steps).collect(),
-                        via,
-                        ..route
-                    });
-                }
-            }
-        }
-        table
-    }
-
-    /// Every top-level route table in the program's own code, read: for
-    /// `skate routes`.
-    pub(super) fn collect_route_tables(&mut self) {
-        let mut tables = Vec::new();
-        for def in &self.analysis.defs {
-            let info = self.program.info(def.file);
-            if def.kind != DefKind::Value || info.is_std || info.is_test {
-                continue;
-            }
-            let Some(value) = self
-                .decl(def)
-                .and_then(|decl| decl.children().filter(|c| is_expr(c.kind())).last())
-            else {
-                continue;
-            };
-            let read = self.read_table(def.file, &value, 0);
-            if read.created {
-                tables.push(RouteTable {
-                    name: def.name.clone(),
-                    file: def.file,
-                    routes: read.routes,
-                    unread: read.unread,
-                });
-            }
-        }
-        self.analysis.route_tables = tables;
-    }
-}
-
-/// A label on each `addRoutes` a route came through.
-fn with_groups(diagnostic: Diagnostic, route: &ReadRoute) -> Diagnostic {
-    route
-        .via
-        .iter()
-        .fold(diagnostic, |diagnostic, (file, range, prefix)| {
-            let label = if prefix.is_empty() {
-                "added with its group here".to_string()
-            } else {
-                format!("added under `{prefix}` here")
-            };
-            diagnostic.secondary(span(*file, range.clone()), label)
-        })
-}
-
-/// E0692's note and fix, saying why groups don't keep their routes
-/// apart when one of the two came through a group.
-fn conflict_advice(diagnostic: Diagnostic, across_groups: bool) -> Diagnostic {
-    let groups = if across_groups {
-        " A group's routes join the table they're added to, so this holds across groups."
-    } else {
-        ""
-    };
-    diagnostic
-        .note(format!("A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.{groups}"))
-        .help("make one more specific, with a literal segment, or remove one")
 }

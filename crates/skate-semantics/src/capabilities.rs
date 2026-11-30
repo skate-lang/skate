@@ -192,6 +192,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Route.create",
     "@skate.http.Route.fill",
     "@skate.http.Route.match",
+    "@skate.http.checkConflicts",
     "@skate.http.readMatched",
     "@skate.http.routeRequest",
     "@skate.http.Routes.addRoute",

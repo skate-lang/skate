@@ -98,6 +98,14 @@ pub(crate) enum Shape {
     FieldOf {
         fields: Vec<String>,
     },
+    /// A value still being built where what it builds is expected, its
+    /// `finish()` the step between: a `Routes` (`building`) where a
+    /// `Router` (`made`) is.
+    Unfinished {
+        text: String,
+        building: String,
+        made: String,
+    },
     /// An opaque type where another is expected (`found`), or the other
     /// way round. `held` is what it holds, when the message is in the
     /// type's own file and the opaque type is the one found: there it
@@ -503,6 +511,23 @@ fn mismatch_by_shape(
                 .note(format!("`{found}` is a whole record, and {} is expected.", a_value(expected)))
                 .help(format!("if you meant one of its fields, read it: {listed}"))
         }
+        Shape::Unfinished {
+            text,
+            building,
+            made,
+        } => diagnostic
+            .note(format!(
+                "A `{building}` is still being built, and `finish()` makes the `{made}` it ends in, once it's whole."
+            ))
+            .suggest(
+                if text.contains('\n') || text.len() > 40 {
+                    "finish it: add `.finish()` after it".to_string()
+                } else {
+                    format!("finish it: `{text}.finish()`")
+                },
+                [Edit::insert(span(file, at.end..at.end), ".finish()")],
+                Applicability::NeedsReview,
+            ),
         Shape::Opaque {
             found: true,
             held: Some(held),
@@ -2131,6 +2156,9 @@ pub(crate) enum Lookup {
     /// A member of a standard-library type by the name it had before it
     /// was renamed, with the name it has now.
     Renamed(&'static str),
+    /// A member of what a value still being built ends in, named: a
+    /// `Routes`' `dispatch`, which the `Router` its `finish()` makes has.
+    Unfinished { building: String, made: String },
 }
 
 /// E0325: no field, property or function by that name.
@@ -2271,6 +2299,18 @@ pub(crate) fn unknown_member(
         )
     };
     let diagnostic = Diagnostic::error("E0325", message).primary(span(file, at.clone()), label);
+    // What it ends in has it: the fix is to end it.
+    if let Lookup::Unfinished { building, made } = &lookup {
+        return diagnostic
+            .note(format!(
+                "A `{building}` is still being built: `{name}` belongs to the `{made}` its `finish()` makes, once it's whole."
+            ))
+            .suggest(
+                format!("finish it first: `.finish().{name}`"),
+                [Edit::insert(span(file, at.start..at.start), "finish().")],
+                Applicability::NeedsReview,
+            );
+    }
     // The new name is the answer: the rest of the list would bury it.
     if let Lookup::Renamed(new) = lookup {
         return diagnostic
@@ -2333,7 +2373,7 @@ pub(crate) fn unknown_member(
         Lookup::Associated => diagnostic.help(format!(
             "use one of these, or declare `{name}` as a function in your own file"
         )),
-        Lookup::Renamed(_) => unreachable!("answered above"),
+        Lookup::Renamed(_) | Lookup::Unfinished { .. } => unreachable!("answered above"),
         Lookup::Anonymous => diagnostic.help(format!(
             "use one of these, or add `{name}` to the braces where this record's type is written"
         )),
@@ -3942,11 +3982,14 @@ pub(crate) fn sort_unorderable(
 }
 
 /// E0427: building an opaque type from outside the file that declares it.
+/// `makers` are the functions declared with it that can be called from
+/// here (`Routes.create`), if it has any.
 pub(crate) fn opaque_construction(
     file: FileId,
     at: Range<usize>,
     type_name: &str,
     declared: &str,
+    makers: &[String],
 ) -> Diagnostic {
     Diagnostic::error(
         "E0427",
@@ -3956,9 +3999,19 @@ pub(crate) fn opaque_construction(
     .note(format!(
         "`{type_name}` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed."
     ))
-    .help(format!(
-        "use one of the functions declared with `{declared}` in its file, such as `{declared}.parse(…)` if it has one"
-    ))
+    .help(match makers {
+        [] => format!(
+            "use one of the functions declared with `{declared}` in its file, such as `{declared}.parse(…)` if it has one"
+        ),
+        [one] => format!("make one with `{one}(…)`"),
+        many => format!(
+            "make one with one of {}",
+            many.iter()
+                .map(|maker| format!("`{maker}(…)`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+    })
 }
 
 /// E0325: a field of what an opaque type holds, read outside the file
