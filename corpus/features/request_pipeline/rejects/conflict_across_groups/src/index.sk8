@@ -1,6 +1,6 @@
-// feature: a group's routes join the table they're added to, so two that conflict across groups are refused whichever was added first, naming both full patterns and the `addRoutes` a route came through, a group within a group included
+// feature: a group's routes join the table they're added to, so `finish` refuses two that conflict across groups as the program loads, whichever was added first, naming both full patterns and each `addRoutes` a route came through, a group within a group included
 // describes: "@skate.http.sk8"
-// expect: error E0692
+// expect: refused E0692
 
 import @skate.http [Request, Response, Routes];
 
@@ -28,13 +28,13 @@ constant adminPages = Routes.create(Context)
     .addRoutes(reports, prefix = '/reports');
 
 // The table's route first, then the group's: `/admin/users/:name`
-// against the group's `/users/:id` under `/admin`.
-constant first = Routes.create(Context)
+// against the group's `/users/:id` under `/admin`. Then the group
+// first, then the table's route: `/admin/reports`, the group's group's
+// `/` under both prefixes. `finish` reports both.
+constant pages = Routes.create(Context)
     .add('GET', '/admin/users/:name', handleName)
-    .addRoutes(adminPages, prefix = '/admin');
-
-// The group first, then the table's route: `/admin/reports`, the
-// group's group's `/` under both prefixes.
-constant second = Routes.create(Context)
     .addRoutes(adminPages, prefix = '/admin')
-    .add('GET', '/admin/reports', handleHome);
+    .add('GET', '/admin/reports', handleHome)
+    .finish();
+
+export constant main = (): string => 'never called';

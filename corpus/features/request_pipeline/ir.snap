@@ -6,9 +6,9 @@ global g15 reports: Routes<AdminContext, AdminContext> = index.reports
 global g16 adminPages: Routes<UserContext, AdminContext> = index.adminPages
 global g17 memberPages: Routes<Context, UserContext> = index.memberPages
 global g18 hooks: Routes<Context, Context> = index.hooks
-global g19 pages: Routes<Context, UserContext> = index.pages
-global g20 api: Routes<Context, Context> = index.api
-global g21 guarded: Routes<Context, Context> = index.guarded
+global g19 pages: Router<Context> = index.pages
+global g20 api: Router<Context> = index.api
+global g21 guarded: Router<Context> = index.guarded
 global g22 app: Application<Context> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
@@ -38,7 +38,7 @@ fn index.requireUser(request%0: Request, response%1: Response, next%2: Handler<U
 fn index.requireAdmin(request%0: Request, response%1: Response, next%2: Handler<AdminContext>, context%3: UserContext): Result<Response, Error> {
     if equal(context%3.user#1.admin#1, false) {
         {
-            return failure(coerce(NotFound { "no such page" } to Error)) @3106
+            return failure(coerce(NotFound { "no such page" } to Error)) @3153
             null
         }
     }
@@ -53,7 +53,7 @@ fn index.marked(name%0: string, context%1: $Context, request%2: Request, respons
     let answered%7: Response = {
         let result%6: Result<Response, Error> = call_value next%4(request%2, going%5, context%1)
         if is_failure(result%6) {
-            return propagate(result%6) @3702
+            return propagate(result%6) @3749
         }
         unwrap_ok(result%6)
     }
@@ -73,7 +73,7 @@ fn index.timed(request%0: Request, response%1: Response, next%2: Handler<Context
     let answered%6: Response = {
         let result%5: Result<Response, Error> = call_value next%2(request%0, response%1, context%3)
         if is_failure(result%5) {
-            return propagate(result%5) @4504
+            return propagate(result%5) @4551
         }
         unwrap_ok(result%5)
     }
@@ -151,7 +151,7 @@ fn index.handleCreated(request%0: Request, response%1: Response, context%2: Cont
 
 fn index.handleBroken(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
     return coerce({
-        return failure(coerce(NotFound { "no order 7" } to Error)) @7520
+        return failure(coerce(NotFound { "no order 7" } to Error)) @7567
         null
     } to Result<Response, Error>)
 }
@@ -164,7 +164,7 @@ fn index.greeted(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Us
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add(add(context%3.user#1.name#0, ": "), text%2))
         if is_failure(result%4) {
-            return propagate(result%4) @7911
+            return propagate(result%4) @7958
         }
         unwrap_ok(result%4)
     }
@@ -191,7 +191,7 @@ fn index.handleChat(request%0: Request, response%1: Response, context%2: UserCon
 
 fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g19, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g19, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
@@ -218,14 +218,14 @@ fn index.chatted(user%0: string | null): string {
     return add("101 ", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(client%9), " | "))
 }
 
-fn index.run(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method, headers%4: Map<string, string>): string {
+fn index.run(table%0: Router<Context>, path%1: string, user%2: string | null, method%3: Method, headers%4: Map<string, string>): string {
     let response%5: Response = call @skate.test.createResponse()
     let mutable sent%6: Map<string, string> = headers%4
     if not_equal(user%2, null) {
         call_mutating @skate.map.Map.set(sent%6, "x-user", downcast(user%2 to string)) into sent%6
     }
     let answered%15: Response = {
-        let result%14: Result<Response, Error> = call @skate.http.Routes.dispatch(table%0, {
+        let result%14: Result<Response, Error> = call @skate.http.Router.dispatch(table%0, {
             let arg0%7: Method = method%3
             let arg1%8: string = path%1
             let arg3%9: Headers = call @skate.http.Headers.from(sent%6)
@@ -252,7 +252,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
     let crossSite%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" }, type { origin: string, sec-fetch-site: string })
     return {
         let written%111: string = {
-            let arg0%1: Routes<Context, UserContext> = g19
+            let arg0%1: Router<Context> = g19
             let arg1%2: string = "/"
             let arg2%3: string | null = call index.run#default.user(arg0%1, arg1%2)
             let arg3%4: Method = call index.run#default.method(arg0%1, arg1%2, arg2%3)
@@ -260,7 +260,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
         }
         let written%112: string = {
-            let arg0%6: Routes<Context, UserContext> = g19
+            let arg0%6: Router<Context> = g19
             let arg1%7: string = "/trail"
             let arg2%8: string | null = call index.run#default.user(arg0%6, arg1%7)
             let arg3%9: Method = call index.run#default.method(arg0%6, arg1%7, arg2%8)
@@ -268,7 +268,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%6, arg1%7, arg2%8, arg3%9, arg4%10)
         }
         let written%113: string = {
-            let arg0%11: Routes<Context, UserContext> = g19
+            let arg0%11: Router<Context> = g19
             let arg1%12: string = "/trail"
             let arg3%13: Method = coerce("HEAD" to Method)
             let arg2%14: string | null = call index.run#default.user(arg0%11, arg1%12)
@@ -276,7 +276,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%11, arg1%12, arg2%14, arg3%13, arg4%15)
         }
         let written%114: string = {
-            let arg0%16: Routes<Context, UserContext> = g19
+            let arg0%16: Router<Context> = g19
             let arg1%17: string = "/account"
             let arg2%18: string | null = coerce("ada" to string | null)
             let arg3%19: Method = call index.run#default.method(arg0%16, arg1%17, arg2%18)
@@ -284,7 +284,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
         }
         let written%115: string = {
-            let arg0%21: Routes<Context, UserContext> = g19
+            let arg0%21: Router<Context> = g19
             let arg1%22: string = "/account"
             let arg2%23: string | null = coerce("grace" to string | null)
             let arg3%24: Method = call index.run#default.method(arg0%21, arg1%22, arg2%23)
@@ -292,7 +292,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
         }
         let written%116: string = {
-            let arg0%26: Routes<Context, UserContext> = g19
+            let arg0%26: Router<Context> = g19
             let arg1%27: string = "/account"
             let arg2%28: string | null = call index.run#default.user(arg0%26, arg1%27)
             let arg3%29: Method = call index.run#default.method(arg0%26, arg1%27, arg2%28)
@@ -300,7 +300,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
         }
         let written%117: string = {
-            let arg0%31: Routes<Context, UserContext> = g19
+            let arg0%31: Router<Context> = g19
             let arg1%32: string = "/settings"
             let arg2%33: string | null = coerce("ada" to string | null)
             let arg3%34: Method = call index.run#default.method(arg0%31, arg1%32, arg2%33)
@@ -308,7 +308,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35)
         }
         let written%118: string = {
-            let arg0%36: Routes<Context, UserContext> = g19
+            let arg0%36: Router<Context> = g19
             let arg1%37: string = "/admin/users"
             let arg2%38: string | null = coerce("ada" to string | null)
             let arg3%39: Method = call index.run#default.method(arg0%36, arg1%37, arg2%38)
@@ -316,7 +316,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%36, arg1%37, arg2%38, arg3%39, arg4%40)
         }
         let written%119: string = {
-            let arg0%41: Routes<Context, UserContext> = g19
+            let arg0%41: Router<Context> = g19
             let arg1%42: string = "/admin/users"
             let arg2%43: string | null = coerce("grace" to string | null)
             let arg3%44: Method = call index.run#default.method(arg0%41, arg1%42, arg2%43)
@@ -324,14 +324,14 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%41, arg1%42, arg2%43, arg3%44, arg4%45)
         }
         let written%120: string = add(add({
-            let arg0%46: Routes<Context, UserContext> = g19
+            let arg0%46: Router<Context> = g19
             let arg1%47: string = "/admin"
             let arg2%48: string | null = coerce("ada" to string | null)
             let arg3%49: Method = call index.run#default.method(arg0%46, arg1%47, arg2%48)
             let arg4%50: Map<string, string> = call index.run#default.headers(arg0%46, arg1%47, arg2%48, arg3%49)
             call index.run(arg0%46, arg1%47, arg2%48, arg3%49, arg4%50)
         }, " / "), {
-            let arg0%51: Routes<Context, UserContext> = g19
+            let arg0%51: Router<Context> = g19
             let arg1%52: string = "/admin/"
             let arg2%53: string | null = coerce("ada" to string | null)
             let arg3%54: Method = call index.run#default.method(arg0%51, arg1%52, arg2%53)
@@ -339,7 +339,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%51, arg1%52, arg2%53, arg3%54, arg4%55)
         })
         let written%121: string = {
-            let arg0%56: Routes<Context, UserContext> = g19
+            let arg0%56: Router<Context> = g19
             let arg1%57: string = "/admin/reports/daily"
             let arg2%58: string | null = coerce("ada" to string | null)
             let arg3%59: Method = call index.run#default.method(arg0%56, arg1%57, arg2%58)
@@ -347,7 +347,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%56, arg1%57, arg2%58, arg3%59, arg4%60)
         }
         let written%122: string = {
-            let arg0%61: Routes<Context, UserContext> = g19
+            let arg0%61: Router<Context> = g19
             let arg1%62: string = "/admin/reports"
             let arg2%63: string | null = coerce("grace" to string | null)
             let arg3%64: Method = call index.run#default.method(arg0%61, arg1%62, arg2%63)
@@ -355,14 +355,14 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65)
         }
         let written%123: string = add(add({
-            let arg0%66: Routes<Context, UserContext> = g19
+            let arg0%66: Router<Context> = g19
             let arg1%67: string = "/hooks"
             let arg3%68: Method = coerce("POST" to Method)
             let arg4%69: Map<string, string> = crossSite%0
             let arg2%70: string | null = call index.run#default.user(arg0%66, arg1%67)
             call index.run(arg0%66, arg1%67, arg2%70, arg3%68, arg4%69)
         }, " / "), {
-            let arg0%71: Routes<Context, UserContext> = g19
+            let arg0%71: Router<Context> = g19
             let arg1%72: string = "/entries"
             let arg3%73: Method = coerce("POST" to Method)
             let arg4%74: Map<string, string> = crossSite%0
@@ -370,7 +370,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%71, arg1%72, arg2%75, arg3%73, arg4%74)
         })
         let written%124: string = {
-            let arg0%76: Routes<Context, Context> = g20
+            let arg0%76: Router<Context> = g20
             let arg1%77: string = "/json/orders/7"
             let arg2%78: string | null = call index.run#default.user(arg0%76, arg1%77)
             let arg3%79: Method = call index.run#default.method(arg0%76, arg1%77, arg2%78)
@@ -378,7 +378,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%76, arg1%77, arg2%78, arg3%79, arg4%80)
         }
         let written%125: string = {
-            let arg0%81: Routes<Context, Context> = g20
+            let arg0%81: Router<Context> = g20
             let arg1%82: string = "/text/orders/7"
             let arg2%83: string | null = call index.run#default.user(arg0%81, arg1%82)
             let arg3%84: Method = call index.run#default.method(arg0%81, arg1%82, arg2%83)
@@ -386,7 +386,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%81, arg1%82, arg2%83, arg3%84, arg4%85)
         }
         let written%126: string = {
-            let arg0%86: Routes<Context, Context> = g20
+            let arg0%86: Router<Context> = g20
             let arg1%87: string = "/created"
             let arg2%88: string | null = call index.run#default.user(arg0%86, arg1%87)
             let arg3%89: Method = call index.run#default.method(arg0%86, arg1%87, arg2%88)
@@ -394,7 +394,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%86, arg1%87, arg2%88, arg3%89, arg4%90)
         }
         let written%127: string = {
-            let arg0%91: Routes<Context, Context> = g20
+            let arg0%91: Router<Context> = g20
             let arg1%92: string = "/orders/7"
             let arg2%93: string | null = call index.run#default.user(arg0%91, arg1%92)
             let arg3%94: Method = call index.run#default.method(arg0%91, arg1%92, arg2%93)
@@ -402,7 +402,7 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%91, arg1%92, arg2%93, arg3%94, arg4%95)
         }
         let written%128: string = {
-            let arg0%96: Routes<Context, Context> = g21
+            let arg0%96: Router<Context> = g21
             let arg1%97: string = "/here"
             let arg2%98: string | null = call index.run#default.user(arg0%96, arg1%97)
             let arg3%99: Method = call index.run#default.method(arg0%96, arg1%97, arg2%98)
@@ -410,14 +410,14 @@ fn index.main(): { admin: string, after: string, caught: string, covered: string
             call index.run(arg0%96, arg1%97, arg2%98, arg3%99, arg4%100)
         }
         let written%129: string = add(add({
-            let arg0%101: Routes<Context, Context> = g21
+            let arg0%101: Router<Context> = g21
             let arg1%102: string = "/nowhere"
             let arg2%103: string | null = call index.run#default.user(arg0%101, arg1%102)
             let arg3%104: Method = call index.run#default.method(arg0%101, arg1%102, arg2%103)
             let arg4%105: Map<string, string> = call index.run#default.headers(arg0%101, arg1%102, arg2%103, arg3%104)
             call index.run(arg0%101, arg1%102, arg2%103, arg3%104, arg4%105)
         }, " / "), {
-            let arg0%106: Routes<Context, Context> = g21
+            let arg0%106: Router<Context> = g21
             let arg1%107: string = "/here"
             let arg3%108: Method = coerce("POST" to Method)
             let arg2%109: string | null = call index.run#default.user(arg0%106, arg1%107)
@@ -465,8 +465,8 @@ fn index.hooks(): Routes<Context, Context> {
     return call @skate.http.Routes.add(call @skate.http.Routes.create(type Context, false), coerce("POST" to Method), "/hooks", index.handlePosted, type {})
 }
 
-fn index.pages(): Routes<Context, UserContext> {
-    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addStep({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addStep({
         let arg0%5: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.addStep({
             let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.add({
                 let arg0%0: Context = type Context
@@ -480,11 +480,11 @@ fn index.pages(): Routes<Context, UserContext> {
         let arg1%6: Routes<Context, UserContext> = g17
         let arg2%7: string = call @skate.http.addRoutes#default.prefix(arg0%5, arg1%6)
         call @skate.http.Routes.addRoutes(arg0%5, arg1%6, arg2%7)
-    }, index.requireUser), index.inner), coerce("GET" to Method), "/account", index.handleAccount, type {}), coerce("GET" to Method), "/chat", index.handleChat, type {}), coerce("GET" to Method), "/admin/:section", index.handleSection, type { section: string }), g16, "/admin")
+    }, index.requireUser), index.inner), coerce("GET" to Method), "/account", index.handleAccount, type {}), coerce("GET" to Method), "/chat", index.handleChat, type {}), coerce("GET" to Method), "/admin/:section", index.handleSection, type { section: string }), g16, "/admin"))
 }
 
-fn index.api(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
+fn index.api(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
@@ -492,15 +492,15 @@ fn index.api(): Routes<Context, Context> {
         let arg0%2: Context = type Context
         let arg1%3: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%2)
         call @skate.http.Routes.create(type Context, arg1%3)
-    }, index.answeredAsJson), coerce("GET" to Method), "/orders/7", index.handleBroken, type {}), "/json"), index.timed), coerce("GET" to Method), "/created", index.handleCreated, type {}), index.rewritten), coerce("GET" to Method), "/orders/:id", index.handleOrder, type { id: integer })
+    }, index.answeredAsJson), coerce("GET" to Method), "/orders/7", index.handleBroken, type {}), "/json"), index.timed), coerce("GET" to Method), "/created", index.handleCreated, type {}), index.rewritten), coerce("GET" to Method), "/orders/:id", index.handleOrder, type { id: integer }))
 }
 
-fn index.guarded(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+fn index.guarded(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, index.catchAll), coerce("GET" to Method), "/here", index.handleBroken, type {})
+    }, index.catchAll), coerce("GET" to Method), "/here", index.handleBroken, type {}))
 }
 
 fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
@@ -530,14 +530,14 @@ fn index.run#1(error%0: Error): Response captures [response%1: Response] {
     }
 }
 
-fn index.run#default.user(table%0: Routes<Context, $Inner>, path%1: string): string | null {
+fn index.run#default.user(table%0: Router<Context>, path%1: string): string | null {
     return coerce(null to string | null)
 }
 
-fn index.run#default.method(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null): Method {
+fn index.run#default.method(table%0: Router<Context>, path%1: string, user%2: string | null): Method {
     return coerce("GET" to Method)
 }
 
-fn index.run#default.headers(table%0: Routes<Context, $Inner>, path%1: string, user%2: string | null, method%3: Method): Map<string, string> {
+fn index.run#default.headers(table%0: Router<Context>, path%1: string, user%2: string | null, method%3: Method): Map<string, string> {
     return map_from_record(record {  }, type {})
 }

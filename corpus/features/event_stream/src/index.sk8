@@ -226,7 +226,8 @@ constant pages = Routes.create(Context)
         (request: Request, response: Response, context: Context): Result<Response, Error> =>
             response.upgrade(request, WebSocketHandler.create(onOpen = joinSocket), context),
     )
-    .add('POST', '/announce', announce);
+    .add('POST', '/announce', announce)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

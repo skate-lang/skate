@@ -29,7 +29,7 @@ constant showEntry = (
 ): Result<Response, Error> =>
     ok(response.setText(`/entries/{request.params.id} from {named(request.clientAddress)}`));
 
-constant pages = Routes.create(Context).add('GET', '/entries/:id', showEntry);
+constant pages = Routes.create(Context).add('GET', '/entries/:id', showEntry).finish();
 
 constant opened = (socket: WebSocket, state: {}, context: {}): Result<{}, Error> => {
     try socket.sendText(named(socket.request.clientAddress));

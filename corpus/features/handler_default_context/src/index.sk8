@@ -92,7 +92,8 @@ constant pages = Routes.create(Context)
     )
     .addStep((request: Request, response: Response): Result<Response, Error> =>
         ok(response.setStatus(503).setText('closed')))
-    .add('GET', '/closed', handleClosed);
+    .add('GET', '/closed', handleClosed)
+    .finish();
 
 export constant app = Application.create(
     onRequest = (request, response, context) =>

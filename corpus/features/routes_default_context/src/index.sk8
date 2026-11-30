@@ -2,7 +2,7 @@
 // describes: "@skate.http.sk8"
 // expect: { account: '200 account of ada', api: '200 saved', crossSite: '403', help: '200 help', home: '200 home', nowhere: '404', served: '200 home' }
 
-import @skate.http [Application, Handler, Headers, Method, Request, Response, Routes];
+import @skate.http [Application, Handler, Headers, Method, Request, Response, Router, Routes];
 import @skate.test [createResponse];
 
 type User = { name: string };
@@ -28,20 +28,26 @@ constant signIn = (
 
 constant help = Routes.create().add('GET', '/', handleHelp);
 
-constant pages = Routes.create()
+// The types as written: `{}` for what `dispatch` is given, and the
+// `User` the step makes for the routes below it; finished, only what
+// `dispatch` is given is left.
+constant building: Routes<
+    {},
+    User,
+> = Routes.create()
     .add('GET', '/', handleHome)
     .add('POST', '/saved', handleSaved)
     .addRoutes(help, prefix = '/help')
     .addStep(signIn)
     .add('GET', '/account', handleAccount);
 
+constant pages: Router<{}> = building.finish();
+
 // The check is off for these: `checkOrigin` is still the second
 // parameter when the type is left out.
-constant api = Routes.create(checkOrigin = false).add('POST', '/saved', handleSaved);
+constant api = Routes.create(checkOrigin = false).add('POST', '/saved', handleSaved).finish();
 
-// The types as written: `{}` for what `dispatch` is given, and the
-// `User` the step makes for the routes below it.
-constant tables: { api: Routes<{}>, pages: Routes<{}, User> } = { api, pages };
+constant tables = { api, pages };
 
 export constant app = Application.create(
     onRequest = (request: Request, response: Response): Response =>
@@ -52,7 +58,7 @@ constant sent = (method: Method, path: string, headers: Map<string, string> = Ma
     Request.create(method, path, headers = Headers(headers));
 
 // Dispatched without a context, as routes given none are.
-constant answer = (table: Routes<{}, $Inner>, request: Request): string => {
+constant answer = (table: Router<{}>, request: Request): string => {
     constant response = createResponse();
     constant answered = table.dispatch(request, response).catch((error) =>
         ok(response.answer(error)));

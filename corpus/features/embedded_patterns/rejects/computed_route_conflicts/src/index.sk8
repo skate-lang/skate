@@ -1,6 +1,6 @@
-// feature: a route path computed from an embedded file is folded when the program is checked, so it takes part in a table's conflict check
+// feature: a route path computed from an embedded file is the file's real path by the time `finish` checks the table, so it conflicts with the same path written out, through a group too, and not with a path that only looks like its pattern
 // describes: "@skate.http.sk8"
-// expect: error E0692
+// expect: refused E0692
 
 import @skate.embed [embedFile];
 import @skate.http [Request, Response, Routes];
@@ -13,25 +13,19 @@ constant handleStyles = (
 
 constant css = embedFile('assets/app.*.css');
 
-// `/{css.name}` is `/app.3f9a1c.css`. The pattern's own text,
-// `/app.*.css`, wouldn't conflict.
-constant handlerFirst = Routes.create()
+// `/static/{css.name}` under nothing meets the same path written out.
+constant group = Routes.create().addFile(`/static/{css.name}`, css);
+
+// `/{css.name}` is `/app.3f9a1c.css`, and `/{css.path}` is
+// `/assets/app.3f9a1c.css`: three conflicts, and none between the two
+// computed paths.
+constant files = Routes.create()
     .add('GET', '/app.3f9a1c.css', handleStyles)
-    .addFile(`/{css.name}`, css);
-
-constant fileFirst = Routes.create()
+    .addFile(`/{css.name}`, css)
     .addFile(`/{css.path}`, css)
-    .addFile('/assets/app.3f9a1c.css', css);
-
-// Read through a group: `/static/{css.name}` under nothing meets the
-// same path written out.
-constant files = Routes.create().addFile(`/static/{css.name}`, css);
-
-constant throughGroup = Routes.create()
+    .addFile('/assets/app.3f9a1c.css', css)
     .add('GET', '/static/app.3f9a1c.css', handleStyles)
-    .addRoutes(files);
-
-// Two paths, no conflict.
-constant apart = Routes.create().addFile(`/{css.name}`, css).addFile(`/{css.path}`, css);
+    .addRoutes(group)
+    .finish();
 
 export constant main = (): string => 'never called';

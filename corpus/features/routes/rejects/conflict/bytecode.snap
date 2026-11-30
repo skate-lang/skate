@@ -1,0 +1,49 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "two routes for one method that a path could take with neither more specific are refused by `finish` as the program loads, the table written out or not: two parameters of different types at one position conflict"
+---
+global g15 pages = index.pages
+
+fn index.handleEntry (src/index.sk8) params=3 captures=0 frame=4
+    ; (request: Request<{ id: integer }>, response: Response, context: {}) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  MakeOk r3, r1                        ; 11:31
+    1  Return r3
+
+fn index.handlePost (src/index.sk8) params=3 captures=0 frame=4
+    ; (request: Request<{ slug: string }>, response: Response, context: {}) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  MakeOk r3, r1                        ; 16:31
+    1  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 25:38
+    1  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type {}                ; 20:18
+    1  Move r14, r0
+    2  Call r14, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r14
+    4  LoadConst r15, type {}
+    5  Move r16, r1
+    6  Call r15, @skate.http.Routes.create<{}>
+    7  Move r9, r15
+    8  LoadConst r10, "GET"                 ; 21:10
+    9  LoadConst r11, "/entries/:id"        ; 21:17
+   10  MakeClosure r12, index.handleEntry   ; 21:33
+   11  LoadConst r13, type { id: integer }  ; 20:18
+   12  Call r9, @skate.http.Routes.add<{ id: integer }>
+   13  Move r4, r9
+   14  LoadConst r5, "GET"                  ; 22:10
+   15  LoadConst r6, "/entries/:slug"       ; 22:17
+   16  MakeClosure r7, index.handlePost     ; 22:35
+   17  LoadConst r8, type { slug: string }  ; 20:18
+   18  Call r4, @skate.http.Routes.add<{ slug: string }>
+   19  Move r3, r4
+   20  Call r3, @skate.http.Routes.finish
+   21  Move r2, r3
+   22  Return r2

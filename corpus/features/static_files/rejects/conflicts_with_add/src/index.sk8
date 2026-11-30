@@ -1,6 +1,6 @@
-// feature: a file's route is a `GET` route like any other in its table: one at the same path as a `GET` handler conflicts with it, in either order
+// feature: a file's route is a `GET` route like any other in its table: one at the same path as a `GET` handler conflicts with it, in either order, and `finish` refuses both as the program loads
 // describes: "@skate.http.sk8"
-// expect: error E0692
+// expect: refused E0692
 
 import @skate.embed [embedFile];
 import @skate.http [Request, Response, Routes];
@@ -13,12 +13,12 @@ constant handleStyles = (
 
 constant stylesheet = embedFile('assets/site.css');
 
-constant fileFirst = Routes.create()
+// The file first at `/site.css`, the handler first at `/print.css`.
+constant pages = Routes.create()
     .addFile('/site.css', stylesheet)
-    .add('GET', '/site.css', handleStyles);
-
-constant handlerFirst = Routes.create()
     .add('GET', '/site.css', handleStyles)
-    .addFile('/site.css', stylesheet);
+    .add('GET', '/print.css', handleStyles)
+    .addFile('/print.css', stylesheet)
+    .finish();
 
 export constant main = (): string => 'never called';

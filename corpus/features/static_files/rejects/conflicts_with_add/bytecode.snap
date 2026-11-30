@@ -1,0 +1,94 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file's route is a `GET` route like any other in its table: one at the same path as a `GET` handler conflicts with it, in either order, and `finish` refuses both as the program loads"
+---
+global g15 stylesheet = index.stylesheet
+global g16 pages = index.pages
+embedded #0 "assets/site.css": 4 bytes, sha256 bb4263d9ed62ec8064343107746123e98499b5e2ba5beab54aff959fcc77e372
+
+fn index.handleStyles (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: {}) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 12:34
+    1  LoadConst r6, "generated"            ; 12:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 12:34
+    3  Move r4, r5
+    4  MakeOk r3, r4                        ; 12:31
+    5  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 24:38
+    1  Return r0
+
+fn index.stylesheet (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
+    0  LoadConst r0, embedded #0 "assets/site.css" ; 14:23
+    1  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=51
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4
+    0  LoadConst r0, type {}                ; 17:18
+    1  Move r24, r0
+    2  Call r24, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r24
+    4  LoadConst r25, type {}
+    5  Move r26, r1
+    6  Call r25, @skate.http.Routes.create<{}>
+    7  Move r2, r25
+    8  LoadConst r3, "/site.css"            ; 18:14
+    9  LoadGlobal r4, g15 stylesheet        ; 18:27
+   10  Copy r27, r2                         ; 17:18
+   11  Copy r28, r3                         ; 18:14
+   12  Copy r29, r4                         ; 18:27
+   13  Call r27, @skate.http.addFile#default.contentType ; 17:18
+   14  Move r5, r27
+   15  Copy r30, r2
+   16  Copy r31, r3                         ; 18:14
+   17  Copy r32, r4                         ; 18:27
+   18  Copy r33, r5                         ; 17:18
+   19  Call r30, @skate.http.addFile#default.immutable
+   20  Move r6, r30
+   21  Move r34, r2
+   22  Move r35, r3                         ; 18:14
+   23  Move r36, r4                         ; 18:27
+   24  Move r37, r5                         ; 17:18
+   25  Move r38, r6
+   26  Call r34, @skate.http.Routes.addFile
+   27  Move r19, r34
+   28  LoadConst r20, "GET"                 ; 19:10
+   29  LoadConst r21, "/site.css"           ; 19:17
+   30  MakeClosure r22, index.handleStyles  ; 19:30
+   31  LoadConst r23, type {}               ; 17:18
+   32  Call r19, @skate.http.Routes.add<{}>
+   33  Move r14, r19
+   34  LoadConst r15, "GET"                 ; 20:10
+   35  LoadConst r16, "/print.css"          ; 20:17
+   36  MakeClosure r17, index.handleStyles  ; 20:31
+   37  LoadConst r18, type {}               ; 17:18
+   38  Call r14, @skate.http.Routes.add<{}>
+   39  Move r7, r14
+   40  LoadConst r8, "/print.css"           ; 21:14
+   41  LoadGlobal r9, g15 stylesheet        ; 21:28
+   42  Copy r39, r7                         ; 17:18
+   43  Copy r40, r8                         ; 21:14
+   44  Copy r41, r9                         ; 21:28
+   45  Call r39, @skate.http.addFile#default.contentType ; 17:18
+   46  Move r10, r39
+   47  Copy r42, r7
+   48  Copy r43, r8                         ; 21:14
+   49  Copy r44, r9                         ; 21:28
+   50  Copy r45, r10                        ; 17:18
+   51  Call r42, @skate.http.addFile#default.immutable
+   52  Move r11, r42
+   53  Move r46, r7
+   54  Move r47, r8                         ; 21:14
+   55  Move r48, r9                         ; 21:28
+   56  Move r49, r10                        ; 17:18
+   57  Move r50, r11
+   58  Call r46, @skate.http.Routes.addFile
+   59  Move r13, r46
+   60  Call r13, @skate.http.Routes.finish
+   61  Move r12, r13
+   62  Return r12

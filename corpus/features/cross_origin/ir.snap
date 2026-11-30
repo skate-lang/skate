@@ -2,8 +2,8 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
-global g15 pages: Routes<{}, {}> = index.pages
-global g16 api: Routes<{}, {}> = index.api
+global g15 pages: Router<{}> = index.pages
+global g16 api: Router<{}> = index.api
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -33,15 +33,15 @@ fn index.sent(method%0: Method, headers%1: Map<string, string>, path%2: string):
     }
 }
 
-fn index.status(table%0: Routes<{}, {}>, request%1: Request): string {
+fn index.status(table%0: Router<{}>, request%1: Request): string {
     let response%2: Response = call @skate.test.createResponse()
     let answered%8: Response = {
         let result%7: Result<Response, Error> = {
-            let arg0%3: Routes<{}, {}> = table%0
+            let arg0%3: Router<{}> = table%0
             let arg1%4: Request = request%1
             let arg2%5: Response = response%2
             let arg3%6: {} = call @skate.http.dispatch#default.context(arg0%3, arg1%4, arg2%5)
-            call @skate.http.Routes.dispatch(arg0%3, arg1%4, arg2%5, arg3%6)
+            call @skate.http.Router.dispatch(arg0%3, arg1%4, arg2%5, arg3%6)
         }
         if(is_failure(result%7), call_value closure index.status#1 [response%2](unwrap_failure(result%7)), unwrap_ok(result%7))
     }
@@ -68,7 +68,7 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     let response%12: Response = call @skate.test.createResponse()
     let refused%21: Response = {
         let result%20: Result<Response, Error> = {
-            let arg0%16: Routes<{}, {}> = g15
+            let arg0%16: Router<{}> = g15
             let arg1%17: Request = {
                 let arg0%13: Method = coerce("POST" to Method)
                 let arg1%14: Map<string, string> = evil%0
@@ -77,7 +77,7 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
             }
             let arg2%18: Response = response%12
             let arg3%19: {} = call @skate.http.dispatch#default.context(arg0%16, arg1%17, arg2%18)
-            call @skate.http.Routes.dispatch(arg0%16, arg1%17, arg2%18, arg3%19)
+            call @skate.http.Router.dispatch(arg0%16, arg1%17, arg2%18, arg3%19)
         }
         if(is_failure(result%20), call_value closure index.main#1 [response%12](unwrap_failure(result%20)), unwrap_ok(result%20))
     }
@@ -143,20 +143,20 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     }) }
 }
 
-fn index.pages(): Routes<{}, {}> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<{}> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: {} = type {}
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type {}, arg1%1)
-    }, coerce("GET" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("POST" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("DELETE" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("GET" to Method), "/about", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {})
+    }, coerce("GET" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("POST" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("DELETE" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}), coerce("GET" to Method), "/about", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}))
 }
 
-fn index.api(): Routes<{}, {}> {
-    return call @skate.http.Routes.add({
+fn index.api(): Router<{}> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add({
         let arg1%0: boolean = false
         let arg0%1: {} = type {}
         call @skate.http.Routes.create(type {}, arg1%0)
-    }, coerce("POST" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {})
+    }, coerce("POST" to Method), "/entries", coerce(index.handleEntries to (request: Request, response: Response, context: {}) => Result<Response, Error>), type {}))
 }
 
 fn index.status#1(error%0: Error): Response captures [response%1: Response] {

@@ -76,7 +76,8 @@ constant pages = Routes.create(Context)
     .add('GET', '/socket', open)
     .add('GET', '/fresh', fresh)
     .add('POST', '/announce', announce)
-    .add('POST', '/flood', flood);
+    .add('POST', '/flood', flood)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

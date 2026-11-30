@@ -4,7 +4,7 @@ description: "every function the server calls is given the context last, so one 
 ---
 global g15 echoes: WebSocketHandler = index.echoes
 global g16 greets: EventStreamHandler = index.greets
-global g17 pages: Routes<Context, Context> = index.pages
+global g17 pages: Router<Context> = index.pages
 global g18 app: Application<Context> = index.app
 global g19 bare: Application<{}> = index.bare
 
@@ -148,12 +148,12 @@ fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): 
     })
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/", coerce(index.handleHome to Handler<Context>), type {}), coerce("GET" to Method), "/site", index.handleSite, type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {}), coerce(index.closeAll to (request: Request, response: Response, next: Handler<Context>, context: Context) => Result<Response, Error>)), coerce("GET" to Method), "/closed", coerce(index.handleHome to Handler<Context>), type {})
+    }, coerce("GET" to Method), "/", coerce(index.handleHome to Handler<Context>), type {}), coerce("GET" to Method), "/site", index.handleSite, type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {}), coerce(index.closeAll to (request: Request, response: Response, next: Handler<Context>, context: Context) => Result<Response, Error>)), coerce("GET" to Method), "/closed", coerce(index.handleHome to Handler<Context>), type {}))
 }
 
 fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
@@ -167,7 +167,7 @@ fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
 
 fn index.app#1(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g17, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g17, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.app#1#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }

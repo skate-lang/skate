@@ -380,6 +380,33 @@ fn served_codes(example: &str) -> Vec<String> {
     codes
 }
 
+/// The diagnostic codes a program whose only file, `src/index.sk8`, has
+/// this text is refused with: its errors, or those a check that runs as
+/// it loads gives (`finish`'s E0692), as every tool that loads it says
+/// them.
+fn refused_codes(example: &str) -> Vec<String> {
+    let root = project_folder(&[("skate.toml".to_string(), write_project_table())]);
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(root.join("src/index.sk8"), example).unwrap();
+    let project = skate_semantics::Project::from_config(&root.join("skate.toml")).unwrap();
+    let codes = match skate_program::load_with(
+        &project,
+        skate_std::natives(),
+        skate_vm::Limits::default().enable_checks(),
+        &Default::default(),
+        skate_program::Tests::LeaveOut,
+    ) {
+        Ok(_) => Vec::new(),
+        Err(
+            skate_program::LoadError::Diagnostics { diagnostics, .. }
+            | skate_program::LoadError::Refused { diagnostics, .. },
+        ) => diagnostics.into_iter().map(|d| d.code).collect(),
+        Err(error) => panic!("{error}"),
+    };
+    let _ = std::fs::remove_dir_all(&root);
+    codes
+}
+
 /// The diagnostic codes `skate doc` reports for a standard-library file
 /// with this text, read in place of `@skate.qr`, which no other file of
 /// the standard library imports.
@@ -814,6 +841,9 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Found by `skate serve` and `skate build`, which serve the
         // entrypoint's `app`.
         let served = *code == "E0727";
+        // Found as the program loads, by a check of the standard
+        // library's that can only run then: `finish`'s.
+        let refused = *code == "E0692";
         // A declared script, against its file.
         let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
@@ -835,6 +865,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
                 script_codes(example)
             } else if served {
                 served_codes(example)
+            } else if refused {
+                refused_codes(example)
             } else if loaded {
                 load_codes(example)
             } else if daemon {

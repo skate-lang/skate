@@ -31,11 +31,11 @@ fn index.show(sent%0: Result<Response, Error>): string {
 
 fn index.main(): { direct: string, refused: string, routed: string } {
     let context%0: Context = Context { "docs" }
-    let routes%3: Routes<Context, Context> = call @skate.http.Routes.add({
+    let routes%3: Router<Context> = call @skate.http.Routes.finish(call @skate.http.Routes.add({
         let arg0%1: Context = type Context
         let arg1%2: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%1)
         call @skate.http.Routes.create(type Context, arg1%2)
-    }, coerce("GET" to Method), "/grace", call index.wrap(index.greet), type {})
+    }, coerce("GET" to Method), "/grace", call index.wrap(index.greet), type {}))
     return record { call index.show(call index.requireName({
         let arg0%4: Method = coerce("GET" to Method)
         let arg1%5: string = "/ada"
@@ -54,7 +54,7 @@ fn index.main(): { direct: string, refused: string, routed: string } {
         let arg5%16: {} = call @skate.http.Request.create#default.params(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15)
         let arg6%17: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15, arg5%16)
         call @skate.http.Request.create(arg0%11, arg1%12, arg2%13, arg3%14, arg4%15, arg5%16, arg6%17, type {})
-    }, call @skate.test.createResponse(), context%0)), call index.show(call @skate.http.Routes.dispatch(routes%3, {
+    }, call @skate.test.createResponse(), context%0)), call index.show(call @skate.http.Router.dispatch(routes%3, {
         let arg0%18: Method = coerce("GET" to Method)
         let arg1%19: string = "/grace"
         let arg2%20: Query = call @skate.http.Request.create#default.query(arg0%18, arg1%19)

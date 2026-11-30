@@ -1,0 +1,14 @@
+// feature: a route table can't be built but through its own functions: copying one with its handlers taken away, which used to type-check and crash inside `dispatch` on the first request, is refused when the program is checked
+// describes: "@skate.http.sk8"
+// expect: error E0427
+
+import @skate.http [Request, Response, Routes];
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+
+constant pages = Routes.create().add('GET', '/', handleHome);
+
+constant forged: Routes<{}> = Routes({ ...pages, handlers: [] });
+
+export constant main = (): string => 'never called';

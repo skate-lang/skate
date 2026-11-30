@@ -160,15 +160,30 @@ SOURCE_FILE
                       FIELD_EXPR
                         CALL_EXPR
                           FIELD_EXPR
-                            NAME_REF
-                              IDENT "Routes"
+                            CALL_EXPR
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "Routes"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "create"
+                              ARG_LIST
+                                L_PAREN "("
+                                NAME_REF
+                                  IDENT "Context"
+                                R_PAREN ")"
+                            WHITESPACE "\n    "
                             DOT "."
                             NAME_REF
-                              IDENT "create"
+                              IDENT "addFile"
                           ARG_LIST
                             L_PAREN "("
+                            LITERAL
+                              STRING "'/css/site.css'"
+                            COMMA ","
+                            WHITESPACE " "
                             NAME_REF
-                              IDENT "Context"
+                              IDENT "site"
                             R_PAREN ")"
                         WHITESPACE "\n    "
                         DOT "."
@@ -177,11 +192,11 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         LITERAL
-                          STRING "'/css/site.css'"
+                          STRING "'/css/next.css'"
                         COMMA ","
                         WHITESPACE " "
                         NAME_REF
-                          IDENT "site"
+                          IDENT "next"
                         R_PAREN ")"
                     WHITESPACE "\n    "
                     DOT "."
@@ -190,11 +205,15 @@ SOURCE_FILE
                   ARG_LIST
                     L_PAREN "("
                     LITERAL
-                      STRING "'/css/next.css'"
+                      STRING "'/plain.css'"
                     COMMA ","
                     WHITESPACE " "
                     NAME_REF
-                      IDENT "next"
+                      IDENT "site"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'text/plain; charset=utf-8'"
                     R_PAREN ")"
                 WHITESPACE "\n    "
                 DOT "."
@@ -203,15 +222,17 @@ SOURCE_FILE
               ARG_LIST
                 L_PAREN "("
                 LITERAL
-                  STRING "'/plain.css'"
+                  STRING "'/logo.png'"
                 COMMA ","
                 WHITESPACE " "
-                NAME_REF
-                  IDENT "site"
-                COMMA ","
-                WHITESPACE " "
-                LITERAL
-                  STRING "'text/plain; charset=utf-8'"
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "embedFile"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'assets/LOGO.PNG'"
+                    R_PAREN ")"
                 R_PAREN ")"
             WHITESPACE "\n    "
             DOT "."
@@ -220,7 +241,7 @@ SOURCE_FILE
           ARG_LIST
             L_PAREN "("
             LITERAL
-              STRING "'/logo.png'"
+              STRING "'/chair.glb'"
             COMMA ","
             WHITESPACE " "
             CALL_EXPR
@@ -229,31 +250,19 @@ SOURCE_FILE
               ARG_LIST
                 L_PAREN "("
                 LITERAL
-                  STRING "'assets/LOGO.PNG'"
+                  STRING "'assets/chair.glb'"
                 R_PAREN ")"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'model/gltf-binary'"
             R_PAREN ")"
         WHITESPACE "\n    "
         DOT "."
         NAME_REF
-          IDENT "addFile"
+          IDENT "finish"
       ARG_LIST
         L_PAREN "("
-        LITERAL
-          STRING "'/chair.glb'"
-        COMMA ","
-        WHITESPACE " "
-        CALL_EXPR
-          NAME_REF
-            IDENT "embedFile"
-          ARG_LIST
-            L_PAREN "("
-            LITERAL
-              STRING "'assets/chair.glb'"
-            R_PAREN ")"
-        COMMA ","
-        WHITESPACE " "
-        LITERAL
-          STRING "'model/gltf-binary'"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"

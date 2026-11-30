@@ -1,8 +1,10 @@
-// A group added under a prefix the program computes can't be checked
-// when the program is, so the table refuses a route of the group that
-// conflicts with one already there as the program loads, naming both
-// full patterns: `skate check` passes it, and loading stops. The
-// request-pipeline feature case covers the same table read statically.
+// A group added under a prefix the program computes joins the table it's
+// added to, and `finish` refuses a route of the group that conflicts
+// with one of the table's as the program loads, naming both full
+// patterns and labelling the `addRoutes` it came through. The two
+// differ (a plain `:id` and a constrained one), so this is a conflict
+// and not one route added twice. The request-pipeline feature's
+// `conflict_across_groups` rejection runs one through every stage.
 import @skate.http [Request, Response, Routes];
 
 constant handleEntry = (
@@ -17,7 +19,8 @@ constant letter = 'a';
 constant section = `/{letter}`;
 
 constant pages = Routes.create()
-    .add('GET', '/a/entries/:id', handleEntry)
-    .addRoutes(group, prefix = section);
+    .add('GET', '/a/entries/:id(\\d+)', handleEntry)
+    .addRoutes(group, prefix = section)
+    .finish();
 
-export constant main = (): integer => pages.methods.length;
+export constant main = (): string => 'never called';

@@ -1,8 +1,19 @@
 ---
 source: crates/skate-program/tests/programs.rs
 expression: error
-input_file: corpus/vm/err/group_conflict/skate.toml
+input_file: corpus/vm/err/group_conflict/src/index.sk8
 ---
-the routes `GET /a/entries/:id` and `GET /a/entries/:id` conflict: a path can match both, and neither is more specific
-    at addRoutes (<@skate.http>:1458:5)
-    at pages (src/index.sk8:19:18)
+error[E0692]: the routes `GET /a/entries/:id(\d+)` and `GET /a/entries/:id` conflict
+   ╭▸ src/index.sk8:16:18
+   │
+16 │ constant group = Routes.create().add('GET', '/entries/:id', handleEntry);
+   │                  ━━━━━━ adds `GET /a/entries/:id`
+   ‡
+21 │ constant pages = Routes.create()
+   │                  ┬─────
+   │                  │
+   │                  added under `/a` here
+   │                  adds `GET /a/entries/:id(\d+)`, which it conflicts with
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one

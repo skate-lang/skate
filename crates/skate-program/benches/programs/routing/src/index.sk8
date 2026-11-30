@@ -3,7 +3,7 @@
 // takes the last route added, with an `:id`; a miss is a path no route
 // has, which differs from every route at its first segment.
 
-import @skate.http [Request, Response, Routes];
+import @skate.http [Request, Response, Router, Routes];
 import @skate.test [createResponse];
 
 constant handleList = (request: Request, response: Response): Result<Response, Error> =>
@@ -27,12 +27,12 @@ constant table = (count: integer): Routes<{}> => {
     return routes;
 };
 
-constant ten = table(10);
-constant hundred = table(100);
-constant thousand = table(1000);
+constant ten = table(10).finish();
+constant hundred = table(100).finish();
+constant thousand = table(1000).finish();
 
 // The status the table answers `GET path` with.
-constant status = (routes: Routes<{}>, path: string): integer => {
+constant status = (routes: Router<{}>, path: string): integer => {
     constant response = createResponse();
     return match (routes.dispatch(Request.create('GET', path), response)) {
         failed: Error => response.answer(failed).status,

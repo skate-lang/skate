@@ -1,0 +1,42 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route path computed from an embedded file is the file's real path by the time `finish` checks the table, so it conflicts with the same path written out, through a group too, and not with a path that only looks like its pattern"
+---
+error[E0692]: the routes `GET /app.3f9a1c.css` and `GET /app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:22:18
+   │
+22 │ constant files = Routes.create()
+   │                  ┯━━━━━
+   │                  │
+   │                  adds `GET /app.3f9a1c.css`
+   │                  adds `GET /app.3f9a1c.css`, which it conflicts with
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /assets/app.3f9a1c.css` and `GET /assets/app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:22:18
+   │
+22 │ constant files = Routes.create()
+   │                  ┯━━━━━
+   │                  │
+   │                  adds `GET /assets/app.3f9a1c.css`
+   │                  adds `GET /assets/app.3f9a1c.css`, which it conflicts with
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one
+
+error[E0692]: the routes `GET /static/app.3f9a1c.css` and `GET /static/app.3f9a1c.css` conflict
+   ╭▸ src/index.sk8:17:18
+   │
+17 │ constant group = Routes.create().addFile(`/static/{css.name}`, css);
+   │                  ━━━━━━ adds `GET /static/app.3f9a1c.css`
+   ‡
+22 │ constant files = Routes.create()
+   │                  ┬─────
+   │                  │
+   │                  added with its group here
+   │                  adds `GET /static/app.3f9a1c.css`, which it conflicts with
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one

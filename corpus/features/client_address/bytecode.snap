@@ -253,7 +253,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=103
   115  Move r49, r67
   116  Copy r50, r17                        ; 67:9
   117  MakeRecord r51, Context, r75         ; 68:9
-  118  Call r48, @skate.http.Routes.dispatch ; 65:23
+  118  Call r48, @skate.http.Router.dispatch ; 65:23
   119  Move r25, r48
   120  IsFailure r76, r25
   121  JumpIfFalse r76, -> 129
@@ -390,24 +390,26 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=103
   252  MakeRecord r48, { given: string, none: string, routed: string, socket: string, unread: string }, r98 ; 74:12
   253  Return r48
 
-fn index.pages (src/index.sk8) params=0 captures=0 frame=11
-    ; () => Result<Routes<Context, Context>, $Error>
+fn index.pages (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Router<Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 32:32
-    1  Move r8, r0
-    2  Call r8, @skate.http.Routes.create#default.checkOrigin ; 32:18
-    3  Move r1, r8
-    4  LoadConst r9, type Context           ; 32:32
-    5  Move r10, r1                         ; 32:18
-    6  Call r9, @skate.http.Routes.create<Context>
-    7  Move r3, r9
-    8  LoadConst r4, "GET"                  ; 32:45
-    9  LoadConst r5, "/entries/:id"         ; 32:52
-   10  MakeClosure r6, index.showEntry      ; 32:68
-   11  LoadConst r7, type { id: integer }   ; 32:18
-   12  Call r3, @skate.http.Routes.add<{ id: integer }>
-   13  Move r2, r3
-   14  Return r2
+    1  Move r9, r0
+    2  Call r9, @skate.http.Routes.create#default.checkOrigin ; 32:18
+    3  Move r1, r9
+    4  LoadConst r10, type Context          ; 32:32
+    5  Move r11, r1                         ; 32:18
+    6  Call r10, @skate.http.Routes.create<Context>
+    7  Move r4, r10
+    8  LoadConst r5, "GET"                  ; 32:45
+    9  LoadConst r6, "/entries/:id"         ; 32:52
+   10  MakeClosure r7, index.showEntry      ; 32:68
+   11  LoadConst r8, type { id: integer }   ; 32:18
+   12  Call r4, @skate.http.Routes.add<{ id: integer }>
+   13  Move r3, r4
+   14  Call r3, @skate.http.Routes.finish
+   15  Move r2, r3
+   16  Return r2
 
 fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
     ; (error: Forbidden | UpgradeRequired) => Response; captures (response: Response)

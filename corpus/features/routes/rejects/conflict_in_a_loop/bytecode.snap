@@ -1,0 +1,62 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a table built in a loop is checked by `finish` like one written out: two routes it adds that conflict, `/:id/edit` and `/entries/:id` (each more specific somewhere, so `/entries/edit` has no winner), refuse the program as it loads, though `skate check` passes it"
+---
+global g15 pages = index.pages
+
+fn index.handleItem (src/index.sk8) params=2 captures=0 frame=7
+    ; (request: Request<{ id: string }>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  Move r4, r1                          ; 10:34
+    1  GetField r6, r0, .params, #4         ; 10:51
+    2  GetField r5, r6, .id, #0
+    3  Call r4, @skate.http.$M extends Message.setText ; 10:34
+    4  Move r3, r4
+    5  MakeOk r2, r3                        ; 10:31
+    6  Return r2
+
+fn index.build (src/index.sk8) params=1 captures=0 frame=12
+    ; (patterns: string[]) => Routes<{}, {}>
+    ; r0=patterns r1=arg0 r2=arg1 r3=table r4=items r5=index r6=pattern
+    0  LoadConst r1, type {}                ; 13:21
+    1  Move r7, r1
+    2  Call r7, @skate.http.Routes.create#default.checkOrigin
+    3  Move r2, r7
+    4  LoadConst r8, type {}
+    5  Move r9, r2
+    6  Call r8, @skate.http.Routes.create<{}>
+    7  Move r3, r8
+    8  Move r4, r0                          ; 14:30
+    9  LoadInt r5, 0                        ; 14:5
+   10  ArrayLen r8, r4
+   11  CmpS64 r7, r5, r8, >=
+   12  JumpIfTrue r7, -> 24
+   13  ArrayElement r6, r4, r5
+   14  LoadInt r7, 1
+   15  AddS64 r5, r5, r7
+   16  Move r7, r3                          ; 15:17
+   17  LoadConst r8, "GET"                  ; 15:27
+   18  Move r9, r6                          ; 15:34
+   19  MakeClosure r10, index.handleItem    ; 15:43
+   20  LoadConst r11, type { id: string }   ; 15:17
+   21  Call r7, @skate.http.Routes.add<{ id: string }>
+   22  Move r3, r7
+   23  Jump -> 10
+   24  Move r7, r3                          ; 17:12
+   25  Return r7
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 22:38
+    1  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Router<{}>, $Error>
+    0  LoadConst r3, "/:id/edit"            ; 20:25
+    1  LoadConst r4, "/entries/:id"         ; 20:38
+    2  MakeArray r2, r3, 2                  ; 20:24
+    3  Call r2, index.build                 ; 20:18
+    4  Move r1, r2
+    5  Call r1, @skate.http.Routes.finish
+    6  Move r0, r1
+    7  Return r0

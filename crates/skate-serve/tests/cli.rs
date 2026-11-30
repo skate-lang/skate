@@ -1621,7 +1621,7 @@ fn answers_head_without_a_body() {
         "import @skate.http [Application, Request, Response, Routes];\n\
          constant handleHome = (request: Request, response: Response, context: {}): Result<Response, Error> =>\n    \
          ok(response.setText('the page'));\n\
-         constant pages = Routes.create().add('GET', '/', handleHome);\n\
+         constant pages = Routes.create().add('GET', '/', handleHome).finish();\n\
          constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
          pages.dispatch(request, response).catch((error) => ok(response.answer(error)));\n\
          export constant app = Application.create(onRequest = respond, context = {});\n",
@@ -1698,7 +1698,7 @@ fn serves_an_embedded_file() {
         "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
         "import @skate.embed [embedFile];\n\
          import @skate.http [Application, Request, Response, Routes];\n\
-         constant pages = Routes.create().addFile('/site.css', embedFile('assets/site.css'));\n\
+         constant pages = Routes.create().addFile('/site.css', embedFile('assets/site.css')).finish();\n\
          constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
          pages.dispatch(request, response).catch((error) => ok(response.answer(error)));\n\
          export constant app = Application.create(onRequest = respond, context = {});\n",
@@ -1768,7 +1768,7 @@ fn a_served_route_table_refuses_a_cross_origin_post() {
         "import @skate.http [Application, Request, Response, Routes];\n\
          constant handleSign = (request: Request, response: Response, context: {}): Result<Response, Error> =>\n    \
          ok(response.setText('signed'));\n\
-         constant pages = Routes.create().add('POST', '/sign', handleSign);\n\
+         constant pages = Routes.create().add('POST', '/sign', handleSign).finish();\n\
          constant respond = (request: Request, response: Response, context: {}): Response =>\n    \
          pages.dispatch(request, response).catch((error) => ok(response.answer(error)));\n\
          export constant app = Application.create(onRequest = respond, context = {});\n",

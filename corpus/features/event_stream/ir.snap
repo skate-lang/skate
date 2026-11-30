@@ -5,7 +5,7 @@ description: "Event streams: a `GET` handler answers with `response.setEventStre
 global g15 empty: string[] = index.empty
 global g16 member: EventStreamHandler<Context> = index.member
 global g17 silent: EventStreamHandler<Context> = index.silent
-global g18 pages: Routes<Context, Context> = index.pages
+global g18 pages: Router<Context> = index.pages
 global g19 groups: ConnectionGroups = index.groups
 global g20 notes: Shared<string[]> = index.notes
 global g21 app: Application<Context> = index.app
@@ -168,7 +168,7 @@ fn index.announce(request%0: Request, response%1: Response, context%2: Context):
 
 fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g18, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g18, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
@@ -441,8 +441,8 @@ fn index.pages#1(request%0: Request, response%1: Response, context%2: Context): 
     } to Result<Response, Error>)
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
@@ -462,7 +462,7 @@ fn index.pages(): Routes<Context, Context> {
         let arg0%8: ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null = coerce(index.whoAsks to ((stream: EventStream, state: {}, context: Context) => Result<{}, Error>) | null)
         let arg1%9: ((stream: EventStream, state: {}, context: Context) => Result<void, Error>) | null = call @skate.http.EventStreamHandler.create#default.onClose(arg0%8)
         call @skate.http.EventStreamHandler.create(arg0%8, arg1%9)
-    }, record {  }), type {}), coerce("GET" to Method), "/silent", call index.streamed(g17, record {  }), type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("POST" to Method), "/announce", index.announce, type {})
+    }, record {  }), type {}), coerce("GET" to Method), "/silent", call index.streamed(g17, record {  }), type {}), coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("POST" to Method), "/announce", index.announce, type {}))
 }
 
 fn index.respond#1(error%0: Error): Response captures [response%1: Response] {

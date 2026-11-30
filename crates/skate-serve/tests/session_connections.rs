@@ -342,7 +342,8 @@ constant pages = Routes.create(Context)
     .add('POST', '/signin', signIn)
     .add('POST', '/signout', signOut)
     .add('POST', '/bump', bump)
-    .add('GET', '/whoami', whoAmI);
+    .add('GET', '/whoami', whoAmI)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

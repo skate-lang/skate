@@ -1,0 +1,14 @@
+// feature: a `Routes` table still being built has no `dispatch`: only the `Router` its `finish()` makes does, and the fix says so
+// describes: "@skate.http.sk8"
+// expect: error E0325
+
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+
+constant pages = Routes.create().add('GET', '/', handleHome);
+
+export constant main = (): integer =>
+    (pages.dispatch(Request.create('GET', '/'), createResponse()) ?? panic('no route')).status;

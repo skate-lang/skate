@@ -1,0 +1,79 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`finish` reports every conflict in a table at once, each with both of its routes, not only the first it finds: two pairs that conflict for reasons of their own, and a route between them that conflicts with neither"
+---
+global g15 pages = index.pages
+
+fn index.handleEntry (src/index.sk8) params=2 captures=0 frame=3
+    ; (request: Request<{ id: integer }>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  MakeOk r2, r1                        ; 10:31
+    1  Return r2
+
+fn index.handleSlug (src/index.sk8) params=2 captures=0 frame=3
+    ; (request: Request<{ slug: string }>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  MakeOk r2, r1                        ; 14:31
+    1  Return r2
+
+fn index.handleNew (src/index.sk8) params=2 captures=0 frame=3
+    ; (request: Request<{}>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  MakeOk r2, r1                        ; 16:5
+    1  Return r2
+
+fn index.handleName (src/index.sk8) params=2 captures=0 frame=3
+    ; (request: Request<{ name: string }>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  MakeOk r2, r1                        ; 20:31
+    1  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 30:38
+    1  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=32
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type {}                ; 22:18
+    1  Move r29, r0
+    2  Call r29, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r29
+    4  LoadConst r30, type {}
+    5  Move r31, r1
+    6  Call r30, @skate.http.Routes.create<{}>
+    7  Move r24, r30
+    8  LoadConst r25, "GET"                 ; 23:10
+    9  LoadConst r26, "/entries/:id"        ; 23:17
+   10  MakeClosure r27, index.handleEntry   ; 23:33
+   11  LoadConst r28, type { id: integer }  ; 22:18
+   12  Call r24, @skate.http.Routes.add<{ id: integer }>
+   13  Move r19, r24
+   14  LoadConst r20, "GET"                 ; 24:10
+   15  LoadConst r21, "/entries/new"        ; 24:17
+   16  MakeClosure r22, index.handleNew     ; 24:33
+   17  LoadConst r23, type {}               ; 22:18
+   18  Call r19, @skate.http.Routes.add<{}>
+   19  Move r14, r19
+   20  LoadConst r15, "GET"                 ; 25:10
+   21  LoadConst r16, "/files/:name"        ; 25:17
+   22  MakeClosure r17, index.handleName    ; 25:33
+   23  LoadConst r18, type { name: string } ; 22:18
+   24  Call r14, @skate.http.Routes.add<{ name: string }>
+   25  Move r9, r14
+   26  LoadConst r10, "GET"                 ; 26:10
+   27  LoadConst r11, "/entries/:slug"      ; 26:17
+   28  MakeClosure r12, index.handleSlug    ; 26:35
+   29  LoadConst r13, type { slug: string } ; 22:18
+   30  Call r9, @skate.http.Routes.add<{ slug: string }>
+   31  Move r4, r9
+   32  LoadConst r5, "GET"                  ; 27:10
+   33  LoadConst r6, "/files/:name(\\w+)"   ; 27:17
+   34  MakeClosure r7, index.handleName     ; 27:39
+   35  LoadConst r8, type { name: string }  ; 22:18
+   36  Call r4, @skate.http.Routes.add<{ name: string }>
+   37  Move r3, r4
+   38  Call r3, @skate.http.Routes.finish
+   39  Move r2, r3
+   40  Return r2

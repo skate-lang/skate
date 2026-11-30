@@ -85,175 +85,177 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=132
     0  LoadConst r25, "docs"                ; 44:40
     1  MakeRecord r0, Context, r25          ; 44:32
     2  LoadConst r1, type Context           ; 45:37
-    3  Move r30, r1
-    4  Call r30, @skate.http.Routes.create#default.checkOrigin ; 45:23
-    5  Move r2, r30
-    6  LoadConst r31, type Context          ; 45:37
-    7  Move r32, r2                         ; 45:23
-    8  Call r31, @skate.http.Routes.create<Context>
-    9  Move r25, r31
-   10  LoadConst r26, "GET"                 ; 45:50
-   11  LoadConst r27, "/grace"              ; 45:57
-   12  MakeClosure r33, index.greet         ; 45:72
-   13  Call r33, index.wrap                 ; 45:67
-   14  Move r28, r33
-   15  LoadConst r29, type {}               ; 45:23
-   16  Call r25, @skate.http.Routes.add<{}>
-   17  Move r3, r25
-   18  LoadConst r4, "GET"                  ; 47:49
-   19  LoadConst r5, "/ada"                 ; 47:56
-   20  Copy r34, r4                         ; 47:49
-   21  Copy r35, r5                         ; 47:56
-   22  Call r34, @skate.http.Request.create#default.query ; 47:34
-   23  Move r6, r34
-   24  Copy r36, r4                         ; 47:49
-   25  Copy r37, r5                         ; 47:56
-   26  Copy r38, r6                         ; 47:34
-   27  Call r36, @skate.http.Request.create#default.headers
-   28  Move r7, r36
-   29  Copy r39, r4                         ; 47:49
-   30  Copy r40, r5                         ; 47:56
-   31  Copy r41, r6                         ; 47:34
-   32  Copy r42, r7
-   33  Call r39, @skate.http.Request.create#default.body
-   34  Move r8, r39
-   35  Copy r43, r4                         ; 47:49
-   36  Copy r44, r5                         ; 47:56
-   37  Copy r45, r6                         ; 47:34
-   38  Copy r46, r7
-   39  Copy r47, r8
-   40  Call r43, @skate.http.Request.create#default.params
-   41  Move r9, r43
-   42  Copy r48, r4                         ; 47:49
-   43  Copy r49, r5                         ; 47:56
-   44  Copy r50, r6                         ; 47:34
-   45  Copy r51, r7
-   46  Copy r52, r8
-   47  Copy r53, r9
-   48  Call r48, @skate.http.Request.create#default.clientAddress
-   49  Move r10, r48
-   50  Move r54, r4                         ; 47:49
-   51  Move r55, r5                         ; 47:56
-   52  Move r56, r6                         ; 47:34
-   53  Move r57, r7
-   54  Move r58, r8
-   55  Move r59, r9
-   56  Move r60, r10
-   57  LoadConst r61, type {}
-   58  Call r54, @skate.http.Request.create
-   59  Move r30, r54
-   60  Call r62, @skate.test.createResponse ; 47:65
-   61  Move r31, r62
-   62  MakeClosure r32, index.greet         ; 47:83
-   63  Copy r33, r0                         ; 47:90
-   64  Call r30, index.requireName          ; 47:22
-   65  Move r29, r30
-   66  Call r29, index.show                 ; 47:17
-   67  Move r26, r29
-   68  MakeClosure r65, index.greet         ; 48:28
-   69  Call r65, index.wrap                 ; 48:23
-   70  Move r64, r65
-   71  LoadConst r11, "GET"                 ; 48:50
-   72  LoadConst r12, "/"                   ; 48:57
-   73  Copy r69, r11                        ; 48:50
-   74  Copy r70, r12                        ; 48:57
-   75  Call r69, @skate.http.Request.create#default.query ; 48:35
-   76  Move r13, r69
-   77  Copy r71, r11                        ; 48:50
-   78  Copy r72, r12                        ; 48:57
-   79  Copy r73, r13                        ; 48:35
-   80  Call r71, @skate.http.Request.create#default.headers
-   81  Move r14, r71
-   82  Copy r74, r11                        ; 48:50
-   83  Copy r75, r12                        ; 48:57
-   84  Copy r76, r13                        ; 48:35
-   85  Copy r77, r14
-   86  Call r74, @skate.http.Request.create#default.body
-   87  Move r15, r74
-   88  Copy r78, r11                        ; 48:50
-   89  Copy r79, r12                        ; 48:57
-   90  Copy r80, r13                        ; 48:35
-   91  Copy r81, r14
-   92  Copy r82, r15
-   93  Call r78, @skate.http.Request.create#default.params
-   94  Move r16, r78
-   95  Copy r83, r11                        ; 48:50
-   96  Copy r84, r12                        ; 48:57
-   97  Copy r85, r13                        ; 48:35
-   98  Copy r86, r14
-   99  Copy r87, r15
-  100  Copy r88, r16
-  101  Call r83, @skate.http.Request.create#default.clientAddress
-  102  Move r17, r83
-  103  Move r89, r11                        ; 48:50
-  104  Move r90, r12                        ; 48:57
-  105  Move r91, r13                        ; 48:35
-  106  Move r92, r14
-  107  Move r93, r15
-  108  Move r94, r16
-  109  Move r95, r17
-  110  LoadConst r96, type {}
-  111  Call r89, @skate.http.Request.create
-  112  Move r66, r89
-  113  Call r97, @skate.test.createResponse ; 48:63
-  114  Move r67, r97
-  115  Copy r68, r0                         ; 48:81
-  116  CallClosure r64, r66, 3              ; 48:23
-  117  Move r63, r66
-  118  Call r63, index.show                 ; 48:18
-  119  Move r27, r63
-  120  Move r99, r3                         ; 49:22
-  121  LoadConst r18, "GET"                 ; 49:53
-  122  LoadConst r19, "/grace"              ; 49:60
-  123  Copy r103, r18                       ; 49:53
-  124  Copy r104, r19                       ; 49:60
-  125  Call r103, @skate.http.Request.create#default.query ; 49:38
-  126  Move r20, r103
-  127  Copy r105, r18                       ; 49:53
-  128  Copy r106, r19                       ; 49:60
-  129  Copy r107, r20                       ; 49:38
-  130  Call r105, @skate.http.Request.create#default.headers
-  131  Move r21, r105
-  132  Copy r108, r18                       ; 49:53
-  133  Copy r109, r19                       ; 49:60
-  134  Copy r110, r20                       ; 49:38
-  135  Copy r111, r21
-  136  Call r108, @skate.http.Request.create#default.body
-  137  Move r22, r108
-  138  Copy r112, r18                       ; 49:53
-  139  Copy r113, r19                       ; 49:60
-  140  Copy r114, r20                       ; 49:38
-  141  Copy r115, r21
-  142  Copy r116, r22
-  143  Call r112, @skate.http.Request.create#default.params
-  144  Move r23, r112
-  145  Copy r117, r18                       ; 49:53
-  146  Copy r118, r19                       ; 49:60
-  147  Copy r119, r20                       ; 49:38
-  148  Copy r120, r21
-  149  Copy r121, r22
-  150  Copy r122, r23
-  151  Call r117, @skate.http.Request.create#default.clientAddress
-  152  Move r24, r117
-  153  Move r123, r18                       ; 49:53
-  154  Move r124, r19                       ; 49:60
-  155  Move r125, r20                       ; 49:38
-  156  Move r126, r21
-  157  Move r127, r22
-  158  Move r128, r23
-  159  Move r129, r24
-  160  LoadConst r130, type {}
-  161  Call r123, @skate.http.Request.create
-  162  Move r100, r123
-  163  Call r131, @skate.test.createResponse ; 49:71
-  164  Move r101, r131
-  165  Move r102, r0                        ; 49:89
-  166  Call r99, @skate.http.Routes.dispatch ; 49:22
-  167  Move r98, r99
-  168  Call r98, index.show                 ; 49:17
-  169  Move r28, r98
-  170  MakeRecord r25, { direct: string, refused: string, routed: string }, r26 ; 46:12
-  171  Return r25
+    3  Move r31, r1
+    4  Call r31, @skate.http.Routes.create#default.checkOrigin ; 45:23
+    5  Move r2, r31
+    6  LoadConst r32, type Context          ; 45:37
+    7  Move r33, r2                         ; 45:23
+    8  Call r32, @skate.http.Routes.create<Context>
+    9  Move r26, r32
+   10  LoadConst r27, "GET"                 ; 45:50
+   11  LoadConst r28, "/grace"              ; 45:57
+   12  MakeClosure r34, index.greet         ; 45:72
+   13  Call r34, index.wrap                 ; 45:67
+   14  Move r29, r34
+   15  LoadConst r30, type {}               ; 45:23
+   16  Call r26, @skate.http.Routes.add<{}>
+   17  Move r25, r26
+   18  Call r25, @skate.http.Routes.finish
+   19  Move r3, r25
+   20  LoadConst r4, "GET"                  ; 47:49
+   21  LoadConst r5, "/ada"                 ; 47:56
+   22  Copy r34, r4                         ; 47:49
+   23  Copy r35, r5                         ; 47:56
+   24  Call r34, @skate.http.Request.create#default.query ; 47:34
+   25  Move r6, r34
+   26  Copy r36, r4                         ; 47:49
+   27  Copy r37, r5                         ; 47:56
+   28  Copy r38, r6                         ; 47:34
+   29  Call r36, @skate.http.Request.create#default.headers
+   30  Move r7, r36
+   31  Copy r39, r4                         ; 47:49
+   32  Copy r40, r5                         ; 47:56
+   33  Copy r41, r6                         ; 47:34
+   34  Copy r42, r7
+   35  Call r39, @skate.http.Request.create#default.body
+   36  Move r8, r39
+   37  Copy r43, r4                         ; 47:49
+   38  Copy r44, r5                         ; 47:56
+   39  Copy r45, r6                         ; 47:34
+   40  Copy r46, r7
+   41  Copy r47, r8
+   42  Call r43, @skate.http.Request.create#default.params
+   43  Move r9, r43
+   44  Copy r48, r4                         ; 47:49
+   45  Copy r49, r5                         ; 47:56
+   46  Copy r50, r6                         ; 47:34
+   47  Copy r51, r7
+   48  Copy r52, r8
+   49  Copy r53, r9
+   50  Call r48, @skate.http.Request.create#default.clientAddress
+   51  Move r10, r48
+   52  Move r54, r4                         ; 47:49
+   53  Move r55, r5                         ; 47:56
+   54  Move r56, r6                         ; 47:34
+   55  Move r57, r7
+   56  Move r58, r8
+   57  Move r59, r9
+   58  Move r60, r10
+   59  LoadConst r61, type {}
+   60  Call r54, @skate.http.Request.create
+   61  Move r30, r54
+   62  Call r62, @skate.test.createResponse ; 47:65
+   63  Move r31, r62
+   64  MakeClosure r32, index.greet         ; 47:83
+   65  Copy r33, r0                         ; 47:90
+   66  Call r30, index.requireName          ; 47:22
+   67  Move r29, r30
+   68  Call r29, index.show                 ; 47:17
+   69  Move r26, r29
+   70  MakeClosure r65, index.greet         ; 48:28
+   71  Call r65, index.wrap                 ; 48:23
+   72  Move r64, r65
+   73  LoadConst r11, "GET"                 ; 48:50
+   74  LoadConst r12, "/"                   ; 48:57
+   75  Copy r69, r11                        ; 48:50
+   76  Copy r70, r12                        ; 48:57
+   77  Call r69, @skate.http.Request.create#default.query ; 48:35
+   78  Move r13, r69
+   79  Copy r71, r11                        ; 48:50
+   80  Copy r72, r12                        ; 48:57
+   81  Copy r73, r13                        ; 48:35
+   82  Call r71, @skate.http.Request.create#default.headers
+   83  Move r14, r71
+   84  Copy r74, r11                        ; 48:50
+   85  Copy r75, r12                        ; 48:57
+   86  Copy r76, r13                        ; 48:35
+   87  Copy r77, r14
+   88  Call r74, @skate.http.Request.create#default.body
+   89  Move r15, r74
+   90  Copy r78, r11                        ; 48:50
+   91  Copy r79, r12                        ; 48:57
+   92  Copy r80, r13                        ; 48:35
+   93  Copy r81, r14
+   94  Copy r82, r15
+   95  Call r78, @skate.http.Request.create#default.params
+   96  Move r16, r78
+   97  Copy r83, r11                        ; 48:50
+   98  Copy r84, r12                        ; 48:57
+   99  Copy r85, r13                        ; 48:35
+  100  Copy r86, r14
+  101  Copy r87, r15
+  102  Copy r88, r16
+  103  Call r83, @skate.http.Request.create#default.clientAddress
+  104  Move r17, r83
+  105  Move r89, r11                        ; 48:50
+  106  Move r90, r12                        ; 48:57
+  107  Move r91, r13                        ; 48:35
+  108  Move r92, r14
+  109  Move r93, r15
+  110  Move r94, r16
+  111  Move r95, r17
+  112  LoadConst r96, type {}
+  113  Call r89, @skate.http.Request.create
+  114  Move r66, r89
+  115  Call r97, @skate.test.createResponse ; 48:63
+  116  Move r67, r97
+  117  Copy r68, r0                         ; 48:81
+  118  CallClosure r64, r66, 3              ; 48:23
+  119  Move r63, r66
+  120  Call r63, index.show                 ; 48:18
+  121  Move r27, r63
+  122  Move r99, r3                         ; 49:22
+  123  LoadConst r18, "GET"                 ; 49:53
+  124  LoadConst r19, "/grace"              ; 49:60
+  125  Copy r103, r18                       ; 49:53
+  126  Copy r104, r19                       ; 49:60
+  127  Call r103, @skate.http.Request.create#default.query ; 49:38
+  128  Move r20, r103
+  129  Copy r105, r18                       ; 49:53
+  130  Copy r106, r19                       ; 49:60
+  131  Copy r107, r20                       ; 49:38
+  132  Call r105, @skate.http.Request.create#default.headers
+  133  Move r21, r105
+  134  Copy r108, r18                       ; 49:53
+  135  Copy r109, r19                       ; 49:60
+  136  Copy r110, r20                       ; 49:38
+  137  Copy r111, r21
+  138  Call r108, @skate.http.Request.create#default.body
+  139  Move r22, r108
+  140  Copy r112, r18                       ; 49:53
+  141  Copy r113, r19                       ; 49:60
+  142  Copy r114, r20                       ; 49:38
+  143  Copy r115, r21
+  144  Copy r116, r22
+  145  Call r112, @skate.http.Request.create#default.params
+  146  Move r23, r112
+  147  Copy r117, r18                       ; 49:53
+  148  Copy r118, r19                       ; 49:60
+  149  Copy r119, r20                       ; 49:38
+  150  Copy r120, r21
+  151  Copy r121, r22
+  152  Copy r122, r23
+  153  Call r117, @skate.http.Request.create#default.clientAddress
+  154  Move r24, r117
+  155  Move r123, r18                       ; 49:53
+  156  Move r124, r19                       ; 49:60
+  157  Move r125, r20                       ; 49:38
+  158  Move r126, r21
+  159  Move r127, r22
+  160  Move r128, r23
+  161  Move r129, r24
+  162  LoadConst r130, type {}
+  163  Call r123, @skate.http.Request.create
+  164  Move r100, r123
+  165  Call r131, @skate.test.createResponse ; 49:71
+  166  Move r101, r131
+  167  Move r102, r0                        ; 49:89
+  168  Call r99, @skate.http.Router.dispatch ; 49:22
+  169  Move r98, r99
+  170  Call r98, index.show                 ; 49:17
+  171  Move r28, r98
+  172  MakeRecord r25, { direct: string, refused: string, routed: string }, r26 ; 46:12
+  173  Return r25
 
 fn index.wrap#1 (src/index.sk8) params=3 captures=1 frame=9
     ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (next: (Request<{}>, Response, Named) => Result<Response, Error>)

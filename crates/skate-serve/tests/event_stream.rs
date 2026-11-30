@@ -81,7 +81,8 @@ constant announce = (
 constant pages = Routes.create(Context)
     .add('GET', '/events', events)
     .add('GET', '/socket', openSocket)
-    .add('POST', '/announce', announce);
+    .add('POST', '/announce', announce)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

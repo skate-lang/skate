@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Routes` table still being built has no `dispatch`: only the `Router` its `finish()` makes does, and the fix says so"
+---
+error[E0325]: `Routes<{}, {}>` has no field, property or function `dispatch`
+   ╭▸ src/index.sk8:14:12
+   │
+14 │     (pages.dispatch(Request.create('GET', '/'), createResponse()) ?? panic('no route')).status;
+   │            ━━━━━━━━ not a member of `Routes<{}, {}>`
+   │
+   ╰ note: A `Routes` is still being built: `dispatch` belongs to the `Router` its `finish()` makes, once it's whole.
+help: finish it first: `.finish().dispatch`
+   ╭╴
+14 │     (pages.finish().dispatch(Request.create('GET', '/'), createResponse()) ?? panic('no route')).status;
+   ╰╴           +++++++++

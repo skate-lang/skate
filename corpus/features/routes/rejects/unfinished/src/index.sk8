@@ -1,0 +1,16 @@
+// feature: a `Routes` table still being built isn't a `Router`, the finished table that dispatches: passing one where a `Router` is needed is refused, with `.finish()` as the fix
+// describes: "@skate.http.sk8"
+// expect: error E0304
+
+import @skate.http [Request, Response, Router, Routes];
+import @skate.test [createResponse];
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+
+constant pages = Routes.create().add('GET', '/', handleHome);
+
+constant answer = (router: Router<{}>): integer =>
+    (router.dispatch(Request.create('GET', '/'), createResponse()) ?? panic('no route')).status;
+
+export constant main = (): integer => answer(pages);

@@ -5,7 +5,7 @@ description: "`embedFile` takes a pattern matching exactly one file, with `*` wi
 global g15 css: EmbeddedFile = index.css
 global g16 script: EmbeddedFile = index.script
 global g17 deep: EmbeddedFile = index.deep
-global g18 files: Routes<{}, {}> = index.files
+global g18 files: Router<{}> = index.files
 global g19 tag: string = index.tag
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
@@ -38,11 +38,11 @@ fn index.send(path%0: string, holding%1: string | null): Response {
     let response%11: Response = call @skate.test.createResponse()
     return {
         let result%16: Result<Response, Error> = {
-            let arg0%12: Routes<{}, {}> = g18
+            let arg0%12: Router<{}> = g18
             let arg1%13: Request = request%10
             let arg2%14: Response = response%11
             let arg3%15: {} = call @skate.http.dispatch#default.context(arg0%12, arg1%13, arg2%14)
-            call @skate.http.Routes.dispatch(arg0%12, arg1%13, arg2%14, arg3%15)
+            call @skate.http.Router.dispatch(arg0%12, arg1%13, arg2%14, arg3%15)
         }
         if(is_failure(result%16), call_value closure index.send#1 [response%11](unwrap_failure(result%16)), unwrap_ok(result%16))
     }
@@ -95,8 +95,8 @@ fn index.deep(): EmbeddedFile {
     return embedded #2
 }
 
-fn index.files(): Routes<{}, {}> {
-    return {
+fn index.files(): Router<{}> {
+    return call @skate.http.Routes.finish({
         let arg0%7: Routes<{}, {}> = {
             let arg0%2: Routes<{}, {}> = {
                 let arg0%0: {} = type {}
@@ -114,7 +114,7 @@ fn index.files(): Routes<{}, {}> {
         let arg3%10: string | null = call @skate.http.addFile#default.contentType(arg0%7, arg1%8, arg2%9)
         let arg4%11: boolean = call @skate.http.addFile#default.immutable(arg0%7, arg1%8, arg2%9, arg3%10)
         call @skate.http.Routes.addFile(arg0%7, arg1%8, arg2%9, arg3%10, arg4%11)
-    }
+    })
 }
 
 fn index.tag(): string {

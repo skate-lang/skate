@@ -1,0 +1,22 @@
+// feature: a table built in a loop is checked by `finish` like one written out: two routes it adds that conflict, `/:id/edit` and `/entries/:id` (each more specific somewhere, so `/entries/edit` has no winner), refuse the program as it loads, though `skate check` passes it
+// describes: "@skate.http.sk8"
+// expect: refused E0692
+
+import @skate.http [Request, Response, Routes];
+
+constant handleItem = (
+    request: Request<{ id: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(request.params.id));
+
+constant build = (patterns: string[]): Routes<{}> => {
+    mutable table = Routes.create();
+    for (constant pattern in patterns) {
+        table = table.add('GET', pattern, handleItem);
+    }
+    return table;
+};
+
+constant pages = build(['/:id/edit', '/entries/:id']).finish();
+
+export constant main = (): string => 'never called';

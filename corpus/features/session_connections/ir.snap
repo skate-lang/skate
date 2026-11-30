@@ -12,7 +12,7 @@ global g21 sessions: SessionStore<Visitor> = index.sessions
 global g22 empty: string[] = index.empty
 global g23 chat: WebSocketHandler<Context> = index.chat
 global g24 feed: EventStreamHandler<Context> = index.feed
-global g25 pages: Routes<Context, Context> = index.pages
+global g25 pages: Router<Context> = index.pages
 global g26 notes: Shared<string[]> = index.notes
 global g27 app: Application<Context> = index.app
 
@@ -304,7 +304,7 @@ fn index.answering(request%0: Request, response%1: Response, context%2: Context)
 
 fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g25, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g25, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
@@ -888,12 +888,12 @@ fn index.renaming#1(current%0: Visitor | null): Visitor captures [name%1: string
     return Visitor { name%1 }
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/socket", index.join, type {}), coerce("POST" to Method), "/signin", index.signingIn, type {}), coerce("POST" to Method), "/signout", index.signingOut, type {}), coerce("POST" to Method), "/rename", index.renaming, type {}), coerce("GET" to Method), "/whoami", index.answering, type {}), coerce("GET" to Method), "/feed", index.follow, type {})
+    }, coerce("GET" to Method), "/socket", index.join, type {}), coerce("POST" to Method), "/signin", index.signingIn, type {}), coerce("POST" to Method), "/signout", index.signingOut, type {}), coerce("POST" to Method), "/rename", index.renaming, type {}), coerce("GET" to Method), "/whoami", index.answering, type {}), coerce("GET" to Method), "/feed", index.follow, type {}))
 }
 
 fn index.respond#1(error%0: Error): Response captures [response%1: Response] {

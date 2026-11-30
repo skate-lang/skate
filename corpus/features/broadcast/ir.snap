@@ -10,7 +10,7 @@ global g19 quiet: Channel = index.quiet
 global g20 big: Channel = index.big
 global g21 member: WebSocketHandler<Context> = index.member
 global g22 follower: EventStreamHandler<Context> = index.follower
-global g23 pages: Routes<Context, Context> = index.pages
+global g23 pages: Router<Context> = index.pages
 global g24 local: Broadcast = index.local
 global g25 shared: Broadcast = index.shared
 global g26 unheard: Broadcast = index.unheard
@@ -90,7 +90,7 @@ fn index.ended(stream%0: EventStream, state%1: {}, context%2: Context): Result<v
 
 fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g23, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g23, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
@@ -476,12 +476,12 @@ fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): 
     return ok(call @skate.http.Response.setEventStream(response%1, request%0, g22, context%2, record {  }, type {}))
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {})
+    }, coerce("GET" to Method), "/socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/events", closure index.pages#2 [], type {}))
 }
 
 fn index.respond#1(error%0: Error): Response captures [response%1: Response] {

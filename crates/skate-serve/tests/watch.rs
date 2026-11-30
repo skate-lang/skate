@@ -30,7 +30,7 @@ fn make_embedding(css: &str, imports: &str, answer: &str) -> String {
         "import @skate.embed [embedFile];
 import @skate.http [Application, Request, Response, Routes];
 {imports}
-constant files = Routes.create(type {{}}).addFile('/site.css', embedFile('{css}'));
+constant files = Routes.create(type {{}}).addFile('/site.css', embedFile('{css}')).finish();
 
 constant respond = (request: Request, response: Response, context: {{}}): Response => {{
     if (request.url.path == '/site.css') {{

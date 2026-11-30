@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route table can't be built but through its own functions: copying one with its handlers taken away, which used to type-check and crash inside `dispatch` on the first request, is refused when the program is checked"
+---
+error[E0427]: `Routes<{}, {}>` can only be built where it's declared
+   ╭▸ src/index.sk8:12:31
+   │
+12 │ constant forged: Routes<{}> = Routes({ ...pages, handlers: [] });
+   │                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Routes<{}, {}>` hides what it holds
+   │
+   ├ note: `Routes<{}, {}>` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed.
+   ╰ help: make one with `Routes.create(…)`

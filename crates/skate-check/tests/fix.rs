@@ -453,7 +453,7 @@ export type Context = { site: string };
 constant handleHome = (context: Context, request: Request, response: Response): Result<Response, Error> =>
     ok(response.setText(`{context.site} {request.url.path}`));
 
-constant pages = Routes.create(Context).add('GET', '/', handleHome);
+constant pages = Routes.create(Context).add('GET', '/', handleHome).finish();
 
 export constant app = Application.create(onRequest = respond, context = Context({ site: 'ours' }));
 
@@ -492,7 +492,7 @@ export type Context = { site: string };
 constant handleHome = (request: Request, response: Response, context: Context): Result<Response, Error> =>
     ok(response.setText(`{context.site} {request.url.path}`));
 
-constant pages = Routes.create(Context).add('GET', '/', handleHome);
+constant pages = Routes.create(Context).add('GET', '/', handleHome).finish();
 
 export constant app = Application.create(onRequest = respond, context = Context({ site: 'ours' }));
 

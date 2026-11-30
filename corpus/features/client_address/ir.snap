@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "`request.clientAddress` is who sent a request: `null` for one `Request.create` gave none, and the address it was given otherwise, which a forwarding header in it doesn't change; a route's matched request and a WebSocket's `request` keep it"
 ---
-global g15 pages: Routes<Context, Context> = index.pages
+global g15 pages: Router<Context> = index.pages
 global g16 app: Application<{}> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
@@ -31,7 +31,7 @@ fn index.opened(socket%0: WebSocket, state%1: {}, context%2: {}): Result<{}, Err
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, call index.named(call @skate.http.websocket.WebSocket.request(socket%0).clientAddress#5))
         if is_failure(result%3) {
-            return propagate(result%3) @1526
+            return propagate(result%3) @1535
         }
         unwrap_ok(result%3)
     }
@@ -90,7 +90,7 @@ fn index.main(): { given: string, none: string, routed: string, socket: string, 
     }
     let response%17: Response = call @skate.test.createResponse()
     let routed%26: Response = {
-        let result%25: Result<Response, Error> = call @skate.http.Routes.dispatch(g15, {
+        let result%25: Result<Response, Error> = call @skate.http.Router.dispatch(g15, {
             let arg0%18: Method = coerce("GET" to Method)
             let arg1%19: string = "/entries/7"
             let arg6%20: IpAddress | null = coerce(call index.parsed("2001:db8::17") to IpAddress | null)
@@ -134,12 +134,12 @@ fn index.main(): { given: string, none: string, routed: string, socket: string, 
     }
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/entries/:id", index.showEntry, type { id: integer })
+    }, coerce("GET" to Method), "/entries/:id", index.showEntry, type { id: integer }))
 }
 
 fn index.respond#1(error%0: Forbidden | UpgradeRequired): Response captures [response%1: Response] {

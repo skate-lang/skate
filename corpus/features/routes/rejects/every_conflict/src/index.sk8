@@ -1,0 +1,30 @@
+// feature: `finish` reports every conflict in a table at once, each with both of its routes, not only the first it finds: two pairs that conflict for reasons of their own, and a route between them that conflicts with neither
+// describes: "@skate.http.sk8"
+// expect: refused E0692
+
+import @skate.http [Request, Response, Routes];
+
+constant handleEntry = (
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleSlug = (
+    request: Request<{ slug: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleNew = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response);
+constant handleName = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+
+constant pages = Routes.create()
+    .add('GET', '/entries/:id', handleEntry)
+    .add('GET', '/entries/new', handleNew)
+    .add('GET', '/files/:name', handleName)
+    .add('GET', '/entries/:slug', handleSlug)
+    .add('GET', '/files/:name(\\w+)', handleName)
+    .finish();
+
+export constant main = (): string => 'never called';

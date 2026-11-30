@@ -1,6 +1,6 @@
-// feature: two routes for one method that a path could take with neither more specific are refused: two parameters of different types at one position conflict
+// feature: two routes for one method that a path could take with neither more specific are refused by `finish` as the program loads, the table written out or not: two parameters of different types at one position conflict
 // describes: "@skate.http.sk8"
-// expect: error E0692
+// expect: refused E0692
 
 import @skate.http [Request, Response, Routes];
 
@@ -15,8 +15,11 @@ constant handlePost = (
     context: {},
 ): Result<Response, Error> => ok(response);
 
+// `skate check` passes it: whether two routes conflict is `finish`'s to
+// say, once the table is whole.
 constant pages = Routes.create()
     .add('GET', '/entries/:id', handleEntry)
-    .add('GET', '/entries/:slug', handlePost);
+    .add('GET', '/entries/:slug', handlePost)
+    .finish();
 
-export constant main = (): integer => pages.methods.length;
+export constant main = (): string => 'never called';

@@ -353,7 +353,8 @@ constant pages = Routes.create(Context)
             Count({ seen: 0 }),
         ),
     )
-    .add('GET', '/measure', upgraded(WebSocketHandler.create(onBinaryMessage = measure), {}));
+    .add('GET', '/measure', upgraded(WebSocketHandler.create(onBinaryMessage = measure), {}))
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

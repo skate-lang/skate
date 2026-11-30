@@ -988,15 +988,117 @@ SOURCE_FILE
                           FIELD_EXPR
                             CALL_EXPR
                               FIELD_EXPR
-                                NAME_REF
-                                  IDENT "Routes"
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    NAME_REF
+                                      IDENT "Routes"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "create"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    NAME_REF
+                                      IDENT "Context"
+                                    R_PAREN ")"
+                                WHITESPACE "\n    "
                                 DOT "."
                                 NAME_REF
-                                  IDENT "create"
+                                  IDENT "add"
                               ARG_LIST
                                 L_PAREN "("
-                                NAME_REF
-                                  IDENT "Context"
+                                WHITESPACE "\n        "
+                                LITERAL
+                                  STRING "'GET'"
+                                COMMA ","
+                                WHITESPACE "\n        "
+                                LITERAL
+                                  STRING "'/plain-socket'"
+                                COMMA ","
+                                WHITESPACE "\n        "
+                                LAMBDA_EXPR
+                                  PARAM_LIST
+                                    L_PAREN "("
+                                    PARAM
+                                      IDENT_PAT
+                                        NAME
+                                          IDENT "request"
+                                      TYPE_ANNOTATION
+                                        COLON ":"
+                                        WHITESPACE " "
+                                        PATH_TYPE
+                                          NAME_REF
+                                            IDENT "Request"
+                                    COMMA ","
+                                    WHITESPACE " "
+                                    PARAM
+                                      IDENT_PAT
+                                        NAME
+                                          IDENT "response"
+                                      TYPE_ANNOTATION
+                                        COLON ":"
+                                        WHITESPACE " "
+                                        PATH_TYPE
+                                          NAME_REF
+                                            IDENT "Response"
+                                    COMMA ","
+                                    WHITESPACE " "
+                                    PARAM
+                                      IDENT_PAT
+                                        NAME
+                                          IDENT "context"
+                                      TYPE_ANNOTATION
+                                        COLON ":"
+                                        WHITESPACE " "
+                                        PATH_TYPE
+                                          NAME_REF
+                                            IDENT "Context"
+                                    R_PAREN ")"
+                                  RET_TYPE
+                                    COLON ":"
+                                    WHITESPACE " "
+                                    PATH_TYPE
+                                      NAME_REF
+                                        IDENT "Result"
+                                      GENERIC_ARG_LIST
+                                        LT "<"
+                                        PATH_TYPE
+                                          NAME_REF
+                                            IDENT "Response"
+                                        COMMA ","
+                                        WHITESPACE " "
+                                        PATH_TYPE
+                                          NAME_REF
+                                            IDENT "Error"
+                                        GT ">"
+                                  WHITESPACE " "
+                                  FAT_ARROW "=>"
+                                  WHITESPACE "\n            "
+                                  CALL_EXPR
+                                    FIELD_EXPR
+                                      NAME_REF
+                                        IDENT "response"
+                                      DOT "."
+                                      NAME_REF
+                                        IDENT "upgrade"
+                                    ARG_LIST
+                                      L_PAREN "("
+                                      NAME_REF
+                                        IDENT "request"
+                                      COMMA ","
+                                      WHITESPACE " "
+                                      FIELD_EXPR
+                                        NAME_REF
+                                          IDENT "kept"
+                                        DOT "."
+                                        NAME_REF
+                                          IDENT "plainSocket"
+                                      COMMA ","
+                                      WHITESPACE " "
+                                      NAME_REF
+                                        IDENT "context"
+                                      R_PAREN ")"
+                                COMMA ","
+                                WHITESPACE "\n    "
                                 R_PAREN ")"
                             WHITESPACE "\n    "
                             DOT "."
@@ -1010,7 +1112,7 @@ SOURCE_FILE
                             COMMA ","
                             WHITESPACE "\n        "
                             LITERAL
-                              STRING "'/plain-socket'"
+                              STRING "'/plain-stream'"
                             COMMA ","
                             WHITESPACE "\n        "
                             LAMBDA_EXPR
@@ -1072,28 +1174,34 @@ SOURCE_FILE
                               FAT_ARROW "=>"
                               WHITESPACE "\n            "
                               CALL_EXPR
-                                FIELD_EXPR
-                                  NAME_REF
-                                    IDENT "response"
-                                  DOT "."
-                                  NAME_REF
-                                    IDENT "upgrade"
+                                NAME_REF
+                                  IDENT "ok"
                                 ARG_LIST
                                   L_PAREN "("
-                                  NAME_REF
-                                    IDENT "request"
-                                  COMMA ","
-                                  WHITESPACE " "
-                                  FIELD_EXPR
-                                    NAME_REF
-                                      IDENT "kept"
-                                    DOT "."
-                                    NAME_REF
-                                      IDENT "plainSocket"
-                                  COMMA ","
-                                  WHITESPACE " "
-                                  NAME_REF
-                                    IDENT "context"
+                                  CALL_EXPR
+                                    FIELD_EXPR
+                                      NAME_REF
+                                        IDENT "response"
+                                      DOT "."
+                                      NAME_REF
+                                        IDENT "setEventStream"
+                                    ARG_LIST
+                                      L_PAREN "("
+                                      NAME_REF
+                                        IDENT "request"
+                                      COMMA ","
+                                      WHITESPACE " "
+                                      FIELD_EXPR
+                                        NAME_REF
+                                          IDENT "kept"
+                                        DOT "."
+                                        NAME_REF
+                                          IDENT "plainStream"
+                                      COMMA ","
+                                      WHITESPACE " "
+                                      NAME_REF
+                                        IDENT "context"
+                                      R_PAREN ")"
                                   R_PAREN ")"
                             COMMA ","
                             WHITESPACE "\n    "
@@ -1110,7 +1218,7 @@ SOURCE_FILE
                         COMMA ","
                         WHITESPACE "\n        "
                         LITERAL
-                          STRING "'/plain-stream'"
+                          STRING "'/site-socket'"
                         COMMA ","
                         WHITESPACE "\n        "
                         LAMBDA_EXPR
@@ -1172,34 +1280,28 @@ SOURCE_FILE
                           FAT_ARROW "=>"
                           WHITESPACE "\n            "
                           CALL_EXPR
-                            NAME_REF
-                              IDENT "ok"
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "response"
+                              DOT "."
+                              NAME_REF
+                                IDENT "upgrade"
                             ARG_LIST
                               L_PAREN "("
-                              CALL_EXPR
-                                FIELD_EXPR
-                                  NAME_REF
-                                    IDENT "response"
-                                  DOT "."
-                                  NAME_REF
-                                    IDENT "setEventStream"
-                                ARG_LIST
-                                  L_PAREN "("
-                                  NAME_REF
-                                    IDENT "request"
-                                  COMMA ","
-                                  WHITESPACE " "
-                                  FIELD_EXPR
-                                    NAME_REF
-                                      IDENT "kept"
-                                    DOT "."
-                                    NAME_REF
-                                      IDENT "plainStream"
-                                  COMMA ","
-                                  WHITESPACE " "
-                                  NAME_REF
-                                    IDENT "context"
-                                  R_PAREN ")"
+                              NAME_REF
+                                IDENT "request"
+                              COMMA ","
+                              WHITESPACE " "
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "kept"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "siteSocket"
+                              COMMA ","
+                              WHITESPACE " "
+                              NAME_REF
+                                IDENT "context"
                               R_PAREN ")"
                         COMMA ","
                         WHITESPACE "\n    "
@@ -1216,7 +1318,7 @@ SOURCE_FILE
                     COMMA ","
                     WHITESPACE "\n        "
                     LITERAL
-                      STRING "'/site-socket'"
+                      STRING "'/site-stream'"
                     COMMA ","
                     WHITESPACE "\n        "
                     LAMBDA_EXPR
@@ -1278,28 +1380,34 @@ SOURCE_FILE
                       FAT_ARROW "=>"
                       WHITESPACE "\n            "
                       CALL_EXPR
-                        FIELD_EXPR
-                          NAME_REF
-                            IDENT "response"
-                          DOT "."
-                          NAME_REF
-                            IDENT "upgrade"
+                        NAME_REF
+                          IDENT "ok"
                         ARG_LIST
                           L_PAREN "("
-                          NAME_REF
-                            IDENT "request"
-                          COMMA ","
-                          WHITESPACE " "
-                          FIELD_EXPR
-                            NAME_REF
-                              IDENT "kept"
-                            DOT "."
-                            NAME_REF
-                              IDENT "siteSocket"
-                          COMMA ","
-                          WHITESPACE " "
-                          NAME_REF
-                            IDENT "context"
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "response"
+                              DOT "."
+                              NAME_REF
+                                IDENT "setEventStream"
+                            ARG_LIST
+                              L_PAREN "("
+                              NAME_REF
+                                IDENT "request"
+                              COMMA ","
+                              WHITESPACE " "
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "kept"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "siteStream"
+                              COMMA ","
+                              WHITESPACE " "
+                              NAME_REF
+                                IDENT "context"
+                              R_PAREN ")"
                           R_PAREN ")"
                     COMMA ","
                     WHITESPACE "\n    "
@@ -1307,18 +1415,9 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "add"
+                  IDENT "addStep"
               ARG_LIST
                 L_PAREN "("
-                WHITESPACE "\n        "
-                LITERAL
-                  STRING "'GET'"
-                COMMA ","
-                WHITESPACE "\n        "
-                LITERAL
-                  STRING "'/site-stream'"
-                COMMA ","
-                WHITESPACE "\n        "
                 LAMBDA_EXPR
                   PARAM_LIST
                     L_PAREN "("
@@ -1344,18 +1443,6 @@ SOURCE_FILE
                         PATH_TYPE
                           NAME_REF
                             IDENT "Response"
-                    COMMA ","
-                    WHITESPACE " "
-                    PARAM
-                      IDENT_PAT
-                        NAME
-                          IDENT "context"
-                      TYPE_ANNOTATION
-                        COLON ":"
-                        WHITESPACE " "
-                        PATH_TYPE
-                          NAME_REF
-                            IDENT "Context"
                     R_PAREN ")"
                   RET_TYPE
                     COLON ":"
@@ -1376,7 +1463,7 @@ SOURCE_FILE
                         GT ">"
                   WHITESPACE " "
                   FAT_ARROW "=>"
-                  WHITESPACE "\n            "
+                  WHITESPACE "\n        "
                   CALL_EXPR
                     NAME_REF
                       IDENT "ok"
@@ -1384,129 +1471,51 @@ SOURCE_FILE
                       L_PAREN "("
                       CALL_EXPR
                         FIELD_EXPR
-                          NAME_REF
-                            IDENT "response"
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "response"
+                              DOT "."
+                              NAME_REF
+                                IDENT "setStatus"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                INT_NUMBER "503"
+                              R_PAREN ")"
                           DOT "."
                           NAME_REF
-                            IDENT "setEventStream"
+                            IDENT "setText"
                         ARG_LIST
                           L_PAREN "("
-                          NAME_REF
-                            IDENT "request"
-                          COMMA ","
-                          WHITESPACE " "
-                          FIELD_EXPR
-                            NAME_REF
-                              IDENT "kept"
-                            DOT "."
-                            NAME_REF
-                              IDENT "siteStream"
-                          COMMA ","
-                          WHITESPACE " "
-                          NAME_REF
-                            IDENT "context"
+                          LITERAL
+                            STRING "'closed'"
                           R_PAREN ")"
                       R_PAREN ")"
-                COMMA ","
-                WHITESPACE "\n    "
                 R_PAREN ")"
             WHITESPACE "\n    "
             DOT "."
             NAME_REF
-              IDENT "addStep"
+              IDENT "add"
           ARG_LIST
             L_PAREN "("
-            LAMBDA_EXPR
-              PARAM_LIST
-                L_PAREN "("
-                PARAM
-                  IDENT_PAT
-                    NAME
-                      IDENT "request"
-                  TYPE_ANNOTATION
-                    COLON ":"
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Request"
-                COMMA ","
-                WHITESPACE " "
-                PARAM
-                  IDENT_PAT
-                    NAME
-                      IDENT "response"
-                  TYPE_ANNOTATION
-                    COLON ":"
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Response"
-                R_PAREN ")"
-              RET_TYPE
-                COLON ":"
-                WHITESPACE " "
-                PATH_TYPE
-                  NAME_REF
-                    IDENT "Result"
-                  GENERIC_ARG_LIST
-                    LT "<"
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Response"
-                    COMMA ","
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Error"
-                    GT ">"
-              WHITESPACE " "
-              FAT_ARROW "=>"
-              WHITESPACE "\n        "
-              CALL_EXPR
-                NAME_REF
-                  IDENT "ok"
-                ARG_LIST
-                  L_PAREN "("
-                  CALL_EXPR
-                    FIELD_EXPR
-                      CALL_EXPR
-                        FIELD_EXPR
-                          NAME_REF
-                            IDENT "response"
-                          DOT "."
-                          NAME_REF
-                            IDENT "setStatus"
-                        ARG_LIST
-                          L_PAREN "("
-                          LITERAL
-                            INT_NUMBER "503"
-                          R_PAREN ")"
-                      DOT "."
-                      NAME_REF
-                        IDENT "setText"
-                    ARG_LIST
-                      L_PAREN "("
-                      LITERAL
-                        STRING "'closed'"
-                      R_PAREN ")"
-                  R_PAREN ")"
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/closed'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleClosed"
             R_PAREN ")"
         WHITESPACE "\n    "
         DOT "."
         NAME_REF
-          IDENT "add"
+          IDENT "finish"
       ARG_LIST
         L_PAREN "("
-        LITERAL
-          STRING "'GET'"
-        COMMA ","
-        WHITESPACE " "
-        LITERAL
-          STRING "'/closed'"
-        COMMA ","
-        WHITESPACE " "
-        NAME_REF
-          IDENT "handleClosed"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"

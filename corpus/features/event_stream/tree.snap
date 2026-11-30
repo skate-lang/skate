@@ -2899,15 +2899,45 @@ SOURCE_FILE
                                                       FIELD_EXPR
                                                         CALL_EXPR
                                                           FIELD_EXPR
-                                                            NAME_REF
-                                                              IDENT "Routes"
+                                                            CALL_EXPR
+                                                              FIELD_EXPR
+                                                                NAME_REF
+                                                                  IDENT "Routes"
+                                                                DOT "."
+                                                                NAME_REF
+                                                                  IDENT "create"
+                                                              ARG_LIST
+                                                                L_PAREN "("
+                                                                NAME_REF
+                                                                  IDENT "Context"
+                                                                R_PAREN ")"
+                                                            WHITESPACE "\n    "
                                                             DOT "."
                                                             NAME_REF
-                                                              IDENT "create"
+                                                              IDENT "add"
                                                           ARG_LIST
                                                             L_PAREN "("
-                                                            NAME_REF
-                                                              IDENT "Context"
+                                                            LITERAL
+                                                              STRING "'GET'"
+                                                            COMMA ","
+                                                            WHITESPACE " "
+                                                            LITERAL
+                                                              STRING "'/events'"
+                                                            COMMA ","
+                                                            WHITESPACE " "
+                                                            CALL_EXPR
+                                                              NAME_REF
+                                                                IDENT "streamed"
+                                                              ARG_LIST
+                                                                L_PAREN "("
+                                                                NAME_REF
+                                                                  IDENT "member"
+                                                                COMMA ","
+                                                                WHITESPACE " "
+                                                                OBJECT_EXPR
+                                                                  L_CURLY "{"
+                                                                  R_CURLY "}"
+                                                                R_PAREN ")"
                                                             R_PAREN ")"
                                                         WHITESPACE "\n    "
                                                         DOT "."
@@ -2920,7 +2950,7 @@ SOURCE_FILE
                                                         COMMA ","
                                                         WHITESPACE " "
                                                         LITERAL
-                                                          STRING "'/events'"
+                                                          STRING "'/lines'"
                                                         COMMA ","
                                                         WHITESPACE " "
                                                         CALL_EXPR
@@ -2928,8 +2958,24 @@ SOURCE_FILE
                                                             IDENT "streamed"
                                                           ARG_LIST
                                                             L_PAREN "("
-                                                            NAME_REF
-                                                              IDENT "member"
+                                                            CALL_EXPR
+                                                              FIELD_EXPR
+                                                                NAME_REF
+                                                                  IDENT "EventStreamHandler"
+                                                                DOT "."
+                                                                NAME_REF
+                                                                  IDENT "create"
+                                                              ARG_LIST
+                                                                L_PAREN "("
+                                                                NAMED_ARG
+                                                                  NAME_REF
+                                                                    IDENT "onOpen"
+                                                                  WHITESPACE " "
+                                                                  EQ "="
+                                                                  WHITESPACE " "
+                                                                  NAME_REF
+                                                                    IDENT "sendLines"
+                                                                R_PAREN ")"
                                                             COMMA ","
                                                             WHITESPACE " "
                                                             OBJECT_EXPR
@@ -2948,7 +2994,7 @@ SOURCE_FILE
                                                     COMMA ","
                                                     WHITESPACE " "
                                                     LITERAL
-                                                      STRING "'/lines'"
+                                                      STRING "'/snapshot'"
                                                     COMMA ","
                                                     WHITESPACE " "
                                                     CALL_EXPR
@@ -2972,7 +3018,7 @@ SOURCE_FILE
                                                               EQ "="
                                                               WHITESPACE " "
                                                               NAME_REF
-                                                                IDENT "sendLines"
+                                                                IDENT "snapshot"
                                                             R_PAREN ")"
                                                         COMMA ","
                                                         WHITESPACE " "
@@ -2987,19 +3033,21 @@ SOURCE_FILE
                                                   IDENT "add"
                                               ARG_LIST
                                                 L_PAREN "("
+                                                WHITESPACE "\n        "
                                                 LITERAL
                                                   STRING "'GET'"
                                                 COMMA ","
-                                                WHITESPACE " "
+                                                WHITESPACE "\n        "
                                                 LITERAL
-                                                  STRING "'/snapshot'"
+                                                  STRING "'/once'"
                                                 COMMA ","
-                                                WHITESPACE " "
+                                                WHITESPACE "\n        "
                                                 CALL_EXPR
                                                   NAME_REF
                                                     IDENT "streamed"
                                                   ARG_LIST
                                                     L_PAREN "("
+                                                    WHITESPACE "\n            "
                                                     CALL_EXPR
                                                       FIELD_EXPR
                                                         NAME_REF
@@ -3016,14 +3064,43 @@ SOURCE_FILE
                                                           EQ "="
                                                           WHITESPACE " "
                                                           NAME_REF
-                                                            IDENT "snapshot"
+                                                            IDENT "countOpen"
+                                                        COMMA ","
+                                                        WHITESPACE " "
+                                                        NAMED_ARG
+                                                          NAME_REF
+                                                            IDENT "onClose"
+                                                          WHITESPACE " "
+                                                          EQ "="
+                                                          WHITESPACE " "
+                                                          NAME_REF
+                                                            IDENT "goodbye"
                                                         R_PAREN ")"
                                                     COMMA ","
-                                                    WHITESPACE " "
-                                                    OBJECT_EXPR
-                                                      L_CURLY "{"
-                                                      R_CURLY "}"
+                                                    WHITESPACE "\n            "
+                                                    CALL_EXPR
+                                                      NAME_REF
+                                                        IDENT "Count"
+                                                      ARG_LIST
+                                                        L_PAREN "("
+                                                        OBJECT_EXPR
+                                                          L_CURLY "{"
+                                                          WHITESPACE " "
+                                                          OBJECT_FIELD
+                                                            NAME_REF
+                                                              IDENT "seen"
+                                                            COLON ":"
+                                                            WHITESPACE " "
+                                                            LITERAL
+                                                              INT_NUMBER "1"
+                                                          WHITESPACE " "
+                                                          R_CURLY "}"
+                                                        R_PAREN ")"
+                                                    COMMA ","
+                                                    WHITESPACE "\n        "
                                                     R_PAREN ")"
+                                                COMMA ","
+                                                WHITESPACE "\n    "
                                                 R_PAREN ")"
                                             WHITESPACE "\n    "
                                             DOT "."
@@ -3037,7 +3114,7 @@ SOURCE_FILE
                                             COMMA ","
                                             WHITESPACE "\n        "
                                             LITERAL
-                                              STRING "'/once'"
+                                              STRING "'/mixed'"
                                             COMMA ","
                                             WHITESPACE "\n        "
                                             CALL_EXPR
@@ -3062,7 +3139,7 @@ SOURCE_FILE
                                                       EQ "="
                                                       WHITESPACE " "
                                                       NAME_REF
-                                                        IDENT "countOpen"
+                                                        IDENT "joinCounting"
                                                     COMMA ","
                                                     WHITESPACE " "
                                                     NAMED_ARG
@@ -3112,7 +3189,7 @@ SOURCE_FILE
                                         COMMA ","
                                         WHITESPACE "\n        "
                                         LITERAL
-                                          STRING "'/mixed'"
+                                          STRING "'/closing'"
                                         COMMA ","
                                         WHITESPACE "\n        "
                                         CALL_EXPR
@@ -3120,7 +3197,6 @@ SOURCE_FILE
                                             IDENT "streamed"
                                           ARG_LIST
                                             L_PAREN "("
-                                            WHITESPACE "\n            "
                                             CALL_EXPR
                                               FIELD_EXPR
                                                 NAME_REF
@@ -3137,7 +3213,7 @@ SOURCE_FILE
                                                   EQ "="
                                                   WHITESPACE " "
                                                   NAME_REF
-                                                    IDENT "joinCounting"
+                                                    IDENT "leave"
                                                 COMMA ","
                                                 WHITESPACE " "
                                                 NAMED_ARG
@@ -3150,7 +3226,7 @@ SOURCE_FILE
                                                     IDENT "goodbye"
                                                 R_PAREN ")"
                                             COMMA ","
-                                            WHITESPACE "\n            "
+                                            WHITESPACE " "
                                             CALL_EXPR
                                               NAME_REF
                                                 IDENT "Count"
@@ -3169,8 +3245,6 @@ SOURCE_FILE
                                                   WHITESPACE " "
                                                   R_CURLY "}"
                                                 R_PAREN ")"
-                                            COMMA ","
-                                            WHITESPACE "\n        "
                                             R_PAREN ")"
                                         COMMA ","
                                         WHITESPACE "\n    "
@@ -3187,7 +3261,7 @@ SOURCE_FILE
                                     COMMA ","
                                     WHITESPACE "\n        "
                                     LITERAL
-                                      STRING "'/closing'"
+                                      STRING "'/fails'"
                                     COMMA ","
                                     WHITESPACE "\n        "
                                     CALL_EXPR
@@ -3195,6 +3269,7 @@ SOURCE_FILE
                                         IDENT "streamed"
                                       ARG_LIST
                                         L_PAREN "("
+                                        WHITESPACE "\n            "
                                         CALL_EXPR
                                           FIELD_EXPR
                                             NAME_REF
@@ -3211,7 +3286,7 @@ SOURCE_FILE
                                               EQ "="
                                               WHITESPACE " "
                                               NAME_REF
-                                                IDENT "leave"
+                                                IDENT "failing"
                                             COMMA ","
                                             WHITESPACE " "
                                             NAMED_ARG
@@ -3224,7 +3299,7 @@ SOURCE_FILE
                                                 IDENT "goodbye"
                                             R_PAREN ")"
                                         COMMA ","
-                                        WHITESPACE " "
+                                        WHITESPACE "\n            "
                                         CALL_EXPR
                                           NAME_REF
                                             IDENT "Count"
@@ -3243,6 +3318,8 @@ SOURCE_FILE
                                               WHITESPACE " "
                                               R_CURLY "}"
                                             R_PAREN ")"
+                                        COMMA ","
+                                        WHITESPACE "\n        "
                                         R_PAREN ")"
                                     COMMA ","
                                     WHITESPACE "\n    "
@@ -3259,7 +3336,7 @@ SOURCE_FILE
                                 COMMA ","
                                 WHITESPACE "\n        "
                                 LITERAL
-                                  STRING "'/fails'"
+                                  STRING "'/big'"
                                 COMMA ","
                                 WHITESPACE "\n        "
                                 CALL_EXPR
@@ -3284,7 +3361,7 @@ SOURCE_FILE
                                           EQ "="
                                           WHITESPACE " "
                                           NAME_REF
-                                            IDENT "failing"
+                                            IDENT "keepTooMuch"
                                         COMMA ","
                                         WHITESPACE " "
                                         NAMED_ARG
@@ -3294,17 +3371,26 @@ SOURCE_FILE
                                           EQ "="
                                           WHITESPACE " "
                                           NAME_REF
-                                            IDENT "goodbye"
+                                            IDENT "keptClose"
                                         R_PAREN ")"
                                     COMMA ","
                                     WHITESPACE "\n            "
                                     CALL_EXPR
                                       NAME_REF
-                                        IDENT "Count"
+                                        IDENT "Kept"
                                       ARG_LIST
                                         L_PAREN "("
                                         OBJECT_EXPR
                                           L_CURLY "{"
+                                          WHITESPACE " "
+                                          OBJECT_FIELD
+                                            NAME_REF
+                                              IDENT "kept"
+                                            COLON ":"
+                                            WHITESPACE " "
+                                            LITERAL
+                                              STRING "''"
+                                          COMMA ","
                                           WHITESPACE " "
                                           OBJECT_FIELD
                                             NAME_REF
@@ -3328,21 +3414,19 @@ SOURCE_FILE
                               IDENT "add"
                           ARG_LIST
                             L_PAREN "("
-                            WHITESPACE "\n        "
                             LITERAL
                               STRING "'GET'"
                             COMMA ","
-                            WHITESPACE "\n        "
+                            WHITESPACE " "
                             LITERAL
-                              STRING "'/big'"
+                              STRING "'/json'"
                             COMMA ","
-                            WHITESPACE "\n        "
+                            WHITESPACE " "
                             CALL_EXPR
                               NAME_REF
                                 IDENT "streamed"
                               ARG_LIST
                                 L_PAREN "("
-                                WHITESPACE "\n            "
                                 CALL_EXPR
                                   FIELD_EXPR
                                     NAME_REF
@@ -3359,52 +3443,14 @@ SOURCE_FILE
                                       EQ "="
                                       WHITESPACE " "
                                       NAME_REF
-                                        IDENT "keepTooMuch"
-                                    COMMA ","
-                                    WHITESPACE " "
-                                    NAMED_ARG
-                                      NAME_REF
-                                        IDENT "onClose"
-                                      WHITESPACE " "
-                                      EQ "="
-                                      WHITESPACE " "
-                                      NAME_REF
-                                        IDENT "keptClose"
+                                        IDENT "json"
                                     R_PAREN ")"
                                 COMMA ","
-                                WHITESPACE "\n            "
-                                CALL_EXPR
-                                  NAME_REF
-                                    IDENT "Kept"
-                                  ARG_LIST
-                                    L_PAREN "("
-                                    OBJECT_EXPR
-                                      L_CURLY "{"
-                                      WHITESPACE " "
-                                      OBJECT_FIELD
-                                        NAME_REF
-                                          IDENT "kept"
-                                        COLON ":"
-                                        WHITESPACE " "
-                                        LITERAL
-                                          STRING "''"
-                                      COMMA ","
-                                      WHITESPACE " "
-                                      OBJECT_FIELD
-                                        NAME_REF
-                                          IDENT "seen"
-                                        COLON ":"
-                                        WHITESPACE " "
-                                        LITERAL
-                                          INT_NUMBER "1"
-                                      WHITESPACE " "
-                                      R_CURLY "}"
-                                    R_PAREN ")"
-                                COMMA ","
-                                WHITESPACE "\n        "
+                                WHITESPACE " "
+                                OBJECT_EXPR
+                                  L_CURLY "{"
+                                  R_CURLY "}"
                                 R_PAREN ")"
-                            COMMA ","
-                            WHITESPACE "\n    "
                             R_PAREN ")"
                         WHITESPACE "\n    "
                         DOT "."
@@ -3417,7 +3463,7 @@ SOURCE_FILE
                         COMMA ","
                         WHITESPACE " "
                         LITERAL
-                          STRING "'/json'"
+                          STRING "'/who'"
                         COMMA ","
                         WHITESPACE " "
                         CALL_EXPR
@@ -3441,7 +3487,7 @@ SOURCE_FILE
                                   EQ "="
                                   WHITESPACE " "
                                   NAME_REF
-                                    IDENT "json"
+                                    IDENT "whoAsks"
                                 R_PAREN ")"
                             COMMA ","
                             WHITESPACE " "
@@ -3461,7 +3507,7 @@ SOURCE_FILE
                     COMMA ","
                     WHITESPACE " "
                     LITERAL
-                      STRING "'/who'"
+                      STRING "'/silent'"
                     COMMA ","
                     WHITESPACE " "
                     CALL_EXPR
@@ -3469,24 +3515,8 @@ SOURCE_FILE
                         IDENT "streamed"
                       ARG_LIST
                         L_PAREN "("
-                        CALL_EXPR
-                          FIELD_EXPR
-                            NAME_REF
-                              IDENT "EventStreamHandler"
-                            DOT "."
-                            NAME_REF
-                              IDENT "create"
-                          ARG_LIST
-                            L_PAREN "("
-                            NAMED_ARG
-                              NAME_REF
-                                IDENT "onOpen"
-                              WHITESPACE " "
-                              EQ "="
-                              WHITESPACE " "
-                              NAME_REF
-                                IDENT "whoAsks"
-                            R_PAREN ")"
+                        NAME_REF
+                          IDENT "silent"
                         COMMA ","
                         WHITESPACE " "
                         OBJECT_EXPR
@@ -3500,27 +3530,111 @@ SOURCE_FILE
                   IDENT "add"
               ARG_LIST
                 L_PAREN "("
+                WHITESPACE "\n        "
                 LITERAL
                   STRING "'GET'"
                 COMMA ","
-                WHITESPACE " "
+                WHITESPACE "\n        "
                 LITERAL
-                  STRING "'/silent'"
+                  STRING "'/socket'"
                 COMMA ","
-                WHITESPACE " "
-                CALL_EXPR
-                  NAME_REF
-                    IDENT "streamed"
-                  ARG_LIST
+                WHITESPACE "\n        "
+                LAMBDA_EXPR
+                  PARAM_LIST
                     L_PAREN "("
-                    NAME_REF
-                      IDENT "silent"
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "request"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Request"
                     COMMA ","
                     WHITESPACE " "
-                    OBJECT_EXPR
-                      L_CURLY "{"
-                      R_CURLY "}"
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "response"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Response"
+                    COMMA ","
+                    WHITESPACE " "
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "context"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Context"
                     R_PAREN ")"
+                  RET_TYPE
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Result"
+                      GENERIC_ARG_LIST
+                        LT "<"
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Response"
+                        COMMA ","
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Error"
+                        GT ">"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "response"
+                      DOT "."
+                      NAME_REF
+                        IDENT "upgrade"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "request"
+                      COMMA ","
+                      WHITESPACE " "
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "WebSocketHandler"
+                          DOT "."
+                          NAME_REF
+                            IDENT "create"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAMED_ARG
+                            NAME_REF
+                              IDENT "onOpen"
+                            WHITESPACE " "
+                            EQ "="
+                            WHITESPACE " "
+                            NAME_REF
+                              IDENT "joinSocket"
+                          R_PAREN ")"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "context"
+                      R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
                 R_PAREN ")"
             WHITESPACE "\n    "
             DOT "."
@@ -3528,128 +3642,23 @@ SOURCE_FILE
               IDENT "add"
           ARG_LIST
             L_PAREN "("
-            WHITESPACE "\n        "
             LITERAL
-              STRING "'GET'"
+              STRING "'POST'"
             COMMA ","
-            WHITESPACE "\n        "
+            WHITESPACE " "
             LITERAL
-              STRING "'/socket'"
+              STRING "'/announce'"
             COMMA ","
-            WHITESPACE "\n        "
-            LAMBDA_EXPR
-              PARAM_LIST
-                L_PAREN "("
-                PARAM
-                  IDENT_PAT
-                    NAME
-                      IDENT "request"
-                  TYPE_ANNOTATION
-                    COLON ":"
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Request"
-                COMMA ","
-                WHITESPACE " "
-                PARAM
-                  IDENT_PAT
-                    NAME
-                      IDENT "response"
-                  TYPE_ANNOTATION
-                    COLON ":"
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Response"
-                COMMA ","
-                WHITESPACE " "
-                PARAM
-                  IDENT_PAT
-                    NAME
-                      IDENT "context"
-                  TYPE_ANNOTATION
-                    COLON ":"
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Context"
-                R_PAREN ")"
-              RET_TYPE
-                COLON ":"
-                WHITESPACE " "
-                PATH_TYPE
-                  NAME_REF
-                    IDENT "Result"
-                  GENERIC_ARG_LIST
-                    LT "<"
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Response"
-                    COMMA ","
-                    WHITESPACE " "
-                    PATH_TYPE
-                      NAME_REF
-                        IDENT "Error"
-                    GT ">"
-              WHITESPACE " "
-              FAT_ARROW "=>"
-              WHITESPACE "\n            "
-              CALL_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "response"
-                  DOT "."
-                  NAME_REF
-                    IDENT "upgrade"
-                ARG_LIST
-                  L_PAREN "("
-                  NAME_REF
-                    IDENT "request"
-                  COMMA ","
-                  WHITESPACE " "
-                  CALL_EXPR
-                    FIELD_EXPR
-                      NAME_REF
-                        IDENT "WebSocketHandler"
-                      DOT "."
-                      NAME_REF
-                        IDENT "create"
-                    ARG_LIST
-                      L_PAREN "("
-                      NAMED_ARG
-                        NAME_REF
-                          IDENT "onOpen"
-                        WHITESPACE " "
-                        EQ "="
-                        WHITESPACE " "
-                        NAME_REF
-                          IDENT "joinSocket"
-                      R_PAREN ")"
-                  COMMA ","
-                  WHITESPACE " "
-                  NAME_REF
-                    IDENT "context"
-                  R_PAREN ")"
-            COMMA ","
-            WHITESPACE "\n    "
+            WHITESPACE " "
+            NAME_REF
+              IDENT "announce"
             R_PAREN ")"
         WHITESPACE "\n    "
         DOT "."
         NAME_REF
-          IDENT "add"
+          IDENT "finish"
       ARG_LIST
         L_PAREN "("
-        LITERAL
-          STRING "'POST'"
-        COMMA ","
-        WHITESPACE " "
-        LITERAL
-          STRING "'/announce'"
-        COMMA ","
-        WHITESPACE " "
-        NAME_REF
-          IDENT "announce"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"

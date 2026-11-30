@@ -2,7 +2,7 @@
 // describes: "@skate.http.sk8"
 // expect: { allowedElsewhere: '405', answered: '403 {"title":"Forbidden","status":403,"detail":"this request came from another site"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }
 
-import @skate.http [Headers, Method, Request, Response, Routes];
+import @skate.http [Headers, Method, Request, Response, Router, Routes];
 import @skate.test [createResponse, readLog];
 
 constant handleEntries = (request: Request, response: Response): Result<Response, Error> =>
@@ -13,9 +13,10 @@ constant pages = Routes.create()
     .add('GET', '/entries', handleEntries)
     .add('POST', '/entries', handleEntries)
     .add('DELETE', '/entries', handleEntries)
-    .add('GET', '/about', handleEntries);
+    .add('GET', '/about', handleEntries)
+    .finish();
 // An API no browser calls with cookies: the check is off for the table.
-constant api = Routes.create(checkOrigin = false).add('POST', '/entries', handleEntries);
+constant api = Routes.create(checkOrigin = false).add('POST', '/entries', handleEntries).finish();
 
 constant sent = (
     method: Method,
@@ -23,7 +24,7 @@ constant sent = (
     path: string = '/entries',
 ): Request => Request.create(method, path, headers = Headers(headers));
 
-constant status = (table: Routes<{}>, request: Request): string => {
+constant status = (table: Router<{}>, request: Request): string => {
     constant response = createResponse();
     constant answered = table.dispatch(request, response).catch((error) =>
         ok(response.answer(error)));

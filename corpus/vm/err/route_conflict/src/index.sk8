@@ -1,6 +1,10 @@
-// Routes added in a loop can't be checked when the program is, so a
-// table built this way refuses a conflicting route when it's added, as
-// the program loads: `skate check` passes it, and loading stops.
+// Routes added in a loop are checked by `finish` like any others, as
+// the program loads: `skate check` passes the table, and loading stops
+// with E0692 at the line that added each. The two patterns differ (a
+// constrained `:id` and a plain one, two kinds of parameter at one
+// position), so this is a conflict and not one route added twice. The
+// routes feature's `conflict_in_a_loop` rejection runs the same through
+// every stage.
 import @skate.http [Request, Response, Routes];
 
 constant handleEntry = (
@@ -11,12 +15,12 @@ constant handleEntry = (
 
 constant build = (): Routes<{}> => {
     mutable table = Routes.create();
-    for (constant prefix in ['a', 'a']) {
-        table = table.add('GET', `/{prefix}/:id`, handleEntry);
+    for (constant pattern in ['/entries/:id(\\d+)', '/entries/:id']) {
+        table = table.add('GET', pattern, handleEntry);
     }
     return table;
 };
 
-constant pages = build();
+constant pages = build().finish();
 
-export constant main = (): integer => pages.methods.length;
+export constant main = (): string => 'never called';

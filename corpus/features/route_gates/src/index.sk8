@@ -19,7 +19,7 @@ constant handleOrder = (
     context: Context,
 ): Result<Response, Error> => ok(response.setText(`order {request.params.code}`));
 
-constant orders = Routes.create(Context).add('GET', '/orders/:code', handleOrder);
+constant orders = Routes.create(Context).add('GET', '/orders/:code', handleOrder).finish();
 
 constant dispatched = (path: string): string => {
     constant sent = orders.dispatch(

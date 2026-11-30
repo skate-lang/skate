@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route table's handlers can't be read out of it, so none runs outside `dispatch`: calling one taken out of the table, which used to type-check and panic on the first request, is refused when the program is checked"
+---
+error[E0325]: `handlers` is a field of what a `Routes<{}, {}>` holds, and only `Routes`'s own file can read it
+   ╭▸ src/index.sk8:16:12
+   │
+16 │     (pages.handlers[0](Request.create('GET', '/entries/1'), createResponse(), {}) ??
+   │            ━━━━━━━━ not a member of `Routes<{}, {}>` here
+   │
+   ├ note: `Routes<{}, {}>` is an opaque type: outside its own file it has only its members, so code elsewhere never depends on what it holds.
+   ├ note: What `Routes<{}, {}>` has: `add`, `addFile`, `addRoutes`, `addStep`, `finish`.
+   ╰ help: use one of `Routes<{}, {}>`'s members, or give `Routes` a member that reads `handlers`, in `Routes`'s own file

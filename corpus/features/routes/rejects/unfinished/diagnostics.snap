@@ -1,0 +1,18 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Routes` table still being built isn't a `Router`, the finished table that dispatches: passing one where a `Router` is needed is refused, with `.finish()` as the fix"
+---
+error[E0304]: expected `Router<{}>`, found `Routes<{}, {}>`
+   ╭▸ src/index.sk8:16:46
+   │
+13 │ constant answer = (router: Router<{}>): integer =>
+   │                    ────────────────── `answer` takes `router: Router<{}>` here
+   ‡
+16 │ export constant main = (): integer => answer(pages);
+   │                                              ━━━━━ this is `Routes<{}, {}>`
+   │
+   ╰ note: A `Routes` is still being built, and `finish()` makes the `Router` it ends in, once it's whole.
+help: finish it: `pages.finish()`
+   ╭╴
+16 │ export constant main = (): integer => answer(pages.finish());
+   ╰╴                                                  +++++++++

@@ -7,7 +7,7 @@ global g16 plainStream: EventStreamHandler = index.plainStream
 global g17 siteSocket: WebSocketHandler<Context> = index.siteSocket
 global g18 siteStream: EventStreamHandler<Context> = index.siteStream
 global g19 kept: { plainSocket: WebSocketHandler, plainStream: EventStreamHandler, siteSocket: WebSocketHandler<Context>, siteStream: EventStreamHandler<Context> } = index.kept
-global g20 pages: Routes<Context, Context> = index.pages
+global g20 pages: Router<Context> = index.pages
 global g21 app: Application<Context> = index.app
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
@@ -220,12 +220,12 @@ fn index.pages#5(request%0: Request, response%1: Response): Result<Response, Err
     return ok(call @skate.http.$M extends Message.setText(call @skate.http.Response.setStatus(response%1, 503: integer), "closed"))
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/plain-socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/plain-stream", closure index.pages#2 [], type {}), coerce("GET" to Method), "/site-socket", closure index.pages#3 [], type {}), coerce("GET" to Method), "/site-stream", closure index.pages#4 [], type {}), coerce(closure index.pages#5 [] to (request: Request, response: Response, next: Handler<$Next>, context: Context) => Result<Response, Error>)), coerce("GET" to Method), "/closed", index.handleClosed, type {})
+    }, coerce("GET" to Method), "/plain-socket", closure index.pages#1 [], type {}), coerce("GET" to Method), "/plain-stream", closure index.pages#2 [], type {}), coerce("GET" to Method), "/site-socket", closure index.pages#3 [], type {}), coerce("GET" to Method), "/site-stream", closure index.pages#4 [], type {}), coerce(closure index.pages#5 [] to (request: Request, response: Response, next: Handler<$Next>, context: Context) => Result<Response, Error>)), coerce("GET" to Method), "/closed", index.handleClosed, type {}))
 }
 
 fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
@@ -239,7 +239,7 @@ fn index.app#1#1(error%0: Error): Response captures [response%1: Response] {
 
 fn index.app#1(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g20, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g20, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.app#1#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }

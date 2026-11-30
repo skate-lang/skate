@@ -1,0 +1,115 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a group's routes join the table they're added to, so `finish` refuses two that conflict across groups as the program loads, whichever was added first, naming both full patterns and each `addRoutes` a route came through, a group within a group included"
+---
+global g15 reports = index.reports
+global g16 adminPages = index.adminPages
+global g17 pages = index.pages
+
+fn index.handleUser (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 13:34
+    1  LoadConst r6, "user"                 ; 13:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 13:34
+    3  Move r4, r5
+    4  MakeOk r3, r4                        ; 13:31
+    5  Return r3
+
+fn index.handleName (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{ name: string }>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 18:34
+    1  LoadConst r6, "name"                 ; 18:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 18:34
+    3  Move r4, r5
+    4  MakeOk r3, r4                        ; 18:31
+    5  Return r3
+
+fn index.handleHome (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 23:34
+    1  LoadConst r6, "home"                 ; 23:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 23:34
+    3  Move r4, r5
+    4  MakeOk r3, r4                        ; 23:31
+    5  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 40:38
+    1  Return r0
+
+fn index.reports (src/index.sk8) params=0 captures=0 frame=11
+    ; () => Result<Routes<Context, Context>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 25:34
+    1  Move r8, r0
+    2  Call r8, @skate.http.Routes.create#default.checkOrigin ; 25:20
+    3  Move r1, r8
+    4  LoadConst r9, type Context           ; 25:34
+    5  Move r10, r1                         ; 25:20
+    6  Call r9, @skate.http.Routes.create<Context>
+    7  Move r3, r9
+    8  LoadConst r4, "GET"                  ; 25:47
+    9  LoadConst r5, "/"                    ; 25:54
+   10  MakeClosure r6, index.handleHome     ; 25:59
+   11  LoadConst r7, type {}                ; 25:20
+   12  Call r3, @skate.http.Routes.add<{}>
+   13  Move r2, r3
+   14  Return r2
+
+fn index.adminPages (src/index.sk8) params=0 captures=0 frame=14
+    ; () => Result<Routes<Context, Context>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 26:37
+    1  Move r11, r0
+    2  Call r11, @skate.http.Routes.create#default.checkOrigin ; 26:23
+    3  Move r1, r11
+    4  LoadConst r12, type Context          ; 26:37
+    5  Move r13, r1                         ; 26:23
+    6  Call r12, @skate.http.Routes.create<Context>
+    7  Move r6, r12
+    8  LoadConst r7, "GET"                  ; 27:10
+    9  LoadConst r8, "/users/:id"           ; 27:17
+   10  MakeClosure r9, index.handleUser     ; 27:31
+   11  LoadConst r10, type { id: integer }  ; 26:23
+   12  Call r6, @skate.http.Routes.add<{ id: integer }>
+   13  Move r3, r6
+   14  LoadGlobal r4, g15 reports           ; 28:16
+   15  LoadConst r5, "/reports"             ; 28:34
+   16  Call r3, @skate.http.Routes.addRoutes ; 26:23
+   17  Move r2, r3
+   18  Return r2
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=20
+    ; () => Result<Router<Context>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 34:32
+    1  Move r17, r0
+    2  Call r17, @skate.http.Routes.create#default.checkOrigin ; 34:18
+    3  Move r1, r17
+    4  LoadConst r18, type Context          ; 34:32
+    5  Move r19, r1                         ; 34:18
+    6  Call r18, @skate.http.Routes.create<Context>
+    7  Move r12, r18
+    8  LoadConst r13, "GET"                 ; 35:10
+    9  LoadConst r14, "/admin/users/:name"  ; 35:17
+   10  MakeClosure r15, index.handleName    ; 35:39
+   11  LoadConst r16, type { name: string } ; 34:18
+   12  Call r12, @skate.http.Routes.add<{ name: string }>
+   13  Move r9, r12
+   14  LoadGlobal r10, g16 adminPages       ; 36:16
+   15  LoadConst r11, "/admin"              ; 36:37
+   16  Call r9, @skate.http.Routes.addRoutes ; 34:18
+   17  Move r4, r9
+   18  LoadConst r5, "GET"                  ; 37:10
+   19  LoadConst r6, "/admin/reports"       ; 37:17
+   20  MakeClosure r7, index.handleHome     ; 37:35
+   21  LoadConst r8, type {}                ; 34:18
+   22  Call r4, @skate.http.Routes.add<{}>
+   23  Move r3, r4
+   24  Call r3, @skate.http.Routes.finish
+   25  Move r2, r3
+   26  Return r2

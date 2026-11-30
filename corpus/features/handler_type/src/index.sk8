@@ -42,7 +42,7 @@ constant show = (sent: Result<Response, Error>): string => {
 
 export constant main = (): { direct: string, refused: string, routed: string } => {
     constant context = Context({ site: 'docs' });
-    constant routes = Routes.create(Context).add('GET', '/grace', wrap(greet));
+    constant routes = Routes.create(Context).add('GET', '/grace', wrap(greet)).finish();
     return {
         direct: show(requireName(Request.create('GET', '/ada'), createResponse(), greet, context)),
         refused: show(wrap(greet)(Request.create('GET', '/'), createResponse(), context)),

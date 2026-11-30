@@ -131,7 +131,8 @@ constant pages = Routes.create(Context)
         '/events',
         (request: Request, response: Response, context: Context): Result<Response, Error> =>
             ok(response.setEventStream(request, follower, context, {})),
-    );
+    )
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

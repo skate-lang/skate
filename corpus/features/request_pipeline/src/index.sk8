@@ -2,7 +2,17 @@
 // describes: "@skate.http.sk8"
 // expect: { admin: '200 users for ada in: outer>inner> out: <inner<outer', after: '201  (timed 201)', caught: '200 caught', covered: '200 account of ada in: outer>inner> out: <inner<outer', differentUser: '200 account of grace in: outer>inner> out: <inner<outer', head: '200 trail in: outer> out: <outer', json: '404 {"title":"Not Found","status":404,"detail":"no order 7"}', nested: '200 daily report for ada in: outer>inner> out: <inner<outer', noPrefix: '200 settings of ada in: outer> out: <outer', notAdmin: '404 no such page', onlyOuter: '200 trail in: outer> out: <outer', params: '200 order 7 at /elsewhere (timed 200)', rootOfGroup: '200 admin home in: outer>inner> out: <inner<outer / 404 no page at /admin/', sectionBesideGroup: '200 section reports in: outer>inner> out: <inner<outer', stranger: '401 sign in in: outer> out: <outer', text: '404 no order 7', uncheckedGroup: '200 posted / 403 this request came from another site', uncovered: '200 home', unmatched: '404 no page at /nowhere / 405 this page answers GET, HEAD', webSocket: '101 ada: hi / 401' }
 
-import @skate.http [Application, Handler, Headers, Method, NotFound, Request, Response, Routes];
+import @skate.http [
+    Application,
+    Handler,
+    Headers,
+    Method,
+    NotFound,
+    Request,
+    Response,
+    Router,
+    Routes,
+];
 import @skate.http.websocket [WebSocket, WebSocketHandler];
 import @skate.test [connectWebSocket, createResponse];
 import @skate.timestamp [Timestamp];
@@ -219,7 +229,8 @@ constant pages = Routes.create(Context)
     // A parameter here, and a literal in the group for the same place:
     // the literal wins, though this was added first.
     .add('GET', '/admin/:section', handleSection)
-    .addRoutes(adminPages, prefix = '/admin');
+    .addRoutes(adminPages, prefix = '/admin')
+    .finish();
 
 constant api = Routes.create(Context)
     .add('GET', '/text/orders/7', handleBroken)
@@ -230,9 +241,13 @@ constant api = Routes.create(Context)
     .addStep(timed)
     .add('GET', '/created', handleCreated)
     .addStep(rewritten)
-    .add('GET', '/orders/:id', handleOrder);
+    .add('GET', '/orders/:id', handleOrder)
+    .finish();
 
-constant guarded = Routes.create(Context).addStep(catchAll).add('GET', '/here', handleBroken);
+constant guarded = Routes.create(Context)
+    .addStep(catchAll)
+    .add('GET', '/here', handleBroken)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
@@ -258,7 +273,7 @@ constant chatted = (user: string | null): string => {
 };
 
 constant run = (
-    table: Routes<Context, $Inner>,
+    table: Router<Context>,
     path: string,
     user: string | null = null,
     method: Method = 'GET',

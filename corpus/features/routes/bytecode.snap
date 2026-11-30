@@ -157,155 +157,155 @@ fn index.handleFile (src/index.sk8) params=3 captures=0 frame=21
 fn index.handleDocPage (src/index.sk8) params=3 captures=0 frame=11
     ; (request: Request<{ page: integer }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 90:34
-    1  LoadConst r7, "docs page "           ; 90:51
-    2  GetField r10, r0, .params, #4        ; 90:63
+    0  Move r5, r1                          ; 93:34
+    1  LoadConst r7, "docs page "           ; 93:51
+    2  GetField r10, r0, .params, #4        ; 93:63
     3  GetField r9, r10, .page, #0
     4  ToText r8, r9, s64
-    5  ConcatStr r6, r7, r8                 ; 90:51
-    6  Call r5, @skate.http.$M extends Message.setText ; 90:34
+    5  ConcatStr r6, r7, r8                 ; 93:51
+    6  Call r5, @skate.http.$M extends Message.setText ; 93:34
     7  Move r4, r5
-    8  MakeOk r3, r4                        ; 90:31
+    8  MakeOk r3, r4                        ; 93:31
     9  Return r3
 
 fn index.handleDocPath (src/index.sk8) params=3 captures=0 frame=12
     ; (request: Request<{ path: string[] }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 95:34
-    1  LoadConst r7, "docs "                ; 95:51
-    2  GetField r11, r0, .params, #4        ; 95:58
+    0  Move r5, r1                          ; 98:34
+    1  LoadConst r7, "docs "                ; 98:51
+    2  GetField r11, r0, .params, #4        ; 98:58
     3  GetField r9, r11, .path, #0
-    4  LoadConst r10, "/"                   ; 95:83
-    5  Call r9, @skate.array.string[].join  ; 95:58
+    4  LoadConst r10, "/"                   ; 98:83
+    5  Call r9, @skate.array.string[].join  ; 98:58
     6  Move r8, r9
-    7  ConcatStr r6, r7, r8                 ; 95:51
-    8  Call r5, @skate.http.$M extends Message.setText ; 95:34
+    7  ConcatStr r6, r7, r8                 ; 98:51
+    8  Call r5, @skate.http.$M extends Message.setText ; 98:34
     9  Move r4, r5
-   10  MakeOk r3, r4                        ; 95:31
+   10  MakeOk r3, r4                        ; 98:31
    11  Return r3
 
 fn index.handleShopItem (src/index.sk8) params=3 captures=0 frame=16
     ; (request: Request<{ category: string, id: integer }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 101:8
-    1  LoadConst r9, "item "                ; 101:25
-    2  GetField r12, r0, .params, #4        ; 101:32
+    0  Move r5, r1                          ; 104:8
+    1  LoadConst r9, "item "                ; 104:25
+    2  GetField r12, r0, .params, #4        ; 104:32
     3  GetField r11, r12, .id, #1
     4  ToText r10, r11, s64
-    5  ConcatStr r8, r9, r10                ; 101:25
+    5  ConcatStr r8, r9, r10                ; 104:25
     6  LoadConst r13, " in "
     7  ConcatStr r7, r8, r13
-    8  GetField r15, r0, .params, #4        ; 101:55
+    8  GetField r15, r0, .params, #4        ; 104:55
     9  GetField r14, r15, .category, #0
-   10  ConcatStr r6, r7, r14                ; 101:25
-   11  Call r5, @skate.http.$M extends Message.setText ; 101:8
+   10  ConcatStr r6, r7, r14                ; 104:25
+   11  Call r5, @skate.http.$M extends Message.setText ; 104:8
    12  Move r4, r5
-   13  MakeOk r3, r4                        ; 101:5
+   13  MakeOk r3, r4                        ; 104:5
    14  Return r3
 
 fn index.handleShop (src/index.sk8) params=3 captures=0 frame=10
     ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 106:34
-    1  LoadConst r7, "shop "                ; 106:51
-    2  GetField r9, r0, .url, #3            ; 106:58
+    0  Move r5, r1                          ; 109:34
+    1  LoadConst r7, "shop "                ; 109:51
+    2  GetField r9, r0, .url, #3            ; 109:58
     3  GetField r8, r9, .path, #3
-    4  ConcatStr r6, r7, r8                 ; 106:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 106:34
+    4  ConcatStr r6, r7, r8                 ; 109:51
+    5  Call r5, @skate.http.$M extends Message.setText ; 109:34
     6  Move r4, r5
-    7  MakeOk r3, r4                        ; 106:31
+    7  MakeOk r3, r4                        ; 109:31
     8  Return r3
 
 fn index.handlePost (src/index.sk8) params=3 captures=0 frame=11
     ; (request: Request<{ slug: null | string }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 111:34
-    1  LoadConst r7, "post "                ; 111:51
-    2  GetField r9, r0, .params, #4         ; 111:58
+    0  Move r5, r1                          ; 114:34
+    1  LoadConst r7, "post "                ; 114:51
+    2  GetField r9, r0, .params, #4         ; 114:58
     3  GetField r8, r9, .slug, #0
     4  IsNull r10, r8
     5  JumpIfFalse r10, -> 7
-    6  LoadConst r8, "index"                ; 111:81
-    7  ConcatStr r6, r7, r8                 ; 111:51
-    8  Call r5, @skate.http.$M extends Message.setText ; 111:34
+    6  LoadConst r8, "index"                ; 114:81
+    7  ConcatStr r6, r7, r8                 ; 114:51
+    8  Call r5, @skate.http.$M extends Message.setText ; 114:34
     9  Move r4, r5
-   10  MakeOk r3, r4                        ; 111:31
+   10  MakeOk r3, r4                        ; 114:31
    11  Return r3
 
 fn index.handleFeed (src/index.sk8) params=3 captures=0 frame=7
     ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 116:34
-    1  LoadConst r6, "feed"                 ; 116:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 116:34
+    0  Move r5, r1                          ; 119:34
+    1  LoadConst r6, "feed"                 ; 119:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 119:34
     3  Move r4, r5
-    4  MakeOk r3, r4                        ; 116:31
+    4  MakeOk r3, r4                        ; 119:31
     5  Return r3
 
 fn index.handleGuide (src/index.sk8) params=3 captures=0 frame=10
     ; (request: Request<{ version: string }>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 121:34
-    1  LoadConst r7, "guide "               ; 121:51
-    2  GetField r9, r0, .params, #4         ; 121:59
+    0  Move r5, r1                          ; 124:34
+    1  LoadConst r7, "guide "               ; 124:51
+    2  GetField r9, r0, .params, #4         ; 124:59
     3  GetField r8, r9, .version, #0
-    4  ConcatStr r6, r7, r8                 ; 121:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 121:34
+    4  ConcatStr r6, r7, r8                 ; 124:51
+    5  Call r5, @skate.http.$M extends Message.setText ; 124:34
     6  Move r4, r5
-    7  MakeOk r3, r4                        ; 121:31
+    7  MakeOk r3, r4                        ; 124:31
     8  Return r3
 
 fn index.handleAnyGuide (src/index.sk8) params=3 captures=0 frame=7
     ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=context
-    0  Move r5, r1                          ; 126:34
-    1  LoadConst r6, "any guide"            ; 126:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 126:34
+    0  Move r5, r1                          ; 129:34
+    1  LoadConst r6, "any guide"            ; 129:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 129:34
     3  Move r4, r5
-    4  MakeOk r3, r4                        ; 126:31
+    4  MakeOk r3, r4                        ; 129:31
     5  Return r3
 
 fn index.run (src/index.sk8) params=4 captures=0 frame=55
-    ; (table: Routes<Context, Context>, method: 'GET' | 'HEAD' | 'POST' | 'DELETE', path: string, format: 'json' | 'text') => string
+    ; (table: Router<Context>, method: 'GET' | 'HEAD' | 'POST' | 'DELETE', path: string, format: 'json' | 'text') => string
     ; r0=table r1=method r2=path r3=format r4=response r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=arg4 r10=arg5 r11=arg6 r12=result r13=sent r14=result r15=body
-    0  Call r16, @skate.test.createResponse ; 151:25
+    0  Call r16, @skate.test.createResponse ; 155:25
     1  Move r4, r16
-    2  Move r16, r0                         ; 152:21
-    3  Move r5, r1                          ; 153:24
-    4  Move r6, r2                          ; 153:32
-    5  Copy r20, r5                         ; 153:24
-    6  Copy r21, r6                         ; 153:32
-    7  Call r20, @skate.http.Request.create#default.query ; 153:9
+    2  Move r16, r0                         ; 156:21
+    3  Move r5, r1                          ; 157:24
+    4  Move r6, r2                          ; 157:32
+    5  Copy r20, r5                         ; 157:24
+    6  Copy r21, r6                         ; 157:32
+    7  Call r20, @skate.http.Request.create#default.query ; 157:9
     8  Move r7, r20
-    9  Copy r22, r5                         ; 153:24
-   10  Copy r23, r6                         ; 153:32
-   11  Copy r24, r7                         ; 153:9
+    9  Copy r22, r5                         ; 157:24
+   10  Copy r23, r6                         ; 157:32
+   11  Copy r24, r7                         ; 157:9
    12  Call r22, @skate.http.Request.create#default.headers
    13  Move r8, r22
-   14  Copy r25, r5                         ; 153:24
-   15  Copy r26, r6                         ; 153:32
-   16  Copy r27, r7                         ; 153:9
+   14  Copy r25, r5                         ; 157:24
+   15  Copy r26, r6                         ; 157:32
+   16  Copy r27, r7                         ; 157:9
    17  Copy r28, r8
    18  Call r25, @skate.http.Request.create#default.body
    19  Move r9, r25
-   20  Copy r29, r5                         ; 153:24
-   21  Copy r30, r6                         ; 153:32
-   22  Copy r31, r7                         ; 153:9
+   20  Copy r29, r5                         ; 157:24
+   21  Copy r30, r6                         ; 157:32
+   22  Copy r31, r7                         ; 157:9
    23  Copy r32, r8
    24  Copy r33, r9
    25  Call r29, @skate.http.Request.create#default.params
    26  Move r10, r29
-   27  Copy r34, r5                         ; 153:24
-   28  Copy r35, r6                         ; 153:32
-   29  Copy r36, r7                         ; 153:9
+   27  Copy r34, r5                         ; 157:24
+   28  Copy r35, r6                         ; 157:32
+   29  Copy r36, r7                         ; 157:9
    30  Copy r37, r8
    31  Copy r38, r9
    32  Copy r39, r10
    33  Call r34, @skate.http.Request.create#default.clientAddress
    34  Move r11, r34
-   35  Move r40, r5                         ; 153:24
-   36  Move r41, r6                         ; 153:32
-   37  Move r42, r7                         ; 153:9
+   35  Move r40, r5                         ; 157:24
+   36  Move r41, r6                         ; 157:32
+   37  Move r42, r7                         ; 157:9
    38  Move r43, r8
    39  Move r44, r9
    40  Move r45, r10
@@ -313,57 +313,57 @@ fn index.run (src/index.sk8) params=4 captures=0 frame=55
    42  LoadConst r47, type {}
    43  Call r40, @skate.http.Request.create
    44  Move r17, r40
-   45  Copy r18, r4                         ; 154:9
-   46  LoadConst r48, "test"                ; 155:17
-   47  MakeRecord r19, Context, r48         ; 155:9
-   48  Call r16, @skate.http.Routes.dispatch ; 152:21
+   45  Copy r18, r4                         ; 158:9
+   46  LoadConst r48, "test"                ; 159:17
+   47  MakeRecord r19, Context, r48         ; 159:9
+   48  Call r16, @skate.http.Router.dispatch ; 156:21
    49  Move r12, r16
    50  IsFailure r49, r12
    51  JumpIfFalse r49, -> 60
-   52  Move r52, r4                         ; 156:13
+   52  Move r52, r4                         ; 160:13
    53  Copy r53, r3
    54  MakeClosure r51, index.run#1
    55  Move r50, r51
-   56  UnwrapFailure r54, r12               ; 152:21
+   56  UnwrapFailure r54, r12               ; 156:21
    57  CallClosure r50, r54, 1
    58  Move r13, r54
    59  Jump -> 61
    60  UnwrapOk r13, r12
-   61  GetField r16, r13, .body, #1         ; 157:28
-   62  CallNative r16, native text_from_bytes, 1 ; 157:21
+   61  GetField r16, r13, .body, #1         ; 161:28
+   62  CallNative r16, native text_from_bytes, 1 ; 161:21
    63  Move r14, r16
    64  IsFailure r17, r14
    65  JumpIfFalse r17, -> 69
-   66  LoadConst r18, "the body is text"    ; 157:48
-   67  PanicWithCause r18, r14              ; 157:42
-   68  Jump -> 70                           ; 157:21
+   66  LoadConst r18, "the body is text"    ; 161:48
+   67  PanicWithCause r18, r14              ; 161:42
+   68  Jump -> 70                           ; 161:21
    69  UnwrapOk r15, r14
-   70  GetField r17, r13, .status, #2       ; 158:71
-   71  LoadInt r18, 405                     ; 158:86
-   72  Eq r16, r17, r18                     ; 158:71
+   70  GetField r17, r13, .status, #2       ; 162:71
+   71  LoadInt r18, 405                     ; 162:86
+   72  Eq r16, r17, r18                     ; 162:71
    73  JumpIfFalse r16, -> 76
-   74  LoadConst r19, "text"                ; 159:19
-   75  Eq r16, r3, r19                      ; 159:9
+   74  LoadConst r19, "text"                ; 163:19
+   75  Eq r16, r3, r19                      ; 163:9
    76  JumpIfFalse r16, -> 87
-   77  LoadConst r21, "405 "                ; 158:12
-   78  GetField r23, r13, .headers, #0      ; 158:18
-   79  LoadConst r24, "allow"               ; 158:35
-   80  Call r23, @skate.http.Headers.get    ; 158:18
+   77  LoadConst r21, "405 "                ; 162:12
+   78  GetField r23, r13, .headers, #0      ; 162:18
+   79  LoadConst r24, "allow"               ; 162:35
+   80  Call r23, @skate.http.Headers.get    ; 162:18
    81  Move r22, r23
    82  IsNull r25, r22
    83  JumpIfFalse r25, -> 85
-   84  LoadConst r22, "no allow header"     ; 158:47
-   85  ConcatStr r20, r21, r22              ; 158:12
+   84  LoadConst r22, "no allow header"     ; 162:47
+   85  ConcatStr r20, r21, r22              ; 162:12
    86  Return r20
-   87  GetField r17, r13, .status, #2       ; 160:22
-   88  LoadInt r18, 404                     ; 160:37
-   89  Eq r16, r17, r18                     ; 160:22
+   87  GetField r17, r13, .status, #2       ; 164:22
+   88  LoadInt r18, 404                     ; 164:37
+   89  Eq r16, r17, r18                     ; 164:22
    90  JumpIfFalse r16, -> 93
-   91  LoadConst r19, "404"                 ; 160:12
+   91  LoadConst r19, "404"                 ; 164:12
    92  Return r19
-   93  GetField r19, r13, .status, #2       ; 161:14
+   93  GetField r19, r13, .status, #2       ; 165:14
    94  ToText r18, r19, s64
-   95  LoadConst r20, " "                   ; 161:12
+   95  LoadConst r20, " "                   ; 165:12
    96  ConcatStr r17, r18, r20
    97  ConcatStr r16, r17, r15
    98  Return r16
@@ -371,41 +371,41 @@ fn index.run (src/index.sk8) params=4 captures=0 frame=55
 fn index.listing (src/index.sk8) params=1 captures=0 frame=75
     ; (target: string) => string
     ; r0=target r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=matched r13=failed r14=found
-    0  LoadConst r1, "GET"                  ; 167:36
-    1  Move r2, r0                          ; 167:43
-    2  Copy r18, r1                         ; 167:36
-    3  Copy r19, r2                         ; 167:43
-    4  Call r18, @skate.http.Request.create#default.query ; 167:21
+    0  LoadConst r1, "GET"                  ; 171:36
+    1  Move r2, r0                          ; 171:43
+    2  Copy r18, r1                         ; 171:36
+    3  Copy r19, r2                         ; 171:43
+    4  Call r18, @skate.http.Request.create#default.query ; 171:21
     5  Move r3, r18
-    6  Copy r20, r1                         ; 167:36
-    7  Copy r21, r2                         ; 167:43
-    8  Copy r22, r3                         ; 167:21
+    6  Copy r20, r1                         ; 171:36
+    7  Copy r21, r2                         ; 171:43
+    8  Copy r22, r3                         ; 171:21
     9  Call r20, @skate.http.Request.create#default.headers
    10  Move r4, r20
-   11  Copy r23, r1                         ; 167:36
-   12  Copy r24, r2                         ; 167:43
-   13  Copy r25, r3                         ; 167:21
+   11  Copy r23, r1                         ; 171:36
+   12  Copy r24, r2                         ; 171:43
+   13  Copy r25, r3                         ; 171:21
    14  Copy r26, r4
    15  Call r23, @skate.http.Request.create#default.body
    16  Move r5, r23
-   17  Copy r27, r1                         ; 167:36
-   18  Copy r28, r2                         ; 167:43
-   19  Copy r29, r3                         ; 167:21
+   17  Copy r27, r1                         ; 171:36
+   18  Copy r28, r2                         ; 171:43
+   19  Copy r29, r3                         ; 171:21
    20  Copy r30, r4
    21  Copy r31, r5
    22  Call r27, @skate.http.Request.create#default.params
    23  Move r6, r27
-   24  Copy r32, r1                         ; 167:36
-   25  Copy r33, r2                         ; 167:43
-   26  Copy r34, r3                         ; 167:21
+   24  Copy r32, r1                         ; 171:36
+   25  Copy r33, r2                         ; 171:43
+   26  Copy r34, r3                         ; 171:21
    27  Copy r35, r4
    28  Copy r36, r5
    29  Copy r37, r6
    30  Call r32, @skate.http.Request.create#default.clientAddress
    31  Move r7, r32
-   32  Move r38, r1                         ; 167:36
-   33  Move r39, r2                         ; 167:43
-   34  Move r40, r3                         ; 167:21
+   32  Move r38, r1                         ; 171:36
+   33  Move r39, r2                         ; 171:43
+   34  Move r40, r3                         ; 171:21
    35  Move r41, r4
    36  Move r42, r5
    37  Move r43, r6
@@ -415,38 +415,38 @@ fn index.listing (src/index.sk8) params=1 captures=0 frame=75
    41  Move r17, r38
    42  GetField r16, r17, .url, #3
    43  GetField r8, r16, .query, #5
-   44  LoadConst r9, type Listing           ; 167:68
-   45  Copy r46, r8                         ; 167:21
-   46  Copy r47, r9                         ; 167:68
-   47  Call r46, @skate.http.decode#default.maxIssues ; 167:21
+   44  LoadConst r9, type Listing           ; 171:68
+   45  Copy r46, r8                         ; 171:21
+   46  Copy r47, r9                         ; 171:68
+   47  Call r46, @skate.http.decode#default.maxIssues ; 171:21
    48  Move r10, r46
    49  Copy r48, r8
-   50  Move r49, r9                         ; 167:68
-   51  Copy r50, r10                        ; 167:21
+   50  Move r49, r9                         ; 171:68
+   51  Copy r50, r10                        ; 171:21
    52  Call r48, @skate.http.decode#default.rules
    53  Move r11, r48
    54  Move r51, r8
-   55  LoadConst r52, type Listing          ; 167:68
-   56  Move r53, r10                        ; 167:21
+   55  LoadConst r52, type Listing          ; 171:68
+   56  Move r53, r10                        ; 171:21
    57  Move r54, r11
    58  Call r51, @skate.http.Query.decode
    59  Move r12, r51
-   60  IsFailure r56, r12                   ; 167:14
+   60  IsFailure r56, r12                   ; 171:14
    61  LoadBool r55, false
    62  JumpIfFalse r56, -> 65
    63  UnwrapFailure r57, r12
    64  IsTag r55, r57, Error
    65  JumpIfFalse r55, -> 76
    66  UnwrapFailure r13, r12
-   67  Call r62, @skate.test.createResponse ; 168:31
+   67  Call r62, @skate.test.createResponse ; 172:31
    68  Move r59, r62
-   69  Move r60, r13                        ; 168:55
-   70  LoadConst r61, "json"                ; 168:63
-   71  Call r59, @skate.http.Response.answer ; 168:31
+   69  Move r60, r13                        ; 172:55
+   70  LoadConst r61, "json"                ; 172:63
+   71  Call r59, @skate.http.Response.answer ; 172:31
    72  Move r58, r59
-   73  Call r58, index.answered             ; 168:22
+   73  Call r58, index.answered             ; 172:22
    74  Move r15, r58
-   75  Jump -> 96                           ; 167:14
+   75  Jump -> 96                           ; 171:14
    76  IsFailure r64, r12
    77  LoadBool r63, false
    78  JumpIfTrue r64, -> 81
@@ -454,79 +454,79 @@ fn index.listing (src/index.sk8) params=1 captures=0 frame=75
    80  IsTag r63, r65, Listing
    81  JumpIfFalse r63, -> 95
    82  UnwrapOk r14, r12
-   83  LoadConst r68, "page "               ; 169:23
-   84  GetField r70, r14, .page, #0         ; 169:30
+   83  LoadConst r68, "page "               ; 173:23
+   84  GetField r70, r14, .page, #0         ; 173:30
    85  ToText r69, r70, s64
-   86  ConcatStr r67, r68, r69              ; 169:23
+   86  ConcatStr r67, r68, r69              ; 173:23
    87  LoadConst r71, " tags "
    88  ConcatStr r66, r67, r71
-   89  GetField r73, r14, .tag, #1          ; 169:48
-   90  LoadConst r74, "+"                   ; 169:63
-   91  Call r73, @skate.array.string[].join ; 169:48
+   89  GetField r73, r14, .tag, #1          ; 173:48
+   90  LoadConst r74, "+"                   ; 173:63
+   91  Call r73, @skate.array.string[].join ; 173:48
    92  Move r72, r73
-   93  ConcatStr r15, r66, r72              ; 169:23
-   94  Jump -> 96                           ; 167:14
+   93  ConcatStr r15, r66, r72              ; 173:23
+   94  Jump -> 96                           ; 171:14
    95  Unreachable
    96  Return r15
 
 fn index.answered (src/index.sk8) params=1 captures=0 frame=11
     ; (sent: Response) => string
     ; r0=sent r1=result
-    0  GetField r5, r0, .status, #2         ; 172:7
+    0  GetField r5, r0, .status, #2         ; 176:7
     1  ToText r4, r5, s64
-    2  LoadConst r6, " "                    ; 172:5
+    2  LoadConst r6, " "                    ; 176:5
     3  ConcatStr r3, r4, r6
-    4  GetField r8, r0, .body, #1           ; 172:28
-    5  CallNative r8, native text_from_bytes, 1 ; 172:21
+    4  GetField r8, r0, .body, #1           ; 176:28
+    5  CallNative r8, native text_from_bytes, 1 ; 176:21
     6  Move r1, r8
     7  IsFailure r9, r1
     8  JumpIfFalse r9, -> 12
-    9  LoadConst r10, "text"                ; 172:48
-   10  PanicWithCause r10, r1               ; 172:42
-   11  Jump -> 13                           ; 172:21
+    9  LoadConst r10, "text"                ; 176:48
+   10  PanicWithCause r10, r1               ; 176:42
+   11  Jump -> 13                           ; 176:21
    12  UnwrapOk r7, r1
-   13  ConcatStr r2, r3, r7                 ; 172:5
+   13  ConcatStr r2, r3, r7                 ; 176:5
    14  Return r2
 
 fn index.byHand (src/index.sk8) params=1 captures=0 frame=41
     ; (path: string) => string
     ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=matched
-    0  LoadGlobal r9, g19 editRoute         ; 177:24
-    1  LoadConst r1, "GET"                  ; 177:55
-    2  Move r2, r0                          ; 177:62
-    3  Copy r11, r1                         ; 177:55
-    4  Copy r12, r2                         ; 177:62
-    5  Call r11, @skate.http.Request.create#default.query ; 177:40
+    0  LoadGlobal r9, g19 editRoute         ; 181:24
+    1  LoadConst r1, "GET"                  ; 181:55
+    2  Move r2, r0                          ; 181:62
+    3  Copy r11, r1                         ; 181:55
+    4  Copy r12, r2                         ; 181:62
+    5  Call r11, @skate.http.Request.create#default.query ; 181:40
     6  Move r3, r11
-    7  Copy r13, r1                         ; 177:55
-    8  Copy r14, r2                         ; 177:62
-    9  Copy r15, r3                         ; 177:40
+    7  Copy r13, r1                         ; 181:55
+    8  Copy r14, r2                         ; 181:62
+    9  Copy r15, r3                         ; 181:40
    10  Call r13, @skate.http.Request.create#default.headers
    11  Move r4, r13
-   12  Copy r16, r1                         ; 177:55
-   13  Copy r17, r2                         ; 177:62
-   14  Copy r18, r3                         ; 177:40
+   12  Copy r16, r1                         ; 181:55
+   13  Copy r17, r2                         ; 181:62
+   14  Copy r18, r3                         ; 181:40
    15  Copy r19, r4
    16  Call r16, @skate.http.Request.create#default.body
    17  Move r5, r16
-   18  Copy r20, r1                         ; 177:55
-   19  Copy r21, r2                         ; 177:62
-   20  Copy r22, r3                         ; 177:40
+   18  Copy r20, r1                         ; 181:55
+   19  Copy r21, r2                         ; 181:62
+   20  Copy r22, r3                         ; 181:40
    21  Copy r23, r4
    22  Copy r24, r5
    23  Call r20, @skate.http.Request.create#default.params
    24  Move r6, r20
-   25  Copy r25, r1                         ; 177:55
-   26  Copy r26, r2                         ; 177:62
-   27  Copy r27, r3                         ; 177:40
+   25  Copy r25, r1                         ; 181:55
+   26  Copy r26, r2                         ; 181:62
+   27  Copy r27, r3                         ; 181:40
    28  Copy r28, r4
    29  Copy r29, r5
    30  Copy r30, r6
    31  Call r25, @skate.http.Request.create#default.clientAddress
    32  Move r7, r25
-   33  Move r31, r1                         ; 177:55
-   34  Move r32, r2                         ; 177:62
-   35  Move r33, r3                         ; 177:40
+   33  Move r31, r1                         ; 181:55
+   34  Move r32, r2                         ; 181:62
+   35  Move r33, r3                         ; 181:40
    36  Move r34, r4
    37  Move r35, r5
    38  Move r36, r6
@@ -534,663 +534,671 @@ fn index.byHand (src/index.sk8) params=1 captures=0 frame=41
    40  LoadConst r38, type {}
    41  Call r31, @skate.http.Request.create
    42  Move r10, r31
-   43  Call r9, @skate.http.Route.match     ; 177:24
+   43  Call r9, @skate.http.Route.match     ; 181:24
    44  Move r8, r9
    45  IsNull r39, r8
    46  JumpIfFalse r39, -> 50
-   47  LoadConst r40, "no match"            ; 177:79
-   48  Return r40                           ; 177:72
+   47  LoadConst r40, "no match"            ; 181:79
+   48  Return r40                           ; 181:72
    49  LoadNull r8
-   50  LoadConst r10, "edit "               ; 178:12
-   51  GetField r13, r8, .params, #4        ; 178:19
+   50  LoadConst r10, "edit "               ; 182:12
+   51  GetField r13, r8, .params, #4        ; 182:19
    52  GetField r12, r13, .id, #0
    53  ToText r11, r12, s64
-   54  ConcatStr r9, r10, r11               ; 178:12
+   54  ConcatStr r9, r10, r11               ; 182:12
    55  Return r9
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=350
     ; () => { backedOut: string, badQuery: string, byHand: string, canonical: string, docsPage: string, encoded: string, fallBack: string, filled: string, guides: string, head: string, literalFirst: string, notFound: string, paramFirst: string, posts: string, query: string, repeated: string, shopItem: string, throughTail: string, trailing: string, typed: string, upALevel: string, wrongMethod: string, wrongMethodJson: string, year: string }
     ; r0=posts r1=tags r2=entries r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg0 r20=arg1 r21=arg2 r22=arg3 r23=arg0 r24=arg1 r25=arg2 r26=arg3 r27=arg0 r28=arg1 r29=arg2 r30=arg3 r31=arg0 r32=arg1 r33=arg2 r34=arg3 r35=arg0 r36=arg1 r37=arg2 r38=arg3 r39=arg0 r40=arg1 r41=arg2 r42=arg3 r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=arg0 r48=arg1 r49=arg2 r50=arg3 r51=arg0 r52=arg1 r53=arg2 r54=arg3 r55=arg0 r56=arg1 r57=arg2 r58=arg3 r59=arg0 r60=arg1 r61=arg2 r62=arg3 r63=arg0 r64=arg1 r65=arg2 r66=arg3 r67=arg0 r68=arg1 r69=arg2 r70=arg3 r71=arg0 r72=arg1 r73=arg2 r74=arg3 r75=arg0 r76=arg1 r77=arg2 r78=arg3 r79=arg0 r80=arg1 r81=arg2 r82=arg3 r83=arg0 r84=arg1 r85=arg2 r86=arg3 r87=arg0 r88=arg1 r89=arg2 r90=arg3 r91=arg0 r92=arg1 r93=arg2 r94=arg3 r95=written r96=written r97=written r98=written r99=written r100=written r101=written r102=written r103=written r104=written r105=written r106=written r107=written r108=written r109=written r110=written r111=written r112=written r113=written r114=written r115=written r116=written r117=written r118=written
-    0  LoadConst r119, "/posts{/:slug}?"    ; 207:35
-    1  LoadConst r120, type { slug: null | string } ; 207:54
-    2  Call r119, @skate.http.Route.create  ; 207:22
+    0  LoadConst r119, "/posts{/:slug}?"    ; 211:35
+    1  LoadConst r120, type { slug: null | string } ; 211:54
+    2  Call r119, @skate.http.Route.create  ; 211:22
     3  Move r0, r119
-    4  LoadConst r119, "/tags/:tag+"        ; 208:34
-    5  LoadConst r120, type { tag: string[] } ; 208:49
-    6  Call r119, @skate.http.Route.create  ; 208:21
+    4  LoadConst r119, "/tags/:tag+"        ; 212:34
+    5  LoadConst r120, type { tag: string[] } ; 212:49
+    6  Call r119, @skate.http.Route.create  ; 212:21
     7  Move r1, r119
-    8  LoadConst r119, "/entries/:id"       ; 209:37
-    9  LoadConst r120, type { id: string }  ; 209:53
-   10  Call r119, @skate.http.Route.create  ; 209:24
+    8  LoadConst r119, "/entries/:id"       ; 213:37
+    9  LoadConst r120, type { id: string }  ; 213:53
+   10  Call r119, @skate.http.Route.create  ; 213:24
    11  Move r2, r119
-   12  LoadGlobal r3, g15 literalFirst      ; 211:27
-   13  LoadConst r4, "GET"                  ; 211:41
-   14  LoadConst r5, "/entries/new"         ; 211:48
-   15  Copy r120, r3                        ; 211:27
-   16  Copy r121, r4                        ; 211:41
-   17  Copy r122, r5                        ; 211:48
-   18  Call r120, index.run#default.format  ; 211:23
+   12  LoadGlobal r3, g15 literalFirst      ; 215:27
+   13  LoadConst r4, "GET"                  ; 215:41
+   14  LoadConst r5, "/entries/new"         ; 215:48
+   15  Copy r120, r3                        ; 215:27
+   16  Copy r121, r4                        ; 215:41
+   17  Copy r122, r5                        ; 215:48
+   18  Call r120, index.run#default.format  ; 215:23
    19  Move r6, r120
-   20  Move r123, r3                        ; 211:27
-   21  Move r124, r4                        ; 211:41
-   22  Move r125, r5                        ; 211:48
-   23  Move r126, r6                        ; 211:23
+   20  Move r123, r3                        ; 215:27
+   21  Move r124, r4                        ; 215:41
+   22  Move r125, r5                        ; 215:48
+   23  Move r126, r6                        ; 215:23
    24  Call r123, index.run
    25  Move r95, r123
-   26  LoadGlobal r7, g16 paramFirst        ; 212:25
-   27  LoadConst r8, "GET"                  ; 212:37
-   28  LoadConst r9, "/entries/new"         ; 212:44
-   29  Copy r127, r7                        ; 212:25
-   30  Copy r128, r8                        ; 212:37
-   31  Copy r129, r9                        ; 212:44
-   32  Call r127, index.run#default.format  ; 212:21
+   26  LoadGlobal r7, g16 paramFirst        ; 216:25
+   27  LoadConst r8, "GET"                  ; 216:37
+   28  LoadConst r9, "/entries/new"         ; 216:44
+   29  Copy r127, r7                        ; 216:25
+   30  Copy r128, r8                        ; 216:37
+   31  Copy r129, r9                        ; 216:44
+   32  Call r127, index.run#default.format  ; 216:21
    33  Move r10, r127
-   34  Move r130, r7                        ; 212:25
-   35  Move r131, r8                        ; 212:37
-   36  Move r132, r9                        ; 212:44
-   37  Move r133, r10                       ; 212:21
+   34  Move r130, r7                        ; 216:25
+   35  Move r131, r8                        ; 216:37
+   36  Move r132, r9                        ; 216:44
+   37  Move r133, r10                       ; 216:21
    38  Call r130, index.run
    39  Move r96, r130
-   40  LoadGlobal r11, g17 pages            ; 213:20
-   41  LoadConst r12, "GET"                 ; 213:27
-   42  LoadConst r13, "/entries/41"         ; 213:34
-   43  Copy r134, r11                       ; 213:20
-   44  Copy r135, r12                       ; 213:27
-   45  Copy r136, r13                       ; 213:34
-   46  Call r134, index.run#default.format  ; 213:16
+   40  LoadGlobal r11, g17 pages            ; 217:20
+   41  LoadConst r12, "GET"                 ; 217:27
+   42  LoadConst r13, "/entries/41"         ; 217:34
+   43  Copy r134, r11                       ; 217:20
+   44  Copy r135, r12                       ; 217:27
+   45  Copy r136, r13                       ; 217:34
+   46  Call r134, index.run#default.format  ; 217:16
    47  Move r14, r134
-   48  Move r137, r11                       ; 213:20
-   49  Move r138, r12                       ; 213:27
-   50  Move r139, r13                       ; 213:34
-   51  Move r140, r14                       ; 213:16
+   48  Move r137, r11                       ; 217:20
+   49  Move r138, r12                       ; 217:27
+   50  Move r139, r13                       ; 217:34
+   51  Move r140, r14                       ; 217:16
    52  Call r137, index.run
    53  Move r97, r137
-   54  LoadGlobal r15, g17 pages            ; 216:24
-   55  LoadConst r16, "GET"                 ; 216:31
-   56  LoadConst r17, "/entries/new/comments" ; 216:38
-   57  Copy r141, r15                       ; 216:24
-   58  Copy r142, r16                       ; 216:31
-   59  Copy r143, r17                       ; 216:38
-   60  Call r141, index.run#default.format  ; 216:20
+   54  LoadGlobal r15, g17 pages            ; 220:24
+   55  LoadConst r16, "GET"                 ; 220:31
+   56  LoadConst r17, "/entries/new/comments" ; 220:38
+   57  Copy r141, r15                       ; 220:24
+   58  Copy r142, r16                       ; 220:31
+   59  Copy r143, r17                       ; 220:38
+   60  Call r141, index.run#default.format  ; 220:20
    61  Move r18, r141
-   62  Move r144, r15                       ; 216:24
-   63  Move r145, r16                       ; 216:31
-   64  Move r146, r17                       ; 216:38
-   65  Move r147, r18                       ; 216:20
+   62  Move r144, r15                       ; 220:24
+   63  Move r145, r16                       ; 220:31
+   64  Move r146, r17                       ; 220:38
+   65  Move r147, r18                       ; 220:20
    66  Call r144, index.run
    67  Move r98, r144
-   68  LoadGlobal r19, g17 pages            ; 217:24
-   69  LoadConst r20, "GET"                 ; 217:31
-   70  LoadConst r21, "/entries/042"        ; 217:38
-   71  Copy r148, r19                       ; 217:24
-   72  Copy r149, r20                       ; 217:31
-   73  Copy r150, r21                       ; 217:38
-   74  Call r148, index.run#default.format  ; 217:20
+   68  LoadGlobal r19, g17 pages            ; 221:24
+   69  LoadConst r20, "GET"                 ; 221:31
+   70  LoadConst r21, "/entries/042"        ; 221:38
+   71  Copy r148, r19                       ; 221:24
+   72  Copy r149, r20                       ; 221:31
+   73  Copy r150, r21                       ; 221:38
+   74  Call r148, index.run#default.format  ; 221:20
    75  Move r22, r148
-   76  Move r151, r19                       ; 217:24
-   77  Move r152, r20                       ; 217:31
-   78  Move r153, r21                       ; 217:38
-   79  Move r154, r22                       ; 217:20
+   76  Move r151, r19                       ; 221:24
+   77  Move r152, r20                       ; 221:31
+   78  Move r153, r21                       ; 221:38
+   79  Move r154, r22                       ; 221:20
    80  Call r151, index.run
    81  Move r99, r151
-   82  LoadGlobal r23, g17 pages            ; 218:23
-   83  LoadConst r24, "GET"                 ; 218:30
-   84  LoadConst r25, "/entries/41/likes"   ; 218:37
-   85  Copy r155, r23                       ; 218:23
-   86  Copy r156, r24                       ; 218:30
-   87  Copy r157, r25                       ; 218:37
-   88  Call r155, index.run#default.format  ; 218:19
+   82  LoadGlobal r23, g17 pages            ; 222:23
+   83  LoadConst r24, "GET"                 ; 222:30
+   84  LoadConst r25, "/entries/41/likes"   ; 222:37
+   85  Copy r155, r23                       ; 222:23
+   86  Copy r156, r24                       ; 222:30
+   87  Copy r157, r25                       ; 222:37
+   88  Call r155, index.run#default.format  ; 222:19
    89  Move r26, r155
-   90  Move r158, r23                       ; 218:23
-   91  Move r159, r24                       ; 218:30
-   92  Move r160, r25                       ; 218:37
-   93  Move r161, r26                       ; 218:19
+   90  Move r158, r23                       ; 222:23
+   91  Move r159, r24                       ; 222:30
+   92  Move r160, r25                       ; 222:37
+   93  Move r161, r26                       ; 222:19
    94  Call r158, index.run
    95  Move r100, r158
-   96  LoadGlobal r27, g17 pages            ; 219:26
-   97  LoadConst r28, "DELETE"              ; 219:33
-   98  LoadConst r29, "/entries/41"         ; 219:43
-   99  Copy r162, r27                       ; 219:26
-  100  Copy r163, r28                       ; 219:33
-  101  Copy r164, r29                       ; 219:43
-  102  Call r162, index.run#default.format  ; 219:22
+   96  LoadGlobal r27, g17 pages            ; 223:26
+   97  LoadConst r28, "DELETE"              ; 223:33
+   98  LoadConst r29, "/entries/41"         ; 223:43
+   99  Copy r162, r27                       ; 223:26
+  100  Copy r163, r28                       ; 223:33
+  101  Copy r164, r29                       ; 223:43
+  102  Call r162, index.run#default.format  ; 223:22
   103  Move r30, r162
-  104  Move r165, r27                       ; 219:26
-  105  Move r166, r28                       ; 219:33
-  106  Move r167, r29                       ; 219:43
-  107  Move r168, r30                       ; 219:22
+  104  Move r165, r27                       ; 223:26
+  105  Move r166, r28                       ; 223:33
+  106  Move r167, r29                       ; 223:43
+  107  Move r168, r30                       ; 223:22
   108  Call r165, index.run
   109  Move r101, r165
-  110  LoadGlobal r169, g17 pages           ; 220:30
-  111  LoadConst r170, "DELETE"             ; 220:37
-  112  LoadConst r171, "/entries/41"        ; 220:47
-  113  LoadConst r172, "json"               ; 220:62
-  114  Call r169, index.run                 ; 220:26
+  110  LoadGlobal r169, g17 pages           ; 224:30
+  111  LoadConst r170, "DELETE"             ; 224:37
+  112  LoadConst r171, "/entries/41"        ; 224:47
+  113  LoadConst r172, "json"               ; 224:62
+  114  Call r169, index.run                 ; 224:26
   115  Move r102, r169
-  116  LoadGlobal r31, g17 pages            ; 221:19
-  117  LoadConst r32, "HEAD"                ; 221:26
-  118  LoadConst r33, "/"                   ; 221:34
-  119  Copy r173, r31                       ; 221:19
-  120  Copy r174, r32                       ; 221:26
-  121  Copy r175, r33                       ; 221:34
-  122  Call r173, index.run#default.format  ; 221:15
+  116  LoadGlobal r31, g17 pages            ; 225:19
+  117  LoadConst r32, "HEAD"                ; 225:26
+  118  LoadConst r33, "/"                   ; 225:34
+  119  Copy r173, r31                       ; 225:19
+  120  Copy r174, r32                       ; 225:26
+  121  Copy r175, r33                       ; 225:34
+  122  Call r173, index.run#default.format  ; 225:15
   123  Move r34, r173
-  124  Move r176, r31                       ; 221:19
-  125  Move r177, r32                       ; 221:26
-  126  Move r178, r33                       ; 221:34
-  127  Move r179, r34                       ; 221:15
+  124  Move r176, r31                       ; 225:19
+  125  Move r177, r32                       ; 225:26
+  126  Move r178, r33                       ; 225:34
+  127  Move r179, r34                       ; 225:15
   128  Call r176, index.run
   129  Move r103, r176
-  130  LoadGlobal r35, g17 pages            ; 222:22
-  131  LoadConst r36, "GET"                 ; 222:29
-  132  LoadConst r37, "/names/a%2Fb"        ; 222:36
-  133  Copy r180, r35                       ; 222:22
-  134  Copy r181, r36                       ; 222:29
-  135  Copy r182, r37                       ; 222:36
-  136  Call r180, index.run#default.format  ; 222:18
+  130  LoadGlobal r35, g17 pages            ; 226:22
+  131  LoadConst r36, "GET"                 ; 226:29
+  132  LoadConst r37, "/names/a%2Fb"        ; 226:36
+  133  Copy r180, r35                       ; 226:22
+  134  Copy r181, r36                       ; 226:29
+  135  Copy r182, r37                       ; 226:36
+  136  Call r180, index.run#default.format  ; 226:18
   137  Move r38, r180
-  138  Move r183, r35                       ; 222:22
-  139  Move r184, r36                       ; 222:29
-  140  Move r185, r37                       ; 222:36
-  141  Move r186, r38                       ; 222:18
+  138  Move r183, r35                       ; 226:22
+  139  Move r184, r36                       ; 226:29
+  140  Move r185, r37                       ; 226:36
+  141  Move r186, r38                       ; 226:18
   142  Call r183, index.run
   143  Move r104, r183
-  144  LoadGlobal r39, g17 pages            ; 223:23
-  145  LoadConst r40, "GET"                 ; 223:30
-  146  LoadConst r41, "/tags/a/b"           ; 223:37
-  147  Copy r187, r39                       ; 223:23
-  148  Copy r188, r40                       ; 223:30
-  149  Copy r189, r41                       ; 223:37
-  150  Call r187, index.run#default.format  ; 223:19
+  144  LoadGlobal r39, g17 pages            ; 227:23
+  145  LoadConst r40, "GET"                 ; 227:30
+  146  LoadConst r41, "/tags/a/b"           ; 227:37
+  147  Copy r187, r39                       ; 227:23
+  148  Copy r188, r40                       ; 227:30
+  149  Copy r189, r41                       ; 227:37
+  150  Call r187, index.run#default.format  ; 227:19
   151  Move r42, r187
-  152  Move r190, r39                       ; 223:23
-  153  Move r191, r40                       ; 223:30
-  154  Move r192, r41                       ; 223:37
-  155  Move r193, r42                       ; 223:19
+  152  Move r190, r39                       ; 227:23
+  153  Move r191, r40                       ; 227:30
+  154  Move r192, r41                       ; 227:37
+  155  Move r193, r42                       ; 227:19
   156  Call r190, index.run
   157  Move r105, r190
-  158  LoadGlobal r43, g17 pages            ; 224:19
-  159  LoadConst r44, "GET"                 ; 224:26
-  160  LoadConst r45, "/years/2026"         ; 224:33
-  161  Copy r194, r43                       ; 224:19
-  162  Copy r195, r44                       ; 224:26
-  163  Copy r196, r45                       ; 224:33
-  164  Call r194, index.run#default.format  ; 224:15
+  158  LoadGlobal r43, g17 pages            ; 228:19
+  159  LoadConst r44, "GET"                 ; 228:26
+  160  LoadConst r45, "/years/2026"         ; 228:33
+  161  Copy r194, r43                       ; 228:19
+  162  Copy r195, r44                       ; 228:26
+  163  Copy r196, r45                       ; 228:33
+  164  Call r194, index.run#default.format  ; 228:15
   165  Move r46, r194
-  166  Move r197, r43                       ; 224:19
-  167  Move r198, r44                       ; 224:26
-  168  Move r199, r45                       ; 224:33
-  169  Move r200, r46                       ; 224:15
+  166  Move r197, r43                       ; 228:19
+  167  Move r198, r44                       ; 228:26
+  168  Move r199, r45                       ; 228:33
+  169  Move r200, r46                       ; 228:15
   170  Call r197, index.run
   171  Move r106, r197
-  172  LoadGlobal r47, g17 pages            ; 225:23
-  173  LoadConst r48, "GET"                 ; 225:30
-  174  LoadConst r49, "/files/abc"          ; 225:37
-  175  Copy r201, r47                       ; 225:23
-  176  Copy r202, r48                       ; 225:30
-  177  Copy r203, r49                       ; 225:37
-  178  Call r201, index.run#default.format  ; 225:19
+  172  LoadGlobal r47, g17 pages            ; 229:23
+  173  LoadConst r48, "GET"                 ; 229:30
+  174  LoadConst r49, "/files/abc"          ; 229:37
+  175  Copy r201, r47                       ; 229:23
+  176  Copy r202, r48                       ; 229:30
+  177  Copy r203, r49                       ; 229:37
+  178  Call r201, index.run#default.format  ; 229:19
   179  Move r50, r201
-  180  Move r204, r47                       ; 225:23
-  181  Move r205, r48                       ; 225:30
-  182  Move r206, r49                       ; 225:37
-  183  Move r207, r50                       ; 225:19
+  180  Move r204, r47                       ; 229:23
+  181  Move r205, r48                       ; 229:30
+  182  Move r206, r49                       ; 229:37
+  183  Move r207, r50                       ; 229:19
   184  Call r204, index.run
   185  Move r107, r204
-  186  LoadGlobal r51, g18 fallThrough      ; 226:23
-  187  LoadConst r52, "GET"                 ; 226:36
-  188  LoadConst r53, "/docs/7"             ; 226:43
-  189  Copy r208, r51                       ; 226:23
-  190  Copy r209, r52                       ; 226:36
-  191  Copy r210, r53                       ; 226:43
-  192  Call r208, index.run#default.format  ; 226:19
+  186  LoadGlobal r51, g18 fallThrough      ; 230:23
+  187  LoadConst r52, "GET"                 ; 230:36
+  188  LoadConst r53, "/docs/7"             ; 230:43
+  189  Copy r208, r51                       ; 230:23
+  190  Copy r209, r52                       ; 230:36
+  191  Copy r210, r53                       ; 230:43
+  192  Call r208, index.run#default.format  ; 230:19
   193  Move r54, r208
-  194  Move r211, r51                       ; 226:23
-  195  Move r212, r52                       ; 226:36
-  196  Move r213, r53                       ; 226:43
-  197  Move r214, r54                       ; 226:19
+  194  Move r211, r51                       ; 230:23
+  195  Move r212, r52                       ; 230:36
+  196  Move r213, r53                       ; 230:43
+  197  Move r214, r54                       ; 230:19
   198  Call r211, index.run
   199  Move r108, r211
-  200  LoadGlobal r55, g18 fallThrough      ; 227:26
-  201  LoadConst r56, "GET"                 ; 227:39
-  202  LoadConst r57, "/docs/intro"         ; 227:46
-  203  Copy r215, r55                       ; 227:26
-  204  Copy r216, r56                       ; 227:39
-  205  Copy r217, r57                       ; 227:46
-  206  Call r215, index.run#default.format  ; 227:22
+  200  LoadGlobal r55, g18 fallThrough      ; 231:26
+  201  LoadConst r56, "GET"                 ; 231:39
+  202  LoadConst r57, "/docs/intro"         ; 231:46
+  203  Copy r215, r55                       ; 231:26
+  204  Copy r216, r56                       ; 231:39
+  205  Copy r217, r57                       ; 231:46
+  206  Call r215, index.run#default.format  ; 231:22
   207  Move r58, r215
-  208  Move r218, r55                       ; 227:26
-  209  Move r219, r56                       ; 227:39
-  210  Move r220, r57                       ; 227:46
-  211  Move r221, r58                       ; 227:22
+  208  Move r218, r55                       ; 231:26
+  209  Move r219, r56                       ; 231:39
+  210  Move r220, r57                       ; 231:46
+  211  Move r221, r58                       ; 231:22
   212  Call r218, index.run
   213  Move r109, r218
-  214  LoadGlobal r59, g18 fallThrough      ; 228:23
-  215  LoadConst r60, "GET"                 ; 228:36
-  216  LoadConst r61, "/shop/books/7"       ; 228:43
-  217  Copy r222, r59                       ; 228:23
-  218  Copy r223, r60                       ; 228:36
-  219  Copy r224, r61                       ; 228:43
-  220  Call r222, index.run#default.format  ; 228:19
+  214  LoadGlobal r59, g18 fallThrough      ; 232:23
+  215  LoadConst r60, "GET"                 ; 232:36
+  216  LoadConst r61, "/shop/books/7"       ; 232:43
+  217  Copy r222, r59                       ; 232:23
+  218  Copy r223, r60                       ; 232:36
+  219  Copy r224, r61                       ; 232:43
+  220  Call r222, index.run#default.format  ; 232:19
   221  Move r62, r222
-  222  Move r225, r59                       ; 228:23
-  223  Move r226, r60                       ; 228:36
-  224  Move r227, r61                       ; 228:43
-  225  Move r228, r62                       ; 228:19
+  222  Move r225, r59                       ; 232:23
+  223  Move r226, r60                       ; 232:36
+  224  Move r227, r61                       ; 232:43
+  225  Move r228, r62                       ; 232:19
   226  Call r225, index.run
   227  Move r110, r225
-  228  LoadGlobal r63, g18 fallThrough      ; 229:23
-  229  LoadConst r64, "GET"                 ; 229:36
-  230  LoadConst r65, "/shop/books/abc"     ; 229:43
-  231  Copy r229, r63                       ; 229:23
-  232  Copy r230, r64                       ; 229:36
-  233  Copy r231, r65                       ; 229:43
-  234  Call r229, index.run#default.format  ; 229:19
+  228  LoadGlobal r63, g18 fallThrough      ; 233:23
+  229  LoadConst r64, "GET"                 ; 233:36
+  230  LoadConst r65, "/shop/books/abc"     ; 233:43
+  231  Copy r229, r63                       ; 233:23
+  232  Copy r230, r64                       ; 233:36
+  233  Copy r231, r65                       ; 233:43
+  234  Call r229, index.run#default.format  ; 233:19
   235  Move r66, r229
-  236  Move r232, r63                       ; 229:23
-  237  Move r233, r64                       ; 229:36
-  238  Move r234, r65                       ; 229:43
-  239  Move r235, r66                       ; 229:19
+  236  Move r232, r63                       ; 233:23
+  237  Move r233, r64                       ; 233:36
+  238  Move r234, r65                       ; 233:43
+  239  Move r235, r66                       ; 233:19
   240  Call r232, index.run
   241  Move r111, r232
-  242  LoadGlobal r67, g18 fallThrough      ; 230:22
-  243  LoadConst r68, "GET"                 ; 230:35
-  244  LoadConst r69, "/posts"              ; 230:42
-  245  Copy r238, r67                       ; 230:22
-  246  Copy r239, r68                       ; 230:35
-  247  Copy r240, r69                       ; 230:42
-  248  Call r238, index.run#default.format  ; 230:18
+  242  LoadGlobal r67, g18 fallThrough      ; 234:22
+  243  LoadConst r68, "GET"                 ; 234:35
+  244  LoadConst r69, "/posts"              ; 234:42
+  245  Copy r238, r67                       ; 234:22
+  246  Copy r239, r68                       ; 234:35
+  247  Copy r240, r69                       ; 234:42
+  248  Call r238, index.run#default.format  ; 234:18
   249  Move r70, r238
-  250  Move r241, r67                       ; 230:22
-  251  Move r242, r68                       ; 230:35
-  252  Move r243, r69                       ; 230:42
-  253  Move r244, r70                       ; 230:18
+  250  Move r241, r67                       ; 234:22
+  251  Move r242, r68                       ; 234:35
+  252  Move r243, r69                       ; 234:42
+  253  Move r244, r70                       ; 234:18
   254  Call r241, index.run
   255  Move r237, r241
-  256  LoadConst r245, " / "                ; 230:16
+  256  LoadConst r245, " / "                ; 234:16
   257  ConcatStr r236, r237, r245
-  258  LoadGlobal r71, g18 fallThrough      ; 230:60
-  259  LoadConst r72, "GET"                 ; 230:73
-  260  LoadConst r73, "/posts/hi"           ; 230:80
-  261  Copy r247, r71                       ; 230:60
-  262  Copy r248, r72                       ; 230:73
-  263  Copy r249, r73                       ; 230:80
-  264  Call r247, index.run#default.format  ; 230:56
+  258  LoadGlobal r71, g18 fallThrough      ; 234:60
+  259  LoadConst r72, "GET"                 ; 234:73
+  260  LoadConst r73, "/posts/hi"           ; 234:80
+  261  Copy r247, r71                       ; 234:60
+  262  Copy r248, r72                       ; 234:73
+  263  Copy r249, r73                       ; 234:80
+  264  Call r247, index.run#default.format  ; 234:56
   265  Move r74, r247
-  266  Move r250, r71                       ; 230:60
-  267  Move r251, r72                       ; 230:73
-  268  Move r252, r73                       ; 230:80
-  269  Move r253, r74                       ; 230:56
+  266  Move r250, r71                       ; 234:60
+  267  Move r251, r72                       ; 234:73
+  268  Move r252, r73                       ; 234:80
+  269  Move r253, r74                       ; 234:56
   270  Call r250, index.run
   271  Move r246, r250
-  272  ConcatStr r112, r236, r246           ; 230:16
-  273  LoadGlobal r75, g18 fallThrough      ; 232:17
-  274  LoadConst r76, "GET"                 ; 232:30
-  275  LoadConst r77, "/feed"               ; 232:37
-  276  Copy r259, r75                       ; 232:17
-  277  Copy r260, r76                       ; 232:30
-  278  Copy r261, r77                       ; 232:37
-  279  Call r259, index.run#default.format  ; 232:13
+  272  ConcatStr r112, r236, r246           ; 234:16
+  273  LoadGlobal r75, g18 fallThrough      ; 236:17
+  274  LoadConst r76, "GET"                 ; 236:30
+  275  LoadConst r77, "/feed"               ; 236:37
+  276  Copy r259, r75                       ; 236:17
+  277  Copy r260, r76                       ; 236:30
+  278  Copy r261, r77                       ; 236:37
+  279  Call r259, index.run#default.format  ; 236:13
   280  Move r78, r259
-  281  Move r262, r75                       ; 232:17
-  282  Move r263, r76                       ; 232:30
-  283  Move r264, r77                       ; 232:37
-  284  Move r265, r78                       ; 232:13
+  281  Move r262, r75                       ; 236:17
+  282  Move r263, r76                       ; 236:30
+  283  Move r264, r77                       ; 236:37
+  284  Move r265, r78                       ; 236:13
   285  Call r262, index.run
   286  Move r256, r262
-  287  LoadGlobal r79, g18 fallThrough      ; 233:17
-  288  LoadConst r80, "GET"                 ; 233:30
-  289  LoadConst r81, "/feed/"              ; 233:37
-  290  Copy r266, r79                       ; 233:17
-  291  Copy r267, r80                       ; 233:30
-  292  Copy r268, r81                       ; 233:37
-  293  Call r266, index.run#default.format  ; 233:13
+  287  LoadGlobal r79, g18 fallThrough      ; 237:17
+  288  LoadConst r80, "GET"                 ; 237:30
+  289  LoadConst r81, "/feed/"              ; 237:37
+  290  Copy r266, r79                       ; 237:17
+  291  Copy r267, r80                       ; 237:30
+  292  Copy r268, r81                       ; 237:37
+  293  Call r266, index.run#default.format  ; 237:13
   294  Move r82, r266
-  295  Move r269, r79                       ; 233:17
-  296  Move r270, r80                       ; 233:30
-  297  Move r271, r81                       ; 233:37
-  298  Move r272, r82                       ; 233:13
+  295  Move r269, r79                       ; 237:17
+  296  Move r270, r80                       ; 237:30
+  297  Move r271, r81                       ; 237:37
+  298  Move r272, r82                       ; 237:13
   299  Call r269, index.run
   300  Move r257, r269
-  301  LoadGlobal r83, g18 fallThrough      ; 234:17
-  302  LoadConst r84, "GET"                 ; 234:30
-  303  LoadConst r85, "/plain/"             ; 234:37
-  304  Copy r273, r83                       ; 234:17
-  305  Copy r274, r84                       ; 234:30
-  306  Copy r275, r85                       ; 234:37
-  307  Call r273, index.run#default.format  ; 234:13
+  301  LoadGlobal r83, g18 fallThrough      ; 238:17
+  302  LoadConst r84, "GET"                 ; 238:30
+  303  LoadConst r85, "/plain/"             ; 238:37
+  304  Copy r273, r83                       ; 238:17
+  305  Copy r274, r84                       ; 238:30
+  306  Copy r275, r85                       ; 238:37
+  307  Call r273, index.run#default.format  ; 238:13
   308  Move r86, r273
-  309  Move r276, r83                       ; 234:17
-  310  Move r277, r84                       ; 234:30
-  311  Move r278, r85                       ; 234:37
-  312  Move r279, r86                       ; 234:13
+  309  Move r276, r83                       ; 238:17
+  310  Move r277, r84                       ; 238:30
+  311  Move r278, r85                       ; 238:37
+  312  Move r279, r86                       ; 238:13
   313  Call r276, index.run
   314  Move r258, r276
-  315  MakeArray r254, r256, 3              ; 231:19
-  316  LoadConst r255, " / "                ; 235:16
-  317  Call r254, @skate.array.string[].join ; 231:19
+  315  MakeArray r254, r256, 3              ; 235:19
+  316  LoadConst r255, " / "                ; 239:16
+  317  Call r254, @skate.array.string[].join ; 235:19
   318  Move r113, r254
-  319  LoadGlobal r87, g18 fallThrough      ; 236:23
-  320  LoadConst r88, "GET"                 ; 236:36
-  321  LoadConst r89, "/guide/v1/intro"     ; 236:43
-  322  Copy r282, r87                       ; 236:23
-  323  Copy r283, r88                       ; 236:36
-  324  Copy r284, r89                       ; 236:43
-  325  Call r282, index.run#default.format  ; 236:19
+  319  LoadGlobal r87, g18 fallThrough      ; 240:23
+  320  LoadConst r88, "GET"                 ; 240:36
+  321  LoadConst r89, "/guide/v1/intro"     ; 240:43
+  322  Copy r282, r87                       ; 240:23
+  323  Copy r283, r88                       ; 240:36
+  324  Copy r284, r89                       ; 240:43
+  325  Call r282, index.run#default.format  ; 240:19
   326  Move r90, r282
-  327  Move r285, r87                       ; 236:23
-  328  Move r286, r88                       ; 236:36
-  329  Move r287, r89                       ; 236:43
-  330  Move r288, r90                       ; 236:19
+  327  Move r285, r87                       ; 240:23
+  328  Move r286, r88                       ; 240:36
+  329  Move r287, r89                       ; 240:43
+  330  Move r288, r90                       ; 240:19
   331  Call r285, index.run
   332  Move r281, r285
-  333  LoadConst r289, " / "                ; 236:17
+  333  LoadConst r289, " / "                ; 240:17
   334  ConcatStr r280, r281, r289
-  335  LoadGlobal r91, g18 fallThrough      ; 236:70
-  336  LoadConst r92, "GET"                 ; 236:83
-  337  LoadConst r93, "/guide/intro"        ; 236:90
-  338  Copy r291, r91                       ; 236:70
-  339  Copy r292, r92                       ; 236:83
-  340  Copy r293, r93                       ; 236:90
-  341  Call r291, index.run#default.format  ; 236:66
+  335  LoadGlobal r91, g18 fallThrough      ; 240:70
+  336  LoadConst r92, "GET"                 ; 240:83
+  337  LoadConst r93, "/guide/intro"        ; 240:90
+  338  Copy r291, r91                       ; 240:70
+  339  Copy r292, r92                       ; 240:83
+  340  Copy r293, r93                       ; 240:90
+  341  Call r291, index.run#default.format  ; 240:66
   342  Move r94, r291
-  343  Move r294, r91                       ; 236:70
-  344  Move r295, r92                       ; 236:83
-  345  Move r296, r93                       ; 236:90
-  346  Move r297, r94                       ; 236:66
+  343  Move r294, r91                       ; 240:70
+  344  Move r295, r92                       ; 240:83
+  345  Move r296, r93                       ; 240:90
+  346  Move r297, r94                       ; 240:66
   347  Call r294, index.run
   348  Move r290, r294
-  349  ConcatStr r114, r280, r290           ; 236:17
-  350  LoadConst r300, "/entries/5/edit"    ; 237:26
-  351  Call r300, index.byHand              ; 237:19
+  349  ConcatStr r114, r280, r290           ; 240:17
+  350  LoadConst r300, "/entries/5/edit"    ; 241:26
+  351  Call r300, index.byHand              ; 241:19
   352  Move r299, r300
-  353  LoadConst r301, " / "                ; 237:17
+  353  LoadConst r301, " / "                ; 241:17
   354  ConcatStr r298, r299, r301
-  355  LoadConst r303, "/entries/x/edit"    ; 237:56
-  356  Call r303, index.byHand              ; 237:49
+  355  LoadConst r303, "/entries/x/edit"    ; 241:56
+  356  Call r303, index.byHand              ; 241:49
   357  Move r302, r303
-  358  ConcatStr r115, r298, r302           ; 237:17
-  359  LoadConst r304, "/entries?page=2&tag=a&tag=b" ; 239:24
-  360  Call r304, index.listing             ; 239:16
+  358  ConcatStr r115, r298, r302           ; 241:17
+  359  LoadConst r304, "/entries?page=2&tag=a&tag=b" ; 243:24
+  360  Call r304, index.listing             ; 243:16
   361  Move r116, r304
-  362  LoadConst r305, "/entries?page=two&tag=a" ; 240:27
-  363  Call r305, index.listing             ; 240:19
+  362  LoadConst r305, "/entries?page=two&tag=a" ; 244:27
+  363  Call r305, index.listing             ; 244:19
   364  Move r117, r305
-  365  Move r312, r2                        ; 242:13
-  366  LoadConst r314, "a/b"                ; 242:32
-  367  MakeRecord r313, { id: integer }, r314 ; 242:26
-  368  Call r312, @skate.http.Route.fill    ; 242:13
+  365  Move r312, r2                        ; 246:13
+  366  LoadConst r314, "a/b"                ; 246:32
+  367  MakeRecord r313, { id: integer }, r314 ; 246:26
+  368  Call r312, @skate.http.Route.fill    ; 246:13
   369  Move r308, r312
-  370  Copy r315, r0                        ; 243:13
-  371  LoadNull r317                        ; 243:32
-  372  MakeRecord r316, { slug: string | null }, r317 ; 243:24
-  373  Call r315, @skate.http.Route.fill    ; 243:13
+  370  Copy r315, r0                        ; 247:13
+  371  LoadNull r317                        ; 247:32
+  372  MakeRecord r316, { slug: string | null }, r317 ; 247:24
+  373  Call r315, @skate.http.Route.fill    ; 247:13
   374  Move r309, r315
-  375  Move r318, r0                        ; 244:13
-  376  LoadConst r320, "hi"                 ; 244:32
-  377  MakeRecord r319, { slug: string | null }, r320 ; 244:24
-  378  Call r318, @skate.http.Route.fill    ; 244:13
+  375  Move r318, r0                        ; 248:13
+  376  LoadConst r320, "hi"                 ; 248:32
+  377  MakeRecord r319, { slug: string | null }, r320 ; 248:24
+  378  Call r318, @skate.http.Route.fill    ; 248:13
   379  Move r310, r318
-  380  Move r321, r1                        ; 245:13
-  381  LoadConst r324, "a"                  ; 245:31
-  382  LoadConst r325, "b"                  ; 245:36
-  383  MakeArray r323, r324, 2              ; 245:30
-  384  MakeRecord r322, { tag: string[] }, r323 ; 245:23
-  385  Call r321, @skate.http.Route.fill    ; 245:13
+  380  Move r321, r1                        ; 249:13
+  381  LoadConst r324, "a"                  ; 249:31
+  382  LoadConst r325, "b"                  ; 249:36
+  383  MakeArray r323, r324, 2              ; 249:30
+  384  MakeRecord r322, { tag: string[] }, r323 ; 249:23
+  385  Call r321, @skate.http.Route.fill    ; 249:13
   386  Move r311, r321
-  387  MakeArray r306, r308, 4              ; 241:17
-  388  LoadConst r307, " "                  ; 246:16
-  389  Call r306, @skate.array.string[].join ; 241:17
+  387  MakeArray r306, r308, 4              ; 245:17
+  388  LoadConst r307, " "                  ; 250:16
+  389  Call r306, @skate.array.string[].join ; 245:17
   390  Move r118, r306
-  391  Move r326, r98                       ; 216:20
-  392  Move r327, r117                      ; 240:19
-  393  Move r328, r115                      ; 237:17
-  394  Move r329, r99                       ; 217:20
-  395  Move r330, r108                      ; 226:19
-  396  Move r331, r104                      ; 222:18
-  397  Move r332, r107                      ; 225:19
-  398  Move r333, r118                      ; 241:17
-  399  Move r334, r114                      ; 236:17
-  400  Move r335, r103                      ; 221:15
-  401  Move r336, r95                       ; 211:23
-  402  Move r337, r100                      ; 218:19
-  403  Move r338, r96                       ; 212:21
-  404  Move r339, r112                      ; 230:16
-  405  Move r340, r116                      ; 239:16
-  406  Move r341, r105                      ; 223:19
-  407  Move r342, r110                      ; 228:19
-  408  Move r343, r109                      ; 227:22
-  409  Move r344, r113                      ; 231:19
-  410  Move r345, r97                       ; 213:16
-  411  Move r346, r111                      ; 229:19
-  412  Move r347, r101                      ; 219:22
-  413  Move r348, r102                      ; 220:26
-  414  Move r349, r106                      ; 224:15
-  415  MakeRecord r119, { backedOut: string, badQuery: string, byHand: string, canonical: string, docsPage: string, encoded: string, fallBack: string, filled: string, guides: string, head: string, literalFirst: string, notFound: string, paramFirst: string, posts: string, query: string, repeated: string, shopItem: string, throughTail: string, trailing: string, typed: string, upALevel: string, wrongMethod: string, wrongMethodJson: string, year: string }, r326 ; 210:12
+  391  Move r326, r98                       ; 220:20
+  392  Move r327, r117                      ; 244:19
+  393  Move r328, r115                      ; 241:17
+  394  Move r329, r99                       ; 221:20
+  395  Move r330, r108                      ; 230:19
+  396  Move r331, r104                      ; 226:18
+  397  Move r332, r107                      ; 229:19
+  398  Move r333, r118                      ; 245:17
+  399  Move r334, r114                      ; 240:17
+  400  Move r335, r103                      ; 225:15
+  401  Move r336, r95                       ; 215:23
+  402  Move r337, r100                      ; 222:19
+  403  Move r338, r96                       ; 216:21
+  404  Move r339, r112                      ; 234:16
+  405  Move r340, r116                      ; 243:16
+  406  Move r341, r105                      ; 227:19
+  407  Move r342, r110                      ; 232:19
+  408  Move r343, r109                      ; 231:22
+  409  Move r344, r113                      ; 235:19
+  410  Move r345, r97                       ; 217:16
+  411  Move r346, r111                      ; 233:19
+  412  Move r347, r101                      ; 223:22
+  413  Move r348, r102                      ; 224:26
+  414  Move r349, r106                      ; 228:15
+  415  MakeRecord r119, { backedOut: string, badQuery: string, byHand: string, canonical: string, docsPage: string, encoded: string, fallBack: string, filled: string, guides: string, head: string, literalFirst: string, notFound: string, paramFirst: string, posts: string, query: string, repeated: string, shopItem: string, throughTail: string, trailing: string, typed: string, upALevel: string, wrongMethod: string, wrongMethodJson: string, year: string }, r326 ; 214:12
   416  Return r119
 
-fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=16
-    ; () => Result<Routes<Context, Context>, $Error>
+fn index.literalFirst (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Router<Context>, $Error>
     ; r0=arg0 r1=arg1
     0  LoadConst r0, type Context           ; 65:39
-    1  Move r13, r0
-    2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 65:25
-    3  Move r1, r13
-    4  LoadConst r14, type Context          ; 65:39
-    5  Move r15, r1                         ; 65:25
-    6  Call r14, @skate.http.Routes.create<Context>
-    7  Move r8, r14
-    8  LoadConst r9, "GET"                  ; 66:10
-    9  LoadConst r10, "/entries/new"        ; 66:17
-   10  MakeClosure r11, index.handleForm    ; 66:33
-   11  LoadConst r12, type {}               ; 65:25
-   12  Call r8, @skate.http.Routes.add<{}>
-   13  Move r3, r8
-   14  LoadConst r4, "GET"                  ; 67:10
-   15  LoadConst r5, "/entries/:id"         ; 67:17
-   16  MakeClosure r6, index.handleComments ; 67:33
-   17  LoadConst r7, type { id: string }    ; 65:25
-   18  Call r3, @skate.http.Routes.add<{ id: string }>
-   19  Move r2, r3
-   20  Return r2
+    1  Move r14, r0
+    2  Call r14, @skate.http.Routes.create#default.checkOrigin ; 65:25
+    3  Move r1, r14
+    4  LoadConst r15, type Context          ; 65:39
+    5  Move r16, r1                         ; 65:25
+    6  Call r15, @skate.http.Routes.create<Context>
+    7  Move r9, r15
+    8  LoadConst r10, "GET"                 ; 66:10
+    9  LoadConst r11, "/entries/new"        ; 66:17
+   10  MakeClosure r12, index.handleForm    ; 66:33
+   11  LoadConst r13, type {}               ; 65:25
+   12  Call r9, @skate.http.Routes.add<{}>
+   13  Move r4, r9
+   14  LoadConst r5, "GET"                  ; 67:10
+   15  LoadConst r6, "/entries/:id"         ; 67:17
+   16  MakeClosure r7, index.handleComments ; 67:33
+   17  LoadConst r8, type { id: string }    ; 65:25
+   18  Call r4, @skate.http.Routes.add<{ id: string }>
+   19  Move r3, r4
+   20  Call r3, @skate.http.Routes.finish
+   21  Move r2, r3
+   22  Return r2
 
-fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=16
-    ; () => Result<Routes<Context, Context>, $Error>
+fn index.paramFirst (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Router<Context>, $Error>
     ; r0=arg0 r1=arg1
-    0  LoadConst r0, type Context           ; 68:37
-    1  Move r13, r0
-    2  Call r13, @skate.http.Routes.create#default.checkOrigin ; 68:23
-    3  Move r1, r13
-    4  LoadConst r14, type Context          ; 68:37
-    5  Move r15, r1                         ; 68:23
-    6  Call r14, @skate.http.Routes.create<Context>
-    7  Move r8, r14
-    8  LoadConst r9, "GET"                  ; 69:10
-    9  LoadConst r10, "/entries/:id"        ; 69:17
-   10  MakeClosure r11, index.handleComments ; 69:33
-   11  LoadConst r12, type { id: string }   ; 68:23
-   12  Call r8, @skate.http.Routes.add<{ id: string }>
-   13  Move r3, r8
-   14  LoadConst r4, "GET"                  ; 70:10
-   15  LoadConst r5, "/entries/new"         ; 70:17
-   16  MakeClosure r6, index.handleForm     ; 70:33
-   17  LoadConst r7, type {}                ; 68:23
-   18  Call r3, @skate.http.Routes.add<{}>
-   19  Move r2, r3
-   20  Return r2
+    0  LoadConst r0, type Context           ; 69:37
+    1  Move r14, r0
+    2  Call r14, @skate.http.Routes.create#default.checkOrigin ; 69:23
+    3  Move r1, r14
+    4  LoadConst r15, type Context          ; 69:37
+    5  Move r16, r1                         ; 69:23
+    6  Call r15, @skate.http.Routes.create<Context>
+    7  Move r9, r15
+    8  LoadConst r10, "GET"                 ; 70:10
+    9  LoadConst r11, "/entries/:id"        ; 70:17
+   10  MakeClosure r12, index.handleComments ; 70:33
+   11  LoadConst r13, type { id: string }   ; 69:23
+   12  Call r9, @skate.http.Routes.add<{ id: string }>
+   13  Move r4, r9
+   14  LoadConst r5, "GET"                  ; 71:10
+   15  LoadConst r6, "/entries/new"         ; 71:17
+   16  MakeClosure r7, index.handleForm     ; 71:33
+   17  LoadConst r8, type {}                ; 69:23
+   18  Call r4, @skate.http.Routes.add<{}>
+   19  Move r3, r4
+   20  Call r3, @skate.http.Routes.finish
+   21  Move r2, r3
+   22  Return r2
 
-fn index.pages (src/index.sk8) params=0 captures=0 frame=56
-    ; () => Result<Routes<Context, Context>, $Error>
+fn index.pages (src/index.sk8) params=0 captures=0 frame=57
+    ; () => Result<Router<Context>, $Error>
     ; r0=arg0 r1=arg1
-    0  LoadConst r0, type Context           ; 72:32
-    1  Move r53, r0
-    2  Call r53, @skate.http.Routes.create#default.checkOrigin ; 72:18
-    3  Move r1, r53
-    4  LoadConst r54, type Context          ; 72:32
-    5  Move r55, r1                         ; 72:18
-    6  Call r54, @skate.http.Routes.create<Context>
-    7  Move r48, r54
-    8  LoadConst r49, "GET"                 ; 73:10
-    9  LoadConst r50, "/"                   ; 73:17
-   10  MakeClosure r51, index.handleHome    ; 73:22
-   11  LoadConst r52, type {}               ; 72:18
-   12  Call r48, @skate.http.Routes.add<{}>
-   13  Move r43, r48
-   14  LoadConst r44, "GET"                 ; 74:10
-   15  LoadConst r45, "/entries/new"        ; 74:17
-   16  MakeClosure r46, index.handleForm    ; 74:33
-   17  LoadConst r47, type {}               ; 72:18
-   18  Call r43, @skate.http.Routes.add<{}>
-   19  Move r38, r43
-   20  LoadConst r39, "GET"                 ; 75:10
-   21  LoadConst r40, "/entries/:id"        ; 75:17
-   22  MakeClosure r41, index.handleEntry   ; 75:33
-   23  LoadConst r42, type { id: integer }  ; 72:18
-   24  Call r38, @skate.http.Routes.add<{ id: integer }>
-   25  Move r33, r38
-   26  LoadConst r34, "POST"                ; 76:10
-   27  LoadConst r35, "/entries/:id"        ; 76:18
-   28  MakeClosure r36, index.handleSigning ; 76:34
-   29  LoadConst r37, type { id: integer }  ; 72:18
-   30  Call r33, @skate.http.Routes.add<{ id: integer }>
-   31  Move r28, r33
-   32  LoadConst r29, "GET"                 ; 77:10
-   33  LoadConst r30, "/entries/:id/comments" ; 77:17
-   34  MakeClosure r31, index.handleComments ; 77:42
-   35  LoadConst r32, type { id: string }   ; 72:18
-   36  Call r28, @skate.http.Routes.add<{ id: string }>
-   37  Move r23, r28
-   38  LoadConst r24, "GET"                 ; 78:10
-   39  LoadConst r25, "/names/:name"        ; 78:17
-   40  MakeClosure r26, index.handleName    ; 78:33
-   41  LoadConst r27, type { name: string } ; 72:18
-   42  Call r23, @skate.http.Routes.add<{ name: string }>
-   43  Move r18, r23
-   44  LoadConst r19, "GET"                 ; 79:10
-   45  LoadConst r20, "/tags/:tag+"         ; 79:17
-   46  MakeClosure r21, index.handleTags    ; 79:32
-   47  LoadConst r22, type { tag: string[] } ; 72:18
-   48  Call r18, @skate.http.Routes.add<{ tag: string[] }>
-   49  Move r13, r18
-   50  LoadConst r14, "GET"                 ; 80:10
-   51  LoadConst r15, "/years/:year(\\d+)"  ; 80:17
-   52  MakeClosure r16, index.handleYear    ; 80:39
-   53  LoadConst r17, type { year: integer } ; 72:18
-   54  Call r13, @skate.http.Routes.add<{ year: integer }>
-   55  Move r8, r13
-   56  LoadConst r9, "GET"                  ; 83:10
-   57  LoadConst r10, "/files/:id"          ; 83:17
-   58  MakeClosure r11, index.handleFileId  ; 83:31
-   59  LoadConst r12, type { id: integer }  ; 72:18
-   60  Call r8, @skate.http.Routes.add<{ id: integer }>
-   61  Move r3, r8
-   62  LoadConst r4, "GET"                  ; 84:10
-   63  LoadConst r5, "/files/*"             ; 84:17
-   64  MakeClosure r6, index.handleFile     ; 84:29
-   65  LoadConst r7, type {}                ; 72:18
-   66  Call r3, @skate.http.Routes.add<{}>
-   67  Move r2, r3
-   68  Return r2
+    0  LoadConst r0, type Context           ; 74:32
+    1  Move r54, r0
+    2  Call r54, @skate.http.Routes.create#default.checkOrigin ; 74:18
+    3  Move r1, r54
+    4  LoadConst r55, type Context          ; 74:32
+    5  Move r56, r1                         ; 74:18
+    6  Call r55, @skate.http.Routes.create<Context>
+    7  Move r49, r55
+    8  LoadConst r50, "GET"                 ; 75:10
+    9  LoadConst r51, "/"                   ; 75:17
+   10  MakeClosure r52, index.handleHome    ; 75:22
+   11  LoadConst r53, type {}               ; 74:18
+   12  Call r49, @skate.http.Routes.add<{}>
+   13  Move r44, r49
+   14  LoadConst r45, "GET"                 ; 76:10
+   15  LoadConst r46, "/entries/new"        ; 76:17
+   16  MakeClosure r47, index.handleForm    ; 76:33
+   17  LoadConst r48, type {}               ; 74:18
+   18  Call r44, @skate.http.Routes.add<{}>
+   19  Move r39, r44
+   20  LoadConst r40, "GET"                 ; 77:10
+   21  LoadConst r41, "/entries/:id"        ; 77:17
+   22  MakeClosure r42, index.handleEntry   ; 77:33
+   23  LoadConst r43, type { id: integer }  ; 74:18
+   24  Call r39, @skate.http.Routes.add<{ id: integer }>
+   25  Move r34, r39
+   26  LoadConst r35, "POST"                ; 78:10
+   27  LoadConst r36, "/entries/:id"        ; 78:18
+   28  MakeClosure r37, index.handleSigning ; 78:34
+   29  LoadConst r38, type { id: integer }  ; 74:18
+   30  Call r34, @skate.http.Routes.add<{ id: integer }>
+   31  Move r29, r34
+   32  LoadConst r30, "GET"                 ; 79:10
+   33  LoadConst r31, "/entries/:id/comments" ; 79:17
+   34  MakeClosure r32, index.handleComments ; 79:42
+   35  LoadConst r33, type { id: string }   ; 74:18
+   36  Call r29, @skate.http.Routes.add<{ id: string }>
+   37  Move r24, r29
+   38  LoadConst r25, "GET"                 ; 80:10
+   39  LoadConst r26, "/names/:name"        ; 80:17
+   40  MakeClosure r27, index.handleName    ; 80:33
+   41  LoadConst r28, type { name: string } ; 74:18
+   42  Call r24, @skate.http.Routes.add<{ name: string }>
+   43  Move r19, r24
+   44  LoadConst r20, "GET"                 ; 81:10
+   45  LoadConst r21, "/tags/:tag+"         ; 81:17
+   46  MakeClosure r22, index.handleTags    ; 81:32
+   47  LoadConst r23, type { tag: string[] } ; 74:18
+   48  Call r19, @skate.http.Routes.add<{ tag: string[] }>
+   49  Move r14, r19
+   50  LoadConst r15, "GET"                 ; 82:10
+   51  LoadConst r16, "/years/:year(\\d+)"  ; 82:17
+   52  MakeClosure r17, index.handleYear    ; 82:39
+   53  LoadConst r18, type { year: integer } ; 74:18
+   54  Call r14, @skate.http.Routes.add<{ year: integer }>
+   55  Move r9, r14
+   56  LoadConst r10, "GET"                 ; 85:10
+   57  LoadConst r11, "/files/:id"          ; 85:17
+   58  MakeClosure r12, index.handleFileId  ; 85:31
+   59  LoadConst r13, type { id: integer }  ; 74:18
+   60  Call r9, @skate.http.Routes.add<{ id: integer }>
+   61  Move r4, r9
+   62  LoadConst r5, "GET"                  ; 86:10
+   63  LoadConst r6, "/files/*"             ; 86:17
+   64  MakeClosure r7, index.handleFile     ; 86:29
+   65  LoadConst r8, type {}                ; 74:18
+   66  Call r4, @skate.http.Routes.add<{}>
+   67  Move r3, r4
+   68  Call r3, @skate.http.Routes.finish
+   69  Move r2, r3
+   70  Return r2
 
-fn index.fallThrough (src/index.sk8) params=0 captures=0 frame=51
-    ; () => Result<Routes<Context, Context>, $Error>
+fn index.fallThrough (src/index.sk8) params=0 captures=0 frame=52
+    ; () => Result<Router<Context>, $Error>
     ; r0=arg0 r1=arg1
-    0  LoadConst r0, type Context           ; 131:38
-    1  Move r48, r0
-    2  Call r48, @skate.http.Routes.create#default.checkOrigin ; 131:24
-    3  Move r1, r48
-    4  LoadConst r49, type Context          ; 131:38
-    5  Move r50, r1                         ; 131:24
-    6  Call r49, @skate.http.Routes.create<Context>
-    7  Move r43, r49
-    8  LoadConst r44, "GET"                 ; 132:10
-    9  LoadConst r45, "/docs/:page"         ; 132:17
-   10  MakeClosure r46, index.handleDocPage ; 132:32
-   11  LoadConst r47, type { page: integer } ; 131:24
-   12  Call r43, @skate.http.Routes.add<{ page: integer }>
-   13  Move r38, r43
-   14  LoadConst r39, "GET"                 ; 133:10
-   15  LoadConst r40, "/docs/:path+"        ; 133:17
-   16  MakeClosure r41, index.handleDocPath ; 133:33
-   17  LoadConst r42, type { path: string[] } ; 131:24
-   18  Call r38, @skate.http.Routes.add<{ path: string[] }>
-   19  Move r33, r38
-   20  LoadConst r34, "GET"                 ; 134:10
-   21  LoadConst r35, "/shop/:category/:id" ; 134:17
-   22  MakeClosure r36, index.handleShopItem ; 134:40
-   23  LoadConst r37, type { category: string, id: integer } ; 131:24
-   24  Call r33, @skate.http.Routes.add<{ category: string, id: integer }>
-   25  Move r28, r33
-   26  LoadConst r29, "GET"                 ; 135:10
-   27  LoadConst r30, "/shop/*"             ; 135:17
-   28  MakeClosure r31, index.handleShop    ; 135:28
-   29  LoadConst r32, type {}               ; 131:24
-   30  Call r28, @skate.http.Routes.add<{}>
-   31  Move r23, r28
-   32  LoadConst r24, "GET"                 ; 136:10
-   33  LoadConst r25, "/posts{/:slug}?"     ; 136:17
-   34  MakeClosure r26, index.handlePost    ; 136:36
-   35  LoadConst r27, type { slug: null | string } ; 131:24
-   36  Call r23, @skate.http.Routes.add<{ slug: null | string }>
-   37  Move r18, r23
-   38  LoadConst r19, "GET"                 ; 137:10
-   39  LoadConst r20, "/feed{/}?"           ; 137:17
-   40  MakeClosure r21, index.handleFeed    ; 137:30
-   41  LoadConst r22, type {}               ; 131:24
-   42  Call r18, @skate.http.Routes.add<{}>
-   43  Move r13, r18
-   44  LoadConst r14, "GET"                 ; 138:10
-   45  LoadConst r15, "/plain"              ; 138:17
-   46  MakeClosure r16, index.handleFeed    ; 138:27
-   47  LoadConst r17, type {}               ; 131:24
-   48  Call r13, @skate.http.Routes.add<{}>
-   49  Move r8, r13
-   50  LoadConst r9, "GET"                  ; 142:10
-   51  LoadConst r10, "/guide{/v1}?/*"      ; 142:17
-   52  MakeClosure r11, index.handleAnyGuide ; 142:35
-   53  LoadConst r12, type {}               ; 131:24
-   54  Call r8, @skate.http.Routes.add<{}>
-   55  Move r3, r8
-   56  LoadConst r4, "GET"                  ; 143:10
-   57  LoadConst r5, "/guide/:version/*"    ; 143:17
-   58  MakeClosure r6, index.handleGuide    ; 143:38
-   59  LoadConst r7, type { version: string } ; 131:24
-   60  Call r3, @skate.http.Routes.add<{ version: string }>
-   61  Move r2, r3
-   62  Return r2
+    0  LoadConst r0, type Context           ; 134:38
+    1  Move r49, r0
+    2  Call r49, @skate.http.Routes.create#default.checkOrigin ; 134:24
+    3  Move r1, r49
+    4  LoadConst r50, type Context          ; 134:38
+    5  Move r51, r1                         ; 134:24
+    6  Call r50, @skate.http.Routes.create<Context>
+    7  Move r44, r50
+    8  LoadConst r45, "GET"                 ; 135:10
+    9  LoadConst r46, "/docs/:page"         ; 135:17
+   10  MakeClosure r47, index.handleDocPage ; 135:32
+   11  LoadConst r48, type { page: integer } ; 134:24
+   12  Call r44, @skate.http.Routes.add<{ page: integer }>
+   13  Move r39, r44
+   14  LoadConst r40, "GET"                 ; 136:10
+   15  LoadConst r41, "/docs/:path+"        ; 136:17
+   16  MakeClosure r42, index.handleDocPath ; 136:33
+   17  LoadConst r43, type { path: string[] } ; 134:24
+   18  Call r39, @skate.http.Routes.add<{ path: string[] }>
+   19  Move r34, r39
+   20  LoadConst r35, "GET"                 ; 137:10
+   21  LoadConst r36, "/shop/:category/:id" ; 137:17
+   22  MakeClosure r37, index.handleShopItem ; 137:40
+   23  LoadConst r38, type { category: string, id: integer } ; 134:24
+   24  Call r34, @skate.http.Routes.add<{ category: string, id: integer }>
+   25  Move r29, r34
+   26  LoadConst r30, "GET"                 ; 138:10
+   27  LoadConst r31, "/shop/*"             ; 138:17
+   28  MakeClosure r32, index.handleShop    ; 138:28
+   29  LoadConst r33, type {}               ; 134:24
+   30  Call r29, @skate.http.Routes.add<{}>
+   31  Move r24, r29
+   32  LoadConst r25, "GET"                 ; 139:10
+   33  LoadConst r26, "/posts{/:slug}?"     ; 139:17
+   34  MakeClosure r27, index.handlePost    ; 139:36
+   35  LoadConst r28, type { slug: null | string } ; 134:24
+   36  Call r24, @skate.http.Routes.add<{ slug: null | string }>
+   37  Move r19, r24
+   38  LoadConst r20, "GET"                 ; 140:10
+   39  LoadConst r21, "/feed{/}?"           ; 140:17
+   40  MakeClosure r22, index.handleFeed    ; 140:30
+   41  LoadConst r23, type {}               ; 134:24
+   42  Call r19, @skate.http.Routes.add<{}>
+   43  Move r14, r19
+   44  LoadConst r15, "GET"                 ; 141:10
+   45  LoadConst r16, "/plain"              ; 141:17
+   46  MakeClosure r17, index.handleFeed    ; 141:27
+   47  LoadConst r18, type {}               ; 134:24
+   48  Call r14, @skate.http.Routes.add<{}>
+   49  Move r9, r14
+   50  LoadConst r10, "GET"                 ; 145:10
+   51  LoadConst r11, "/guide{/v1}?/*"      ; 145:17
+   52  MakeClosure r12, index.handleAnyGuide ; 145:35
+   53  LoadConst r13, type {}               ; 134:24
+   54  Call r9, @skate.http.Routes.add<{}>
+   55  Move r4, r9
+   56  LoadConst r5, "GET"                  ; 146:10
+   57  LoadConst r6, "/guide/:version/*"    ; 146:17
+   58  MakeClosure r7, index.handleGuide    ; 146:38
+   59  LoadConst r8, type { version: string } ; 134:24
+   60  Call r4, @skate.http.Routes.add<{ version: string }>
+   61  Move r3, r4
+   62  Call r3, @skate.http.Routes.finish
+   63  Move r2, r3
+   64  Return r2
 
 fn index.run#1 (src/index.sk8) params=1 captures=2 frame=7
     ; (error: Error) => Response; captures (response: Response, format: 'json' | 'text')
     ; r0=error r1=response r2=format
     0  GetCapture r1, capture 0
     1  GetCapture r2, capture 1
-    2  Move r4, r1                          ; 156:27
-    3  Move r5, r0                          ; 156:43
-    4  Move r6, r2                          ; 156:50
-    5  Call r4, @skate.http.Response.answer ; 156:27
+    2  Move r4, r1                          ; 160:27
+    3  Move r5, r0                          ; 160:43
+    4  Move r6, r2                          ; 160:50
+    5  Call r4, @skate.http.Response.answer ; 160:27
     6  Move r3, r4
     7  Return r3
 
 fn index.editRoute (src/index.sk8) params=0 captures=0 frame=3
     ; () => Result<Route<{ id: integer }>, $Error>
-    0  LoadConst r1, "/entries/:id/edit"    ; 175:35
-    1  LoadConst r2, type { id: integer }   ; 175:56
-    2  Call r1, @skate.http.Route.create    ; 175:22
+    0  LoadConst r1, "/entries/:id/edit"    ; 179:35
+    1  LoadConst r2, type { id: integer }   ; 179:56
+    2  Call r1, @skate.http.Route.create    ; 179:22
     3  Move r0, r1
     4  Return r0
 
 fn index.run#default.format (src/index.sk8) params=3 captures=0 frame=4
-    ; (table: Routes<Context, Context>, method: 'GET' | 'HEAD' | 'POST' | 'DELETE', path: string) => 'json' | 'text'
+    ; (table: Router<Context>, method: 'GET' | 'HEAD' | 'POST' | 'DELETE', path: string) => 'json' | 'text'
     ; r0=table r1=method r2=path
-    0  LoadConst r3, "text"                 ; 149:31
+    0  LoadConst r3, "text"                 ; 153:31
     1  Return r3
 
 fn index.type#default.slug (src/index.sk8) params=0 captures=0 frame=1
     ; () => null | string
-    0  LoadNull r0                          ; 108:46
+    0  LoadNull r0                          ; 111:46
     1  Return r0
 
 fn index.type#default.slug~2 (src/index.sk8) params=0 captures=0 frame=1
     ; () => null | string
-    0  LoadNull r0                          ; 207:83
+    0  LoadNull r0                          ; 211:83
     1  Return r0

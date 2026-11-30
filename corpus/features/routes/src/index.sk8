@@ -2,7 +2,7 @@
 // describes: "@skate.http.sk8"
 // expect: { backedOut: '200 comments on new', badQuery: '400 {"title":"Bad Request","status":400,"detail":"`page` should be `integer`, but it\'s the string \\"two\\"","errors":[{"parameter":"page","detail":"should be `integer`, but it\'s the string \\"two\\""}]}', byHand: 'edit 5 / no match', canonical: '404', docsPage: '200 docs page 7', encoded: '200 entry a/b', fallBack: '200 file abc', filled: '/entries/a%2Fb /posts /posts/hi /tags/a/b', guides: '200 guide v1 / 200 any guide', head: '200 home', literalFirst: '200 new form', notFound: '404', paramFirst: '200 new form', posts: '200 post index / 200 post hi', query: 'page 2 tags a+b', repeated: '200 tags a+b', shopItem: '200 item 7 in books', throughTail: '200 docs intro', trailing: '200 feed / 200 feed / 404', typed: '200 entry 42', upALevel: '200 shop /shop/books/abc', wrongMethod: '405 GET, HEAD, POST', wrongMethodJson: '405 {"title":"Method Not Allowed","status":405,"detail":"this page answers GET, HEAD, POST"}', year: '200 year 2026' }
 
-import @skate.http [Request, Response, Route, Routes];
+import @skate.http [Request, Response, Route, Router, Routes];
 import @skate.test [createResponse];
 
 type Context = { site: string };
@@ -64,10 +64,12 @@ constant handleFile = (
 // though `new` fits the parameter (a `string`) just as well.
 constant literalFirst = Routes.create(Context)
     .add('GET', '/entries/new', handleForm)
-    .add('GET', '/entries/:id', handleComments);
+    .add('GET', '/entries/:id', handleComments)
+    .finish();
 constant paramFirst = Routes.create(Context)
     .add('GET', '/entries/:id', handleComments)
-    .add('GET', '/entries/new', handleForm);
+    .add('GET', '/entries/new', handleForm)
+    .finish();
 
 constant pages = Routes.create(Context)
     .add('GET', '/', handleHome)
@@ -81,7 +83,8 @@ constant pages = Routes.create(Context)
     // `/files/abc` fits the pattern `:id` but not its `integer`, so the
     // wildcard, less specific, takes it.
     .add('GET', '/files/:id', handleFileId)
-    .add('GET', '/files/*', handleFile);
+    .add('GET', '/files/*', handleFile)
+    .finish();
 
 constant handleDocPage = (
     request: Request<{ page: integer }>,
@@ -140,10 +143,11 @@ constant fallThrough = Routes.create(Context)
     // `/guide/:version/*` takes `/guide/v1/intro`, though the other
     // spells `v1` out.
     .add('GET', '/guide{/v1}?/*', handleAnyGuide)
-    .add('GET', '/guide/:version/*', handleGuide);
+    .add('GET', '/guide/:version/*', handleGuide)
+    .finish();
 
 constant run = (
-    table: Routes<Context>,
+    table: Router<Context>,
     method: 'GET' | 'POST' | 'HEAD' | 'DELETE',
     path: string,
     format: 'text' | 'json' = 'text',

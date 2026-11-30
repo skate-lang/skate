@@ -6,7 +6,7 @@ import @skate.http [Request, Response, Routes];
 
 type Context = { site: string };
 
-constant pages = Routes.create(Context);
+constant pages = Routes.create(Context).finish();
 
 export constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(context, request, response).catch((error) => ok(response.answer(error)));

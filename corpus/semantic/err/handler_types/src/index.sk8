@@ -12,18 +12,16 @@ type Context = { name: string };
 // A handler written in the table: `add` works out the route's
 // parameters from `request`'s type, so it's the one parameter the
 // lambda must annotate. The fix is `request: Request`.
-constant pages = Routes.create(Context).add(
-    'GET',
-    '/',
-    (request, response, context) => ok(response.setText(context.name)),
-);
+constant pages = Routes.create(Context)
+    .add('GET', '/', (request, response, context) => ok(response.setText(context.name)))
+    .finish();
 
 // A handler declared on its own is a top-level function, whose
 // parameters and result are always written out: one E0318 for all four,
 // and none where `about` passes it to `add`.
 constant handleAbout = (request, response, context) => ok(response.setText('about'));
 
-constant about = Routes.create(Context).add('GET', '/about', handleAbout);
+constant about = Routes.create(Context).add('GET', '/about', handleAbout).finish();
 
 constant respond = (request: Request, response: Response, context: {}): Response =>
     pages.dispatch(request, response, { name: 'home' }).catch((error) =>

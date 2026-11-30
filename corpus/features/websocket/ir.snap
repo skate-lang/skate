@@ -5,7 +5,7 @@ description: "WebSockets: a `GET` handler accepts one with `response.upgrade`, c
 global g15 empty: string[] = index.empty
 global g16 notText: bytes = index.notText
 global g17 counter: WebSocketHandler<Context, Count> = index.counter
-global g18 pages: Routes<Context, Context> = index.pages
+global g18 pages: Router<Context> = index.pages
 global g19 notes: Shared<string[]> = index.notes
 global g20 app: Application<Context> = index.app
 
@@ -255,7 +255,7 @@ fn index.upgraded(handler%0: WebSocketHandler<Context, $State>, state%1: $State)
 
 fn index.respond(request%0: Request, response%1: Response, context%2: Context): Response {
     return {
-        let result%3: Result<Response, Error> = call @skate.http.Routes.dispatch(g18, request%0, response%1, context%2)
+        let result%3: Result<Response, Error> = call @skate.http.Router.dispatch(g18, request%0, response%1, context%2)
         if(is_failure(result%3), call_value closure index.respond#1 [response%1](unwrap_failure(result%3)), unwrap_ok(result%3))
     }
 }
@@ -662,8 +662,8 @@ fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): 
     } to Result<Response, Error>)
 }
 
-fn index.pages(): Routes<Context, Context> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
@@ -721,7 +721,7 @@ fn index.pages(): Routes<Context, Context> {
         let arg1%36: ((socket: WebSocket, state: {}, text: string, context: Context) => Result<{}, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onTextMessage(arg0%35)
         let arg3%37: ((socket: WebSocket, state: {}, closed: Closed, context: Context) => Result<void, Error>) | null = call @skate.http.websocket.WebSocketHandler.create#default.onClose(arg0%35, arg1%36, arg2%34)
         call @skate.http.websocket.WebSocketHandler.create(arg0%35, arg1%36, arg2%34, arg3%37)
-    }, record {  }), type {})
+    }, record {  }), type {}))
 }
 
 fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
