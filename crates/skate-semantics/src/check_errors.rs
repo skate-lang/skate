@@ -99,10 +99,13 @@ pub(crate) enum Shape {
         fields: Vec<String>,
     },
     /// An opaque type where another is expected (`found`), or the other
-    /// way round.
+    /// way round. `held` is what it holds, when the message is in the
+    /// type's own file and the opaque type is the one found: there it
+    /// can be used as that, and that doesn't fit either.
     Opaque {
         name: String,
         found: bool,
+        held: Option<String>,
     },
     /// A type variable is expected, and this value isn't sure to be one.
     TypeVariable {
@@ -500,12 +503,24 @@ fn mismatch_by_shape(
                 .note(format!("`{found}` is a whole record, and {} is expected.", a_value(expected)))
                 .help(format!("if you meant one of its fields, read it: {listed}"))
         }
-        Shape::Opaque { name, found: true } => diagnostic
+        Shape::Opaque {
+            found: true,
+            held: Some(held),
+            ..
+        } => diagnostic
+            .note(format!(
+                "In this file {} can be used as the `{held}` it holds, and {} isn't {} either.",
+                a_value(found),
+                a_value(&held),
+                a_value(expected)
+            ))
+            .help(format!("change what's expected to `{held}`")),
+        Shape::Opaque { name, found: true, .. } => diagnostic
             .note(format!(
                 "`{name}` is an opaque type: it holds a value of another type and doesn't let it be used as one, so what it holds can change without affecting other files."
             ))
-            .help(format!("use one of `{name}`'s own functions to get what you need, or change what's expected to `{name}`")),
-        Shape::Opaque { name, found: false } => diagnostic
+            .help(format!("use one of `{name}`'s own functions to get what you need, or change what's expected to `{found}`")),
+        Shape::Opaque { name, found: false, .. } => diagnostic
             .note(format!(
                 "`{name}` is an opaque type: only the file that declares it can make one directly, so that every `{name}` went through its own functions."
             ))
@@ -3927,7 +3942,12 @@ pub(crate) fn sort_unorderable(
 }
 
 /// E0427: building an opaque type from outside the file that declares it.
-pub(crate) fn opaque_construction(file: FileId, at: Range<usize>, type_name: &str) -> Diagnostic {
+pub(crate) fn opaque_construction(
+    file: FileId,
+    at: Range<usize>,
+    type_name: &str,
+    declared: &str,
+) -> Diagnostic {
     Diagnostic::error(
         "E0427",
         format!("`{type_name}` can only be built where it's declared"),
@@ -3937,7 +3957,7 @@ pub(crate) fn opaque_construction(file: FileId, at: Range<usize>, type_name: &st
         "`{type_name}` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed."
     ))
     .help(format!(
-        "use one of the functions declared with `{type_name}` in its file, such as `{type_name}.parse(…)` if it has one"
+        "use one of the functions declared with `{declared}` in its file, such as `{declared}.parse(…)` if it has one"
     ))
 }
 
@@ -3947,12 +3967,13 @@ pub(crate) fn opaque_field_elsewhere(
     file: FileId,
     at: Range<usize>,
     type_name: &str,
+    declared: &str,
     name: &str,
     known: &[String],
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error(
         "E0325",
-        format!("`{name}` is a field of what a `{type_name}` holds, and only `{type_name}`'s own file can read it"),
+        format!("`{name}` is a field of what a `{type_name}` holds, and only `{declared}`'s own file can read it"),
     )
     .primary(span(file, at), format!("not a member of `{type_name}` here"))
     .note(format!(
@@ -3971,10 +3992,10 @@ pub(crate) fn opaque_field_elsewhere(
     };
     match known {
         [only] => diagnostic.help(format!(
-            "use `{only}` if it gives what you need, or give `{type_name}` a member that reads `{name}`, in `{type_name}`'s own file"
+            "use `{only}` if it gives what you need, or give `{declared}` a member that reads `{name}`, in `{declared}`'s own file"
         )),
         _ => diagnostic.help(format!(
-            "use one of `{type_name}`'s members, or give `{type_name}` a member that reads `{name}`, in `{type_name}`'s own file"
+            "use one of `{type_name}`'s members, or give `{declared}` a member that reads `{name}`, in `{declared}`'s own file"
         )),
     }
 }

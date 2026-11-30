@@ -1,0 +1,11 @@
+// feature: only the file that declares a generic opaque type can build one, whatever its type arguments
+// describes: "language/records#opaque-types"
+// expect: error E0427
+
+import box [Box];
+
+// The arguments fill in what a `Box<integer>` holds; they don't make it
+// visible here.
+constant sneak = (): Box<integer> => Box(1);
+
+export constant main = (): string => `{sneak() == sneak()}`;

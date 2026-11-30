@@ -181,6 +181,13 @@ generic_defaults/rejects/default_leaves_one_open: an omitted default decides onl
 generic_defaults/rejects/lambda_annotation_beats_default: a lambda's annotated parameter decides a type variable over an omitted default, so a default that doesn't fit it is refused at the call, not at the lambda -> error E0356
 generic_extends: a generic record is a subtype of what it extends, with its own type arguments put into the parent -> { counted: 2, greeted: 'hi Ada', named: 'Ada', total: 7 }
 generic_extends/rejects/wrong_arguments: a generic record fits its parent only with its own arguments: a `Page<string>` isn't a `Listing<integer>` -> error E0304
+generic_opaque_types: a generic opaque type: its own file builds one and reads through it with the type arguments of the use filled in, whether they are concrete types, a function's own type variables, or two of them -> { boxed: 42, encoded: '{"box":3,"words":["a","b"]}', inferred: 8, paired: 'cd:2/13', routed: 'home of docs/not found', sized: 1 }
+generic_opaque_types/rejects/arguments_mixed_up: each type argument of a generic opaque type goes to its own variable, so a `Pair<$Left, $Right>` can't be built with its fields swapped -> error E0304
+generic_opaque_types/rejects/built_elsewhere: only the file that declares a generic opaque type can build one, whatever its type arguments -> error E0427
+generic_opaque_types/rejects/built_from_the_wrong_type: building a generic opaque type checks the value against what it holds with the use's type arguments in, so a `Box<string>` can't be built from an `integer[]` -> error E0304
+generic_opaque_types/rejects/not_its_representation: a generic opaque type isn't what it holds outside its own file, whatever its type arguments -> error E0304
+generic_opaque_types/rejects/read_as_the_wrong_type: reading through a generic opaque type gives what it holds with the use's type arguments in, so a `Box<integer>` isn't a `string` -> error E0304
+generic_opaque_types/rejects/read_elsewhere: only the file that declares a generic opaque type can read the fields of what it holds, whatever its type arguments -> error E0325
 generic_self: a `self` function for a type and its subtypes, `self: $E extends Entity`, which gives back the caller's own type -> { chained: 'Ada/7', changedInPlace: '9/Ada', fromParent: '2/4', original: '0', ownWay: 'Ada/Rex', parent: '4', passed: '2/4', read: '4', sameEntity: '2', throughGeneric: 'Ada' }
 generic_self/rejects/beside_a_subtype: a subtype can't redeclare a name a generic `self` function gave its parent -> error E0323
 generic_self/rejects/declared_twice: `self: Entity` and `self: $E extends Entity` both put their name on `Entity`, so they can't share one -> error E0323

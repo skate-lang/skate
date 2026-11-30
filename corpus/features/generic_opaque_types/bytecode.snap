@@ -1,0 +1,245 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic opaque type: its own file builds one and reads through it with the type arguments of the use filled in, whether they are concrete types, a function's own type variables, or two of them"
+---
+fn index.Box.create (src/index.sk8) params=1 captures=0 frame=2
+    ; (value: $Value) => Box<$Value>
+    ; r0=value
+    0  Move r1, r0                          ; 14:66
+    1  Return r1
+
+fn index.Box.open (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Box<$Value>) => $Value
+    ; r0=self
+    0  Move r1, r0                          ; 18:55
+    1  Return r1
+
+fn index.Pair.create (src/index.sk8) params=2 captures=0 frame=5
+    ; (first: $Left, second: $Right) => Pair<$Left, $Right>
+    ; r0=first r1=second
+    0  Move r3, r0                          ; 27:12
+    1  Move r4, r1                          ; 27:19
+    2  MakeRecord r2, PairData, r3          ; 27:10
+    3  Return r2
+
+fn index.Pair.swap (src/index.sk8) params=1 captures=0 frame=6
+    ; (self: Pair<$Left, $Right>) => Pair<$Right, $Left>
+    ; r0=self
+    0  Copy r4, r0                          ; 31:19
+    1  GetField r2, r4, .second, #1
+    2  Move r5, r0                          ; 31:40
+    3  GetField r3, r5, .first, #0
+    4  MakeRecord r1, PairData, r2          ; 31:10
+    5  Return r1
+
+fn index.Pair.readFirst (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Pair<$Left, $Right>) => $Left
+    ; r0=self
+    0  Move r2, r0                          ; 33:67
+    1  GetField r1, r2, .first, #0
+    2  Return r1
+
+fn index.Pair.readSecond (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Pair<$Left, $Right>) => $Right
+    ; r0=self
+    0  Move r2, r0                          ; 35:69
+    1  GetField r1, r2, .second, #1
+    2  Return r1
+
+fn index.Table.finish (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Table<$Context>) => Router<$Context>
+    ; r0=self
+    0  GetField r1, r0, .entries, #0        ; 45:78
+    1  Return r1
+
+fn index.Router.dispatch (src/index.sk8) params=3 captures=0 frame=12
+    ; (self: Router<$Context>, pattern: string, context: $Context) => string
+    ; r0=self r1=pattern r2=context r3=entries r4=items r5=index r6=entry
+    0  Move r3, r0                          ; 48:43
+    1  Move r4, r3                          ; 49:28
+    2  LoadInt r5, 0                        ; 49:5
+    3  ArrayLen r8, r4
+    4  CmpS64 r7, r5, r8, >=
+    5  JumpIfTrue r7, -> 18
+    6  ArrayElement r6, r4, r5
+    7  LoadInt r7, 1
+    8  AddS64 r5, r5, r7
+    9  GetField r8, r6, .pattern, #0        ; 50:13
+   10  Eq r7, r8, r1
+   11  JumpIfFalse r7, -> 17
+   12  GetField r10, r6, .take, #1          ; 51:20
+   13  Move r11, r2                         ; 51:31
+   14  CallClosure r10, r11, 1              ; 51:20
+   15  Move r9, r11
+   16  Return r9
+   17  Jump -> 3
+   18  LoadConst r7, "not found"            ; 54:12
+   19  Return r7
+
+fn index.countRoutes (src/index.sk8) params=1 captures=0 frame=4
+    ; (router: Router<Site>) => integer
+    ; r0=router r1=entries
+    0  Move r1, r0                          ; 61:39
+    1  Move r3, r1                          ; 62:12
+    2  Call r3, @skate.array.$Item[].length
+    3  Move r2, r3
+    4  Return r2
+
+fn index.routed (src/index.sk8) params=0 captures=0 frame=14
+    ; () => string
+    ; r0=table r1=router r2=site
+    0  LoadConst r5, "/"                    ; 67:36
+    1  MakeClosure r7, index.routed#3       ; 67:47
+    2  Move r6, r7
+    3  MakeRecord r4, Entry, r5             ; 67:25
+    4  MakeArray r3, r4, 1                  ; 67:18
+    5  MakeRecord r0, Table, r3             ; 66:28
+    6  Move r3, r0                          ; 69:37
+    7  Call r3, index.Table.finish
+    8  Move r1, r3
+    9  LoadConst r3, "docs"                 ; 70:34
+   10  MakeRecord r2, Site, r3              ; 70:26
+   11  Copy r6, r1                          ; 71:14
+   12  LoadConst r7, "/"                    ; 71:30
+   13  Copy r8, r2                          ; 71:35
+   14  Call r6, index.Router.dispatch       ; 71:14
+   15  Move r5, r6
+   16  LoadConst r9, "/"                    ; 71:12
+   17  ConcatStr r4, r5, r9
+   18  Move r11, r1                         ; 71:43
+   19  LoadConst r12, "/nowhere"            ; 71:59
+   20  Move r13, r2                         ; 71:71
+   21  Call r11, index.Router.dispatch      ; 71:43
+   22  Move r10, r11
+   23  ConcatStr r3, r4, r10                ; 71:12
+   24  Return r3
+
+fn index.sized (src/index.sk8) params=0 captures=0 frame=5
+    ; () => integer
+    ; r0=entries
+    0  LoadConst r2, "/"                    ; 76:26
+    1  MakeClosure r4, index.sized#1        ; 76:37
+    2  Move r3, r4
+    3  MakeRecord r1, Entry, r2             ; 76:15
+    4  MakeArray r0, r1, 1                  ; 75:39
+    5  Move r2, r0                          ; 78:31
+    6  Call r2, index.countRoutes           ; 78:12
+    7  Move r1, r2
+    8  Return r1
+
+fn index.boxed (src/index.sk8) params=0 captures=0 frame=5
+    ; () => integer
+    0  LoadInt r3, 40                       ; 83:44
+    1  Call r3, index.Box.create            ; 83:33
+    2  Move r2, r3
+    3  Call r2, index.Box.open
+    4  Move r1, r2
+    5  LoadInt r4, 2                        ; 83:57
+    6  AddS64 r0, r1, r4                    ; 83:33
+    7  Return r0
+
+fn index.inferred (src/index.sk8) params=0 captures=0 frame=5
+    ; () => integer
+    ; r0=box
+    0  LoadInt r0, 5                        ; 88:24
+    1  Move r3, r0                          ; 89:12
+    2  Call r3, index.Box.open
+    3  Move r2, r3
+    4  LoadInt r4, 3                        ; 89:25
+    5  AddS64 r1, r2, r4                    ; 89:12
+    6  Return r1
+
+fn index.encoded (src/index.sk8) params=0 captures=0 frame=9
+    ; () => string
+    0  LoadConst r1, type Holder            ; 97:17
+    1  LoadInt r5, 3                        ; 97:50
+    2  Call r5, index.Box.create            ; 97:39
+    3  Move r3, r5
+    4  LoadConst r7, "a"                    ; 97:73
+    5  LoadConst r8, "b"                    ; 97:78
+    6  MakeArray r6, r7, 2                  ; 97:72
+    7  Call r6, index.Box.create            ; 97:61
+    8  Move r4, r6
+    9  MakeRecord r2, Holder, r3            ; 97:32
+   10  Call r1, @skate.json.Json.encode     ; 97:5
+   11  Move r0, r1
+   12  Return r0
+
+fn index.paired (src/index.sk8) params=0 captures=0 frame=18
+    ; () => string
+    ; r0=pair
+    0  LoadInt r2, 12                       ; 100:33
+    1  LoadConst r3, "cd"                   ; 100:37
+    2  Call r2, index.Pair.create           ; 100:21
+    3  Move r1, r2
+    4  Call r1, index.Pair.swap
+    5  Move r0, r1
+    6  Copy r6, r0                          ; 101:14
+    7  Call r6, index.Pair.readFirst
+    8  Move r5, r6
+    9  LoadConst r7, ":"                    ; 101:12
+   10  ConcatStr r4, r5, r7
+   11  Copy r11, r0                         ; 101:33
+   12  Call r11, index.Pair.readFirst
+   13  Move r10, r11
+   14  Call r10, @skate.string.string.length
+   15  Move r9, r10
+   16  ToText r8, r9, s64
+   17  ConcatStr r3, r4, r8                 ; 101:12
+   18  LoadConst r12, "/"
+   19  ConcatStr r2, r3, r12
+   20  Move r16, r0                         ; 101:59
+   21  Call r16, index.Pair.readSecond
+   22  Move r15, r16
+   23  LoadInt r17, 1                       ; 101:79
+   24  AddS64 r14, r15, r17                 ; 101:59
+   25  ToText r13, r14, s64
+   26  ConcatStr r1, r2, r13                ; 101:12
+   27  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=13
+    ; () => { boxed: integer, encoded: string, inferred: integer, paired: string, routed: string, sized: integer }
+    0  Call r7, index.boxed                 ; 112:12
+    1  Move r1, r7
+    2  Call r8, index.encoded               ; 113:14
+    3  Move r2, r8
+    4  Call r9, index.inferred              ; 114:15
+    5  Move r3, r9
+    6  Call r10, index.paired               ; 115:13
+    7  Move r4, r10
+    8  Call r11, index.routed               ; 116:13
+    9  Move r5, r11
+   10  Call r12, index.sized                ; 117:12
+   11  Move r6, r12
+   12  MakeRecord r0, { boxed: integer, encoded: string, inferred: integer, paired: string, routed: string, sized: integer }, r1 ; 111:7
+   13  Return r0
+
+fn index.routed#1 (src/index.sk8) params=1 captures=0 frame=4
+    ; (site: Site) => string
+    ; r0=site
+    0  LoadConst r2, "home of "             ; 67:71
+    1  GetField r3, r0, .name, #0           ; 67:81
+    2  ConcatStr r1, r2, r3                 ; 67:71
+    3  Return r1
+
+fn index.routed#2 (src/index.sk8) params=1 captures=0 frame=4
+    ; (site: Site) => string
+    ; r0=site
+    0  LoadConst r2, "home of "             ; 67:71
+    1  GetField r3, r0, .name, #0           ; 67:81
+    2  ConcatStr r1, r2, r3                 ; 67:71
+    3  Return r1
+
+fn index.routed#3 (src/index.sk8) params=1 captures=0 frame=4
+    ; (site: Site) => string
+    ; r0=site
+    0  LoadConst r2, "home of "             ; 67:71
+    1  GetField r3, r0, .name, #0           ; 67:81
+    2  ConcatStr r1, r2, r3                 ; 67:71
+    3  Return r1
+
+fn index.sized#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (site: Site) => string
+    ; r0=site
+    0  GetField r1, r0, .name, #0           ; 76:61
+    1  Return r1

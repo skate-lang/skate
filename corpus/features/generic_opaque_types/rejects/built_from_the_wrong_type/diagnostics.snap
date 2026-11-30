@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "building a generic opaque type checks the value against what it holds with the use's type arguments in, so a `Box<string>` can't be built from an `integer[]`"
+---
+error[E0304]: expected `string`, found `integer[]`
+   ╭▸ src/index.sk8:11:59
+   │
+11 │ constant wrong = (numbers: integer[]): Box<string> => Box(numbers);
+   │                                                           ━━━━━━━ this is `integer[]`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: make this a `string`

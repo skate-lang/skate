@@ -879,6 +879,21 @@ impl Types {
         }
     }
 
+    /// What an opaque type holds, with the type's arguments substituted:
+    /// a `Router<Site>` over `opaque(Entry<$Context>[])` holds
+    /// `Entry<Site>[]`. The declaration's own variables never leave it,
+    /// since a function's `$Context` is another variable with the same
+    /// name. `None` for a type that isn't opaque.
+    pub fn representation(&mut self, ty: TypeId) -> Option<TypeId> {
+        let TypeKind::Named(decl, args) = self.kind(ty).clone() else {
+            return None;
+        };
+        let decl = self.decl(decl);
+        let representation = decl.opaque?;
+        let map: HashMap<TypeParamId, TypeId> = decl.params.clone().into_iter().zip(args).collect();
+        Some(self.substitute(representation, &map))
+    }
+
     /// Whether two types are the same apart from field defaults, which
     /// structural comparison ignores: `{ note: string | null = null }` is
     /// `{ note: string | null }`.

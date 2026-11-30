@@ -1,0 +1,103 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic opaque type: its own file builds one and reads through it with the type arguments of the use filled in, whether they are concrete types, a function's own type variables, or two of them"
+---
+fn index.Box.create(value%0: $Value): Box<$Value> {
+    return value%0
+}
+
+fn index.Box.open(self%0: Box<$Value>): $Value {
+    return coerce(self%0 to $Value)
+}
+
+fn index.Pair.create(first%0: $Left, second%1: $Right): Pair<$Left, $Right> {
+    return PairData { first%0, second%1 }
+}
+
+fn index.Pair.swap(self%0: Pair<$Left, $Right>): Pair<$Right, $Left> {
+    return PairData { coerce(self%0 to PairData<$Left, $Right>).second#1, coerce(self%0 to PairData<$Left, $Right>).first#0 }
+}
+
+fn index.Pair.readFirst(self%0: Pair<$Left, $Right>): $Left {
+    return coerce(self%0 to PairData<$Left, $Right>).first#0
+}
+
+fn index.Pair.readSecond(self%0: Pair<$Left, $Right>): $Right {
+    return coerce(self%0 to PairData<$Left, $Right>).second#1
+}
+
+fn index.Table.finish(self%0: Table<$Context>): Router<$Context> {
+    return self%0.entries#0
+}
+
+fn index.Router.dispatch(self%0: Router<$Context>, pattern%1: string, context%2: $Context): string {
+    let entries%3: Entry<$Context>[] = coerce(self%0 to Entry<$Context>[])
+    let items%4: Entry<$Context>[] = entries%3
+    let mutable index%5: integer = 0: integer
+    loop {
+        if greater_equal(index%5, length(items%4)) {
+            break
+        }
+        let entry%6: Entry<$Context> = element(items%4, index%5)
+        index%5 = add(index%5, 1: integer)
+        if equal(entry%6.pattern#0, pattern%1) {
+            return call_value entry%6.take#1(context%2)
+        }
+    }
+    return "not found"
+}
+
+fn index.countRoutes(router%0: Router<Site>): integer {
+    let entries%1: Entry<Site>[] = coerce(router%0 to Entry<Site>[])
+    return call @skate.array.$Item[].length(entries%1)
+}
+
+fn index.routed(): string {
+    let table%0: Table<Site> = Table { [Entry { "/", coerce(closure index.routed#3 [] to (context: Site) => string) }]: Entry<Site>[] }
+    let router%1: Router<Site> = call index.Table.finish(table%0)
+    let site%2: Site = Site { "docs" }
+    return add(add(call index.Router.dispatch(router%1, "/", site%2), "/"), call index.Router.dispatch(router%1, "/nowhere", site%2))
+}
+
+fn index.sized(): integer {
+    let entries%0: Entry<Site>[] = [Entry { "/", coerce(closure index.sized#1 [] to (context: Site) => string) }]: Entry<Site>[]
+    return call index.countRoutes(entries%0)
+}
+
+fn index.boxed(): integer {
+    return add(call index.Box.open(call index.Box.create(40: integer)), 2: integer)
+}
+
+fn index.inferred(): integer {
+    let box%0: Box<integer> = 5: Box<integer>
+    return add(call index.Box.open(box%0), 3: integer)
+}
+
+fn index.encoded(): string {
+    return call @skate.json.Json.encode(type Holder, Holder { call index.Box.create(3: integer), call index.Box.create(["a", "b"]: string[]) })
+}
+
+fn index.paired(): string {
+    let pair%0: Pair<string, integer> = call index.Pair.swap(call index.Pair.create(12: integer, "cd"))
+    return add(add(add(add(call index.Pair.readFirst(pair%0), ":"), to_text(call @skate.string.string.length(call index.Pair.readFirst(pair%0)))), "/"), to_text(add(call index.Pair.readSecond(pair%0), 1: integer)))
+}
+
+fn index.main(): { boxed: integer, encoded: string, inferred: integer, paired: string, routed: string, sized: integer } {
+    return record { call index.boxed(), call index.encoded(), call index.inferred(), call index.paired(), call index.routed(), call index.sized() }
+}
+
+fn index.routed#1(site%0: Site): string {
+    return add("home of ", site%0.name#0)
+}
+
+fn index.routed#2(site%0: Site): string {
+    return add("home of ", site%0.name#0)
+}
+
+fn index.routed#3(site%0: Site): string {
+    return add("home of ", site%0.name#0)
+}
+
+fn index.sized#1(site%0: Site): string {
+    return site%0.name#0
+}

@@ -3189,6 +3189,7 @@ impl Checker<'_> {
         found: TypeId,
         expected: TypeId,
     ) -> Option<errors::Shape> {
+        let held = self.opaque_view(found);
         let types = &mut self.sig.types;
         let (found_kind, expected_kind) = (types.kind(found).clone(), types.kind(expected).clone());
         let opaque = |types: &crate::types::Types, kind: &TypeKind| match kind {
@@ -3198,10 +3199,19 @@ impl Checker<'_> {
             _ => None,
         };
         if let Some(name) = opaque(types, &found_kind) {
-            return Some(errors::Shape::Opaque { name, found: true });
+            let held = held.map(|held| types.display(held));
+            return Some(errors::Shape::Opaque {
+                name,
+                found: true,
+                held,
+            });
         }
         if let Some(name) = opaque(types, &expected_kind) {
-            return Some(errors::Shape::Opaque { name, found: false });
+            return Some(errors::Shape::Opaque {
+                name,
+                found: false,
+                held: None,
+            });
         }
         if let TypeKind::Array(item) = expected_kind
             && types.fits(found, item)
@@ -7461,7 +7471,7 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
-        if let Some(representation) = self.sig.types.decl(decl).opaque {
+        if let Some(representation) = self.sig.types.representation(ty) {
             // `Timestamp(millis)`: only the file that declares the type
             // can see what it holds, so only that file can build one --
             // anywhere else, the call would be naming the representation
@@ -7473,10 +7483,12 @@ impl Checker<'_> {
             // encoding follow the representation for free.
             if self.file() != self.sig.types.decl(decl).file {
                 let _ = self.infer(arg);
+                let declared = self.sig.types.decl(decl).name.clone();
                 self.analysis.diagnostics.push(errors::opaque_construction(
                     file,
                     trimmed_range(node),
                     &type_name,
+                    &declared,
                 ));
                 return self.error_expr(node);
             }
@@ -7577,18 +7589,19 @@ impl Checker<'_> {
         self.error_expr(node)
     }
 
-    /// The type a name in callee position stands for.
-    /// What an opaque type holds, when this file is the one that
-    /// declares it and may therefore see.
+    /// What an opaque type holds, with the type's arguments in it, when
+    /// this file is the one that declares it and may therefore see.
     fn opaque_view(&mut self, ty: TypeId) -> Option<TypeId> {
         let TypeKind::Named(decl, _) = *self.sig.types.kind(ty) else {
             return None;
         };
-        let decl = self.sig.types.decl(decl);
-        let representation = decl.opaque?;
-        (decl.file == self.file()).then_some(representation)
+        if self.sig.types.decl(decl).file != self.file() {
+            return None;
+        }
+        self.sig.types.representation(ty)
     }
 
+    /// The type a name in callee position stands for.
     fn lower_type_name(&mut self, callee: &SyntaxNode) -> TypeId {
         match self.type_entry_at(callee) {
             Some(TypeEntry::Decl(decl)) if self.sig.types.decl(decl).params.is_empty() => {
@@ -7669,7 +7682,12 @@ impl Checker<'_> {
                 .map(|&p| self.sig.types.intern(TypeKind::Param(p)))
                 .collect();
             let open_ty = self.sig.types.intern(TypeKind::Named(decl, open));
-            let shape = self.shape_of(open_ty);
+            // An opaque type is built from what it holds, so that is
+            // where its arguments are found: `Box(5)` is a `Box<integer>`.
+            let shape = match self.sig.types.representation(open_ty) {
+                Some(representation) => representation,
+                None => self.shape_of(open_ty),
+            };
             self.bind(shape, found, &mut bound);
         }
         let mut args = Vec::with_capacity(params.len());

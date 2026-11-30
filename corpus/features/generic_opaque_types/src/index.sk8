@@ -1,0 +1,118 @@
+// feature: a generic opaque type: its own file builds one and reads through it with the type arguments of the use filled in, whether they are concrete types, a function's own type variables, or two of them
+// describes: "language/records#opaque-types"
+// expect: { boxed: 42, encoded: '{"box":3,"words":["a","b"]}', inferred: 8, paired: 'cd:2/13', routed: 'home of docs/not found', sized: 1 }
+
+import @skate.json [Json];
+import @skate.typing [opaque];
+
+// One type variable, over a value of it.
+export type Box<$Value> = opaque($Value);
+
+// `Box(value)` checks the value against what a `Box<$Value>` holds with
+// this function's `$Value` in it, not the declaration's: the two are
+// different variables that happen to share a name.
+export constant Box.create = (value: $Value): Box<$Value> => Box(value);
+
+// And reading through one gives back a `$Value` of the use, so a
+// `Box<integer>` opens to an `integer`.
+export constant open = (self: Box<$Value>): $Value => self;
+
+// Two, over a generic record: `.` reaches its fields, typed by the
+// arguments the `Pair` was given.
+type PairData<$Left, $Right> = { first: $Left, second: $Right };
+
+export type Pair<$Left, $Right> = opaque(PairData<$Left, $Right>);
+
+export constant Pair.create = (first: $Left, second: $Right): Pair<$Left, $Right> =>
+    Pair({ first, second });
+
+// The arguments change places, so a mix-up between them can't check.
+export constant swap = (self: Pair<$Left, $Right>): Pair<$Right, $Left> =>
+    Pair({ first: self.second, second: self.first });
+
+export constant readFirst = (self: Pair<$Left, $Right>): $Left => self.first;
+
+export constant readSecond = (self: Pair<$Left, $Right>): $Right => self.second;
+
+// A router: anyone may add to its table, and only `finish` makes the
+// `Router` that serves it.
+type Entry<$Context> = { pattern: string, take: (context: $Context) => string };
+
+export type Table<$Context> = { entries: Entry<$Context>[] };
+
+export type Router<$Context> = opaque(Entry<$Context>[]);
+
+export constant finish = (self: Table<$Context>): Router<$Context> => Router(self.entries);
+
+export constant dispatch = (self: Router<$Context>, pattern: string, context: $Context): string => {
+    constant entries: Entry<$Context>[] = self;
+    for (constant entry in entries) {
+        if (entry.pattern == pattern) {
+            return entry.take(context);
+        }
+    }
+    return 'not found';
+};
+
+// With a concrete argument: a `Router<Site>` holds `Entry<Site>`s.
+type Site = { name: string };
+
+constant countRoutes = (router: Router<Site>): integer => {
+    constant entries: Entry<Site>[] = router;
+    return entries.length;
+};
+
+constant routed = (): string => {
+    constant table = Table({
+        entries: [Entry({ pattern: '/', take: (site: Site): string => `home of {site.name}` })],
+    });
+    constant router: Router<Site> = table.finish();
+    constant site = Site({ name: 'docs' });
+    return `{router.dispatch('/', site)}/{router.dispatch('/nowhere', site)}`;
+};
+
+constant sized = (): integer => {
+    constant entries: Entry<Site>[] = [
+        Entry({ pattern: '/', take: (site: Site): string => site.name }),
+    ];
+    return countRoutes(Router(entries));
+};
+
+// The value read back is used as what it is: an `integer` adds, a
+// `string` has a `length`.
+constant boxed = (): integer => Box.create(40).open() + 2;
+
+// With nothing expected, the arguments come from the value: `Box(5)`
+// is a `Box<integer>`.
+constant inferred = (): integer => {
+    constant box = Box(5);
+    return box.open() + 3;
+};
+
+// Encoding reads what a value holds, with its arguments in: a
+// `Box<integer>` is written as the `integer` it holds.
+type Holder = { box: Box<integer>, words: Box<string[]> };
+
+constant encoded = (): string =>
+    Json.encode(Holder, Holder({ box: Box.create(3), words: Box.create(['a', 'b']) }));
+
+constant paired = (): string => {
+    constant pair = Pair.create(12, 'cd').swap();
+    return `{pair.readFirst()}:{pair.readFirst().length}/{pair.readSecond() + 1}`;
+};
+
+export constant main = (): {
+    boxed: integer,
+    encoded: string,
+    inferred: integer,
+    paired: string,
+    routed: string,
+    sized: integer,
+} => ({
+    boxed: boxed(),
+    encoded: encoded(),
+    inferred: inferred(),
+    paired: paired(),
+    routed: routed(),
+    sized: sized(),
+});

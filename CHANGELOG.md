@@ -66,6 +66,14 @@ do for you.
   `skate serve`, `skate run` and `skate check app.sk8r` read the file
   up to it.
 
+- **An opaque type with type arguments can be built and read in its
+  own file.** `type Box<$Value> = opaque($Value);` was refused at
+  `Box(value)` and at reading a `Box<$Value>` as its `$Value`, with
+  "expected `$Value`, found `$Value`": what it holds kept the
+  declaration's own `$Value` instead of the one the code was about.
+  Encoding a field of one, `Box<integer>`, was refused as not plain
+  data for the same reason.
+
 - **A server whose address is taken says what to write instead.**
   `skate serve`'s refusal now names the table and the line, with the
   next port filled in: under `[profiles.development.server]`,

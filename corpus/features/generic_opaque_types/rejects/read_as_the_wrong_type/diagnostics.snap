@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "reading through a generic opaque type gives what it holds with the use's type arguments in, so a `Box<integer>` isn't a `string`"
+---
+error[E0304]: expected `string`, found `Box<integer>`
+   ╭▸ src/index.sk8:13:49
+   │
+13 │ constant wrong = (box: Box<integer>): string => box;
+   │                                       ┬─────    ━━━ this is `Box<integer>`
+   │                                       │
+   │                                       the return type is `string`
+   │
+   ├ note: In this file a `Box<integer>` can be used as the `integer` it holds, and an `integer` isn't a `string` either.
+   ╰ help: change what's expected to `integer`

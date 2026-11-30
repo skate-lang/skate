@@ -1,0 +1,11 @@
+// feature: only the file that declares a generic opaque type can read the fields of what it holds, whatever its type arguments
+// describes: "language/records#opaque-types"
+// expect: error E0325
+
+import pair [Pair];
+
+// In `pair.sk8`, `.` reaches the fields of the record a `Pair` holds;
+// here a `Pair<integer, string>` has only its members.
+constant readFirst = (pair: Pair<integer, string>): integer => pair.first;
+
+export constant main = (): string => `{readFirst(Pair.create(1, 'a'))}`;

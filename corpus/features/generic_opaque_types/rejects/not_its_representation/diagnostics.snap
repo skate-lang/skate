@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a generic opaque type isn't what it holds outside its own file, whatever its type arguments"
+---
+error[E0304]: expected `integer`, found `Box<integer>`
+  ╭▸ src/index.sk8:9:49
+  │
+9 │ constant open = (box: Box<integer>): integer => box;
+  │                                      ┬──────    ━━━ this is `Box<integer>`
+  │                                      │
+  │                                      the return type is `integer`
+  │
+  ├ note: `Box` is an opaque type: it holds a value of another type and doesn't let it be used as one, so what it holds can change without affecting other files.
+  ╰ help: use one of `Box`'s own functions to get what you need, or change what's expected to `Box<integer>`

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "only the file that declares a generic opaque type can read the fields of what it holds, whatever its type arguments"
+---
+error[E0325]: `first` is a field of what a `Pair<integer, string>` holds, and only `Pair`'s own file can read it
+  ╭▸ src/index.sk8:9:69
+  │
+9 │ constant readFirst = (pair: Pair<integer, string>): integer => pair.first;
+  │                                                                     ━━━━━ not a member of `Pair<integer, string>` here
+  │
+  ├ note: `Pair<integer, string>` is an opaque type: outside its own file it has only its members, so code elsewhere never depends on what it holds.
+  ╰ help: use one of `Pair<integer, string>`'s members, or give `Pair` a member that reads `first`, in `Pair`'s own file

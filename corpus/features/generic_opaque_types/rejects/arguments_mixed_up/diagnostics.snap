@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "each type argument of a generic opaque type goes to its own variable, so a `Pair<$Left, $Right>` can't be built with its fields swapped"
+---
+error[E0304]: expected `$Left`, found `$Right`
+   ╭▸ src/index.sk8:14:19
+   │
+14 │     Pair({ first: self.second, second: self.first });
+   │                   ━━━━━━━━━━━ this is `$Right`
+   │
+   ├ note: `$Left` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$Left` is one that already is: one that was passed in, or a copy of it.
+   ╰ help: use a value that's already a `$Left`, such as a parameter declared with that type
+
+error[E0304]: expected `$Right`, found `$Left`
+   ╭▸ src/index.sk8:14:40
+   │
+14 │     Pair({ first: self.second, second: self.first });
+   │                                        ━━━━━━━━━━ this is `$Left`
+   │
+   ├ note: `$Right` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$Right` is one that already is: one that was passed in, or a copy of it.
+   ╰ help: use a value that's already a `$Right`, such as a parameter declared with that type

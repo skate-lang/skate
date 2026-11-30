@@ -1,0 +1,11 @@
+// feature: a generic opaque type isn't what it holds outside its own file, whatever its type arguments
+// describes: "language/records#opaque-types"
+// expect: error E0304
+
+import box [Box];
+
+// In `box.sk8` a `Box<integer>` is usable as an `integer`; here it is
+// only a `Box<integer>`.
+constant open = (box: Box<integer>): integer => box;
+
+export constant main = (): string => `{open(Box.create(1))}`;

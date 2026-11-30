@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "only the file that declares a generic opaque type can build one, whatever its type arguments"
+---
+error[E0427]: `Box<integer>` can only be built where it's declared
+  ╭▸ src/index.sk8:9:38
+  │
+9 │ constant sneak = (): Box<integer> => Box(1);
+  │                                      ━━━━━━ `Box<integer>` hides what it holds
+  │
+  ├ note: `Box<integer>` is an opaque type: it hides what it holds, so only its own file depends on that. Building one here would depend on it too, and would break if it ever changed.
+  ╰ help: use one of the functions declared with `Box` in its file, such as `Box.parse(…)` if it has one

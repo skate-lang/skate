@@ -838,7 +838,7 @@ impl Checker<'_> {
             // one back would build it without its constructor, which is
             // the one thing opacity exists to prevent.
             TypeKind::Named(decl, _) if self.sig.types.decl(decl).opaque.is_some() => {
-                let representation = self.sig.types.decl(decl).opaque?;
+                let representation = self.sig.types.representation(ty)?;
                 if !constructing {
                     // Named as itself when what it holds can't cross:
                     // the reader wrote `IpAddress`, and the `bytes`

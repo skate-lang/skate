@@ -1,0 +1,15 @@
+// feature: reading through a generic opaque type gives what it holds with the use's type arguments in, so a `Box<integer>` isn't a `string`
+// describes: "language/records#opaque-types"
+// expect: error E0304
+
+import @skate.typing [opaque];
+
+export type Box<$Value> = opaque($Value);
+
+export constant Box.create = (value: $Value): Box<$Value> => Box(value);
+
+// Inside this file a `Box<integer>` is usable as the `integer` it
+// holds, and as nothing else.
+constant wrong = (box: Box<integer>): string => box;
+
+export constant main = (): string => wrong(Box.create(1));

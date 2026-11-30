@@ -358,6 +358,7 @@ impl Checker<'_> {
                     file,
                     name_range(name_node),
                     &type_name,
+                    &self.sig.types.decl(decl).name,
                     name,
                     &known,
                 ));
