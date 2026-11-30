@@ -83,6 +83,13 @@ do for you.
   at its files again whenever the folders it watches change, and once
   as it starts.
 
+- **The development server rebuilds when a file a path dependency
+  embeds changes.** It looked for the library's `embedFile` and
+  `embedFiles` files, and the message catalogs it reads, in the
+  project's folder rather than the library's, so an edit to one was
+  missed until something else changed. A package from the cache
+  never changes, so nothing it embeds is watched.
+
 - **The bytecode carries each function's signature**, its parameters'
   types and its result's, and a native's beside its name. Loading a
   `.sk8r` (and `skate check app.sk8r`) refuses one where a call passes

@@ -6,9 +6,11 @@
 //! The server watches `skate.toml`, the folders under the source root
 //! (so a file saved there is seen, though it counts only once something
 //! the entrypoint reaches imports it), every file `embedFile` and
-//! `embedFiles` name and `addMessages` reads, and the patterns they were
-//! found by, so a new file that matches one is seen too: a pattern with
-//! `**` with every folder below the one before its first `*`.
+//! `embedFiles` name and `addMessages` reads, in the project or a
+//! library read in place through a path dependency, and the patterns
+//! they were found by, so a new file that matches one is seen too: a
+//! pattern with `**` with every folder below the one before its first
+//! `*`.
 //! A rebuild compiles only the files the entrypoint reaches. It watches the
 //! folders holding them rather than the files, through the system's own
 //! notifications (FSEvents, inotify, kqueue), so a save that writes a
@@ -118,46 +120,75 @@ impl Embedded {
 }
 
 /// The files `embedFile` and `addMessages` read for `compiled`, and the
-/// patterns they were found by: each embedded file from the project's
-/// folder, which is where a project's own `embedFile` paths start, and
-/// each catalog from the folder its prefix starts from, by the pattern
-/// `<prefix>.*.mf2`. A path a package embeds starts from the package's
-/// folder, in the package cache, which doesn't change; one that happens
-/// to name a file in the project's folder too is watched there, which
-/// costs a rebuild that changes nothing.
+/// patterns they were found by: each embedded file from the folder its
+/// path starts from, the project's or, for a library read in place
+/// through a path dependency, the library's; and each catalog from the
+/// folder its prefix starts from, by the pattern `<prefix>.*.mf2`. What
+/// a package from the cache embeds or reads is left out: it doesn't
+/// change.
 pub(crate) fn embedded(
     program: Option<&skate_semantics::Program>,
     compiled: &skate_program::Compiled,
 ) -> Embedded {
-    let Some(root) = program.and_then(|program| program.root.as_ref()) else {
+    let Some((program, root)) = program.and_then(|program| Some((program, program.root.as_ref()?)))
+    else {
         return Embedded::default();
     };
-    let root = std::path::absolute(root).unwrap_or_else(|_| root.clone());
-    let catalogs: Vec<_> = program
-        .map(|program| program.catalogs.iter().collect())
-        .unwrap_or_default();
-    let mut patterns: Vec<(PathBuf, String)> = Vec::new();
-    for file in &compiled.code.embedded {
-        if skate_semantics::embed::is_pattern(&file.written) {
-            patterns.push((root.clone(), file.written.clone()));
-        }
-    }
-    for catalog in &catalogs {
-        let folder = std::path::absolute(&catalog.root).unwrap_or_else(|_| catalog.root.clone());
-        patterns.push((folder, format!("{}.*.mf2", catalog.prefix)));
-    }
-    patterns.sort();
-    patterns.dedup();
-    let read: Vec<(PathBuf, u64)> = compiled
+    // The folders that change: the project's, and each library's read
+    // in place.
+    let changing: Vec<&Path> = std::iter::once(root.as_path())
+        .chain(
+            program
+                .package_roots
+                .iter()
+                .filter(|(name, _)| program.packages_in_place.contains(name))
+                .map(|(_, folder)| folder.as_path()),
+        )
+        .collect();
+    let watched = |folder: &Path| -> Option<PathBuf> {
+        changing
+            .contains(&folder)
+            .then(|| std::path::absolute(folder).unwrap_or_else(|_| folder.to_path_buf()))
+    };
+    let files: Vec<(PathBuf, _)> = compiled
         .code
         .embedded
         .iter()
-        .map(|file| (root.join(&file.path), hash(&file.contents)))
+        .filter_map(|file| {
+            let folder = match &file.package {
+                None => Some(root.as_path()),
+                Some(package) => program
+                    .package_roots
+                    .iter()
+                    .find_map(|(name, folder)| (name == package).then_some(folder.as_path())),
+            };
+            Some((watched(folder?)?, file))
+        })
+        .collect();
+    let catalogs: Vec<_> = program
+        .catalogs
+        .iter()
+        .filter_map(|catalog| Some((watched(&catalog.root)?, catalog)))
+        .collect();
+    let mut patterns: Vec<(PathBuf, String)> = Vec::new();
+    for (folder, file) in &files {
+        if skate_semantics::embed::is_pattern(&file.written) {
+            patterns.push((folder.clone(), file.written.clone()));
+        }
+    }
+    for (folder, catalog) in &catalogs {
+        patterns.push((folder.clone(), format!("{}.*.mf2", catalog.prefix)));
+    }
+    patterns.sort();
+    patterns.dedup();
+    let read: Vec<(PathBuf, u64)> = files
+        .iter()
+        .map(|(folder, file)| (folder.join(&file.path), hash(&file.contents)))
         // The message catalogs `addMessages` read, built in as an
         // embedded file is.
-        .chain(catalogs.iter().filter_map(|catalog| {
-            let file = program?.files.get(catalog.id);
-            Some((catalog.root.join(&file.name), hash(file.text.as_bytes())))
+        .chain(catalogs.iter().map(|(folder, catalog)| {
+            let file = program.files.get(catalog.id);
+            (folder.join(&file.name), hash(file.text.as_bytes()))
         }))
         .filter(|(path, _)| path.is_file())
         .collect();
@@ -641,6 +672,57 @@ mod tests {
         now.add(&css);
         now.add(&unread);
         assert_eq!(built.changed(&now), [css]);
+    }
+
+    /// A file the project embeds is watched in the project's folder, one
+    /// a library read in place embeds in the library's, and one a
+    /// package from the cache embeds not at all, though a file of the
+    /// same name is in the project's folder.
+    #[test]
+    fn embedded_files_are_watched_where_they_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name);
+        for name in ["app/site.css", "app/grammar.js", "shared/grammar.js"] {
+            std::fs::create_dir_all(at(name).parent().unwrap()).unwrap();
+            std::fs::write(at(name), name).unwrap();
+        }
+        std::fs::create_dir_all(at("cache")).unwrap();
+        std::fs::write(at("cache/grammar.js"), "cached").unwrap();
+        let mut program = skate_semantics::Program::new();
+        program.root = Some(at("app"));
+        program.package_roots = vec![
+            ("@local.shared".into(), at("shared")),
+            ("@acme.cached".into(), at("cache")),
+        ];
+        program.packages_in_place = vec!["@local.shared".into()];
+        let file = |path: &str, package: Option<&str>| skate_bytecode::EmbeddedFile {
+            written: path.into(),
+            path: path.into(),
+            package: package.map(Into::into),
+            hash: [0; 32],
+            contents: Vec::new(),
+        };
+        let compiled = skate_program::Compiled {
+            code: skate_bytecode::Code {
+                embedded: vec![
+                    file("site.css", None),
+                    file("grammar.js", Some("@local.shared")),
+                    file("grammar.js", Some("@acme.cached")),
+                ],
+                ..Default::default()
+            },
+            files: Vec::new(),
+            entrypoint: None,
+            app: Ok(0),
+            packages: Vec::new(),
+            config: None,
+            scripts: Vec::new(),
+        };
+        let absolute = |name: &str| std::path::absolute(at(name)).unwrap();
+        assert_eq!(
+            embedded(Some(&program), &compiled).files,
+            [absolute("app/site.css"), absolute("shared/grammar.js")]
+        );
     }
 
     /// The log names one, two or three files, then counts the rest.

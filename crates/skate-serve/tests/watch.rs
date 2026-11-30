@@ -906,6 +906,67 @@ fn a_trailing_double_star_is_watched_with_the_folders_below_it() {
     assert_eq!(project.text(), "pages/b.txt pages/new/two.md");
 }
 
+/// A library read in place, through a path dependency, is edited beside
+/// the project, so the files it embeds are watched as the project's own
+/// are: from the library's folder, where its `embedFile` paths start.
+/// An edit to a file it names, a file it names by a pattern edited and
+/// a new file the pattern matches each rebuild.
+#[test]
+fn a_path_dependency_s_embedded_files_are_watched() {
+    let project = Project::new();
+    let _cleanup = Cleanup::of(&project);
+    let skate = skate_config::read_current_minor();
+    std::fs::create_dir_all(project.file("shared/parts")).unwrap();
+    project.write(
+        "shared/skate.toml",
+        &format!(
+            "[project]\nskate = '{skate}'\nsource = '.'\n\n[package]\nname = '@local.shared'\nversion = '0.0.0'\nexports = ['index']\n"
+        ),
+    );
+    project.write(
+        "shared/index.sk8",
+        "import @skate.embed [embedFile, embedFiles];\n\nexport constant grammar = embedFile('grammar.js');\nexport constant parts = embedFiles('parts/*.txt');\n",
+    );
+    project.write("shared/grammar.js", "one");
+    project.write("shared/parts/a.txt", "a");
+    let config = std::fs::read_to_string(project.file("skate.toml")).unwrap();
+    project.write(
+        "skate.toml",
+        &format!("{config}\n[dependencies]\n'@local.shared' = {{ path = 'shared' }}\n"),
+    );
+    skate_lock::Lock {
+        packages: vec![],
+        paths: vec![skate_lock::LockedPath {
+            name: "@local.shared".into(),
+            path: "shared".into(),
+        }],
+    }
+    .write(project.path())
+    .unwrap();
+    let answer = "`{string(grammar.contents) ?? panic('text')} {parts.map((file) => string(file.contents) ?? panic('text')).join(',')}`";
+    project.write(
+        "src/index.sk8",
+        &make_index("import @local.shared [grammar, parts];\n", answer),
+    );
+    let server = project.serve(Mode::Foreground, "development");
+    assert_eq!(project.text(), "one a");
+
+    project.write("shared/grammar.js", "two");
+    let line = server.wait_for("reloaded in ", 1);
+    assert_rebuilt_for(&line, "shared/grammar.js", 2);
+    assert_eq!(project.text(), "two a");
+
+    project.write("shared/parts/a.txt", "aa");
+    let line = server.wait_for("reloaded in ", 2);
+    assert_rebuilt_for(&line, "shared/parts/a.txt", 3);
+    assert_eq!(project.text(), "two aa");
+
+    project.write("shared/parts/b.txt", "b");
+    let line = server.wait_for("reloaded in ", 3);
+    assert_rebuilt_for(&line, "shared/parts/b.txt", 4);
+    assert_eq!(project.text(), "two aa,b");
+}
+
 /// A `.sk8r` has no source to watch: under the development profile the
 /// server says so, and serves what was built.
 #[test]
