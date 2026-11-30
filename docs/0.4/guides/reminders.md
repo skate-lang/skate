@@ -72,7 +72,7 @@ constant handleAdd = (
     return ok(response.setStatus(Status.created).setText('added\n'));
 };
 
-constant pages = Routes.create(Context).add('POST', '/reminders', handleAdd);
+constant pages = Routes.create(Context).add('POST', '/reminders', handleAdd).finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

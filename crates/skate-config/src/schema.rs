@@ -389,7 +389,7 @@ pub(crate) const COMMANDS_MAXIMUM: Setting = Setting {
 };
 
 /// `[http] trustedOrigins`: other sites whose pages may send requests
-/// that change something (`Routes`'s cross-origin check passes them). A
+/// that change something (a `Router`'s cross-origin check passes them). A
 /// profile's list adds to the top-level one.
 pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
     name: "trustedOrigins",

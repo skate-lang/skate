@@ -117,7 +117,8 @@ constant handleGreeting = (
 constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/hello/:name', handleHello)
-    .add('POST', '/hello', handleGreeting);
+    .add('POST', '/hello', handleGreeting)
+    .finish();
 
 // Creates the table, once, before the first request. If it fails, the
 // server doesn't start, and says why.

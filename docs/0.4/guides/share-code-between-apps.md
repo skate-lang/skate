@@ -91,7 +91,8 @@ constant handleProduct = (
 
 constant routes = Routes.create()
     .add('GET', '/', handleHome)
-    .add('GET', '/products/:name', handleProduct);
+    .add('GET', '/products/:name', handleProduct)
+    .finish();
 
 constant respond = (request: Request, response: Response): Response =>
     routes.dispatch(request, response).catch((error) => ok(response.answer(error)));

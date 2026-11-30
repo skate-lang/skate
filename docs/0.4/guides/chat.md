@@ -139,7 +139,8 @@ constant pages = Routes.create(Context)
     .add('POST', '/signin', handleSignIn)
     .add('POST', '/signout', handleSignOut)
     .addStep(requireVisitor)
-    .add('GET', '/chat/:room', handleChat);
+    .add('GET', '/chat/:room', handleChat)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));

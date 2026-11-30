@@ -127,7 +127,8 @@ constant handleLanguage = (
 
 constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
-    .add('POST', '/language', handleLanguage);
+    .add('POST', '/language', handleLanguage)
+    .finish();
 
 export constant app = Application.create(onRequest = respond, context = Context({}));
 

@@ -28,6 +28,7 @@ import @skate.http [
     Route,
     Handler,
     Routes,
+    Router,
     HttpClient,
     SendError,
     TransferError,
@@ -50,7 +51,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Routes.dispatch) · [`fill`](#Route.fill) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -83,7 +84,7 @@ constant handleEntry = (
     return ok(response.setText(entry.title));
 };
 
-constant pages = Routes.create(Context).add('GET', '/entries/:id', handleEntry);
+constant pages = Routes.create(Context).add('GET', '/entries/:id', handleEntry).finish();
 
 // what the server serves: the context, built once, and the function it
 // calls for each request
@@ -215,9 +216,15 @@ per route, is **(later)**.
 #### Routing {#routing}
 
 A [`Routes`](#Routes) table, `Routes.create(Context).add('GET', '/entries/:id',
-handleEntry)…`, holds a method, a pattern and a handler per route, and
-`pages.dispatch(request, response, context)` runs the handler of the
-route that takes the request.
+handleEntry)…`, holds a method, a pattern and a handler per route.
+**`.finish()` ends it** in the [`Router`](#Router) that dispatches, once it has
+checked the table as a whole, and `pages.dispatch(request, response,
+context)` runs the handler of the route that takes the request:
+`constant pages = Routes.create(Context).add(…).add(…).finish();`.
+Only a `Router` has `dispatch`, and a `Routes` passed where one is
+needed is refused with `.finish()` as the fix. Neither has fields
+anything outside `@skate.http` can read, so a table is built only by
+its own functions.
 
 - **Routes whose handlers need no context are `Routes.create()`**:
   the context's type is left to its default, `{}`, and their
@@ -244,13 +251,17 @@ route that takes the request.
   stays inside its segment.
 - **Two routes for one method that a path could match with neither
   more specific conflict**, two parameters of different kinds at one
-  position included. A table the checker can read (a chain of `add`,
-  `addFile`, `addStep` and `addRoutes` from `Routes.create`, each group
-  written in place or a top-level constant, here or imported, with
-  literal patterns and prefixes) is checked when the program is
-  (E0692), and one built another way refuses the route as the program
-  loads.
-- **[`Routes.dispatch`](#Routes.dispatch) fails with [`NotFound`](#NotFound)**, or with
+  position included. **`finish` checks every pair**, however the table
+  was built (written out, in a loop, from groups), and refuses the
+  table with every conflict at once, each naming both routes and the
+  lines that added them (E0692). In a top-level constant that happens
+  as the program loads: the server doesn't start, a reload keeps the
+  version serving, and `skate test` runs no test. So build a table in
+  a top-level constant, where it's finished once, rather than in a
+  function a request runs. Each route is pointed at by the line its
+  call's statement starts on, so the `add`s of one chain share their
+  first line; pointing at each `add` itself is **(later)**.
+- **[`Router.dispatch`](#Router.dispatch) fails with [`NotFound`](#NotFound)**, or with
   [`MethodNotAllowed`](#MethodNotAllowed) (405) when a route has the path for other
   methods, and refuses a cross-origin request that changes something
   once a route has taken it ([Cross-origin requests](#cross-origin)).
@@ -259,10 +270,6 @@ route that takes the request.
   app that dispatches by hand. A helper that takes any matched request
   takes a `Message` (headers and body) or is generic,
   `Request<$Params>`. [`Handler`](#Handler) names a handler's type.
-- The checker reads a table's routes with their steps, the way the
-  conflict check does, for a listing of each route and its steps
-  (`GET /account  requireUser → handleAccount`); the `skate routes`
-  command that prints it is **(later)**.
 
 #### Steps {#steps}
 
@@ -326,9 +333,11 @@ group's own steps and then the steps above `addRoutes`, under a
 prefix: `routes.addRoutes(group, prefix = '/admin')`.
 
 - The routes are **flattened into the one table**, so the most
-  specific still wins and two that conflict are refused (E0692) across
-  groups as within one. `group` is made for exactly the context the
-  steps above `addRoutes` hand on (E0728 otherwise).
+  specific still wins, and `finish` refuses two that conflict (E0692)
+  across groups as within one, labelling each `addRoutes` a route came
+  through. A group is added unfinished: only the table that holds it
+  is finished. `group` is made for exactly the context the steps
+  above `addRoutes` hand on (E0728 otherwise).
 - **The prefix is fixed segments**, starting with `/` and not ending
   with one; leave it out for a group that shares steps but no path. A
   parameter, a wildcard or a group in a prefix is E0765, since a
@@ -390,7 +399,9 @@ constant handleProgress = (
 constant reportProgress = (context: Context, importId: integer, done: integer): void =>
     context.groups.sendJson(`import:{importId}`, Progress, Progress({ done, total: 100 }));
 
-constant pages = Routes.create(Context).add('GET', '/imports/:id/progress', handleProgress);
+constant pages = Routes.create(Context)
+    .add('GET', '/imports/:id/progress', handleProgress)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
@@ -480,7 +491,7 @@ triggered by a page elsewhere (cross-site request forgery). What
 changes something is a `POST`, `PUT`, `PATCH` or `DELETE`, and those
 are checked.
 
-- **[`Routes.dispatch`](#Routes.dispatch) checks every request a route takes, before its
+- **[`Router.dispatch`](#Router.dispatch) checks every request a route takes, before its
   handler runs**, with [`Request.checkOrigin`](#Request.checkOrigin), and fails with
   [`Forbidden`](#Forbidden) (403) for one another site's page sent. The route is
   found first, so a path no route has is `NotFound` and one with no
@@ -1028,7 +1039,7 @@ so it passes. A refusal is logged as a `warning` with the method, path
 and the header that failed: `refused a cross-origin request: POST
 /entries (sec-fetch-site: cross-site)`.
 
-[`Routes.dispatch`](#Routes.dispatch) calls this for every request a route takes; call it
+[`Router.dispatch`](#Router.dispatch) calls this for every request a route takes; call it
 yourself when dispatching by hand: `try request.checkOrigin();`. It's
 written in Skate over the request's headers.
 
@@ -1286,35 +1297,16 @@ Handler<UserContext>` ([Steps](#steps)).
 ### Routes {#Routes}
 
 ```sk8
-type Routes<$Given, $Inner = $Given> = {
-    checkOrigin: boolean,
-    methods: Method[],
-    routes: Route<{}>[],
-    handlers: Handler<$Given>[],
-    origins: boolean[],
-    wrap: (handler: Handler<$Inner>) => Handler<$Given>,
-}
+type Routes<$Given, $Inner = $Given> = opaque(RouteList<$Given, $Inner>)
 ```
 
-The routes of an app, each a method, a pattern and a handler: the most
-specific route takes a request, whatever order they were added in, and
-two that could take the same path with neither more specific are
-refused. A `GET` route answers `HEAD` too. [Routing](#routing) has
-the rules.
-
-`pages.dispatch(request, response, context)` finds the route, checks
-where the request came from (`checkOrigin`), then runs the handler
-inside the steps added above it, or fails with `NotFound`,
-`MethodNotAllowed` or `Forbidden`, for `response.answer` to send; a
-request no route takes runs no step. Build one with `Routes.create`,
-`add`, `addStep` and `addRoutes`: `$Given` is the context `dispatch`
-is given, and `$Inner` the one a handler added now receives, once the
-steps above it have run. The fields are the table's workings.
-
-- `origins: boolean[]`: Whether `dispatch` checks the origin, for each route: the
-  `checkOrigin` of the table it was added to, which it keeps in a
-  group.
-- `wrap: (handler: Handler<$Inner>) => Handler<$Given>`: A handler added now, inside the steps added so far.
+The routes of an app as they're added, each a method, a pattern and
+a handler. Build one with `Routes.create`, `add`, `addFile`,
+`addStep` and `addRoutes`, then **`finish` it into the [`Router`](#Router) that
+dispatches**: `$Given` is the context `dispatch` is given, and
+`$Inner` the one a handler added now receives, once the steps above
+it have run. Nothing outside this file reads or builds one but
+through these functions.
 
 #### Routes.create {#Routes.create}
 
@@ -1329,6 +1321,23 @@ for handlers that take no context, whose `dispatch` is given none. Its
 (`request.checkOrigin()`); `checkOrigin = false` turns that off for the
 table's routes, for an API no browser calls with its cookies.
 
+#### finish {#Routes.finish}
+
+```sk8
+constant finish = (self: Routes<$Given, $Inner>): Router<$Given>
+```
+
+The [`Router`](#Router) for these routes, the only value with `dispatch`, once
+every pair of routes for a method has been checked: two that a path
+could match with neither more specific **conflict**, and `finish`
+refuses the table with a panic naming each conflict and the two lines
+that added it (E0692), every one of them at once. In a top-level
+constant, `constant pages = Routes.create(Context).add(…).finish();`,
+that happens as the program loads, so the server doesn't start, a
+reload keeps the version serving, and `skate test` runs no test. A
+group added with `addRoutes` is added unfinished; finish the table
+that holds it.
+
 #### add {#Routes.add}
 
 ```sk8
@@ -1339,9 +1348,9 @@ A copy with one more route, inside the steps added before it. The
 parameters' type is the handler's: `handleEntry`'s
 `request: Request<{ id: integer }>` makes `/entries/:id`'s `:id` an
 `integer`, and the pattern's names must be its fields (E0690, E0691,
-when the program is checked). A route that conflicts with one already
-there is refused (E0692). A handler that takes a context the steps
-above it don't make is E0728, which names the steps that make it.
+when the program is checked). Conflicts between routes are `finish`'s
+to find. A handler that takes a context the steps above it don't make
+is E0728, which names the steps that make it.
 
 #### addStep {#Routes.addStep}
 
@@ -1368,7 +1377,8 @@ A copy with every route of `group` added, each inside the group's
 steps and then this table's steps so far, at its pattern under
 `prefix`: `/users` in a group added with `prefix = '/admin'` is
 `/admin/users`, and its `/` is `/admin`. The routes join this table's,
-so the most specific still wins and two that conflict are refused.
+so the most specific still wins, and `finish` refuses two that
+conflict across groups as within one.
 `prefix` is fixed segments, starting with `/` and not ending with one
 (a parameter, a wildcard or a group in it is E0765); leave it out to
 add the routes at their own paths. `group` is made for exactly the
@@ -1385,13 +1395,12 @@ A copy with one more route, serving `file`, embedded with `embedFile`:
 `Routes.create(Context).addFile('/css/site.css', stylesheet)`. It
 answers `GET` and `HEAD` (any other method gets `MethodNotAllowed`,
 with `Allow: GET, HEAD`) at **exactly `path`**: a parameter, wildcard
-or group is refused (E0694), and the route joins the table's conflict
-check as a `GET` route. **A path computed from an embedded file is
+or group is refused (E0694), and `finish` checks the route for
+conflicts as a `GET` route. **A path computed from an embedded file is
 fixed too**: a text template whose every hole is a file's `name` or
 `path`, `` addFile(`/{css.name}`, css) ``, is folded when the program
-is checked, so the route is checked for conflicts (and listed by
-`skate routes`, **(later)**) as `/app.3f9a1c.css`, through groups
-alike.
+is checked, so E0694 and the pattern's syntax are checked then, as
+`/app.3f9a1c.css`.
 
 **The content type comes from the file's extension**, from a short
 table (`css`, `js`, `html`, `json`, `svg`, `png`, `woff2` and the rest
@@ -1418,10 +1427,27 @@ ranges: a request for part of the file gets all of it. A handler that
 wants other headers on a file writes them itself with
 `response.setBody(file.contents, type)`.
 
-#### dispatch {#Routes.dispatch}
+### Router {#Router}
 
 ```sk8
-constant dispatch = (self: Routes<$Given, $Inner>, request: Request, response: Response, context: $Given = {}): Result<Response, Error>
+type Router<$Given> = opaque(RouterTable<$Given>)
+```
+
+A finished table of routes, made by [`Routes.finish`](#Routes.finish): the most
+specific route takes a request, whatever order they were added in,
+and none of them conflict. A `GET` route answers `HEAD` too.
+[Routing](#routing) has the rules.
+
+`pages.dispatch(request, response, context)` finds the route, checks
+where the request came from (`checkOrigin`), then runs the handler
+inside the steps added above it, or fails with `NotFound`,
+`MethodNotAllowed` or `Forbidden`, for `response.answer` to send; a
+request no route takes runs no step.
+
+#### dispatch {#Router.dispatch}
+
+```sk8
+constant dispatch = (self: Router<$Given>, request: Request, response: Response, context: $Given = {}): Result<Response, Error>
 ```
 
 The handler of the most specific route that takes the request, run
@@ -1776,7 +1802,7 @@ type Forbidden extends HttpError = {
 
 A refusal of a request the client isn't allowed to make (403), with a
 `reason` that is the message the client reads: ``fail Forbidden({
-reason: 'sign in first' })``. [`Routes.dispatch`](#Routes.dispatch) fails with one for a
+reason: 'sign in first' })``. [`Router.dispatch`](#Router.dispatch) fails with one for a
 cross-origin request that changes something.
 
 ### NotFound {#NotFound}
@@ -1793,7 +1819,7 @@ A refusal of a request for something that isn't there (404), with a
 `reason` that is the message the client reads: ``fail NotFound({
 reason: `no entry {id}` })``. Extending it keeps its status and its
 message: `type MissingEntry extends NotFound = { id: integer }`.
-[`Routes.dispatch`](#Routes.dispatch) fails with one when no route has the path.
+[`Router.dispatch`](#Router.dispatch) fails with one when no route has the path.
 
 ### Conflict {#Conflict}
 

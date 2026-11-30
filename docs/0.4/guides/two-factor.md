@@ -42,7 +42,8 @@ type Confirmation = { code: string };
 
 constant pages = Routes.create(Context)
     .add('GET', '/two-factor', handleSetup)
-    .add('POST', '/two-factor', handleConfirm);
+    .add('POST', '/two-factor', handleConfirm)
+    .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     pages.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
