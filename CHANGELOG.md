@@ -11,6 +11,36 @@ do for you.
 
 ### Needs doing by hand
 
+- **A route table is finished before it dispatches: `routes.finish()`
+  makes a `Router`, the only value with `dispatch`.** This breaks
+  every 0.4 app that calls `dispatch` on a `Routes`: add `.finish()`
+  to the end of the table, `constant pages = Routes.create(Context)
+  .add(…).add(…).finish();`, and write `Router<Context>` where a
+  function takes the table to dispatch. A `Routes` used where a
+  `Router` is needed (E0304), or dispatched (E0325), is refused with
+  `.finish()` as the fix. A group given to `addRoutes` stays a
+  `Routes`: only the table that holds it is finished.
+- **Two routes that conflict are found by `finish`, as the program
+  loads, in every table**, written out, built in a loop or from
+  groups, and all of them at once: E0692, naming both routes and the
+  lines that added them, shown by `skate serve` (at start, on a reload,
+  and on the development error page), `skate test` and `skate run` as
+  `skate check`'s errors are. `skate check` no longer reports it: it
+  read a table from its code, which it could do only for some tables,
+  and passed the rest without a word. A table that conflicts used to
+  fail the load with a panic naming the first conflict only, or, for a
+  table the checker could read, fail the check. Each route is pointed
+  at by the line where its call's statement starts, so the routes of
+  one chain share their first line.
+- **`Routes` and `Router` have no fields a program can read or build**
+  (`methods`, `routes`, `handlers`, `origins`, `wrap` were public). A
+  table copied with its handlers taken away, `Routes({ ...pages,
+  handlers: [] })`, type-checked and crashed inside `dispatch` on the
+  first request; a handler taken out, `pages.handlers[0](…)`, panicked
+  when called. Both are refused when the program is checked now
+  (E0427, E0325). Build a table with `Routes.create` and its `add`
+  functions, and dispatch it.
+
 - **`items.sort()` gives the sorted items as a new array and leaves
   `items` as it was**, as every array function but `push`, `pop`,
   `shift`, `insert` and `remove` does; it no longer needs a `mutable`
@@ -51,6 +81,10 @@ do for you.
   that would unpack past what it was built with is refused as damaged.
 
 ### Other changes
+
+- **Building an opaque type outside its file (E0427) names the
+  functions that make one**: ``make one with `Routes.create(…)` ``,
+  rather than guessing at a `parse`.
 
 - **The language server and `skate serve` check a change in a
   fraction of the time.** Each check used to check the whole standard
