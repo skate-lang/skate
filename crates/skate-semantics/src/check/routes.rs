@@ -90,7 +90,7 @@ impl Checker<'_> {
             "add" => 2,
             // A fixed path, answering `GET` (and with it `HEAD`).
             "addFile" => {
-                self.check_file_type(slots);
+                self.check_file_type(callee, slots);
                 1
             }
             // A request's path: a pattern up to any `?`, its query after.

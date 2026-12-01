@@ -1,0 +1,24 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`setFile` given a file `skate check` can trace to its `embedFile`, whose extension isn't in the table, needs the type given, as `addFile` does, rather than send it as a download"
+---
+error[E0693]: Skate doesn't know the content type of a `.glb` file
+   ╭▸ src/index.sk8:11:22
+   │
+ 8 │ constant chair = embedFile('assets/chair.glb');
+   │                  ───────────────────────────── the file
+   ‡
+11 │     response.setFile(chair, request);
+   │                      ━━━━━ no content type given
+   │
+   ├ note: `setFile` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't.
+   ╰ help: give the type as a third argument. `.setFile(chair, request, 'application/octet-stream')` sends it as a download; write the file's own type there if a page uses it
+
+error[E0693]: Skate doesn't know the content type of a `.glb` file
+   ╭▸ src/index.sk8:14:22
+   │
+14 │     response.setFile(embedFile('assets/chair.glb'), request, null, immutable = true);
+   │                      ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ no content type given
+   │
+   ├ note: `setFile` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't.
+   ╰ help: give the type as a third argument. `.setFile(embedFile('assets/chair.glb'), request, 'application/octet-stream')` sends it as a download; write the file's own type there if a page uses it

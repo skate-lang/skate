@@ -34,7 +34,8 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Routes.addRoute", add_route),
     ("@skate.http.Routes.joinRoutes", join_routes),
     ("@skate.http.checkConflicts", check_conflicts),
-    ("@skate.http.fileContentType", file_content_type),
+    ("@skate.http.checkFileRoute", check_file_route),
+    ("@skate.http.findContentType", find_content_type),
     ("@skate.http.readMatched", read_matched),
     ("@skate.http.routeRequest", dispatch),
     ("@skate.http.trustedOrigins", trusted_origins),
@@ -572,11 +573,12 @@ fn read_matched(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(with_params(vm, &request, url, params))
 }
 
-/// `addFile`'s checks when the table is built, for what `skate check`
-/// couldn't see: the route's path must be fixed, and the content type is
-/// the one given, or the file's extension's. A failure is a panic, at
-/// load for a top-level table, so the program doesn't start.
-fn file_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// `checkFileRoute(path, filePath, contentType)`: `addFile`'s checks
+/// when the table is built, for what `skate check` couldn't see: the
+/// route's path must be fixed, and with no `contentType`, the file's
+/// extension must be in the table. A failure is a panic, at load for a
+/// top-level table, so the program doesn't start.
+fn check_file_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let path = vm.arg(args, 0).as_str().to_string();
     let file = vm.arg(args, 1).as_str().to_string();
     // A pattern that doesn't parse is `add`'s to report.
@@ -588,20 +590,23 @@ fn file_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             &path[at]
         )));
     }
-    match vm.arg(args, 2) {
-        Value::Null => {}
-        given => return Ok(given.clone()),
+    if !matches!(vm.arg(args, 2), Value::Null)
+        || skate_route::content_type::content_type(&file).is_some()
+    {
+        return Ok(Value::Null);
     }
-    match skate_route::content_type::content_type(&file) {
-        Some(found) => Ok(Value::str(found)),
-        None => {
-            let shown = skate_route::content_type::extension(&file)
-                .map_or("no extension".to_string(), |e| format!("`.{e}`"));
-            Err(panic(format!(
-                "`addFile` can't tell the content type of `{file}` from {shown}: pass one as the third argument, such as `'application/octet-stream'`"
-            )))
-        }
-    }
+    let shown = skate_route::content_type::extension(&file)
+        .map_or("no extension".to_string(), |e| format!("`.{e}`"));
+    Err(panic(format!(
+        "`addFile` can't tell the content type of `{file}` from {shown}: pass one as the third argument, such as `'application/octet-stream'`"
+    )))
+}
+
+/// `findContentType(filePath)`: the content type for the file's
+/// extension, from the table, or `null` for one not in it.
+fn find_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let file = vm.arg(args, 0).as_str();
+    Ok(skate_route::content_type::content_type(file).map_or(Value::Null, Value::str))
 }
 
 /// A finished table's tree, and each route's parameters' type.

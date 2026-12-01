@@ -6376,6 +6376,13 @@ impl Checker<'_> {
                 .and_then(|var| bound.get(var).copied());
             self.check_route_call(&name, &slots, params);
         }
+        // `response.setFile(file, request)`: E0693 as for `addFile`.
+        if name == "setFile"
+            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "Response")
+            && self.program.info(callee_def.file).module == "@skate.http"
+        {
+            self.check_file_type("setFile", &slots);
+        }
         if routes
             && name == "addRoutes"
             && self.program.info(callee_def.file).module == "@skate.http"

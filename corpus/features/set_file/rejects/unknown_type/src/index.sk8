@@ -1,0 +1,16 @@
+// feature: `setFile` given a file `skate check` can trace to its `embedFile`, whose extension isn't in the table, needs the type given, as `addFile` does, rather than send it as a download
+// describes: "@skate.http.sk8"
+// expect: error E0693
+
+import @skate.embed [embedFile];
+import @skate.http [Request, Response];
+
+constant chair = embedFile('assets/chair.glb');
+
+constant sendChair = (request: Request, response: Response): Response =>
+    response.setFile(chair, request);
+
+constant sendModel = (request: Request, response: Response): Response =>
+    response.setFile(embedFile('assets/chair.glb'), request, null, immutable = true);
+
+export constant main = (): string => 'never called';

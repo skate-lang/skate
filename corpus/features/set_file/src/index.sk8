@@ -1,0 +1,90 @@
+// feature: `response.setFile(file, request, contentType = null, immutable = false)` sends an embedded file typed from its extension, with an `ETag` from its contents and `Cache-Control`, or `304` with no body when `If-None-Match` names that version; a file `skate check` can't trace, with an extension not in the table and no type given, goes as `application/octet-stream`
+// describes: "@skate.http.sk8" "std/http#routing"
+// expect: { chosenCss: '200 text/css; charset=utf-8', chosenUnknown: '200 application/octet-stream', head: '200 text/css; charset=utf-8 "eac0e790573fb6424e6008c9f3a1bdf2" 20 bytes', immutable: '200 public, max-age=31536000, immutable', matched: '304 no type "eac0e790573fb6424e6008c9f3a1bdf2" no-cache, 0 bytes', otherTag: '200 text/css; charset=utf-8 "eac0e790573fb6424e6008c9f3a1bdf2", 20 bytes', sent: '200 text/css; charset=utf-8 "eac0e790573fb6424e6008c9f3a1bdf2" no-cache nosniff 626f6479207b206d617267696e3a20303b207d0a', typeGiven: '200 text/plain; charset=utf-8', unknownGiven: '200 model/gltf-binary', weak: '304' }
+
+import @skate.embed [embedFile, embedFiles];
+import @skate.http [Request, Response, Routes];
+import @skate.http.status [Status];
+import @skate.test [createResponse];
+
+constant site = embedFile('assets/site.css');
+// The same length as `site.css`, one byte different: its tag is the
+// nearest wrong answer to `site.css`'s.
+constant nextTag = '"b286bef54a96031c3b9d1036a8851f18"';
+constant siteTag = '"eac0e790573fb6424e6008c9f3a1bdf2"';
+
+// Every file in `assets/`, chosen by name while the program runs, so
+// `skate check` can't say which: `chair.glb`'s extension isn't in the
+// table.
+constant downloads = embedFiles('assets/*');
+
+constant sendDownload = (
+    request: Request<{ name: string }>,
+    response: Response,
+): Result<Response, Error> => {
+    for (constant file in downloads) {
+        if (file.name == request.params.name) {
+            return ok(response.setFile(file, request));
+        }
+    }
+    return ok(response.setStatus(Status.notFound));
+};
+
+constant pages = Routes.create().add('GET', '/downloads/:name', sendDownload).finish();
+
+constant ask = (method: 'GET' | 'HEAD', holding: string | null = null): Request => {
+    constant asked = Request.create(method, '/css/site.css');
+    return (holding == null) ? asked : asked.setHeader('if-none-match', holding);
+};
+
+constant choose = (name: string): Response =>
+    pages.dispatch(Request.create('GET', `/downloads/{name}`), createResponse()).catch((error) =>
+        ok(createResponse().answer(error, 'text')));
+
+// The status and what a cache reads.
+constant shown = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('content-type') ?? 'no type'}`;
+
+constant tagged = (sent: Response): string =>
+    `{shown(sent)} {sent.headers.get('etag') ?? 'no etag'}`;
+
+constant cacheControl = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('cache-control') ?? 'no cache-control'}`;
+
+export constant main = (): {
+    chosenCss: string,
+    chosenUnknown: string,
+    head: string,
+    immutable: string,
+    matched: string,
+    otherTag: string,
+    sent: string,
+    typeGiven: string,
+    unknownGiven: string,
+    weak: string,
+} => {
+    constant sent = createResponse().setFile(site, ask('GET'));
+    constant matched = createResponse().setFile(site, ask('GET', siteTag));
+    constant head = createResponse().setFile(site, ask('HEAD'));
+    constant otherTag = createResponse().setFile(site, ask('GET', nextTag));
+    return {
+        sent: `{tagged(sent)} {sent.headers.get('cache-control') ?? 'no cache-control'} {sent.headers.get('x-content-type-options') ?? 'sniffed'} {sent.body.toHex()}`,
+        // `304` repeats the validators and sends no body or type.
+        matched: `{matched.status} {matched.headers.get('content-type') ?? 'no type'} {matched.headers.get('etag') ?? 'no etag'} {matched.headers.get('cache-control') ?? 'no cache-control'}, {matched.body.length} bytes`,
+        weak: `{createResponse().setFile(site, ask('GET', `W/{siteTag}`)).status}`,
+        otherTag: `{tagged(otherTag)}, {otherTag.body.length} bytes`,
+        // The server drops a `HEAD` response's body as it sends it.
+        head: `{tagged(head)} {head.body.length} bytes`,
+        immutable: cacheControl(createResponse().setFile(site, ask('GET'), immutable = true)),
+        typeGiven: shown(createResponse().setFile(site, ask('GET'), 'text/plain; charset=utf-8')),
+        unknownGiven: shown(
+            createResponse().setFile(
+                embedFile('assets/chair.glb'),
+                ask('GET'),
+                'model/gltf-binary',
+            ),
+        ),
+        chosenCss: shown(choose('site.css')),
+        chosenUnknown: shown(choose('chair.glb')),
+    };
+};

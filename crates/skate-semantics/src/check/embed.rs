@@ -395,15 +395,19 @@ impl Checker<'_> {
         Some((path, span(call_file, trimmed_range(&call))))
     }
 
-    /// E0693: `addFile` given a file whose extension isn't in the table,
-    /// and no content type. Only when the file traces to its
-    /// `embedFile`; otherwise the table refuses it when it's built.
-    pub(super) fn check_file_type(&mut self, slots: &[Option<SyntaxNode>]) {
+    /// E0693: `addFile` or `setFile` given a file whose extension isn't
+    /// in the table, and no content type. Only when the file traces to
+    /// its `embedFile`; otherwise `addFile`'s table refuses it when it's
+    /// built, and `setFile` sends it as `application/octet-stream`.
+    pub(super) fn check_file_type(&mut self, callee: &str, slots: &[Option<SyntaxNode>]) {
+        // `routes.addFile(path, file, …)`, `response.setFile(file, request, …)`:
+        // the content type is the third argument of each.
+        let file_at = if callee == "setFile" { 1 } else { 2 };
         let given = slots.get(3).and_then(|s| s.as_ref());
         if given.is_some_and(|g| g.kind() != LITERAL || g.text().to_string().trim() != "null") {
             return;
         }
-        let Some(Some(file_arg)) = slots.get(2) else {
+        let Some(Some(file_arg)) = slots.get(file_at) else {
             return;
         };
         let Some((path, embedded_at)) = self.embedded_path(file_arg) else {
@@ -421,13 +425,26 @@ impl Checker<'_> {
                 format!("Skate can't tell the content type of `{path}`, which has no extension")
             }
         };
-        let route = slots
-            .get(1)
-            .and_then(|s| s.as_ref())
-            .map_or("'/…'".to_string(), |p| {
-                p.text().to_string().trim().to_string()
-            });
+        let written = |at: usize, otherwise: &str| {
+            slots
+                .get(at)
+                .and_then(|s| s.as_ref())
+                .map_or(otherwise.to_string(), |p| {
+                    p.text().to_string().trim().to_string()
+                })
+        };
         let file_text = file_arg.text().to_string().trim().to_string();
+        let fixed = if callee == "setFile" {
+            format!(
+                ".setFile({file_text}, {}, 'application/octet-stream')",
+                written(2, "request")
+            )
+        } else {
+            format!(
+                ".addFile({}, {file_text}, 'application/octet-stream')",
+                written(1, "'/…'")
+            )
+        };
         let given_at = span(file, trimmed_range(file_arg));
         let mut diagnostic =
             Diagnostic::error("E0693", headline).primary(given_at, "no content type given");
@@ -437,9 +454,9 @@ impl Checker<'_> {
         }
         self.analysis.diagnostics.push(
             diagnostic
-                .note("`addFile` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't.")
+                .note(format!("`{callee}` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't."))
                 .help(format!(
-                    "give the type as a third argument. `.addFile({route}, {file_text}, 'application/octet-stream')` sends it as a download; write the file's own type there if a page uses it"
+                    "give the type as a third argument. `{fixed}` sends it as a download; write the file's own type there if a page uses it"
                 )),
         );
     }

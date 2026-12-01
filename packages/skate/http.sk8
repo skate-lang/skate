@@ -62,10 +62,10 @@
 //!   the one held, rather than construct one, so the seed can't be stepped
 //!   around: [Response.setHtml], [Message.setJson] (written as the type
 //!   given, [*Records*](../language/records.md)), [Message.setText],
-//!   [Response.setBody], [Response.setStatus] and [Response.redirect], and
-//!   for headers [Message.setHeader], [Message.addHeader] and
-//!   [Message.removeHeader]. Each gives back the type it was called on, so
-//!   they chain.
+//!   [Response.setBody], [Response.setFile], [Response.setStatus] and
+//!   [Response.redirect], and for headers [Message.setHeader],
+//!   [Message.addHeader] and [Message.removeHeader]. Each gives back the
+//!   type it was called on, so they chain.
 //! - **There is no `send`:** returning the response is what makes
 //!   exactly one response per request a matter of the type rather than of
 //!   the paths through the code. **`onRequest` returns a `Response`, never
@@ -218,6 +218,13 @@
 //!   methods, and refuses a cross-origin request that changes something
 //!   once a route has taken it ([Cross-origin requests](#cross-origin)).
 //!   A `GET` route answers `HEAD`, and the server sends `HEAD` no body.
+//! - **An embedded file is served by [Routes.addFile]** at a fixed path,
+//!   `.addFile('/css/site.css', stylesheet)`: it's `add` with a handler
+//!   that calls [Response.setFile], which sends the file with its content
+//!   type, an `ETag` and `Cache-Control`, or `304 Not Modified` to a
+//!   browser that holds it. A handler that chooses the file from the
+//!   path, or adds a header, calls `response.setFile(file, request)`
+//!   itself.
 //! - **A route on its own** is a [Route], for building links and for an
 //!   app that dispatches by hand. A helper that takes any matched request
 //!   takes a `Message` (headers and body) or is generic,
@@ -816,8 +823,8 @@ export constant Request.create = (
 /// is handed a seed response carrying the project's defaults, and
 /// returns one derived from it with [Response.setHtml],
 /// [Message.setJson], [Message.setText], [Response.setBody],
-/// [Response.setStatus], [Response.redirect] and the header functions,
-/// each of which gives back a copy.
+/// [Response.setFile], [Response.setStatus], [Response.redirect] and the
+/// header functions, each of which gives back a copy.
 export type Response extends Message = { status: integer = 200 };
 
 /// An error that maps to an HTTP status, such as 404 for a missing page:
@@ -1064,6 +1071,82 @@ export constant setForm = (
 /// Binary content as the body, with the content type given: an image, a
 /// PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 export constant setBody = (self: Response, body: bytes, contentType: string): Response => native;
+/// `file`, embedded with `embedFile` or `embedFiles`, as the body, ready
+/// for a browser to keep, or `304 Not Modified` with no body when
+/// `request` says it already holds this version. A route added with
+/// [Routes.addFile] answers with it; call it yourself in a handler that
+/// chooses the file or wants more on the response, such as a manual sent
+/// as a download:
+///
+/// ```sk8
+/// import @skate.embed [EmbeddedFile];
+///
+/// constant sendManual = (manual: EmbeddedFile, request: Request, response: Response): Response =>
+///     response.setHeader('content-disposition', 'attachment').setFile(manual, request);
+/// ```
+///
+/// **The content type comes from the file's extension**, from a short
+/// table (`css`, `js`, `html`, `json`, `svg`, `png`, `woff2` and the rest
+/// a site's pages link to; `skate explain E0693` lists all 25), compared
+/// whatever its capitals, with `charset=utf-8` on the `text/` types
+/// (`.css` is `text/css; charset=utf-8`). Give `contentType` for an
+/// extension not in it, or to say otherwise. **An extension not in it,
+/// with no `contentType`, is an error from `skate check` when it can
+/// trace the file to its `embedFile`** (E0693); otherwise, a file chosen
+/// while the program runs, it's sent as `application/octet-stream`,
+/// which a browser saves as a download rather than show or run, since a
+/// response can't fail once the request has come.
+///
+/// The response carries **an `ETag`** (the first 16 bytes of the file's
+/// `hash`, in hexadecimal and quotes, so every server and every build of
+/// the same bytes agrees), and **`Cache-Control: no-cache`** (the browser
+/// keeps a copy and asks each time), or with **`immutable = true`**,
+/// `Cache-Control: public, max-age=31536000, immutable` (the browser keeps
+/// it a year without asking, for a file whose name changes with its
+/// contents, such as a build's `app.3f9a1c.css`; said in the call, never
+/// guessed from the name). A request whose `If-None-Match` names the tag
+/// (or `W/` it, or `*`) gets **`304 Not Modified`** with the same headers
+/// and no body. A `HEAD` request gets the same headers, and the server
+/// sends it no body. No `Last-Modified` (an embedded file has no honest
+/// date), no ranges: a request for part of the file gets all of it. It's
+/// written in Skate over `setHeader`, `setStatus` and `setBody`.
+export constant setFile = (
+    self: Response,
+    file: EmbeddedFile,
+    request: Request<$Params>,
+    contentType: string | null = null,
+    immutable: boolean = false,
+): Response => {
+    constant mediaType = contentType ?? findContentType(file.path) ?? 'application/octet-stream';
+    // The first 16 bytes of the SHA-256: plenty to tell versions apart.
+    constant tag = `"{file.hash.slice(0, 16).toHex()}"`;
+    constant caching = (immutable) ? 'public, max-age=31536000, immutable' : 'no-cache';
+    constant headers = self.setHeader('etag', tag).setHeader('cache-control', caching);
+    if (namesTag(request.headers.get('if-none-match'), tag)) {
+        return headers.setStatus(Status.notModified);
+    }
+    return headers.setBody(file.contents, mediaType);
+};
+
+// Whether an `If-None-Match` list names `tag`, compared as RFC 9110
+// says for it (weakly: a `W/` in front doesn't matter), or is `*`.
+constant namesTag = (header: string | null, tag: string): boolean => {
+    if (header == null) {
+        return false;
+    }
+    for (constant part in header.split(',')) {
+        constant named = part.trim();
+        if (named == '*' || named == tag || named == `W/{tag}`) {
+            return true;
+        }
+    }
+    return false;
+};
+
+// The content type for a file's extension, from `setFile`'s table, or
+// `null` for one not in it.
+constant findContentType = (filePath: string): string | null => native;
+
 /// The same response with another status. Named as `setHeader` is, since
 /// `status` is the field it changes.
 export constant setStatus = (self: Response, code: integer): Response => native;
@@ -1567,40 +1650,39 @@ constant fillParams = (
 constant readMatched = (request: Request, $Params: type extends Data): Request<$Params> => native;
 
 /// A copy with one more route, serving `file`, embedded with `embedFile`:
-/// `Routes.create(Context).addFile('/css/site.css', stylesheet)`. It
-/// answers `GET` and `HEAD` (any other method gets `MethodNotAllowed`,
-/// with `Allow: GET, HEAD`) at **exactly `path`**: a parameter, wildcard
-/// or group is refused (E0694), and `finish` checks the route for
-/// conflicts as a `GET` route. **A path computed from an embedded file is
-/// fixed too**: a text template whose every hole is a file's `name` or
-/// `path`, `` addFile(`/{css.name}`, css) ``, is folded when the program
-/// is checked, so E0694 and the pattern's syntax are checked then, as
-/// `/app.3f9a1c.css`.
+/// `Routes.create(Context).addFile('/css/site.css', stylesheet)`. It's
+/// `add` with a handler that calls [Response.setFile], so the response is
+/// `setFile`'s (content type, `ETag`, `Cache-Control`, `304`), and a
+/// table that needs something else writes the same `add` itself:
 ///
-/// **The content type comes from the file's extension**, from a short
-/// table (`css`, `js`, `html`, `json`, `svg`, `png`, `woff2` and the rest
-/// a site's pages link to; `skate explain E0693` lists all 25), compared
-/// whatever its capitals, with `charset=utf-8` on the `text/` types
-/// (`.css` is `text/css; charset=utf-8`). Give `contentType` for an
-/// extension not in it, or to say otherwise: **an extension not in it,
-/// with no `contentType`, is an error, never a guess** (E0693 when `skate
-/// check` can trace the file to its `embedFile`, a panic when the table
-/// is built otherwise).
+/// ```sk8
+/// import @skate.embed [EmbeddedFile];
 ///
-/// Every response carries **an `ETag`** (the first 16 bytes of the file's
-/// `hash`, in hexadecimal and quotes, so every server and every build of
-/// the same bytes agrees), and **`Cache-Control: no-cache`** (the browser
-/// keeps a copy and asks each time), or with **`immutable = true`**,
-/// `Cache-Control: public, max-age=31536000, immutable` (the browser keeps
-/// it a year without asking, for a file whose name changes with its
-/// contents, such as a build's `app.3f9a1c.css`; said in the call, never
-/// guessed from the name), beside the `X-Content-Type-Options: nosniff`
-/// every response has. A request whose `If-None-Match` names the tag (or
-/// `W/` it, or `*`) gets **`304 Not Modified`** with the same headers and
-/// no body. No `Last-Modified` (an embedded file has no honest date), no
-/// ranges: a request for part of the file gets all of it. A handler that
-/// wants other headers on a file writes them itself with
-/// `response.setBody(file.contents, type)`.
+/// // `routes.addFile('/css/site.css', stylesheet)`, written out.
+/// constant addStylesheet = (
+///     routes: Routes<$Given, $Inner>,
+///     stylesheet: EmbeddedFile,
+/// ): Routes<$Given, $Inner> => routes.add(
+///     'GET',
+///     '/css/site.css',
+///     (request: Request, response: Response): Result<Response, Error> =>
+///         ok(response.setFile(stylesheet, request)),
+/// );
+/// ```
+///
+/// What `addFile` adds to that is checked when the table is built. The
+/// route is at **exactly `path`**: a parameter, wildcard or group is
+/// refused (E0694), and `finish` checks the route for conflicts as a
+/// `GET` route, which answers `HEAD` too (any other method gets
+/// `MethodNotAllowed`, with `Allow: GET, HEAD`). **A path computed from
+/// an embedded file is fixed too**: a text template whose every hole is a
+/// file's `name` or `path`, `` addFile(`/{css.name}`, css) ``, is folded
+/// when the program is checked, so E0694 and the pattern's syntax are
+/// checked then, as `/app.3f9a1c.css`. **An extension not in `setFile`'s
+/// table, with no `contentType`, is an error, never a guess**: E0693 when
+/// `skate check` can trace the file to its `embedFile`, a panic when the
+/// table is built otherwise, so a top-level table stops the program
+/// starting rather than send the file as a download.
 export constant addFile = (
     self: Routes<$Given, $Inner>,
     path: string,
@@ -1608,58 +1690,23 @@ export constant addFile = (
     contentType: string | null = null,
     immutable: boolean = false,
 ): Routes<$Given, $Inner> => {
-    constant caching = (immutable) ? 'public, max-age=31536000, immutable' : 'no-cache';
-    constant mediaType = fileContentType(path, file.path, contentType);
-    // The first 16 bytes of the SHA-256: plenty to tell versions apart.
-    constant tag = `"{file.hash.slice(0, 16).toHex()}"`;
+    checkFileRoute(path, file.path, contentType);
     return self.add(
         'GET',
         path,
         (request: Request, response: Response): Result<Response, Error> =>
-            ok(serveFile(file, mediaType, tag, caching, request, response)),
+            ok(response.setFile(file, request, contentType, immutable)),
     );
 };
 
-// `addFile`'s content type, and its path checked to be fixed: both at
-// load, for a path or file `skate check` couldn't read. Panics
-// otherwise.
-constant fileContentType = (
+// `addFile`'s path checked to be fixed, and with no `contentType` the
+// file's extension to be in `setFile`'s table: both at load, for a path
+// or file `skate check` couldn't read. Panics otherwise.
+constant checkFileRoute = (
     path: string,
     filePath: string,
     contentType: string | null,
-): string => native;
-
-// The file, or `304 Not Modified` when the request's `If-None-Match`
-// names this version.
-constant serveFile = (
-    file: EmbeddedFile,
-    mediaType: string,
-    tag: string,
-    caching: string,
-    request: Request,
-    response: Response,
-): Response => {
-    constant headers = response.setHeader('etag', tag).setHeader('cache-control', caching);
-    if (namesTag(request.headers.get('if-none-match'), tag)) {
-        return headers.setStatus(Status.notModified);
-    }
-    return headers.setBody(file.contents, mediaType);
-};
-
-// Whether an `If-None-Match` list names `tag`, compared as RFC 9110
-// says for it (weakly: a `W/` in front doesn't matter), or is `*`.
-constant namesTag = (header: string | null, tag: string): boolean => {
-    if (header == null) {
-        return false;
-    }
-    for (constant part in header.split(',')) {
-        constant named = part.trim();
-        if (named == '*' || named == tag || named == `W/{tag}`) {
-            return true;
-        }
-    }
-    return false;
-};
+): void => native;
 
 /// The handler of the most specific route that takes the request, run
 /// inside the steps added above it, or a `NotFound` (no route has the

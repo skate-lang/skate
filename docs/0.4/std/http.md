@@ -51,7 +51,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -110,10 +110,10 @@ constant respond = (request: Request, response: Response, context: Context): Res
   the one held, rather than construct one, so the seed can't be stepped
   around: [`Response.setHtml`](#Response.setHtml), [`Message.setJson`](#Message.setJson) (written as the type
   given, [*Records*](../language/records.md)), [`Message.setText`](#Message.setText),
-  [`Response.setBody`](#Response.setBody), [`Response.setStatus`](#Response.setStatus) and [`Response.redirect`](#Response.redirect), and
-  for headers [`Message.setHeader`](#Message.setHeader), [`Message.addHeader`](#Message.addHeader) and
-  [`Message.removeHeader`](#Message.removeHeader). Each gives back the type it was called on, so
-  they chain.
+  [`Response.setBody`](#Response.setBody), [`Response.setFile`](#Response.setFile), [`Response.setStatus`](#Response.setStatus) and
+  [`Response.redirect`](#Response.redirect), and for headers [`Message.setHeader`](#Message.setHeader),
+  [`Message.addHeader`](#Message.addHeader) and [`Message.removeHeader`](#Message.removeHeader). Each gives back the
+  type it was called on, so they chain.
 - **There is no `send`:** returning the response is what makes
   exactly one response per request a matter of the type rather than of
   the paths through the code. **`onRequest` returns a `Response`, never
@@ -266,6 +266,13 @@ its own functions.
   methods, and refuses a cross-origin request that changes something
   once a route has taken it ([Cross-origin requests](#cross-origin)).
   A `GET` route answers `HEAD`, and the server sends `HEAD` no body.
+- **An embedded file is served by [`Routes.addFile`](#Routes.addFile)** at a fixed path,
+  `.addFile('/css/site.css', stylesheet)`: it's `add` with a handler
+  that calls [`Response.setFile`](#Response.setFile), which sends the file with its content
+  type, an `ETag` and `Cache-Control`, or `304 Not Modified` to a
+  browser that holds it. A handler that chooses the file from the
+  path, or adds a header, calls `response.setFile(file, request)`
+  itself.
 - **A route on its own** is a [`Route`](#Route), for building links and for an
   app that dispatches by hand. A helper that takes any matched request
   takes a `Message` (headers and body) or is generic,
@@ -1065,8 +1072,8 @@ A response: a [`Message`](#Message) with a `status`, 200 unless set. `onRequest`
 is handed a seed response carrying the project's defaults, and
 returns one derived from it with [`Response.setHtml`](#Response.setHtml),
 [`Message.setJson`](#Message.setJson), [`Message.setText`](#Message.setText), [`Response.setBody`](#Response.setBody),
-[`Response.setStatus`](#Response.setStatus), [`Response.redirect`](#Response.redirect) and the header functions,
-each of which gives back a copy.
+[`Response.setFile`](#Response.setFile), [`Response.setStatus`](#Response.setStatus), [`Response.redirect`](#Response.redirect) and the
+header functions, each of which gives back a copy.
 
 #### setHtml {#Response.setHtml}
 
@@ -1084,6 +1091,52 @@ constant setBody = (self: Response, body: bytes, contentType: string): Response
 
 Binary content as the body, with the content type given: an image, a
 PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
+
+#### setFile {#Response.setFile}
+
+```sk8
+constant setFile = (self: Response, file: EmbeddedFile, request: Request<$Params>, contentType: string | null = null, immutable: boolean = false): Response
+```
+
+`file`, embedded with `embedFile` or `embedFiles`, as the body, ready
+for a browser to keep, or `304 Not Modified` with no body when
+`request` says it already holds this version. A route added with
+[`Routes.addFile`](#Routes.addFile) answers with it; call it yourself in a handler that
+chooses the file or wants more on the response, such as a manual sent
+as a download:
+
+```sk8
+import @skate.embed [EmbeddedFile];
+
+constant sendManual = (manual: EmbeddedFile, request: Request, response: Response): Response =>
+    response.setHeader('content-disposition', 'attachment').setFile(manual, request);
+```
+
+**The content type comes from the file's extension**, from a short
+table (`css`, `js`, `html`, `json`, `svg`, `png`, `woff2` and the rest
+a site's pages link to; `skate explain E0693` lists all 25), compared
+whatever its capitals, with `charset=utf-8` on the `text/` types
+(`.css` is `text/css; charset=utf-8`). Give `contentType` for an
+extension not in it, or to say otherwise. **An extension not in it,
+with no `contentType`, is an error from `skate check` when it can
+trace the file to its `embedFile`** (E0693); otherwise, a file chosen
+while the program runs, it's sent as `application/octet-stream`,
+which a browser saves as a download rather than show or run, since a
+response can't fail once the request has come.
+
+The response carries **an `ETag`** (the first 16 bytes of the file's
+`hash`, in hexadecimal and quotes, so every server and every build of
+the same bytes agrees), and **`Cache-Control: no-cache`** (the browser
+keeps a copy and asks each time), or with **`immutable = true`**,
+`Cache-Control: public, max-age=31536000, immutable` (the browser keeps
+it a year without asking, for a file whose name changes with its
+contents, such as a build's `app.3f9a1c.css`; said in the call, never
+guessed from the name). A request whose `If-None-Match` names the tag
+(or `W/` it, or `*`) gets **`304 Not Modified`** with the same headers
+and no body. A `HEAD` request gets the same headers, and the server
+sends it no body. No `Last-Modified` (an embedded file has no honest
+date), no ranges: a request for part of the file gets all of it. It's
+written in Skate over `setHeader`, `setStatus` and `setBody`.
 
 #### setStatus {#Response.setStatus}
 
@@ -1392,40 +1445,39 @@ constant addFile = (self: Routes<$Given, $Inner>, path: string, file: EmbeddedFi
 ```
 
 A copy with one more route, serving `file`, embedded with `embedFile`:
-`Routes.create(Context).addFile('/css/site.css', stylesheet)`. It
-answers `GET` and `HEAD` (any other method gets `MethodNotAllowed`,
-with `Allow: GET, HEAD`) at **exactly `path`**: a parameter, wildcard
-or group is refused (E0694), and `finish` checks the route for
-conflicts as a `GET` route. **A path computed from an embedded file is
-fixed too**: a text template whose every hole is a file's `name` or
-`path`, `` addFile(`/{css.name}`, css) ``, is folded when the program
-is checked, so E0694 and the pattern's syntax are checked then, as
-`/app.3f9a1c.css`.
+`Routes.create(Context).addFile('/css/site.css', stylesheet)`. It's
+`add` with a handler that calls [`Response.setFile`](#Response.setFile), so the response is
+`setFile`'s (content type, `ETag`, `Cache-Control`, `304`), and a
+table that needs something else writes the same `add` itself:
 
-**The content type comes from the file's extension**, from a short
-table (`css`, `js`, `html`, `json`, `svg`, `png`, `woff2` and the rest
-a site's pages link to; `skate explain E0693` lists all 25), compared
-whatever its capitals, with `charset=utf-8` on the `text/` types
-(`.css` is `text/css; charset=utf-8`). Give `contentType` for an
-extension not in it, or to say otherwise: **an extension not in it,
-with no `contentType`, is an error, never a guess** (E0693 when `skate
-check` can trace the file to its `embedFile`, a panic when the table
-is built otherwise).
+```sk8
+import @skate.embed [EmbeddedFile];
 
-Every response carries **an `ETag`** (the first 16 bytes of the file's
-`hash`, in hexadecimal and quotes, so every server and every build of
-the same bytes agrees), and **`Cache-Control: no-cache`** (the browser
-keeps a copy and asks each time), or with **`immutable = true`**,
-`Cache-Control: public, max-age=31536000, immutable` (the browser keeps
-it a year without asking, for a file whose name changes with its
-contents, such as a build's `app.3f9a1c.css`; said in the call, never
-guessed from the name), beside the `X-Content-Type-Options: nosniff`
-every response has. A request whose `If-None-Match` names the tag (or
-`W/` it, or `*`) gets **`304 Not Modified`** with the same headers and
-no body. No `Last-Modified` (an embedded file has no honest date), no
-ranges: a request for part of the file gets all of it. A handler that
-wants other headers on a file writes them itself with
-`response.setBody(file.contents, type)`.
+// `routes.addFile('/css/site.css', stylesheet)`, written out.
+constant addStylesheet = (
+    routes: Routes<$Given, $Inner>,
+    stylesheet: EmbeddedFile,
+): Routes<$Given, $Inner> => routes.add(
+    'GET',
+    '/css/site.css',
+    (request: Request, response: Response): Result<Response, Error> =>
+        ok(response.setFile(stylesheet, request)),
+);
+```
+
+What `addFile` adds to that is checked when the table is built. The
+route is at **exactly `path`**: a parameter, wildcard or group is
+refused (E0694), and `finish` checks the route for conflicts as a
+`GET` route, which answers `HEAD` too (any other method gets
+`MethodNotAllowed`, with `Allow: GET, HEAD`). **A path computed from
+an embedded file is fixed too**: a text template whose every hole is a
+file's `name` or `path`, `` addFile(`/{css.name}`, css) ``, is folded
+when the program is checked, so E0694 and the pattern's syntax are
+checked then, as `/app.3f9a1c.css`. **An extension not in `setFile`'s
+table, with no `contentType`, is an error, never a guess**: E0693 when
+`skate check` can trace the file to its `embedFile`, a panic when the
+table is built otherwise, so a top-level table stops the program
+starting rather than send the file as a download.
 
 ### Router {#Router}
 
