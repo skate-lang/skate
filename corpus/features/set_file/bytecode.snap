@@ -25,7 +25,7 @@ fn index.sendDownload (src/index.sk8) params=2 captures=0 frame=29
     6  LoadInt r10, 1
     7  AddS64 r3, r3, r10
     8  Copy r12, r4                         ; 26:13
-    9  Call r12, @skate.embed.EmbeddedFile.name
+    9  Call r12, @skate.embed.EmbeddedFile.name ; 26:18
    10  Move r11, r12
    11  GetField r14, r0, .params, #4        ; 26:26
    12  GetField r13, r14, .name, #0
@@ -50,14 +50,14 @@ fn index.sendDownload (src/index.sk8) params=2 captures=0 frame=29
    31  Move r26, r7                         ; 27:46
    32  Move r27, r8                         ; 27:23
    33  Move r28, r9
-   34  Call r24, @skate.http.Response.setFile
+   34  Call r24, @skate.http.Response.setFile ; 27:32
    35  Move r16, r24
    36  MakeOk r15, r16                      ; 27:20
    37  Return r15
    38  Jump -> 2
    39  Move r12, r1                         ; 30:15
    40  LoadGlobal r13, g5 Status.notFound   ; 30:34
-   41  Call r12, @skate.http.Response.setStatus ; 30:15
+   41  Call r12, @skate.http.Response.setStatus ; 30:24
    42  Move r11, r12
    43  MakeOk r10, r11                      ; 30:12
    44  Return r10
@@ -105,7 +105,7 @@ fn index.ask (src/index.sk8) params=2 captures=0 frame=38
    37  Move r35, r7
    38  Move r36, r8
    39  LoadConst r37, type {}
-   40  Call r30, @skate.http.Request.create
+   40  Call r30, @skate.http.Request.create ; 36:30
    41  Move r9, r30
    42  LoadNull r12                         ; 37:24
    43  Eq r11, r1, r12                      ; 37:13
@@ -115,7 +115,7 @@ fn index.ask (src/index.sk8) params=2 captures=0 frame=38
    47  Move r13, r9                         ; 37:40
    48  LoadConst r14, "if-none-match"       ; 37:56
    49  Move r15, r1                         ; 37:73
-   50  Call r13, @skate.http.$M extends Message.setHeader ; 37:40
+   50  Call r13, @skate.http.$M extends Message.setHeader ; 37:46
    51  Move r10, r13
    52  Return r10
 
@@ -164,7 +164,7 @@ fn index.choose (src/index.sk8) params=1 captures=0 frame=55
    39  Move r40, r6
    40  Move r41, r7
    41  LoadConst r42, type {}
-   42  Call r35, @skate.http.Request.create
+   42  Call r35, @skate.http.Request.create ; 41:28
    43  Move r9, r35
    44  Call r43, @skate.test.createResponse ; 41:64
    45  Move r10, r43
@@ -177,9 +177,9 @@ fn index.choose (src/index.sk8) params=1 captures=0 frame=55
    52  Move r48, r9                         ; 41:20
    53  Move r49, r10                        ; 41:64
    54  Move r50, r11                        ; 41:5
-   55  Call r47, @skate.http.Router.dispatch
+   55  Call r47, @skate.http.Router.dispatch ; 41:11
    56  Move r12, r47
-   57  IsFailure r51, r12
+   57  IsFailure r51, r12                   ; 41:5
    58  JumpIfFalse r51, -> 65
    59  MakeClosure r53, index.choose#1      ; 41:88
    60  Move r52, r53
@@ -199,9 +199,9 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=10
     3  ConcatStr r2, r3, r5
     4  GetField r7, r0, .headers, #0        ; 46:21
     5  LoadConst r8, "content-type"         ; 46:38
-    6  Call r7, @skate.http.Headers.get     ; 46:21
+    6  Call r7, @skate.http.Headers.get     ; 46:34
     7  Move r6, r7
-    8  IsNull r9, r6
+    8  IsNull r9, r6                        ; 46:21
     9  JumpIfFalse r9, -> 11
    10  LoadConst r6, "no type"              ; 46:57
    11  ConcatStr r1, r2, r6                 ; 46:5
@@ -217,9 +217,9 @@ fn index.tagged (src/index.sk8) params=1 captures=0 frame=10
     4  ConcatStr r2, r3, r5
     5  GetField r7, r0, .headers, #0        ; 49:21
     6  LoadConst r8, "etag"                 ; 49:38
-    7  Call r7, @skate.http.Headers.get     ; 49:21
+    7  Call r7, @skate.http.Headers.get     ; 49:34
     8  Move r6, r7
-    9  IsNull r9, r6
+    9  IsNull r9, r6                        ; 49:21
    10  JumpIfFalse r9, -> 12
    11  LoadConst r6, "no etag"              ; 49:49
    12  ConcatStr r1, r2, r6                 ; 49:5
@@ -234,9 +234,9 @@ fn index.cacheControl (src/index.sk8) params=1 captures=0 frame=10
     3  ConcatStr r2, r3, r5
     4  GetField r7, r0, .headers, #0        ; 52:21
     5  LoadConst r8, "cache-control"        ; 52:38
-    6  Call r7, @skate.http.Headers.get     ; 52:21
+    6  Call r7, @skate.http.Headers.get     ; 52:34
     7  Move r6, r7
-    8  IsNull r9, r6
+    8  IsNull r9, r6                        ; 52:21
     9  JumpIfFalse r9, -> 11
    10  LoadConst r6, "no cache-control"     ; 52:58
    11  ConcatStr r1, r2, r6                 ; 52:5
@@ -272,7 +272,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
    24  Move r77, r4                         ; 66:52
    25  Move r78, r5                         ; 66:21
    26  Move r79, r6
-   27  Call r75, @skate.http.Response.setFile
+   27  Call r75, @skate.http.Response.setFile ; 66:38
    28  Move r7, r75
    29  Call r64, @skate.test.createResponse ; 67:24
    30  Move r8, r64
@@ -297,7 +297,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
    49  Move r76, r10                        ; 67:55
    50  Move r77, r11                        ; 67:24
    51  Move r78, r12
-   52  Call r74, @skate.http.Response.setFile
+   52  Call r74, @skate.http.Response.setFile ; 67:41
    53  Move r13, r74
    54  Call r64, @skate.test.createResponse ; 68:21
    55  Move r16, r64
@@ -326,7 +326,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
    78  Move r77, r18                        ; 68:52
    79  Move r78, r19                        ; 68:21
    80  Move r79, r20
-   81  Call r75, @skate.http.Response.setFile
+   81  Call r75, @skate.http.Response.setFile ; 68:38
    82  Move r21, r75
    83  Call r64, @skate.test.createResponse ; 69:25
    84  Move r22, r64
@@ -351,7 +351,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   103  Move r76, r24                        ; 69:56
   104  Move r77, r25                        ; 69:25
   105  Move r78, r26
-  106  Call r74, @skate.http.Response.setFile
+  106  Call r74, @skate.http.Response.setFile ; 69:42
   107  Move r27, r74
   108  Copy r71, r7                         ; 71:24
   109  Call r71, index.tagged               ; 71:17
@@ -360,9 +360,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   112  ConcatStr r69, r70, r72
   113  GetField r74, r7, .headers, #0       ; 71:32
   114  LoadConst r75, "cache-control"       ; 71:49
-  115  Call r74, @skate.http.Headers.get    ; 71:32
+  115  Call r74, @skate.http.Headers.get    ; 71:45
   116  Move r73, r74
-  117  IsNull r76, r73
+  117  IsNull r76, r73                      ; 71:32
   118  JumpIfFalse r76, -> 120
   119  LoadConst r73, "no cache-control"    ; 71:69
   120  ConcatStr r68, r69, r73              ; 71:15
@@ -370,16 +370,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   122  ConcatStr r67, r68, r77
   123  GetField r79, r7, .headers, #0       ; 71:90
   124  LoadConst r80, "x-content-type-options" ; 71:107
-  125  Call r79, @skate.http.Headers.get    ; 71:90
+  125  Call r79, @skate.http.Headers.get    ; 71:103
   126  Move r78, r79
-  127  IsNull r81, r78
+  127  IsNull r81, r78                      ; 71:90
   128  JumpIfFalse r81, -> 130
   129  LoadConst r78, "sniffed"             ; 71:136
   130  ConcatStr r66, r67, r78              ; 71:15
   131  LoadConst r82, " "
   132  ConcatStr r65, r66, r82
   133  GetField r84, r7, .body, #1          ; 71:148
-  134  Call r84, @skate.bytes.bytes.toHex
+  134  Call r84, @skate.bytes.bytes.toHex   ; 71:158
   135  Move r83, r84
   136  ConcatStr r54, r65, r83              ; 71:15
   137  GetField r94, r13, .status, #2       ; 73:20
@@ -388,9 +388,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   140  ConcatStr r92, r93, r95
   141  GetField r97, r13, .headers, #0      ; 73:37
   142  LoadConst r98, "content-type"        ; 73:57
-  143  Call r97, @skate.http.Headers.get    ; 73:37
+  143  Call r97, @skate.http.Headers.get    ; 73:53
   144  Move r96, r97
-  145  IsNull r99, r96
+  145  IsNull r99, r96                      ; 73:37
   146  JumpIfFalse r99, -> 148
   147  LoadConst r96, "no type"             ; 73:76
   148  ConcatStr r91, r92, r96              ; 73:18
@@ -398,9 +398,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   150  ConcatStr r90, r91, r100
   151  GetField r102, r13, .headers, #0     ; 73:88
   152  LoadConst r103, "etag"               ; 73:108
-  153  Call r102, @skate.http.Headers.get   ; 73:88
+  153  Call r102, @skate.http.Headers.get   ; 73:104
   154  Move r101, r102
-  155  IsNull r104, r101
+  155  IsNull r104, r101                    ; 73:88
   156  JumpIfFalse r104, -> 158
   157  LoadConst r101, "no etag"            ; 73:119
   158  ConcatStr r89, r90, r101             ; 73:18
@@ -408,16 +408,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   160  ConcatStr r88, r89, r105
   161  GetField r107, r13, .headers, #0     ; 73:131
   162  LoadConst r108, "cache-control"      ; 73:151
-  163  Call r107, @skate.http.Headers.get   ; 73:131
+  163  Call r107, @skate.http.Headers.get   ; 73:147
   164  Move r106, r107
-  165  IsNull r109, r106
+  165  IsNull r109, r106                    ; 73:131
   166  JumpIfFalse r109, -> 168
   167  LoadConst r106, "no cache-control"   ; 73:171
   168  ConcatStr r87, r88, r106             ; 73:18
   169  LoadConst r110, ", "
   170  ConcatStr r86, r87, r110
   171  GetField r113, r13, .body, #1        ; 73:193
-  172  Call r113, @skate.bytes.bytes.length
+  172  Call r113, @skate.bytes.bytes.length ; 73:206
   173  Move r112, r113
   174  ToText r111, r112, s64
   175  ConcatStr r85, r86, r111             ; 73:18
@@ -448,9 +448,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   200  Move r131, r30                       ; 74:48
   201  Move r132, r31                       ; 74:17
   202  Move r133, r32
-  203  Call r129, @skate.http.Response.setFile
+  203  Call r129, @skate.http.Response.setFile ; 74:34
   204  Move r116, r129
-  205  GetField r115, r116, .status, #2
+  205  GetField r115, r116, .status, #2     ; 74:17
   206  ToText r56, r115, s64                ; 74:15
   207  Copy r137, r27                       ; 75:28
   208  Call r137, index.tagged              ; 75:21
@@ -458,7 +458,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   210  LoadConst r138, ", "                 ; 75:19
   211  ConcatStr r135, r136, r138
   212  GetField r141, r27, .body, #1        ; 75:41
-  213  Call r141, @skate.bytes.bytes.length
+  213  Call r141, @skate.bytes.bytes.length ; 75:55
   214  Move r140, r141
   215  ToText r139, r140, s64
   216  ConcatStr r134, r135, r139           ; 75:19
@@ -470,7 +470,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   222  LoadConst r147, " "                  ; 77:15
   223  ConcatStr r144, r145, r147
   224  GetField r150, r21, .body, #1        ; 77:32
-  225  Call r150, @skate.bytes.bytes.length
+  225  Call r150, @skate.bytes.bytes.length ; 77:42
   226  Move r149, r150
   227  ToText r148, r149, s64
   228  ConcatStr r143, r144, r148           ; 77:15
@@ -498,7 +498,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   250  Move r162, r37                       ; 78:64
   251  Move r163, r39                       ; 78:33
   252  Move r164, r38                       ; 78:88
-  253  Call r160, @skate.http.Response.setFile ; 78:33
+  253  Call r160, @skate.http.Response.setFile ; 78:50
   254  Move r152, r160
   255  Call r152, index.cacheControl        ; 78:20
   256  Move r59, r152
@@ -525,7 +525,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   277  Move r176, r44                       ; 79:57
   278  Move r177, r45                       ; 79:69
   279  Move r178, r46                       ; 79:26
-  280  Call r174, @skate.http.Response.setFile
+  280  Call r174, @skate.http.Response.setFile ; 79:43
   281  Move r165, r174
   282  Call r165, index.shown               ; 79:20
   283  Move r60, r165
@@ -552,7 +552,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=207
   304  Move r190, r51                       ; 83:17
   305  Move r191, r52                       ; 84:17
   306  Move r192, r53                       ; 81:13
-  307  Call r188, @skate.http.Response.setFile
+  307  Call r188, @skate.http.Response.setFile ; 81:30
   308  Move r179, r188
   309  Call r179, index.shown               ; 80:23
   310  Move r61, r179
@@ -611,15 +611,15 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=12
     3  Move r1, r9
     4  LoadConst r10, type {}
     5  Move r11, r1
-    6  Call r10, @skate.http.Routes.create<{}>
+    6  Call r10, @skate.http.Routes.create<{}> ; 33:25
     7  Move r4, r10
     8  LoadConst r5, "GET"                  ; 33:38
     9  LoadConst r6, "/downloads/:name"     ; 33:45
    10  MakeClosure r7, index.sendDownload   ; 33:65
    11  LoadConst r8, type { name: string }  ; 33:18
-   12  Call r4, @skate.http.Routes.add<{ name: string }>
+   12  Call r4, @skate.http.Routes.add<{ name: string }> ; 33:34
    13  Move r3, r4
-   14  Call r3, @skate.http.Routes.finish
+   14  Call r3, @skate.http.Routes.finish   ; 33:79
    15  Move r2, r3
    16  Return r2
 
@@ -630,7 +630,7 @@ fn index.choose#1 (src/index.sk8) params=1 captures=0 frame=6
     1  Move r2, r5
     2  Move r3, r0                          ; 42:36
     3  LoadConst r4, "text"                 ; 42:43
-    4  Call r2, @skate.http.Response.answer ; 42:12
+    4  Call r2, @skate.http.Response.answer ; 42:29
     5  Move r1, r2
     6  Return r1
 
