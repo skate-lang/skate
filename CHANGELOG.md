@@ -82,6 +82,16 @@ do for you.
 
 ### Other changes
 
+- **`response.setFile(file, request)` sends an embedded file** as
+  `addFile` does: its content type from the extension (or
+  `contentType`), an `ETag`, `Cache-Control` (`immutable = true` for a
+  hashed name), and `304 Not Modified` when the request's
+  `If-None-Match` names the tag. `addFile` is now `add` with a handler
+  that calls it, so a handler that chooses the file, or adds a header,
+  serves it the same way. A file `skate check` can trace to its
+  `embedFile` needs a type for an unknown extension (E0693); one chosen
+  while the program runs goes as `application/octet-stream`.
+
 - **Building an opaque type outside its file (E0427) names the
   functions that make one**: ``make one with `Routes.create(…)` ``,
   rather than guessing at a `parse`.
