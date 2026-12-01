@@ -258,9 +258,9 @@ its own functions.
   as the program loads: the server doesn't start, a reload keeps the
   version serving, and `skate test` runs no test. So build a table in
   a top-level constant, where it's finished once, rather than in a
-  function a request runs. Each route is pointed at by the line its
-  call's statement starts on, so the `add`s of one chain share their
-  first line; pointing at each `add` itself is **(later)**.
+  function a request runs. Each route's label points at the `add`
+  that added it, so the routes of one chain each get their own line
+  and column.
 - **[`Router.dispatch`](#Router.dispatch) fails with [`NotFound`](#NotFound)**, or with
   [`MethodNotAllowed`](#MethodNotAllowed) (405) when a route has the path for other
   methods, and refuses a cross-origin request that changes something

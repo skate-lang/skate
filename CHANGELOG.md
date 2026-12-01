@@ -30,8 +30,7 @@ do for you.
   and passed the rest without a word. A table that conflicts used to
   fail the load with a panic naming the first conflict only, or, for a
   table the checker could read, fail the check. Each route is pointed
-  at by the line where its call's statement starts, so the routes of
-  one chain share their first line.
+  at by the `add` that added it.
 - **`Routes` and `Router` have no fields a program can read or build**
   (`methods`, `routes`, `handlers`, `origins`, `wrap` were public). A
   table copied with its handlers taken away, `Routes({ ...pages,
@@ -91,6 +90,10 @@ do for you.
   serves it the same way. A file `skate check` can trace to its
   `embedFile` needs a type for an unknown extension (E0693); one chosen
   while the program runs goes as `application/octet-stream`.
+- **A stack trace locates each call at the name it calls**: the `add`
+  of `.add(…)`, the `f` of `f(x)`. It used to give where the call's
+  statement started, so every call in one chain said the chain's
+  first line.
 
 - **Building an opaque type outside its file (E0427) names the
   functions that make one**: ``make one with `Routes.create(…)` ``,

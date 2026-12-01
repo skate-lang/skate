@@ -61,10 +61,6 @@ language as currently designed; this file lists what comes after it.
   `:percent`, Unicode names for keys outside ASCII, exchange with
   translation platforms (`skate build --emit xliff`), and selection in
   template literals.
-- **Each call in a chain located at its own name.** A stack trace, and
-  a route table's E0692 from `finish()`, point at the line where a
-  call's statement starts, so every `.add(…)` of one chain shares the
-  chain's first line; each will point at its own `.add`.
 - **Building URLs**: a `Url` from its parts with its query string
   encoded, for redirects and links. Reading one is built (`Url.parse`,
   [`@skate.http`](../std/http.md)).
