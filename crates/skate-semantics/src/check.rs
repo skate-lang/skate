@@ -4018,18 +4018,17 @@ impl Checker<'_> {
     }
 
     /// The type of an expression whose lowering is thrown away: used to
-    /// type a literal from its neighbour.
+    /// type a literal from its neighbour. Its spans are kept: the peek
+    /// can lower functions that stay (a parameter default, a global's
+    /// initializer), and a span id cut back here would be reused by later
+    /// code, locating those functions somewhere else.
     fn peek_type(&mut self, node: &SyntaxNode) -> Option<TypeId> {
         let diagnostics = self.analysis.diagnostics.len();
-        let spans = self.module.spans.len();
-        let call_names = self.module.call_names.len();
         let hover = self.expr_types.len();
         let poisoned = self.frames.last().map(|f| f.poisoned);
         let locals = self.frames.last().map(|f| f.locals.len());
         let value = self.infer(node);
         self.analysis.diagnostics.truncate(diagnostics);
-        self.module.spans.truncate(spans);
-        self.module.call_names.truncate(call_names);
         self.expr_types.truncate(hover);
         if let (Some(frame), Some(poisoned), Some(locals)) =
             (self.frames.last_mut(), poisoned, locals)

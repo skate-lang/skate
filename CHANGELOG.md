@@ -94,6 +94,9 @@ do for you.
   of `.add(…)`, the `f` of `f(x)`. It used to give where the call's
   statement started, so every call in one chain said the chain's
   first line.
+- **A stack trace through a constant's initializer or a parameter's
+  default locates it at its own source.** One first used beside a
+  number literal (`1 + total`) could be placed at an unrelated line.
 
 - **Building an opaque type outside its file (E0427) names the
   functions that make one**: ``make one with `Routes.create(…)` ``,
