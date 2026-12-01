@@ -50,12 +50,12 @@ fn index.answer (src/index.sk8) params=2 captures=0 frame=45
    39  Move r41, r7
    40  Move r42, r8
    41  LoadConst r43, type {}
-   42  Call r36, @skate.http.Request.create
+   42  Call r36, @skate.http.Request.create ; 19:43
    43  Move r13, r36
    44  Call r44, @skate.test.createResponse ; 19:64
    45  Move r14, r44
    46  Move r15, r0                         ; 19:82
-   47  CallClosure r11, r13, 3              ; 19:21
+   47  CallClosure r11, r13, 3              ; 19:25
    48  Move r9, r13
    49  GetField r14, r9, .status, #2        ; 20:14
    50  ToText r13, r14, s64
@@ -78,7 +78,7 @@ fn index.started (src/index.sk8) params=2 captures=0 frame=14
     ; r0=application r1=context r2=result r3=matched
     0  GetField r4, r0, .onStart, #2        ; 24:23
     1  Move r5, r1                          ; 24:43
-    2  CallClosure r4, r5, 1                ; 24:23
+    2  CallClosure r4, r5, 1                ; 24:35
     3  Move r2, r5
     4  Copy r3, r2                          ; 25:19
     5  IsFailure r6, r3                     ; 25:12
@@ -89,7 +89,7 @@ fn index.started (src/index.sk8) params=2 captures=0 frame=14
    10  JumpIfFalse r5, -> 17
    11  LoadConst r8, "failed: "             ; 26:18
    12  UnwrapFailure r10, r2                ; 26:28
-   13  CallRequired r10, required message, 1
+   13  CallRequired r10, required message, 1 ; 26:35
    14  Move r9, r10
    15  ConcatStr r4, r8, r9                 ; 26:18
    16  Jump -> 26                           ; 25:12
@@ -161,7 +161,7 @@ fn lib.greeting.respond (src/lib/greeting.sk8) params=3 captures=0 frame=11
     4  GetField r10, r0, .url, #3           ; 14:43
     5  GetField r9, r10, .path, #3
     6  ConcatStr r5, r6, r9                 ; 14:22
-    7  Call r4, @skate.http.$M extends Message.setText ; 14:5
+    7  Call r4, @skate.http.$M extends Message.setText ; 14:14
     8  Move r3, r4
     9  Return r3
 
@@ -186,7 +186,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=5
     1  LoadConst r4, "hello from the app"   ; 13:35
     2  MakeRecord r2, Context, r4           ; 13:23
     3  MakeClosure r3, lib.greeting.prepare ; 14:15
-    4  Call r1, @skate.http.Application.create ; 11:23
+    4  Call r1, @skate.http.Application.create ; 11:35
     5  Move r0, r1
     6  Return r0
 
@@ -198,11 +198,11 @@ fn lib.greeting.bare (src/lib/greeting.sk8) params=0 captures=0 frame=10
     2  MakeRecord r1, Context, r4           ; 47:22
     3  Copy r5, r0                          ; 47:30
     4  Copy r6, r1                          ; 47:22
-    5  Call r5, @skate.http.Application.create#default.onStart ; 14:5
+    5  Call r5, @skate.http.Application.create#default.onStart ; 10:40
     6  Move r2, r5
     7  Move r7, r0                          ; 47:30
     8  Move r8, r1                          ; 47:22
-    9  Move r9, r2                          ; 14:5
-   10  Call r7, @skate.http.Application.create ; 14:22
+    9  Move r9, r2                          ; 10:40
+   10  Call r7, @skate.http.Application.create ; 14:5
    11  Move r3, r7
    12  Return r3

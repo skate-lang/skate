@@ -4,13 +4,13 @@ expression: error
 input_file: corpus/vm/err/route_conflict/src/index.sk8
 ---
 error[E0692]: the routes `GET /entries/:id(\d+)` and `GET /entries/:id` conflict
-   ╭▸ src/index.sk8:19:17
+   ╭▸ src/index.sk8:19:23
    │
 19 │         table = table.add('GET', pattern, handleEntry);
-   │                 ┯━━━━
-   │                 │
-   │                 adds `GET /entries/:id`
-   │                 adds `GET /entries/:id(\d+)`, which it conflicts with
+   │                       ┯━━
+   │                       │
+   │                       adds `GET /entries/:id`
+   │                       adds `GET /entries/:id(\d+)`, which it conflicts with
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
    ╰ help: make one more specific, with a literal segment, or remove one

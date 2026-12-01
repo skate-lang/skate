@@ -15,7 +15,7 @@ fn index.Circle.fromDiameter (src/index.sk8) params=1 captures=0 frame=4
 fn index.Circle.empty (src/index.sk8) params=0 captures=0 frame=2
     ; () => Circle
     0  LoadConst r1, 0.00d                  ; 17:66
-    1  Call r1, index.Circle.fromDiameter   ; 17:46
+    1  Call r1, index.Circle.fromDiameter   ; 17:53
     2  Move r0, r1
     3  Return r0
 
@@ -24,7 +24,7 @@ fn index.Routes.match (src/index.sk8) params=2 captures=0 frame=5
     ; r0=routes r1=path
     0  Move r3, r1                          ; 24:5
     1  GetField r4, r0, .prefix, #0         ; 24:21
-    2  Call r3, @skate.string.string.startsWith ; 24:5
+    2  Call r3, @skate.string.string.startsWith ; 24:10
     3  Move r2, r3
     4  Return r2
 
@@ -34,27 +34,27 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=28
     0  LoadConst r5, "/users"               ; 32:40
     1  MakeRecord r0, Routes, r5            ; 32:30
     2  LoadConst r8, 5.0d                   ; 38:45
-    3  Call r8, index.Circle.fromDiameter   ; 38:25
+    3  Call r8, index.Circle.fromDiameter   ; 38:32
     4  Move r7, r8
-    5  GetField r6, r7, .radius, #0
+    5  GetField r6, r7, .radius, #0         ; 38:25
     6  ToText r1, r6, decimal               ; 38:23
     7  LoadGlobal r10, g15 Circle.unit      ; 39:17
     8  GetField r9, r10, .radius, #0
     9  ToText r2, r9, decimal               ; 39:15
-   10  Call r13, index.Circle.empty         ; 40:17
+   10  Call r13, index.Circle.empty         ; 40:24
    11  Move r12, r13
-   12  GetField r11, r12, .radius, #0
+   12  GetField r11, r12, .radius, #0       ; 40:17
    13  ToText r3, r11, decimal              ; 40:15
    14  Copy r17, r0                         ; 41:33
    15  LoadConst r18, "/users/1"            ; 41:41
-   16  Call r17, index.Routes.match         ; 41:20
+   16  Call r17, index.Routes.match         ; 41:27
    17  Move r16, r17
    18  ToText r15, r16, s64
    19  LoadConst r19, "/"                   ; 41:18
    20  ConcatStr r14, r15, r19
    21  Move r22, r0                         ; 41:68
    22  LoadConst r23, "/posts"              ; 41:76
-   23  Call r22, index.Routes.match         ; 41:55
+   23  Call r22, index.Routes.match         ; 41:62
    24  Move r21, r22
    25  ToText r20, r21, s64
    26  ConcatStr r4, r14, r20               ; 41:18

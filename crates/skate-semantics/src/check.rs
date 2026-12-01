@@ -1191,11 +1191,19 @@ impl Checker<'_> {
         let file = self.file();
         let range = trimmed_range(node);
         self.expr_types.push((file, range.clone(), ty));
-        Expr {
+        let span = self.span(file, range);
+        let call = matches!(
             kind,
-            ty,
-            span: self.span(file, range),
+            ExprKind::Call { .. }
+                | ExprKind::CallMutating { .. }
+                | ExprKind::CallRequired { .. }
+                | ExprKind::CallValue { .. }
+        );
+        if call && let Some(name) = find_call_name(node) {
+            let name = self.span(file, name_range(&name));
+            self.module.call_names.push((span, name));
         }
+        Expr { kind, ty, span }
     }
 
     // ---- statements ----
@@ -4014,12 +4022,14 @@ impl Checker<'_> {
     fn peek_type(&mut self, node: &SyntaxNode) -> Option<TypeId> {
         let diagnostics = self.analysis.diagnostics.len();
         let spans = self.module.spans.len();
+        let call_names = self.module.call_names.len();
         let hover = self.expr_types.len();
         let poisoned = self.frames.last().map(|f| f.poisoned);
         let locals = self.frames.last().map(|f| f.locals.len());
         let value = self.infer(node);
         self.analysis.diagnostics.truncate(diagnostics);
         self.module.spans.truncate(spans);
+        self.module.call_names.truncate(call_names);
         self.expr_types.truncate(hover);
         if let (Some(frame), Some(poisoned), Some(locals)) =
             (self.frames.last_mut(), poisoned, locals)
@@ -8029,6 +8039,28 @@ pub(super) fn callee_text(call: &SyntaxNode, name: &str) -> String {
         return format!("….{name}");
     }
     name.to_string()
+}
+
+/// The name a call is written with: `f` in `f(x)`, `c` in `a.b.c(x)`
+/// and in the property read `a.b.c`. `None` for a call through any
+/// other expression (`handlers[0](x)`) and for one that isn't written
+/// as a call (an operator, a template's conversion), which are located
+/// where the expression starts.
+fn find_call_name(node: &SyntaxNode) -> Option<SyntaxNode> {
+    let field = match node.kind() {
+        CALL_EXPR => {
+            let callee = node.children().find(|c| is_expr(c.kind()))?;
+            match callee.kind() {
+                NAME_REF => return Some(callee),
+                FIELD_EXPR => callee,
+                _ => return None,
+            }
+        }
+        FIELD_EXPR => node.clone(),
+        _ => return None,
+    };
+    // The name after the `.`, never the receiver when that is a name.
+    field.children().skip(1).find(|c| c.kind() == NAME_REF)
 }
 
 fn is_expr(kind: SyntaxKind) -> bool {

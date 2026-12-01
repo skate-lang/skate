@@ -77,14 +77,14 @@ fn without_intercepting_subscribe_and_publish_panic_saying_what_to_call() {
     );
     assert_eq!(
         run("", &subscribing).unwrap_err(),
-        "`subscribe` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:5)"
+        "`subscribe` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:21)"
     );
     let publishing = format!(
         "{COMMON}\nexport constant main = (): string => {{\n    named('orders').publish('1') ?? panic('published');\n    return 'published';\n}};\n"
     );
     assert_eq!(
         run("", &publishing).unwrap_err(),
-        "`publish` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:5)"
+        "`publish` needs a server to reach, and outside `skate serve` there's none: in a test, call `interceptChannels()` from `@skate.test` first, and a `publish` then runs this test's subscribers at once, with nothing sent to the server\n    at main (src/index.sk8:16:21)"
     );
 }
 
@@ -116,7 +116,7 @@ export constant main = (): string => {{
             &index
         )
         .unwrap_err(),
-        "subscribing to `d` would be one more channel than `subscriptions.maximum` lets this process hold (2): unsubscribe from channels you're done with, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.development.subscriptions]` in `skate.toml`\n    at subscribe (src/index.sk8:15:46)\n    at main (src/index.sk8:24:5)"
+        "subscribing to `d` would be one more channel than `subscriptions.maximum` lets this process hold (2): unsubscribe from channels you're done with, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.development.subscriptions]` in `skate.toml`\n    at subscribe (src/index.sk8:15:58)\n    at main (src/index.sk8:24:5)"
     );
     // One more room, and the same channels are all subscribed.
     assert_eq!(
@@ -157,7 +157,7 @@ export constant main = (): string => {
 ";
     assert_eq!(
         run("", index).unwrap_err(),
-        "the subscription to `prices` can't be given `context.guard`, a `Lock` this run holds: take the lock in the handler instead, since this run gives it back as it ends, before any message arrives\n    at main (src/index.sk8:19:5)"
+        "the subscription to `prices` can't be given `context.guard`, a `Lock` this run holds: take the lock in the handler instead, since this run gives it back as it ends, before any message arrives\n    at main (src/index.sk8:19:12)"
     );
 }
 

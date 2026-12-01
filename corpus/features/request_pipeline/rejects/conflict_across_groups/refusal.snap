@@ -3,33 +3,32 @@ source: crates/skate-conformance/tests/features.rs
 description: "a group's routes join the table they're added to, so `finish` refuses two that conflict across groups as the program loads, whichever was added first, naming both full patterns and each `addRoutes` a route came through, a group within a group included"
 ---
 error[E0692]: the routes `GET /admin/users/:name` and `GET /admin/users/:id` conflict
-   ╭▸ src/index.sk8:26:23
+   ╭▸ src/index.sk8:27:6
    │
-26 │ constant adminPages = Routes.create(Context)
-   │                       ━━━━━━ adds `GET /admin/users/:id`
+27 │     .add('GET', '/users/:id', handleUser)
+   │      ━━━ adds `GET /admin/users/:id`
    ‡
-34 │ constant pages = Routes.create(Context)
-   │                  ┬─────
-   │                  │
-   │                  added under `/admin` here
-   │                  adds `GET /admin/users/:name`, which it conflicts with
+35 │     .add('GET', '/admin/users/:name', handleName)
+   │      ─── adds `GET /admin/users/:name`, which it conflicts with
+36 │     .addRoutes(adminPages, prefix = '/admin')
+   │      ───────── added under `/admin` here
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
    ╰ help: make one more specific, with a literal segment, or remove one
 
 error[E0692]: the routes `GET /admin/reports` and `GET /admin/reports` conflict
-   ╭▸ src/index.sk8:34:18
+   ╭▸ src/index.sk8:37:6
    │
 25 │ constant reports = Routes.create(Context).add('GET', '/', handleHome);
-   │                    ────── adds `GET /admin/reports`, which it conflicts with
-26 │ constant adminPages = Routes.create(Context)
-   │                       ────── added under `/reports` here
+   │                                           ─── adds `GET /admin/reports`, which it conflicts with
    ‡
-34 │ constant pages = Routes.create(Context)
-   │                  ┯━━━━━
-   │                  │
-   │                  adds `GET /admin/reports`
-   │                  added under `/admin` here
+28 │     .addRoutes(reports, prefix = '/reports');
+   │      ───────── added under `/reports` here
+   ‡
+36 │     .addRoutes(adminPages, prefix = '/admin')
+   │      ───────── added under `/admin` here
+37 │     .add('GET', '/admin/reports', handleHome)
+   │      ━━━ adds `GET /admin/reports`
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
    ╰ help: make one more specific, with a literal segment, or remove one

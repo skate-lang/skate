@@ -20,7 +20,7 @@ fn index.person (src/index.sk8) params=1 captures=0 frame=20
    12  Move r14, r2                         ; 17:63
    13  Move r15, r3                         ; 17:12
    14  Move r16, r4
-   15  Call r13, @skate.json.Json.decode
+   15  Call r13, @skate.json.Json.decode    ; 17:17
    16  Move r5, r13
    17  IsFailure r17, r5                    ; 17:8
    18  JumpIfFalse r17, -> 23
@@ -51,7 +51,7 @@ fn index.ids (src/index.sk8) params=1 captures=0 frame=22
    13  Move r16, r3                         ; 22:66
    14  Move r17, r4                         ; 22:30
    15  Move r18, r5
-   16  Call r15, @skate.json.Json.decode
+   16  Call r15, @skate.json.Json.decode    ; 22:35
    17  Move r6, r15
    18  IsFailure r19, r6                    ; 22:26
    19  JumpIfFalse r19, -> 24
@@ -91,7 +91,7 @@ fn index.absent (src/index.sk8) params=1 captures=0 frame=21
    12  Move r15, r2                         ; 29:65
    13  Move r16, r3                         ; 29:24
    14  Move r17, r4
-   15  Call r14, @skate.json.Json.decode
+   15  Call r14, @skate.json.Json.decode    ; 29:29
    16  Move r5, r14
    17  IsFailure r18, r5                    ; 29:20
    18  JumpIfFalse r18, -> 23
@@ -132,7 +132,7 @@ fn index.label (src/index.sk8) params=1 captures=0 frame=21
    12  Move r15, r2                         ; 42:46
    13  Move r16, r3                         ; 42:13
    14  Move r17, r4
-   15  Call r14, @skate.json.Json.decode
+   15  Call r14, @skate.json.Json.decode    ; 42:18
    16  Move r5, r14
    17  IsFailure r18, r5                    ; 42:9
    18  JumpIfFalse r18, -> 23
@@ -163,7 +163,7 @@ fn index.nested (src/index.sk8) params=1 captures=0 frame=19
    12  Move r13, r2                         ; 47:70
    13  Move r14, r3                         ; 47:25
    14  Move r15, r4
-   15  Call r12, @skate.json.Json.decode
+   15  Call r12, @skate.json.Json.decode    ; 47:30
    16  Move r5, r12
    17  IsFailure r16, r5                    ; 47:21
    18  JumpIfFalse r16, -> 23
@@ -194,11 +194,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=47
    11  UnwrapOk r1, r0
    12  GetField r14, r1, .tags, #1          ; 63:15
    13  LoadConst r15, "/"                   ; 63:29
-   14  Call r14, @skate.array.string[].join ; 63:15
+   14  Call r14, @skate.array.string[].join ; 63:24
    15  Move r6, r14
    16  LoadConst r16, type { name: string, tags: string[] } ; 64:30
    17  Move r17, r1                         ; 64:69
-   18  Call r16, @skate.json.Json.encode    ; 64:18
+   18  Call r16, @skate.json.Json.encode    ; 64:23
    19  Move r7, r16
    20  LoadConst r18, "[{\"id\":3},{\"id\":4}]" ; 65:18
    21  Call r18, index.ids                  ; 65:14
@@ -251,7 +251,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=47
    68  LoadConst r39, type { id: integer }  ; 69:27
    69  Call r39, index.emptyList<{ id: integer }> ; 69:17
    70  Move r38, r39
-   71  Call r38, @skate.array.$Item[].length
+   71  Call r38, @skate.array.$Item[].length ; 69:49
    72  Move r12, r38
    73  Move r40, r9                         ; 66:17
    74  Move r41, r7                         ; 64:18

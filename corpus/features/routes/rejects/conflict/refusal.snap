@@ -3,13 +3,12 @@ source: crates/skate-conformance/tests/features.rs
 description: "two routes for one method that a path could take with neither more specific are refused by `finish` as the program loads, the table written out or not: two parameters of different types at one position conflict"
 ---
 error[E0692]: the routes `GET /entries/:id` and `GET /entries/:slug` conflict
-   ╭▸ src/index.sk8:20:18
+   ╭▸ src/index.sk8:22:6
    │
-20 │ constant pages = Routes.create()
-   │                  ┯━━━━━
-   │                  │
-   │                  adds `GET /entries/:slug`
-   │                  adds `GET /entries/:id`, which it conflicts with
+21 │     .add('GET', '/entries/:id', handleEntry)
+   │      ─── adds `GET /entries/:id`, which it conflicts with
+22 │     .add('GET', '/entries/:slug', handlePost)
+   │      ━━━ adds `GET /entries/:slug`
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
    ╰ help: make one more specific, with a literal segment, or remove one

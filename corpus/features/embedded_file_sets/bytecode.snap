@@ -25,10 +25,10 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=7
     0  Move r4, r0                          ; 17:53
     1  MakeClosure r6, index.shown#1        ; 17:63
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 17:53
+    3  Call r4, @skate.array.$Item[].map    ; 17:59
     4  Move r2, r4
     5  LoadConst r3, " "                    ; 17:89
-    6  Call r2, @skate.array.string[].join  ; 17:53
+    6  Call r2, @skate.array.string[].join  ; 17:84
     7  Move r1, r2
     8  Return r1
 
@@ -42,7 +42,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
     4  LoadConst r13, embedded #4 "pages/a/z.md"
     5  MakeArray r0, r9, 5
     6  Move r10, r0                         ; 33:16
-    7  Call r10, @skate.array.$Item[].length
+    7  Call r10, @skate.array.$Item[].length ; 33:22
     8  Move r1, r10
     9  LoadGlobal r11, g15 pages            ; 34:22
    10  Call r11, index.shown                ; 34:16
@@ -50,10 +50,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    12  LoadGlobal r14, g15 pages            ; 35:16
    13  MakeClosure r16, index.main#1        ; 35:26
    14  Move r15, r16
-   15  Call r14, @skate.array.$Item[].map   ; 35:16
+   15  Call r14, @skate.array.$Item[].map   ; 35:22
    16  Move r12, r14
    17  LoadConst r13, " "                   ; 35:52
-   18  Call r12, @skate.array.string[].join ; 35:16
+   18  Call r12, @skate.array.string[].join ; 35:47
    19  Move r3, r12
    20  LoadConst r18, embedded #5 "pages/Z.md" ; 38:22
    21  LoadConst r19, embedded #6 "pages/a-b.md"
@@ -80,10 +80,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    42  LoadGlobal r33, g15 pages            ; 48:19
    43  MakeClosure r35, index.main#2        ; 48:29
    44  Move r34, r35
-   45  Call r33, @skate.array.$Item[].map   ; 48:19
+   45  Call r33, @skate.array.$Item[].map   ; 48:25
    46  Move r31, r33
    47  LoadConst r32, " "                   ; 48:67
-   48  Call r31, @skate.array.string[].join ; 48:19
+   48  Call r31, @skate.array.string[].join ; 48:62
    49  Move r8, r31
    50  Move r36, r6                         ; 43:18
    51  Move r37, r8                         ; 48:19
@@ -110,7 +110,7 @@ fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=3
     ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r2, r0                          ; 17:73
-    1  Call r2, @skate.embed.EmbeddedFile.path
+    1  Call r2, @skate.embed.EmbeddedFile.path ; 17:78
     2  Move r1, r2
     3  Return r1
 
@@ -118,7 +118,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r2, r0                          ; 35:36
-    1  Call r2, @skate.embed.EmbeddedFile.name
+    1  Call r2, @skate.embed.EmbeddedFile.name ; 35:41
     2  Move r1, r2
     3  Return r1
 
@@ -126,8 +126,8 @@ fn index.main#2 (src/index.sk8) params=1 captures=0 frame=4
     ; (file: EmbeddedFile) => string
     ; r0=file
     0  Move r3, r0                          ; 48:39
-    1  Call r3, @skate.embed.EmbeddedFile.contents
+    1  Call r3, @skate.embed.EmbeddedFile.contents ; 48:44
     2  Move r2, r3
-    3  Call r2, @skate.bytes.bytes.toHex
+    3  Call r2, @skate.bytes.bytes.toHex    ; 48:53
     4  Move r1, r2
     5  Return r1

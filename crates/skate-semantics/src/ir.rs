@@ -41,6 +41,11 @@ pub struct Module {
     /// Top-level values, each computed by its initialiser function.
     pub globals: Vec<Global>,
     pub spans: Vec<(FileId, Range<usize>)>,
+    /// For a call written with a name (`f(x)`, `a.b(x)`, a property
+    /// read `a.b`), the span of that name, by the call's own span and
+    /// sorted by it: a call is located at what it calls, so each call
+    /// in a chain gets its own line and column in a stack trace.
+    pub call_names: Vec<(SpanId, SpanId)>,
     /// Required `self` functions called on abstract types: for each, the
     /// function that provides it for every concrete type that has it.
     pub dispatch: Vec<Dispatch>,
@@ -110,6 +115,14 @@ impl Module {
 
     pub fn span(&self, id: SpanId) -> &(FileId, Range<usize>) {
         &self.spans[id.0 as usize]
+    }
+
+    /// The span of the name a call is written with, when it has one.
+    pub fn call_name(&self, call: SpanId) -> Option<SpanId> {
+        self.call_names
+            .binary_search_by_key(&call, |&(at, _)| at)
+            .ok()
+            .map(|i| self.call_names[i].1)
     }
 }
 

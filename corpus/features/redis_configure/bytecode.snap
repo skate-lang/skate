@@ -22,7 +22,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
    14  JumpIfFalse r7, -> 20
    15  UnwrapFailure r2, r1
    16  Move r10, r2                         ; 18:34
-   17  Call r10, @skate.errors.ConfigurationError.message
+   17  Call r10, @skate.errors.ConfigurationError.message ; 18:40
    18  Move r3, r10
    19  Jump -> 21                           ; 16:79
    20  Unreachable
@@ -32,7 +32,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
     ; () => { bothPasswords: string, certificateNotListed: string, certificateOnPlain: string, database: Redis, notListed: string, notNumber: string, passwordInUrl: Redis, passwordParameter: Redis, plainToTls: string, queryKey: string, socket: Redis, socketNotListed: string, socketScheme: string, timeout: string, tls: Redis, unknownScheme: string, valkey: string }
     ; r0=password r1=plain r2=other r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=result r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg4 r14=result r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=result r21=arg0 r22=arg2 r23=arg1 r24=arg3 r25=arg4 r26=result r27=arg0 r28=arg1 r29=arg2 r30=arg3 r31=arg4 r32=result r33=arg0 r34=arg1 r35=arg2 r36=arg3 r37=arg4 r38=arg0 r39=arg1 r40=arg2 r41=arg3 r42=arg4 r43=arg0 r44=arg1 r45=arg2 r46=arg3 r47=arg4 r48=arg0 r49=arg2 r50=arg1 r51=arg3 r52=arg4 r53=arg0 r54=arg2 r55=arg1 r56=arg3 r57=arg4 r58=arg0 r59=arg1 r60=arg2 r61=arg3 r62=arg4 r63=arg0 r64=arg1 r65=arg2 r66=arg3 r67=arg4 r68=arg0 r69=arg1 r70=arg2 r71=arg3 r72=arg4 r73=arg0 r74=arg1 r75=arg2 r76=arg3 r77=arg4 r78=arg0 r79=arg1 r80=arg2 r81=arg3 r82=arg4 r83=arg0 r84=arg1 r85=arg2 r86=arg3 r87=arg4 r88=arg0 r89=arg3 r90=arg1 r91=arg2 r92=arg4 r93=written r94=written r95=written r96=written r97=written r98=written r99=written r100=written r101=written r102=written r103=written r104=written r105=written r106=written r107=written r108=written r109=written
     0  LoadConst r110, "hunter2"            ; 40:39
-    1  Call r110, @skate.secret.Secret.create ; 40:25
+    1  Call r110, @skate.secret.Secret.create ; 40:32
     2  Move r0, r110
     3  LoadConst r1, "redis://cache.example.com:6380" ; 43:22
     4  LoadConst r2, "redis://other.internal" ; 44:22
@@ -60,9 +60,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
    26  Move r123, r5
    27  Move r124, r6
    28  Move r125, r7
-   29  Call r121, @skate.redis.Redis.configure
+   29  Call r121, @skate.redis.Redis.configure ; 48:25
    30  Move r8, r121
-   31  IsFailure r126, r8
+   31  IsFailure r126, r8                   ; 48:19
    32  JumpIfFalse r126, -> 36
    33  LoadConst r127, "database"           ; 48:81
    34  PanicWithCause r127, r8              ; 48:75
@@ -92,9 +92,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
    58  Move r140, r11
    59  Move r141, r12
    60  Move r142, r13
-   61  Call r138, @skate.redis.Redis.configure
+   61  Call r138, @skate.redis.Redis.configure ; 49:30
    62  Move r14, r138
-   63  IsFailure r143, r14
+   63  IsFailure r143, r14                  ; 49:24
    64  JumpIfFalse r143, -> 68
    65  LoadConst r144, "url"                ; 49:89
    66  PanicWithCause r144, r14             ; 49:83
@@ -122,9 +122,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
    88  Move r156, r17                       ; 50:28
    89  Move r157, r18
    90  Move r158, r19
-   91  Call r154, @skate.redis.Redis.configure
+   91  Call r154, @skate.redis.Redis.configure ; 50:34
    92  Move r20, r154
-   93  IsFailure r159, r20
+   93  IsFailure r159, r20                  ; 50:28
    94  JumpIfFalse r159, -> 98
    95  LoadConst r160, "parameter"          ; 51:19
    96  PanicWithCause r160, r20             ; 51:13
@@ -151,9 +151,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   117  Move r171, r22                       ; 56:31
   118  Move r172, r24                       ; 54:14
   119  Move r173, r25
-  120  Call r169, @skate.redis.Redis.configure
+  120  Call r169, @skate.redis.Redis.configure ; 54:20
   121  Move r26, r169
-  122  IsFailure r174, r26
+  122  IsFailure r174, r26                  ; 54:14
   123  JumpIfFalse r174, -> 127
   124  LoadConst r175, "tls"                ; 57:20
   125  PanicWithCause r175, r26             ; 57:14
@@ -183,9 +183,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   149  Move r188, r29
   150  Move r189, r30
   151  Move r190, r31
-  152  Call r186, @skate.redis.Redis.configure
+  152  Call r186, @skate.redis.Redis.configure ; 58:23
   153  Move r32, r186
-  154  IsFailure r191, r32
+  154  IsFailure r191, r32                  ; 58:17
   155  JumpIfFalse r191, -> 159
   156  LoadConst r192, "socket"             ; 58:79
   157  PanicWithCause r192, r32             ; 58:73
@@ -213,7 +213,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   179  Move r205, r35                       ; 60:13
   180  Move r206, r36
   181  Move r207, r37
-  182  Call r203, @skate.redis.Redis.configure
+  182  Call r203, @skate.redis.Redis.configure ; 60:19
   183  Move r193, r203
   184  Call r193, index.refusal             ; 59:24
   185  Move r98, r193
@@ -241,7 +241,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   207  Move r221, r40
   208  Move r222, r41
   209  Move r223, r42
-  210  Call r219, @skate.redis.Redis.configure
+  210  Call r219, @skate.redis.Redis.configure ; 63:35
   211  Move r208, r219
   212  Call r208, index.refusal             ; 63:21
   213  Move r99, r208
@@ -269,7 +269,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   235  Move r237, r45
   236  Move r238, r46
   237  Move r239, r47
-  238  Call r235, @skate.redis.Redis.configure
+  238  Call r235, @skate.redis.Redis.configure ; 64:34
   239  Move r224, r235
   240  Call r224, index.refusal             ; 64:20
   241  Move r100, r224
@@ -294,7 +294,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   260  Move r251, r49                       ; 66:73
   261  Move r252, r51                       ; 66:13
   262  Move r253, r52
-  263  Call r249, @skate.redis.Redis.configure
+  263  Call r249, @skate.redis.Redis.configure ; 66:19
   264  Move r240, r249
   265  Call r240, index.refusal             ; 65:29
   266  Move r101, r240
@@ -319,7 +319,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   285  Move r265, r54                       ; 69:82
   286  Move r266, r56                       ; 69:13
   287  Move r267, r57
-  288  Call r263, @skate.redis.Redis.configure
+  288  Call r263, @skate.redis.Redis.configure ; 69:19
   289  Move r254, r263
   290  Call r254, index.refusal             ; 68:31
   291  Move r102, r254
@@ -347,7 +347,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   313  Move r281, r60
   314  Move r282, r61
   315  Move r283, r62
-  316  Call r279, @skate.redis.Redis.configure
+  316  Call r279, @skate.redis.Redis.configure ; 71:40
   317  Move r268, r279
   318  Call r268, index.refusal             ; 71:26
   319  Move r103, r268
@@ -375,7 +375,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   341  Move r297, r65
   342  Move r298, r66
   343  Move r299, r67
-  344  Call r295, @skate.redis.Redis.configure
+  344  Call r295, @skate.redis.Redis.configure ; 72:38
   345  Move r284, r295
   346  Call r284, index.refusal             ; 72:24
   347  Move r104, r284
@@ -403,7 +403,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   369  Move r313, r70
   370  Move r314, r71
   371  Move r315, r72
-  372  Call r311, @skate.redis.Redis.configure
+  372  Call r311, @skate.redis.Redis.configure ; 73:31
   373  Move r300, r311
   374  Call r300, index.refusal             ; 73:17
   375  Move r105, r300
@@ -431,7 +431,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   397  Move r329, r75
   398  Move r330, r76
   399  Move r331, r77
-  400  Call r327, @skate.redis.Redis.configure
+  400  Call r327, @skate.redis.Redis.configure ; 74:37
   401  Move r316, r327
   402  Call r316, index.refusal             ; 74:23
   403  Move r106, r316
@@ -459,7 +459,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   425  Move r345, r80
   426  Move r346, r81
   427  Move r347, r82
-  428  Call r343, @skate.redis.Redis.configure
+  428  Call r343, @skate.redis.Redis.configure ; 75:33
   429  Move r332, r343
   430  Call r332, index.refusal             ; 75:19
   431  Move r107, r332
@@ -487,13 +487,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   453  Move r361, r85
   454  Move r362, r86
   455  Move r363, r87
-  456  Call r359, @skate.redis.Redis.configure
+  456  Call r359, @skate.redis.Redis.configure ; 76:34
   457  Move r348, r359
   458  Call r348, index.refusal             ; 76:20
   459  Move r108, r348
   460  LoadConst r88, "redis://cache.internal" ; 78:29
   461  LoadInt r365, 0                      ; 78:86
-  462  Call r365, @skate.timestamp.Duration.fromSeconds ; 78:65
+  462  Call r365, @skate.timestamp.Duration.fromSeconds ; 78:74
   463  Move r89, r365
   464  Copy r366, r88                       ; 78:29
   465  Call r366, @skate.redis.Redis.configure#default.password ; 78:13
@@ -513,7 +513,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=395
   479  Move r375, r91
   480  Move r376, r89                       ; 78:65
   481  Move r377, r92                       ; 78:13
-  482  Call r373, @skate.redis.Redis.configure
+  482  Call r373, @skate.redis.Redis.configure ; 78:19
   483  Move r364, r373
   484  Call r364, index.refusal             ; 77:18
   485  Move r109, r364

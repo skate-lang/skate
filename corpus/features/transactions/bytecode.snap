@@ -6,7 +6,7 @@ fn index.opened (src/index.sk8) params=0 captures=0 frame=10
     ; () => Result<Database, Error>
     ; r0=result r1=db r2=result r3=result
     0  LoadConst r4, "sqlite::memory:"      ; 11:42
-    1  Call r4, @skate.sql.Database.configure ; 11:23
+    1  Call r4, @skate.sql.Database.configure ; 11:32
     2  Move r0, r4
     3  IsFailure r5, r0                     ; 11:19
     4  JumpIfFalse r5, -> 9
@@ -18,7 +18,7 @@ fn index.opened (src/index.sk8) params=0 captures=0 frame=10
    10  Copy r5, r1                          ; 12:9
    11  SqlNew r6                            ; 12:20
    12  SqlText r6, "CREATE TABLE accounts (name TEXT PRIMARY KEY, amount INTEGER)"
-   13  Call r5, @skate.sql.Database.execute ; 12:9
+   13  Call r5, @skate.sql.Database.execute ; 12:12
    14  Move r2, r5
    15  IsFailure r7, r2                     ; 12:5
    16  JumpIfFalse r7, -> 21
@@ -30,7 +30,7 @@ fn index.opened (src/index.sk8) params=0 captures=0 frame=10
    22  Copy r5, r1                          ; 13:9
    23  SqlNew r6                            ; 13:20
    24  SqlText r6, "INSERT INTO accounts (name, amount) VALUES ('ada', 100), ('bo', 0)"
-   25  Call r5, @skate.sql.Database.execute ; 13:9
+   25  Call r5, @skate.sql.Database.execute ; 13:12
    26  Move r3, r5
    27  IsFailure r7, r3                     ; 13:5
    28  JumpIfFalse r7, -> 33
@@ -49,7 +49,7 @@ fn index.balances (src/index.sk8) params=1 captures=0 frame=10
     1  LoadConst r4, type Balance           ; 18:37
     2  SqlNew r5                            ; 18:46
     3  SqlText r5, "SELECT name, amount FROM accounts ORDER BY name"
-    4  Call r3, @skate.sql.Database.fetchAll ; 18:25
+    4  Call r3, @skate.sql.Database.fetchAll ; 18:28
     5  Move r1, r3
     6  IsFailure r6, r1                     ; 18:21
     7  JumpIfFalse r6, -> 12
@@ -61,10 +61,10 @@ fn index.balances (src/index.sk8) params=1 captures=0 frame=10
    13  Move r7, r2                          ; 19:15
    14  MakeClosure r9, index.balances#1     ; 19:24
    15  Move r8, r9
-   16  Call r7, @skate.array.$Item[].map    ; 19:15
+   16  Call r7, @skate.array.$Item[].map    ; 19:20
    17  Move r5, r7
    18  LoadConst r6, ", "                   ; 19:65
-   19  Call r5, @skate.array.string[].join  ; 19:15
+   19  Call r5, @skate.array.string[].join  ; 19:60
    20  Move r4, r5
    21  MakeOk r3, r4                        ; 19:12
    22  Return r3
@@ -73,7 +73,7 @@ fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
     ; (db: Database, amount: integer, failHalfway: boolean) => Result<void, Error>
     ; r0=db r1=amount r2=failHalfway r3=result r4=result r5=result r6=result
     0  Copy r8, r0                          ; 25:9
-    1  Call r8, @skate.sql.Database.beginTransaction
+    1  Call r8, @skate.sql.Database.beginTransaction ; 25:12
     2  Move r3, r8
     3  IsFailure r9, r3                     ; 25:5
     4  JumpIfFalse r9, -> 9
@@ -87,18 +87,18 @@ fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
    12  SqlText r9, "UPDATE accounts SET amount = amount - "
    13  SqlBind r9, r1, type integer
    14  SqlText r9, " WHERE name = 'ada'"
-   15  Call r8, @skate.sql.Database.execute ; 27:9
+   15  Call r8, @skate.sql.Database.execute ; 27:12
    16  Move r4, r8
    17  IsFailure r10, r4                    ; 27:5
    18  JumpIfFalse r10, -> 29
    19  Move r12, r4
    20  AppendTrace r12, site 27:5
    21  Copy r14, r0                         ; 26:11
-   22  Call r14, @skate.sql.Database.rollback
+   22  Call r14, @skate.sql.Database.rollback ; 26:14
    23  Move r13, r14
    24  Return r12                           ; 27:5
    25  Copy r14, r0                         ; 26:11
-   26  Call r14, @skate.sql.Database.rollback
+   26  Call r14, @skate.sql.Database.rollback ; 26:14
    27  Move r13, r14
    28  Return r11                           ; 27:5
    29  UnwrapOk r7, r4
@@ -107,7 +107,7 @@ fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
    32  MakeRecord r9, SimpleError, r10      ; 28:22
    33  MakeFailure r8, r9, site 28:5        ; 28:5
    34  Copy r12, r0                         ; 26:11
-   35  Call r12, @skate.sql.Database.rollback
+   35  Call r12, @skate.sql.Database.rollback ; 26:14
    36  Move r11, r12
    37  Return r8                            ; 28:5
    38  LoadNull r7
@@ -116,41 +116,41 @@ fn index.transfer (src/index.sk8) params=3 captures=0 frame=15
    41  SqlText r9, "UPDATE accounts SET amount = amount + "
    42  SqlBind r9, r1, type integer
    43  SqlText r9, " WHERE name = 'bo'"
-   44  Call r8, @skate.sql.Database.execute ; 29:9
+   44  Call r8, @skate.sql.Database.execute ; 29:12
    45  Move r5, r8
    46  IsFailure r10, r5                    ; 29:5
    47  JumpIfFalse r10, -> 58
    48  Move r12, r5
    49  AppendTrace r12, site 29:5
    50  Copy r14, r0                         ; 26:11
-   51  Call r14, @skate.sql.Database.rollback
+   51  Call r14, @skate.sql.Database.rollback ; 26:14
    52  Move r13, r14
    53  Return r12                           ; 29:5
    54  Copy r14, r0                         ; 26:11
-   55  Call r14, @skate.sql.Database.rollback
+   55  Call r14, @skate.sql.Database.rollback ; 26:14
    56  Move r13, r14
    57  Return r11                           ; 29:5
    58  UnwrapOk r7, r5
    59  Copy r8, r0                          ; 30:9
-   60  Call r8, @skate.sql.Database.commit
+   60  Call r8, @skate.sql.Database.commit  ; 30:12
    61  Move r6, r8
    62  IsFailure r9, r6                     ; 30:5
    63  JumpIfFalse r9, -> 74
    64  Move r11, r6
    65  AppendTrace r11, site 30:5
    66  Copy r13, r0                         ; 26:11
-   67  Call r13, @skate.sql.Database.rollback
+   67  Call r13, @skate.sql.Database.rollback ; 26:14
    68  Move r12, r13
    69  Return r11                           ; 30:5
    70  Copy r13, r0                         ; 26:11
-   71  Call r13, @skate.sql.Database.rollback
+   71  Call r13, @skate.sql.Database.rollback ; 26:14
    72  Move r12, r13
    73  Return r10                           ; 30:5
    74  UnwrapOk r7, r6
    75  LoadNull r8                          ; 31:12
    76  MakeOk r7, r8
    77  Copy r10, r0                         ; 26:11
-   78  Call r10, @skate.sql.Database.rollback
+   78  Call r10, @skate.sql.Database.rollback ; 26:14
    79  Move r9, r10
    80  Return r7
 
@@ -175,11 +175,11 @@ fn index.reason (src/index.sk8) params=1 captures=0 frame=14
    15  IsTag r10, r3, ConnectError
    16  JumpIfFalse r10, -> 21
    17  Move r11, r3
-   18  Call r11, @skate.errors.ConnectError.message
+   18  Call r11, @skate.errors.ConnectError.message ; 35:37
    19  Move r4, r11
-   20  Jump -> 24
+   20  Jump -> 24                           ; 35:30
    21  Move r12, r3
-   22  Call r12, @skate.sql.QueryError.message
+   22  Call r12, @skate.sql.QueryError.message ; 35:37
    23  Move r4, r12
    24  Jump -> 30                           ; 34:69
    25  LoadBool r13, true
@@ -237,7 +237,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=35
    42  Return r21
    43  UnwrapOk r7, r6
    44  Copy r20, r7                         ; 48:9
-   45  Call r20, @skate.sql.Database.beginTransaction
+   45  Call r20, @skate.sql.Database.beginTransaction ; 48:15
    46  Move r8, r20
    47  IsFailure r21, r8                    ; 48:5
    48  JumpIfFalse r21, -> 53
@@ -247,10 +247,10 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=35
    52  Return r22
    53  UnwrapOk r19, r8
    54  Copy r19, r7                         ; 49:22
-   55  Call r19, @skate.sql.Database.beginTransaction
+   55  Call r19, @skate.sql.Database.beginTransaction ; 49:28
    56  Move r9, r19
    57  Move r20, r7                         ; 50:5
-   58  Call r20, @skate.sql.Database.rollback
+   58  Call r20, @skate.sql.Database.rollback ; 50:11
    59  Move r19, r20
    60  Call r19, index.opened               ; 51:25
    61  Move r10, r19
@@ -294,7 +294,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=35
    99  Call r28, index.reason               ; 57:22
   100  Move r17, r28
   101  Move r30, r11                        ; 58:31
-  102  Call r30, @skate.sql.Database.commit
+  102  Call r30, @skate.sql.Database.commit ; 58:36
   103  Move r29, r30
   104  Call r29, index.reason               ; 58:24
   105  Move r18, r29

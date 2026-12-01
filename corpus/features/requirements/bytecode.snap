@@ -36,12 +36,12 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=9
     ; (shape: Shape) => string
     ; r0=shape
     0  Copy r4, r0                          ; 28:49
-    1  CallRequired r4, required label, 1
+    1  CallRequired r4, required label, 1   ; 28:55
     2  Move r3, r4
     3  LoadConst r5, ":"                    ; 28:47
     4  ConcatStr r2, r3, r5
     5  Move r8, r0                          ; 28:65
-    6  CallRequired r8, required area, 1
+    6  CallRequired r8, required area, 1    ; 28:71
     7  Move r7, r8
     8  ToText r6, r7, s64
     9  ConcatStr r1, r2, r6                 ; 28:47
@@ -61,15 +61,15 @@ fn index.widest (src/index.sk8) params=1 captures=0 frame=10
     8  LoadInt r6, 1
     9  AddS64 r4, r4, r6
    10  Copy r8, r5                          ; 34:13
-   11  CallRequired r8, required area, 1
+   11  CallRequired r8, required area, 1    ; 34:19
    12  Move r7, r8
-   13  CmpS64 r6, r7, r2, >
+   13  CmpS64 r6, r7, r2, >                 ; 34:13
    14  JumpIfFalse r6, -> 21
    15  Copy r9, r5                          ; 35:20
-   16  CallRequired r9, required area, 1
+   16  CallRequired r9, required area, 1    ; 35:26
    17  Move r2, r9
    18  Move r9, r5                          ; 36:20
-   19  CallRequired r9, required label, 1
+   19  CallRequired r9, required label, 1   ; 36:26
    20  Move r1, r9
    21  Jump -> 4
    22  Move r6, r1                          ; 39:12
@@ -102,7 +102,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=17
    15  Call r12, index.describe             ; 52:24
    16  Move r11, r12
    17  Move r10, r1                         ; 52:9
-   18  Call r10, @skate.array.$Item[].push
+   18  Call r10, @skate.array.$Item[].push  ; 52:19
    19  Move r1, r11
    20  Move r9, r10
    21  Jump -> 8
@@ -110,13 +110,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=17
    23  MakeRecord r5, Person, r9            ; 54:37
    24  Move r10, r1                         ; 55:22
    25  LoadConst r11, "/"                   ; 55:37
-   26  Call r10, @skate.array.string[].join ; 55:22
+   26  Call r10, @skate.array.string[].join ; 55:32
    27  Move r6, r10
    28  Move r12, r0                         ; 55:58
    29  Call r12, index.widest               ; 55:51
    30  Move r7, r12
    31  Move r13, r5                         ; 55:74
-   32  CallRequired r13, required name, 1
+   32  CallRequired r13, required name, 1   ; 55:81
    33  Move r8, r13
    34  Move r14, r8
    35  Move r15, r6                         ; 55:22

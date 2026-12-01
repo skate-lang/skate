@@ -20,7 +20,7 @@ fn index.settings (src/index.sk8) params=1 captures=0 frame=35
    12  Move r15, r2                         ; 35:81
    13  Move r16, r3                         ; 35:52
    14  Move r17, r4
-   15  Call r14, @skate.process.Environment.decode
+   15  Call r14, @skate.process.Environment.decode ; 35:64
    16  Move r5, r14
    17  Move r6, r5                          ; 36:19
    18  IsFailure r11, r6                    ; 36:12
@@ -31,7 +31,7 @@ fn index.settings (src/index.sk8) params=1 captures=0 frame=35
    23  JumpIfFalse r10, -> 29
    24  UnwrapFailure r7, r6
    25  Move r13, r7                         ; 37:32
-   26  Call r13, @skate.errors.DecodeError.message
+   26  Call r13, @skate.errors.DecodeError.message ; 37:39
    27  Move r9, r13
    28  Jump -> 60                           ; 36:12
    29  IsFailure r15, r6
@@ -134,7 +134,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=58
    61  JumpIfFalse r43, -> 67
    62  UnwrapFailure r2, r1
    63  Move r46, r2                         ; 87:36
-   64  Call r46, @skate.errors.DecodeError.message
+   64  Call r46, @skate.errors.DecodeError.message ; 87:43
    65  Move r8, r46
    66  Jump -> 72                           ; 86:21
    67  LoadBool r47, true
@@ -142,10 +142,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=58
    69  LoadConst r8, "it read a list"       ; 88:21
    70  Jump -> 72                           ; 86:21
    71  Unreachable
-   72  Call r50, @skate.process.Environment.read ; 92:26
+   72  Call r50, @skate.process.Environment.read ; 92:38
    73  Move r48, r50
    74  LoadConst r49, "PATH"                ; 92:49
-   75  Call r48, @skate.map.Map.has         ; 92:26
+   75  Call r48, @skate.map.Map.has         ; 92:45
    76  Move r9, r48
    77  Move r51, r8                         ; 86:21
    78  Move r52, r7                         ; 83:21
@@ -185,6 +185,6 @@ fn index.decoded<Listed> (src/index.sk8) params=2 captures=0 frame=16
    12  Move r13, r3                         ; 30:60
    13  Move r14, r4                         ; 30:34
    14  Move r15, r5
-   15  Call r12, @skate.process.Environment.decode
+   15  Call r12, @skate.process.Environment.decode ; 30:46
    16  Move r6, r12
    17  Return r6

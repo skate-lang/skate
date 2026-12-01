@@ -17,7 +17,7 @@ fn index.fetchMirror (src/index.sk8) params=2 captures=0 frame=20
     ; r0=name r1=remote r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=result
     0  Copy r9, r1                          ; 36:35
     1  LoadConst r10, "https://"            ; 36:53
-    2  Call r9, @skate.string.string.startsWith ; 36:35
+    2  Call r9, @skate.string.string.startsWith ; 36:42
     3  Move r8, r9
     4  LoadBool r11, false                  ; 36:68
     5  Eq r7, r8, r11                       ; 36:35
@@ -40,7 +40,7 @@ fn index.fetchMirror (src/index.sk8) params=2 captures=0 frame=20
    22  Move r14, r3                         ; 37:27
    23  Move r15, r5                         ; 37:19
    24  Move r16, r4                         ; 37:49
-   25  Call r13, @skate.command.Command.run ; 37:19
+   25  Call r13, @skate.command.Command.run ; 37:23
    26  Move r6, r13
    27  IsFailure r17, r6                    ; 37:15
    28  JumpIfFalse r17, -> 33
@@ -127,7 +127,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
     6  JumpIfFalse r4, -> 12
     7  UnwrapFailure r2, r1
     8  Move r7, r2                          ; 66:22
-    9  CallRequired r7, required message, 1
+    9  CallRequired r7, required message, 1 ; 66:29
    10  Move r3, r7
    11  Jump -> 21                           ; 65:68
    12  IsFailure r9, r1
@@ -175,7 +175,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
    28  Move r102, r3                        ; 73:27
    29  Move r103, r4
    30  Move r104, r5
-   31  Call r99, @skate.command.Command.configure
+   31  Call r99, @skate.command.Command.configure ; 73:35
    32  Move r6, r99
    33  IsFailure r105, r6                   ; 73:23
    34  JumpIfFalse r105, -> 39
@@ -200,7 +200,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
    53  Move r92, r9                         ; 74:38
    54  Move r93, r10                        ; 74:27
    55  Move r94, r11
-   56  Call r91, @skate.command.Command.run
+   56  Call r91, @skate.command.Command.run ; 74:34
    57  Move r84, r91
    58  Call r84, index.show                 ; 74:22
    59  Move r12, r84
@@ -225,7 +225,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
    78  Move r97, r14                        ; 75:36
    79  Move r98, r15                        ; 75:25
    80  Move r99, r16
-   81  Call r96, @skate.command.Command.run
+   81  Call r96, @skate.command.Command.run ; 75:32
    82  Move r84, r96
    83  Call r84, index.show                 ; 75:20
    84  Move r17, r84
@@ -233,14 +233,14 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
    86  Move r88, r90
    87  MakeClosure r91, index.run#1         ; 77:17
    88  Move r89, r91
-   89  Call r88, @skate.array.$Item[].filter ; 76:26
+   89  Call r88, @skate.array.$Item[].filter ; 77:10
    90  Move r86, r88
    91  MakeClosure r92, index.run#2         ; 78:14
    92  Move r87, r92
-   93  Call r86, @skate.array.$Item[].map   ; 76:26
+   93  Call r86, @skate.array.$Item[].map   ; 78:10
    94  Move r84, r86
    95  LoadConst r85, ", "                  ; 79:15
-   96  Call r84, @skate.array.string[].join ; 76:26
+   96  Call r84, @skate.array.string[].join ; 79:10
    97  Move r18, r84
    98  LoadConst r19, "cat"                 ; 81:42
    99  LoadConst r20, "mirrors"             ; 81:61
@@ -270,7 +270,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   123  Move r99, r20                        ; 81:61
   124  Move r100, r23                       ; 81:24
   125  Move r101, r24
-  126  Call r96, @skate.command.Command.configure
+  126  Call r96, @skate.command.Command.configure ; 81:32
   127  Move r25, r96
   128  IsFailure r102, r25                  ; 81:20
   129  JumpIfFalse r102, -> 134
@@ -295,7 +295,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   148  Move r92, r28                        ; 82:37
   149  Move r93, r29                        ; 82:29
   150  Move r94, r30
-  151  Call r91, @skate.command.Command.run
+  151  Call r91, @skate.command.Command.run ; 82:33
   152  Move r84, r91
   153  Call r84, index.show                 ; 82:24
   154  Move r31, r84
@@ -311,7 +311,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   164  Move r89, r33                        ; 83:36
   165  Move r90, r35                        ; 83:28
   166  Move r91, r34                        ; 83:62
-  167  Call r88, @skate.command.Command.run ; 83:28
+  167  Call r88, @skate.command.Command.run ; 83:32
   168  Move r84, r88
   169  Call r84, index.show                 ; 83:23
   170  Move r36, r84
@@ -327,7 +327,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   180  Move r89, r38                        ; 85:38
   181  Move r90, r40                        ; 85:30
   182  Move r91, r39                        ; 85:64
-  183  Call r88, @skate.command.Command.run ; 85:30
+  183  Call r88, @skate.command.Command.run ; 85:34
   184  Move r84, r88
   185  Call r84, index.show                 ; 85:25
   186  Move r41, r84
@@ -359,7 +359,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   212  Move r100, r43                       ; 86:71
   213  Move r101, r46                       ; 86:34
   214  Move r102, r47
-  215  Call r97, @skate.command.Command.configure
+  215  Call r97, @skate.command.Command.configure ; 86:42
   216  Move r84, r97
   217  Call r84, index.refusal              ; 86:26
   218  Move r48, r84
@@ -396,7 +396,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   249  Move r105, r52                       ; 87:33
   250  Move r106, r53
   251  Move r107, r54
-  252  Call r102, @skate.command.Command.configure
+  252  Call r102, @skate.command.Command.configure ; 87:41
   253  Move r84, r102
   254  Call r84, index.refusal              ; 87:25
   255  Move r55, r84
@@ -434,7 +434,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   287  Move r105, r59
   288  Move r106, r60
   289  Move r107, r61
-  290  Call r102, @skate.command.Command.configure
+  290  Call r102, @skate.command.Command.configure ; 88:35
   291  Move r84, r102
   292  Call r84, index.refusal              ; 88:19
   293  Move r62, r84
@@ -472,7 +472,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   325  Move r105, r66
   326  Move r106, r67
   327  Move r107, r68
-  328  Call r102, @skate.command.Command.configure
+  328  Call r102, @skate.command.Command.configure ; 90:17
   329  Move r84, r102
   330  Call r84, index.refusal              ; 89:21
   331  Move r69, r84
@@ -511,7 +511,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   364  Move r106, r73
   365  Move r107, r74
   366  Move r108, r75
-  367  Call r103, @skate.command.Command.configure
+  367  Call r103, @skate.command.Command.configure ; 94:17
   368  Move r84, r103
   369  Call r84, index.refusal              ; 93:23
   370  Move r76, r84
@@ -527,7 +527,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   380  JumpIfFalse r86, -> 386
   381  UnwrapFailure r78, r77
   382  Move r89, r78                        ; 97:26
-  383  CallRequired r89, required message, 1
+  383  CallRequired r89, required message, 1 ; 97:33
   384  Move r79, r89
   385  Jump -> 395                          ; 96:25
   386  IsFailure r91, r77
@@ -562,7 +562,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=109
   415  JumpIfFalse r91, -> 421
   416  UnwrapFailure r82, r80
   417  Move r94, r82                        ; 102:26
-  418  CallRequired r94, required message, 1
+  418  CallRequired r94, required message, 1 ; 102:33
   419  Move r83, r94
   420  Jump -> 430                          ; 100:30
   421  IsFailure r96, r80
@@ -641,9 +641,9 @@ fn index.git (src/index.sk8) params=0 captures=0 frame=35
    31  Move r30, r3                         ; 22:17
    32  Move r31, r4                         ; 13:16
    33  Move r32, r5
-   34  Call r27, @skate.command.Command.configure
+   34  Call r27, @skate.command.Command.configure ; 13:24
    35  Move r6, r27
-   36  IsFailure r33, r6
+   36  IsFailure r33, r6                    ; 13:16
    37  JumpIfFalse r33, -> 41
    38  LoadConst r34, "git"                 ; 23:12
    39  PanicWithCause r34, r6               ; 23:6
@@ -656,7 +656,7 @@ fn index.run#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 77:28
     1  LoadConst r3, "printf arguments"     ; 77:53
-    2  Call r2, @skate.string.string.startsWith ; 77:28
+    2  Call r2, @skate.string.string.startsWith ; 77:42
     3  Move r1, r2
     4  Return r1
 

@@ -8,10 +8,10 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=7
     0  Move r4, r0                          ; 7:50
     1  MakeClosure r6, index.shown#1        ; 7:62
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 7:50
+    3  Call r4, @skate.array.$Item[].map    ; 7:58
     4  Move r2, r4
     5  LoadConst r3, ","                    ; 7:91
-    6  Call r2, @skate.array.string[].join  ; 7:50
+    6  Call r2, @skate.array.string[].join  ; 7:86
     7  Move r1, r2
     8  Return r1
 
@@ -21,18 +21,18 @@ fn index.transformed (src/index.sk8) params=1 captures=0 frame=15
     0  Copy r4, r0                          ; 12:24
     1  MakeClosure r6, index.transformed#1  ; 12:36
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 12:24
+    3  Call r4, @skate.array.$Item[].map    ; 12:32
     4  Move r1, r4
     5  Move r4, r0                          ; 13:22
     6  MakeClosure r6, index.transformed#2  ; 13:37
     7  Move r5, r6
-    8  Call r4, @skate.array.$Item[].filter ; 13:22
+    8  Call r4, @skate.array.$Item[].filter ; 13:30
     9  Move r2, r4
    10  Copy r4, r1                          ; 14:22
    11  MakeClosure r7, index.transformed#3  ; 14:37
    12  Move r5, r7
    13  LoadInt r6, 0                        ; 14:68
-   14  Call r4, @skate.array.$Item[].reduce ; 14:22
+   14  Call r4, @skate.array.$Item[].reduce ; 14:30
    15  Move r3, r4
    16  Move r9, r1                          ; 15:20
    17  Call r9, index.shown                 ; 15:14
@@ -55,18 +55,18 @@ fn index.searched (src/index.sk8) params=1 captures=0 frame=24
     0  Copy r4, r0                          ; 21:20
     1  MakeClosure r6, index.searched#1     ; 21:33
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].find   ; 21:20
+    3  Call r4, @skate.array.$Item[].find   ; 21:28
     4  Move r1, r4
-    5  IsNull r7, r1
+    5  IsNull r7, r1                        ; 21:20
     6  JumpIfFalse r7, -> 8
     7  LoadInt r1, 0                        ; 21:60
     8  Copy r4, r0                          ; 22:19
     9  LoadInt r5, 2                        ; 22:35
-   10  Call r4, @skate.array.$Item[].indexOf ; 22:19
+   10  Call r4, @skate.array.$Item[].indexOf ; 22:27
    11  Move r2, r4
    12  Copy r4, r0                          ; 23:24
    13  LoadInt r5, 99                       ; 23:40
-   14  Call r4, @skate.array.$Item[].indexOf ; 23:24
+   14  Call r4, @skate.array.$Item[].indexOf ; 23:32
    15  Move r3, r4
    16  ToText r10, r1, s64                  ; 24:14
    17  LoadConst r11, "/"                   ; 24:12
@@ -90,7 +90,7 @@ fn index.searched (src/index.sk8) params=1 captures=0 frame=24
    35  ConcatStr r5, r6, r19
    36  Move r22, r0                         ; 24:70
    37  LoadInt r23, 3                       ; 24:82
-   38  Call r22, @skate.array.$Item[].has   ; 24:70
+   38  Call r22, @skate.array.$Item[].has   ; 24:78
    39  Move r21, r22
    40  ToText r20, r21, s64
    41  ConcatStr r4, r5, r20                ; 24:12
@@ -104,17 +104,17 @@ fn index.grown (src/index.sk8) params=0 captures=0 frame=15
     2  MakeArray r0, r3, 2                  ; 31:21
     3  LoadInt r5, 3                        ; 32:16
     4  Move r4, r0                          ; 32:5
-    5  Call r4, @skate.array.$Item[].push
+    5  Call r4, @skate.array.$Item[].push   ; 32:11
     6  Move r0, r5
     7  Move r3, r4
     8  Copy r3, r0                          ; 33:26
     9  Call r3, index.shown                 ; 33:20
    10  Move r1, r3
    11  Move r3, r0                          ; 34:21
-   12  Call r3, @skate.array.$Item[].pop
+   12  Call r3, @skate.array.$Item[].pop    ; 34:27
    13  Move r0, r4
    14  Move r2, r3
-   15  IsNull r5, r2
+   15  IsNull r5, r2                        ; 34:21
    16  JumpIfFalse r5, -> 18
    17  LoadInt r2, 0                        ; 34:36
    18  LoadConst r7, "/"                    ; 35:12
@@ -126,7 +126,7 @@ fn index.grown (src/index.sk8) params=0 captures=0 frame=15
    24  Move r12, r0                         ; 35:33
    25  LoadInt r13, 0                       ; 35:45
    26  LoadInt r14, 2                       ; 35:48
-   27  Call r12, @skate.array.$Item[].slice ; 35:33
+   27  Call r12, @skate.array.$Item[].slice ; 35:39
    28  Move r11, r12
    29  Call r11, index.shown                ; 35:27
    30  Move r10, r11
@@ -146,7 +146,7 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
     7  Move r2, r6
     8  Move r7, r1
     9  Move r8, r2
-   10  Call r7, @skate.array.$Item[].sort
+   10  Call r7, @skate.array.$Item[].sort   ; 47:19
    11  Move r0, r7
    12  LoadInt r6, 9                        ; 51:24
    13  LoadInt r7, 2                        ; 51:27
@@ -154,7 +154,7 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
    15  MakeArray r3, r6, 3                  ; 51:23
    16  Copy r6, r3                          ; 52:26
    17  LoadNull r7                          ; 52:38
-   18  Call r6, @skate.array.$Item[].sort   ; 52:26
+   18  Call r6, @skate.array.$Item[].sort   ; 52:33
    19  Move r4, r6
    20  LoadConst r12, "a"                   ; 56:25
    21  LoadInt r13, 2                       ; 56:37
@@ -171,11 +171,11 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
    32  MakeArray r6, r8, 4                  ; 55:25
    33  MakeClosure r20, index.sorted#1      ; 60:12
    34  Move r7, r20
-   35  Call r6, @skate.array.$Item[].sort   ; 55:25
+   35  Call r6, @skate.array.$Item[].sort   ; 60:7
    36  Move r5, r6
    37  Move r13, r0                         ; 61:14
    38  LoadConst r14, ","                   ; 61:25
-   39  Call r13, @skate.array.string[].join ; 61:14
+   39  Call r13, @skate.array.string[].join ; 61:20
    40  Move r12, r13
    41  LoadConst r15, "/"                   ; 61:12
    42  ConcatStr r11, r12, r15
@@ -194,10 +194,10 @@ fn index.sorted (src/index.sk8) params=0 captures=0 frame=28
    55  Move r25, r5                         ; 61:67
    56  MakeClosure r27, index.sorted#2      ; 61:80
    57  Move r26, r27
-   58  Call r25, @skate.array.$Item[].map   ; 61:67
+   58  Call r25, @skate.array.$Item[].map   ; 61:76
    59  Move r23, r25
    60  LoadConst r24, ","                   ; 61:131
-   61  Call r23, @skate.array.string[].join ; 61:67
+   61  Call r23, @skate.array.string[].join ; 61:126
    62  Move r22, r23
    63  ConcatStr r6, r7, r22                ; 61:12
    64  Return r6
@@ -216,7 +216,7 @@ fn index.maps (src/index.sk8) params=0 captures=0 frame=28
     8  LoadConst r5, "tea"                  ; 72:16
     9  LoadConst r6, 1.75d                  ; 72:23
    10  Move r4, r0                          ; 72:5
-   11  Call r4, @skate.map.Map.set
+   11  Call r4, @skate.map.Map.set          ; 72:12
    12  Move r0, r5
    13  Move r3, r4
    14  MakeRecord r3, {}, r5                ; 73:46
@@ -226,11 +226,11 @@ fn index.maps (src/index.sk8) params=0 captures=0 frame=28
    18  LoadInt r5, 1                        ; 74:18
    19  LoadConst r6, "one"                  ; 74:21
    20  Move r4, r1                          ; 74:5
-   21  Call r4, @skate.map.Map.set
+   21  Call r4, @skate.map.Map.set          ; 74:14
    22  Move r1, r5
    23  Move r3, r4
    24  Copy r11, r0                         ; 75:14
-   25  Call r11, @skate.map.Map.length
+   25  Call r11, @skate.map.Map.length      ; 75:21
    26  Move r10, r11
    27  ToText r9, r10, s64
    28  LoadConst r12, "/"                   ; 75:12
@@ -251,7 +251,7 @@ fn index.maps (src/index.sk8) params=0 captures=0 frame=28
    43  ConcatStr r6, r7, r18
    44  Move r21, r0                         ; 75:54
    45  LoadConst r22, "cake"                ; 75:65
-   46  Call r21, @skate.map.Map.has         ; 75:54
+   46  Call r21, @skate.map.Map.has         ; 75:61
    47  Move r20, r21
    48  ToText r19, r20, s64
    49  ConcatStr r5, r6, r19                ; 75:12
@@ -259,7 +259,7 @@ fn index.maps (src/index.sk8) params=0 captures=0 frame=28
    51  ConcatStr r4, r5, r23
    52  Move r26, r1                         ; 75:75
    53  LoadInt r27, 3                       ; 75:88
-   54  Call r26, @skate.map.Map.has         ; 75:75
+   54  Call r26, @skate.map.Map.has         ; 75:84
    55  Move r25, r26
    56  ToText r24, r25, s64
    57  ConcatStr r3, r4, r24                ; 75:12
@@ -280,7 +280,7 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
     9  Move r1, r3
    10  LoadConst r5, "a"                    ; 85:14
    11  Move r4, r1                          ; 85:5
-   12  Call r4, @skate.set.Set.add
+   12  Call r4, @skate.set.Set.add          ; 85:10
    13  Move r1, r5
    14  Move r3, r4
    15  LoadConst r8, 1.50d                  ; 86:39
@@ -294,14 +294,14 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
    23  CallNative r3, native set_from, 1    ; 86:24
    24  Move r2, r3
    25  Copy r13, r0                         ; 87:14
-   26  Call r13, @skate.set.Set.length
+   26  Call r13, @skate.set.Set.length      ; 87:19
    27  Move r12, r13
    28  ToText r11, r12, s64
    29  LoadConst r14, "/"                   ; 87:12
    30  ConcatStr r10, r11, r14
    31  Copy r17, r0                         ; 87:28
    32  LoadConst r18, "a"                   ; 87:37
-   33  Call r17, @skate.set.Set.has         ; 87:28
+   33  Call r17, @skate.set.Set.has         ; 87:33
    34  Move r16, r17
    35  ToText r15, r16, s64
    36  ConcatStr r9, r10, r15               ; 87:12
@@ -312,16 +312,16 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
    41  MakeArray r25, r26, 1                ; 87:59
    42  CallNative r25, native set_from, 1   ; 87:55
    43  Move r24, r25
-   44  Call r23, @skate.set.Set.union       ; 87:44
+   44  Call r23, @skate.set.Set.union       ; 87:49
    45  Move r22, r23
-   46  Call r22, @skate.set.Set.length
+   46  Call r22, @skate.set.Set.length      ; 87:67
    47  Move r21, r22
    48  ToText r20, r21, s64
    49  ConcatStr r7, r8, r20                ; 87:12
    50  LoadConst r27, "/"
    51  ConcatStr r6, r7, r27
    52  Move r30, r1                         ; 87:76
-   53  Call r30, @skate.set.Set.length
+   53  Call r30, @skate.set.Set.length      ; 87:81
    54  Move r29, r30
    55  ToText r28, r29, s64
    56  ConcatStr r5, r6, r28                ; 87:12
@@ -331,7 +331,7 @@ fn index.sets (src/index.sk8) params=0 captures=0 frame=38
    60  LoadConst r36, "tea"                 ; 87:109
    61  LoadConst r37, 1.50d                 ; 87:123
    62  MakeRecord r35, { key: string, value: decimal }, r36 ; 87:102
-   63  Call r34, @skate.set.Set.has         ; 87:90
+   63  Call r34, @skate.set.Set.has         ; 87:98
    64  Move r33, r34
    65  ToText r32, r33, s64
    66  ConcatStr r3, r4, r32                ; 87:12
@@ -380,18 +380,18 @@ fn index.walked (src/index.sk8) params=0 captures=0 frame=17
     5  LoadConst r12, "cake"                ; 110:16
     6  LoadConst r13, 2.25d                 ; 110:24
     7  Move r11, r0                         ; 110:5
-    8  Call r11, @skate.map.Map.set
+    8  Call r11, @skate.map.Map.set         ; 110:12
     9  Move r0, r12
    10  Move r10, r11
    11  LoadConst r12, "tea"                 ; 111:16
    12  LoadConst r13, 1.75d                 ; 111:23
    13  Move r11, r0                         ; 111:5
-   14  Call r11, @skate.map.Map.set
+   14  Call r11, @skate.map.Map.set         ; 111:12
    15  Move r0, r12
    16  Move r10, r11
    17  LoadConst r1, ""                     ; 112:20
    18  Copy r10, r0                         ; 113:26
-   19  Call r10, @skate.map.Map.keys
+   19  Call r10, @skate.map.Map.keys        ; 113:33
    20  Move r2, r10
    21  Copy r11, r2                         ; 113:5
    22  CallNative r11, native iterator_done, 1
@@ -406,7 +406,7 @@ fn index.walked (src/index.sk8) params=0 captures=0 frame=17
    31  Jump -> 21
    32  LoadConst r4, 0.00d                  ; 116:21
    33  Move r10, r0                         ; 117:28
-   34  Call r10, @skate.map.Map.values
+   34  Call r10, @skate.map.Map.values      ; 117:35
    35  Move r5, r10
    36  Copy r11, r5                         ; 117:5
    37  CallNative r11, native iterator_done, 1
@@ -424,7 +424,7 @@ fn index.walked (src/index.sk8) params=0 captures=0 frame=17
    49  MakeArray r11, r12, 3                ; 121:30
    50  CallNative r11, native set_from, 1   ; 121:26
    51  Move r10, r11
-   52  Call r10, @skate.set.Set.values
+   52  Call r10, @skate.set.Set.values      ; 121:47
    53  Move r8, r10
    54  Copy r11, r8                         ; 121:5
    55  CallNative r11, native iterator_done, 1
@@ -523,7 +523,7 @@ fn index.sorted#1 (src/index.sk8) params=2 captures=0 frame=5
     ; r0=a r1=b
     0  GetField r3, r1, .price, #1          ; 60:22
     1  GetField r4, r0, .price, #1          ; 60:38
-    2  Call r3, @skate.number.integer.compare ; 60:22
+    2  Call r3, @skate.number.integer.compare ; 60:30
     3  Move r2, r3
     4  Return r2
 

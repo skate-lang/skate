@@ -6,9 +6,9 @@ fn index.sample (src/index.sk8) params=0 captures=0 frame=5
     ; () => bytes
     ; r0=result
     0  LoadConst r2, "00ff7f800a00"         ; 11:46
-    1  Call r2, @skate.bytes.bytes.fromHex  ; 11:32
+    1  Call r2, @skate.bytes.bytes.fromHex  ; 11:38
     2  Move r0, r2
-    3  IsFailure r3, r0
+    3  IsFailure r3, r0                     ; 11:32
     4  JumpIfFalse r3, -> 8
     5  LoadConst r4, "valid hex"            ; 11:71
     6  PanicWithCause r4, r0                ; 11:65
@@ -20,7 +20,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
     ; () => Result<{ kind: string, roundTrip: string, same: boolean, textColumn: string }, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=kind r6=result r7=stored r8=fromText r9=matched r10=failed r11=textColumn
     0  LoadConst r12, "sqlite::memory:"     ; 17:42
-    1  Call r12, @skate.sql.Database.configure ; 17:23
+    1  Call r12, @skate.sql.Database.configure ; 17:32
     2  Move r0, r12
     3  IsFailure r13, r0                    ; 17:19
     4  JumpIfFalse r13, -> 9
@@ -32,7 +32,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    10  Copy r13, r1                         ; 18:9
    11  SqlNew r14                           ; 18:20
    12  SqlText r14, "CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)"
-   13  Call r13, @skate.sql.Database.execute ; 18:9
+   13  Call r13, @skate.sql.Database.execute ; 18:12
    14  Move r2, r13
    15  IsFailure r15, r2                    ; 18:5
    16  JumpIfFalse r15, -> 21
@@ -48,7 +48,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    26  Move r15, r16
    27  SqlBind r14, r15, type bytes         ; 19:20
    28  SqlText r14, ", '00ff')"
-   29  Call r13, @skate.sql.Database.execute ; 19:9
+   29  Call r13, @skate.sql.Database.execute ; 19:12
    30  Move r3, r13
    31  IsFailure r17, r3                    ; 19:5
    32  JumpIfFalse r17, -> 37
@@ -61,7 +61,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    39  LoadConst r13, type string           ; 22:9
    40  SqlNew r14                           ; 23:9
    41  SqlText r14, "SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"
-   42  Call r12, @skate.sql.Database.fetchOne ; 21:25
+   42  Call r12, @skate.sql.Database.fetchOne ; 21:28
    43  Move r4, r12
    44  IsFailure r15, r4                    ; 21:21
    45  JumpIfFalse r15, -> 50
@@ -74,7 +74,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    52  LoadConst r13, type Stored           ; 25:39
    53  SqlNew r14                           ; 25:47
    54  SqlText r14, "SELECT id, data FROM files WHERE id = 1"
-   55  Call r12, @skate.sql.Database.fetchOne ; 25:27
+   55  Call r12, @skate.sql.Database.fetchOne ; 25:30
    56  Move r6, r12
    57  IsFailure r15, r6                    ; 25:23
    58  JumpIfFalse r15, -> 63
@@ -87,7 +87,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    65  LoadConst r13, type Stored           ; 28:37
    66  SqlNew r14                           ; 28:45
    67  SqlText r14, "SELECT id, note AS data FROM files WHERE id = 1"
-   68  Call r12, @skate.sql.Database.fetchOne ; 28:25
+   68  Call r12, @skate.sql.Database.fetchOne ; 28:28
    69  Move r8, r12
    70  Move r9, r8                          ; 29:34
    71  IsFailure r13, r9                    ; 29:27
@@ -98,7 +98,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    76  JumpIfFalse r12, -> 82
    77  UnwrapFailure r10, r9
    78  Move r15, r10                        ; 30:26
-   79  CallRequired r15, required message, 1
+   79  CallRequired r15, required message, 1 ; 30:33
    80  Move r11, r15
    81  Jump -> 91                           ; 29:27
    82  IsFailure r17, r9
@@ -112,7 +112,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=22
    90  Unreachable
    91  Move r14, r5                         ; 33:17
    92  GetField r18, r7, .data, #1          ; 33:34
-   93  Call r18, @skate.bytes.bytes.toHex
+   93  Call r18, @skate.bytes.bytes.toHex   ; 33:46
    94  Move r15, r18
    95  GetField r19, r7, .data, #1          ; 33:61
    96  Call r21, index.sample               ; 33:76

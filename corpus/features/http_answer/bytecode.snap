@@ -39,12 +39,12 @@ fn index.find (src/index.sk8) params=1 captures=0 frame=10
    16  Call r8, @skate.test.createResponse  ; 19:15
    17  Move r6, r8
    18  LoadGlobal r7, g15 Status.created    ; 19:42
-   19  Call r6, @skate.http.Response.setStatus ; 19:15
+   19  Call r6, @skate.http.Response.setStatus ; 19:32
    20  Move r3, r6
    21  LoadConst r4, type { id: integer }   ; 19:66
    22  Move r9, r0                          ; 19:90
    23  MakeRecord r5, { id: integer }, r9   ; 19:88
-   24  Call r3, @skate.http.$M extends Message.setJson ; 19:15
+   24  Call r3, @skate.http.$M extends Message.setJson ; 19:58
    25  Move r2, r3
    26  MakeOk r1, r2                        ; 19:12
    27  Return r1
@@ -58,9 +58,9 @@ fn index.sent (src/index.sk8) params=1 captures=0 frame=18
     3  ConcatStr r5, r6, r8
     4  GetField r10, r0, .headers, #0       ; 24:25
     5  LoadConst r11, "content-type"        ; 24:46
-    6  Call r10, @skate.http.Headers.get    ; 24:25
+    6  Call r10, @skate.http.Headers.get    ; 24:42
     7  Move r9, r10
-    8  IsNull r12, r9
+    8  IsNull r12, r9                       ; 24:25
     9  JumpIfFalse r12, -> 11
    10  LoadConst r9, ""                     ; 24:65
    11  ConcatStr r4, r5, r9                 ; 24:5
@@ -112,7 +112,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=16
     9  Move r7, r9
    10  MakeClosure r10, index.main#1        ; 35:31
    11  Move r8, r10
-   12  Call r7, @skate.array.$Item[].map    ; 35:17
+   12  Call r7, @skate.array.$Item[].map    ; 35:27
    13  Move r4, r7
    14  LoadInt r11, 3                       ; 36:22
    15  Call r11, index.handle               ; 36:15
@@ -137,7 +137,7 @@ fn index.handle#1 (src/index.sk8) params=1 captures=0 frame=11
     7  Move r8, r1
     8  Move r9, r2                          ; 27:63
     9  Move r10, r3                         ; 27:39
-   10  Call r8, @skate.http.Response.answer
+   10  Call r8, @skate.http.Response.answer ; 27:56
    11  Move r4, r8
    12  Return r4
 

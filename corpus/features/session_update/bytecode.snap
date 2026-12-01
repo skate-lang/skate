@@ -7,9 +7,9 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 15:21
     1  LoadConst r14, "set-cookie"          ; 15:42
-    2  Call r13, @skate.http.Headers.get    ; 15:21
+    2  Call r13, @skate.http.Headers.get    ; 15:38
     3  Move r1, r13
-    4  IsNull r15, r1
+    4  IsNull r15, r1                       ; 15:21
     5  JumpIfFalse r15, -> 7
     6  LoadConst r1, ""                     ; 15:59
     7  LoadConst r6, "GET"                  ; 16:27
@@ -23,7 +23,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    15  Move r21, r2
    16  Move r22, r3                         ; 16:79
    17  Move r23, r4                         ; 16:68
-   18  Call r21, @skate.string.string.split
+   18  Call r21, @skate.string.string.split ; 16:73
    19  Move r18, r21
    20  LoadInt r24, 0                       ; 16:85
    21  IndexGet r5, r18, r24                ; 16:67
@@ -74,7 +74,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    66  Move r49, r11
    67  Move r50, r12
    68  LoadConst r51, type {}
-   69  Call r44, @skate.http.Request.create
+   69  Call r44, @skate.http.Request.create ; 16:20
    70  Move r13, r44
    71  Return r13
 
@@ -96,12 +96,12 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=6
 fn index.wait (src/index.sk8) params=1 captures=0 frame=8
     ; (span: Duration) => void
     ; r0=span r1=until
-    0  Call r4, @skate.timestamp.Timestamp.now ; 23:22
+    0  Call r4, @skate.timestamp.Timestamp.now ; 23:32
     1  Move r2, r4
     2  Move r3, r0                          ; 23:40
     3  Call r2, @skate.timestamp.@add       ; 23:22
     4  Move r1, r2
-    5  Call r6, @skate.timestamp.Timestamp.now ; 24:12
+    5  Call r6, @skate.timestamp.Timestamp.now ; 24:22
     6  Move r4, r6
     7  Copy r5, r1                          ; 24:30
     8  Call r4, @skate.timestamp.@compare   ; 24:12
@@ -116,9 +116,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
     ; () => { idle: string, updated: string }
     ; r0=result r1=db r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg7 r10=result r11=sessions r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg4 r17=arg5 r18=arg6 r19=result r20=made r21=result r22=arg0 r23=arg1 r24=arg2 r25=result r26=after r27=arg0 r28=arg1 r29=arg3 r30=arg2 r31=arg4 r32=arg5 r33=arg6 r34=arg7 r35=result r36=brief r37=arg0 r38=arg1 r39=arg2 r40=arg3 r41=arg4 r42=arg5 r43=arg6 r44=result r45=kept r46=arg0 r47=arg1 r48=arg2 r49=result r50=first r51=arg0 r52=arg1 r53=arg2 r54=result r55=second r56=arg0 r57=arg1 r58=arg2 r59=result r60=third
     0  LoadConst r61, "sqlite::memory:"     ; 28:38
-    1  Call r61, @skate.sql.Database.configure ; 28:19
+    1  Call r61, @skate.sql.Database.configure ; 28:28
     2  Move r0, r61
-    3  IsFailure r62, r0
+    3  IsFailure r62, r0                    ; 28:19
     4  JumpIfFalse r62, -> 8
     5  LoadConst r63, "settings"            ; 28:66
     6  PanicWithCause r63, r0               ; 28:60
@@ -173,9 +173,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    55  Move r93, r7
    56  Move r94, r8
    57  Move r95, r9
-   58  Call r88, @skate.session.SessionStore.create<Visitor>
+   58  Call r88, @skate.session.SessionStore.create<Visitor> ; 29:38
    59  Move r10, r88
-   60  IsFailure r96, r10
+   60  IsFailure r96, r10                   ; 29:25
    61  JumpIfFalse r96, -> 65
    62  LoadConst r97, "create"              ; 29:67
    63  PanicWithCause r97, r10              ; 29:61
@@ -222,16 +222,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   104  Move r91, r17
   105  Move r92, r18
   106  LoadConst r93, type {}
-  107  Call r86, @skate.http.Request.create
+  107  Call r86, @skate.http.Request.create ; 34:17
   108  Move r62, r86
   109  Call r94, @skate.test.createResponse ; 35:9
   110  Move r63, r94
   111  MakeClosure r95, index.main#1        ; 36:9
   112  Move r64, r95
   113  LoadConst r65, type Visitor          ; 33:21
-  114  Call r61, @skate.session.SessionStore.update<Visitor>
+  114  Call r61, @skate.session.SessionStore.update<Visitor> ; 33:30
   115  Move r19, r61
-  116  IsFailure r96, r19
+  116  IsFailure r96, r19                   ; 33:21
   117  JumpIfFalse r96, -> 121
   118  LoadConst r97, "update"              ; 37:16
   119  PanicWithCause r97, r19              ; 37:10
@@ -246,9 +246,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   128  MakeClosure r69, index.main#2        ; 41:9
   129  Move r65, r69
   130  LoadConst r66, type Visitor          ; 38:5
-  131  Call r62, @skate.session.SessionStore.update<Visitor>
+  131  Call r62, @skate.session.SessionStore.update<Visitor> ; 38:14
   132  Move r21, r62
-  133  IsFailure r70, r21
+  133  IsFailure r70, r21                   ; 38:5
   134  JumpIfFalse r70, -> 138
   135  LoadConst r71, "update"              ; 42:16
   136  PanicWithCause r71, r21              ; 42:10
@@ -266,9 +266,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   148  Move r66, r23                        ; 43:43
   149  Move r67, r24                        ; 43:29
   150  LoadConst r68, type Visitor
-  151  Call r65, @skate.session.SessionStore.read<Visitor>
+  151  Call r65, @skate.session.SessionStore.read<Visitor> ; 43:38
   152  Move r25, r65
-  153  IsFailure r69, r25
+  153  IsFailure r69, r25                   ; 43:29
   154  JumpIfFalse r69, -> 158
   155  LoadConst r70, "read"                ; 43:68
   156  PanicWithCause r70, r25              ; 43:62
@@ -279,7 +279,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   161  LoadConst r27, type Visitor          ; 47:42
   162  Move r28, r1                         ; 47:51
   163  LoadInt r61, 600                     ; 47:88
-  164  Call r61, @skate.timestamp.Duration.fromMilliseconds ; 47:62
+  164  Call r61, @skate.timestamp.Duration.fromMilliseconds ; 47:71
   165  Move r29, r61
   166  Copy r62, r27                        ; 47:42
   167  Copy r63, r28                        ; 47:51
@@ -323,9 +323,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   205  Move r91, r32
   206  Move r92, r33
   207  Move r93, r34
-  208  Call r86, @skate.session.SessionStore.create<Visitor>
+  208  Call r86, @skate.session.SessionStore.create<Visitor> ; 47:35
   209  Move r35, r86
-  210  IsFailure r94, r35
+  210  IsFailure r94, r35                   ; 47:22
   211  JumpIfFalse r94, -> 215
   212  LoadConst r95, "create"              ; 48:15
   213  PanicWithCause r95, r35              ; 48:9
@@ -372,23 +372,23 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   254  Move r91, r42
   255  Move r92, r43
   256  LoadConst r93, type {}
-  257  Call r86, @skate.http.Request.create
+  257  Call r86, @skate.http.Request.create ; 50:17
   258  Move r62, r86
   259  Call r94, @skate.test.createResponse ; 51:9
   260  Move r63, r94
   261  MakeClosure r95, index.main#3        ; 52:9
   262  Move r64, r95
   263  LoadConst r65, type Visitor          ; 49:21
-  264  Call r61, @skate.session.SessionStore.update<Visitor>
+  264  Call r61, @skate.session.SessionStore.update<Visitor> ; 49:27
   265  Move r44, r61
-  266  IsFailure r96, r44
+  266  IsFailure r96, r44                   ; 49:21
   267  JumpIfFalse r96, -> 271
   268  LoadConst r97, "update"              ; 53:16
   269  PanicWithCause r97, r44              ; 53:10
   270  Jump -> 272                          ; 49:21
   271  UnwrapOk r45, r44
   272  LoadInt r63, 400                     ; 54:36
-  273  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 54:10
+  273  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 54:19
   274  Move r62, r63
   275  Call r62, index.wait                 ; 54:5
   276  Move r61, r62
@@ -404,9 +404,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   286  Move r66, r47                        ; 55:40
   287  Move r67, r48                        ; 55:29
   288  LoadConst r68, type Visitor
-  289  Call r65, @skate.session.SessionStore.read<Visitor>
+  289  Call r65, @skate.session.SessionStore.read<Visitor> ; 55:35
   290  Move r49, r65
-  291  IsFailure r69, r49
+  291  IsFailure r69, r49                   ; 55:29
   292  JumpIfFalse r69, -> 296
   293  LoadConst r70, "read"                ; 55:65
   294  PanicWithCause r70, r49              ; 55:59
@@ -415,7 +415,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   297  Call r61, index.nameOf               ; 55:22
   298  Move r50, r61
   299  LoadInt r63, 400                     ; 56:36
-  300  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 56:10
+  300  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 56:19
   301  Move r62, r63
   302  Call r62, index.wait                 ; 56:5
   303  Move r61, r62
@@ -431,9 +431,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   313  Move r66, r52                        ; 57:41
   314  Move r67, r53                        ; 57:30
   315  LoadConst r68, type Visitor
-  316  Call r65, @skate.session.SessionStore.read<Visitor>
+  316  Call r65, @skate.session.SessionStore.read<Visitor> ; 57:36
   317  Move r54, r65
-  318  IsFailure r69, r54
+  318  IsFailure r69, r54                   ; 57:30
   319  JumpIfFalse r69, -> 323
   320  LoadConst r70, "read"                ; 57:66
   321  PanicWithCause r70, r54              ; 57:60
@@ -442,7 +442,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   324  Call r61, index.nameOf               ; 57:23
   325  Move r55, r61
   326  LoadInt r63, 700                     ; 59:36
-  327  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 59:10
+  327  Call r63, @skate.timestamp.Duration.fromMilliseconds ; 59:19
   328  Move r62, r63
   329  Call r62, index.wait                 ; 59:5
   330  Move r61, r62
@@ -458,9 +458,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   340  Move r66, r57                        ; 60:40
   341  Move r67, r58                        ; 60:29
   342  LoadConst r68, type Visitor
-  343  Call r65, @skate.session.SessionStore.read<Visitor>
+  343  Call r65, @skate.session.SessionStore.read<Visitor> ; 60:35
   344  Move r59, r65
-  345  IsFailure r69, r59
+  345  IsFailure r69, r59                   ; 60:29
   346  JumpIfFalse r69, -> 350
   347  LoadConst r70, "read"                ; 60:65
   348  PanicWithCause r70, r59              ; 60:59

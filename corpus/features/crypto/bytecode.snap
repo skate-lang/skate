@@ -13,7 +13,7 @@ fn index.jefe (src/index.sk8) params=1 captures=0 frame=9
     0  LoadConst r7, "Jefe"                 ; 22:29
     1  CallNative r7, native bytes_from_text, 1 ; 22:23
     2  Move r6, r7
-    3  Call r6, @skate.secret.Secret.create ; 22:9
+    3  Call r6, @skate.secret.Secret.create ; 22:16
     4  Move r3, r6
     5  LoadConst r8, "what do ya want for nothing?" ; 23:15
     6  CallNative r8, native bytes_from_text, 1 ; 23:9
@@ -21,7 +21,7 @@ fn index.jefe (src/index.sk8) params=1 captures=0 frame=9
     8  Move r5, r0                          ; 24:9
     9  Call r3, @skate.crypto.computeHmac   ; 21:5
    10  Move r2, r3
-   11  Call r2, @skate.bytes.bytes.toHex
+   11  Call r2, @skate.bytes.bytes.toHex    ; 25:7
    12  Move r1, r2
    13  Return r1
 
@@ -29,7 +29,7 @@ fn index.checked (src/index.sk8) params=2 captures=0 frame=17
     ; (password: string, stored: null | string) => string
     ; r0=password r1=stored r2=matched r3=error r4=result
     0  Move r8, r0                          ; 31:50
-    1  Call r8, @skate.secret.Secret.create ; 31:36
+    1  Call r8, @skate.secret.Secret.create ; 31:43
     2  Move r6, r8
     3  Move r7, r1                          ; 31:61
     4  Call r6, @skate.crypto.verifyPassword ; 31:21
@@ -42,7 +42,7 @@ fn index.checked (src/index.sk8) params=2 captures=0 frame=17
    11  JumpIfFalse r9, -> 17
    12  UnwrapFailure r3, r2
    13  Move r12, r3                         ; 32:35
-   14  Call r12, @skate.crypto.InvalidPasswordHash.message
+   14  Call r12, @skate.crypto.InvalidPasswordHash.message ; 32:41
    15  Move r5, r12
    16  Jump -> 30                           ; 31:14
    17  LoadConst r14, "correct"
@@ -66,7 +66,7 @@ fn index.opened (src/index.sk8) params=3 captures=0 frame=19
     0  Move r7, r0                          ; 52:21
     1  Move r8, r1                          ; 52:34
     2  Move r9, r2                          ; 52:42
-    3  Call r7, @skate.crypto.EncryptionKey.decrypt ; 52:21
+    3  Call r7, @skate.crypto.EncryptionKey.decrypt ; 52:26
     4  Move r3, r7
     5  IsFailure r11, r3                    ; 52:14
     6  LoadBool r10, false
@@ -101,7 +101,7 @@ fn index.changed (src/index.sk8) params=1 captures=0 frame=18
     ; r0=data r1=arg0 r2=arg1 r3=arg2 r4=last r5=result
     0  Copy r1, r0                          ; 59:22
     1  Copy r10, r0                         ; 59:33
-    2  Call r10, @skate.bytes.bytes.length
+    2  Call r10, @skate.bytes.bytes.length  ; 59:38
     3  Move r9, r10
     4  LoadInt r11, 1                       ; 59:47
     5  SubS64 r2, r9, r11                   ; 59:33
@@ -112,9 +112,9 @@ fn index.changed (src/index.sk8) params=1 captures=0 frame=18
    10  Move r14, r1
    11  Move r15, r2                         ; 59:33
    12  Move r16, r3                         ; 59:22
-   13  Call r14, @skate.bytes.bytes.slice
+   13  Call r14, @skate.bytes.bytes.slice   ; 59:27
    14  Move r8, r14
-   15  Call r8, @skate.bytes.bytes.toHex
+   15  Call r8, @skate.bytes.bytes.toHex    ; 59:50
    16  Move r7, r8
    17  LoadConst r17, "00"                  ; 59:61
    18  Eq r6, r7, r17                       ; 59:22
@@ -125,18 +125,18 @@ fn index.changed (src/index.sk8) params=1 captures=0 frame=18
    23  Copy r10, r0                         ; 60:28
    24  LoadInt r11, 0                       ; 60:39
    25  Move r14, r0                         ; 60:42
-   26  Call r14, @skate.bytes.bytes.length
+   26  Call r14, @skate.bytes.bytes.length  ; 60:47
    27  Move r13, r14
    28  LoadInt r15, 1                       ; 60:56
    29  SubS64 r12, r13, r15                 ; 60:42
-   30  Call r10, @skate.bytes.bytes.slice   ; 60:28
+   30  Call r10, @skate.bytes.bytes.slice   ; 60:33
    31  Move r9, r10
-   32  Call r9, @skate.bytes.bytes.toHex
+   32  Call r9, @skate.bytes.bytes.toHex    ; 60:59
    33  Move r8, r9
    34  ConcatStr r7, r8, r4                 ; 60:26
-   35  Call r7, @skate.bytes.bytes.fromHex  ; 60:12
+   35  Call r7, @skate.bytes.bytes.fromHex  ; 60:18
    36  Move r5, r7
-   37  IsFailure r16, r5
+   37  IsFailure r16, r5                    ; 60:12
    38  JumpIfFalse r16, -> 42
    39  LoadConst r17, "hex"                 ; 60:85
    40  PanicWithCause r17, r5               ; 60:79
@@ -148,9 +148,9 @@ fn index.keyProblem (src/index.sk8) params=1 captures=0 frame=13
     ; (text: string) => string
     ; r0=text r1=matched r2=error
     0  Move r5, r0                          ; 63:90
-    1  Call r5, @skate.secret.Secret.create ; 63:76
+    1  Call r5, @skate.secret.Secret.create ; 63:83
     2  Move r4, r5
-    3  Call r4, @skate.crypto.EncryptionKey.parse ; 63:56
+    3  Call r4, @skate.crypto.EncryptionKey.parse ; 63:70
     4  Move r1, r4
     5  IsFailure r7, r1                     ; 63:49
     6  LoadBool r6, false
@@ -160,7 +160,7 @@ fn index.keyProblem (src/index.sk8) params=1 captures=0 frame=13
    10  JumpIfFalse r6, -> 16
    11  UnwrapFailure r2, r1
    12  Move r9, r2                          ; 64:26
-   13  Call r9, @skate.crypto.InvalidKey.message
+   13  Call r9, @skate.crypto.InvalidKey.message ; 64:32
    14  Move r3, r9
    15  Jump -> 25                           ; 63:49
    16  IsFailure r11, r1
@@ -178,9 +178,9 @@ fn index.secretProblem (src/index.sk8) params=1 captures=0 frame=13
     ; (text: string) => string
     ; r0=text r1=matched r2=error
     0  Move r5, r0                          ; 68:84
-    1  Call r5, @skate.secret.Secret.create ; 68:70
+    1  Call r5, @skate.secret.Secret.create ; 68:77
     2  Move r4, r5
-    3  Call r4, @skate.crypto.Totp.parse    ; 68:59
+    3  Call r4, @skate.crypto.Totp.parse    ; 68:64
     4  Move r1, r4
     5  IsFailure r7, r1                     ; 68:52
     6  LoadBool r6, false
@@ -190,7 +190,7 @@ fn index.secretProblem (src/index.sk8) params=1 captures=0 frame=13
    10  JumpIfFalse r6, -> 16
    11  UnwrapFailure r2, r1
    12  Move r9, r2                          ; 69:26
-   13  Call r9, @skate.crypto.InvalidKey.message
+   13  Call r9, @skate.crypto.InvalidKey.message ; 69:32
    14  Move r3, r9
    15  Jump -> 25                           ; 68:52
    16  IsFailure r11, r1
@@ -225,7 +225,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
     3  LoadConst r54, "sha256"              ; 95:42
     4  Call r53, @skate.crypto.hash         ; 95:23
     5  Move r52, r53
-    6  Call r52, @skate.bytes.bytes.toHex
+    6  Call r52, @skate.bytes.bytes.toHex   ; 95:52
     7  Move r0, r52
     8  LoadConst r55, "abc"                 ; 96:34
     9  CallNative r55, native bytes_from_text, 1 ; 96:28
@@ -233,7 +233,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    11  LoadConst r54, "sha512"              ; 96:42
    12  Call r53, @skate.crypto.hash         ; 96:23
    13  Move r52, r53
-   14  Call r52, @skate.bytes.bytes.toHex
+   14  Call r52, @skate.bytes.bytes.toHex   ; 96:52
    15  Move r1, r52
    16  LoadConst r61, "abcd"                ; 99:37
    17  CallNative r61, native bytes_from_text, 1 ; 99:31
@@ -262,10 +262,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    40  MakeArray r54, r56, 3                ; 98:24
    41  MakeClosure r71, index.main#1        ; 102:11
    42  Move r55, r71
-   43  Call r54, @skate.array.$Item[].map   ; 98:24
+   43  Call r54, @skate.array.$Item[].map   ; 102:7
    44  Move r52, r54
    45  LoadConst r53, " "                   ; 102:36
-   46  Call r52, @skate.array.string[].join ; 98:24
+   46  Call r52, @skate.array.string[].join ; 102:31
    47  Move r2, r52
    48  LoadConst r59, "Correct Horse"       ; 106:17
    49  LoadGlobal r60, g15 current          ; 106:34
@@ -285,7 +285,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    63  Move r57, r65
    64  LoadConst r67, "Correct Horse"       ; 110:17
    65  LoadConst r70, "Correct Horse"       ; 110:61
-   66  Call r70, @skate.secret.Secret.create ; 110:47
+   66  Call r70, @skate.secret.Secret.create ; 110:54
    67  Move r69, r70
    68  Call r69, @skate.crypto.hashPassword ; 110:34
    69  Move r68, r69
@@ -293,21 +293,21 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    71  Move r58, r67
    72  MakeArray r52, r54, 5                ; 105:26
    73  LoadConst r53, " "                   ; 111:12
-   74  Call r52, @skate.array.string[].join ; 105:26
+   74  Call r52, @skate.array.string[].join ; 111:7
    75  Move r3, r52
    76  LoadGlobal r52, g17 key              ; 113:23
    77  LoadConst r55, "secret"              ; 113:41
    78  CallNative r55, native bytes_from_text, 1 ; 113:35
    79  Move r53, r55
    80  LoadConst r54, "users/1"             ; 113:52
-   81  Call r52, @skate.crypto.EncryptionKey.encrypt ; 113:23
+   81  Call r52, @skate.crypto.EncryptionKey.encrypt ; 113:27
    82  Move r4, r52
    83  LoadGlobal r52, g17 key              ; 114:22
    84  LoadConst r55, "secret"              ; 114:40
    85  CallNative r55, native bytes_from_text, 1 ; 114:34
    86  Move r53, r55
    87  LoadConst r54, "users/1"             ; 114:51
-   88  Call r52, @skate.crypto.EncryptionKey.encrypt ; 114:22
+   88  Call r52, @skate.crypto.EncryptionKey.encrypt ; 114:26
    89  Move r5, r52
    90  Eq r52, r4, r5                       ; 115:27
    91  JumpIfFalse r52, -> 94               ; 115:26
@@ -335,29 +335,29 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   113  Copy r71, r4                         ; 121:21
   114  LoadInt r72, 0                       ; 121:34
   115  Copy r75, r4                         ; 121:37
-  116  Call r75, @skate.bytes.bytes.length
+  116  Call r75, @skate.bytes.bytes.length  ; 121:44
   117  Move r74, r75
   118  LoadInt r76, 1                       ; 121:53
   119  SubS64 r73, r74, r76                 ; 121:37
-  120  Call r71, @skate.bytes.bytes.slice   ; 121:21
+  120  Call r71, @skate.bytes.bytes.slice   ; 121:28
   121  Move r69, r71
   122  LoadConst r70, "users/1"             ; 121:57
   123  Call r68, index.opened               ; 121:9
   124  Move r57, r68
   125  MakeArray r52, r54, 4                ; 117:24
   126  LoadConst r53, " "                   ; 122:12
-  127  Call r52, @skate.array.string[].join ; 117:24
+  127  Call r52, @skate.array.string[].join ; 122:7
   128  Move r7, r52
   129  LoadConst r55, "12345678901234567890" ; 124:54
   130  CallNative r55, native bytes_from_text, 1 ; 124:48
   131  Move r54, r55
-  132  Call r54, @skate.bytes.bytes.toBase32
+  132  Call r54, @skate.bytes.bytes.toBase32 ; 124:78
   133  Move r53, r54
-  134  Call r53, @skate.secret.Secret.create ; 124:34
+  134  Call r53, @skate.secret.Secret.create ; 124:41
   135  Move r52, r53
-  136  Call r52, @skate.crypto.Totp.parse   ; 124:23
+  136  Call r52, @skate.crypto.Totp.parse   ; 124:28
   137  Move r8, r52
-  138  IsFailure r56, r8
+  138  IsFailure r56, r8                    ; 124:23
   139  JumpIfFalse r56, -> 143
   140  LoadConst r57, "a secret"            ; 125:15
   141  PanicWithCause r57, r8               ; 125:9
@@ -373,13 +373,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   151  Copy r63, r9                         ; 133:11
   152  MakeClosure r62, index.main#2
   153  Move r55, r62
-  154  Call r54, @skate.array.$Item[].map   ; 126:26
+  154  Call r54, @skate.array.$Item[].map   ; 133:7
   155  Move r52, r54
   156  LoadConst r53, " "                   ; 133:82
-  157  Call r52, @skate.array.string[].join ; 126:26
+  157  Call r52, @skate.array.string[].join ; 133:77
   158  Move r10, r52
   159  LoadInt r52, 59                      ; 134:43
-  160  Call r52, @skate.timestamp.Timestamp.fromSeconds ; 134:21
+  160  Call r52, @skate.timestamp.Timestamp.fromSeconds ; 134:31
   161  Move r11, r52
   162  Copy r12, r9                         ; 138:9
   163  LoadConst r13, "287082"              ; 138:23
@@ -395,7 +395,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   173  Move r65, r14                        ; 138:33
   174  Move r66, r16                        ; 138:9
   175  Move r67, r15                        ; 138:44
-  176  Call r63, @skate.crypto.Totp.verify  ; 138:9
+  176  Call r63, @skate.crypto.Totp.verify  ; 138:16
   177  Move r56, r63
   178  Copy r17, r9                         ; 139:9
   179  LoadConst r18, "287082"              ; 139:23
@@ -411,7 +411,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   189  Move r73, r19                        ; 139:33
   190  Move r74, r21                        ; 139:9
   191  Move r75, r20                        ; 139:41
-  192  Call r71, @skate.crypto.Totp.verify  ; 139:9
+  192  Call r71, @skate.crypto.Totp.verify  ; 139:16
   193  Move r57, r71
   194  Copy r22, r9                         ; 140:9
   195  LoadConst r23, "287083"              ; 140:23
@@ -427,7 +427,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   205  Move r81, r24                        ; 140:33
   206  Move r82, r26                        ; 140:9
   207  Move r83, r25                        ; 140:44
-  208  Call r79, @skate.crypto.Totp.verify  ; 140:9
+  208  Call r79, @skate.crypto.Totp.verify  ; 140:16
   209  Move r58, r79
   210  Copy r27, r9                         ; 141:9
   211  LoadConst r28, "28708"               ; 141:23
@@ -443,38 +443,38 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   221  Move r89, r29                        ; 141:32
   222  Move r90, r31                        ; 141:9
   223  Move r91, r30                        ; 141:43
-  224  Call r87, @skate.crypto.Totp.verify  ; 141:9
+  224  Call r87, @skate.crypto.Totp.verify  ; 141:16
   225  Move r59, r87
   226  MakeArray r54, r56, 4                ; 137:27
   227  MakeClosure r55, index.shown         ; 142:11
-  228  Call r54, @skate.array.$Item[].map   ; 137:27
+  228  Call r54, @skate.array.$Item[].map   ; 142:7
   229  Move r52, r54
   230  LoadConst r53, " "                   ; 142:23
-  231  Call r52, @skate.array.string[].join ; 137:27
+  231  Call r52, @skate.array.string[].join ; 142:18
   232  Move r32, r52
   233  LoadInt r52, 89                      ; 145:43
-  234  Call r52, @skate.timestamp.Timestamp.fromSeconds ; 145:21
+  234  Call r52, @skate.timestamp.Timestamp.fromSeconds ; 145:31
   235  Move r33, r52
   236  Copy r58, r9                         ; 147:9
   237  LoadConst r59, "287082"              ; 147:23
   238  LoadNull r60                         ; 147:33
   239  LoadInt r61, 1                       ; 147:47
   240  Copy r62, r33                        ; 147:55
-  241  Call r58, @skate.crypto.Totp.verify  ; 147:9
+  241  Call r58, @skate.crypto.Totp.verify  ; 147:16
   242  Move r56, r58
   243  Copy r63, r9                         ; 148:9
   244  LoadConst r64, "287082"              ; 148:23
   245  LoadNull r65                         ; 148:33
   246  LoadInt r66, 0                       ; 148:47
   247  Move r67, r33                        ; 148:55
-  248  Call r63, @skate.crypto.Totp.verify  ; 148:9
+  248  Call r63, @skate.crypto.Totp.verify  ; 148:16
   249  Move r57, r63
   250  MakeArray r54, r56, 2                ; 146:22
   251  MakeClosure r55, index.shown         ; 149:11
-  252  Call r54, @skate.array.$Item[].map   ; 146:22
+  252  Call r54, @skate.array.$Item[].map   ; 149:7
   253  Move r52, r54
   254  LoadConst r53, " "                   ; 149:23
-  255  Call r52, @skate.array.string[].join ; 146:22
+  255  Call r52, @skate.array.string[].join ; 149:18
   256  Move r34, r52
   257  Move r35, r0                         ; 151:9
   258  Move r36, r1                         ; 152:9
@@ -501,7 +501,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   279  LoadConst r65, ", "                  ; 159:20
   280  ConcatStr r60, r61, r65
   281  Move r68, r4                         ; 159:56
-  282  Call r68, @skate.bytes.bytes.length
+  282  Call r68, @skate.bytes.bytes.length  ; 159:63
   283  Move r67, r68
   284  ToText r66, r67, s64
   285  ConcatStr r59, r60, r66              ; 159:20
@@ -518,20 +518,20 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   296  Move r71, r9                         ; 166:16
   297  LoadConst r72, "Guest book"          ; 166:39
   298  LoadConst r73, "ann@example.com"     ; 166:53
-  299  Call r71, @skate.crypto.Totp.createSetupLink ; 166:16
+  299  Call r71, @skate.crypto.Totp.createSetupLink ; 166:23
   300  Move r49, r71
-  301  Call r77, @skate.crypto.Totp.generate ; 167:21
+  301  Call r77, @skate.crypto.Totp.generate ; 167:26
   302  Move r76, r77
-  303  Call r76, @skate.crypto.Totp.toBase32
+  303  Call r76, @skate.crypto.Totp.toBase32 ; 167:37
   304  Move r75, r76
-  305  Call r75, @skate.secret.Secret.reveal
+  305  Call r75, @skate.secret.Secret.reveal ; 167:48
   306  Move r74, r75
-  307  Call r74, @skate.string.string.length
+  307  Call r74, @skate.string.string.length ; 167:57
   308  Move r50, r74
   309  LoadConst r80, "1234567890123456789" ; 168:40
   310  CallNative r80, native bytes_from_text, 1 ; 168:34
   311  Move r79, r80
-  312  Call r79, @skate.bytes.bytes.toBase32
+  312  Call r79, @skate.bytes.bytes.toBase32 ; 168:63
   313  Move r78, r79
   314  Call r78, index.secretProblem        ; 168:20
   315  Move r51, r78
@@ -569,11 +569,11 @@ fn index.key (src/index.sk8) params=0 captures=0 frame=6
     ; () => Result<EncryptionKey, $Error>
     ; r0=result
     0  LoadConst r3, "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" ; 42:50
-    1  Call r3, @skate.secret.Secret.create ; 42:36
+    1  Call r3, @skate.secret.Secret.create ; 42:43
     2  Move r2, r3
-    3  Call r2, @skate.crypto.EncryptionKey.parse ; 42:16
+    3  Call r2, @skate.crypto.EncryptionKey.parse ; 42:30
     4  Move r0, r2
-    5  IsFailure r4, r0
+    5  IsFailure r4, r0                     ; 42:16
     6  JumpIfFalse r4, -> 10
     7  LoadConst r5, "a key"                ; 43:11
     8  PanicWithCause r5, r0                ; 43:5
@@ -585,11 +585,11 @@ fn index.otherKey (src/index.sk8) params=0 captures=0 frame=6
     ; () => Result<EncryptionKey, $Error>
     ; r0=result
     0  LoadConst r3, "AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=" ; 45:19
-    1  Call r3, @skate.secret.Secret.create ; 45:5
+    1  Call r3, @skate.secret.Secret.create ; 45:12
     2  Move r2, r3
-    3  Call r2, @skate.crypto.EncryptionKey.parse ; 44:21
+    3  Call r2, @skate.crypto.EncryptionKey.parse ; 44:35
     4  Move r0, r2
-    5  IsFailure r4, r0
+    5  IsFailure r4, r0                     ; 44:21
     6  JumpIfFalse r4, -> 10
     7  LoadConst r5, "a key"                ; 46:12
     8  PanicWithCause r5, r0                ; 46:6
@@ -609,8 +609,8 @@ fn index.main#2 (src/index.sk8) params=1 captures=1 frame=6
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 133:24
     2  Move r5, r0                          ; 133:66
-    3  Call r5, @skate.timestamp.Timestamp.fromSeconds ; 133:44
+    3  Call r5, @skate.timestamp.Timestamp.fromSeconds ; 133:54
     4  Move r4, r5
-    5  Call r3, @skate.crypto.Totp.generateCode ; 133:24
+    5  Call r3, @skate.crypto.Totp.generateCode ; 133:31
     6  Move r2, r3
     7  Return r2

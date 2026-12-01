@@ -9,7 +9,7 @@ fn index.encoded (src/index.sk8) params=1 captures=0 frame=4
     ; r0=data
     0  Move r2, r0                          ; 12:45
     1  LoadBool r3, true                    ; 12:69
-    2  Call r2, @skate.bytes.bytes.toBase64 ; 12:45
+    2  Call r2, @skate.bytes.bytes.toBase64 ; 12:50
     3  Move r1, r2
     4  Return r1
 
@@ -18,9 +18,9 @@ fn index.decoded (src/index.sk8) params=1 captures=0 frame=9
     ; r0=text r1=result
     0  Move r3, r0                          ; 15:22
     1  LoadBool r4, true                    ; 15:38
-    2  Call r3, @skate.bytes.bytes.fromBase64 ; 15:5
+    2  Call r3, @skate.bytes.bytes.fromBase64 ; 15:11
     3  Move r1, r3
-    4  IsFailure r5, r1
+    4  IsFailure r5, r1                     ; 15:5
     5  JumpIfFalse r5, -> 13
     6  MakeClosure r7, index.decoded#1      ; 15:50
     7  Move r6, r7
@@ -44,7 +44,7 @@ fn index.sign (src/index.sk8) params=2 captures=0 frame=13
     6  ConcatStr r3, r4, r7
     7  LoadConst r11, type Claims           ; 20:99
     8  Move r12, r1                         ; 20:107
-    9  Call r11, @skate.json.Json.encode    ; 20:87
+    9  Call r11, @skate.json.Json.encode    ; 20:92
    10  Move r10, r11
    11  CallNative r10, native bytes_from_text, 1 ; 20:81
    12  Move r9, r10
@@ -79,10 +79,10 @@ fn index.verify (src/index.sk8) params=2 captures=0 frame=50
     8  Move r35, r3
     9  Move r36, r4                         ; 27:34
    10  Move r37, r5                         ; 27:22
-   11  Call r35, @skate.string.string.split
+   11  Call r35, @skate.string.string.split ; 27:28
    12  Move r6, r35
    13  Copy r35, r6                         ; 28:22
-   14  Call r35, @skate.array.$Item[].length
+   14  Call r35, @skate.array.$Item[].length ; 28:28
    15  Move r34, r35
    16  LoadInt r36, 3                       ; 28:38
    17  Ne r33, r34, r36                     ; 28:22
@@ -192,9 +192,9 @@ fn index.verify (src/index.sk8) params=2 captures=0 frame=50
   121  Move r39, r18                        ; 36:47
   122  Move r40, r19                        ; 36:27
   123  Move r41, r20
-  124  Call r38, @skate.json.Json.decode
+  124  Call r38, @skate.json.Json.decode    ; 36:32
   125  Move r21, r38
-  126  IsFailure r42, r21
+  126  IsFailure r42, r21                   ; 36:27
   127  JumpIfFalse r42, -> 136
   128  Copy r45, r2                         ; 36:65
   129  MakeClosure r44, index.verify#1
@@ -263,9 +263,9 @@ fn index.verify (src/index.sk8) params=2 captures=0 frame=50
   192  Move r40, r29                        ; 39:32
   193  Move r41, r30                        ; 39:12
   194  Move r42, r31
-  195  Call r39, @skate.json.Json.decode
+  195  Call r39, @skate.json.Json.decode    ; 39:17
   196  Move r32, r39
-  197  IsFailure r43, r32
+  197  IsFailure r43, r32                   ; 39:12
   198  JumpIfFalse r43, -> 207
   199  Move r46, r2                         ; 39:50
   200  MakeClosure r45, index.verify#2
@@ -313,7 +313,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
     0  LoadConst r17, "your-256-bit-secret" ; 57:40
     1  CallNative r17, native bytes_from_text, 1 ; 57:34
     2  Move r16, r17
-    3  Call r16, @skate.secret.Secret.create ; 57:20
+    3  Call r16, @skate.secret.Secret.create ; 57:27
     4  Move r0, r16
     5  LoadConst r19, "{\"alg\":\"HS512\",\"typ\":\"JWT\"}" ; 60:38
     6  CallNative r19, native bytes_from_text, 1 ; 60:32
@@ -331,7 +331,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    18  Move r25, r1
    19  Move r26, r2                         ; 60:87
    20  Move r27, r3                         ; 60:73
-   21  Call r25, @skate.string.string.split
+   21  Call r25, @skate.string.string.split ; 60:81
    22  Move r22, r25
    23  LoadInt r28, 1                       ; 60:93
    24  IndexGet r4, r22, r28                ; 60:72
@@ -378,7 +378,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    65  LoadConst r32, "another-256-bit-secret" ; 68:54
    66  CallNative r32, native bytes_from_text, 1 ; 68:48
    67  Move r31, r32
-   68  Call r31, @skate.secret.Secret.create ; 68:34
+   68  Call r31, @skate.secret.Secret.create ; 68:41
    69  Move r29, r31
    70  LoadGlobal r30, g15 example          ; 68:82
    71  Call r29, index.verify               ; 68:27
@@ -398,7 +398,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    85  Move r40, r8                         ; 69:54
    86  Move r41, r9                         ; 69:66
    87  Move r42, r10                        ; 69:38
-   88  Call r39, @skate.string.string.replace
+   88  Call r39, @skate.string.string.replace ; 69:46
    89  Move r35, r39
    90  Call r34, index.verify               ; 69:26
    91  Move r33, r34

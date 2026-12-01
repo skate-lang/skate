@@ -54,7 +54,7 @@ fn index.send (src/index.sk8) params=2 captures=0 frame=45
    37  Move r42, r7
    38  Move r43, r8
    39  LoadConst r44, type {}
-   40  Call r37, @skate.http.Request.create
+   40  Call r37, @skate.http.Request.create ; 28:30
    41  Move r9, r37
    42  LoadNull r18                         ; 29:36
    43  Eq r17, r1, r18                      ; 29:25
@@ -64,7 +64,7 @@ fn index.send (src/index.sk8) params=2 captures=0 frame=45
    47  Move r19, r9                         ; 29:52
    48  LoadConst r20, "if-none-match"       ; 29:68
    49  Move r21, r1                         ; 29:85
-   50  Call r19, @skate.http.$M extends Message.setHeader ; 29:52
+   50  Call r19, @skate.http.$M extends Message.setHeader ; 29:58
    51  Move r10, r19
    52  Call r17, @skate.test.createResponse ; 30:25
    53  Move r11, r17
@@ -80,9 +80,9 @@ fn index.send (src/index.sk8) params=2 captures=0 frame=45
    63  Move r22, r13                        ; 31:27
    64  Move r23, r14                        ; 31:36
    65  Move r24, r15                        ; 31:12
-   66  Call r21, @skate.http.Router.dispatch
+   66  Call r21, @skate.http.Router.dispatch ; 31:18
    67  Move r16, r21
-   68  IsFailure r25, r16
+   68  IsFailure r25, r16                   ; 31:12
    69  JumpIfFalse r25, -> 77
    70  Move r28, r11                        ; 31:52
    71  MakeClosure r27, index.send#1
@@ -103,9 +103,9 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=17
     3  ConcatStr r4, r5, r7
     4  GetField r9, r0, .headers, #0        ; 35:21
     5  LoadConst r10, "content-type"        ; 35:38
-    6  Call r9, @skate.http.Headers.get     ; 35:21
+    6  Call r9, @skate.http.Headers.get     ; 35:34
     7  Move r8, r9
-    8  IsNull r11, r8
+    8  IsNull r11, r8                       ; 35:21
     9  JumpIfFalse r11, -> 11
    10  LoadConst r8, "no type"              ; 35:57
    11  ConcatStr r3, r4, r8                 ; 35:5
@@ -113,9 +113,9 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=17
    13  ConcatStr r2, r3, r12
    14  GetField r14, r0, .headers, #0       ; 35:69
    15  LoadConst r15, "cache-control"       ; 35:86
-   16  Call r14, @skate.http.Headers.get    ; 35:69
+   16  Call r14, @skate.http.Headers.get    ; 35:82
    17  Move r13, r14
-   18  IsNull r16, r13
+   18  IsNull r16, r13                      ; 35:69
    19  JumpIfFalse r16, -> 21
    20  LoadConst r13, "no cache-control"    ; 35:106
    21  ConcatStr r1, r2, r13                ; 35:5
@@ -137,29 +137,29 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=63
    10  Call r19, index.send                 ; 51:21
    11  Move r3, r19
    12  LoadGlobal r20, g15 css              ; 53:18
-   13  Call r20, @skate.embed.EmbeddedFile.path
+   13  Call r20, @skate.embed.EmbeddedFile.path ; 53:22
    14  Move r8, r20
    15  LoadGlobal r21, g15 css              ; 54:18
-   16  Call r21, @skate.embed.EmbeddedFile.name
+   16  Call r21, @skate.embed.EmbeddedFile.name ; 54:22
    17  Move r9, r21
    18  LoadGlobal r23, g15 css              ; 55:17
-   19  Call r23, @skate.embed.EmbeddedFile.contents
+   19  Call r23, @skate.embed.EmbeddedFile.contents ; 55:21
    20  Move r22, r23
-   21  Call r22, @skate.bytes.bytes.toHex
+   21  Call r22, @skate.bytes.bytes.toHex   ; 55:30
    22  Move r10, r22
    23  LoadGlobal r24, g16 script           ; 56:21
-   24  Call r24, @skate.embed.EmbeddedFile.path
+   24  Call r24, @skate.embed.EmbeddedFile.path ; 56:28
    25  Move r11, r24
    26  LoadGlobal r25, g16 script           ; 57:21
-   27  Call r25, @skate.embed.EmbeddedFile.name
+   27  Call r25, @skate.embed.EmbeddedFile.name ; 57:28
    28  Move r12, r25
    29  LoadGlobal r27, g16 script           ; 58:20
-   30  Call r27, @skate.embed.EmbeddedFile.contents
+   30  Call r27, @skate.embed.EmbeddedFile.contents ; 58:27
    31  Move r26, r27
-   32  Call r26, @skate.bytes.bytes.toHex
+   32  Call r26, @skate.bytes.bytes.toHex   ; 58:36
    33  Move r13, r26
    34  LoadGlobal r28, g17 deep             ; 59:19
-   35  Call r28, @skate.embed.EmbeddedFile.path
+   35  Call r28, @skate.embed.EmbeddedFile.path ; 59:24
    36  Move r14, r28
    37  Copy r31, r2                         ; 60:28
    38  Call r31, index.shown                ; 60:22
@@ -167,7 +167,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=63
    40  LoadConst r32, " "                   ; 60:20
    41  ConcatStr r29, r30, r32
    42  GetField r34, r2, .body, #1          ; 60:36
-   43  Call r34, @skate.bytes.bytes.toHex
+   43  Call r34, @skate.bytes.bytes.toHex   ; 60:46
    44  Move r33, r34
    45  ConcatStr r15, r29, r33              ; 60:20
    46  GetField r37, r3, .status, #2        ; 61:24
@@ -176,9 +176,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=63
    49  ConcatStr r35, r36, r38
    50  GetField r40, r3, .headers, #0       ; 61:38
    51  LoadConst r41, "cache-control"       ; 61:55
-   52  Call r40, @skate.http.Headers.get    ; 61:38
+   52  Call r40, @skate.http.Headers.get    ; 61:51
    53  Move r39, r40
-   54  IsNull r42, r39
+   54  IsNull r42, r39                      ; 61:38
    55  JumpIfFalse r42, -> 57
    56  LoadConst r39, "no cache-control"    ; 61:75
    57  ConcatStr r16, r35, r39              ; 61:22
@@ -240,11 +240,11 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=43
     3  Move r1, r14
     4  LoadConst r15, type {}
     5  Move r16, r1
-    6  Call r15, @skate.http.Routes.create<{}>
+    6  Call r15, @skate.http.Routes.create<{}> ; 20:25
     7  Move r2, r15
     8  LoadConst r17, "/"                   ; 21:14
     9  LoadGlobal r19, g15 css              ; 21:17
-   10  Call r19, @skate.embed.EmbeddedFile.name
+   10  Call r19, @skate.embed.EmbeddedFile.name ; 21:21
    11  Move r18, r19
    12  ConcatStr r3, r17, r18               ; 21:14
    13  LoadGlobal r4, g15 css               ; 21:29
@@ -259,11 +259,11 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=43
    22  Move r25, r4                         ; 21:29
    23  Move r26, r6                         ; 20:18
    24  Move r27, r5                         ; 21:46
-   25  Call r23, @skate.http.Routes.addFile ; 20:18
+   25  Call r23, @skate.http.Routes.addFile ; 21:6
    26  Move r7, r23
    27  LoadConst r28, "/"                   ; 22:14
    28  LoadGlobal r30, g15 css              ; 22:17
-   29  Call r30, @skate.embed.EmbeddedFile.path
+   29  Call r30, @skate.embed.EmbeddedFile.path ; 22:21
    30  Move r29, r30
    31  ConcatStr r8, r28, r29               ; 22:14
    32  LoadGlobal r9, g15 css               ; 22:29
@@ -283,9 +283,9 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=43
    46  Move r40, r9                         ; 22:29
    47  Move r41, r10                        ; 20:18
    48  Move r42, r11
-   49  Call r38, @skate.http.Routes.addFile
+   49  Call r38, @skate.http.Routes.addFile ; 22:6
    50  Move r13, r38
-   51  Call r13, @skate.http.Routes.finish
+   51  Call r13, @skate.http.Routes.finish  ; 23:6
    52  Move r12, r13
    53  Return r12
 
@@ -301,7 +301,7 @@ fn index.send#1 (src/index.sk8) params=1 captures=1 frame=6
     1  Move r3, r1                          ; 31:66
     2  Move r4, r0                          ; 31:82
     3  LoadConst r5, "text"                 ; 31:89
-    4  Call r3, @skate.http.Response.answer ; 31:66
+    4  Call r3, @skate.http.Response.answer ; 31:75
     5  Move r2, r3
     6  Return r2
 

@@ -3,13 +3,13 @@ source: crates/skate-conformance/tests/features.rs
 description: "a table built in a loop is checked by `finish` like one written out: two routes it adds that conflict, `/:id/edit` and `/entries/:id` (each more specific somewhere, so `/entries/edit` has no winner), refuse the program as it loads, though `skate check` passes it"
 ---
 error[E0692]: the routes `GET /:id/edit` and `GET /entries/:id` conflict
-   ╭▸ src/index.sk8:15:17
+   ╭▸ src/index.sk8:15:23
    │
 15 │         table = table.add('GET', pattern, handleItem);
-   │                 ┯━━━━
-   │                 │
-   │                 adds `GET /entries/:id`
-   │                 adds `GET /:id/edit`, which it conflicts with
+   │                       ┯━━
+   │                       │
+   │                       adds `GET /entries/:id`
+   │                       adds `GET /:id/edit`, which it conflicts with
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
    ╰ help: make one more specific, with a literal segment, or remove one

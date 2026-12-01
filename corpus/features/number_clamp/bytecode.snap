@@ -13,18 +13,18 @@ fn index.integers (src/index.sk8) params=0 captures=0 frame=12
     5  MakeArray r1, r3, 5                  ; 9:21
     6  MakeClosure r8, index.integers#1     ; 9:44
     7  Move r2, r8
-    8  Call r1, @skate.array.$Item[].map    ; 9:21
+    8  Call r1, @skate.array.$Item[].map    ; 9:40
     9  Move r0, r1
    10  Move r4, r0                          ; 10:14
    11  LoadConst r5, " "                    ; 10:24
-   12  Call r4, @skate.array.string[].join  ; 10:14
+   12  Call r4, @skate.array.string[].join  ; 10:19
    13  Move r3, r4
    14  LoadConst r6, " "                    ; 10:12
    15  ConcatStr r2, r3, r6
    16  LoadInt r9, 5                        ; 10:31
    17  LoadInt r10, 3                       ; 10:39
    18  LoadInt r11, 3                       ; 10:42
-   19  Call r9, @skate.number.integer.clamp ; 10:31
+   19  Call r9, @skate.number.integer.clamp ; 10:33
    20  Move r8, r9
    21  ToText r7, r8, s64
    22  ConcatStr r1, r2, r7                 ; 10:12
@@ -36,10 +36,10 @@ fn index.floats (src/index.sk8) params=1 captures=0 frame=7
     0  Move r4, r0                          ; 14:5
     1  MakeClosure r6, index.floats#1       ; 14:16
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 14:5
+    3  Call r4, @skate.array.$Item[].map    ; 14:12
     4  Move r2, r4
     5  LoadConst r3, " "                    ; 14:59
-    6  Call r2, @skate.array.string[].join  ; 14:5
+    6  Call r2, @skate.array.string[].join  ; 14:54
     7  Move r1, r2
     8  Return r1
 
@@ -52,18 +52,18 @@ fn index.decimals (src/index.sk8) params=0 captures=0 frame=12
     3  MakeArray r1, r3, 3                  ; 20:21
     4  MakeClosure r6, index.decimals#1     ; 20:46
     5  Move r2, r6
-    6  Call r1, @skate.array.$Item[].map    ; 20:21
+    6  Call r1, @skate.array.$Item[].map    ; 20:42
     7  Move r0, r1
     8  Move r4, r0                          ; 21:14
     9  LoadConst r5, " "                    ; 21:24
-   10  Call r4, @skate.array.string[].join  ; 21:14
+   10  Call r4, @skate.array.string[].join  ; 21:19
    11  Move r3, r4
    12  LoadConst r6, " "                    ; 21:12
    13  ConcatStr r2, r3, r6
    14  LoadConst r9, 1.5d                   ; 21:31
    15  LoadConst r10, 1.50d                 ; 21:41
    16  LoadConst r11, 2.00d                 ; 21:47
-   17  Call r9, @skate.number.decimal.clamp ; 21:31
+   17  Call r9, @skate.number.decimal.clamp ; 21:35
    18  Move r8, r9
    19  ToText r7, r8, decimal
    20  ConcatStr r1, r2, r7                 ; 21:12
@@ -75,7 +75,7 @@ fn index.window (src/index.sk8) params=2 captures=0 frame=6
     0  SubS64 r3, r0, r1                    ; 25:64
     1  LoadInt r4, 0                        ; 25:84
     2  Move r5, r0                          ; 25:87
-    3  Call r3, @skate.number.integer.clamp ; 25:63
+    3  Call r3, @skate.number.integer.clamp ; 25:78
     4  Move r2, r3
     5  Return r2
 
@@ -118,7 +118,7 @@ fn index.integers#1 (src/index.sk8) params=1 captures=0 frame=6
     0  Move r3, r0                          ; 9:57
     1  LoadInt r4, 0                        ; 9:69
     2  LoadInt r5, 10                       ; 9:72
-    3  Call r3, @skate.number.integer.clamp ; 9:57
+    3  Call r3, @skate.number.integer.clamp ; 9:63
     4  Move r2, r3
     5  ToText r1, r2, s64                   ; 9:55
     6  Return r1
@@ -129,7 +129,7 @@ fn index.floats#1 (src/index.sk8) params=1 captures=0 frame=6
     0  Move r3, r0                          ; 14:29
     1  LoadConst r4, 0.0                    ; 14:41
     2  LoadConst r5, 1.0                    ; 14:46
-    3  Call r3, @skate.number.float.clamp   ; 14:29
+    3  Call r3, @skate.number.float.clamp   ; 14:35
     4  Move r2, r3
     5  ToText r1, r2, f64                   ; 14:27
     6  Return r1
@@ -140,7 +140,7 @@ fn index.decimals#1 (src/index.sk8) params=1 captures=0 frame=6
     0  Move r3, r0                          ; 20:59
     1  LoadConst r4, 0.00d                  ; 20:71
     2  LoadConst r5, 9.99d                  ; 20:77
-    3  Call r3, @skate.number.decimal.clamp ; 20:59
+    3  Call r3, @skate.number.decimal.clamp ; 20:65
     4  Move r2, r3
     5  ToText r1, r2, decimal               ; 20:57
     6  Return r1

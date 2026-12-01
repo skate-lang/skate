@@ -8,9 +8,9 @@ fn index.code (src/index.sk8) params=1 captures=0 frame=4
     ; (code: string) => string
     ; r0=code
     0  Move r3, r0                          ; 13:29
-    1  Call r3, @skate.string.string.trim
+    1  Call r3, @skate.string.string.trim   ; 13:34
     2  Move r2, r3
-    3  Call r2, @skate.string.string.toUpperCase
+    3  Call r2, @skate.string.string.toUpperCase ; 13:41
     4  Move r1, r2
     5  Return r1
 
@@ -22,7 +22,7 @@ fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r0, .params, #4         ; 20:59
     3  GetField r8, r9, .code, #0
     4  ConcatStr r6, r7, r8                 ; 20:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 20:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 20:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 20:31
     8  Return r3
@@ -71,15 +71,15 @@ fn index.dispatched (src/index.sk8) params=1 captures=0 frame=47
    38  Move r40, r6
    39  Move r41, r7
    40  LoadConst r42, type {}
-   41  Call r35, @skate.http.Request.create
+   41  Call r35, @skate.http.Request.create ; 26:17
    42  Move r12, r35
    43  Call r43, @skate.test.createResponse ; 27:9
    44  Move r13, r43
    45  LoadConst r44, "test"                ; 28:17
    46  MakeRecord r14, Context, r44         ; 28:9
-   47  Call r11, @skate.http.Router.dispatch ; 25:21
+   47  Call r11, @skate.http.Router.dispatch ; 25:28
    48  Move r8, r11
-   49  IsFailure r45, r8
+   49  IsFailure r45, r8                    ; 25:21
    50  JumpIfFalse r45, -> 54
    51  LoadConst r46, "the route answers"   ; 29:16
    52  PanicWithCause r46, r8               ; 29:10
@@ -101,7 +101,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=41
     ; r0=route r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=matched
     0  LoadConst r9, "/orders/:code"        ; 35:35
     1  LoadConst r10, type Order            ; 35:52
-    2  Call r9, @skate.http.Route.create    ; 35:22
+    2  Call r9, @skate.http.Route.create    ; 35:28
     3  Move r0, r9
     4  Move r9, r0                          ; 36:24
     5  LoadConst r1, "GET"                  ; 36:51
@@ -144,11 +144,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=41
    42  Move r36, r6
    43  Move r37, r7
    44  LoadConst r38, type {}
-   45  Call r31, @skate.http.Request.create
+   45  Call r31, @skate.http.Request.create ; 36:44
    46  Move r10, r31
-   47  Call r9, @skate.http.Route.match     ; 36:24
+   47  Call r9, @skate.http.Route.match     ; 36:30
    48  Move r8, r9
-   49  IsNull r39, r8
+   49  IsNull r39, r8                       ; 36:24
    50  JumpIfFalse r39, -> 53
    51  LoadConst r40, "the route matches"   ; 37:15
    52  Panic r40                            ; 37:9
@@ -172,14 +172,14 @@ fn index.orders (src/index.sk8) params=0 captures=0 frame=12
     3  Move r1, r9
     4  LoadConst r10, type Context          ; 22:33
     5  Move r11, r1                         ; 22:19
-    6  Call r10, @skate.http.Routes.create<Context>
+    6  Call r10, @skate.http.Routes.create<Context> ; 22:26
     7  Move r4, r10
     8  LoadConst r5, "GET"                  ; 22:46
     9  LoadConst r6, "/orders/:code"        ; 22:53
    10  MakeClosure r7, index.handleOrder    ; 22:70
    11  LoadConst r8, type Order             ; 22:19
-   12  Call r4, @skate.http.Routes.add<Order>
+   12  Call r4, @skate.http.Routes.add<Order> ; 22:42
    13  Move r3, r4
-   14  Call r3, @skate.http.Routes.finish
+   14  Call r3, @skate.http.Routes.finish   ; 22:83
    15  Move r2, r3
    16  Return r2

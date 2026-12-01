@@ -10,7 +10,7 @@ fn index.VisitsBackend.load (src/index.sk8) params=2 captures=0 frame=11
     2  SqlNew r7                            ; 22:9
     3  SqlText r7, "SELECT data FROM visits WHERE key = "
     4  SqlBind r7, r1, type string
-    5  Call r5, @skate.sql.Database.fetchOneOrNull ; 20:24
+    5  Call r5, @skate.sql.Database.fetchOneOrNull ; 20:32
     6  Move r2, r5
     7  IsFailure r8, r2                     ; 20:20
     8  JumpIfFalse r8, -> 13
@@ -40,11 +40,11 @@ fn index.VisitsBackend.save (src/index.sk8) params=4 captures=0 frame=13
     5  SqlBind r7, r2, type string
     6  SqlText r7, ", "
     7  Move r9, r3                          ; 35:37
-    8  Call r9, @skate.timestamp.Timestamp.toMicroseconds
+    8  Call r9, @skate.timestamp.Timestamp.toMicroseconds ; 35:45
     9  Move r8, r9
    10  SqlBind r7, r8, type integer         ; 34:9
    11  SqlText r7, ")\n            ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires"
-   12  Call r6, @skate.sql.Database.execute ; 33:9
+   12  Call r6, @skate.sql.Database.execute ; 33:17
    13  Move r4, r6
    14  IsFailure r10, r4                    ; 33:5
    15  JumpIfFalse r10, -> 20
@@ -62,7 +62,7 @@ fn index.VisitsBackend.remove (src/index.sk8) params=2 captures=0 frame=9
     1  SqlNew r5                            ; 41:25
     2  SqlText r5, "DELETE FROM visits WHERE key = "
     3  SqlBind r5, r1, type string
-    4  Call r4, @skate.sql.Database.execute ; 41:9
+    4  Call r4, @skate.sql.Database.execute ; 41:17
     5  Move r2, r4
     6  IsFailure r6, r2                     ; 41:5
     7  JumpIfFalse r6, -> 12
@@ -80,10 +80,10 @@ fn index.VisitsBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=1
     1  SqlNew r5                            ; 45:25
     2  SqlText r5, "DELETE FROM visits WHERE expires <= "
     3  Move r7, r1                          ; 45:66
-    4  Call r7, @skate.timestamp.Timestamp.toMicroseconds
+    4  Call r7, @skate.timestamp.Timestamp.toMicroseconds ; 45:69
     5  Move r6, r7
     6  SqlBind r5, r6, type integer         ; 45:25
-    7  Call r4, @skate.sql.Database.execute ; 45:9
+    7  Call r4, @skate.sql.Database.execute ; 45:17
     8  Move r2, r4
     9  IsFailure r8, r2                     ; 45:5
    10  JumpIfFalse r8, -> 15
@@ -102,7 +102,7 @@ fn index.VisitsBackend.lock (src/index.sk8) params=3 captures=0 frame=18
     2  SqlText r11, "INSERT INTO locks (key, count) VALUES ("
     3  SqlBind r11, r1, type string
     4  SqlText r11, ", 1)\n            ON CONFLICT (key) DO UPDATE SET count = count + 1"
-    5  Call r10, @skate.sql.Database.execute ; 50:9
+    5  Call r10, @skate.sql.Database.execute ; 50:17
     6  Move r3, r10
     7  IsFailure r12, r3                    ; 50:5
     8  JumpIfFalse r12, -> 13
@@ -121,7 +121,7 @@ fn index.VisitsBackend.lock (src/index.sk8) params=3 captures=0 frame=18
    21  Move r12, r4                         ; 54:38
    22  Move r13, r5                         ; 54:55
    23  Move r14, r6                         ; 54:25
-   24  Call r12, @skate.lock.Lock.acquire
+   24  Call r12, @skate.lock.Lock.acquire   ; 54:30
    25  Move r7, r12
    26  IsFailure r15, r7                    ; 54:21
    27  JumpIfFalse r15, -> 32
@@ -144,7 +144,7 @@ fn index.FailingBackend.load (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 68:5
     1  Move r4, r1                          ; 68:21
-    2  Call r3, index.VisitsBackend.load    ; 68:5
+    2  Call r3, index.VisitsBackend.load    ; 68:16
     3  Move r2, r3
     4  Return r2
 
@@ -155,7 +155,7 @@ fn index.FailingBackend.save (src/index.sk8) params=4 captures=0 frame=9
     1  Move r6, r1                          ; 75:43
     2  Move r7, r2                          ; 75:48
     3  Move r8, r3                          ; 75:54
-    4  Call r5, index.VisitsBackend.save    ; 75:27
+    4  Call r5, index.VisitsBackend.save    ; 75:38
     5  Move r4, r5
     6  Return r4
 
@@ -164,7 +164,7 @@ fn index.FailingBackend.remove (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 78:5
     1  Move r4, r1                          ; 78:23
-    2  Call r3, index.VisitsBackend.remove  ; 78:5
+    2  Call r3, index.VisitsBackend.remove  ; 78:16
     3  Move r2, r3
     4  Return r2
 
@@ -173,7 +173,7 @@ fn index.FailingBackend.removeExpired (src/index.sk8) params=2 captures=0 frame=
     ; r0=self r1=at
     0  GetField r3, r0, .inner, #0          ; 81:5
     1  Move r4, r1                          ; 81:30
-    2  Call r3, index.VisitsBackend.removeExpired ; 81:5
+    2  Call r3, index.VisitsBackend.removeExpired ; 81:16
     3  Move r2, r3
     4  Return r2
 
@@ -216,9 +216,9 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=28
    17  Move r21, r3
    18  Move r22, r4                         ; 92:42
    19  Move r23, r5                         ; 92:18
-   20  Call r21, @skate.http.Response.answer
+   20  Call r21, @skate.http.Response.answer ; 92:35
    21  Move r17, r21
-   22  GetField r16, r17, .status, #2
+   22  GetField r16, r17, .status, #2       ; 92:18
    23  ToText r15, r16, s64
    24  LoadConst r24, " SessionBusy"        ; 92:16
    25  ConcatStr r14, r15, r24
@@ -243,14 +243,14 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=28
    44  Move r22, r8
    45  Move r23, r9                         ; 95:42
    46  Move r24, r10                        ; 95:18
-   47  Call r22, @skate.http.Response.answer
+   47  Call r22, @skate.http.Response.answer ; 95:35
    48  Move r18, r22
-   49  GetField r17, r18, .status, #2
+   49  GetField r17, r18, .status, #2       ; 95:18
    50  ToText r16, r17, s64
    51  LoadConst r25, " "                   ; 95:16
    52  ConcatStr r15, r16, r25
    53  Move r27, r7                         ; 95:59
-   54  CallRequired r27, required message, 1
+   54  CallRequired r27, required message, 1 ; 95:66
    55  Move r26, r27
    56  ConcatStr r14, r15, r26              ; 95:16
    57  Return r14
@@ -262,9 +262,9 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
     ; r0=response r1=line r2=arg0 r3=arg1 r4=arg2 r5=entry r6=arg0 r7=arg1 r8=arg3 r9=arg2 r10=arg4 r11=arg5 r12=arg6
     0  GetField r13, r0, .headers, #0       ; 102:21
     1  LoadConst r14, "set-cookie"          ; 102:42
-    2  Call r13, @skate.http.Headers.get    ; 102:21
+    2  Call r13, @skate.http.Headers.get    ; 102:38
     3  Move r1, r13
-    4  IsNull r15, r1
+    4  IsNull r15, r1                       ; 102:21
     5  JumpIfFalse r15, -> 7
     6  LoadConst r1, ""                     ; 102:59
     7  LoadConst r6, "GET"                  ; 103:27
@@ -278,7 +278,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    15  Move r21, r2
    16  Move r22, r3                         ; 103:79
    17  Move r23, r4                         ; 103:68
-   18  Call r21, @skate.string.string.split
+   18  Call r21, @skate.string.string.split ; 103:73
    19  Move r18, r21
    20  LoadInt r24, 0                       ; 103:85
    21  IndexGet r5, r18, r24                ; 103:67
@@ -329,7 +329,7 @@ fn index.carrying (src/index.sk8) params=1 captures=0 frame=52
    66  Move r49, r11
    67  Move r50, r12
    68  LoadConst r51, type {}
-   69  Call r44, @skate.http.Request.create
+   69  Call r44, @skate.http.Request.create ; 103:20
    70  Move r13, r44
    71  Return r13
 
@@ -340,9 +340,9 @@ fn index.count (src/index.sk8) params=1 captures=0 frame=8
     1  LoadConst r4, type integer           ; 107:17
     2  SqlNew r5                            ; 107:26
     3  SqlText r5, "SELECT COUNT(*) FROM visits"
-    4  Call r3, @skate.sql.Database.fetchOne ; 107:5
+    4  Call r3, @skate.sql.Database.fetchOne ; 107:8
     5  Move r1, r3
-    6  IsFailure r6, r1
+    6  IsFailure r6, r1                     ; 107:5
     7  JumpIfFalse r6, -> 11
     8  LoadConst r7, "count"                ; 107:69
     9  PanicWithCause r7, r1                ; 107:63
@@ -354,9 +354,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
     ; () => { broken: string, busy: string, keyLength: integer, locked: string, read: string, removed: integer, stored: integer }
     ; r0=result r1=db r2=result r3=result r4=backend r5=arg0 r6=arg1 r7=arg5 r8=arg2 r9=arg3 r10=arg4 r11=arg6 r12=arg7 r13=result r14=sessions r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=arg5 r21=arg6 r22=result r23=first r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=saved r30=again r31=arg0 r32=arg1 r33=arg2 r34=result r35=read r36=stored r37=result r38=key r39=arg0 r40=arg1 r41=arg5 r42=arg2 r43=arg3 r44=arg4 r45=arg6 r46=arg7 r47=result r48=held r49=busy r50=arg0 r51=arg1 r52=arg5 r53=arg2 r54=arg3 r55=arg4 r56=arg6 r57=arg7 r58=result r59=down r60=broken r61=result r62=result r63=ending r64=result r65=result r66=locks r67=whose r68=value r69=written r70=written r71=written r72=written r73=written r74=written r75=written
     0  LoadConst r76, "sqlite::memory:"     ; 118:38
-    1  Call r76, @skate.sql.Database.configure ; 118:19
+    1  Call r76, @skate.sql.Database.configure ; 118:28
     2  Move r0, r76
-    3  IsFailure r77, r0
+    3  IsFailure r77, r0                    ; 118:19
     4  JumpIfFalse r77, -> 8
     5  LoadConst r78, "settings"            ; 118:66
     6  PanicWithCause r78, r0               ; 118:60
@@ -365,9 +365,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
     9  Copy r77, r1                         ; 119:5
    10  SqlNew r78                           ; 120:9
    11  SqlText r78, "CREATE TABLE visits (key TEXT PRIMARY KEY, data TEXT NOT NULL, expires BIGINT NOT NULL)"
-   12  Call r77, @skate.sql.Database.execute ; 119:5
+   12  Call r77, @skate.sql.Database.execute ; 119:8
    13  Move r2, r77
-   14  IsFailure r79, r2
+   14  IsFailure r79, r2                    ; 119:5
    15  JumpIfFalse r79, -> 19
    16  LoadConst r80, "table"               ; 121:16
    17  PanicWithCause r80, r2               ; 121:10
@@ -376,9 +376,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
    20  Copy r77, r1                         ; 122:5
    21  SqlNew r78                           ; 122:16
    22  SqlText r78, "CREATE TABLE locks (key TEXT PRIMARY KEY, count INTEGER NOT NULL)"
-   23  Call r77, @skate.sql.Database.execute ; 122:5
+   23  Call r77, @skate.sql.Database.execute ; 122:8
    24  Move r3, r77
-   25  IsFailure r79, r3
+   25  IsFailure r79, r3                    ; 122:5
    26  JumpIfFalse r79, -> 30
    27  LoadConst r80, "table"               ; 123:15
    28  PanicWithCause r80, r3               ; 123:9
@@ -429,9 +429,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
    73  Move r103, r7                        ; 125:72
    74  Move r104, r11                       ; 125:25
    75  Move r105, r12
-   76  Call r98, @skate.session.SessionStore.create<Visitor>
+   76  Call r98, @skate.session.SessionStore.create<Visitor> ; 125:38
    77  Move r13, r98
-   78  IsFailure r106, r13
+   78  IsFailure r106, r13                  ; 125:25
    79  JumpIfFalse r106, -> 83
    80  LoadConst r107, "create"             ; 125:87
    81  PanicWithCause r107, r13             ; 125:81
@@ -478,12 +478,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   122  Move r104, r20
   123  Move r105, r21
   124  LoadConst r106, type {}
-  125  Call r99, @skate.http.Request.create
+  125  Call r99, @skate.http.Request.create ; 127:44
   126  Move r77, r99
   127  LoadConst r78, type Visitor          ; 127:22
-  128  Call r76, @skate.session.SessionStore.lock<Visitor>
+  128  Call r76, @skate.session.SessionStore.lock<Visitor> ; 127:31
   129  Move r22, r76
-  130  IsFailure r107, r22
+  130  IsFailure r107, r22                  ; 127:22
   131  JumpIfFalse r107, -> 135
   132  LoadConst r108, "lock"               ; 127:73
   133  PanicWithCause r108, r22             ; 127:67
@@ -504,9 +504,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   148  Move r83, r26                        ; 128:59
   149  Move r84, r27                        ; 128:22
   150  LoadConst r85, type Visitor
-  151  Call r81, @skate.session.Session.save<Visitor>
+  151  Call r81, @skate.session.Session.save<Visitor> ; 128:28
   152  Move r28, r81
-  153  IsFailure r86, r28
+  153  IsFailure r86, r28                   ; 128:22
   154  JumpIfFalse r86, -> 158
   155  LoadConst r87, "save"                ; 128:86
   156  PanicWithCause r87, r28              ; 128:80
@@ -525,9 +525,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   169  Move r79, r32                        ; 130:35
   170  Move r80, r33                        ; 130:21
   171  LoadConst r81, type Visitor
-  172  Call r78, @skate.session.SessionStore.read<Visitor>
+  172  Call r78, @skate.session.SessionStore.read<Visitor> ; 130:30
   173  Move r34, r78
-  174  IsFailure r82, r34
+  174  IsFailure r82, r34                   ; 130:21
   175  JumpIfFalse r82, -> 179
   176  LoadConst r83, "read"                ; 130:51
   177  PanicWithCause r83, r34              ; 130:45
@@ -540,9 +540,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   184  LoadConst r77, type string           ; 133:32
   185  SqlNew r78                           ; 133:40
   186  SqlText r78, "SELECT key FROM visits"
-  187  Call r76, @skate.sql.Database.fetchOne ; 133:20
+  187  Call r76, @skate.sql.Database.fetchOne ; 133:23
   188  Move r37, r76
-  189  IsFailure r79, r37
+  189  IsFailure r79, r37                   ; 133:20
   190  JumpIfFalse r79, -> 194
   191  LoadConst r80, "key"                 ; 133:78
   192  PanicWithCause r80, r37              ; 133:72
@@ -593,9 +593,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   237  Move r105, r41                       ; 139:18
   238  Move r106, r45                       ; 136:21
   239  Move r107, r46
-  240  Call r100, @skate.session.SessionStore.create<Visitor>
+  240  Call r100, @skate.session.SessionStore.create<Visitor> ; 136:34
   241  Move r47, r100
-  242  IsFailure r108, r47
+  242  IsFailure r108, r47                  ; 136:21
   243  JumpIfFalse r108, -> 247
   244  LoadConst r109, "create"             ; 140:16
   245  PanicWithCause r109, r47             ; 140:10
@@ -608,7 +608,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   252  MakeClosure r83, index.main#1        ; 142:46
   253  Move r80, r83
   254  LoadConst r81, type Visitor          ; 142:9
-  255  Call r77, @skate.session.SessionStore.update<Visitor>
+  255  Call r77, @skate.session.SessionStore.update<Visitor> ; 142:14
   256  Move r76, r77
   257  Call r76, index.answered             ; 141:21
   258  Move r49, r76
@@ -657,9 +657,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   301  Move r105, r52                       ; 149:18
   302  Move r106, r56                       ; 146:21
   303  Move r107, r57
-  304  Call r100, @skate.session.SessionStore.create<Visitor>
+  304  Call r100, @skate.session.SessionStore.create<Visitor> ; 146:34
   305  Move r58, r100
-  306  IsFailure r108, r58
+  306  IsFailure r108, r58                  ; 146:21
   307  JumpIfFalse r108, -> 311
   308  LoadConst r109, "create"             ; 150:16
   309  PanicWithCause r109, r58             ; 150:10
@@ -672,7 +672,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   316  MakeClosure r83, index.main#2        ; 152:46
   317  Move r80, r83
   318  LoadConst r81, type Visitor          ; 152:9
-  319  Call r77, @skate.session.SessionStore.update<Visitor>
+  319  Call r77, @skate.session.SessionStore.update<Visitor> ; 152:14
   320  Move r76, r77
   321  Call r76, index.answered             ; 151:23
   322  Move r60, r76
@@ -680,9 +680,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   324  Copy r78, r30                        ; 158:19
   325  LoadBool r79, true                   ; 158:42
   326  LoadConst r80, type Visitor          ; 158:5
-  327  Call r77, @skate.session.SessionStore.read<Visitor>
+  327  Call r77, @skate.session.SessionStore.read<Visitor> ; 158:14
   328  Move r61, r77
-  329  IsFailure r81, r61
+  329  IsFailure r81, r61                   ; 158:5
   330  JumpIfFalse r81, -> 334
   331  LoadConst r82, "read"                ; 158:57
   332  PanicWithCause r82, r61              ; 158:51
@@ -691,9 +691,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   335  Move r76, r14                        ; 159:23
   336  Move r77, r30                        ; 159:37
   337  LoadConst r78, type Visitor          ; 159:23
-  338  Call r76, @skate.session.SessionStore.lock<Visitor>
+  338  Call r76, @skate.session.SessionStore.lock<Visitor> ; 159:32
   339  Move r62, r76
-  340  IsFailure r79, r62
+  340  IsFailure r79, r62                   ; 159:23
   341  JumpIfFalse r79, -> 345
   342  LoadConst r80, "lock"                ; 159:53
   343  PanicWithCause r80, r62              ; 159:47
@@ -702,9 +702,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   346  Move r77, r63                        ; 160:5
   347  Call r79, @skate.test.createResponse ; 160:19
   348  Move r78, r79
-  349  Call r77, @skate.session.Session.remove ; 160:5
+  349  Call r77, @skate.session.Session.remove ; 160:12
   350  Move r64, r77
-  351  IsFailure r80, r64
+  351  IsFailure r80, r64                   ; 160:5
   352  JumpIfFalse r80, -> 356
   353  LoadConst r81, "remove"              ; 160:46
   354  PanicWithCause r81, r64              ; 160:40
@@ -714,9 +714,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   358  LoadConst r77, type { count: integer, key: string } ; 162:9
   359  SqlNew r78                           ; 163:9
   360  SqlText r78, "SELECT key, count FROM locks"
-  361  Call r76, @skate.sql.Database.fetchOne ; 161:22
+  361  Call r76, @skate.sql.Database.fetchOne ; 161:25
   362  Move r65, r76
-  363  IsFailure r79, r65
+  363  IsFailure r79, r65                   ; 161:22
   364  JumpIfFalse r79, -> 368
   365  LoadConst r80, "locks"               ; 164:16
   366  PanicWithCause r80, r65              ; 164:10
@@ -740,7 +740,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=110
   384  LoadConst r69, "none"                ; 168:29
   385  Move r70, r36                        ; 169:9
   386  Move r80, r38                        ; 170:20
-  387  Call r80, @skate.string.string.length
+  387  Call r80, @skate.string.string.length ; 170:24
   388  Move r71, r80
   389  Move r81, r1                         ; 171:24
   390  Call r81, index.count                ; 171:18

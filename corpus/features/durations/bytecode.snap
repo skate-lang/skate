@@ -6,7 +6,7 @@ fn index.iso (src/index.sk8) params=1 captures=0 frame=12
     ; (text: string) => string
     ; r0=text r1=matched r2=parsed
     0  Move r4, r0                          ; 12:64
-    1  Call r4, @skate.timestamp.Duration.parse ; 12:49
+    1  Call r4, @skate.timestamp.Duration.parse ; 12:58
     2  Move r1, r4
     3  IsFailure r6, r1                     ; 12:42
     4  LoadBool r5, false
@@ -24,7 +24,7 @@ fn index.iso (src/index.sk8) params=1 captures=0 frame=12
    16  JumpIfFalse r8, -> 22
    17  UnwrapOk r2, r1
    18  Move r11, r2                         ; 14:25
-   19  Call r11, @skate.timestamp.Duration.toIso
+   19  Call r11, @skate.timestamp.Duration.toIso ; 14:32
    20  Move r3, r11
    21  Jump -> 23                           ; 12:42
    22  Unreachable
@@ -34,9 +34,9 @@ fn index.span (src/index.sk8) params=1 captures=0 frame=6
     ; (text: string) => Duration
     ; r0=text r1=result
     0  Move r3, r0                          ; 17:60
-    1  Call r3, @skate.timestamp.Duration.parse ; 17:45
+    1  Call r3, @skate.timestamp.Duration.parse ; 17:54
     2  Move r1, r3
-    3  IsFailure r4, r1
+    3  IsFailure r4, r1                     ; 17:45
     4  JumpIfFalse r4, -> 8
     5  LoadConst r5, "a duration"           ; 17:75
     6  PanicWithCause r5, r1                ; 17:69
@@ -48,7 +48,7 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=10
     ; (text: string) => string
     ; r0=text r1=matched
     0  Move r3, r0                          ; 19:65
-    1  Call r3, @skate.timestamp.Duration.parse ; 19:50
+    1  Call r3, @skate.timestamp.Duration.parse ; 19:59
     2  Move r1, r3
     3  IsFailure r5, r1                     ; 19:43
     4  LoadBool r4, false
@@ -73,26 +73,26 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
     ; () => { arithmetic: string, backward: integer[], counts: integer[], equal: string, exact: string, json: string, lifetime: string, parsed: string[], refused: string, rounded: integer[], shown: string }
     ; r0=start r1=later r2=result r3=microsecond r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=result r9=settings r10=arg0 r11=arg1 r12=arg2 r13=arg3 r14=result r15=wait r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written
     0  LoadInt r27, 1700000000              ; 37:44
-    1  Call r27, @skate.timestamp.Timestamp.fromSeconds ; 37:22
+    1  Call r27, @skate.timestamp.Timestamp.fromSeconds ; 37:32
     2  Move r0, r27
     3  Copy r29, r0                         ; 39:49
-    4  Call r29, @skate.timestamp.Timestamp.toMicroseconds
+    4  Call r29, @skate.timestamp.Timestamp.toMicroseconds ; 39:55
     5  Move r28, r29
     6  LoadInt r30, 1                       ; 39:74
     7  AddS64 r27, r28, r30                 ; 39:49
-    8  Call r27, @skate.timestamp.Timestamp.fromMicroseconds ; 39:22
+    8  Call r27, @skate.timestamp.Timestamp.fromMicroseconds ; 39:32
     9  Move r1, r27
    10  LoadConst r27, "PT0.000001S"         ; 40:43
-   11  Call r27, @skate.timestamp.Duration.parse ; 40:28
+   11  Call r27, @skate.timestamp.Duration.parse ; 40:37
    12  Move r2, r27
-   13  IsFailure r28, r2
+   13  IsFailure r28, r2                    ; 40:28
    14  JumpIfFalse r28, -> 18
    15  LoadConst r29, "a microsecond"       ; 40:67
    16  PanicWithCause r29, r2               ; 40:61
    17  Jump -> 19                           ; 40:28
    18  UnwrapOk r3, r2
    19  LoadConst r4, type Settings          ; 41:50
-   20  Call r27, @skate.process.ProfileParameters.read ; 41:60
+   20  Call r27, @skate.process.ProfileParameters.read ; 41:78
    21  Move r5, r27
    22  Copy r28, r4                         ; 41:50
    23  Copy r29, r5                         ; 41:60
@@ -107,9 +107,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
    32  Move r34, r5                         ; 41:60
    33  Move r35, r6                         ; 41:25
    34  Move r36, r7
-   35  Call r33, @skate.process.ProfileParameters.decode
+   35  Call r33, @skate.process.ProfileParameters.decode ; 41:43
    36  Move r8, r33
-   37  IsFailure r37, r8
+   37  IsFailure r37, r8                    ; 41:25
    38  JumpIfFalse r37, -> 42
    39  LoadConst r38, "the parameters fit"  ; 42:15
    40  PanicWithCause r38, r8               ; 42:9
@@ -130,70 +130,70 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
    55  Move r33, r11                        ; 43:39
    56  Move r34, r12                        ; 43:21
    57  Move r35, r13
-   58  Call r32, @skate.json.Json.decode
+   58  Call r32, @skate.json.Json.decode    ; 43:26
    59  Move r14, r32
-   60  IsFailure r36, r14
+   60  IsFailure r36, r14                   ; 43:21
    61  JumpIfFalse r36, -> 65
    62  LoadConst r37, "valid JSON"          ; 43:71
    63  PanicWithCause r37, r14              ; 43:65
    64  Jump -> 66                           ; 43:21
    65  UnwrapOk r15, r14
    66  LoadInt r34, 1                       ; 47:39
-   67  Call r34, @skate.timestamp.Duration.fromMilliseconds ; 47:13
+   67  Call r34, @skate.timestamp.Duration.fromMilliseconds ; 47:22
    68  Move r33, r34
-   69  Call r33, @skate.timestamp.Duration.toMilliseconds
+   69  Call r33, @skate.timestamp.Duration.toMilliseconds ; 47:42
    70  Move r28, r33
    71  LoadInt r36, 2                       ; 48:34
-   72  Call r36, @skate.timestamp.Duration.fromSeconds ; 48:13
+   72  Call r36, @skate.timestamp.Duration.fromSeconds ; 48:22
    73  Move r35, r36
-   74  Call r35, @skate.timestamp.Duration.toSeconds
+   74  Call r35, @skate.timestamp.Duration.toSeconds ; 48:37
    75  Move r29, r35
    76  LoadInt r38, 3                       ; 49:34
-   77  Call r38, @skate.timestamp.Duration.fromMinutes ; 49:13
+   77  Call r38, @skate.timestamp.Duration.fromMinutes ; 49:22
    78  Move r37, r38
-   79  Call r37, @skate.timestamp.Duration.toMinutes
+   79  Call r37, @skate.timestamp.Duration.toMinutes ; 49:37
    80  Move r30, r37
    81  LoadInt r40, 4                       ; 50:32
-   82  Call r40, @skate.timestamp.Duration.fromHours ; 50:13
+   82  Call r40, @skate.timestamp.Duration.fromHours ; 50:22
    83  Move r39, r40
-   84  Call r39, @skate.timestamp.Duration.toHours
+   84  Call r39, @skate.timestamp.Duration.toHours ; 50:35
    85  Move r31, r39
    86  LoadInt r42, 5                       ; 51:31
-   87  Call r42, @skate.timestamp.Duration.fromDays ; 51:13
+   87  Call r42, @skate.timestamp.Duration.fromDays ; 51:22
    88  Move r41, r42
-   89  Call r41, @skate.timestamp.Duration.toDays
+   89  Call r41, @skate.timestamp.Duration.toDays ; 51:34
    90  Move r32, r41
    91  MakeArray r16, r28, 5                ; 46:17
    92  LoadInt r47, 90                      ; 55:34
-   93  Call r47, @skate.timestamp.Duration.fromMinutes ; 55:13
+   93  Call r47, @skate.timestamp.Duration.fromMinutes ; 55:22
    94  Move r46, r47
-   95  Call r46, @skate.timestamp.Duration.toHours
+   95  Call r46, @skate.timestamp.Duration.toHours ; 55:38
    96  Move r43, r46
    97  LoadInt r49, 47                      ; 56:32
-   98  Call r49, @skate.timestamp.Duration.fromHours ; 56:13
+   98  Call r49, @skate.timestamp.Duration.fromHours ; 56:22
    99  Move r48, r49
-  100  Call r48, @skate.timestamp.Duration.toDays
+  100  Call r48, @skate.timestamp.Duration.toDays ; 56:36
   101  Move r44, r48
   102  LoadInt r52, 90                      ; 57:36
-  103  Call r52, @skate.timestamp.Duration.fromMinutes ; 57:15
+  103  Call r52, @skate.timestamp.Duration.fromMinutes ; 57:24
   104  Move r51, r52
   105  Call r51, @skate.timestamp.@negate   ; 57:14
   106  Move r50, r51
-  107  Call r50, @skate.timestamp.Duration.toHours ; 57:13
+  107  Call r50, @skate.timestamp.Duration.toHours ; 57:41
   108  Move r45, r50
   109  MakeArray r17, r43, 3                ; 54:18
   110  LoadInt r56, -1                      ; 59:42
-  111  Call r56, @skate.timestamp.Duration.fromSeconds ; 59:20
+  111  Call r56, @skate.timestamp.Duration.fromSeconds ; 59:29
   112  Move r55, r56
-  113  Call r55, @skate.timestamp.Duration.toSeconds
+  113  Call r55, @skate.timestamp.Duration.toSeconds ; 59:45
   114  Move r53, r55
   115  LoadInt r60, 1                       ; 59:77
-  116  Call r60, @skate.timestamp.Duration.fromDays ; 59:59
+  116  Call r60, @skate.timestamp.Duration.fromDays ; 59:68
   117  Move r58, r60
   118  LoadInt r59, -2                      ; 59:83
   119  Call r58, @skate.timestamp.@multiply ; 59:59
   120  Move r57, r58
-  121  Call r57, @skate.timestamp.Duration.toDays ; 59:58
+  121  Call r57, @skate.timestamp.Duration.toDays ; 59:86
   122  Move r54, r57
   123  MakeArray r18, r53, 2                ; 59:19
   124  LoadConst r67, "1h30m"               ; 61:23
@@ -210,7 +210,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   135  Call r74, index.span                 ; 61:53
   136  Move r73, r74
   137  LoadInt r76, 14                      ; 61:86
-  138  Call r76, @skate.timestamp.Duration.fromDays ; 61:68
+  138  Call r76, @skate.timestamp.Duration.fromDays ; 61:77
   139  Move r75, r76
   140  Eq r72, r73, r75                     ; 61:53
   141  ToText r71, r72, s64
@@ -221,7 +221,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   146  Call r81, index.span                 ; 61:92
   147  Move r80, r81
   148  LoadInt r83, 250                     ; 61:137
-  149  Call r83, @skate.timestamp.Duration.fromMilliseconds ; 61:111
+  149  Call r83, @skate.timestamp.Duration.fromMilliseconds ; 61:120
   150  Move r82, r83
   151  Eq r79, r80, r82                     ; 61:92
   152  ToText r78, r79, s64
@@ -273,22 +273,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   198  LoadConst r121, "999999999999d"      ; 89:13
   199  MakeArray r106, r108, 14             ; 75:18
   200  MakeClosure r107, index.read         ; 90:15
-  201  Call r106, @skate.array.$Item[].map  ; 75:18
+  201  Call r106, @skate.array.$Item[].map  ; 90:11
   202  Move r104, r106
   203  LoadConst r105, ""                   ; 90:26
-  204  Call r104, @skate.array.string[].join ; 75:18
+  204  Call r104, @skate.array.string[].join ; 90:21
   205  Move r21, r104
   206  Move r123, r1                        ; 92:17
   207  Copy r124, r0                        ; 92:25
   208  Call r123, @skate.timestamp.@subtract~2 ; 92:17
   209  Move r122, r123
-  210  Call r122, @skate.timestamp.Duration.toIso ; 92:16
+  210  Call r122, @skate.timestamp.Duration.toIso ; 92:32
   211  Move r22, r122
   212  LoadInt r138, 1                      ; 93:42
-  213  Call r138, @skate.timestamp.Duration.fromHours ; 93:23
+  213  Call r138, @skate.timestamp.Duration.fromHours ; 93:32
   214  Move r136, r138
   215  LoadInt r139, 30                     ; 93:68
-  216  Call r139, @skate.timestamp.Duration.fromMinutes ; 93:47
+  216  Call r139, @skate.timestamp.Duration.fromMinutes ; 93:56
   217  Move r137, r139
   218  Call r136, @skate.timestamp.@add~2   ; 93:23
   219  Move r135, r136
@@ -309,7 +309,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   234  LoadConst r147, " "
   235  ConcatStr r131, r132, r147
   236  LoadInt r151, 5                      ; 93:126
-  237  Call r151, @skate.timestamp.Duration.fromMinutes ; 93:105
+  237  Call r151, @skate.timestamp.Duration.fromMinutes ; 93:114
   238  Move r150, r151
   239  Call r150, @skate.timestamp.@negate  ; 93:104
   240  Move r149, r150
@@ -319,7 +319,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   244  LoadConst r152, " "
   245  ConcatStr r129, r130, r152
   246  LoadInt r157, 1                      ; 93:149
-  247  Call r157, @skate.timestamp.Duration.fromDays ; 93:131
+  247  Call r157, @skate.timestamp.Duration.fromDays ; 93:140
   248  Move r155, r157
   249  LoadInt r156, 2                      ; 93:154
   250  Call r155, @skate.timestamp.@multiply ; 93:131
@@ -330,10 +330,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   255  LoadConst r158, " "
   256  ConcatStr r127, r128, r158
   257  LoadInt r164, 1                      ; 93:176
-  258  Call r164, @skate.timestamp.Duration.fromDays ; 93:158
+  258  Call r164, @skate.timestamp.Duration.fromDays ; 93:167
   259  Move r162, r164
   260  LoadInt r165, 23                     ; 93:200
-  261  Call r165, @skate.timestamp.Duration.fromHours ; 93:181
+  261  Call r165, @skate.timestamp.Duration.fromHours ; 93:190
   262  Move r163, r165
   263  Call r162, @skate.timestamp.@compare~2 ; 93:158
   264  Move r161, r162
@@ -344,10 +344,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   269  LoadConst r167, " "
   270  ConcatStr r125, r126, r167
   271  LoadInt r173, 1                      ; 93:224
-  272  Call r173, @skate.timestamp.Duration.fromDays ; 93:206
+  272  Call r173, @skate.timestamp.Duration.fromDays ; 93:215
   273  Move r171, r173
   274  LoadInt r174, 24                     ; 93:248
-  275  Call r174, @skate.timestamp.Duration.fromHours ; 93:229
+  275  Call r174, @skate.timestamp.Duration.fromHours ; 93:238
   276  Move r172, r174
   277  Call r171, @skate.timestamp.@compare~2 ; 93:206
   278  Move r170, r171
@@ -357,10 +357,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   282  ConcatStr r23, r125, r168            ; 93:21
   283  LoadConst r178, type Wait            ; 94:29
   284  LoadInt r181, 14                     ; 94:66
-  285  Call r181, @skate.timestamp.Duration.fromDays ; 94:48
+  285  Call r181, @skate.timestamp.Duration.fromDays ; 94:57
   286  Move r180, r181
   287  MakeRecord r179, Wait, r180          ; 94:40
-  288  Call r178, @skate.json.Json.encode   ; 94:17
+  288  Call r178, @skate.json.Json.encode   ; 94:22
   289  Move r177, r178
   290  LoadConst r182, " "                  ; 94:15
   291  ConcatStr r176, r177, r182
@@ -369,11 +369,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=201
   294  Move r183, r184
   295  ConcatStr r24, r176, r183            ; 94:15
   296  GetField r185, r9, .sessionLifetime, #0 ; 95:19
-  297  Call r185, @skate.timestamp.Duration.toIso
+  297  Call r185, @skate.timestamp.Duration.toIso ; 95:44
   298  Move r25, r185
   299  LoadConst r186, "wait "              ; 96:16
   300  LoadInt r189, 2                      ; 96:44
-  301  Call r189, @skate.timestamp.Duration.fromMinutes ; 96:23
+  301  Call r189, @skate.timestamp.Duration.fromMinutes ; 96:32
   302  Move r188, r189
   303  Call r188, @skate.timestamp.@toString~2
   304  Move r187, r188

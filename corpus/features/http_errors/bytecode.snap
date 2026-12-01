@@ -61,7 +61,7 @@ fn index.parse (src/index.sk8) params=1 captures=0 frame=22
    13  Move r16, r2                         ; 29:48
    14  Move r17, r3                         ; 29:30
    15  Move r18, r4
-   16  Call r15, @skate.json.Json.decode
+   16  Call r15, @skate.json.Json.decode    ; 29:35
    17  Move r5, r15
    18  IsFailure r19, r5                    ; 29:26
    19  JumpIfFalse r19, -> 24
@@ -70,7 +70,7 @@ fn index.parse (src/index.sk8) params=1 captures=0 frame=22
    22  Return r21
    23  Return r20
    24  UnwrapOk r9, r5
-   25  Call r8, @skate.json.Json.encode     ; 29:8
+   25  Call r8, @skate.json.Json.encode     ; 29:13
    26  Move r7, r8
    27  MakeOk r6, r7                        ; 29:5
    28  Return r6
@@ -128,13 +128,13 @@ fn index.answer#1 (src/index.sk8) params=1 captures=0 frame=13
     2  JumpIfFalse r4, -> 15
     3  Move r2, r1
     4  Copy r8, r2                          ; 38:35
-    5  CallRequired r8, required status, 1
+    5  CallRequired r8, required status, 1  ; 38:37
     6  Move r7, r8
     7  ToText r6, r7, s64
     8  LoadConst r9, " "                    ; 38:33
     9  ConcatStr r5, r6, r9
    10  Move r11, r2                         ; 38:46
-   11  CallRequired r11, required message, 1
+   11  CallRequired r11, required message, 1 ; 38:48
    12  Move r10, r11
    13  ConcatStr r3, r5, r10                ; 38:33
    14  Jump -> 20                           ; 37:13

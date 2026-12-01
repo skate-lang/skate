@@ -7,7 +7,7 @@ fn index.Product.price (src/index.sk8) params=1 captures=0 frame=4
     ; r0=self
     0  GetField r2, r0, .cents, #2          ; 18:39
     1  LoadInt r3, 100                      ; 18:62
-    2  Call r2, @skate.number.integer.divideWhole ; 18:39
+    2  Call r2, @skate.number.integer.divideWhole ; 18:50
     3  Move r1, r2
     4  Return r1
 
@@ -15,9 +15,9 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 14:27
-    1  Call r3, @skate.string.string.trim
+    1  Call r3, @skate.string.string.trim   ; 14:31
     2  Move r2, r3
-    3  Call r2, @skate.string.string.toUpperCase
+    3  Call r2, @skate.string.string.toUpperCase ; 14:38
     4  Move r1, r2
     5  Return r1
 
@@ -33,7 +33,7 @@ fn index.labelOf (src/index.sk8) params=1 captures=0 frame=3
     ; (named: Named) => string
     ; r0=named
     0  Move r2, r0                          ; 30:46
-    1  CallRequired r2, required label, 1
+    1  CallRequired r2, required label, 1   ; 30:52
     2  Move r1, r2
     3  Return r1
 
@@ -41,7 +41,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=12
     ; () => Result<string, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=mug
     0  LoadConst r6, "sqlite::memory:"      ; 36:42
-    1  Call r6, @skate.sql.Database.configure ; 36:23
+    1  Call r6, @skate.sql.Database.configure ; 36:32
     2  Move r0, r6
     3  IsFailure r7, r0                     ; 36:19
     4  JumpIfFalse r7, -> 9
@@ -53,7 +53,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=12
    10  Copy r7, r1                          ; 37:9
    11  SqlNew r8                            ; 37:20
    12  SqlText r8, "CREATE TABLE products (title TEXT, sku TEXT, cents INTEGER)"
-   13  Call r7, @skate.sql.Database.execute ; 37:9
+   13  Call r7, @skate.sql.Database.execute ; 37:12
    14  Move r2, r7
    15  IsFailure r9, r2                     ; 37:5
    16  JumpIfFalse r9, -> 21
@@ -65,7 +65,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=12
    22  Copy r7, r1                          ; 38:9
    23  SqlNew r8                            ; 38:20
    24  SqlText r8, "INSERT INTO products VALUES ('Mug', ' q-9', 500)"
-   25  Call r7, @skate.sql.Database.execute ; 38:9
+   25  Call r7, @skate.sql.Database.execute ; 38:12
    26  Move r3, r7
    27  IsFailure r9, r3                     ; 38:5
    28  JumpIfFalse r9, -> 33
@@ -78,7 +78,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=12
    35  LoadConst r7, type Product           ; 39:36
    36  SqlNew r8                            ; 39:45
    37  SqlText r8, "SELECT title, sku, cents FROM products"
-   38  Call r6, @skate.sql.Database.fetchOne ; 39:24
+   38  Call r6, @skate.sql.Database.fetchOne ; 39:27
    39  Move r4, r6
    40  IsFailure r9, r4                     ; 39:20
    41  JumpIfFalse r9, -> 46
@@ -118,7 +118,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    21  Move r0, r57
    22  Move r55, r56
    23  Copy r59, r0                         ; 65:5
-   24  Call r59, index.Product.price
+   24  Call r59, index.Product.price        ; 65:10
    25  Move r58, r59
    26  LoadInt r60, 1                       ; 65:19
    27  AddS64 r57, r58, r60                 ; 65:5
@@ -141,9 +141,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    44  Move r61, r4                         ; 66:42
    45  Move r62, r5                         ; 66:21
    46  Move r63, r6
-   47  Call r60, @skate.json.Json.decode
+   47  Call r60, @skate.json.Json.decode    ; 66:26
    48  Move r7, r60
-   49  IsFailure r64, r7
+   49  IsFailure r64, r7                    ; 66:21
    50  JumpIfFalse r64, -> 54
    51  LoadConst r65, "a desk"              ; 67:15
    52  PanicWithCause r65, r7               ; 67:9
@@ -164,9 +164,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    67  Move r61, r10                        ; 68:46
    68  Move r62, r11                        ; 68:23
    69  Move r63, r12
-   70  Call r60, @skate.json.Json.decode
+   70  Call r60, @skate.json.Json.decode    ; 68:28
    71  Move r13, r60
-   72  IsFailure r64, r13
+   72  IsFailure r64, r13                   ; 68:23
    73  JumpIfFalse r64, -> 77
    74  LoadConst r65, "a list"              ; 69:15
    75  PanicWithCause r65, r13              ; 69:9
@@ -211,7 +211,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   114  Move r78, r20                        ; 70:23
   115  Move r79, r21
   116  LoadConst r80, type {}
-  117  Call r73, @skate.http.Request.create
+  117  Call r73, @skate.http.Request.create ; 70:31
   118  Move r22, r73
   119  Move r23, r22                        ; 76:20
   120  LoadConst r24, type Product          ; 76:38
@@ -228,9 +228,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   131  LoadConst r61, type Product          ; 76:38
   132  Move r62, r25                        ; 76:20
   133  Move r63, r26
-  134  Call r60, @skate.http.Request.decodeForm
+  134  Call r60, @skate.http.Request.decodeForm ; 76:27
   135  Move r27, r60
-  136  IsFailure r64, r27
+  136  IsFailure r64, r27                   ; 76:20
   137  JumpIfFalse r64, -> 141
   138  LoadConst r65, "a form"              ; 76:56
   139  PanicWithCause r65, r27              ; 76:50
@@ -281,7 +281,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   184  Move r84, r34
   185  Move r85, r35
   186  LoadConst r86, type {}
-  187  Call r79, @skate.http.Request.create
+  187  Call r79, @skate.http.Request.create ; 77:30
   188  Move r36, r79
   189  GetField r55, r36, .url, #3          ; 82:20
   190  GetField r37, r55, .query, #5
@@ -299,9 +299,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   202  LoadConst r62, type Product          ; 82:43
   203  Move r63, r39                        ; 82:20
   204  Move r64, r40
-  205  Call r61, @skate.http.Query.decode
+  205  Call r61, @skate.http.Query.decode   ; 82:36
   206  Move r41, r61
-  207  IsFailure r65, r41
+  207  IsFailure r65, r41                   ; 82:20
   208  JumpIfFalse r65, -> 212
   209  LoadConst r66, "a query"             ; 82:61
   210  PanicWithCause r66, r41              ; 82:55
@@ -328,9 +328,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   231  Move r66, r44                        ; 83:48
   232  Move r67, r45                        ; 83:20
   233  Move r68, r46
-  234  Call r65, @skate.process.Environment.decode
+  234  Call r65, @skate.process.Environment.decode ; 83:32
   235  Move r47, r65
-  236  IsFailure r69, r47
+  236  IsFailure r69, r47                   ; 83:20
   237  JumpIfFalse r69, -> 241
   238  LoadConst r70, "the environment"     ; 84:15
   239  PanicWithCause r70, r47              ; 84:9
@@ -363,7 +363,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   266  LoadConst r78, " "                   ; 91:19
   267  ConcatStr r75, r76, r78
   268  Copy r81, r0                         ; 91:34
-  269  Call r81, index.Product.price
+  269  Call r81, index.Product.price        ; 91:39
   270  Move r80, r81
   271  ToText r79, r80, s64
   272  ConcatStr r60, r75, r79              ; 91:19

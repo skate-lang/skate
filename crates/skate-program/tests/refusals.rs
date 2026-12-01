@@ -80,8 +80,8 @@ fn a_trap_that_carries_diagnostics_refuses_the_load_with_them() {
     };
     assert_eq!(diagnostic.code, "E0001");
     assert_eq!(diagnostic.message, "shouting isn't allowed here");
-    // Each label on the word at its line and column: the call's start,
-    // `quiet`, and the line before's first word.
+    // Each label on the word at its line and column: the name called,
+    // `toUpperCase`, and the line before's first word.
     let text = &files.get(diagnostic.labels[0].span.file).text;
     let labelled: Vec<(&str, &str, bool)> = diagnostic
         .labels
@@ -97,7 +97,7 @@ fn a_trap_that_carries_diagnostics_refuses_the_load_with_them() {
     assert_eq!(
         labelled,
         [
-            ("quiet", "shouts", true),
+            ("toUpperCase", "shouts", true),
             ("constant", "said quietly first", false),
         ]
     );
@@ -105,7 +105,7 @@ fn a_trap_that_carries_diagnostics_refuses_the_load_with_them() {
     assert_eq!(
         diagnostic.notes,
         [
-            "and in a file that isn't there (src/elsewhere.sk8:2:17)",
+            "and in a file that isn't there (src/elsewhere.sk8:2:23)",
             "A note."
         ]
     );
@@ -137,11 +137,11 @@ fn without_the_source_a_trap_says_its_diagnostics_with_their_lines() {
     assert_eq!(
         trap.to_string(),
         "shouting refused
-    at loud (src/index.sk8:2:17)
+    at loud (src/index.sk8:2:23)
 error[E0001]: shouting isn't allowed here
-    src/index.sk8:2:17: shouts
+    src/index.sk8:2:23: shouts
     src/index.sk8:1:1: said quietly first
-    src/elsewhere.sk8:2:17: and in a file that isn't there
+    src/elsewhere.sk8:2:23: and in a file that isn't there
     note: A note.
     help: say it quietly"
     );

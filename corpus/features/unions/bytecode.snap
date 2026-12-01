@@ -6,7 +6,7 @@ fn index.Card.initial (src/index.sk8) params=1 captures=0 frame=3
     ; (self: Card) => string
     ; r0=self
     0  GetField r2, r0, .holder, #0         ; 8:40
-    1  Call r2, @skate.string.string.toUpperCase
+    1  Call r2, @skate.string.string.toUpperCase ; 8:52
     2  Move r1, r2
     3  Return r1
 
@@ -14,7 +14,7 @@ fn index.Transfer.initial (src/index.sk8) params=1 captures=0 frame=3
     ; (self: Transfer) => string
     ; r0=self
     0  GetField r2, r0, .bank, #1           ; 13:40
-    1  Call r2, @skate.string.string.toUpperCase
+    1  Call r2, @skate.string.string.toUpperCase ; 13:50
     2  Move r1, r2
     3  Return r1
 
@@ -50,12 +50,12 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=8
     2  JumpIfFalse r3, -> 8
     3  Move r4, r1
     4  LoadConst r5, "paid by"              ; 28:69
-    5  Call r4, index.Card.describe         ; 28:52
+    5  Call r4, index.Card.describe         ; 28:60
     6  Move r2, r4
-    7  Jump -> 12
+    7  Jump -> 12                           ; 28:52
     8  Move r6, r1
     9  LoadConst r7, "paid by"              ; 28:69
-   10  Call r6, index.Transfer.describe     ; 28:52
+   10  Call r6, index.Transfer.describe     ; 28:60
    11  Move r2, r6
    12  Return r2
 
@@ -72,14 +72,14 @@ fn index.maybeDescribed (src/index.sk8) params=1 captures=0 frame=11
     7  JumpIfFalse r5, -> 13
     8  Move r6, r2
     9  LoadConst r7, "paid by"              ; 32:23
-   10  Call r6, index.Card.describe         ; 32:5
+   10  Call r6, index.Card.describe         ; 32:14
    11  Move r3, r6
-   12  Jump -> 17
+   12  Jump -> 17                           ; 32:5
    13  Move r8, r2
    14  LoadConst r9, "paid by"              ; 32:23
-   15  Call r8, index.Transfer.describe     ; 32:5
+   15  Call r8, index.Transfer.describe     ; 32:14
    16  Move r3, r8
-   17  IsNull r10, r3
+   17  IsNull r10, r3                       ; 32:5
    18  JumpIfFalse r10, -> 20
    19  LoadConst r3, "unpaid"               ; 32:37
    20  Return r3
@@ -126,7 +126,7 @@ fn index.greeted (src/index.sk8) params=1 captures=0 frame=3
     ; (someone: Admin | Owner) => string
     ; r0=someone
     0  Move r2, r0                          ; 53:56
-    1  Call r2, index.Person.greet
+    1  Call r2, index.Person.greet          ; 53:64
     2  Move r1, r2
     3  Return r1
 
@@ -159,9 +159,9 @@ fn index.nickname (src/index.sk8) params=1 captures=0 frame=6
     3  LoadNull r2
     4  Jump -> 8
     5  Move r4, r1
-    6  Call r4, @skate.string.string.trim
+    6  Call r4, @skate.string.string.trim   ; 67:60
     7  Move r2, r4
-    8  IsNull r5, r2
+    8  IsNull r5, r2                        ; 67:45
     9  JumpIfFalse r5, -> 11
    10  LoadConst r2, "n/a"                  ; 67:70
    11  Return r2
@@ -193,7 +193,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=108
    21  Call r27, index.holder               ; 89:22
    22  Move r26, r27
    23  Move r25, r2                         ; 89:9
-   24  Call r25, @skate.array.$Item[].push
+   24  Call r25, @skate.array.$Item[].push  ; 89:17
    25  Move r2, r26
    26  Move r24, r25
    27  Move r7, r6                          ; 93:20
@@ -209,7 +209,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=108
    37  Jump -> 39                           ; 93:13
    38  Unreachable
    39  Move r25, r3                         ; 92:9
-   40  Call r25, @skate.array.$Item[].push
+   40  Call r25, @skate.array.$Item[].push  ; 92:17
    41  Move r3, r26
    42  Move r24, r25
    43  Jump -> 14
@@ -250,14 +250,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=108
    78  Move r41, r42
    79  ConcatStr r15, r37, r41              ; 101:21
    80  Copy r45, r0                         ; 102:20
-   81  Call r45, index.Card.initial
+   81  Call r45, index.Card.initial         ; 102:26
    82  Move r44, r45
    83  LoadConst r46, "/"                   ; 102:18
    84  ConcatStr r43, r44, r46
    85  LoadConst r49, "Bo"                  ; 102:55
    86  LoadConst r50, "Deutsche"            ; 102:67
    87  MakeRecord r48, Transfer, r49        ; 102:45
-   88  Call r48, index.Transfer.initial     ; 102:36
+   88  Call r48, index.Transfer.initial     ; 102:81
    89  Move r47, r48
    90  ConcatStr r16, r43, r47              ; 102:18
    91  LoadInt r52, 0                       ; 103:30
@@ -276,16 +276,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=108
   104  LoadInt r58, 7                       ; 103:52
   105  LoadInt r59, 8                       ; 103:55
   106  MakeArray r57, r58, 2                ; 103:51
-  107  Call r56, index.Card.firstOf         ; 103:20
+  107  Call r56, index.Card.firstOf         ; 103:43
   108  Move r51, r56
   109  Jump -> 116                          ; 103:21
   110  Move r60, r13
   111  LoadInt r62, 7                       ; 103:52
   112  LoadInt r63, 8                       ; 103:55
   113  MakeArray r61, r62, 2                ; 103:51
-  114  Call r60, index.Transfer.firstOf     ; 103:20
+  114  Call r60, index.Transfer.firstOf     ; 103:43
   115  Move r51, r60
-  116  IsNull r64, r51
+  116  IsNull r64, r51                      ; 103:20
   117  JumpIfFalse r64, -> 119
   118  LoadInt r51, 0                       ; 103:62
   119  ToText r17, r51, s64                 ; 103:18
@@ -296,11 +296,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=108
   124  Move r18, r65
   125  Move r68, r2                         ; 105:17
   126  LoadConst r69, "/"                   ; 105:30
-  127  Call r68, @skate.array.string[].join ; 105:17
+  127  Call r68, @skate.array.string[].join ; 105:25
   128  Move r19, r68
   129  Move r70, r3                         ; 106:18
   130  LoadConst r71, "/"                   ; 106:31
-  131  Call r70, @skate.array.string[].join ; 106:18
+  131  Call r70, @skate.array.string[].join ; 106:26
   132  Move r20, r70
   133  LoadConst r75, "Ada"                 ; 107:42
   134  LoadInt r76, 1                       ; 107:56

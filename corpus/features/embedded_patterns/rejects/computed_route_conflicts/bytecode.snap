@@ -12,7 +12,7 @@ fn index.handleStyles (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 12:34
     1  LoadConst r6, "generated"            ; 12:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 12:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 12:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 12:31
     5  Return r3
@@ -36,11 +36,11 @@ fn index.group (src/index.sk8) params=0 captures=0 frame=26
     3  Move r1, r8
     4  LoadConst r9, type {}
     5  Move r10, r1
-    6  Call r9, @skate.http.Routes.create<{}>
+    6  Call r9, @skate.http.Routes.create<{}> ; 17:25
     7  Move r2, r9
     8  LoadConst r11, "/static/"            ; 17:42
     9  LoadGlobal r13, g15 css              ; 17:52
-   10  Call r13, @skate.embed.EmbeddedFile.name
+   10  Call r13, @skate.embed.EmbeddedFile.name ; 17:56
    11  Move r12, r13
    12  ConcatStr r3, r11, r12               ; 17:42
    13  LoadGlobal r4, g15 css               ; 17:64
@@ -60,7 +60,7 @@ fn index.group (src/index.sk8) params=0 captures=0 frame=26
    27  Move r23, r4                         ; 17:64
    28  Move r24, r5                         ; 17:18
    29  Move r25, r6
-   30  Call r21, @skate.http.Routes.addFile
+   30  Call r21, @skate.http.Routes.addFile ; 17:34
    31  Move r7, r21
    32  Return r7
 
@@ -73,17 +73,17 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=82
     3  Move r1, r32
     4  LoadConst r33, type {}
     5  Move r34, r1
-    6  Call r33, @skate.http.Routes.create<{}>
+    6  Call r33, @skate.http.Routes.create<{}> ; 22:25
     7  Move r27, r33
     8  LoadConst r28, "GET"                 ; 23:10
     9  LoadConst r29, "/app.3f9a1c.css"     ; 23:17
    10  MakeClosure r30, index.handleStyles  ; 23:36
    11  LoadConst r31, type {}               ; 22:18
-   12  Call r27, @skate.http.Routes.add<{}>
+   12  Call r27, @skate.http.Routes.add<{}> ; 23:6
    13  Move r2, r27
    14  LoadConst r35, "/"                   ; 24:14
    15  LoadGlobal r37, g15 css              ; 24:17
-   16  Call r37, @skate.embed.EmbeddedFile.name
+   16  Call r37, @skate.embed.EmbeddedFile.name ; 24:21
    17  Move r36, r37
    18  ConcatStr r3, r35, r36               ; 24:14
    19  LoadGlobal r4, g15 css               ; 24:29
@@ -103,11 +103,11 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=82
    33  Move r47, r4                         ; 24:29
    34  Move r48, r5                         ; 22:18
    35  Move r49, r6
-   36  Call r45, @skate.http.Routes.addFile
+   36  Call r45, @skate.http.Routes.addFile ; 24:6
    37  Move r7, r45
    38  LoadConst r50, "/"                   ; 25:14
    39  LoadGlobal r52, g15 css              ; 25:17
-   40  Call r52, @skate.embed.EmbeddedFile.path
+   40  Call r52, @skate.embed.EmbeddedFile.path ; 25:21
    41  Move r51, r52
    42  ConcatStr r8, r50, r51               ; 25:14
    43  LoadGlobal r9, g15 css               ; 25:29
@@ -127,7 +127,7 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=82
    57  Move r62, r9                         ; 25:29
    58  Move r63, r10                        ; 22:18
    59  Move r64, r11
-   60  Call r60, @skate.http.Routes.addFile
+   60  Call r60, @skate.http.Routes.addFile ; 25:6
    61  Move r12, r60
    62  LoadConst r13, "/assets/app.3f9a1c.css" ; 26:14
    63  LoadGlobal r14, g15 css              ; 26:40
@@ -147,13 +147,13 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=82
    77  Move r74, r14                        ; 26:40
    78  Move r75, r15                        ; 22:18
    79  Move r76, r16
-   80  Call r72, @skate.http.Routes.addFile
+   80  Call r72, @skate.http.Routes.addFile ; 26:6
    81  Move r22, r72
    82  LoadConst r23, "GET"                 ; 27:10
    83  LoadConst r24, "/static/app.3f9a1c.css" ; 27:17
    84  MakeClosure r25, index.handleStyles  ; 27:43
    85  LoadConst r26, type {}               ; 22:18
-   86  Call r22, @skate.http.Routes.add<{}>
+   86  Call r22, @skate.http.Routes.add<{}> ; 27:6
    87  Move r17, r22
    88  LoadGlobal r18, g16 group            ; 28:16
    89  Copy r77, r17                        ; 22:18
@@ -163,8 +163,8 @@ fn index.files (src/index.sk8) params=0 captures=0 frame=82
    93  Move r79, r17
    94  Move r80, r18                        ; 28:16
    95  Move r81, r19                        ; 22:18
-   96  Call r79, @skate.http.Routes.addRoutes
+   96  Call r79, @skate.http.Routes.addRoutes ; 28:6
    97  Move r21, r79
-   98  Call r21, @skate.http.Routes.finish
+   98  Call r21, @skate.http.Routes.finish  ; 29:6
    99  Move r20, r21
   100  Return r20

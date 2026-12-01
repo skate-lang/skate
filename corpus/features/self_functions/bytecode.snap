@@ -24,7 +24,7 @@ fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
     6  Move r14, r1
     7  Move r15, r2                         ; 18:24
     8  Move r16, r3                         ; 18:7
-    9  Call r14, @skate.string.string.split
+    9  Call r14, @skate.string.string.split ; 18:18
    10  Move r11, r14
    11  LoadInt r17, 0                       ; 18:28
    12  IndexGet r4, r11, r17                ; 18:7
@@ -45,7 +45,7 @@ fn index.User.initials (src/index.sk8) params=1 captures=0 frame=30
    27  Move r24, r5
    28  Move r25, r6                         ; 18:54
    29  Move r26, r7                         ; 18:38
-   30  Call r24, @skate.string.string.split
+   30  Call r24, @skate.string.string.split ; 18:48
    31  Move r21, r24
    32  LoadInt r27, 0                       ; 18:58
    33  IndexGet r8, r21, r27                ; 18:38
@@ -64,7 +64,7 @@ fn index.Admin.describe (src/index.sk8) params=1 captures=0 frame=5
     ; (self: Admin) => string
     ; r0=self
     0  Move r3, r0                          ; 22:55
-    1  Call r3, index.User.fullName
+    1  Call r3, index.User.fullName         ; 22:60
     2  Move r2, r3
     3  LoadConst r4, " is an admin"         ; 22:53
     4  ConcatStr r1, r2, r4
@@ -74,11 +74,11 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=5
     ; (user: User) => string
     ; r0=user
     0  Move r4, r0                          ; 25:42
-    1  Call r4, index.User.fullName
+    1  Call r4, index.User.fullName         ; 25:47
     2  Move r3, r4
-    3  Call r3, @skate.string.string.trim
+    3  Call r3, @skate.string.string.trim   ; 25:56
     4  Move r2, r3
-    5  Call r2, @skate.string.string.toUpperCase
+    5  Call r2, @skate.string.string.toUpperCase ; 25:63
     6  Move r1, r2
     7  Return r1
 
@@ -91,21 +91,21 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=19
     3  MakeRecord r0, Admin, r7             ; 34:26
     4  Copy r1, r0                          ; 36:27
     5  Copy r8, r1                          ; 38:15
-    6  Call r8, index.User.initials
+    6  Call r8, index.User.initials         ; 38:20
     7  Move r2, r8
     8  Copy r9, r1                          ; 39:19
-    9  Call r9, index.User.fullName
+    9  Call r9, index.User.fullName         ; 39:24
    10  Move r3, r9
    11  Move r10, r0                         ; 40:18
-   12  Call r10, index.Admin.describe
+   12  Call r10, index.Admin.describe       ; 40:22
    13  Move r4, r10
    14  Copy r11, r1                         ; 41:24
    15  Call r11, index.shout                ; 41:18
    16  Move r5, r11
    17  Move r13, r1                         ; 44:17
-   18  Call r13, index.User.fullName
+   18  Call r13, index.User.fullName        ; 44:22
    19  Move r12, r13
-   20  Call r12, @skate.string.string.length
+   20  Call r12, @skate.string.string.length ; 44:31
    21  Move r6, r12
    22  Move r14, r5                         ; 41:18
    23  Move r15, r6                         ; 44:17

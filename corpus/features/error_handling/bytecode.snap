@@ -100,7 +100,7 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=9
     6  JumpIfFalse r4, -> 12
     7  UnwrapFailure r2, r1
     8  Move r7, r2                          ; 47:21
-    9  CallRequired r7, required message, 1
+    9  CallRequired r7, required message, 1 ; 47:27
    10  Move r3, r7
    11  Jump -> 17                           ; 46:67
    12  LoadBool r8, true
@@ -125,7 +125,7 @@ fn index.halves (src/index.sk8) params=1 captures=0 frame=10
     0  Move r3, r0                          ; 58:28
     1  MakeClosure r5, index.halves#1       ; 58:41
     2  Move r4, r5
-    3  Call r3, @skate.array.$Item[].tryMap ; 58:28
+    3  Call r3, @skate.array.$Item[].tryMap ; 58:34
     4  Move r1, r3
     5  IsFailure r6, r1                     ; 58:24
     6  JumpIfFalse r6, -> 11
@@ -137,10 +137,10 @@ fn index.halves (src/index.sk8) params=1 captures=0 frame=10
    12  Move r7, r2                          ; 59:15
    13  MakeClosure r9, index.halves#2       ; 59:27
    14  Move r8, r9
-   15  Call r7, @skate.array.$Item[].map    ; 59:15
+   15  Call r7, @skate.array.$Item[].map    ; 59:23
    16  Move r5, r7
    17  LoadConst r6, "/"                    ; 59:56
-   18  Call r5, @skate.array.string[].join  ; 59:15
+   18  Call r5, @skate.array.string[].join  ; 59:51
    19  Move r4, r5
    20  MakeOk r3, r4                        ; 59:12
    21  Return r3
@@ -162,7 +162,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    11  LoadBool r15, true
    12  JumpIfFalse r15, -> 16
    13  Move r19, r2                         ; 73:20
-   14  Call r19, index.NotFound.message
+   14  Call r19, index.NotFound.message     ; 73:26
    15  Move r0, r19
    16  LoadConst r3, "none"                 ; 75:23
    17  LoadInt r16, 9                       ; 76:15
@@ -234,7 +234,7 @@ fn index.recovered#1 (src/index.sk8) params=1 captures=0 frame=5
     ; r0=error
     0  LoadConst r2, "recovered: "          ; 41:34
     1  Move r4, r0                          ; 41:47
-    2  Call r4, index.NotFound.message
+    2  Call r4, index.NotFound.message      ; 41:53
     3  Move r3, r4
     4  ConcatStr r1, r2, r3                 ; 41:34
     5  Return r1
@@ -243,7 +243,7 @@ fn index.halves#1 (src/index.sk8) params=1 captures=0 frame=3
     ; (text: string) => Result<integer, InvalidNumber>
     ; r0=text
     0  Move r2, r0                          ; 58:65
-    1  Call r2, @skate.number.integer.parse ; 58:51
+    1  Call r2, @skate.number.integer.parse ; 58:59
     2  Move r1, r2
     3  Return r1
 

@@ -9,18 +9,18 @@ fn index.entryPage (src/index.sk8) params=1 captures=0 frame=22
     ; r0=title r1=written r2=written
     0  LoadGlobal r14, g15 page             ; 18:47
     1  LoadConst r15, "/entry.css"          ; 19:20
-    2  Call r14, @skate.html.Page.addStylesheet ; 18:47
+    2  Call r14, @skate.html.Page.addStylesheet ; 19:6
     3  Move r11, r14
     4  LoadConst r12, "description"         ; 20:14
     5  LoadConst r13, "A <b>cat</b> & a \"mouse\", who's who \0" ; 20:29
-    6  Call r11, @skate.html.Page.addMeta   ; 18:47
+    6  Call r11, @skate.html.Page.addMeta   ; 20:6
     7  Move r8, r11
     8  LoadConst r9, "author"               ; 21:14
     9  LoadConst r10, "Ada"                 ; 21:24
-   10  Call r8, @skate.html.Page.addMeta    ; 18:47
+   10  Call r8, @skate.html.Page.addMeta    ; 21:6
    11  Move r6, r8
    12  LoadConst r7, "<link rel=\"preload\" href=\"/font.woff2\" as=\"font\" />" ; 22:16
-   13  Call r6, @skate.html.Page.addToHead  ; 18:47
+   13  Call r6, @skate.html.Page.addToHead  ; 22:6
    14  Move r4, r6
    15  Copy r1, r0                          ; 23:15
    16  LoadConst r17, "<h1>"                ; 23:28
@@ -31,7 +31,7 @@ fn index.entryPage (src/index.sk8) params=1 captures=0 frame=22
    21  Move r20, r2
    22  Move r21, r1                         ; 23:15
    23  MakeRecord r5, { body: Html, title: string }, r20 ; 23:13
-   24  Call r4, @skate.html.Page.finish     ; 18:47
+   24  Call r4, @skate.html.Page.finish     ; 23:6
    25  Move r3, r4
    26  Return r3
 
@@ -44,12 +44,12 @@ fn index.plain (src/index.sk8) params=0 captures=0 frame=10
     3  Move r1, r5
     4  Move r6, r0                          ; 27:28
     5  Move r7, r1                          ; 27:5
-    6  Call r6, @skate.html.Page.create
+    6  Call r6, @skate.html.Page.create     ; 27:10
     7  Move r3, r6
     8  LoadConst r8, "<p>Salut</p>"         ; 27:67
     9  LoadConst r9, "Bonjour"              ; 27:50
    10  MakeRecord r4, { body: Html, title: string }, r8 ; 27:41
-   11  Call r3, @skate.html.Page.finish     ; 27:5
+   11  Call r3, @skate.html.Page.finish     ; 27:34
    12  Move r2, r3
    13  Return r2
 
@@ -63,15 +63,15 @@ fn index.blocked (src/index.sk8) params=0 captures=0 frame=13
     4  Move r1, r8
     5  Move r9, r0
     6  Move r10, r1
-    7  Call r9, @skate.html.Page.create
+    7  Call r9, @skate.html.Page.create     ; 30:37
     8  Move r5, r9
     9  LoadConst r6, "javascript:alert(1)"  ; 31:20
-   10  Call r5, @skate.html.Page.addStylesheet ; 30:32
+   10  Call r5, @skate.html.Page.addStylesheet ; 31:6
    11  Move r3, r5
    12  LoadConst r11, "<p>none</p>"         ; 32:37
    13  LoadConst r12, "Links"               ; 32:22
    14  MakeRecord r4, { body: Html, title: string }, r11 ; 32:13
-   15  Call r3, @skate.html.Page.finish     ; 30:32
+   15  Call r3, @skate.html.Page.finish     ; 32:6
    16  Move r2, r3
    17  Return r2
 
@@ -90,7 +90,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
     9  Move r17, r0
    10  Move r18, r1                         ; 41:51
    11  Move r19, r2                         ; 41:11
-   12  Call r17, @skate.string.string.split
+   12  Call r17, @skate.string.string.split ; 41:45
    13  Move r9, r17
    14  Call r21, index.plain                ; 42:14
    15  Move r20, r21
@@ -103,7 +103,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    22  Move r24, r3
    23  Move r25, r4                         ; 42:30
    24  Move r26, r5                         ; 42:12
-   25  Call r24, @skate.string.string.split
+   25  Call r24, @skate.string.string.split ; 42:24
    26  Move r10, r24
    27  Call r28, index.blocked              ; 43:16
    28  Move r27, r28
@@ -116,7 +116,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=37
    35  Move r31, r6
    36  Move r32, r7                         ; 43:34
    37  Move r33, r8                         ; 43:14
-   38  Call r31, @skate.string.string.split
+   38  Call r31, @skate.string.string.split ; 43:28
    39  Move r11, r31
    40  Move r34, r11
    41  Move r35, r10                        ; 42:12
@@ -132,15 +132,15 @@ fn index.page (src/index.sk8) params=0 captures=0 frame=12
     2  Move r1, r9
     3  Move r10, r1
     4  Move r11, r0                         ; 9:39
-    5  Call r10, @skate.html.Page.create    ; 9:17
+    5  Call r10, @skate.html.Page.create    ; 9:22
     6  Move r7, r10
     7  LoadConst r8, "/base.css"            ; 10:20
-    8  Call r7, @skate.html.Page.addStylesheet ; 9:17
+    8  Call r7, @skate.html.Page.addStylesheet ; 10:6
     9  Move r5, r7
    10  LoadConst r6, "/theme.css"           ; 11:20
-   11  Call r5, @skate.html.Page.addStylesheet ; 9:17
+   11  Call r5, @skate.html.Page.addStylesheet ; 11:6
    12  Move r3, r5
    13  LoadConst r4, "/app.js"              ; 12:16
-   14  Call r3, @skate.html.Page.addScript  ; 9:17
+   14  Call r3, @skate.html.Page.addScript  ; 12:6
    15  Move r2, r3
    16  Return r2

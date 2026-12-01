@@ -18,10 +18,10 @@ fn index.Product.summary (src/index.sk8) params=1 captures=0 frame=9
     ; (self: Product) => string
     ; r0=self r1=letters
     0  GetField r3, r0, .title, #0          ; 14:28
-    1  Call r3, @skate.string.string.length
+    1  Call r3, @skate.string.string.length ; 14:39
     2  Move r2, r3
     3  GetField r5, r0, .sku, #1            ; 14:48
-    4  Call r5, @skate.string.string.length
+    4  Call r5, @skate.string.string.length ; 14:57
     5  Move r4, r5
     6  AddS64 r1, r2, r4                    ; 14:28
     7  GetField r5, r0, .title, #0          ; 15:18
@@ -56,7 +56,7 @@ fn index.through (src/index.sk8) params=1 captures=0 frame=3
     ; (failed: Error) => string
     ; r0=failed
     0  Move r2, r0                          ; 30:47
-    1  CallRequired r2, required message, 1
+    1  CallRequired r2, required message, 1 ; 30:54
     2  Move r1, r2
     3  Return r1
 
@@ -64,7 +64,7 @@ fn index.bounded (src/index.sk8) params=1 captures=0 frame=3
     ; (failed: $F) => string
     ; r0=failed
     0  Move r2, r0                          ; 31:58
-    1  CallRequired r2, required message, 1
+    1  CallRequired r2, required message, 1 ; 31:65
     2  Move r1, r2
     3  Return r1
 
@@ -75,11 +75,11 @@ fn index.either (src/index.sk8) params=1 captures=0 frame=6
     1  IsTag r3, r1, NotFound
     2  JumpIfFalse r3, -> 7
     3  Move r4, r1
-    4  Call r4, index.NotFound.message
+    4  Call r4, index.NotFound.message      ; 32:70
     5  Move r2, r4
-    6  Jump -> 10
+    6  Jump -> 10                           ; 32:63
     7  Move r5, r1
-    8  Call r5, index.Unavailable.message
+    8  Call r5, index.Unavailable.message   ; 32:70
     9  Move r2, r5
    10  Return r2
 
@@ -92,9 +92,9 @@ fn index.maybe (src/index.sk8) params=1 captures=0 frame=6
     3  LoadNull r2
     4  Jump -> 8
     5  Move r4, r1
-    6  CallRequired r4, required message, 1
+    6  CallRequired r4, required message, 1 ; 33:60
     7  Move r2, r4
-    8  IsNull r5, r2
+    8  IsNull r5, r2                        ; 33:52
     9  JumpIfFalse r5, -> 11
    10  LoadConst r2, "none"                 ; 33:71
    11  Return r2
@@ -108,10 +108,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
     3  LoadConst r10, "users"               ; 46:44
     4  MakeRecord r1, Unavailable, r10      ; 46:33
     5  Copy r11, r0                         ; 48:17
-    6  Call r11, index.Product.label
+    6  Call r11, index.Product.label        ; 48:22
     7  Move r2, r11
     8  Copy r12, r0                         ; 49:16
-    9  Call r12, index.Product.summary
+    9  Call r12, index.Product.summary      ; 49:21
    10  Move r3, r12
    11  LoadInt r16, 7                       ; 50:43
    12  MakeRecord r15, NotFound, r16        ; 50:37
@@ -146,7 +146,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
    41  Eq r8, r0, r30                       ; 56:19
    42  LoadConst r33, type Product          ; 57:30
    43  Move r34, r0                         ; 57:39
-   44  Call r33, @skate.json.Json.encode    ; 57:18
+   44  Call r33, @skate.json.Json.encode    ; 57:23
    45  Move r9, r33
    46  Move r35, r3                         ; 49:16
    47  Move r36, r5                         ; 51:16

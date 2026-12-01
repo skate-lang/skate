@@ -23,7 +23,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=24
    15  Move r14, r3
    16  Move r15, r4                         ; 13:50
    17  Move r16, r5                         ; 13:26
-   18  Call r14, @skate.http.Response.answer
+   18  Call r14, @skate.http.Response.answer ; 13:43
    19  Move r7, r14
    20  Jump -> 36                           ; 12:35
    21  IsFailure r18, r1
@@ -37,7 +37,7 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=24
    29  Move r20, r22
    30  GetField r23, r6, .id, #0            ; 14:52
    31  ToText r21, r23, s64                 ; 14:50
-   32  Call r20, @skate.http.$M extends Message.setText ; 14:25
+   32  Call r20, @skate.http.$M extends Message.setText ; 14:42
    33  Move r7, r20
    34  Jump -> 36                           ; 12:35
    35  Unreachable
@@ -47,9 +47,9 @@ fn index.answered (src/index.sk8) params=1 captures=0 frame=24
    39  ConcatStr r9, r10, r12
    40  GetField r14, r7, .headers, #0       ; 16:32
    41  LoadConst r15, "content-type"        ; 16:53
-   42  Call r14, @skate.http.Headers.get    ; 16:32
+   42  Call r14, @skate.http.Headers.get    ; 16:49
    43  Move r13, r14
-   44  IsNull r16, r13
+   44  IsNull r16, r13                      ; 16:32
    45  JumpIfFalse r16, -> 47
    46  LoadConst r13, ""                    ; 16:72
    47  ConcatStr r8, r9, r13                ; 16:12
@@ -98,7 +98,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    37  Move r42, r6                         ; 21:24
    38  Move r43, r7
    39  LoadConst r44, type {}
-   40  Call r37, @skate.http.Request.create
+   40  Call r37, @skate.http.Request.create ; 21:32
    41  Move r8, r37
    42  LoadConst r9, type Order             ; 27:32
    43  Move r10, r0                         ; 27:39
@@ -115,7 +115,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    54  Move r25, r10                        ; 27:39
    55  Move r26, r11                        ; 27:20
    56  Move r27, r12
-   57  Call r24, @skate.json.Json.decode
+   57  Call r24, @skate.json.Json.decode    ; 27:25
    58  Move r13, r24
    59  Move r14, r8                         ; 30:24
    60  LoadConst r15, type Order            ; 30:43
@@ -132,7 +132,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    71  LoadConst r30, type Order            ; 30:43
    72  Move r31, r16                        ; 30:24
    73  Move r32, r17
-   74  Call r29, @skate.http.Request.decodeJson
+   74  Call r29, @skate.http.Request.decodeJson ; 30:32
    75  Move r23, r29
    76  Call r23, index.answered             ; 30:15
    77  Move r20, r23

@@ -20,7 +20,7 @@ fn index.decode (src/index.sk8) params=1 captures=0 frame=20
    12  Move r14, r2                         ; 29:32
    13  Move r15, r3                         ; 29:12
    14  Move r16, r4
-   15  Call r13, @skate.json.Json.decode
+   15  Call r13, @skate.json.Json.decode    ; 29:17
    16  Move r5, r13
    17  IsFailure r17, r5                    ; 29:8
    18  JumpIfFalse r17, -> 23
@@ -40,7 +40,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
     2  Move r0, r18
     3  LoadConst r20, "a"                   ; 42:16
     4  Move r19, r0                         ; 42:5
-    5  Call r19, @skate.array.$Item[].push
+    5  Call r19, @skate.array.$Item[].push  ; 42:11
     6  Move r0, r20
     7  Move r18, r19
     8  LoadConst r18, type User[]           ; 43:31
@@ -73,9 +73,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    35  Move r24, r5                         ; 45:46
    36  Move r25, r6                         ; 45:21
    37  Move r26, r7
-   38  Call r23, @skate.json.Json.decode
+   38  Call r23, @skate.json.Json.decode    ; 45:26
    39  Move r8, r23
-   40  IsFailure r27, r8
+   40  IsFailure r27, r8                    ; 45:21
    41  JumpIfFalse r27, -> 48
    42  MakeClosure r29, index.main#2        ; 45:83
    43  Move r28, r29
@@ -85,10 +85,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    47  Jump -> 49
    48  UnwrapOk r9, r8
    49  Move r19, r0                         ; 48:17
-   50  Call r19, @skate.array.$Item[].length
+   50  Call r19, @skate.array.$Item[].length ; 48:23
    51  Move r12, r19
    52  Move r20, r1                         ; 49:15
-   53  Call r20, @skate.array.$Item[].length
+   53  Call r20, @skate.array.$Item[].length ; 49:20
    54  Move r13, r20
    55  LoadConst r21, type null | string    ; 50:25
    56  Call r21, index.noneOf<null | string> ; 50:18
@@ -100,7 +100,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    62  LoadInt r25, 2                       ; 51:38
    63  Call r24, index.listOf<s64>          ; 51:22
    64  Move r23, r24
-   65  Call r23, @skate.array.$Item[].length
+   65  Call r23, @skate.array.$Item[].length ; 51:41
    66  Move r15, r23
    67  LoadInt r26, 0                       ; 52:24
    68  IndexGet r10, r3, r26                ; 52:18
@@ -119,7 +119,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    81  JumpIfFalse r30, -> 83
    82  LoadConst r16, "none"                ; 52:36
    83  GetField r34, r9, .items, #0         ; 53:18
-   84  Call r34, @skate.array.$Item[].length
+   84  Call r34, @skate.array.$Item[].length ; 53:29
    85  Move r33, r34
    86  ToText r32, r33, s64
    87  LoadConst r35, "/"                   ; 53:16

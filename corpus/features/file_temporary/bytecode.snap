@@ -9,7 +9,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=17
     ; (inside: string) => string
     ; r0=inside r1=matched r2=error
     0  Move r4, r0                          ; 8:82
-    1  Call r4, @skate.io.File.createTemporaryFolder ; 8:55
+    1  Call r4, @skate.io.File.createTemporaryFolder ; 8:60
     2  Move r1, r4
     3  IsFailure r6, r1                     ; 8:48
     4  LoadBool r5, false
@@ -31,7 +31,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=17
    20  LoadConst r14, ": "                  ; 10:25
    21  ConcatStr r11, r12, r14
    22  Move r16, r2                         ; 10:44
-   23  Call r16, @skate.io.FileError.message
+   23  Call r16, @skate.io.FileError.message ; 10:50
    24  Move r15, r16
    25  ConcatStr r3, r11, r15               ; 10:25
    26  Jump -> 28                           ; 8:48
@@ -42,18 +42,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
     ; () => { absent: string, distinct: boolean, kind: string, named: boolean, readOnly: string, unlisted: string, written: string }
     ; r0=result r1=first r2=result r3=second r4=result r5=name r6=matched r7=found r8=tested r9=result r10=result
     0  LoadConst r11, "work"                ; 28:49
-    1  Call r11, @skate.io.File.createTemporaryFolder ; 28:22
+    1  Call r11, @skate.io.File.createTemporaryFolder ; 28:27
     2  Move r0, r11
-    3  IsFailure r12, r0
+    3  IsFailure r12, r0                    ; 28:22
     4  JumpIfFalse r12, -> 8
     5  LoadConst r13, "made"                ; 28:66
     6  PanicWithCause r13, r0               ; 28:60
     7  Jump -> 9                            ; 28:22
     8  UnwrapOk r1, r0
     9  LoadConst r11, "work/"               ; 29:50
-   10  Call r11, @skate.io.File.createTemporaryFolder ; 29:23
+   10  Call r11, @skate.io.File.createTemporaryFolder ; 29:28
    11  Move r2, r11
-   12  IsFailure r12, r2
+   12  IsFailure r12, r2                    ; 29:23
    13  JumpIfFalse r12, -> 17
    14  LoadConst r13, "made"                ; 29:68
    15  PanicWithCause r13, r2               ; 29:62
@@ -65,9 +65,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    21  CallNative r16, native bytes_from_text, 1 ; 30:33
    22  Move r13, r16
    23  LoadConst r14, "create"              ; 30:51
-   24  Call r12, @skate.io.File.write       ; 30:5
+   24  Call r12, @skate.io.File.write       ; 30:10
    25  Move r4, r12
-   26  IsFailure r17, r4
+   26  IsFailure r17, r4                    ; 30:5
    27  JumpIfFalse r17, -> 31
    28  LoadConst r18, "written"             ; 30:70
    29  PanicWithCause r18, r4               ; 30:64
@@ -75,19 +75,19 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    31  UnwrapOk r11, r4
    32  Copy r11, r1                         ; 32:21
    33  LoadConst r14, "work/skate-"         ; 32:33
-   34  Call r14, @skate.string.string.length
+   34  Call r14, @skate.string.string.length ; 32:47
    35  Move r12, r14
    36  Copy r15, r1                         ; 32:55
-   37  Call r15, @skate.string.string.length
+   37  Call r15, @skate.string.string.length ; 32:61
    38  Move r13, r15
-   39  Call r11, @skate.string.string.slice ; 32:21
+   39  Call r11, @skate.string.string.slice ; 32:27
    40  Move r5, r11
    41  LoadConst r19, "absent"              ; 34:25
    42  Call r19, index.outcome              ; 34:17
    43  Move r12, r19
    44  Ne r13, r1, r3                       ; 35:19
    45  Copy r20, r1                         ; 36:35
-   46  Call r20, @skate.io.File.inspect     ; 36:22
+   46  Call r20, @skate.io.File.inspect     ; 36:27
    47  Move r6, r20
    48  IsFailure r22, r6                    ; 36:15
    49  LoadBool r21, false
@@ -105,19 +105,19 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    61  Unreachable
    62  Copy r25, r1                         ; 40:16
    63  LoadConst r26, "work/skate-"         ; 40:33
-   64  Call r25, @skate.string.string.startsWith ; 40:16
+   64  Call r25, @skate.string.string.startsWith ; 40:22
    65  Move r15, r25
-   66  JumpIfFalse r15, -> 72
+   66  JumpIfFalse r15, -> 72               ; 40:16
    67  Copy r28, r5                         ; 40:51
-   68  Call r28, @skate.string.string.length
+   68  Call r28, @skate.string.string.length ; 40:56
    69  Move r27, r28
    70  LoadInt r29, 16                      ; 40:66
    71  Eq r15, r27, r29                     ; 40:51
    72  JumpIfFalse r15, -> 83               ; 40:16
    73  Move r31, r5                         ; 41:28
-   74  Call r31, @skate.bytes.bytes.fromHex ; 41:14
+   74  Call r31, @skate.bytes.bytes.fromHex ; 41:20
    75  Move r8, r31
-   76  IsFailure r32, r8
+   76  IsFailure r32, r8                    ; 41:14
    77  LoadBool r30, false
    78  JumpIfFalse r32, -> 81
    79  UnwrapFailure r33, r8
@@ -132,9 +132,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    88  Move r17, r36
    89  LoadConst r39, "/a.txt"              ; 44:35
    90  ConcatStr r38, r1, r39
-   91  Call r38, @skate.io.File.read        ; 44:25
+   91  Call r38, @skate.io.File.read        ; 44:30
    92  Move r9, r38
-   93  IsFailure r40, r9
+   93  IsFailure r40, r9                    ; 44:25
    94  JumpIfFalse r40, -> 98
    95  LoadConst r41, "read"                ; 44:61
    96  PanicWithCause r41, r9               ; 44:55

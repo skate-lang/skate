@@ -21,14 +21,14 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
     ; r0=self r1=key r2=result r3=text r4=racing r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=changed r10=result
     0  GetField r12, r0, .loads, #2         ; 66:5
     1  GetField r15, r0, .loads, #2         ; 66:20
-    2  Call r15, @skate.process.Shared.get
+    2  Call r15, @skate.process.Shared.get  ; 66:31
     3  Move r14, r15
     4  LoadInt r16, 1                       ; 66:39
     5  AddS64 r13, r14, r16                 ; 66:20
-    6  Call r12, @skate.process.Shared.set  ; 66:5
+    6  Call r12, @skate.process.Shared.set  ; 66:16
     7  Move r11, r12
     8  GetField r12, r0, .down, #1          ; 67:9
-    9  Call r12, @skate.process.Shared.get
+    9  Call r12, @skate.process.Shared.get  ; 67:19
    10  Move r11, r12
    11  JumpIfFalse r11, -> 17
    12  LoadConst r16, "the session store is down" ; 68:36
@@ -38,7 +38,7 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    16  LoadNull r13
    17  GetField r11, r0, .inner, #0         ; 70:25
    18  Copy r12, r1                         ; 70:41
-   19  Call r11, @skate.session.DatabaseBackend.load ; 70:25
+   19  Call r11, @skate.session.DatabaseBackend.load ; 70:36
    20  Move r2, r11
    21  IsFailure r13, r2                    ; 70:21
    22  JumpIfFalse r13, -> 27
@@ -48,7 +48,7 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    26  Return r14
    27  UnwrapOk r3, r2
    28  GetField r11, r0, .racing, #4        ; 71:23
-   29  Call r11, @skate.process.Shared.get
+   29  Call r11, @skate.process.Shared.get  ; 71:35
    30  Move r4, r11
    31  LoadNull r12                         ; 72:17
    32  Ne r11, r3, r12                      ; 72:9
@@ -58,7 +58,7 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    36  JumpIfFalse r11, -> 84
    37  GetField r15, r0, .racing, #4        ; 75:9
    38  LoadNull r16                         ; 75:25
-   39  Call r15, @skate.process.Shared.set  ; 75:9
+   39  Call r15, @skate.process.Shared.set  ; 75:21
    40  Move r14, r15
    41  Copy r5, r3                          ; 76:28
    42  LoadConst r15, "\"name\":\""         ; 76:41
@@ -82,19 +82,19 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    60  Move r28, r6                         ; 76:41
    61  Move r29, r7                         ; 76:67
    62  Move r30, r8                         ; 76:28
-   63  Call r27, @skate.string.string.replace
+   63  Call r27, @skate.string.string.replace ; 76:33
    64  Move r9, r27
    65  GetField r15, r0, .inner, #0         ; 77:13
    66  Move r16, r1                         ; 77:29
    67  Move r17, r9                         ; 77:34
-   68  Call r21, @skate.timestamp.Timestamp.now ; 77:43
+   68  Call r21, @skate.timestamp.Timestamp.now ; 77:53
    69  Move r19, r21
    70  LoadInt r22, 1                       ; 77:80
-   71  Call r22, @skate.timestamp.Duration.fromHours ; 77:61
+   71  Call r22, @skate.timestamp.Duration.fromHours ; 77:70
    72  Move r20, r22
    73  Call r19, @skate.timestamp.@add      ; 77:43
    74  Move r18, r19
-   75  Call r15, @skate.session.DatabaseBackend.save ; 77:13
+   75  Call r15, @skate.session.DatabaseBackend.save ; 77:24
    76  Move r10, r15
    77  IsFailure r23, r10                   ; 77:9
    78  JumpIfFalse r23, -> 83
@@ -124,31 +124,31 @@ fn index.Recording.save (src/index.sk8) params=4 captures=0 frame=22
    12  Move r17, r5                         ; 88:41
    13  Move r18, r6                         ; 88:22
    14  Move r19, r7
-   15  Call r16, @skate.json.Json.decode
+   15  Call r16, @skate.json.Json.decode    ; 88:27
    16  Move r8, r16
-   17  IsFailure r20, r8
+   17  IsFailure r20, r8                    ; 88:22
    18  JumpIfFalse r20, -> 22
    19  LoadConst r21, "a stored session"    ; 88:56
    20  PanicWithCause r21, r8               ; 88:50
    21  Jump -> 23                           ; 88:22
    22  UnwrapOk r9, r8
    23  GetField r11, r0, .seen, #3          ; 89:21
-   24  Call r11, @skate.process.Shared.get
+   24  Call r11, @skate.process.Shared.get  ; 89:31
    25  Move r10, r11
    26  GetField r13, r9, .seen, #1          ; 90:16
    27  Move r12, r10                        ; 90:5
-   28  Call r12, @skate.array.$Item[].push
+   28  Call r12, @skate.array.$Item[].push  ; 90:11
    29  Move r10, r13
    30  Move r11, r12
    31  GetField r12, r0, .seen, #3          ; 91:5
    32  Move r13, r10                        ; 91:19
-   33  Call r12, @skate.process.Shared.set  ; 91:5
+   33  Call r12, @skate.process.Shared.set  ; 91:15
    34  Move r11, r12
    35  GetField r12, r0, .inner, #0         ; 92:12
    36  Move r13, r1                         ; 92:28
    37  Move r14, r2                         ; 92:33
    38  Move r15, r3                         ; 92:39
-   39  Call r12, @skate.session.DatabaseBackend.save ; 92:12
+   39  Call r12, @skate.session.DatabaseBackend.save ; 92:23
    40  Move r11, r12
    41  Return r11
 
@@ -157,7 +157,7 @@ fn index.Recording.remove (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 96:5
     1  Move r4, r1                          ; 96:23
-    2  Call r3, @skate.session.DatabaseBackend.remove ; 96:5
+    2  Call r3, @skate.session.DatabaseBackend.remove ; 96:16
     3  Move r2, r3
     4  Return r2
 
@@ -166,7 +166,7 @@ fn index.Recording.removeExpired (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=at
     0  GetField r3, r0, .inner, #0          ; 99:5
     1  Move r4, r1                          ; 99:30
-    2  Call r3, @skate.session.DatabaseBackend.removeExpired ; 99:5
+    2  Call r3, @skate.session.DatabaseBackend.removeExpired ; 99:16
     3  Move r2, r3
     4  Return r2
 
@@ -176,7 +176,7 @@ fn index.Recording.lock (src/index.sk8) params=3 captures=0 frame=7
     0  GetField r4, r0, .inner, #0          ; 102:5
     1  Move r5, r1                          ; 102:21
     2  Move r6, r2                          ; 102:26
-    3  Call r4, @skate.session.DatabaseBackend.lock ; 102:5
+    3  Call r4, @skate.session.DatabaseBackend.lock ; 102:16
     4  Move r3, r4
     5  Return r3
 
@@ -184,16 +184,16 @@ fn index.note (src/index.sk8) params=2 captures=0 frame=6
     ; (context: Context, line: string) => void
     ; r0=context r1=line r2=lines
     0  GetField r3, r0, .notes, #1          ; 134:21
-    1  Call r3, @skate.process.Shared.get
+    1  Call r3, @skate.process.Shared.get   ; 134:35
     2  Move r2, r3
     3  Move r5, r1                          ; 135:16
     4  Move r4, r2                          ; 135:5
-    5  Call r4, @skate.array.$Item[].push
+    5  Call r4, @skate.array.$Item[].push   ; 135:11
     6  Move r2, r5
     7  Move r3, r4
     8  GetField r4, r0, .notes, #1          ; 136:5
     9  Move r5, r2                          ; 136:23
-   10  Call r4, @skate.process.Shared.set   ; 136:5
+   10  Call r4, @skate.process.Shared.set   ; 136:19
    11  Move r3, r4
    12  ReturnNull
 
@@ -201,14 +201,14 @@ fn index.tagOf (src/index.sk8) params=1 captures=0 frame=8
     ; (socket: WebSocket) => string
     ; r0=socket
     0  Move r6, r0                          ; 139:49
-    1  Call r6, @skate.http.websocket.WebSocket.request
+    1  Call r6, @skate.http.websocket.WebSocket.request ; 139:56
     2  Move r5, r6
-    3  GetField r4, r5, .url, #3
+    3  GetField r4, r5, .url, #3            ; 139:49
     4  GetField r2, r4, .query, #5
     5  LoadConst r3, "tag"                  ; 139:78
-    6  Call r2, @skate.http.Query.get       ; 139:49
+    6  Call r2, @skate.http.Query.get       ; 139:74
     7  Move r1, r2
-    8  IsNull r7, r1
+    8  IsNull r7, r1                        ; 139:49
     9  JumpIfFalse r7, -> 11
    10  LoadConst r1, ""                     ; 139:88
    11  Return r1
@@ -259,7 +259,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=10
    26  LoadBool r5, true
    27  JumpIfFalse r5, -> 32
    28  Move r9, r4                          ; 155:16
-   29  CallRequired r9, required message, 1
+   29  CallRequired r9, required message, 1 ; 155:23
    30  Move r8, r9
    31  Return r8
    32  LoadConst r5, "renamed"              ; 157:12
@@ -271,7 +271,7 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
     0  Move r20, r2                         ; 169:22
     1  LoadConst r21, ":"                   ; 169:33
     2  LoadInt r22, 2                       ; 169:38
-    3  Call r20, @skate.string.string.split ; 169:22
+    3  Call r20, @skate.string.string.split ; 169:27
     4  Move r4, r20
     5  LoadInt r20, 0                       ; 170:27
     6  IndexGet r5, r4, r20                 ; 170:21
@@ -298,7 +298,7 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
    27  JumpIfFalse r20, -> 70
    28  GetField r9, r3, .sessions, #0       ; 173:32
    29  Copy r22, r0                         ; 173:54
-   30  Call r22, @skate.http.websocket.WebSocket.request
+   30  Call r22, @skate.http.websocket.WebSocket.request ; 173:61
    31  Move r10, r22
    32  Copy r23, r9                         ; 173:32
    33  Copy r24, r10                        ; 173:54
@@ -308,7 +308,7 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
    37  Move r26, r10                        ; 173:54
    38  Move r27, r11                        ; 173:32
    39  LoadConst r28, type Visitor
-   40  Call r25, @skate.session.SessionStore.read<Visitor>
+   40  Call r25, @skate.session.SessionStore.read<Visitor> ; 173:49
    41  Move r12, r25
    42  IsFailure r29, r12                   ; 173:28
    43  JumpIfFalse r29, -> 48
@@ -328,7 +328,7 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
    57  IsNull r27, r24
    58  JumpIfFalse r27, -> 60
    59  LoadConst r24, "nobody"              ; 174:46
-   60  Call r23, @skate.http.websocket.WebSocket.sendText ; 174:13
+   60  Call r23, @skate.http.websocket.WebSocket.sendText ; 174:20
    61  Move r15, r23
    62  IsFailure r28, r15                   ; 174:9
    63  JumpIfFalse r28, -> 68
@@ -343,20 +343,20 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
    72  JumpIfFalse r22, -> 98
    73  GetField r24, r3, .sessions, #0      ; 176:27
    74  Copy r28, r0                         ; 176:59
-   75  Call r28, @skate.http.websocket.WebSocket.request
+   75  Call r28, @skate.http.websocket.WebSocket.request ; 176:66
    76  Move r25, r28
    77  Move r30, r3                         ; 176:75
    78  Move r31, r8
    79  MakeClosure r29, index.said#1
    80  Move r26, r29
    81  LoadConst r27, type Visitor          ; 176:27
-   82  Call r24, @skate.session.SessionStore.updateExisting<Visitor>
+   82  Call r24, @skate.session.SessionStore.updateExisting<Visitor> ; 176:44
    83  Move r16, r24
    84  Move r25, r0                         ; 180:13
    85  Move r27, r16                        ; 180:37
    86  Call r27, index.outcome              ; 180:29
    87  Move r26, r27
-   88  Call r25, @skate.http.websocket.WebSocket.sendText ; 180:13
+   88  Call r25, @skate.http.websocket.WebSocket.sendText ; 180:20
    89  Move r17, r25
    90  IsFailure r28, r17                   ; 180:9
    91  JumpIfFalse r28, -> 96
@@ -371,13 +371,13 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
   100  JumpIfFalse r24, -> 129
   101  GetField r27, r3, .sessions, #0      ; 182:13
   102  Copy r31, r0                         ; 182:45
-  103  Call r31, @skate.http.websocket.WebSocket.request
+  103  Call r31, @skate.http.websocket.WebSocket.request ; 182:52
   104  Move r28, r31
   105  Move r33, r8                         ; 182:61
   106  MakeClosure r32, index.said#2
   107  Move r29, r32
   108  LoadConst r30, type Visitor          ; 182:13
-  109  Call r27, @skate.session.SessionStore.updateExisting<Visitor>
+  109  Call r27, @skate.session.SessionStore.updateExisting<Visitor> ; 182:30
   110  Move r18, r27
   111  IsFailure r34, r18                   ; 182:9
   112  JumpIfFalse r34, -> 117
@@ -388,7 +388,7 @@ fn index.said (src/index.sk8) params=4 captures=0 frame=37
   117  UnwrapOk r26, r18
   118  Move r27, r0                         ; 183:13
   119  LoadConst r28, "renamed"             ; 183:29
-  120  Call r27, @skate.http.websocket.WebSocket.sendText ; 183:13
+  120  Call r27, @skate.http.websocket.WebSocket.sendText ; 183:20
   121  Move r19, r27
   122  IsFailure r29, r19                   ; 183:9
   123  JumpIfFalse r29, -> 128
@@ -432,7 +432,7 @@ fn index.join (src/index.sk8) params=3 captures=0 frame=28
     2  GetField r10, r2, .sessions, #0      ; 201:31
     3  LoadGlobal r11, g23 chat             ; 201:54
     4  LoadConst r12, type Visitor          ; 201:31
-    5  Call r10, @skate.session.SessionStore.guard<Visitor>
+    5  Call r10, @skate.session.SessionStore.guard<Visitor> ; 201:48
     6  Move r5, r10
     7  Move r6, r2                          ; 201:61
     8  Copy r13, r3                         ; 201:5
@@ -454,7 +454,7 @@ fn index.join (src/index.sk8) params=3 captures=0 frame=28
    24  Move r25, r6                         ; 201:61
    25  Move r26, r7                         ; 201:5
    26  Move r27, r8
-   27  Call r22, @skate.http.websocket.Response.upgrade
+   27  Call r22, @skate.http.websocket.Response.upgrade ; 201:14
    28  Move r9, r22
    29  Return r9
 
@@ -463,7 +463,7 @@ fn index.streamOpened (src/index.sk8) params=3 captures=0 frame=20
     ; r0=stream r1=state r2=context r3=arg0 r4=arg1 r5=arg2 r6=result r7=visitor r8=value r9=result
     0  GetField r3, r2, .sessions, #0       ; 205:28
     1  Copy r10, r0                         ; 205:50
-    2  Call r10, @skate.http.EventStream.request
+    2  Call r10, @skate.http.EventStream.request ; 205:57
     3  Move r4, r10
     4  Copy r11, r3                         ; 205:28
     5  Copy r12, r4                         ; 205:50
@@ -473,7 +473,7 @@ fn index.streamOpened (src/index.sk8) params=3 captures=0 frame=20
     9  Move r14, r4                         ; 205:50
    10  Move r15, r5                         ; 205:28
    11  LoadConst r16, type Visitor
-   12  Call r13, @skate.session.SessionStore.read<Visitor>
+   12  Call r13, @skate.session.SessionStore.read<Visitor> ; 205:45
    13  Move r6, r13
    14  IsFailure r17, r6                    ; 205:24
    15  JumpIfFalse r17, -> 20
@@ -493,7 +493,7 @@ fn index.streamOpened (src/index.sk8) params=3 captures=0 frame=20
    29  IsNull r15, r12
    30  JumpIfFalse r15, -> 32
    31  LoadConst r12, "nobody"              ; 206:42
-   32  Call r11, @skate.http.EventStream.sendText ; 206:9
+   32  Call r11, @skate.http.EventStream.sendText ; 206:16
    33  Move r9, r11
    34  IsFailure r16, r9                    ; 206:5
    35  JumpIfFalse r16, -> 40
@@ -511,14 +511,14 @@ fn index.streamEnded (src/index.sk8) params=3 captures=0 frame=14
     0  Move r4, r2                          ; 211:10
     1  LoadConst r6, "end "                 ; 211:19
     2  Move r12, r0                         ; 211:25
-    3  Call r12, @skate.http.EventStream.request
+    3  Call r12, @skate.http.EventStream.request ; 211:32
     4  Move r11, r12
-    5  GetField r10, r11, .url, #3
+    5  GetField r10, r11, .url, #3          ; 211:25
     6  GetField r8, r10, .query, #5
     7  LoadConst r9, "tag"                  ; 211:54
-    8  Call r8, @skate.http.Query.get       ; 211:25
+    8  Call r8, @skate.http.Query.get       ; 211:50
     9  Move r7, r8
-   10  IsNull r13, r7
+   10  IsNull r13, r7                       ; 211:25
    11  JumpIfFalse r13, -> 13
    12  LoadConst r7, ""                     ; 211:64
    13  ConcatStr r5, r6, r7                 ; 211:19
@@ -536,7 +536,7 @@ fn index.follow (src/index.sk8) params=3 captures=0 frame=23
     2  GetField r10, r2, .sessions, #0      ; 222:41
     3  LoadGlobal r11, g24 feed             ; 222:70
     4  LoadConst r12, type Visitor          ; 222:41
-    5  Call r10, @skate.session.SessionStore.guardStream<Visitor>
+    5  Call r10, @skate.session.SessionStore.guardStream<Visitor> ; 222:58
     6  Move r5, r10
     7  Move r6, r2                          ; 222:77
     8  Copy r13, r3                         ; 222:8
@@ -551,7 +551,7 @@ fn index.follow (src/index.sk8) params=3 captures=0 frame=23
    17  Move r20, r6                         ; 222:77
    18  Move r21, r7                         ; 222:8
    19  LoadConst r22, type {}
-   20  Call r17, @skate.http.Response.setEventStream
+   20  Call r17, @skate.http.Response.setEventStream ; 222:17
    21  Move r9, r17
    22  MakeOk r8, r9                        ; 222:5
    23  Return r8
@@ -562,7 +562,7 @@ fn index.signingIn (src/index.sk8) params=3 captures=0 frame=18
     0  GetField r5, r2, .sessions, #0       ; 230:28
     1  Copy r6, r0                          ; 230:50
     2  LoadConst r7, type Visitor           ; 230:28
-    3  Call r5, @skate.session.SessionStore.lock<Visitor>
+    3  Call r5, @skate.session.SessionStore.lock<Visitor> ; 230:45
     4  Move r3, r5
     5  IsFailure r8, r3                     ; 230:24
     6  JumpIfFalse r8, -> 11
@@ -574,20 +574,20 @@ fn index.signingIn (src/index.sk8) params=3 captures=0 frame=18
    12  Move r6, r4                          ; 231:12
    13  Move r11, r1                         ; 232:9
    14  LoadConst r12, "in"                  ; 232:26
-   15  Call r11, @skate.http.$M extends Message.setText ; 232:9
+   15  Call r11, @skate.http.$M extends Message.setText ; 232:18
    16  Move r7, r11
    17  GetField r16, r0, .url, #3           ; 233:25
    18  GetField r14, r16, .query, #5
    19  LoadConst r15, "name"                ; 233:47
-   20  Call r14, @skate.http.Query.get      ; 233:25
+   20  Call r14, @skate.http.Query.get      ; 233:43
    21  Move r13, r14
-   22  IsNull r17, r13
+   22  IsNull r17, r13                      ; 233:25
    23  JumpIfFalse r17, -> 25
    24  LoadConst r13, ""                    ; 233:58
    25  MakeRecord r8, Visitor, r13          ; 233:17
    26  LoadBool r9, true                    ; 234:17
    27  LoadConst r10, type Visitor          ; 231:12
-   28  Call r6, @skate.session.Session.save<Visitor>
+   28  Call r6, @skate.session.Session.save<Visitor> ; 231:20
    29  Move r5, r6
    30  Return r5
 
@@ -597,7 +597,7 @@ fn index.signingOut (src/index.sk8) params=3 captures=0 frame=11
     0  GetField r5, r2, .sessions, #0       ; 243:28
     1  Move r6, r0                          ; 243:50
     2  LoadConst r7, type Visitor           ; 243:28
-    3  Call r5, @skate.session.SessionStore.lock<Visitor>
+    3  Call r5, @skate.session.SessionStore.lock<Visitor> ; 243:45
     4  Move r3, r5
     5  IsFailure r8, r3                     ; 243:24
     6  JumpIfFalse r8, -> 11
@@ -609,9 +609,9 @@ fn index.signingOut (src/index.sk8) params=3 captures=0 frame=11
    12  Move r6, r4                          ; 244:12
    13  Move r8, r1                          ; 244:27
    14  LoadConst r9, "out"                  ; 244:44
-   15  Call r8, @skate.http.$M extends Message.setText ; 244:27
+   15  Call r8, @skate.http.$M extends Message.setText ; 244:36
    16  Move r7, r8
-   17  Call r6, @skate.session.Session.remove ; 244:12
+   17  Call r6, @skate.session.Session.remove ; 244:20
    18  Move r5, r6
    19  Return r5
 
@@ -621,22 +621,22 @@ fn index.renaming (src/index.sk8) params=3 captures=0 frame=14
     0  GetField r6, r0, .url, #3            ; 252:21
     1  GetField r4, r6, .query, #5
     2  LoadConst r5, "name"                 ; 252:43
-    3  Call r4, @skate.http.Query.get       ; 252:21
+    3  Call r4, @skate.http.Query.get       ; 252:39
     4  Move r3, r4
-    5  IsNull r7, r3
+    5  IsNull r7, r3                        ; 252:21
     6  JumpIfFalse r7, -> 8
     7  LoadConst r3, ""                     ; 252:54
     8  GetField r5, r2, .sessions, #0       ; 253:12
     9  Move r6, r0                          ; 254:9
    10  Move r10, r1                         ; 255:9
    11  LoadConst r11, "renamed"             ; 255:26
-   12  Call r10, @skate.http.$M extends Message.setText ; 255:9
+   12  Call r10, @skate.http.$M extends Message.setText ; 255:18
    13  Move r7, r10
    14  Move r13, r3                         ; 256:9
    15  MakeClosure r12, index.renaming#1
    16  Move r8, r12
    17  LoadConst r9, type Visitor           ; 253:12
-   18  Call r5, @skate.session.SessionStore.update<Visitor>
+   18  Call r5, @skate.session.SessionStore.update<Visitor> ; 253:29
    19  Move r4, r5
    20  Return r4
 
@@ -653,7 +653,7 @@ fn index.answering (src/index.sk8) params=3 captures=0 frame=18
     7  Move r12, r4                         ; 265:50
     8  Move r13, r5                         ; 265:28
     9  LoadConst r14, type Visitor
-   10  Call r11, @skate.session.SessionStore.read<Visitor>
+   10  Call r11, @skate.session.SessionStore.read<Visitor> ; 265:45
    11  Move r6, r11
    12  IsFailure r15, r6                    ; 265:24
    13  JumpIfFalse r15, -> 18
@@ -673,7 +673,7 @@ fn index.answering (src/index.sk8) params=3 captures=0 frame=18
    27  IsNull r15, r12
    28  JumpIfFalse r15, -> 30
    29  LoadConst r12, "nobody"              ; 266:49
-   30  Call r11, @skate.http.$M extends Message.setText ; 266:15
+   30  Call r11, @skate.http.$M extends Message.setText ; 266:24
    31  Move r10, r11
    32  MakeOk r9, r10                       ; 266:12
    33  Return r9
@@ -685,9 +685,9 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
     1  Move r6, r0                          ; 279:20
     2  Copy r7, r1                          ; 279:29
     3  Move r8, r2                          ; 279:39
-    4  Call r5, @skate.http.Router.dispatch ; 279:5
+    4  Call r5, @skate.http.Router.dispatch ; 279:11
     5  Move r3, r5
-    6  IsFailure r9, r3
+    6  IsFailure r9, r3                     ; 279:5
     7  JumpIfFalse r9, -> 15
     8  Move r12, r1                         ; 279:54
     9  MakeClosure r11, index.respond#1
@@ -745,7 +745,7 @@ fn index.asking (src/index.sk8) params=3 captures=0 frame=77
    40  Move r45, r8
    41  Move r46, r9
    42  LoadConst r47, type {}
-   43  Call r40, @skate.http.Request.create
+   43  Call r40, @skate.http.Request.create ; 293:19
    44  Move r17, r40
    45  Jump -> 90                           ; 292:5
    46  Move r10, r0                         ; 294:26
@@ -790,7 +790,7 @@ fn index.asking (src/index.sk8) params=3 captures=0 frame=77
    85  Move r74, r15
    86  Move r75, r16
    87  LoadConst r76, type {}
-   88  Call r69, @skate.http.Request.create
+   88  Call r69, @skate.http.Request.create ; 294:19
    89  Move r17, r69
    90  Return r17
 
@@ -808,7 +808,7 @@ fn index.ask (src/index.sk8) params=3 captures=0 frame=14
     8  Move r7, r12
     9  LoadGlobal r13, g27 app              ; 297:67
    10  GetField r8, r13, .context, #0
-   11  CallClosure r4, r6, 3                ; 297:5
+   11  CallClosure r4, r6, 3                ; 297:9
    12  Move r3, r6
    13  Return r3
 
@@ -817,9 +817,9 @@ fn index.cookieOf (src/index.sk8) params=1 captures=0 frame=18
     ; r0=response r1=arg0 r2=arg1 r3=arg2 r4=entry
     0  GetField r7, r0, .headers, #0        ; 301:7
     1  LoadConst r8, "set-cookie"           ; 301:28
-    2  Call r7, @skate.http.Headers.get     ; 301:7
+    2  Call r7, @skate.http.Headers.get     ; 301:24
     3  Move r1, r7
-    4  IsNull r9, r1
+    4  IsNull r9, r1                        ; 301:7
     5  JumpIfFalse r9, -> 7
     6  LoadConst r1, ""                     ; 301:45
     7  LoadConst r2, ";"                    ; 301:55
@@ -830,7 +830,7 @@ fn index.cookieOf (src/index.sk8) params=1 captures=0 frame=18
    12  Move r12, r1                         ; 301:7
    13  Move r13, r2                         ; 301:55
    14  Move r14, r3                         ; 301:6
-   15  Call r12, @skate.string.string.split
+   15  Call r12, @skate.string.string.split ; 301:49
    16  Move r6, r12
    17  LoadInt r15, 0                       ; 301:61
    18  IndexGet r4, r6, r15                 ; 301:5
@@ -888,7 +888,7 @@ fn index.keyFor (src/index.sk8) params=1 captures=0 frame=19
     6  Move r13, r1
     7  Move r14, r2                         ; 311:30
     8  Move r15, r3                         ; 311:17
-    9  Call r13, @skate.string.string.split
+    9  Call r13, @skate.string.string.split ; 311:24
    10  Move r10, r13
    11  LoadInt r16, 1                       ; 311:36
    12  IndexGet r4, r10, r16                ; 311:16
@@ -905,7 +905,7 @@ fn index.keyFor (src/index.sk8) params=1 captures=0 frame=19
    23  LoadConst r8, "sha512"               ; 311:47
    24  Call r7, @skate.crypto.hash          ; 311:5
    25  Move r6, r7
-   26  Call r6, @skate.bytes.bytes.toHex
+   26  Call r6, @skate.bytes.bytes.toHex    ; 311:57
    27  Move r5, r6
    28  Return r5
 
@@ -928,10 +928,10 @@ fn index.heard (src/index.sk8) params=1 captures=0 frame=9
     ; r0=client
     0  LoadConst r3, "["                    ; 316:55
     1  Move r7, r0                          ; 316:58
-    2  Call r7, @skate.test.WebSocketClient.received
+    2  Call r7, @skate.test.WebSocketClient.received ; 316:65
     3  Move r5, r7
     4  LoadConst r6, " | "                  ; 316:79
-    5  Call r5, @skate.array.string[].join  ; 316:58
+    5  Call r5, @skate.array.string[].join  ; 316:74
     6  Move r4, r5
     7  ConcatStr r2, r3, r4                 ; 316:55
     8  LoadConst r8, "]"
@@ -942,7 +942,7 @@ fn index.howClosed (src/index.sk8) params=1 captures=0 frame=14
     ; (client: WebSocketClient) => string
     ; r0=client r1=how r2=tested
     0  Move r3, r0                          ; 320:20
-    1  Call r3, @skate.test.WebSocketClient.closed
+    1  Call r3, @skate.test.WebSocketClient.closed ; 320:27
     2  Move r1, r3
     3  Copy r2, r1                          ; 321:13
     4  IsNull r4, r2
@@ -965,14 +965,14 @@ fn index.written (src/index.sk8) params=0 captures=0 frame=4
     ; () => string
     ; r0=lines
     0  LoadGlobal r3, g26 notes             ; 326:22
-    1  Call r3, @skate.process.Shared.get
+    1  Call r3, @skate.process.Shared.get   ; 326:28
     2  Move r1, r3
     3  LoadConst r2, " | "                  ; 326:39
-    4  Call r1, @skate.array.string[].join  ; 326:22
+    4  Call r1, @skate.array.string[].join  ; 326:34
     5  Move r0, r1
     6  LoadGlobal r2, g26 notes             ; 327:5
     7  LoadGlobal r3, g22 empty             ; 327:15
-    8  Call r2, @skate.process.Shared.set   ; 327:5
+    8  Call r2, @skate.process.Shared.set   ; 327:11
     9  Move r1, r2
    10  Move r1, r0                          ; 328:12
    11  Return r1
@@ -991,9 +991,9 @@ fn index.warnings (src/index.sk8) params=0 captures=0 frame=6
     1  Move r2, r4
     2  MakeClosure r5, index.warnings#1     ; 334:22
     3  Move r3, r5
-    4  Call r2, @skate.array.$Item[].filter ; 334:5
+    4  Call r2, @skate.array.$Item[].filter ; 334:15
     5  Move r1, r2
-    6  Call r1, @skate.array.$Item[].length
+    6  Call r1, @skate.array.$Item[].length ; 335:76
     7  Move r0, r1
     8  Return r0
 
@@ -1014,7 +1014,7 @@ fn index.live (src/index.sk8) params=0 captures=0 frame=15
    11  Move r3, r8
    12  Copy r9, r3                          ; 344:5
    13  LoadConst r10, "who"                 ; 344:21
-   14  Call r9, @skate.test.WebSocketClient.sendText ; 344:5
+   14  Call r9, @skate.test.WebSocketClient.sendText ; 344:12
    15  Move r8, r9
    16  LoadConst r9, "POST"                 ; 345:9
    17  LoadConst r10, "/rename?name=Anne"   ; 345:17
@@ -1023,7 +1023,7 @@ fn index.live (src/index.sk8) params=0 captures=0 frame=15
    20  Move r8, r9
    21  Copy r9, r3                          ; 346:5
    22  LoadConst r10, "who"                 ; 346:21
-   23  Call r9, @skate.test.WebSocketClient.sendText ; 346:5
+   23  Call r9, @skate.test.WebSocketClient.sendText ; 346:12
    24  Move r8, r9
    25  Copy r8, r3                          ; 347:29
    26  Call r8, index.heard                 ; 347:23
@@ -1039,7 +1039,7 @@ fn index.live (src/index.sk8) params=0 captures=0 frame=15
    36  Move r12, r5
    37  Move r13, r6
    38  Move r14, r7
-   39  Call r12, @skate.test.WebSocketClient.close
+   39  Call r12, @skate.test.WebSocketClient.close ; 348:12
    40  Move r8, r12
    41  Call r9, index.written               ; 349:5
    42  Move r8, r9
@@ -1063,7 +1063,7 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    11  Move r3, r16
    12  Copy r17, r3                         ; 358:5
    13  LoadConst r18, "rename:Beatrice"     ; 358:21
-   14  Call r17, @skate.test.WebSocketClient.sendText ; 358:5
+   14  Call r17, @skate.test.WebSocketClient.sendText ; 358:12
    15  Move r16, r17
    16  Move r16, r2                         ; 359:27
    17  Call r16, index.whoIs                ; 359:21
@@ -1074,7 +1074,7 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    22  Move r5, r16
    23  Copy r17, r5                         ; 361:5
    24  LoadConst r18, "rename:Nobody"       ; 361:23
-   25  Call r17, @skate.test.WebSocketClient.sendText ; 361:5
+   25  Call r17, @skate.test.WebSocketClient.sendText ; 361:14
    26  Move r16, r17
    27  Copy r6, r3                          ; 362:5
    28  Copy r17, r6
@@ -1087,7 +1087,7 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    35  Move r20, r6
    36  Move r21, r7
    37  Move r22, r8
-   38  Call r20, @skate.test.WebSocketClient.close
+   38  Call r20, @skate.test.WebSocketClient.close ; 362:12
    39  Move r16, r20
    40  Copy r9, r5                          ; 363:5
    41  Copy r17, r9
@@ -1100,7 +1100,7 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    48  Move r20, r9
    49  Move r21, r10
    50  Move r22, r11
-   51  Call r20, @skate.test.WebSocketClient.close
+   51  Call r20, @skate.test.WebSocketClient.close ; 363:14
    52  Move r16, r20
    53  Call r18, index.written              ; 364:24
    54  Move r12, r18
@@ -1112,11 +1112,11 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    60  Move r21, r12
    61  Move r22, r13                        ; 364:40
    62  Move r23, r14                        ; 364:24
-   63  Call r21, @skate.string.string.split
+   63  Call r21, @skate.string.string.split ; 364:34
    64  Move r16, r21
    65  MakeClosure r24, index.updated#1     ; 364:54
    66  Move r17, r24
-   67  Call r16, @skate.array.$Item[].filter ; 364:24
+   67  Call r16, @skate.array.$Item[].filter ; 364:47
    68  Move r15, r16
    69  Move r23, r3                         ; 365:20
    70  Call r23, index.heard                ; 365:14
@@ -1134,7 +1134,7 @@ fn index.updated (src/index.sk8) params=0 captures=0 frame=32
    82  ConcatStr r17, r18, r28
    83  Move r30, r15                        ; 365:57
    84  LoadConst r31, " | "                 ; 365:70
-   85  Call r30, @skate.array.string[].join ; 365:57
+   85  Call r30, @skate.array.string[].join ; 365:65
    86  Move r29, r30
    87  ConcatStr r16, r17, r29              ; 365:12
    88  Return r16
@@ -1161,9 +1161,9 @@ fn index.busy (src/index.sk8) params=0 captures=0 frame=29
    16  Call r12, index.asking               ; 374:37
    17  Move r10, r12
    18  LoadConst r11, type Visitor          ; 374:23
-   19  Call r9, @skate.session.SessionStore.lock<Visitor>
+   19  Call r9, @skate.session.SessionStore.lock<Visitor> ; 374:32
    20  Move r4, r9
-   21  IsFailure r15, r4
+   21  IsFailure r15, r4                    ; 374:23
    22  JumpIfFalse r15, -> 26
    23  LoadConst r16, "locked"              ; 374:70
    24  PanicWithCause r16, r4               ; 374:64
@@ -1171,14 +1171,14 @@ fn index.busy (src/index.sk8) params=0 captures=0 frame=29
    26  UnwrapOk r5, r4
    27  Copy r10, r3                         ; 375:5
    28  LoadConst r11, "rename:Cyrus"        ; 375:21
-   29  Call r10, @skate.test.WebSocketClient.sendText ; 375:5
+   29  Call r10, @skate.test.WebSocketClient.sendText ; 375:12
    30  Move r9, r10
    31  Copy r10, r3                         ; 376:5
    32  LoadConst r11, "insist:Cyrus"        ; 376:21
-   33  Call r10, @skate.test.WebSocketClient.sendText ; 376:5
+   33  Call r10, @skate.test.WebSocketClient.sendText ; 376:12
    34  Move r9, r10
    35  Copy r9, r3                          ; 377:21
-   36  Call r9, @skate.test.WebSocketClient.closed
+   36  Call r9, @skate.test.WebSocketClient.closed ; 377:28
    37  Move r6, r9
    38  IsNull r10, r6
    39  JumpIfFalse r10, -> 42
@@ -1186,19 +1186,19 @@ fn index.busy (src/index.sk8) params=0 captures=0 frame=29
    41  Jump -> 44
    42  Move r11, r6
    43  GetField r7, r11, .code, #0
-   44  IsNull r12, r7
+   44  IsNull r12, r7                       ; 377:21
    45  JumpIfFalse r12, -> 47
    46  LoadInt r7, 0                        ; 377:44
    47  Move r10, r5                         ; 378:5
-   48  Call r10, @skate.session.Session.release
+   48  Call r10, @skate.session.Session.release ; 378:12
    49  Move r9, r10
    50  Call r11, @skate.test.readLog        ; 379:23
    51  Move r9, r11
    52  MakeClosure r12, index.busy#1        ; 379:38
    53  Move r10, r12
-   54  Call r9, @skate.array.$Item[].find   ; 379:23
+   54  Call r9, @skate.array.$Item[].find   ; 379:33
    55  Move r8, r9
-   56  IsNull r13, r8
+   56  IsNull r13, r8                       ; 379:23
    57  JumpIfFalse r13, -> 60
    58  LoadConst r14, "logged"              ; 380:15
    59  Panic r14                            ; 380:9
@@ -1279,7 +1279,7 @@ fn index.signOut (src/index.sk8) params=0 captures=0 frame=25
    45  ConcatStr r10, r16, r22              ; 395:21
    46  Copy r17, r8                         ; 396:5
    47  LoadConst r18, "who"                 ; 396:17
-   48  Call r17, @skate.test.WebSocketClient.sendText ; 396:5
+   48  Call r17, @skate.test.WebSocketClient.sendText ; 396:8
    49  Move r16, r17
    50  LoadConst r18, "e1 "                 ; 397:22
    51  Copy r20, r8                         ; 397:37
@@ -1305,7 +1305,7 @@ fn index.signOut (src/index.sk8) params=0 captures=0 frame=25
    71  Move r20, r13
    72  Move r21, r14
    73  Move r22, r15
-   74  Call r20, @skate.test.WebSocketClient.close
+   74  Call r20, @skate.test.WebSocketClient.close ; 399:8
    75  Move r16, r20
    76  Call r17, index.written              ; 400:5
    77  Move r16, r17
@@ -1348,7 +1348,7 @@ fn index.renewed (src/index.sk8) params=0 captures=0 frame=22
    22  Move r6, r11
    23  Copy r12, r6                         ; 412:5
    24  LoadConst r13, "who"                 ; 412:20
-   25  Call r12, @skate.test.WebSocketClient.sendText ; 412:5
+   25  Call r12, @skate.test.WebSocketClient.sendText ; 412:11
    26  Move r11, r12
    27  LoadConst r15, "old "                ; 413:23
    28  ConcatStr r14, r15, r5
@@ -1375,7 +1375,7 @@ fn index.renewed (src/index.sk8) params=0 captures=0 frame=22
    49  Move r15, r8
    50  Move r16, r9
    51  Move r17, r10
-   52  Call r15, @skate.test.WebSocketClient.close
+   52  Call r15, @skate.test.WebSocketClient.close ; 414:11
    53  Move r11, r15
    54  Call r12, index.written              ; 415:5
    55  Move r11, r12
@@ -1391,7 +1391,7 @@ fn index.anonymous (src/index.sk8) params=0 captures=0 frame=19
     3  Move r0, r10
     4  Copy r11, r0                         ; 424:5
     5  LoadConst r12, "who"                 ; 424:23
-    6  Call r11, @skate.test.WebSocketClient.sendText ; 424:5
+    6  Call r11, @skate.test.WebSocketClient.sendText ; 424:14
     7  Move r10, r11
     8  Copy r12, r0                         ; 425:37
     9  Call r12, index.heard                ; 425:31
@@ -1443,7 +1443,7 @@ fn index.anonymous (src/index.sk8) params=0 captures=0 frame=19
    55  Move r14, r7
    56  Move r15, r8
    57  Move r16, r9
-   58  Call r14, @skate.test.WebSocketClient.close
+   58  Call r14, @skate.test.WebSocketClient.close ; 431:14
    59  Move r10, r14
    60  Call r11, index.written              ; 432:5
    61  Move r10, r11
@@ -1461,7 +1461,7 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
     5  Move r17, r1                         ; 441:20
     6  Call r16, index.signedIn
     7  Move r2, r16
-    8  Call r15, @skate.timestamp.Timestamp.now ; 442:22
+    8  Call r15, @skate.timestamp.Timestamp.now ; 442:32
     9  Move r3, r15
    10  LoadConst r15, "alive"               ; 443:31
    11  Copy r16, r2                         ; 443:40
@@ -1470,10 +1470,10 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
    14  LoadGlobal r18, g18 backend          ; 444:5
    15  GetField r16, r18, .seen, #3
    16  LoadGlobal r17, g16 noTimes          ; 444:22
-   17  Call r16, @skate.process.Shared.set  ; 444:5
+   17  Call r16, @skate.process.Shared.set  ; 444:18
    18  Move r15, r16
    19  LoadInt r17, 30                      ; 445:31
-   20  Call r17, @skate.timestamp.Duration.fromSeconds ; 445:10
+   20  Call r17, @skate.timestamp.Duration.fromSeconds ; 445:19
    21  Move r16, r17
    22  Call r16, index.pass                 ; 445:5
    23  Move r15, r16
@@ -1481,7 +1481,7 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
    25  Call r16, index.whoIs                ; 446:5
    26  Move r15, r16
    27  LoadInt r17, 1770                    ; 447:31
-   28  Call r17, @skate.timestamp.Duration.fromSeconds ; 447:10
+   28  Call r17, @skate.timestamp.Duration.fromSeconds ; 447:19
    29  Move r16, r17
    30  Call r16, index.pass                 ; 447:5
    31  Move r15, r16
@@ -1492,7 +1492,7 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
    36  MakeArray r7, r15, 0                 ; 450:30
    37  LoadGlobal r16, g18 backend          ; 451:27
    38  GetField r15, r16, .seen, #3
-   39  Call r15, @skate.process.Shared.get
+   39  Call r15, @skate.process.Shared.get  ; 451:40
    40  Move r8, r15
    41  LoadInt r9, 0                        ; 451:5
    42  ArrayLen r16, r8
@@ -1505,43 +1505,43 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
    49  Move r19, r6                         ; 452:34
    50  Call r18, @skate.timestamp.@subtract~2 ; 452:27
    51  Move r17, r18
-   52  Call r17, @skate.timestamp.Duration.toSeconds ; 452:26
+   52  Call r17, @skate.timestamp.Duration.toSeconds ; 452:40
    53  Move r16, r17
    54  ToText r15, r16, s64
    55  LoadConst r20, "s"                   ; 452:24
    56  ConcatStr r11, r15, r20
    57  Copy r17, r7                         ; 453:13
    58  Copy r18, r11                        ; 453:22
-   59  Call r17, @skate.array.$Item[].has   ; 453:13
+   59  Call r17, @skate.array.$Item[].has   ; 453:18
    60  Move r16, r17
    61  LoadBool r19, false                  ; 453:30
    62  Eq r15, r16, r19                     ; 453:13
    63  JumpIfFalse r15, -> 69
    64  Move r22, r11                        ; 454:23
    65  Move r21, r7                         ; 454:13
-   66  Call r21, @skate.array.$Item[].push
+   66  Call r21, @skate.array.$Item[].push  ; 454:18
    67  Move r7, r22
    68  Move r20, r21
    69  Move r6, r10                         ; 456:16
    70  Jump -> 42
    71  LoadGlobal r21, g18 backend          ; 458:23
    72  GetField r20, r21, .seen, #3
-   73  Call r20, @skate.process.Shared.get
+   73  Call r20, @skate.process.Shared.get  ; 458:36
    74  Move r19, r20
-   75  Call r19, @skate.array.$Item[].length
+   75  Call r19, @skate.array.$Item[].length ; 458:42
    76  Move r18, r19
    77  ToText r17, r18, s64
    78  LoadConst r22, " uses, "             ; 458:21
    79  ConcatStr r16, r17, r22
    80  Move r24, r7                         ; 458:57
    81  LoadConst r25, " or "                ; 458:67
-   82  Call r24, @skate.array.string[].join ; 458:57
+   82  Call r24, @skate.array.string[].join ; 458:62
    83  Move r23, r24
    84  ConcatStr r15, r16, r23              ; 458:21
    85  LoadConst r26, " apart"
    86  ConcatStr r12, r15, r26
    87  LoadInt r17, 29                      ; 459:31
-   88  Call r17, @skate.timestamp.Duration.fromMinutes ; 459:10
+   88  Call r17, @skate.timestamp.Duration.fromMinutes ; 459:19
    89  Move r16, r17
    90  Call r16, index.pass                 ; 459:5
    91  Move r15, r16
@@ -1549,7 +1549,7 @@ fn index.keptAlive (src/index.sk8) params=0 captures=0 frame=29
    93  Call r15, index.howClosed            ; 460:21
    94  Move r13, r15
    95  LoadInt r17, 1                       ; 461:31
-   96  Call r17, @skate.timestamp.Duration.fromMinutes ; 461:10
+   96  Call r17, @skate.timestamp.Duration.fromMinutes ; 461:19
    97  Move r16, r17
    98  Call r16, index.pass                 ; 461:5
    99  Move r15, r16
@@ -1591,23 +1591,23 @@ fn index.deleted (src/index.sk8) params=0 captures=0 frame=13
    10  Call r6, index.connect               ; 471:23
    11  Move r3, r6
    12  LoadInt r8, 10                       ; 472:31
-   13  Call r8, @skate.timestamp.Duration.fromSeconds ; 472:10
+   13  Call r8, @skate.timestamp.Duration.fromSeconds ; 472:19
    14  Move r7, r8
    15  Call r7, index.pass                  ; 472:5
    16  Move r6, r7
    17  LoadGlobal r7, g15 db                ; 473:5
    18  SqlNew r8                            ; 473:16
    19  SqlText r8, "DELETE FROM skate_sessions"
-   20  Call r7, @skate.sql.Database.execute ; 473:5
+   20  Call r7, @skate.sql.Database.execute ; 473:8
    21  Move r4, r7
-   22  IsFailure r9, r4
+   22  IsFailure r9, r4                     ; 473:5
    23  JumpIfFalse r9, -> 27
    24  LoadConst r10, "deleted"             ; 473:58
    25  PanicWithCause r10, r4               ; 473:52
    26  Jump -> 28                           ; 473:5
    27  UnwrapOk r6, r4
    28  LoadInt r8, 49                       ; 474:31
-   29  Call r8, @skate.timestamp.Duration.fromSeconds ; 474:10
+   29  Call r8, @skate.timestamp.Duration.fromSeconds ; 474:19
    30  Move r7, r8
    31  Call r7, index.pass                  ; 474:5
    32  Move r6, r7
@@ -1615,7 +1615,7 @@ fn index.deleted (src/index.sk8) params=0 captures=0 frame=13
    34  Call r6, index.howClosed             ; 475:23
    35  Move r5, r6
    36  LoadInt r8, 1                        ; 476:31
-   37  Call r8, @skate.timestamp.Duration.fromSeconds ; 476:10
+   37  Call r8, @skate.timestamp.Duration.fromSeconds ; 476:19
    38  Move r7, r8
    39  Call r7, index.pass                  ; 476:5
    40  Move r6, r7
@@ -1651,10 +1651,10 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
    14  LoadGlobal r16, g18 backend          ; 488:5
    15  GetField r14, r16, .down, #1
    16  LoadBool r15, true                   ; 488:22
-   17  Call r14, @skate.process.Shared.set  ; 488:5
+   17  Call r14, @skate.process.Shared.set  ; 488:18
    18  Move r13, r14
    19  LoadInt r15, 1                       ; 489:31
-   20  Call r15, @skate.timestamp.Duration.fromMinutes ; 489:10
+   20  Call r15, @skate.timestamp.Duration.fromMinutes ; 489:19
    21  Move r14, r15
    22  Call r14, index.pass                 ; 489:5
    23  Move r13, r14
@@ -1671,7 +1671,7 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
    34  LoadConst r22, " warning"
    35  ConcatStr r5, r13, r22
    36  LoadInt r15, 30                      ; 491:31
-   37  Call r15, @skate.timestamp.Duration.fromSeconds ; 491:10
+   37  Call r15, @skate.timestamp.Duration.fromSeconds ; 491:19
    38  Move r14, r15
    39  Call r14, index.pass                 ; 491:5
    40  Move r13, r14
@@ -1690,23 +1690,23 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
    53  LoadGlobal r16, g18 backend          ; 493:5
    54  GetField r14, r16, .down, #1
    55  LoadBool r15, false                  ; 493:22
-   56  Call r14, @skate.process.Shared.set  ; 493:5
+   56  Call r14, @skate.process.Shared.set  ; 493:18
    57  Move r13, r14
    58  LoadGlobal r16, g18 backend          ; 494:5
    59  GetField r14, r16, .seen, #3
    60  LoadGlobal r15, g16 noTimes          ; 494:22
-   61  Call r14, @skate.process.Shared.set  ; 494:5
+   61  Call r14, @skate.process.Shared.set  ; 494:18
    62  Move r13, r14
    63  LoadInt r15, 30                      ; 495:31
-   64  Call r15, @skate.timestamp.Duration.fromSeconds ; 495:10
+   64  Call r15, @skate.timestamp.Duration.fromSeconds ; 495:19
    65  Move r14, r15
    66  Call r14, index.pass                 ; 495:5
    67  Move r13, r14
    68  LoadGlobal r17, g18 backend          ; 496:22
    69  GetField r16, r17, .seen, #3
-   70  Call r16, @skate.process.Shared.get
+   70  Call r16, @skate.process.Shared.get  ; 496:35
    71  Move r15, r16
-   72  Call r15, @skate.array.$Item[].length
+   72  Call r15, @skate.array.$Item[].length ; 496:41
    73  Move r14, r15
    74  LoadInt r18, 1                       ; 496:51
    75  Eq r13, r14, r18                     ; 496:22
@@ -1717,10 +1717,10 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
    80  LoadGlobal r16, g18 backend          ; 497:5
    81  GetField r14, r16, .down, #1
    82  LoadBool r15, true                   ; 497:22
-   83  Call r14, @skate.process.Shared.set  ; 497:5
+   83  Call r14, @skate.process.Shared.set  ; 497:18
    84  Move r13, r14
    85  LoadInt r15, 1                       ; 498:31
-   86  Call r15, @skate.timestamp.Duration.fromMinutes ; 498:10
+   86  Call r15, @skate.timestamp.Duration.fromMinutes ; 498:19
    87  Move r14, r15
    88  Call r14, index.pass                 ; 498:5
    89  Move r13, r14
@@ -1739,15 +1739,15 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
   102  LoadGlobal r16, g18 backend          ; 500:5
   103  GetField r14, r16, .down, #1
   104  LoadBool r15, false                  ; 500:22
-  105  Call r14, @skate.process.Shared.set  ; 500:5
+  105  Call r14, @skate.process.Shared.set  ; 500:18
   106  Move r13, r14
   107  Call r15, @skate.test.readLog        ; 501:23
   108  Move r13, r15
   109  MakeClosure r16, index.outage#1      ; 501:38
   110  Move r14, r16
-  111  Call r13, @skate.array.$Item[].find  ; 501:23
+  111  Call r13, @skate.array.$Item[].find  ; 501:33
   112  Move r9, r13
-  113  IsNull r17, r9
+  113  IsNull r17, r9                       ; 501:23
   114  JumpIfFalse r17, -> 117
   115  LoadConst r18, "warned"              ; 502:15
   116  Panic r18                            ; 502:9
@@ -1762,7 +1762,7 @@ fn index.outage (src/index.sk8) params=0 captures=0 frame=31
   125  Move r17, r10
   126  Move r18, r11
   127  Move r19, r12
-  128  Call r17, @skate.test.WebSocketClient.close
+  128  Call r17, @skate.test.WebSocketClient.close ; 503:12
   129  Move r13, r17
   130  Call r14, index.written              ; 504:5
   131  Move r13, r14
@@ -1831,10 +1831,10 @@ fn index.cancelled (src/index.sk8) params=0 captures=0 frame=22
    39  Move r16, r8
    40  Move r17, r9
    41  Move r18, r10
-   42  Call r16, @skate.test.WebSocketClient.close
+   42  Call r16, @skate.test.WebSocketClient.close ; 517:16
    43  Move r12, r16
    44  Move r16, r7                         ; 518:22
-   45  Call r16, @skate.test.WebSocketClient.closed
+   45  Call r16, @skate.test.WebSocketClient.closed ; 518:29
    46  Move r11, r16
    47  IsNull r17, r11
    48  JumpIfFalse r17, -> 51
@@ -1842,22 +1842,22 @@ fn index.cancelled (src/index.sk8) params=0 captures=0 frame=22
    50  Jump -> 53
    51  Move r18, r11
    52  GetField r15, r18, .code, #0
-   53  IsNull r19, r15
+   53  IsNull r19, r15                      ; 518:22
    54  JumpIfFalse r19, -> 56
    55  LoadInt r15, 0                       ; 518:45
    56  ToText r14, r15, s64                 ; 518:20
    57  Move r13, r3                         ; 518:9
-   58  Call r13, @skate.array.$Item[].push
+   58  Call r13, @skate.array.$Item[].push  ; 518:15
    59  Move r3, r14
    60  Move r12, r13
    61  Jump -> 19
    62  LoadGlobal r15, g18 backend          ; 520:5
    63  GetField r13, r15, .loads, #2
    64  LoadInt r14, 0                       ; 520:23
-   65  Call r13, @skate.process.Shared.set  ; 520:5
+   65  Call r13, @skate.process.Shared.set  ; 520:19
    66  Move r12, r13
    67  LoadInt r14, 2                       ; 521:29
-   68  Call r14, @skate.timestamp.Duration.fromHours ; 521:10
+   68  Call r14, @skate.timestamp.Duration.fromHours ; 521:19
    69  Move r13, r14
    70  Call r13, index.pass                 ; 521:5
    71  Move r12, r13
@@ -1865,13 +1865,13 @@ fn index.cancelled (src/index.sk8) params=0 captures=0 frame=22
    73  Move r12, r13
    74  Move r15, r3                         ; 523:14
    75  LoadConst r16, " "                   ; 523:25
-   76  Call r15, @skate.array.string[].join ; 523:14
+   76  Call r15, @skate.array.string[].join ; 523:20
    77  Move r14, r15
    78  LoadConst r17, " | loads "           ; 523:12
    79  ConcatStr r13, r14, r17
    80  LoadGlobal r21, g18 backend          ; 523:40
    81  GetField r20, r21, .loads, #2
-   82  Call r20, @skate.process.Shared.get
+   82  Call r20, @skate.process.Shared.get  ; 523:54
    83  Move r19, r20
    84  ToText r18, r19, s64
    85  ConcatStr r12, r13, r18              ; 523:12
@@ -1912,9 +1912,9 @@ fn index.otherProcess (src/index.sk8) params=0 captures=0 frame=28
    29  Move r18, r2                         ; 536:26
    30  Call r18, index.keyFor               ; 536:19
    31  Move r17, r18
-   32  Call r16, @skate.channel.Channel.publish ; 536:5
+   32  Call r16, @skate.channel.Channel.publish ; 536:11
    33  Move r9, r16
-   34  IsFailure r19, r9
+   34  IsFailure r19, r9                    ; 536:5
    35  JumpIfFalse r19, -> 39
    36  LoadConst r20, "published"           ; 536:41
    37  PanicWithCause r20, r9               ; 536:35
@@ -1962,7 +1962,7 @@ fn index.otherProcess (src/index.sk8) params=0 captures=0 frame=28
    79  Move r19, r12
    80  Move r20, r13
    81  Move r21, r14
-   82  Call r19, @skate.test.WebSocketClient.close
+   82  Call r19, @skate.test.WebSocketClient.close ; 540:14
    83  Move r15, r19
    84  Call r16, index.written              ; 541:5
    85  Move r15, r16
@@ -1982,10 +1982,10 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
     5  Move r18, r1                         ; 550:19
     6  Call r17, index.signedIn
     7  Move r2, r17
-    8  Call r16, @skate.timestamp.Timestamp.now ; 551:22
+    8  Call r16, @skate.timestamp.Timestamp.now ; 551:32
     9  Move r3, r16
    10  LoadInt r18, 30                      ; 554:31
-   11  Call r18, @skate.timestamp.Duration.fromSeconds ; 554:10
+   11  Call r18, @skate.timestamp.Duration.fromSeconds ; 554:19
    12  Move r17, r18
    13  Call r17, index.pass                 ; 554:5
    14  Move r16, r17
@@ -1996,16 +1996,16 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    19  Call r19, index.asking               ; 555:37
    20  Move r17, r19
    21  LoadConst r18, type Visitor          ; 555:23
-   22  Call r16, @skate.session.SessionStore.lock<Visitor>
+   22  Call r16, @skate.session.SessionStore.lock<Visitor> ; 555:32
    23  Move r4, r16
-   24  IsFailure r22, r4
+   24  IsFailure r22, r4                    ; 555:23
    25  JumpIfFalse r22, -> 29
    26  LoadConst r23, "locked"              ; 555:70
    27  PanicWithCause r23, r4               ; 555:64
    28  Jump -> 30                           ; 555:23
    29  UnwrapOk r5, r4
    30  LoadInt r18, 90                      ; 556:31
-   31  Call r18, @skate.timestamp.Duration.fromSeconds ; 556:10
+   31  Call r18, @skate.timestamp.Duration.fromSeconds ; 556:19
    32  Move r17, r18
    33  Call r17, index.pass                 ; 556:5
    34  Move r16, r17
@@ -2014,13 +2014,13 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    37  LoadConst r20, "Mo"                  ; 557:39
    38  LoadConst r21, "Mona"                ; 557:49
    39  MakeRecord r18, Racing, r20          ; 557:31
-   40  Call r17, @skate.process.Shared.set  ; 557:5
+   40  Call r17, @skate.process.Shared.set  ; 557:20
    41  Move r16, r17
    42  Copy r16, r2                         ; 558:29
    43  Call r16, index.whoIs                ; 558:23
    44  Move r6, r16
    45  Move r17, r5                         ; 559:5
-   46  Call r17, @skate.session.Session.release
+   46  Call r17, @skate.session.Session.release ; 559:12
    47  Move r16, r17
    48  Copy r16, r2                         ; 560:28
    49  Call r16, index.whoIs                ; 560:22
@@ -2030,9 +2030,9 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    53  Move r19, r2                         ; 561:47
    54  Call r19, index.keyFor               ; 561:40
    55  Move r17, r19
-   56  Call r16, @skate.session.DatabaseBackend.load ; 561:21
+   56  Call r16, @skate.session.DatabaseBackend.load ; 561:35
    57  Move r8, r16
-   58  IsFailure r20, r8
+   58  IsFailure r20, r8                    ; 561:21
    59  JumpIfFalse r20, -> 63
    60  LoadConst r21, "loaded"              ; 561:61
    61  PanicWithCause r21, r8               ; 561:55
@@ -2056,9 +2056,9 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    79  Move r23, r11                        ; 562:41
    80  Move r24, r12                        ; 562:22
    81  Move r25, r13
-   82  Call r22, @skate.json.Json.decode
+   82  Call r22, @skate.json.Json.decode    ; 562:27
    83  Move r14, r22
-   84  IsFailure r26, r14
+   84  IsFailure r26, r14                   ; 562:22
    85  JumpIfFalse r26, -> 89
    86  LoadConst r27, "decoded"             ; 562:62
    87  PanicWithCause r27, r14              ; 562:56
@@ -2073,7 +2073,7 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    96  Move r27, r3                         ; 563:52
    97  Call r26, @skate.timestamp.@subtract~2 ; 563:39
    98  Move r25, r26
-   99  Call r25, @skate.timestamp.Duration.toSeconds ; 563:38
+   99  Call r25, @skate.timestamp.Duration.toSeconds ; 563:59
   100  Move r24, r25
   101  ToText r23, r24, s64
   102  ConcatStr r17, r18, r23              ; 563:12
@@ -2116,19 +2116,19 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
    29  Move r9, r22
    30  LoadConst r24, "["                   ; 579:22
    31  Copy r28, r8                         ; 579:25
-   32  Call r28, @skate.test.EventStreamClient.received
+   32  Call r28, @skate.test.EventStreamClient.received ; 579:27
    33  Move r26, r28
    34  LoadConst r27, " | "                 ; 579:41
-   35  Call r26, @skate.array.string[].join ; 579:25
+   35  Call r26, @skate.array.string[].join ; 579:36
    36  Move r25, r26
    37  ConcatStr r23, r24, r25              ; 579:22
    38  LoadConst r29, "] ["
    39  ConcatStr r22, r23, r29
    40  Copy r33, r9                         ; 579:52
-   41  Call r33, @skate.test.EventStreamClient.received
+   41  Call r33, @skate.test.EventStreamClient.received ; 579:54
    42  Move r31, r33
    43  LoadConst r32, " | "                 ; 579:68
-   44  Call r31, @skate.array.string[].join ; 579:52
+   44  Call r31, @skate.array.string[].join ; 579:63
    45  Move r30, r31
    46  ConcatStr r21, r22, r30              ; 579:22
    47  LoadConst r34, "]"
@@ -2157,7 +2157,7 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
    70  Move r34, r35
    71  ConcatStr r11, r21, r34              ; 581:20
    72  Move r22, r9                         ; 582:5
-   73  Call r22, @skate.test.EventStreamClient.close
+   73  Call r22, @skate.test.EventStreamClient.close ; 582:7
    74  Move r21, r22
    75  Call r22, index.written              ; 583:5
    76  Move r21, r22
@@ -2175,7 +2175,7 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
    88  CallClosure r21, r22, 2              ; 585:18
    89  Move r15, r22
    90  LoadInt r23, 30                      ; 586:31
-   91  Call r23, @skate.timestamp.Duration.fromMinutes ; 586:10
+   91  Call r23, @skate.timestamp.Duration.fromMinutes ; 586:19
    92  Move r22, r23
    93  Call r22, index.pass                 ; 586:5
    94  Move r21, r22
@@ -2190,7 +2190,7 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
   103  Move r25, r27
   104  ConcatStr r16, r21, r25              ; 587:21
   105  LoadInt r23, 29                      ; 588:31
-  106  Call r23, @skate.timestamp.Duration.fromMinutes ; 588:10
+  106  Call r23, @skate.timestamp.Duration.fromMinutes ; 588:19
   107  Move r22, r23
   108  Call r22, index.pass                 ; 588:5
   109  Move r21, r22
@@ -2199,7 +2199,7 @@ fn index.streams (src/index.sk8) params=0 captures=0 frame=36
   112  CallClosure r21, r22, 1              ; 589:21
   113  Move r17, r22
   114  LoadInt r23, 1                       ; 590:31
-  115  Call r23, @skate.timestamp.Duration.fromMinutes ; 590:10
+  115  Call r23, @skate.timestamp.Duration.fromMinutes ; 590:19
   116  Move r22, r23
   117  Call r22, index.pass                 ; 590:5
   118  Move r21, r22
@@ -2241,7 +2241,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=27
     0  Call r14, @skate.test.interceptChannels ; 613:5
     1  Move r13, r14
     2  LoadInt r15, 0                       ; 615:38
-    3  Call r15, @skate.timestamp.Duration.fromSeconds ; 615:17
+    3  Call r15, @skate.timestamp.Duration.fromSeconds ; 615:26
     4  Move r14, r15
     5  Call r14, @skate.test.advanceTime    ; 615:5
     6  Move r13, r14
@@ -2291,9 +2291,9 @@ fn index.db (src/index.sk8) params=0 captures=0 frame=5
     ; () => Result<Database, $Error>
     ; r0=result
     0  LoadConst r2, "sqlite::memory:"      ; 104:34
-    1  Call r2, @skate.sql.Database.configure ; 104:15
+    1  Call r2, @skate.sql.Database.configure ; 104:24
     2  Move r0, r2
-    3  IsFailure r3, r0
+    3  IsFailure r3, r0                     ; 104:15
     4  JumpIfFalse r3, -> 8
     5  LoadConst r4, "configured"           ; 104:62
     6  PanicWithCause r4, r0                ; 104:56
@@ -2317,19 +2317,19 @@ fn index.backend (src/index.sk8) params=0 captures=0 frame=15
     1  MakeRecord r1, DatabaseBackend, r6   ; 108:28
     2  LoadBool r7, false                   ; 109:25
     3  LoadConst r8, type boolean           ; 109:11
-    4  Call r7, @skate.process.Shared.create
+    4  Call r7, @skate.process.Shared.create ; 109:18
     5  Move r2, r7
     6  LoadInt r9, 0                        ; 110:26
     7  LoadConst r10, type integer          ; 110:12
-    8  Call r9, @skate.process.Shared.create
+    8  Call r9, @skate.process.Shared.create ; 110:19
     9  Move r3, r9
    10  LoadGlobal r11, g16 noTimes          ; 111:25
    11  LoadConst r12, type Timestamp[]      ; 111:11
-   12  Call r11, @skate.process.Shared.create
+   12  Call r11, @skate.process.Shared.create ; 111:18
    13  Move r4, r11
    14  LoadGlobal r13, g17 noRace           ; 112:27
    15  LoadConst r14, type null | Racing    ; 112:13
-   16  Call r13, @skate.process.Shared.create
+   16  Call r13, @skate.process.Shared.create ; 112:20
    17  Move r5, r13
    18  MakeRecord r0, Recording, r1         ; 107:30
    19  Return r0
@@ -2361,9 +2361,9 @@ fn index.cache (src/index.sk8) params=0 captures=0 frame=24
    21  Move r19, r2
    22  Move r20, r3
    23  Move r21, r4
-   24  Call r17, @skate.redis.Redis.configure
+   24  Call r17, @skate.redis.Redis.configure ; 116:24
    25  Move r5, r17
-   26  IsFailure r22, r5
+   26  IsFailure r22, r5                    ; 116:18
    27  JumpIfFalse r22, -> 31
    28  LoadConst r23, "configured"          ; 116:66
    29  PanicWithCause r23, r5               ; 116:60
@@ -2383,9 +2383,9 @@ fn index.ended (src/index.sk8) params=0 captures=0 frame=12
     6  Move r7, r0                          ; 117:36
     7  Move r8, r1                          ; 117:43
     8  Move r9, r2                          ; 117:18
-    9  Call r7, @skate.channel.Channel.configure
+    9  Call r7, @skate.channel.Channel.configure ; 117:26
    10  Move r3, r7
-   11  IsFailure r10, r3
+   11  IsFailure r10, r3                    ; 117:18
    12  JumpIfFalse r10, -> 16
    13  LoadConst r11, "configured"          ; 117:69
    14  PanicWithCause r11, r3               ; 117:63
@@ -2399,13 +2399,13 @@ fn index.sessions (src/index.sk8) params=0 captures=0 frame=32
     0  LoadConst r0, type Visitor           ; 121:5
     1  LoadGlobal r1, g18 backend           ; 122:5
     2  LoadInt r10, 1                       ; 123:35
-    3  Call r10, @skate.timestamp.Duration.fromHours ; 123:16
+    3  Call r10, @skate.timestamp.Duration.fromHours ; 123:25
     4  Move r2, r10
     5  LoadInt r11, 10                      ; 124:33
-    6  Call r11, @skate.timestamp.Duration.fromMinutes ; 124:12
+    6  Call r11, @skate.timestamp.Duration.fromMinutes ; 124:21
     7  Move r3, r11
     8  LoadInt r12, 0                       ; 125:37
-    9  Call r12, @skate.timestamp.Duration.fromSeconds ; 125:16
+    9  Call r12, @skate.timestamp.Duration.fromSeconds ; 125:25
    10  Move r4, r12
    11  LoadGlobal r5, g20 ended             ; 126:20
    12  Copy r13, r0                         ; 121:5
@@ -2429,9 +2429,9 @@ fn index.sessions (src/index.sk8) params=0 captures=0 frame=32
    30  Move r27, r7
    31  Move r28, r4                         ; 125:16
    32  Move r29, r5                         ; 126:20
-   33  Call r22, @skate.session.SessionStore.create<Visitor> ; 120:21
+   33  Call r22, @skate.session.SessionStore.create<Visitor> ; 120:34
    34  Move r8, r22
-   35  IsFailure r30, r8
+   35  IsFailure r30, r8                    ; 120:21
    36  JumpIfFalse r30, -> 40
    37  LoadConst r31, "created"             ; 127:12
    38  PanicWithCause r31, r8               ; 127:6
@@ -2481,7 +2481,7 @@ fn index.chat (src/index.sk8) params=0 captures=0 frame=11
     8  Move r8, r1                          ; 198:74
     9  Move r9, r3                          ; 198:17
    10  Move r10, r2                         ; 198:90
-   11  Call r7, @skate.http.websocket.WebSocketHandler.create ; 198:17
+   11  Call r7, @skate.http.websocket.WebSocketHandler.create ; 198:34
    12  Move r4, r7
    13  Return r4
 
@@ -2489,7 +2489,7 @@ fn index.feed (src/index.sk8) params=0 captures=0 frame=3
     ; () => Result<EventStreamHandler<Context, {}>, $Error>
     0  MakeClosure r1, index.streamOpened   ; 215:52
     1  MakeClosure r2, index.streamEnded    ; 215:76
-    2  Call r1, @skate.http.EventStreamHandler.create ; 215:17
+    2  Call r1, @skate.http.EventStreamHandler.create ; 215:36
     3  Move r0, r1
     4  Return r0
 
@@ -2510,45 +2510,45 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=37
     3  Move r1, r34
     4  LoadConst r35, type Context          ; 269:32
     5  Move r36, r1                         ; 269:18
-    6  Call r35, @skate.http.Routes.create<Context>
+    6  Call r35, @skate.http.Routes.create<Context> ; 269:25
     7  Move r29, r35
     8  LoadConst r30, "GET"                 ; 270:10
     9  LoadConst r31, "/socket"             ; 270:17
    10  MakeClosure r32, index.join          ; 270:28
    11  LoadConst r33, type {}               ; 269:18
-   12  Call r29, @skate.http.Routes.add<{}>
+   12  Call r29, @skate.http.Routes.add<{}> ; 270:6
    13  Move r24, r29
    14  LoadConst r25, "POST"                ; 271:10
    15  LoadConst r26, "/signin"             ; 271:18
    16  MakeClosure r27, index.signingIn     ; 271:29
    17  LoadConst r28, type {}               ; 269:18
-   18  Call r24, @skate.http.Routes.add<{}>
+   18  Call r24, @skate.http.Routes.add<{}> ; 271:6
    19  Move r19, r24
    20  LoadConst r20, "POST"                ; 272:10
    21  LoadConst r21, "/signout"            ; 272:18
    22  MakeClosure r22, index.signingOut    ; 272:30
    23  LoadConst r23, type {}               ; 269:18
-   24  Call r19, @skate.http.Routes.add<{}>
+   24  Call r19, @skate.http.Routes.add<{}> ; 272:6
    25  Move r14, r19
    26  LoadConst r15, "POST"                ; 273:10
    27  LoadConst r16, "/rename"             ; 273:18
    28  MakeClosure r17, index.renaming      ; 273:29
    29  LoadConst r18, type {}               ; 269:18
-   30  Call r14, @skate.http.Routes.add<{}>
+   30  Call r14, @skate.http.Routes.add<{}> ; 273:6
    31  Move r9, r14
    32  LoadConst r10, "GET"                 ; 274:10
    33  LoadConst r11, "/whoami"             ; 274:17
    34  MakeClosure r12, index.answering     ; 274:28
    35  LoadConst r13, type {}               ; 269:18
-   36  Call r9, @skate.http.Routes.add<{}>
+   36  Call r9, @skate.http.Routes.add<{}>  ; 274:6
    37  Move r4, r9
    38  LoadConst r5, "GET"                  ; 275:10
    39  LoadConst r6, "/feed"                ; 275:17
    40  MakeClosure r7, index.follow         ; 275:26
    41  LoadConst r8, type {}                ; 269:18
-   42  Call r4, @skate.http.Routes.add<{}>
+   42  Call r4, @skate.http.Routes.add<{}>  ; 275:6
    43  Move r3, r4
-   44  Call r3, @skate.http.Routes.finish
+   44  Call r3, @skate.http.Routes.finish   ; 276:6
    45  Move r2, r3
    46  Return r2
 
@@ -2565,7 +2565,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
     7  Move r8, r2
     8  Move r9, r3                          ; 279:84
     9  Move r10, r4                         ; 279:68
-   10  Call r8, @skate.http.Response.answer
+   10  Call r8, @skate.http.Response.answer ; 279:77
    11  Move r5, r8
    12  Return r5
 
@@ -2573,7 +2573,7 @@ fn index.notes (src/index.sk8) params=0 captures=0 frame=3
     ; () => Result<Shared<string[]>, $Error>
     0  LoadGlobal r1, g22 empty             ; 281:32
     1  LoadConst r2, type string[]          ; 281:18
-    2  Call r1, @skate.process.Shared.create
+    2  Call r1, @skate.process.Shared.create ; 281:25
     3  Move r0, r1
     4  Return r0
 
@@ -2591,7 +2591,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=11
     8  Move r8, r0                          ; 284:17
     9  Move r9, r1                          ; 285:23
    10  Move r10, r2                         ; 283:23
-   11  Call r8, @skate.http.Application.create
+   11  Call r8, @skate.http.Application.create ; 283:35
    12  Move r3, r8
    13  Return r3
 
@@ -2604,7 +2604,7 @@ fn index.warnings#1 (src/index.sk8) params=1 captures=0 frame=6
     3  JumpIfFalse r1, -> 8
     4  GetField r4, r0, .message, #1        ; 335:37
     5  LoadConst r5, "sessions:"            ; 335:62
-    6  Call r4, @skate.string.string.startsWith ; 335:37
+    6  Call r4, @skate.string.string.startsWith ; 335:51
     7  Move r1, r4
     8  Return r1
 
@@ -2619,7 +2619,7 @@ fn index.updated#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=line
     0  Move r2, r0                          ; 364:64
     1  LoadConst r3, "change"               ; 364:80
-    2  Call r2, @skate.string.string.startsWith ; 364:64
+    2  Call r2, @skate.string.string.startsWith ; 364:69
     3  Move r1, r2
     4  Return r1
 
@@ -2628,7 +2628,7 @@ fn index.busy#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 379:49
     1  LoadConst r3, "`onTextMessage` failed" ; 379:72
-    2  Call r2, @skate.string.string.contains ; 379:49
+    2  Call r2, @skate.string.string.contains ; 379:63
     3  Move r1, r2
     4  Return r1
 
@@ -2637,7 +2637,7 @@ fn index.outage#1 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 501:49
     1  LoadConst r3, "sessions: couldn"     ; 501:74
-    2  Call r2, @skate.string.string.startsWith ; 501:49
+    2  Call r2, @skate.string.string.startsWith ; 501:63
     3  Move r1, r2
     4  Return r1
 
@@ -2659,7 +2659,7 @@ fn index.streams#2 (src/index.sk8) params=1 captures=0 frame=4
     ; (client: EventStreamClient) => string
     ; r0=client
     0  Move r3, r0                          ; 574:10
-    1  Call r3, @skate.test.EventStreamClient.closed
+    1  Call r3, @skate.test.EventStreamClient.closed ; 574:17
     2  Move r2, r3
     3  JumpIfFalse r2, -> 6                 ; 574:9
     4  LoadConst r1, "ended"                ; 574:27

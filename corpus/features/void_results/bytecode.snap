@@ -6,9 +6,9 @@ fn index.check (src/index.sk8) params=1 captures=0 frame=10
     ; (name: string) => Result<void, SimpleError>
     ; r0=name
     0  Move r4, r0                          ; 10:9
-    1  Call r4, @skate.string.string.trim
+    1  Call r4, @skate.string.string.trim   ; 10:14
     2  Move r3, r4
-    3  Call r3, @skate.string.string.length
+    3  Call r3, @skate.string.string.length ; 10:21
     4  Move r2, r3
     5  LoadInt r5, 0                        ; 10:31
     6  Eq r1, r2, r5                        ; 10:9
@@ -52,9 +52,9 @@ fn index.checkQuietly (src/index.sk8) params=1 captures=0 frame=10
     ; (name: string) => Result<void, SimpleError>
     ; r0=name
     0  Move r4, r0                          ; 28:9
-    1  Call r4, @skate.string.string.trim
+    1  Call r4, @skate.string.string.trim   ; 28:14
     2  Move r3, r4
-    3  Call r3, @skate.string.string.length
+    3  Call r3, @skate.string.string.length ; 28:21
     4  Move r2, r3
     5  LoadInt r5, 0                        ; 28:31
     6  Eq r1, r2, r5                        ; 28:9
@@ -123,13 +123,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
    26  LoadInt r28, 1                       ; 54:24
    27  AddS64 r0, r0, r28                   ; 54:13
    28  Copy r30, r1                         ; 55:17
-   29  Call r30, @skate.string.string.length
+   29  Call r30, @skate.string.string.length ; 55:23
    30  Move r29, r30
    31  LoadInt r31, 0                       ; 55:33
    32  Eq r28, r29, r31                     ; 55:17
    33  JumpIfFalse r28, -> 37
    34  Copy r32, r6                         ; 56:25
-   35  Call r32, @skate.errors.SimpleError.message
+   35  Call r32, @skate.errors.SimpleError.message ; 56:31
    36  Move r1, r32
    37  Jump -> 8
    38  LoadConst r7, "none"                 ; 60:23
@@ -149,7 +149,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
    52  LoadBool r24, true
    53  JumpIfFalse r24, -> 57
    54  Move r31, r9                         ; 62:19
-   55  Call r31, @skate.errors.SimpleError.message
+   55  Call r31, @skate.errors.SimpleError.message ; 62:25
    56  Move r7, r31
    57  LoadConst r10, "yes"                 ; 64:21
    58  LoadConst r26, "Ada"                 ; 65:19
@@ -189,7 +189,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=43
    92  LoadBool r24, true
    93  JumpIfFalse r24, -> 97
    94  Move r28, r16                        ; 74:23
-   95  Call r28, @skate.errors.SimpleError.message
+   95  Call r28, @skate.errors.SimpleError.message ; 74:29
    96  Move r14, r28
    97  LoadConst r29, "Ada"                 ; 77:28
    98  Call r29, index.outcome              ; 77:20

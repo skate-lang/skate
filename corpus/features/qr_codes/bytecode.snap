@@ -11,9 +11,9 @@ fn index.encode (src/index.sk8) params=2 captures=0 frame=8
     ; r0=text r1=correction r2=result
     0  Move r4, r0                          ; 50:19
     1  Move r5, r1                          ; 50:25
-    2  Call r4, @skate.qr.QrCode.encode     ; 50:5
+    2  Call r4, @skate.qr.QrCode.encode     ; 50:12
     3  Move r2, r4
-    4  IsFailure r6, r2
+    4  IsFailure r6, r2                     ; 50:5
     5  JumpIfFalse r6, -> 9
     6  LoadConst r7, "fits"                 ; 50:46
     7  PanicWithCause r7, r2                ; 50:40
@@ -27,14 +27,14 @@ fn index.side (src/index.sk8) params=2 captures=0 frame=10
     0  LoadConst r7, ""                     ; 54:12
     1  Move r8, r0                          ; 54:22
     2  LoadConst r9, "a"                    ; 54:29
-    3  Call r7, @skate.string.string.padEnd ; 54:12
+    3  Call r7, @skate.string.string.padEnd ; 54:15
     4  Move r5, r7
     5  Move r6, r1                          ; 54:35
     6  Call r5, index.encode                ; 54:5
     7  Move r4, r5
-    8  Call r4, @skate.qr.QrCode.modules
+    8  Call r4, @skate.qr.QrCode.modules    ; 54:47
     9  Move r3, r4
-   10  Call r3, @skate.array.$Item[].length
+   10  Call r3, @skate.array.$Item[].length ; 54:55
    11  Move r2, r3
    12  Return r2
 
@@ -77,10 +77,10 @@ fn index.refusal (src/index.sk8) params=2 captures=0 frame=23
     0  LoadConst r7, ""                     ; 64:38
     1  Copy r8, r0                          ; 64:48
     2  LoadConst r9, "a"                    ; 64:55
-    3  Call r7, @skate.string.string.padEnd ; 64:38
+    3  Call r7, @skate.string.string.padEnd ; 64:41
     4  Move r5, r7
     5  Copy r6, r1                          ; 64:61
-    6  Call r5, @skate.qr.QrCode.encode     ; 64:24
+    6  Call r5, @skate.qr.QrCode.encode     ; 64:31
     7  Move r2, r5
     8  IsFailure r11, r2                    ; 64:17
     9  LoadBool r10, false
@@ -117,11 +117,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
     2  Call r18, index.encode               ; 81:21
     3  Move r0, r18
     4  Copy r20, r0                         ; 82:22
-    5  Call r20, @skate.qr.QrCode.modules
+    5  Call r20, @skate.qr.QrCode.modules   ; 82:27
     6  Move r18, r20
     7  MakeClosure r21, index.main#1        ; 82:39
     8  Move r19, r21
-    9  Call r18, @skate.array.$Item[].map   ; 82:22
+    9  Call r18, @skate.array.$Item[].map   ; 82:35
    10  Move r1, r18
    11  LoadInt r18, 2954                    ; 83:32
    12  LoadConst r19, "low"                 ; 83:38
@@ -134,7 +134,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
    19  Move r4, r21
    20  Move r22, r3
    21  Move r23, r4
-   22  Call r22, @skate.qr.QrCode.toSvg
+   22  Call r22, @skate.qr.QrCode.toSvg     ; 84:40
    23  Move r20, r22
    24  ConcatStr r18, r19, r20              ; 84:21
    25  LoadConst r24, "</figure>"
@@ -159,7 +159,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
    44  Move r25, r32
    45  MakeArray r20, r22, 4                ; 87:17
    46  LoadConst r21, ", "                  ; 92:16
-   47  Call r20, @skate.array.string[].join ; 87:17
+   47  Call r20, @skate.array.string[].join ; 92:11
    48  Move r9, r20
    49  LoadInt r37, 12                      ; 94:28
    50  LoadConst r38, "low"                 ; 94:32
@@ -191,13 +191,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
    76  ToText r55, r56, s64
    77  ConcatStr r12, r46, r55              ; 97:18
    78  Move r57, r2                         ; 98:18
-   79  Call r57, @skate.qr.QrTooLong.message
+   79  Call r57, @skate.qr.QrTooLong.message ; 98:26
    80  Move r13, r57
    81  LoadInt r59, 1274                    ; 99:27
    82  LoadConst r60, "high"                ; 99:33
    83  Call r59, index.refusal              ; 99:19
    84  Move r58, r59
-   85  Call r58, @skate.qr.QrTooLong.message
+   85  Call r58, @skate.qr.QrTooLong.message ; 99:41
    86  Move r14, r58
    87  Copy r6, r0                          ; 100:21
    88  Copy r63, r6
@@ -205,18 +205,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=88
    90  Move r7, r63
    91  Move r64, r6
    92  Move r65, r7
-   93  Call r64, @skate.qr.QrCode.toSvg
+   93  Call r64, @skate.qr.QrCode.toSvg     ; 100:26
    94  Move r62, r64
    95  ToText r61, r62, s64                 ; 100:19
    96  LoadGlobal r66, g16 helloWorldSvg    ; 100:39
    97  Eq r15, r61, r66                     ; 100:19
    98  Move r70, r0                         ; 101:23
    99  LoadInt r71, 0                       ; 101:43
-  100  Call r70, @skate.qr.QrCode.toSvg     ; 101:23
+  100  Call r70, @skate.qr.QrCode.toSvg     ; 101:28
   101  Move r69, r70
   102  ToText r67, r69, s64                 ; 101:21
   103  LoadGlobal r68, g17 unborderedStart  ; 101:59
-  104  Call r67, @skate.string.string.startsWith ; 101:21
+  104  Call r67, @skate.string.string.startsWith ; 101:48
   105  Move r16, r67
   106  ToText r72, r5, s64                  ; 102:21
   107  LoadConst r75, "<figure>"            ; 102:33
@@ -289,9 +289,9 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
     0  Move r4, r0                          ; 82:48
     1  MakeClosure r6, index.main#1#1       ; 82:56
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 82:48
+    3  Call r4, @skate.array.$Item[].map    ; 82:52
     4  Move r2, r4
     5  LoadConst r3, ""                     ; 82:91
-    6  Call r2, @skate.array.string[].join  ; 82:48
+    6  Call r2, @skate.array.string[].join  ; 82:86
     7  Move r1, r2
     8  Return r1

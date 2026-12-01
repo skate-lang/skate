@@ -225,6 +225,25 @@ impl Emitter<'_, '_> {
         self.ops.len() - 1
     }
 
+    /// A call, located at the name it's written with (`add` in
+    /// `routes.add(…)`) rather than where its expression starts, so
+    /// each call in a chain has its own line and column.
+    ///
+    /// What the call's expression emits after it (moving the result,
+    /// writing a `mutable self` back) stays at the name too: those are
+    /// part of the call, and a second entry for the expression's start
+    /// would only grow the map.
+    fn push_call(&mut self, op: Op, call: SpanId) -> usize {
+        let Some(name) = self.c.module.call_name(call) else {
+            return self.push(op);
+        };
+        let outer = self.span.replace(name);
+        let at = self.push(op);
+        self.span = outer;
+        self.mapped = outer;
+        at
+    }
+
     fn constant(&mut self, constant: Constant) -> Konst {
         if let Some(i) = self.consts.iter().position(|c| *c == constant) {
             return Konst(i as u16);
@@ -631,7 +650,7 @@ impl Emitter<'_, '_> {
                     .collect();
                 let f = self.c.callee(*callee, type_args);
                 let base = self.window(args, 1);
-                self.push(Op::Call { base, f });
+                self.push_call(Op::Call { base, f }, expr.span);
                 self.result(base, d);
             }
             ExprKind::CallMutating {
@@ -653,7 +672,7 @@ impl Emitter<'_, '_> {
                     let a = self.reg(*local);
                     self.push(Op::Move { d: base, a });
                 }
-                self.push(Op::Call { base, f });
+                self.push_call(Op::Call { base, f }, expr.span);
                 let keys = self.keys(place);
                 self.store(place, &keys, Reg(base.0 + 1));
                 self.result(base, d);
@@ -666,11 +685,14 @@ impl Emitter<'_, '_> {
                 // A `mutable self` provider leaves its final `self` beside
                 // the result, as `CallMutating`'s callee does.
                 let base = self.window(args, if place.is_some() { 2 } else { 1 });
-                self.push(Op::CallRequired {
-                    base,
-                    req: RequirementId(requirement.0 as u16),
-                    count: Count(args.len() as u16),
-                });
+                self.push_call(
+                    Op::CallRequired {
+                        base,
+                        req: RequirementId(requirement.0 as u16),
+                        count: Count(args.len() as u16),
+                    },
+                    expr.span,
+                );
                 if let Some(place) = place {
                     let keys = self.keys(place);
                     self.store(place, &keys, Reg(base.0 + 1));
@@ -691,11 +713,14 @@ impl Emitter<'_, '_> {
                 let c = self.temp();
                 self.expr_into(callee, c);
                 let base = self.window(args, 1);
-                self.push(Op::CallClosure {
-                    c,
-                    base,
-                    count: Count(args.len() as u16),
-                });
+                self.push_call(
+                    Op::CallClosure {
+                        c,
+                        base,
+                        count: Count(args.len() as u16),
+                    },
+                    expr.span,
+                );
                 self.result(base, d);
             }
             ExprKind::MakeClosure { function, captures } => {

@@ -21,7 +21,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=10
     5  JumpIfFalse r6, -> 12
     6  Move r8, r1                          ; 11:56
     7  LoadGlobal r9, g5 Status.notFound    ; 11:75
-    8  Call r8, @skate.http.Response.setStatus ; 11:56
+    8  Call r8, @skate.http.Response.setStatus ; 11:65
     9  Move r7, r8
    10  Return r7                            ; 11:49
    11  LoadNull r3
@@ -29,7 +29,7 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=10
    13  Move r7, r3                          ; 12:36
    14  Call r7, index.page                  ; 12:31
    15  Move r6, r7
-   16  Call r5, @skate.http.Response.setStatus ; 12:12
+   16  Call r5, @skate.http.Response.setStatus ; 12:21
    17  Move r4, r5
    18  Return r4
 
@@ -37,7 +37,7 @@ fn index.home (src/index.sk8) params=1 captures=0 frame=3
     ; (request: Request<{}>) => integer
     ; r0=request
     0  LoadGlobal r2, g15 routes            ; 15:48
-    1  Call r2, @skate.array.$Item[].length
+    1  Call r2, @skate.array.$Item[].length ; 15:55
     2  Move r1, r2
     3  Return r1
 
@@ -59,7 +59,7 @@ fn index.page (src/index.sk8) params=1 captures=0 frame=17
     4  LoadBool r14, true
     5  JumpIfFalse r14, -> 11
     6  GetField r16, r2, .name, #2          ; 21:16
-    7  Call r16, @skate.string.string.length
+    7  Call r16, @skate.string.string.length ; 21:27
     8  Move r15, r16
     9  Return r15
    10  Jump -> 19
@@ -190,7 +190,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
     6  Move r7, r0                          ; 48:54
     7  Move r8, r1                          ; 48:73
     8  Move r9, r2                          ; 48:23
-    9  Call r7, @skate.http.Application.create
+    9  Call r7, @skate.http.Application.create ; 48:35
    10  Move r3, r7
    11  Return r3
 

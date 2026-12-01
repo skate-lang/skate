@@ -8,19 +8,19 @@ fn index.service (src/index.sk8) params=2 captures=0 frame=15
     0  GetField r6, r0, .url, #3            ; 13:9
     1  GetField r4, r6, .query, #5
     2  LoadConst r5, "amount"               ; 13:31
-    3  Call r4, @skate.http.Query.get       ; 13:9
+    3  Call r4, @skate.http.Query.get       ; 13:27
     4  Move r3, r4
     5  LoadConst r7, "9999"                 ; 13:44
     6  Eq r2, r3, r7                        ; 13:9
     7  JumpIfFalse r2, -> 18
     8  Move r12, r1                         ; 14:16
     9  LoadInt r13, 402                     ; 14:35
-   10  Call r12, @skate.http.Response.setStatus ; 14:16
+   10  Call r12, @skate.http.Response.setStatus ; 14:25
    11  Move r9, r12
    12  LoadConst r10, type { code: string } ; 14:48
    13  LoadConst r14, "card_declined"       ; 14:79
    14  MakeRecord r11, { code: string }, r14 ; 14:71
-   15  Call r9, @skate.http.$M extends Message.setJson ; 14:16
+   15  Call r9, @skate.http.$M extends Message.setJson ; 14:40
    16  Move r8, r9
    17  Return r8
    18  Move r3, r1                          ; 16:12
@@ -28,7 +28,7 @@ fn index.service (src/index.sk8) params=2 captures=0 frame=15
    20  LoadInt r6, 2000                     ; 16:89
    21  LoadConst r7, "ch_1"                 ; 16:73
    22  MakeRecord r5, { amount: integer, id: string }, r6 ; 16:67
-   23  Call r3, @skate.http.$M extends Message.setJson ; 16:12
+   23  Call r3, @skate.http.$M extends Message.setJson ; 16:21
    24  Move r2, r3
    25  Return r2
 
@@ -71,7 +71,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
    33  Move r95, r3
    34  Move r96, r4
    35  Move r97, r5
-   36  Call r92, @skate.http.HttpClient.configure
+   36  Call r92, @skate.http.HttpClient.configure ; 30:38
    37  Move r6, r92
    38  IsFailure r98, r6                    ; 30:23
    39  JumpIfFalse r98, -> 44
@@ -128,18 +128,18 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
    90  Move r109, r13
    91  Move r110, r14
    92  LoadConst r111, type {}
-   93  Call r104, @skate.http.Request.create
+   93  Call r104, @skate.http.Request.create ; 37:17
    94  Move r79, r104
    95  LoadConst r80, "cookie"              ; 38:24
    96  LoadConst r81, "session=visitor"     ; 38:34
-   97  Call r79, @skate.http.$M extends Message.setHeader ; 37:9
+   97  Call r79, @skate.http.$M extends Message.setHeader ; 38:14
    98  Move r76, r79
    99  LoadConst r77, type { amount: integer } ; 39:22
   100  LoadInt r112, 2000                   ; 39:58
   101  MakeRecord r78, { amount: integer }, r112 ; 39:48
-  102  Call r76, @skate.http.$M extends Message.setForm ; 37:9
+  102  Call r76, @skate.http.$M extends Message.setForm ; 39:14
   103  Move r75, r76
-  104  Call r74, @skate.http.HttpClient.send ; 36:26
+  104  Call r74, @skate.http.HttpClient.send ; 36:33
   105  Move r15, r74
   106  IsFailure r113, r15                  ; 36:22
   107  JumpIfFalse r113, -> 112
@@ -157,7 +157,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   119  Move r76, r17
   120  LoadConst r77, type Charge           ; 41:44
   121  Move r78, r19                        ; 41:27
-  122  Call r76, @skate.http.Response.decodeJson
+  122  Call r76, @skate.http.Response.decodeJson ; 41:33
   123  Move r20, r76
   124  IsFailure r79, r20                   ; 41:23
   125  JumpIfFalse r79, -> 130
@@ -209,11 +209,11 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   171  Move r101, r27
   172  Move r102, r28
   173  LoadConst r103, type {}
-  174  Call r96, @skate.http.Request.create
+  174  Call r96, @skate.http.Request.create ; 42:34
   175  Move r29, r96
   176  Copy r74, r7                         ; 43:32
   177  Move r75, r29                        ; 43:44
-  178  Call r74, @skate.http.HttpClient.send ; 43:32
+  178  Call r74, @skate.http.HttpClient.send ; 43:39
   179  Move r30, r74
   180  IsFailure r77, r30                   ; 43:25
   181  LoadBool r76, false
@@ -223,7 +223,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   185  JumpIfFalse r76, -> 212
   186  UnwrapFailure r31, r30
   187  Copy r81, r31                        ; 44:34
-  188  Call r81, @skate.http.StatusError.message
+  188  Call r81, @skate.http.StatusError.message ; 44:41
   189  Move r80, r81
   190  LoadConst r82, ": "                  ; 44:32
   191  ConcatStr r79, r80, r82
@@ -236,9 +236,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   198  Move r87, r32
   199  LoadConst r88, type Declined         ; 44:80
   200  Move r89, r34                        ; 44:53
-  201  Call r87, @skate.http.Response.decodeJson
+  201  Call r87, @skate.http.Response.decodeJson ; 44:69
   202  Move r35, r87
-  203  IsFailure r90, r35
+  203  IsFailure r90, r35                   ; 44:53
   204  JumpIfFalse r90, -> 208
   205  LoadConst r91, "json"                ; 44:99
   206  PanicWithCause r91, r35              ; 44:93
@@ -256,7 +256,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   218  UnwrapFailure r36, r30
   219  LoadConst r95, "not a status: "      ; 45:26
   220  Move r97, r36                        ; 45:42
-  221  CallRequired r97, required message, 1
+  221  CallRequired r97, required message, 1 ; 45:49
   222  Move r96, r97
   223  ConcatStr r37, r95, r96              ; 45:26
   224  Jump -> 234                          ; 43:25
@@ -310,9 +310,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   272  Move r101, r43
   273  Move r102, r44
   274  LoadConst r103, type {}
-  275  Call r96, @skate.http.Request.create
+  275  Call r96, @skate.http.Request.create ; 49:46
   276  Move r75, r96
-  277  Call r74, @skate.http.HttpClient.send ; 49:26
+  277  Call r74, @skate.http.HttpClient.send ; 49:33
   278  Move r45, r74
   279  IsFailure r104, r45                  ; 49:22
   280  JumpIfFalse r104, -> 285
@@ -330,7 +330,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   292  Move r76, r47
   293  LoadConst r77, type Declined         ; 50:50
   294  Move r78, r49                        ; 50:33
-  295  Call r76, @skate.http.Response.decodeJson
+  295  Call r76, @skate.http.Response.decodeJson ; 50:39
   296  Move r50, r76
   297  IsFailure r80, r50                   ; 50:26
   298  LoadBool r79, false
@@ -340,7 +340,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   302  JumpIfFalse r79, -> 308
   303  UnwrapFailure r51, r50
   304  Move r82, r51                        ; 51:26
-  305  CallRequired r82, required message, 1
+  305  CallRequired r82, required message, 1 ; 51:33
   306  Move r52, r82
   307  Jump -> 317                          ; 50:26
   308  IsFailure r84, r50
@@ -384,7 +384,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   346  Move r92, r56
   347  Move r93, r57
   348  Move r94, r58
-  349  Call r89, @skate.http.HttpClient.configure
+  349  Call r89, @skate.http.HttpClient.configure ; 55:41
   350  Move r59, r89
   351  IsFailure r96, r59                   ; 55:23
   352  LoadBool r95, false
@@ -394,7 +394,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   356  JumpIfFalse r95, -> 362
   357  UnwrapFailure r60, r59
   358  Move r98, r60                        ; 56:26
-  359  CallRequired r98, required message, 1
+  359  CallRequired r98, required message, 1 ; 56:33
   360  Move r61, r98
   361  Jump -> 371                          ; 55:23
   362  IsFailure r100, r59
@@ -440,7 +440,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   402  Move r93, r66
   403  Move r94, r67
   404  Move r95, r68
-  405  Call r90, @skate.http.HttpClient.configure
+  405  Call r90, @skate.http.HttpClient.configure ; 62:43
   406  Move r69, r90
   407  IsFailure r97, r69                   ; 62:25
   408  LoadBool r96, false
@@ -450,7 +450,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   412  JumpIfFalse r96, -> 418
   413  UnwrapFailure r70, r69
   414  Move r99, r70                        ; 63:26
-  415  CallRequired r99, required message, 1
+  415  CallRequired r99, required message, 1 ; 63:33
   416  Move r71, r99
   417  Jump -> 427                          ; 62:25
   418  IsFailure r101, r69
@@ -487,9 +487,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   449  ConcatStr r87, r88, r95
   450  GetField r97, r73, .headers, #0      ; 69:50
   451  LoadConst r98, "authorization"       ; 69:68
-  452  Call r97, @skate.http.Headers.get    ; 69:50
+  452  Call r97, @skate.http.Headers.get    ; 69:64
   453  Move r96, r97
-  454  IsNull r99, r96
+  454  IsNull r99, r96                      ; 69:50
   455  JumpIfFalse r99, -> 457
   456  LoadConst r96, ""                    ; 69:88
   457  ConcatStr r86, r87, r96              ; 69:21
@@ -497,9 +497,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   459  ConcatStr r85, r86, r100
   460  GetField r102, r73, .headers, #0     ; 69:100
   461  LoadConst r103, "cookie"             ; 69:118
-  462  Call r102, @skate.http.Headers.get   ; 69:100
+  462  Call r102, @skate.http.Headers.get   ; 69:114
   463  Move r101, r102
-  464  IsNull r104, r101
+  464  IsNull r104, r101                    ; 69:100
   465  JumpIfFalse r104, -> 467
   466  LoadConst r101, "none"               ; 69:131
   467  ConcatStr r84, r85, r101             ; 69:21
@@ -507,9 +507,9 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   469  ConcatStr r83, r84, r105
   470  GetField r107, r73, .headers, #0     ; 69:145
   471  LoadConst r108, "host"               ; 69:163
-  472  Call r107, @skate.http.Headers.get   ; 69:145
+  472  Call r107, @skate.http.Headers.get   ; 69:159
   473  Move r106, r107
-  474  IsNull r109, r106
+  474  IsNull r109, r106                    ; 69:145
   475  JumpIfFalse r109, -> 477
   476  LoadConst r106, ""                   ; 69:174
   477  ConcatStr r76, r83, r106             ; 69:21
@@ -524,7 +524,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=117
   486  Move r80, r61                        ; 73:13
   487  Call r116, @skate.test.readRequests  ; 74:23
   488  Move r115, r116
-  489  Call r115, @skate.array.$Item[].length
+  489  Call r115, @skate.array.$Item[].length ; 74:38
   490  Move r81, r115
   491  Move r82, r71                        ; 75:13
   492  MakeRecord r75, Seen, r76            ; 68:14

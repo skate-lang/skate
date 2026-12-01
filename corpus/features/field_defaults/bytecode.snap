@@ -9,7 +9,7 @@ fn index.mark (src/index.sk8) params=1 captures=0 frame=9
     ; (name: string) => string
     ; r0=name r1=before
     0  LoadGlobal r2, g15 log               ; 13:23
-    1  Call r2, @skate.process.Shared.get
+    1  Call r2, @skate.process.Shared.get   ; 13:27
     2  Move r1, r2
     3  LoadGlobal r3, g15 log               ; 14:5
     4  LoadConst r6, ""                     ; 14:24
@@ -20,7 +20,7 @@ fn index.mark (src/index.sk8) params=1 captures=0 frame=9
     9  LoadConst r8, " "                    ; 14:37
    10  ConcatStr r7, r1, r8
    11  ConcatStr r4, r7, r0
-   12  Call r3, @skate.process.Shared.set   ; 14:5
+   12  Call r3, @skate.process.Shared.set   ; 14:9
    13  Move r2, r3
    14  Move r2, r0                          ; 15:12
    15  Return r2
@@ -29,11 +29,11 @@ fn index.taken (src/index.sk8) params=0 captures=0 frame=4
     ; () => string
     ; r0=ran
     0  LoadGlobal r1, g15 log               ; 20:20
-    1  Call r1, @skate.process.Shared.get
+    1  Call r1, @skate.process.Shared.get   ; 20:24
     2  Move r0, r1
     3  LoadGlobal r2, g15 log               ; 21:5
     4  LoadConst r3, ""                     ; 21:13
-    5  Call r2, @skate.process.Shared.set   ; 21:5
+    5  Call r2, @skate.process.Shared.set   ; 21:9
     6  Move r1, r2
     7  Move r1, r0                          ; 22:12
     8  Return r1
@@ -51,9 +51,9 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 54:27
-    1  Call r3, @skate.string.string.trim
+    1  Call r3, @skate.string.string.trim   ; 54:31
     2  Move r2, r3
-    3  Call r2, @skate.string.string.toUpperCase
+    3  Call r2, @skate.string.string.toUpperCase ; 54:38
     4  Move r1, r2
     5  Return r1
 
@@ -249,7 +249,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=285
   144  Move r74, r13                        ; 138:9
   145  LoadConst r106, type Settings        ; 139:30
   146  Copy r107, r3                        ; 139:40
-  147  Call r106, @skate.json.Json.encode   ; 139:18
+  147  Call r106, @skate.json.Json.encode   ; 139:23
   148  Move r75, r106
   149  LoadConst r112, "light"              ; 140:69
   150  LoadInt r113, 20                     ; 140:88
@@ -273,7 +273,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=285
   168  ToText r117, r118, s64
   169  ConcatStr r76, r108, r117            ; 140:16
   170  GetField r133, r36, .items, #0       ; 141:20
-  171  Call r133, @skate.array.$Item[].length
+  171  Call r133, @skate.array.$Item[].length ; 141:31
   172  Move r132, r133
   173  ToText r131, r132, s64
   174  LoadConst r134, " "                  ; 141:18
@@ -286,7 +286,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=285
   181  LoadConst r137, " "
   182  ConcatStr r128, r129, r137
   183  GetField r140, r40, .items, #0       ; 141:62
-  184  Call r140, @skate.array.$Item[].length
+  184  Call r140, @skate.array.$Item[].length ; 141:74
   185  Move r139, r140
   186  ToText r138, r139, s64
   187  ConcatStr r127, r128, r138           ; 141:18
@@ -425,7 +425,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=285
   320  LoadConst r238, " "                  ; 151:21
   321  ConcatStr r234, r235, r238
   322  Move r241, r44                       ; 151:37
-  323  Call r241, @skate.map.Map.length
+  323  Call r241, @skate.map.Map.length     ; 151:48
   324  Move r240, r241
   325  ToText r239, r240, s64
   326  ConcatStr r87, r234, r239            ; 151:21
@@ -492,7 +492,7 @@ fn index.log (src/index.sk8) params=0 captures=0 frame=3
     ; () => Result<Shared<string>, $Error>
     0  LoadConst r1, ""                     ; 9:30
     1  LoadConst r2, type string            ; 9:16
-    2  Call r1, @skate.process.Shared.create
+    2  Call r1, @skate.process.Shared.create ; 9:23
     3  Move r0, r1
     4  Return r0
 

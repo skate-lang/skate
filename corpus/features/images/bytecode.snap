@@ -24,9 +24,9 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=10
     3  Move r2, r5
     4  Move r6, r1                          ; 32:53
     5  Move r7, r2                          ; 32:41
-    6  Call r6, @skate.image.Image.parse
+    6  Call r6, @skate.image.Image.parse    ; 32:47
     7  Move r3, r6
-    8  IsFailure r8, r3
+    8  IsFailure r8, r3                     ; 32:41
     9  JumpIfFalse r8, -> 13
    10  LoadConst r9, "a readable fixture"   ; 32:68
    11  PanicWithCause r9, r3                ; 32:62
@@ -38,13 +38,13 @@ fn index.size (src/index.sk8) params=1 captures=0 frame=10
     ; (image: Image) => string
     ; r0=image
     0  Copy r5, r0                          ; 34:45
-    1  Call r5, @skate.image.Image.width
+    1  Call r5, @skate.image.Image.width    ; 34:51
     2  Move r4, r5
     3  ToText r3, r4, s64
     4  LoadConst r6, "x"                    ; 34:43
     5  ConcatStr r2, r3, r6
     6  Move r9, r0                          ; 34:59
-    7  Call r9, @skate.image.Image.height
+    7  Call r9, @skate.image.Image.height   ; 34:65
     8  Move r8, r9
     9  ToText r7, r8, s64
    10  ConcatStr r1, r2, r7                 ; 34:43
@@ -55,7 +55,7 @@ fn index.problem (src/index.sk8) params=2 captures=0 frame=13
     ; r0=data r1=maxPixels r2=matched r3=failed
     0  Move r5, r0                          ; 39:33
     1  Move r6, r1                          ; 39:51
-    2  Call r5, @skate.image.Image.parse    ; 39:21
+    2  Call r5, @skate.image.Image.parse    ; 39:27
     3  Move r2, r5
     4  IsFailure r8, r2                     ; 39:14
     5  LoadBool r7, false
@@ -95,7 +95,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    12  Move r4, r63
    13  Move r64, r3
    14  Move r65, r4
-   15  Call r64, @skate.image.Image.toJpeg
+   15  Call r64, @skate.image.Image.toJpeg  ; 67:34
    16  Move r5, r64
    17  LoadGlobal r6, g20 heic              ; 68:46
    18  Copy r63, r6
@@ -103,7 +103,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    20  Move r7, r63
    21  Move r64, r6                         ; 68:46
    22  Move r65, r7                         ; 68:34
-   23  Call r64, @skate.image.Image.parse
+   23  Call r64, @skate.image.Image.parse   ; 68:40
    24  Move r8, r64
    25  IsFailure r67, r8                    ; 68:27
    26  LoadBool r66, false
@@ -118,7 +118,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    35  ConcatStr r69, r70, r72
    36  GetField r75, r9, .reason, #1        ; 69:53
    37  LoadConst r76, "HEIC"                ; 69:76
-   38  Call r75, @skate.string.string.contains ; 69:53
+   38  Call r75, @skate.string.string.contains ; 69:67
    39  Move r74, r75
    40  JumpIfFalse r74, -> 43               ; 69:52
    41  LoadConst r73, "HEIC"                ; 69:87
@@ -137,9 +137,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    54  Unreachable
    55  LoadGlobal r63, g17 wideFile         ; 72:33
    56  LoadInt r64, 800                     ; 72:55
-   57  Call r63, @skate.image.Image.parse   ; 72:21
+   57  Call r63, @skate.image.Image.parse   ; 72:27
    58  Move r11, r63
-   59  IsFailure r65, r11
+   59  IsFailure r65, r11                   ; 72:21
    60  JumpIfFalse r65, -> 64
    61  LoadConst r66, "fits"                ; 72:69
    62  PanicWithCause r66, r11              ; 72:63
@@ -154,9 +154,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    71  Move r14, r66
    72  Move r67, r13                        ; 75:36
    73  Move r68, r14                        ; 75:24
-   74  Call r67, @skate.image.Image.parse
+   74  Call r67, @skate.image.Image.parse   ; 75:30
    75  Move r15, r67
-   76  IsFailure r69, r15
+   76  IsFailure r69, r15                   ; 75:24
    77  JumpIfFalse r69, -> 81
    78  LoadConst r70, "its own JPEG"        ; 75:56
    79  PanicWithCause r70, r15              ; 75:50
@@ -165,10 +165,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
    82  Call r65, index.size                 ; 75:19
    83  Move r48, r65
    84  Move r74, r5                         ; 76:17
-   85  Call r74, @skate.bytes.bytes.toHex
+   85  Call r74, @skate.bytes.bytes.toHex   ; 76:27
    86  Move r72, r74
    87  LoadConst r73, "457869660000"        ; 76:44
-   88  Call r72, @skate.string.string.contains ; 76:17
+   88  Call r72, @skate.string.string.contains ; 76:35
    89  Move r71, r72
    90  LoadBool r75, false                  ; 76:63
    91  Eq r49, r71, r75                     ; 76:17
@@ -187,7 +187,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   104  Move r83, r18                        ; 77:37
   105  Move r84, r19                        ; 77:41
   106  Move r85, r20                        ; 77:21
-  107  Call r81, @skate.image.Image.resize
+  107  Call r81, @skate.image.Image.resize  ; 77:26
   108  Move r76, r81
   109  Call r76, index.size                 ; 77:16
   110  Move r50, r76
@@ -206,7 +206,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   123  Move r93, r23                        ; 78:38
   124  Move r94, r24                        ; 78:42
   125  Move r95, r25                        ; 78:22
-  126  Call r91, @skate.image.Image.resize
+  126  Call r91, @skate.image.Image.resize  ; 78:27
   127  Move r86, r91
   128  Call r86, index.size                 ; 78:17
   129  Move r51, r86
@@ -225,7 +225,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   142  Move r103, r28                       ; 79:44
   143  Move r104, r29                       ; 79:49
   144  Move r105, r30                       ; 79:27
-  145  Call r101, @skate.image.Image.resize
+  145  Call r101, @skate.image.Image.resize ; 79:32
   146  Move r96, r101
   147  Call r96, index.size                 ; 79:22
   148  Move r52, r96
@@ -234,7 +234,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   151  LoadInt r109, 100                    ; 80:41
   152  LoadConst r110, "inside"             ; 80:46
   153  LoadBool r111, true                  ; 80:66
-  154  Call r107, @skate.image.Image.resize ; 80:24
+  154  Call r107, @skate.image.Image.resize ; 80:29
   155  Move r106, r107
   156  Call r106, index.size                ; 80:19
   157  Move r53, r106
@@ -253,12 +253,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   170  Move r119, r33                       ; 81:43
   171  Move r120, r34                       ; 81:48
   172  Move r121, r35                       ; 81:26
-  173  Call r117, @skate.image.Image.resize
+  173  Call r117, @skate.image.Image.resize ; 81:31
   174  Move r112, r117
   175  Call r112, index.size                ; 81:21
   176  Move r54, r112
   177  Copy r122, r2                        ; 82:22
-  178  Call r122, @skate.image.Image.hasAlpha
+  178  Call r122, @skate.image.Image.hasAlpha ; 82:33
   179  Move r55, r122
   180  Copy r36, r2                         ; 84:35
   181  Copy r125, r36
@@ -266,22 +266,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   183  Move r37, r125
   184  Move r126, r36
   185  Move r127, r37
-  186  Call r126, @skate.image.Image.toJpeg
+  186  Call r126, @skate.image.Image.toJpeg ; 84:46
   187  Move r38, r126
   188  Copy r128, r38
   189  Call r128, @skate.image.Image.parse#default.maxPixels ; 84:23
   190  Move r39, r128
   191  Move r129, r38                       ; 84:35
   192  Move r130, r39                       ; 84:23
-  193  Call r129, @skate.image.Image.parse
+  193  Call r129, @skate.image.Image.parse  ; 84:29
   194  Move r40, r129
-  195  IsFailure r131, r40
+  195  IsFailure r131, r40                  ; 84:23
   196  JumpIfFalse r131, -> 200
   197  LoadConst r132, "its own JPEG"       ; 84:65
   198  PanicWithCause r132, r40             ; 84:59
   199  Jump -> 201                          ; 84:23
   200  UnwrapOk r124, r40
-  201  Call r124, @skate.image.Image.hasAlpha ; 84:22
+  201  Call r124, @skate.image.Image.hasAlpha ; 84:82
   202  Move r123, r124
   203  ToText r56, r123, s64                ; 84:20
   204  Move r41, r2                         ; 85:15
@@ -290,22 +290,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
   207  Move r42, r137
   208  Move r138, r41
   209  Move r139, r42
-  210  Call r138, @skate.image.Image.toJpeg
+  210  Call r138, @skate.image.Image.toJpeg ; 85:26
   211  Move r134, r138
   212  LoadInt r135, 0                      ; 85:41
   213  LoadInt r136, 3                      ; 85:44
-  214  Call r134, @skate.bytes.bytes.slice  ; 85:15
+  214  Call r134, @skate.bytes.bytes.slice  ; 85:35
   215  Move r133, r134
-  216  Call r133, @skate.bytes.bytes.toHex
+  216  Call r133, @skate.bytes.bytes.toHex  ; 85:47
   217  Move r57, r133
   218  Move r144, r1                        ; 86:14
-  219  Call r144, @skate.image.Image.toPng
+  219  Call r144, @skate.image.Image.toPng  ; 86:19
   220  Move r141, r144
   221  LoadInt r142, 0                      ; 86:33
   222  LoadInt r143, 4                      ; 86:36
-  223  Call r141, @skate.bytes.bytes.slice  ; 86:14
+  223  Call r141, @skate.bytes.bytes.slice  ; 86:27
   224  Move r140, r141
-  225  Call r140, @skate.bytes.bytes.toHex
+  225  Call r140, @skate.bytes.bytes.toHex  ; 86:39
   226  Move r58, r140
   227  LoadGlobal r43, g18 bomb             ; 87:23
   228  Copy r145, r43
@@ -356,42 +356,42 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=174
 fn index.rotated (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #0 "assets/rotated-exif6.jpg" ; 13:20
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 13:58
     2  Move r0, r1
     3  Return r0
 
 fn index.alpha (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #1 "assets/alpha.png" ; 16:18
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 16:48
     2  Move r0, r1
     3  Return r0
 
 fn index.wideFile (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #2 "assets/wide.png" ; 20:21
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 20:50
     2  Move r0, r1
     3  Return r0
 
 fn index.bomb (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #3 "assets/bomb.png" ; 24:17
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 24:46
     2  Move r0, r1
     3  Return r0
 
 fn index.truncated (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #4 "assets/truncated.jpg" ; 27:22
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 27:56
     2  Move r0, r1
     3  Return r0
 
 fn index.heic (src/index.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
     0  LoadConst r1, embedded #5 "assets/start.heic" ; 30:17
-    1  Call r1, @skate.embed.EmbeddedFile.contents
+    1  Call r1, @skate.embed.EmbeddedFile.contents ; 30:48
     2  Move r0, r1
     3  Return r0
 

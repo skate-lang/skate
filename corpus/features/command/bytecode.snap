@@ -100,7 +100,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
    29  Move r68, r3
    30  Move r69, r4
    31  Move r70, r5
-   32  Call r65, @skate.command.Command.configure
+   32  Call r65, @skate.command.Command.configure ; 27:35
    33  Move r6, r65
    34  IsFailure r71, r6                    ; 27:23
    35  JumpIfFalse r71, -> 40
@@ -141,7 +141,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
    70  Move r68, r11
    71  Move r69, r12
    72  Move r70, r13
-   73  Call r65, @skate.command.Command.configure
+   73  Call r65, @skate.command.Command.configure ; 28:32
    74  Move r14, r65
    75  IsFailure r71, r14                   ; 28:20
    76  JumpIfFalse r71, -> 81
@@ -169,14 +169,14 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
    98  Move r61, r17                        ; 31:40
    99  Move r62, r18                        ; 31:29
   100  Move r63, r19
-  101  Call r60, @skate.command.Command.run
+  101  Call r60, @skate.command.Command.run ; 31:36
   102  Move r50, r60
   103  Call r50, index.show                 ; 31:24
   104  Move r20, r50
   105  Copy r22, r15                        ; 33:27
   106  MakeArray r23, r50, 0                ; 33:35
   107  LoadConst r51, "00ff0a41"            ; 33:65
-  108  Call r51, @skate.bytes.bytes.fromHex ; 33:51
+  108  Call r51, @skate.bytes.bytes.fromHex ; 33:57
   109  Move r21, r51
   110  IsFailure r52, r21                   ; 33:47
   111  JumpIfFalse r52, -> 116
@@ -194,7 +194,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   123  Move r57, r23                        ; 33:35
   124  Move r58, r24                        ; 33:47
   125  Move r59, r25                        ; 33:27
-  126  Call r56, @skate.command.Command.run
+  126  Call r56, @skate.command.Command.run ; 33:31
   127  Move r26, r56
   128  IsFailure r60, r26                   ; 33:23
   129  JumpIfFalse r60, -> 134
@@ -219,7 +219,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   148  Move r58, r29                        ; 35:36
   149  Move r59, r30                        ; 35:28
   150  Move r60, r31
-  151  Call r57, @skate.command.Command.run
+  151  Call r57, @skate.command.Command.run ; 35:32
   152  Move r50, r57
   153  Call r50, index.show                 ; 35:23
   154  Move r32, r50
@@ -244,7 +244,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   173  Move r63, r34                        ; 36:36
   174  Move r64, r35                        ; 36:25
   175  Move r65, r36
-  176  Call r62, @skate.command.Command.run
+  176  Call r62, @skate.command.Command.run ; 36:32
   177  Move r50, r62
   178  Call r50, index.show                 ; 36:20
   179  Move r37, r50
@@ -281,7 +281,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   210  Move r68, r42
   211  Move r69, r43
   212  Move r70, r44
-  213  Call r65, @skate.command.Command.configure
+  213  Call r65, @skate.command.Command.configure ; 40:40
   214  Move r45, r65
   215  IsFailure r72, r45                   ; 40:25
   216  LoadBool r71, false
@@ -291,7 +291,7 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   220  JumpIfFalse r71, -> 226
   221  UnwrapFailure r46, r45
   222  Move r74, r46                        ; 41:26
-  223  CallRequired r74, required message, 1
+  223  CallRequired r74, required message, 1 ; 41:33
   224  Move r47, r74
   225  Jump -> 235                          ; 40:25
   226  IsFailure r76, r45
@@ -307,31 +307,31 @@ fn index.run (src/index.sk8) params=0 captures=0 frame=78
   236  Move r54, r56
   237  MakeClosure r57, index.run#1         ; 47:17
   238  Move r55, r57
-  239  Call r54, @skate.array.$Item[].filter ; 46:23
+  239  Call r54, @skate.array.$Item[].filter ; 47:10
   240  Move r52, r54
   241  MakeClosure r58, index.run#2         ; 48:14
   242  Move r53, r58
-  243  Call r52, @skate.array.$Item[].map   ; 46:23
+  243  Call r52, @skate.array.$Item[].map   ; 48:10
   244  Move r50, r52
   245  LoadConst r51, ", "                  ; 49:15
-  246  Call r50, @skate.array.string[].join ; 46:23
+  246  Call r50, @skate.array.string[].join ; 49:10
   247  Move r48, r50
   248  Call r56, @skate.test.readLog        ; 50:26
   249  Move r54, r56
   250  MakeClosure r57, index.run#3         ; 51:17
   251  Move r55, r57
-  252  Call r54, @skate.array.$Item[].filter ; 50:26
+  252  Call r54, @skate.array.$Item[].filter ; 51:10
   253  Move r52, r54
   254  MakeClosure r58, index.run#4         ; 52:14
   255  Move r53, r58
-  256  Call r52, @skate.array.$Item[].map   ; 50:26
+  256  Call r52, @skate.array.$Item[].map   ; 52:10
   257  Move r50, r52
   258  LoadConst r51, ", "                  ; 53:15
-  259  Call r50, @skate.array.string[].join ; 50:26
+  259  Call r50, @skate.array.string[].join ; 53:10
   260  Move r49, r50
   261  Move r52, r49                        ; 55:16
   262  GetField r59, r27, .output, #0       ; 55:35
-  263  Call r59, @skate.bytes.bytes.toHex
+  263  Call r59, @skate.bytes.bytes.toHex   ; 55:49
   264  Move r53, r59
   265  Move r54, r32                        ; 55:58
   266  Move r55, r48                        ; 55:66
@@ -360,7 +360,7 @@ fn index.run#1 (src/index.sk8) params=1 captures=0 frame=6
     ; r0=entry
     0  GetField r3, r0, .message, #1        ; 47:28
     1  LoadConst r4, " arguments "          ; 47:51
-    2  Call r3, @skate.string.string.contains ; 47:28
+    2  Call r3, @skate.string.string.contains ; 47:42
     3  Move r2, r3
     4  LoadBool r5, false                   ; 47:69
     5  Eq r1, r2, r5                        ; 47:28
@@ -382,14 +382,14 @@ fn index.run#2 (src/index.sk8) params=1 captures=0 frame=20
    10  Move r17, r1
    11  Move r18, r2                         ; 48:61
    12  Move r19, r3                         ; 48:41
-   13  Call r17, @skate.string.string.split
+   13  Call r17, @skate.string.string.split ; 48:55
    14  Move r12, r17
    15  LoadInt r13, 0                       ; 48:72
    16  LoadInt r14, 3                       ; 48:75
-   17  Call r12, @skate.array.$Item[].slice ; 48:41
+   17  Call r12, @skate.array.$Item[].slice ; 48:66
    18  Move r10, r12
    19  LoadConst r11, " "                   ; 48:83
-   20  Call r10, @skate.array.string[].join ; 48:41
+   20  Call r10, @skate.array.string[].join ; 48:78
    21  Move r9, r10
    22  ConcatStr r4, r5, r9                 ; 48:25
    23  Return r4
@@ -399,7 +399,7 @@ fn index.run#3 (src/index.sk8) params=1 captures=0 frame=4
     ; r0=entry
     0  GetField r2, r0, .message, #1        ; 51:28
     1  LoadConst r3, "cat arguments"        ; 51:53
-    2  Call r2, @skate.string.string.startsWith ; 51:28
+    2  Call r2, @skate.string.string.startsWith ; 51:42
     3  Move r1, r2
     4  Return r1
 

@@ -10,7 +10,7 @@ fn index.handleItem (src/index.sk8) params=2 captures=0 frame=7
     0  Move r4, r1                          ; 10:34
     1  GetField r6, r0, .params, #4         ; 10:51
     2  GetField r5, r6, .id, #0
-    3  Call r4, @skate.http.$M extends Message.setText ; 10:34
+    3  Call r4, @skate.http.$M extends Message.setText ; 10:43
     4  Move r3, r4
     5  MakeOk r2, r3                        ; 10:31
     6  Return r2
@@ -24,7 +24,7 @@ fn index.build (src/index.sk8) params=1 captures=0 frame=12
     3  Move r2, r7
     4  LoadConst r8, type {}
     5  Move r9, r2
-    6  Call r8, @skate.http.Routes.create<{}>
+    6  Call r8, @skate.http.Routes.create<{}> ; 13:28
     7  Move r3, r8
     8  Move r4, r0                          ; 14:30
     9  LoadInt r5, 0                        ; 14:5
@@ -39,7 +39,7 @@ fn index.build (src/index.sk8) params=1 captures=0 frame=12
    18  Move r9, r6                          ; 15:34
    19  MakeClosure r10, index.handleItem    ; 15:43
    20  LoadConst r11, type { id: string }   ; 15:17
-   21  Call r7, @skate.http.Routes.add<{ id: string }>
+   21  Call r7, @skate.http.Routes.add<{ id: string }> ; 15:23
    22  Move r3, r7
    23  Jump -> 10
    24  Move r7, r3                          ; 17:12
@@ -57,6 +57,6 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=5
     2  MakeArray r2, r3, 2                  ; 20:24
     3  Call r2, index.build                 ; 20:18
     4  Move r1, r2
-    5  Call r1, @skate.http.Routes.finish
+    5  Call r1, @skate.http.Routes.finish   ; 20:55
     6  Move r0, r1
     7  Return r0

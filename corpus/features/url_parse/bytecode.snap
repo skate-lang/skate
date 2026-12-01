@@ -6,7 +6,7 @@ fn index.destination (src/index.sk8) params=1 captures=0 frame=14
     ; (text: string) => string
     ; r0=text r1=matched r2=url r3=failed
     0  Move r5, r0                          ; 7:67
-    1  Call r5, @skate.http.Url.parse       ; 7:57
+    1  Call r5, @skate.http.Url.parse       ; 7:61
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 7:50
     4  LoadBool r6, false
@@ -16,7 +16,7 @@ fn index.destination (src/index.sk8) params=1 captures=0 frame=14
     8  JumpIfFalse r6, -> 14
     9  UnwrapOk r2, r1
    10  Move r9, r2                          ; 8:17
-   11  Call r9, @skate.http.Url.destination
+   11  Call r9, @skate.http.Url.destination ; 8:21
    12  Move r4, r9
    13  Jump -> 26                           ; 7:50
    14  IsFailure r11, r1
@@ -27,7 +27,7 @@ fn index.destination (src/index.sk8) params=1 captures=0 frame=14
    19  JumpIfFalse r10, -> 25
    20  UnwrapFailure r3, r1
    21  Move r13, r3                         ; 9:27
-   22  Call r13, @skate.http.InvalidUrl.message
+   22  Call r13, @skate.http.InvalidUrl.message ; 9:34
    23  Move r4, r13
    24  Jump -> 26                           ; 7:50
    25  Unreachable
@@ -37,7 +37,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
     ; (text: string) => string
     ; r0=text r1=matched r2=failed
     0  Move r4, r0                          ; 12:63
-    1  Call r4, @skate.http.Url.parse       ; 12:53
+    1  Call r4, @skate.http.Url.parse       ; 12:57
     2  Move r1, r4
     3  IsFailure r6, r1                     ; 12:46
     4  LoadBool r5, false
@@ -63,9 +63,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=56
     ; () => { destinations: string[], parts: string, refused: string[], root: string }
     ; r0=result r1=url r2=result
     0  LoadConst r3, "HTTPS://API.Example.com/v1/hooks/a%2Fb?id=7&x=1" ; 23:30
-    1  Call r3, @skate.http.Url.parse       ; 23:20
+    1  Call r3, @skate.http.Url.parse       ; 23:24
     2  Move r0, r3
-    3  IsFailure r4, r0
+    3  IsFailure r4, r0                     ; 23:20
     4  JumpIfFalse r4, -> 8
     5  LoadConst r5, "parses"               ; 23:90
     6  PanicWithCause r5, r0                ; 23:84
@@ -103,9 +103,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=56
    38  ConcatStr r14, r15, r33
    39  GetField r35, r1, .query, #5         ; 32:82
    40  LoadConst r36, "id"                  ; 32:96
-   41  Call r35, @skate.http.Query.get      ; 32:82
+   41  Call r35, @skate.http.Query.get      ; 32:92
    42  Move r34, r35
-   43  IsNull r37, r34
+   43  IsNull r37, r34                      ; 32:82
    44  JumpIfFalse r37, -> 46
    45  LoadConst r34, ""                    ; 32:105
    46  ConcatStr r5, r14, r34               ; 32:16
@@ -132,9 +132,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=56
    67  Move r44, r51
    68  MakeArray r6, r38, 7                 ; 33:18
    69  LoadConst r53, "https://example.com" ; 42:26
-   70  Call r53, @skate.http.Url.parse      ; 42:16
+   70  Call r53, @skate.http.Url.parse      ; 42:20
    71  Move r2, r53
-   72  IsFailure r54, r2
+   72  IsFailure r54, r2                    ; 42:16
    73  JumpIfFalse r54, -> 77
    74  LoadConst r55, "parses"              ; 42:58
    75  PanicWithCause r55, r2               ; 42:52

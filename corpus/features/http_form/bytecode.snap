@@ -69,7 +69,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    15  LoadConst r20, type Signing          ; 31:58
    16  Move r21, r4                         ; 31:21
    17  Move r22, r5
-   18  Call r19, @skate.http.Request.decodeForm
+   18  Call r19, @skate.http.Request.decodeForm ; 31:47
    19  Move r6, r19
    20  IsFailure r24, r6                    ; 31:14
    21  LoadBool r23, false
@@ -79,7 +79,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    25  JumpIfFalse r23, -> 31
    26  UnwrapFailure r7, r6
    27  Move r26, r7                         ; 32:32
-   28  Call r26, @skate.http.UnsupportedMediaType.message
+   28  Call r26, @skate.http.UnsupportedMediaType.message ; 32:34
    29  Move r11, r26
    30  Jump -> 79                           ; 31:14
    31  IsFailure r28, r6
@@ -90,7 +90,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    36  JumpIfFalse r27, -> 42
    37  UnwrapFailure r8, r6
    38  Move r30, r8                         ; 33:23
-   39  Call r30, @skate.http.InvalidForm.message
+   39  Call r30, @skate.http.InvalidForm.message ; 33:25
    40  Move r11, r30
    41  Jump -> 79                           ; 31:14
    42  IsFailure r32, r6
@@ -101,7 +101,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    47  JumpIfFalse r31, -> 53
    48  UnwrapFailure r9, r6
    49  Move r34, r9                         ; 34:23
-   50  Call r34, @skate.errors.DecodeError.message
+   50  Call r34, @skate.errors.DecodeError.message ; 34:25
    51  Move r11, r34
    52  Jump -> 79                           ; 31:14
    53  IsFailure r36, r6
@@ -125,7 +125,7 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    71  ConcatStr r38, r39, r49
    72  GetField r51, r10, .tags, #3         ; 35:72
    73  LoadConst r52, ","                   ; 35:89
-   74  Call r51, @skate.array.string[].join ; 35:72
+   74  Call r51, @skate.array.string[].join ; 35:84
    75  Move r50, r51
    76  ConcatStr r11, r38, r50              ; 35:24
    77  Jump -> 79                           ; 31:14
@@ -264,7 +264,7 @@ fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=35
    34  Move r32, r7                         ; 42:5
    35  Move r33, r8
    36  LoadConst r34, type {}
-   37  Call r27, @skate.http.Request.create
+   37  Call r27, @skate.http.Request.create ; 42:13
    38  Move r9, r27
    39  Return r9
 
@@ -282,7 +282,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
     8  LoadConst r14, type NewAvatar        ; 58:40
     9  Move r15, r4                         ; 58:21
    10  Move r16, r3                         ; 58:59
-   11  Call r13, @skate.http.Request.decodeForm ; 58:21
+   11  Call r13, @skate.http.Request.decodeForm ; 58:29
    12  Move r5, r13
    13  IsFailure r18, r5                    ; 58:14
    14  LoadBool r17, false
@@ -292,7 +292,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
    18  JumpIfFalse r17, -> 24
    19  UnwrapFailure r6, r5
    20  Move r20, r6                         ; 59:32
-   21  Call r20, @skate.http.UnsupportedMediaType.message
+   21  Call r20, @skate.http.UnsupportedMediaType.message ; 59:34
    22  Move r10, r20
    23  Jump -> 73                           ; 58:14
    24  IsFailure r22, r5
@@ -303,7 +303,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
    29  JumpIfFalse r21, -> 35
    30  UnwrapFailure r7, r5
    31  Move r24, r7                         ; 60:23
-   32  Call r24, @skate.http.InvalidForm.message
+   32  Call r24, @skate.http.InvalidForm.message ; 60:25
    33  Move r10, r24
    34  Jump -> 73                           ; 58:14
    35  IsFailure r26, r5
@@ -314,7 +314,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
    40  JumpIfFalse r25, -> 46
    41  UnwrapFailure r8, r5
    42  Move r28, r8                         ; 61:23
-   43  Call r28, @skate.errors.DecodeError.message
+   43  Call r28, @skate.errors.DecodeError.message ; 61:25
    44  Move r10, r28
    45  Jump -> 73                           ; 58:14
    46  IsFailure r30, r5
@@ -339,7 +339,7 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=48
    65  ConcatStr r32, r33, r44
    66  GetField r47, r9, .picture, #1       ; 62:93
    67  GetField r46, r47, .contents, #2
-   68  Call r46, @skate.bytes.bytes.toHex
+   68  Call r46, @skate.bytes.bytes.toHex   ; 62:115
    69  Move r45, r46
    70  ConcatStr r10, r32, r45              ; 62:24
    71  Jump -> 73                           ; 58:14
@@ -364,7 +364,7 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
    12  LoadConst r19, type MaybeAvatar      ; 65:74
    13  Move r20, r3                         ; 65:55
    14  Move r21, r4
-   15  Call r18, @skate.http.Request.decodeForm
+   15  Call r18, @skate.http.Request.decodeForm ; 65:63
    16  Move r5, r18
    17  IsFailure r23, r5                    ; 65:48
    18  LoadBool r22, false
@@ -374,7 +374,7 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
    22  JumpIfFalse r22, -> 28
    23  UnwrapFailure r6, r5
    24  Move r25, r6                         ; 66:32
-   25  Call r25, @skate.http.UnsupportedMediaType.message
+   25  Call r25, @skate.http.UnsupportedMediaType.message ; 66:34
    26  Move r12, r25
    27  Jump -> 76                           ; 65:48
    28  IsFailure r27, r5
@@ -385,7 +385,7 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
    33  JumpIfFalse r26, -> 39
    34  UnwrapFailure r7, r5
    35  Move r29, r7                         ; 67:23
-   36  Call r29, @skate.http.InvalidForm.message
+   36  Call r29, @skate.http.InvalidForm.message ; 67:25
    37  Move r12, r29
    38  Jump -> 76                           ; 65:48
    39  IsFailure r31, r5
@@ -396,7 +396,7 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=45
    44  JumpIfFalse r30, -> 50
    45  UnwrapFailure r8, r5
    46  Move r33, r8                         ; 68:23
-   47  Call r33, @skate.errors.DecodeError.message
+   47  Call r33, @skate.errors.DecodeError.message ; 68:25
    48  Move r12, r33
    49  Jump -> 76                           ; 65:48
    50  IsFailure r35, r5
@@ -445,7 +445,7 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
    12  LoadConst r17, type UndefaultedAvatar ; 75:80
    13  Move r18, r3                         ; 75:61
    14  Move r19, r4
-   15  Call r16, @skate.http.Request.decodeForm
+   15  Call r16, @skate.http.Request.decodeForm ; 75:69
    16  Move r5, r16
    17  IsFailure r21, r5                    ; 75:54
    18  LoadBool r20, false
@@ -455,7 +455,7 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
    22  JumpIfFalse r20, -> 28
    23  UnwrapFailure r6, r5
    24  Move r23, r6                         ; 76:32
-   25  Call r23, @skate.http.UnsupportedMediaType.message
+   25  Call r23, @skate.http.UnsupportedMediaType.message ; 76:34
    26  Move r10, r23
    27  Jump -> 60                           ; 75:54
    28  IsFailure r25, r5
@@ -466,7 +466,7 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
    33  JumpIfFalse r24, -> 39
    34  UnwrapFailure r7, r5
    35  Move r27, r7                         ; 77:23
-   36  Call r27, @skate.http.InvalidForm.message
+   36  Call r27, @skate.http.InvalidForm.message ; 77:25
    37  Move r10, r27
    38  Jump -> 60                           ; 75:54
    39  IsFailure r29, r5
@@ -477,7 +477,7 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=35
    44  JumpIfFalse r28, -> 50
    45  UnwrapFailure r8, r5
    46  Move r31, r8                         ; 78:23
-   47  Call r31, @skate.errors.DecodeError.message
+   47  Call r31, @skate.errors.DecodeError.message ; 78:25
    48  Move r10, r31
    49  Jump -> 60                           ; 75:54
    50  IsFailure r33, r5
@@ -510,7 +510,7 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    12  LoadConst r17, type Gallery          ; 82:76
    13  Move r18, r3                         ; 82:57
    14  Move r19, r4
-   15  Call r16, @skate.http.Request.decodeForm
+   15  Call r16, @skate.http.Request.decodeForm ; 82:65
    16  Move r5, r16
    17  IsFailure r21, r5                    ; 82:50
    18  LoadBool r20, false
@@ -520,7 +520,7 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    22  JumpIfFalse r20, -> 28
    23  UnwrapFailure r6, r5
    24  Move r23, r6                         ; 83:32
-   25  Call r23, @skate.http.UnsupportedMediaType.message
+   25  Call r23, @skate.http.UnsupportedMediaType.message ; 83:34
    26  Move r10, r23
    27  Jump -> 67                           ; 82:50
    28  IsFailure r25, r5
@@ -531,7 +531,7 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    33  JumpIfFalse r24, -> 39
    34  UnwrapFailure r7, r5
    35  Move r27, r7                         ; 84:23
-   36  Call r27, @skate.http.InvalidForm.message
+   36  Call r27, @skate.http.InvalidForm.message ; 84:25
    37  Move r10, r27
    38  Jump -> 67                           ; 82:50
    39  IsFailure r29, r5
@@ -542,7 +542,7 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    44  JumpIfFalse r28, -> 50
    45  UnwrapFailure r8, r5
    46  Move r31, r8                         ; 85:23
-   47  Call r31, @skate.errors.DecodeError.message
+   47  Call r31, @skate.errors.DecodeError.message ; 85:25
    48  Move r10, r31
    49  Jump -> 67                           ; 82:50
    50  IsFailure r33, r5
@@ -555,10 +555,10 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=40
    57  GetField r37, r9, .pictures, #0      ; 86:22
    58  MakeClosure r39, uploads.gallery#1   ; 86:40
    59  Move r38, r39
-   60  Call r37, @skate.array.$Item[].map   ; 86:22
+   60  Call r37, @skate.array.$Item[].map   ; 86:36
    61  Move r35, r37
    62  LoadConst r36, ","                   ; 86:91
-   63  Call r35, @skate.array.string[].join ; 86:22
+   63  Call r35, @skate.array.string[].join ; 86:86
    64  Move r10, r35
    65  Jump -> 67                           ; 82:50
    66  Unreachable
@@ -842,13 +842,13 @@ fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=251
   242  Move r191, r6
   243  Move r192, r7
   244  LoadConst r193, type {}
-  245  Call r186, @skate.http.Request.create
+  245  Call r186, @skate.http.Request.create ; 195:21
   246  Move r163, r186
   247  LoadConst r164, type { caption: string, picture: FormFile } ; 195:55
   248  LoadConst r194, "A cat"              ; 196:26
   249  LoadGlobal r195, g21 cat             ; 197:26
   250  MakeRecord r165, { caption: string, picture: FormFile }, r194 ; 195:100
-  251  Call r163, @skate.http.$M extends Message.setForm ; 195:13
+  251  Call r163, @skate.http.$M extends Message.setForm ; 195:47
   252  Move r162, r163
   253  Call r162, uploads.avatar            ; 194:20
   254  Move r29, r162
@@ -892,7 +892,7 @@ fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=251
   292  Move r225, r13
   293  Move r226, r14
   294  LoadConst r227, type {}
-  295  Call r220, @skate.http.Request.create
+  295  Call r220, @skate.http.Request.create ; 201:21
   296  Move r197, r220
   297  LoadConst r198, type { pictures: FormFile[] } ; 201:55
   298  LoadGlobal r229, g21 cat             ; 203:21
@@ -904,7 +904,7 @@ fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=251
   304  MakeRecord r230, FormFile, r231      ; 204:30
   305  MakeArray r228, r229, 2              ; 202:27
   306  MakeRecord r199, { pictures: FormFile[] }, r228 ; 201:86
-  307  Call r197, @skate.http.$M extends Message.setForm ; 201:13
+  307  Call r197, @skate.http.$M extends Message.setForm ; 201:47
   308  Move r196, r197
   309  Call r196, uploads.gallery           ; 200:24
   310  Move r30, r196
@@ -936,9 +936,9 @@ fn uploads.witness (src/uploads.sk8) params=0 captures=0 frame=5
     ; () => Result<bytes, $Error>
     ; r0=result
     0  LoadConst r2, "ff 00 0d 0a 0d 0a 0a 2d 2d 58 79 5a 0d 2d 2d 58 79 5a 2d 2d fe" ; 20:5
-    1  Call r2, @skate.bytes.bytes.fromHex  ; 19:20
+    1  Call r2, @skate.bytes.bytes.fromHex  ; 19:26
     2  Move r0, r2
-    3  IsFailure r3, r0
+    3  IsFailure r3, r0                     ; 19:20
     4  JumpIfFalse r3, -> 8
     5  LoadConst r4, "hex"                  ; 21:12
     6  PanicWithCause r4, r0                ; 21:6
@@ -968,7 +968,7 @@ fn uploads.avatarRules#1 (src/uploads.sk8) params=1 captures=0 frame=6
     ; r0=sent
     0  GetField r4, r0, .picture, #1        ; 52:15
     1  GetField r3, r4, .contents, #2
-    2  Call r3, @skate.bytes.bytes.length
+    2  Call r3, @skate.bytes.bytes.length   ; 52:37
     3  Move r2, r3
     4  LoadInt r5, 21                       ; 52:47
     5  CmpS64 r1, r2, r5, <=                ; 52:15
@@ -977,13 +977,13 @@ fn uploads.avatarRules#1 (src/uploads.sk8) params=1 captures=0 frame=6
 fn uploads.avatarRules (src/uploads.sk8) params=0 captures=0 frame=7
     ; () => Result<Validator<NewAvatar>, $Error>
     0  LoadConst r5, type NewAvatar         ; 50:41
-    1  Call r5, @skate.errors.Validator.create<NewAvatar> ; 50:24
+    1  Call r5, @skate.errors.Validator.create<NewAvatar> ; 50:34
     2  Move r1, r5
     3  LoadConst r2, "/picture"             ; 51:5
     4  MakeClosure r6, uploads.avatarRules#1 ; 52:5
     5  Move r3, r6
     6  LoadConst r4, "is over 21 bytes"     ; 53:5
-    7  Call r1, @skate.errors.Validator.require ; 50:24
+    7  Call r1, @skate.errors.Validator.require ; 50:52
     8  Move r0, r1
     9  Return r0
 
@@ -994,7 +994,7 @@ fn uploads.gallery#1 (src/uploads.sk8) params=1 captures=0 frame=7
     1  LoadConst r4, "="                    ; 86:47
     2  ConcatStr r2, r3, r4
     3  GetField r6, r0, .contents, #2       ; 86:64
-    4  Call r6, @skate.bytes.bytes.toHex
+    4  Call r6, @skate.bytes.bytes.toHex    ; 86:75
     5  Move r5, r6
     6  ConcatStr r1, r2, r5                 ; 86:47
     7  Return r1

@@ -82,7 +82,7 @@ fn one_timer_over_the_maximum_panics_naming_the_setting() {
     let stopped = run("[profiles.development.timers]\nmaximum = 2\n", SETS).unwrap_err();
     assert_eq!(
         stopped,
-        "the timer `d` would be one more than `timers.maximum` lets wait (2): set fewer, such as one timer that sweeps a table rather than one per row, or raise it under `[profiles.development.timers]` in `skate.toml`\n    at set (src/index.sk8:12:39)\n    at main (src/index.sk8:21:5)"
+        "the timer `d` would be one more than `timers.maximum` lets wait (2): set fewer, such as one timer that sweeps a table rather than one per row, or raise it under `[profiles.development.timers]` in `skate.toml`\n    at set (src/index.sk8:12:46)\n    at main (src/index.sk8:21:5)"
     );
     // One more room, and the same timers all wait.
     assert_eq!(
@@ -115,7 +115,7 @@ export constant main = (): string => {
 fn a_context_holding_a_held_lock_panics_naming_the_field() {
     assert_eq!(
         run("", HOLDING).unwrap_err(),
-        "the timer `job` can't be given `context.guards[0]`, a `Lock` this run holds: take the lock in the timer's function instead, since this run gives it back as it ends, before the timer runs\n    at main (src/index.sk8:13:5)"
+        "the timer `job` can't be given `context.guards[0]`, a `Lock` this run holds: take the lock in the timer's function instead, since this run gives it back as it ends, before the timer runs\n    at main (src/index.sk8:13:12)"
     );
 }
 
@@ -156,7 +156,7 @@ fn a_shared_value_over_the_shared_limit_panics_naming_the_setting() {
     assert!(total.ends_with("MB"), "{stopped}");
     assert_eq!(
         said,
-        ", more than `[limits] shared` allows (1MB): the new value takes 586KB in each worker's copy. Keep less in it, or raise `shared` under `[profiles.development.limits]` in `skate.toml`\n    at main (src/index.sk8:12:5)"
+        ", more than `[limits] shared` allows (1MB): the new value takes 586KB in each worker's copy. Keep less in it, or raise `shared` under `[profiles.development.limits]` in `skate.toml`\n    at main (src/index.sk8:12:12)"
     );
     assert_eq!(
         run("[profiles.development.limits]\nshared = '2MB'\n", SHARES),

@@ -11,7 +11,7 @@ fn index.handleStyles (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 12:34
     1  LoadConst r6, "generated"            ; 12:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 12:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 12:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 12:31
     5  Return r3
@@ -35,7 +35,7 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=51
     3  Move r1, r24
     4  LoadConst r25, type {}
     5  Move r26, r1
-    6  Call r25, @skate.http.Routes.create<{}>
+    6  Call r25, @skate.http.Routes.create<{}> ; 17:25
     7  Move r2, r25
     8  LoadConst r3, "/site.css"            ; 18:14
     9  LoadGlobal r4, g15 stylesheet        ; 18:27
@@ -55,19 +55,19 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=51
    23  Move r36, r4                         ; 18:27
    24  Move r37, r5                         ; 17:18
    25  Move r38, r6
-   26  Call r34, @skate.http.Routes.addFile
+   26  Call r34, @skate.http.Routes.addFile ; 18:6
    27  Move r19, r34
    28  LoadConst r20, "GET"                 ; 19:10
    29  LoadConst r21, "/site.css"           ; 19:17
    30  MakeClosure r22, index.handleStyles  ; 19:30
    31  LoadConst r23, type {}               ; 17:18
-   32  Call r19, @skate.http.Routes.add<{}>
+   32  Call r19, @skate.http.Routes.add<{}> ; 19:6
    33  Move r14, r19
    34  LoadConst r15, "GET"                 ; 20:10
    35  LoadConst r16, "/print.css"          ; 20:17
    36  MakeClosure r17, index.handleStyles  ; 20:31
    37  LoadConst r18, type {}               ; 17:18
-   38  Call r14, @skate.http.Routes.add<{}>
+   38  Call r14, @skate.http.Routes.add<{}> ; 20:6
    39  Move r7, r14
    40  LoadConst r8, "/print.css"           ; 21:14
    41  LoadGlobal r9, g15 stylesheet        ; 21:28
@@ -87,8 +87,8 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=51
    55  Move r48, r9                         ; 21:28
    56  Move r49, r10                        ; 17:18
    57  Move r50, r11
-   58  Call r46, @skate.http.Routes.addFile
+   58  Call r46, @skate.http.Routes.addFile ; 21:6
    59  Move r13, r46
-   60  Call r13, @skate.http.Routes.finish
+   60  Call r13, @skate.http.Routes.finish  ; 22:6
    61  Move r12, r13
    62  Return r12

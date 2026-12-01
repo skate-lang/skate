@@ -10,7 +10,7 @@ fn index.readIfThere (src/index.sk8) params=1 captures=0 frame=12
     ; (path: string) => Result<null | string, Error>
     ; r0=path r1=read r2=tested r3=result
     0  Move r4, r0                          ; 10:31
-    1  Call r4, @skate.io.File.read         ; 10:21
+    1  Call r4, @skate.io.File.read         ; 10:26
     2  Move r1, r4
     3  Copy r2, r1                          ; 11:9
     4  IsFailure r5, r2
@@ -99,7 +99,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
     ; () => { climbing: string, everything: string[], folderRead: string, inner: string[], innerSlash: string[], listFile: string, listMissing: string, listMissingMessage: string, listParent: string, listUnlisted: string, listed: string[], missing: string, missingMessage: string, outRead: string, skipped: null | string[], text: string, throughLink: string }
     ; r0=matched r1=error r2=missingMessage r3=arg0 r4=arg1 r5=result r6=arg0 r7=arg1 r8=result r9=arg0 r10=arg1 r11=result r12=arg0 r13=arg1 r14=arg0 r15=arg1 r16=arg0 r17=arg1 r18=matched r19=error r20=arg0 r21=arg1 r22=arg0 r23=arg1 r24=arg0 r25=arg1 r26=result r27=result r28=result r29=result r30=result r31=result r32=result
     0  LoadConst r33, "shelf/none.txt"      ; 57:48
-    1  Call r33, @skate.io.File.read        ; 57:38
+    1  Call r33, @skate.io.File.read        ; 57:43
     2  Move r0, r33
     3  IsFailure r35, r0                    ; 57:31
     4  LoadBool r34, false
@@ -109,7 +109,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
     8  JumpIfFalse r34, -> 14
     9  UnwrapFailure r1, r0
    10  Move r37, r1                         ; 58:29
-   11  Call r37, @skate.io.FileError.message
+   11  Call r37, @skate.io.FileError.message ; 58:35
    12  Move r2, r37
    13  Jump -> 19                           ; 57:31
    14  LoadBool r38, true
@@ -123,22 +123,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    22  Move r4, r52
    23  Move r53, r3                         ; 62:37
    24  Move r54, r4                         ; 62:27
-   25  Call r53, @skate.io.File.list
+   25  Call r53, @skate.io.File.list        ; 62:32
    26  Move r51, r53
    27  Call r51, index.problem              ; 62:19
    28  Move r34, r51
    29  LoadConst r55, "shelf"               ; 63:31
    30  LoadBool r56, true                   ; 63:52
-   31  Call r55, @skate.io.File.list        ; 63:21
+   31  Call r55, @skate.io.File.list        ; 63:26
    32  Move r5, r55
-   33  IsFailure r57, r5
+   33  IsFailure r57, r5                    ; 63:21
    34  JumpIfFalse r57, -> 38
    35  LoadConst r58, "listed"              ; 63:67
    36  PanicWithCause r58, r5               ; 63:61
    37  Jump -> 39                           ; 63:21
    38  UnwrapOk r35, r5
    39  LoadConst r60, "shelf/a"             ; 65:38
-   40  Call r60, @skate.io.File.read        ; 65:28
+   40  Call r60, @skate.io.File.read        ; 65:33
    41  Move r59, r60
    42  Call r59, index.failed               ; 65:21
    43  Move r36, r59
@@ -148,9 +148,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    47  Move r7, r61
    48  Move r62, r6                         ; 66:26
    49  Move r63, r7                         ; 66:16
-   50  Call r62, @skate.io.File.list
+   50  Call r62, @skate.io.File.list        ; 66:21
    51  Move r8, r62
-   52  IsFailure r64, r8
+   52  IsFailure r64, r8                    ; 66:16
    53  JumpIfFalse r64, -> 57
    54  LoadConst r65, "listed"              ; 66:46
    55  PanicWithCause r65, r8               ; 66:40
@@ -162,9 +162,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    61  Move r10, r66
    62  Move r67, r9                         ; 67:31
    63  Move r68, r10                        ; 67:21
-   64  Call r67, @skate.io.File.list
+   64  Call r67, @skate.io.File.list        ; 67:26
    65  Move r11, r67
-   66  IsFailure r69, r11
+   66  IsFailure r69, r11                   ; 67:21
    67  JumpIfFalse r69, -> 71
    68  LoadConst r70, "listed"              ; 67:52
    69  PanicWithCause r70, r11              ; 67:46
@@ -176,7 +176,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    75  Move r13, r72
    76  Move r73, r12                        ; 68:36
    77  Move r74, r13                        ; 68:26
-   78  Call r73, @skate.io.File.list
+   78  Call r73, @skate.io.File.list        ; 68:31
    79  Move r71, r73
    80  Call r71, index.failed               ; 68:19
    81  Move r39, r71
@@ -186,7 +186,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    85  Move r15, r76
    86  Move r77, r14                        ; 69:39
    87  Move r78, r15                        ; 69:29
-   88  Call r77, @skate.io.File.list
+   88  Call r77, @skate.io.File.list        ; 69:34
    89  Move r75, r77
    90  Call r75, index.failed               ; 69:22
    91  Move r40, r75
@@ -196,7 +196,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
    95  Move r17, r79
    96  Move r80, r16                        ; 71:46
    97  Move r81, r17                        ; 71:36
-   98  Call r80, @skate.io.File.list
+   98  Call r80, @skate.io.File.list        ; 71:41
    99  Move r18, r80
   100  IsFailure r83, r18                   ; 71:29
   101  LoadBool r82, false
@@ -206,7 +206,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   105  JumpIfFalse r82, -> 111
   106  UnwrapFailure r19, r18
   107  Move r85, r19                        ; 72:33
-  108  Call r85, @skate.io.FileError.message
+  108  Call r85, @skate.io.FileError.message ; 72:39
   109  Move r41, r85
   110  Jump -> 116                          ; 71:29
   111  LoadBool r86, true
@@ -220,7 +220,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   119  Move r21, r88
   120  Move r89, r20                        ; 75:38
   121  Move r90, r21                        ; 75:28
-  122  Call r89, @skate.io.File.list
+  122  Call r89, @skate.io.File.list        ; 75:33
   123  Move r87, r89
   124  Call r87, index.failed               ; 75:21
   125  Move r42, r87
@@ -230,7 +230,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   129  Move r23, r92
   130  Move r93, r22                        ; 76:40
   131  Move r94, r23                        ; 76:30
-  132  Call r93, @skate.io.File.list
+  132  Call r93, @skate.io.File.list        ; 76:35
   133  Move r91, r93
   134  Call r91, index.failed               ; 76:23
   135  Move r43, r91
@@ -240,22 +240,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   139  Move r25, r95
   140  Move r96, r24                        ; 77:27
   141  Move r97, r25                        ; 77:17
-  142  Call r96, @skate.io.File.list
+  142  Call r96, @skate.io.File.list        ; 77:22
   143  Move r26, r96
-  144  IsFailure r98, r26
+  144  IsFailure r98, r26                   ; 77:17
   145  JumpIfFalse r98, -> 149
   146  LoadConst r99, "listed"              ; 77:46
   147  PanicWithCause r99, r26              ; 77:40
   148  Jump -> 150                          ; 77:17
   149  UnwrapOk r44, r26
   150  LoadConst r101, "shelf/none.txt"     ; 78:35
-  151  Call r101, @skate.io.File.read       ; 78:25
+  151  Call r101, @skate.io.File.read       ; 78:30
   152  Move r100, r101
   153  Call r100, index.failed              ; 78:18
   154  Move r45, r100
   155  Move r46, r2                         ; 79:9
   156  LoadConst r103, "shelf/out"          ; 81:36
-  157  Call r103, @skate.io.File.read       ; 81:26
+  157  Call r103, @skate.io.File.read       ; 81:31
   158  Move r102, r103
   159  Call r102, index.problem             ; 81:18
   160  Move r47, r102
@@ -279,9 +279,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   178  UnwrapOk r105, r28
   179  MakeArray r48, r104, 2               ; 82:18
   180  LoadConst r113, "shelf/a.txt"        ; 86:32
-  181  Call r113, @skate.io.File.read       ; 86:22
+  181  Call r113, @skate.io.File.read       ; 86:27
   182  Move r29, r113
-  183  IsFailure r114, r29
+  183  IsFailure r114, r29                  ; 86:22
   184  JumpIfFalse r114, -> 188
   185  LoadConst r115, "read"               ; 86:56
   186  PanicWithCause r115, r29             ; 86:50
@@ -296,9 +296,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=124
   195  Jump -> 197                          ; 86:15
   196  UnwrapOk r49, r30
   197  LoadConst r119, "shelf/link/z.txt"   ; 88:39
-  198  Call r119, @skate.io.File.read       ; 88:29
+  198  Call r119, @skate.io.File.read       ; 88:34
   199  Move r31, r119
-  200  IsFailure r120, r31
+  200  IsFailure r120, r31                  ; 88:29
   201  JumpIfFalse r120, -> 205
   202  LoadConst r121, "read"               ; 88:68
   203  PanicWithCause r121, r31             ; 88:62

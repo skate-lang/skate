@@ -69,11 +69,11 @@ fn index.🔎 (src/index.sk8) params=1 captures=0 frame=41
    38  Move r36, r6
    39  Move r37, r7
    40  LoadConst r38, type {}
-   41  Call r31, @skate.http.Request.create
+   41  Call r31, @skate.http.Request.create ; 37:38
    42  Move r10, r31
-   43  Call r9, @skate.http.Route.match     ; 37:22
+   43  Call r9, @skate.http.Route.match     ; 37:24
    44  Move r8, r9
-   45  IsNull r39, r8
+   45  IsNull r39, r8                       ; 37:22
    46  JumpIfFalse r39, -> 50
    47  LoadConst r40, "none"                ; 37:69
    48  Return r40                           ; 37:62
@@ -101,7 +101,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=60
    13  Move r15, r3
    14  Move r16, r4
    15  LoadConst r17, type { locale: string, ❤️: string, 🚀: string }
-   16  Call r14, @skate.i18n.bindLocale
+   16  Call r14, @skate.i18n.bindLocale     ; 65:29
    17  Move r5, r14
    18  LoadInt r11, 1                       ; 66:25
    19  LoadInt r12, 2                       ; 66:28
@@ -128,9 +128,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=60
    40  LoadConst r32, type { ❤️: integer } ; 77:33
    41  LoadInt r34, 1                       ; 77:61
    42  MakeRecord r33, { ❤️: integer }, r34 ; 77:55
-   43  Call r32, @skate.json.Json.encode    ; 77:21
+   43  Call r32, @skate.json.Json.encode    ; 77:26
    44  Move r31, r32
-   45  Call r31, @skate.string.string.byteLength
+   45  Call r31, @skate.string.string.byteLength ; 77:66
    46  Move r17, r31
    47  LoadGlobal r18, g22 🍰             ; 78:19
    48  Move r19, r1                         ; 79:17
@@ -156,18 +156,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=60
    68  LoadConst r46, type { 👍🏽: integer } ; 86:32
    69  LoadInt r48, 1                       ; 86:60
    70  MakeRecord r47, { 👍🏽: integer }, r48 ; 86:54
-   71  Call r46, @skate.json.Json.encode    ; 86:20
+   71  Call r46, @skate.json.Json.encode    ; 86:25
    72  Move r45, r46
-   73  Call r45, @skate.string.string.byteLength
+   73  Call r45, @skate.string.string.byteLength ; 86:65
    74  Move r25, r45
    75  LoadInt r55, 1                       ; 87:29
    76  MakeRecord r53, { 👍🏽: integer }, r55 ; 87:23
    77  LoadConst r54, type { 👍🏽: integer }
    78  CallNative r53, native map_from_record, 2 ; 87:19
    79  Move r52, r53
-   80  Call r52, @skate.map.Map.keys
+   80  Call r52, @skate.map.Map.keys        ; 87:34
    81  Move r51, r52
-   82  Call r51, @skate.iterator.Iterator.toArray
+   82  Call r51, @skate.iterator.Iterator.toArray ; 87:39
    83  Move r50, r51
    84  LoadInt r56, 0                       ; 87:49
    85  IndexGet r10, r50, r56               ; 87:19
@@ -223,7 +223,7 @@ fn index.🪪 (src/index.sk8) params=0 captures=0 frame=3
     ; () => Result<Route<{ 🆔: string }>, $Error>
     0  LoadConst r1, "/u/:🆔"             ; 34:27
     1  LoadConst r2, type { 🆔: string }  ; 34:36
-    2  Call r1, @skate.http.Route.create    ; 34:14
+    2  Call r1, @skate.http.Route.create    ; 34:20
     3  Move r0, r1
     4  Return r0
 
@@ -233,9 +233,9 @@ fn index.translator (src/index.sk8) params=0 captures=0 frame=20
     0  LoadConst r8, "en"                   ; 43:23
     1  MakeArray r9, r11, 0
     2  MakeArray r10, r12, 0
-    3  Call r8, @skate.i18n.make
+    3  Call r8, @skate.i18n.make            ; 43:34
     4  Move r4, r8
-    5  LoadConst r13, "en"
+    5  LoadConst r13, "en"                  ; 43:23
     6  MakeArray r5, r13, 1
     7  LoadConst r15, "🚀"
     8  LoadConst r16, "❤\u{fe0f}"
@@ -245,7 +245,7 @@ fn index.translator (src/index.sk8) params=0 captures=0 frame=20
    12  LoadConst r19, "Love"
    13  MakeArray r17, r18, 2
    14  MakeArray r7, r17, 1
-   15  Call r4, @skate.i18n.addCatalogs
+   15  Call r4, @skate.i18n.addCatalogs     ; 43:55
    16  Move r3, r4
    17  Return r3
 

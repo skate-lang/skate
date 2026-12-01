@@ -43,7 +43,7 @@ fn index.counted (src/index.sk8) params=2 captures=0 frame=26
    18  LoadConst r22, "remaining"
    19  MakeArray r7, r21, 2
    20  LoadBool r8, true                    ; 37:18
-   21  Call r4, @skate.redis.sendNamedPipeline ; 34:27
+   21  Call r4, @skate.redis.sendNamedPipeline ; 34:33
    22  Move r2, r4
    23  IsFailure r23, r2                    ; 34:23
    24  JumpIfFalse r23, -> 29
@@ -70,7 +70,7 @@ fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
     2  Move r8, r1                          ; 44:54
     3  MakeClosure r10, index.lengths#1     ; 44:63
     4  Move r9, r10
-    5  Call r8, @skate.array.$Item[].map    ; 44:54
+    5  Call r8, @skate.array.$Item[].map    ; 44:59
     6  Move r4, r8
     7  Copy r11, r2                         ; 44:24
     8  Move r12, r3                         ; 44:43
@@ -81,7 +81,7 @@ fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
    13  LoadConst r15, type integer[]        ; 44:43
    14  Move r16, r4                         ; 44:54
    15  Move r17, r5                         ; 44:24
-   16  Call r14, @skate.redis.Redis.sendPipeline
+   16  Call r14, @skate.redis.Redis.sendPipeline ; 44:30
    17  Move r6, r14
    18  IsFailure r18, r6                    ; 44:20
    19  JumpIfFalse r18, -> 24
@@ -91,7 +91,7 @@ fn index.lengths (src/index.sk8) params=2 captures=0 frame=21
    23  Return r19
    24  UnwrapOk r7, r6
    25  Move r11, r7                         ; 45:17
-   26  Call r11, @skate.array.$Item[].length
+   26  Call r11, @skate.array.$Item[].length ; 45:21
    27  Move r10, r11
    28  ToText r9, r10, s64                  ; 45:15
    29  MakeOk r8, r9                        ; 45:12
@@ -162,9 +162,9 @@ fn index.nowhere (src/index.sk8) params=0 captures=0 frame=24
    21  Move r19, r2
    22  Move r20, r3
    23  Move r21, r4
-   24  Call r17, @skate.redis.Redis.configure
+   24  Call r17, @skate.redis.Redis.configure ; 20:26
    25  Move r5, r17
-   26  IsFailure r22, r5
+   26  IsFailure r22, r5                    ; 20:20
    27  JumpIfFalse r22, -> 31
    28  LoadConst r23, "nowhere"             ; 20:68
    29  PanicWithCause r23, r5               ; 20:62
@@ -181,7 +181,7 @@ fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
     3  Move r2, r1
     4  LoadConst r7, "connect: "            ; 26:36
     5  Move r9, r2                          ; 26:47
-    6  Call r9, @skate.errors.ConnectError.message
+    6  Call r9, @skate.errors.ConnectError.message ; 26:49
     7  Move r8, r9
     8  ConcatStr r5, r7, r8                 ; 26:36
     9  Jump -> 36                           ; 25:13
@@ -197,7 +197,7 @@ fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
    19  LoadConst r16, ": "
    20  ConcatStr r11, r12, r16
    21  Move r18, r3                         ; 27:66
-   22  Call r18, @skate.redis.CommandError.message
+   22  Call r18, @skate.redis.CommandError.message ; 27:68
    23  Move r17, r18
    24  ConcatStr r5, r11, r17               ; 27:36
    25  Jump -> 36                           ; 25:13
@@ -206,7 +206,7 @@ fn index.said#1 (src/index.sk8) params=1 captures=0 frame=23
    28  Move r4, r1
    29  LoadConst r20, "decode: "            ; 28:35
    30  Move r22, r4                         ; 28:45
-   31  Call r22, @skate.errors.DecodeError.message
+   31  Call r22, @skate.errors.DecodeError.message ; 28:47
    32  Move r21, r22
    33  ConcatStr r5, r20, r21               ; 28:35
    34  Jump -> 36                           ; 25:13
@@ -245,7 +245,7 @@ fn index.passedOn<Window> (src/index.sk8) params=3 captures=0 frame=19
     9  LoadConst r13, type Window           ; 55:28
    10  Move r14, r5                         ; 55:38
    11  Move r15, r6                         ; 55:9
-   12  Call r12, @skate.redis.Redis.sendPipeline
+   12  Call r12, @skate.redis.Redis.sendPipeline ; 55:15
    13  Move r7, r12
    14  IsFailure r16, r7                    ; 55:5
    15  JumpIfFalse r16, -> 20

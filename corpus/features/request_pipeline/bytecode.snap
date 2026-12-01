@@ -16,16 +16,16 @@ fn index.requireUser (src/index.sk8) params=4 captures=0 frame=17
     ; r0=request r1=response r2=next r3=context r4=name r5=user r6=spread r7=user
     0  GetField r8, r0, .headers, #0        ; 36:21
     1  LoadConst r9, "x-user"               ; 36:41
-    2  Call r8, @skate.http.Headers.get     ; 36:21
+    2  Call r8, @skate.http.Headers.get     ; 36:37
     3  Move r4, r8
-    4  IsNull r10, r4
+    4  IsNull r10, r4                       ; 36:21
     5  JumpIfFalse r10, -> 16
     6  Move r15, r1                         ; 37:19
     7  LoadInt r16, 401                     ; 37:38
-    8  Call r15, @skate.http.Response.setStatus ; 37:19
+    8  Call r15, @skate.http.Response.setStatus ; 37:28
     9  Move r13, r15
    10  LoadConst r14, "sign in"             ; 37:51
-   11  Call r13, @skate.http.$M extends Message.setText ; 37:19
+   11  Call r13, @skate.http.$M extends Message.setText ; 37:43
    12  Move r12, r13
    13  MakeOk r11, r12                      ; 37:16
    14  Return r11                           ; 37:9
@@ -77,15 +77,15 @@ fn index.marked (src/index.sk8) params=5 captures=0 frame=19
     1  LoadConst r9, "x-in"                 ; 65:41
     2  GetField r13, r3, .headers, #0       ; 65:51
     3  LoadConst r14, "x-in"                ; 65:72
-    4  Call r13, @skate.http.Headers.get    ; 65:51
+    4  Call r13, @skate.http.Headers.get    ; 65:68
     5  Move r12, r13
-    6  IsNull r15, r12
+    6  IsNull r15, r12                      ; 65:51
     7  JumpIfFalse r15, -> 9
     8  LoadConst r12, ""                    ; 65:83
     9  ConcatStr r11, r12, r0               ; 65:49
    10  LoadConst r16, ">"
    11  ConcatStr r10, r11, r16
-   12  Call r8, @skate.http.$M extends Message.setHeader ; 65:22
+   12  Call r8, @skate.http.$M extends Message.setHeader ; 65:31
    13  Move r5, r8
    14  Move r8, r4                          ; 66:29
    15  Move r9, r2                          ; 66:34
@@ -104,15 +104,15 @@ fn index.marked (src/index.sk8) params=5 captures=0 frame=19
    28  LoadConst r11, "x-out"               ; 67:34
    29  GetField r15, r7, .headers, #0       ; 67:45
    30  LoadConst r16, "x-out"               ; 67:66
-   31  Call r15, @skate.http.Headers.get    ; 67:45
+   31  Call r15, @skate.http.Headers.get    ; 67:62
    32  Move r14, r15
-   33  IsNull r17, r14
+   33  IsNull r17, r14                      ; 67:45
    34  JumpIfFalse r17, -> 36
    35  LoadConst r14, ""                    ; 67:78
    36  LoadConst r18, "<"                   ; 67:43
    37  ConcatStr r13, r14, r18
    38  ConcatStr r12, r13, r0
-   39  Call r10, @skate.http.$M extends Message.setHeader ; 67:15
+   39  Call r10, @skate.http.$M extends Message.setHeader ; 67:24
    40  Move r9, r10
    41  MakeOk r8, r9                        ; 67:12
    42  Return r8
@@ -144,7 +144,7 @@ fn index.inner (src/index.sk8) params=4 captures=0 frame=10
 fn index.timed (src/index.sk8) params=4 captures=0 frame=18
     ; (request: Request<{}>, response: Response, next: (Request<{}>, Response, Context) => Result<Response, Error>, context: Context) => Result<Response, Error>
     ; r0=request r1=response r2=next r3=context r4=started r5=result r6=answered r7=took r8=shown
-    0  Call r9, @skate.timestamp.Timestamp.now ; 89:24
+    0  Call r9, @skate.timestamp.Timestamp.now ; 89:34
     1  Move r4, r9
     2  Move r9, r2                          ; 90:29
     3  Move r10, r0                         ; 90:34
@@ -159,12 +159,12 @@ fn index.timed (src/index.sk8) params=4 captures=0 frame=18
    12  Return r15
    13  Return r14
    14  UnwrapOk r6, r5
-   15  Call r12, @skate.timestamp.Timestamp.now ; 91:22
+   15  Call r12, @skate.timestamp.Timestamp.now ; 91:32
    16  Move r10, r12
    17  Move r11, r4                         ; 91:40
    18  Call r10, @skate.timestamp.@subtract~2 ; 91:22
    19  Move r9, r10
-   20  Call r9, @skate.timestamp.Duration.toMilliseconds ; 91:21
+   20  Call r9, @skate.timestamp.Duration.toMilliseconds ; 91:49
    21  Move r7, r9
    22  LoadInt r10, 0                       ; 92:31
    23  CmpS64 r9, r7, r10, >=               ; 92:23
@@ -179,7 +179,7 @@ fn index.timed (src/index.sk8) params=4 captures=0 frame=18
    32  GetField r17, r6, .status, #2        ; 93:55
    33  ToText r16, r17, s64
    34  ConcatStr r13, r14, r16              ; 93:45
-   35  Call r11, @skate.http.$M extends Message.setHeader ; 93:15
+   35  Call r11, @skate.http.$M extends Message.setHeader ; 93:24
    36  Move r10, r11
    37  MakeOk r9, r10                       ; 93:12
    38  Return r9
@@ -272,7 +272,7 @@ fn index.rewritten (src/index.sk8) params=4 captures=0 frame=44
    38  Move r41, r9
    39  Move r42, r10
    40  LoadConst r43, type {}
-   41  Call r36, @skate.http.Request.create
+   41  Call r36, @skate.http.Request.create ; 122:44
    42  Move r13, r36
    43  Move r14, r1                         ; 122:73
    44  Move r15, r3                         ; 122:83
@@ -285,7 +285,7 @@ fn index.handleHome (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 128:34
     1  LoadConst r6, "home"                 ; 128:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 128:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 128:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 128:31
     5  Return r3
@@ -295,7 +295,7 @@ fn index.handleTrail (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 133:34
     1  LoadConst r6, "trail"                ; 133:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 133:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 133:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 133:31
     5  Return r3
@@ -305,7 +305,7 @@ fn index.handlePosted (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 138:34
     1  LoadConst r6, "posted"               ; 138:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 138:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 138:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 138:31
     5  Return r3
@@ -318,7 +318,7 @@ fn index.handleAccount (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r2, .user, #1           ; 143:64
     3  GetField r8, r9, .name, #0
     4  ConcatStr r6, r7, r8                 ; 143:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 143:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 143:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 143:31
     8  Return r3
@@ -331,7 +331,7 @@ fn index.handleSettings (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r2, .user, #1           ; 148:65
     3  GetField r8, r9, .name, #0
     4  ConcatStr r6, r7, r8                 ; 148:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 148:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 148:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 148:31
     8  Return r3
@@ -341,7 +341,7 @@ fn index.handleAdminHome (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 153:34
     1  LoadConst r6, "admin home"           ; 153:51
-    2  Call r5, @skate.http.$M extends Message.setText ; 153:34
+    2  Call r5, @skate.http.$M extends Message.setText ; 153:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 153:31
     5  Return r3
@@ -354,7 +354,7 @@ fn index.handleUsers (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r2, .user, #1           ; 158:63
     3  GetField r8, r9, .name, #0
     4  ConcatStr r6, r7, r8                 ; 158:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 158:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 158:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 158:31
     8  Return r3
@@ -367,7 +367,7 @@ fn index.handleDaily (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r2, .user, #1           ; 163:70
     3  GetField r8, r9, .name, #0
     4  ConcatStr r6, r7, r8                 ; 163:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 163:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 163:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 163:31
     8  Return r3
@@ -380,7 +380,7 @@ fn index.handleSection (src/index.sk8) params=3 captures=0 frame=10
     2  GetField r9, r0, .params, #4         ; 168:61
     3  GetField r8, r9, .section, #0
     4  ConcatStr r6, r7, r8                 ; 168:51
-    5  Call r5, @skate.http.$M extends Message.setText ; 168:34
+    5  Call r5, @skate.http.$M extends Message.setText ; 168:43
     6  Move r4, r5
     7  MakeOk r3, r4                        ; 168:31
     8  Return r3
@@ -390,7 +390,7 @@ fn index.handleCreated (src/index.sk8) params=3 captures=0 frame=7
     ; r0=request r1=response r2=context
     0  Move r5, r1                          ; 173:34
     1  LoadInt r6, 201                      ; 173:53
-    2  Call r5, @skate.http.Response.setStatus ; 173:34
+    2  Call r5, @skate.http.Response.setStatus ; 173:43
     3  Move r4, r5
     4  MakeOk r3, r4                        ; 173:31
     5  Return r3
@@ -419,7 +419,7 @@ fn index.handleOrder (src/index.sk8) params=3 captures=0 frame=16
     8  GetField r15, r0, .url, #3           ; 184:56
     9  GetField r14, r15, .path, #3
    10  ConcatStr r6, r7, r14                ; 184:25
-   11  Call r5, @skate.http.$M extends Message.setText ; 184:8
+   11  Call r5, @skate.http.$M extends Message.setText ; 184:17
    12  Move r4, r5
    13  MakeOk r3, r4                        ; 184:5
    14  Return r3
@@ -433,7 +433,7 @@ fn index.greeted (src/index.sk8) params=4 captures=0 frame=15
     3  LoadConst r11, ": "                  ; 191:25
     4  ConcatStr r8, r9, r11
     5  ConcatStr r7, r8, r2
-    6  Call r6, @skate.http.websocket.WebSocket.sendText ; 191:9
+    6  Call r6, @skate.http.websocket.WebSocket.sendText ; 191:16
     7  Move r4, r6
     8  IsFailure r12, r4                    ; 191:5
     9  JumpIfFalse r12, -> 14
@@ -466,7 +466,7 @@ fn index.handleChat (src/index.sk8) params=3 captures=0 frame=36
    15  Move r21, r3                         ; 199:71
    16  Move r22, r5                         ; 199:31
    17  Move r23, r6
-   18  Call r20, @skate.http.websocket.WebSocketHandler.create
+   18  Call r20, @skate.http.websocket.WebSocketHandler.create ; 199:48
    19  Move r9, r20
    20  Move r10, r2                         ; 199:81
    21  MakeRecord r11, {}, r24              ; 199:90
@@ -483,7 +483,7 @@ fn index.handleChat (src/index.sk8) params=3 captures=0 frame=36
    32  Move r33, r10                        ; 199:81
    33  Move r34, r11                        ; 199:90
    34  Move r35, r12                        ; 199:5
-   35  Call r30, @skate.http.websocket.Response.upgrade
+   35  Call r30, @skate.http.websocket.Response.upgrade ; 199:14
    36  Move r13, r30
    37  Return r13
 
@@ -494,9 +494,9 @@ fn index.respond (src/index.sk8) params=3 captures=0 frame=14
     1  Move r6, r0                          ; 253:20
     2  Copy r7, r1                          ; 253:29
     3  Move r8, r2                          ; 253:39
-    4  Call r5, @skate.http.Router.dispatch ; 253:5
+    4  Call r5, @skate.http.Router.dispatch ; 253:11
     5  Move r3, r5
-    6  IsFailure r9, r3
+    6  IsFailure r9, r3                     ; 253:5
     7  JumpIfFalse r9, -> 15
     8  Move r12, r1                         ; 253:54
     9  MakeClosure r11, index.respond#1
@@ -521,7 +521,7 @@ fn index.chatted (src/index.sk8) params=1 captures=0 frame=38
     7  LoadConst r14, "x-user"              ; 262:21
     8  Move r15, r0                         ; 262:31
     9  Move r13, r1                         ; 262:9
-   10  Call r13, @skate.map.Map.set
+   10  Call r13, @skate.map.Map.set         ; 262:17
    11  Move r1, r14
    12  Move r12, r13
    13  LoadGlobal r10, g22 app              ; 265:9
@@ -563,33 +563,33 @@ fn index.chatted (src/index.sk8) params=1 captures=0 frame=38
    49  Move r35, r7
    50  Move r36, r8
    51  LoadConst r37, type {}
-   52  Call r30, @skate.http.Request.create
+   52  Call r30, @skate.http.Request.create ; 266:17
    53  Move r11, r30
    54  Call r10, @skate.test.connectWebSocket ; 264:23
    55  Move r9, r10
    56  Copy r13, r9                         ; 268:9
-   57  Call r13, @skate.test.WebSocketClient.response
+   57  Call r13, @skate.test.WebSocketClient.response ; 268:16
    58  Move r12, r13
-   59  GetField r11, r12, .status, #2
+   59  GetField r11, r12, .status, #2       ; 268:9
    60  LoadInt r14, 101                     ; 268:35
    61  Ne r10, r11, r14                     ; 268:9
    62  JumpIfFalse r10, -> 69
    63  Move r18, r9                         ; 269:18
-   64  Call r18, @skate.test.WebSocketClient.response
+   64  Call r18, @skate.test.WebSocketClient.response ; 269:25
    65  Move r17, r18
-   66  GetField r16, r17, .status, #2
+   66  GetField r16, r17, .status, #2       ; 269:18
    67  ToText r15, r16, s64                 ; 269:16
    68  Return r15
    69  Copy r11, r9                         ; 271:5
    70  LoadConst r12, "hi"                  ; 271:21
-   71  Call r11, @skate.test.WebSocketClient.sendText ; 271:5
+   71  Call r11, @skate.test.WebSocketClient.sendText ; 271:12
    72  Move r10, r11
    73  LoadConst r11, "101 "                ; 272:12
    74  Move r15, r9                         ; 272:18
-   75  Call r15, @skate.test.WebSocketClient.received
+   75  Call r15, @skate.test.WebSocketClient.received ; 272:25
    76  Move r13, r15
    77  LoadConst r14, " | "                 ; 272:39
-   78  Call r13, @skate.array.string[].join ; 272:18
+   78  Call r13, @skate.array.string[].join ; 272:34
    79  Move r12, r13
    80  ConcatStr r10, r11, r12              ; 272:12
    81  Return r10
@@ -606,7 +606,7 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
     6  LoadConst r26, "x-user"              ; 285:18
     7  Move r27, r2                         ; 285:28
     8  Move r25, r6                         ; 285:9
-    9  Call r25, @skate.map.Map.set
+    9  Call r25, @skate.map.Map.set         ; 285:14
    10  Move r6, r26
    11  Move r24, r25
    12  Move r22, r0                         ; 287:25
@@ -648,14 +648,14 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
    48  Move r49, r12
    49  Move r50, r13
    50  LoadConst r51, type {}
-   51  Call r44, @skate.http.Request.create
+   51  Call r44, @skate.http.Request.create ; 288:17
    52  Move r23, r44
    53  Copy r24, r5                         ; 289:9
    54  LoadConst r52, "test"                ; 290:17
    55  MakeRecord r25, Context, r52         ; 290:9
-   56  Call r22, @skate.http.Router.dispatch ; 287:25
+   56  Call r22, @skate.http.Router.dispatch ; 287:31
    57  Move r14, r22
-   58  IsFailure r53, r14
+   58  IsFailure r53, r14                   ; 287:25
    59  JumpIfFalse r53, -> 67
    60  Move r56, r5                         ; 291:13
    61  MakeClosure r55, index.run#1
@@ -676,11 +676,11 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
    76  UnwrapOk r17, r16
    77  GetField r22, r15, .headers, #0      ; 293:22
    78  LoadConst r23, "x-in"                ; 293:43
-   79  Call r22, @skate.http.Headers.get    ; 293:22
+   79  Call r22, @skate.http.Headers.get    ; 293:39
    80  Move r18, r22
    81  GetField r22, r15, .headers, #0      ; 294:23
    82  LoadConst r23, "x-out"               ; 294:44
-   83  Call r22, @skate.http.Headers.get    ; 294:23
+   83  Call r22, @skate.http.Headers.get    ; 294:40
    84  Move r19, r22
    85  LoadNull r23                         ; 295:32
    86  Eq r22, r18, r23                     ; 295:23
@@ -699,7 +699,7 @@ fn index.run (src/index.sk8) params=5 captures=0 frame=58
    99  ConcatStr r20, r24, r29              ; 295:45
   100  GetField r22, r15, .headers, #0      ; 296:23
   101  LoadConst r23, "x-timed"             ; 296:44
-  102  Call r22, @skate.http.Headers.get    ; 296:23
+  102  Call r22, @skate.http.Headers.get    ; 296:40
   103  Move r21, r22
   104  GetField r27, r15, .status, #2       ; 297:14
   105  ToText r26, r27, s64
@@ -1252,7 +1252,7 @@ fn index.answeredAsJson#1 (src/index.sk8) params=1 captures=1 frame=6
     1  Move r3, r1                          ; 104:61
     2  Move r4, r0                          ; 104:77
     3  LoadConst r5, "json"                 ; 104:84
-    4  Call r3, @skate.http.Response.answer ; 104:61
+    4  Call r3, @skate.http.Response.answer ; 104:70
     5  Move r2, r3
     6  Return r2
 
@@ -1262,7 +1262,7 @@ fn index.catchAll#1 (src/index.sk8) params=1 captures=1 frame=5
     0  GetCapture r1, capture 0
     1  Move r3, r1                          ; 114:61
     2  LoadConst r4, "caught"               ; 114:78
-    3  Call r3, @skate.http.$M extends Message.setText ; 114:61
+    3  Call r3, @skate.http.$M extends Message.setText ; 114:70
     4  Move r2, r3
     5  Return r2
 
@@ -1275,13 +1275,13 @@ fn index.reports (src/index.sk8) params=0 captures=0 frame=11
     3  Move r1, r8
     4  LoadConst r9, type AdminContext      ; 202:34
     5  Move r10, r1                         ; 202:20
-    6  Call r9, @skate.http.Routes.create<AdminContext>
+    6  Call r9, @skate.http.Routes.create<AdminContext> ; 202:27
     7  Move r3, r9
     8  LoadConst r4, "GET"                  ; 202:52
     9  LoadConst r5, "/daily"               ; 202:59
    10  MakeClosure r6, index.handleDaily    ; 202:69
    11  LoadConst r7, type {}                ; 202:20
-   12  Call r3, @skate.http.Routes.add<{}>
+   12  Call r3, @skate.http.Routes.add<{}>  ; 202:48
    13  Move r2, r3
    14  Return r2
 
@@ -1294,26 +1294,26 @@ fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
     3  Move r1, r18
     4  LoadConst r19, type UserContext      ; 204:37
     5  Move r20, r1                         ; 204:23
-    6  Call r19, @skate.http.Routes.create<UserContext>
+    6  Call r19, @skate.http.Routes.create<UserContext> ; 204:30
     7  Move r16, r19
     8  MakeClosure r17, index.requireAdmin  ; 205:14
-    9  Call r16, @skate.http.Routes.addStep ; 204:23
+    9  Call r16, @skate.http.Routes.addStep ; 205:6
    10  Move r11, r16
    11  LoadConst r12, "GET"                 ; 206:10
    12  LoadConst r13, "/"                   ; 206:17
    13  MakeClosure r14, index.handleAdminHome ; 206:22
    14  LoadConst r15, type {}               ; 204:23
-   15  Call r11, @skate.http.Routes.add<{}>
+   15  Call r11, @skate.http.Routes.add<{}> ; 206:6
    16  Move r6, r11
    17  LoadConst r7, "GET"                  ; 207:10
    18  LoadConst r8, "/users"               ; 207:17
    19  MakeClosure r9, index.handleUsers    ; 207:27
    20  LoadConst r10, type {}               ; 204:23
-   21  Call r6, @skate.http.Routes.add<{}>
+   21  Call r6, @skate.http.Routes.add<{}>  ; 207:6
    22  Move r3, r6
    23  LoadGlobal r4, g15 reports           ; 208:16
    24  LoadConst r5, "/reports"             ; 208:34
-   25  Call r3, @skate.http.Routes.addRoutes ; 204:23
+   25  Call r3, @skate.http.Routes.addRoutes ; 208:6
    26  Move r2, r3
    27  Return r2
 
@@ -1326,16 +1326,16 @@ fn index.memberPages (src/index.sk8) params=0 captures=0 frame=13
     3  Move r1, r10
     4  LoadConst r11, type Context          ; 211:38
     5  Move r12, r1                         ; 211:24
-    6  Call r11, @skate.http.Routes.create<Context>
+    6  Call r11, @skate.http.Routes.create<Context> ; 211:31
     7  Move r8, r11
     8  MakeClosure r9, index.requireUser    ; 212:14
-    9  Call r8, @skate.http.Routes.addStep  ; 211:24
+    9  Call r8, @skate.http.Routes.addStep  ; 212:6
    10  Move r3, r8
    11  LoadConst r4, "GET"                  ; 213:10
    12  LoadConst r5, "/settings"            ; 213:17
    13  MakeClosure r6, index.handleSettings ; 213:30
    14  LoadConst r7, type {}                ; 211:24
-   15  Call r3, @skate.http.Routes.add<{}>
+   15  Call r3, @skate.http.Routes.add<{}>  ; 213:6
    16  Move r2, r3
    17  Return r2
 
@@ -1343,13 +1343,13 @@ fn index.hooks (src/index.sk8) params=0 captures=0 frame=8
     ; () => Result<Routes<Context, Context>, $Error>
     0  LoadConst r6, type Context           ; 216:32
     1  LoadBool r7, false                   ; 216:55
-    2  Call r6, @skate.http.Routes.create<Context> ; 216:18
+    2  Call r6, @skate.http.Routes.create<Context> ; 216:25
     3  Move r1, r6
     4  LoadConst r2, "POST"                 ; 216:66
     5  LoadConst r3, "/hooks"               ; 216:74
     6  MakeClosure r4, index.handlePosted   ; 216:84
     7  LoadConst r5, type {}                ; 216:18
-    8  Call r1, @skate.http.Routes.add<{}>
+    8  Call r1, @skate.http.Routes.add<{}>  ; 216:62
     9  Move r0, r1
    10  Return r0
 
@@ -1362,19 +1362,19 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=62
     3  Move r1, r49
     4  LoadConst r50, type Context          ; 218:32
     5  Move r51, r1                         ; 218:18
-    6  Call r50, @skate.http.Routes.create<Context>
+    6  Call r50, @skate.http.Routes.create<Context> ; 218:25
     7  Move r44, r50
     8  LoadConst r45, "GET"                 ; 219:10
     9  LoadConst r46, "/"                   ; 219:17
    10  MakeClosure r47, index.handleHome    ; 219:22
    11  LoadConst r48, type {}               ; 218:18
-   12  Call r44, @skate.http.Routes.add<{}>
+   12  Call r44, @skate.http.Routes.add<{}> ; 219:6
    13  Move r39, r44
    14  LoadConst r40, "POST"                ; 220:10
    15  LoadConst r41, "/entries"            ; 220:18
    16  MakeClosure r42, index.handlePosted  ; 220:30
    17  LoadConst r43, type {}               ; 218:18
-   18  Call r39, @skate.http.Routes.add<{}>
+   18  Call r39, @skate.http.Routes.add<{}> ; 220:6
    19  Move r2, r39
    20  LoadGlobal r3, g18 hooks             ; 221:16
    21  Copy r52, r2                         ; 218:18
@@ -1384,16 +1384,16 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=62
    25  Move r54, r2
    26  Move r55, r3                         ; 221:16
    27  Move r56, r4                         ; 218:18
-   28  Call r54, @skate.http.Routes.addRoutes
+   28  Call r54, @skate.http.Routes.addRoutes ; 221:6
    29  Move r37, r54
    30  MakeClosure r38, index.outer         ; 222:14
-   31  Call r37, @skate.http.Routes.addStep ; 218:18
+   31  Call r37, @skate.http.Routes.addStep ; 222:6
    32  Move r32, r37
    33  LoadConst r33, "GET"                 ; 223:10
    34  LoadConst r34, "/trail"              ; 223:17
    35  MakeClosure r35, index.handleTrail   ; 223:27
    36  LoadConst r36, type {}               ; 218:18
-   37  Call r32, @skate.http.Routes.add<{}>
+   37  Call r32, @skate.http.Routes.add<{}> ; 223:6
    38  Move r5, r32
    39  LoadGlobal r6, g17 memberPages       ; 224:16
    40  Copy r57, r5                         ; 218:18
@@ -1403,37 +1403,37 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=62
    44  Move r59, r5
    45  Move r60, r6                         ; 224:16
    46  Move r61, r7                         ; 218:18
-   47  Call r59, @skate.http.Routes.addRoutes
+   47  Call r59, @skate.http.Routes.addRoutes ; 224:6
    48  Move r30, r59
    49  MakeClosure r31, index.requireUser   ; 225:14
-   50  Call r30, @skate.http.Routes.addStep ; 218:18
+   50  Call r30, @skate.http.Routes.addStep ; 225:6
    51  Move r28, r30
    52  MakeClosure r29, index.inner         ; 226:14
-   53  Call r28, @skate.http.Routes.addStep ; 218:18
+   53  Call r28, @skate.http.Routes.addStep ; 226:6
    54  Move r23, r28
    55  LoadConst r24, "GET"                 ; 227:10
    56  LoadConst r25, "/account"            ; 227:17
    57  MakeClosure r26, index.handleAccount ; 227:29
    58  LoadConst r27, type {}               ; 218:18
-   59  Call r23, @skate.http.Routes.add<{}>
+   59  Call r23, @skate.http.Routes.add<{}> ; 227:6
    60  Move r18, r23
    61  LoadConst r19, "GET"                 ; 228:10
    62  LoadConst r20, "/chat"               ; 228:17
    63  MakeClosure r21, index.handleChat    ; 228:26
    64  LoadConst r22, type {}               ; 218:18
-   65  Call r18, @skate.http.Routes.add<{}>
+   65  Call r18, @skate.http.Routes.add<{}> ; 228:6
    66  Move r13, r18
    67  LoadConst r14, "GET"                 ; 231:10
    68  LoadConst r15, "/admin/:section"     ; 231:17
    69  MakeClosure r16, index.handleSection ; 231:36
    70  LoadConst r17, type { section: string } ; 218:18
-   71  Call r13, @skate.http.Routes.add<{ section: string }>
+   71  Call r13, @skate.http.Routes.add<{ section: string }> ; 231:6
    72  Move r10, r13
    73  LoadGlobal r11, g16 adminPages       ; 232:16
    74  LoadConst r12, "/admin"              ; 232:37
-   75  Call r10, @skate.http.Routes.addRoutes ; 218:18
+   75  Call r10, @skate.http.Routes.addRoutes ; 232:6
    76  Move r9, r10
-   77  Call r9, @skate.http.Routes.finish
+   77  Call r9, @skate.http.Routes.finish   ; 233:6
    78  Move r8, r9
    79  Return r8
 
@@ -1446,13 +1446,13 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=41
     3  Move r1, r28
     4  LoadConst r29, type Context          ; 235:30
     5  Move r30, r1                         ; 235:16
-    6  Call r29, @skate.http.Routes.create<Context>
+    6  Call r29, @skate.http.Routes.create<Context> ; 235:23
     7  Move r23, r29
     8  LoadConst r24, "GET"                 ; 236:10
     9  LoadConst r25, "/text/orders/7"      ; 236:17
    10  MakeClosure r26, index.handleBroken  ; 236:35
    11  LoadConst r27, type {}               ; 235:16
-   12  Call r23, @skate.http.Routes.add<{}>
+   12  Call r23, @skate.http.Routes.add<{}> ; 236:6
    13  Move r20, r23
    14  LoadConst r2, type Context           ; 238:23
    15  Move r38, r2
@@ -1460,39 +1460,39 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=41
    17  Move r3, r38
    18  LoadConst r39, type Context          ; 238:23
    19  Move r40, r3                         ; 238:9
-   20  Call r39, @skate.http.Routes.create<Context>
+   20  Call r39, @skate.http.Routes.create<Context> ; 238:16
    21  Move r36, r39
    22  MakeClosure r37, index.answeredAsJson ; 238:40
-   23  Call r36, @skate.http.Routes.addStep ; 238:9
+   23  Call r36, @skate.http.Routes.addStep ; 238:32
    24  Move r31, r36
    25  LoadConst r32, "GET"                 ; 238:60
    26  LoadConst r33, "/orders/7"           ; 238:67
    27  MakeClosure r34, index.handleBroken  ; 238:80
    28  LoadConst r35, type {}               ; 238:9
-   29  Call r31, @skate.http.Routes.add<{}>
+   29  Call r31, @skate.http.Routes.add<{}> ; 238:56
    30  Move r21, r31
    31  LoadConst r22, "/json"               ; 239:18
-   32  Call r20, @skate.http.Routes.addRoutes ; 235:16
+   32  Call r20, @skate.http.Routes.addRoutes ; 237:6
    33  Move r18, r20
    34  MakeClosure r19, index.timed         ; 241:14
-   35  Call r18, @skate.http.Routes.addStep ; 235:16
+   35  Call r18, @skate.http.Routes.addStep ; 241:6
    36  Move r13, r18
    37  LoadConst r14, "GET"                 ; 242:10
    38  LoadConst r15, "/created"            ; 242:17
    39  MakeClosure r16, index.handleCreated ; 242:29
    40  LoadConst r17, type {}               ; 235:16
-   41  Call r13, @skate.http.Routes.add<{}>
+   41  Call r13, @skate.http.Routes.add<{}> ; 242:6
    42  Move r11, r13
    43  MakeClosure r12, index.rewritten     ; 243:14
-   44  Call r11, @skate.http.Routes.addStep ; 235:16
+   44  Call r11, @skate.http.Routes.addStep ; 243:6
    45  Move r6, r11
    46  LoadConst r7, "GET"                  ; 244:10
    47  LoadConst r8, "/orders/:id"          ; 244:17
    48  MakeClosure r9, index.handleOrder    ; 244:32
    49  LoadConst r10, type { id: integer }  ; 235:16
-   50  Call r6, @skate.http.Routes.add<{ id: integer }>
+   50  Call r6, @skate.http.Routes.add<{ id: integer }> ; 244:6
    51  Move r5, r6
-   52  Call r5, @skate.http.Routes.finish
+   52  Call r5, @skate.http.Routes.finish   ; 245:6
    53  Move r4, r5
    54  Return r4
 
@@ -1505,18 +1505,18 @@ fn index.guarded (src/index.sk8) params=0 captures=0 frame=14
     3  Move r1, r11
     4  LoadConst r12, type Context          ; 247:34
     5  Move r13, r1                         ; 247:20
-    6  Call r12, @skate.http.Routes.create<Context>
+    6  Call r12, @skate.http.Routes.create<Context> ; 247:27
     7  Move r9, r12
     8  MakeClosure r10, index.catchAll      ; 248:14
-    9  Call r9, @skate.http.Routes.addStep  ; 247:20
+    9  Call r9, @skate.http.Routes.addStep  ; 248:6
    10  Move r4, r9
    11  LoadConst r5, "GET"                  ; 249:10
    12  LoadConst r6, "/here"                ; 249:17
    13  MakeClosure r7, index.handleBroken   ; 249:26
    14  LoadConst r8, type {}                ; 247:20
-   15  Call r4, @skate.http.Routes.add<{}>
+   15  Call r4, @skate.http.Routes.add<{}>  ; 249:6
    16  Move r3, r4
-   17  Call r3, @skate.http.Routes.finish
+   17  Call r3, @skate.http.Routes.finish   ; 250:6
    18  Move r2, r3
    19  Return r2
 
@@ -1533,7 +1533,7 @@ fn index.respond#1 (src/index.sk8) params=1 captures=1 frame=11
     7  Move r8, r2
     8  Move r9, r3                          ; 253:84
     9  Move r10, r4                         ; 253:68
-   10  Call r8, @skate.http.Response.answer
+   10  Call r8, @skate.http.Response.answer ; 253:77
    11  Move r5, r8
    12  Return r5
 
@@ -1550,7 +1550,7 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
     7  Move r7, r0                          ; 255:54
     8  Move r8, r1                          ; 255:81
     9  Move r9, r2                          ; 255:23
-   10  Call r7, @skate.http.Application.create
+   10  Call r7, @skate.http.Application.create ; 255:35
    11  Move r3, r7
    12  Return r3
 
@@ -1567,7 +1567,7 @@ fn index.run#1 (src/index.sk8) params=1 captures=1 frame=11
     7  Move r8, r2
     8  Move r9, r3                          ; 291:43
     9  Move r10, r4                         ; 291:27
-   10  Call r8, @skate.http.Response.answer
+   10  Call r8, @skate.http.Response.answer ; 291:36
    11  Move r5, r8
    12  Return r5
 

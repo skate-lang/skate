@@ -36,7 +36,7 @@ fn index.messageOf (src/index.sk8) params=1 captures=0 frame=9
     6  JumpIfFalse r4, -> 12
     7  UnwrapFailure r2, r1
     8  Move r7, r2                          ; 20:22
-    9  CallRequired r7, required message, 1
+    9  CallRequired r7, required message, 1 ; 20:29
    10  Move r3, r7
    11  Jump -> 17                           ; 19:65
    12  LoadBool r8, true
@@ -58,7 +58,7 @@ fn index.counted (src/index.sk8) params=1 captures=0 frame=15
     6  JumpIfFalse r4, -> 18
     7  UnwrapFailure r2, r1
     8  GetField r10, r2, .issues, #0        ; 25:30
-    9  Call r10, @skate.array.$Item[].length
+    9  Call r10, @skate.array.$Item[].length ; 25:44
    10  Move r9, r10
    11  ToText r8, r9, s64
    12  LoadConst r11, " "                   ; 25:28
@@ -79,21 +79,21 @@ fn index.tooMany (src/index.sk8) params=0 captures=0 frame=8
     ; r0=items
     0  MakeArray r0, r1, 0                  ; 36:31
     1  Copy r3, r0                          ; 37:12
-    2  Call r3, @skate.array.$Item[].length
+    2  Call r3, @skate.array.$Item[].length ; 37:18
     3  Move r2, r3
     4  LoadInt r4, 101                      ; 37:27
     5  CmpS64 r1, r2, r4, <                 ; 37:12
     6  JumpIfFalse r1, -> 13
     7  LoadConst r3, "\"x\""                ; 38:20
     8  Move r2, r0                          ; 38:9
-    9  Call r2, @skate.array.$Item[].push
+    9  Call r2, @skate.array.$Item[].push   ; 38:15
    10  Move r0, r3
    11  Move r1, r2
    12  Jump -> 1
    13  LoadConst r3, "["                    ; 40:12
    14  Move r5, r0                          ; 40:15
    15  LoadConst r6, ","                    ; 40:26
-   16  Call r5, @skate.array.string[].join  ; 40:15
+   16  Call r5, @skate.array.string[].join  ; 40:21
    17  Move r4, r5
    18  ConcatStr r2, r3, r4                 ; 40:12
    19  LoadConst r7, "]"
@@ -116,7 +116,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
    10  Move r51, r1                         ; 54:43
    11  Move r52, r2                         ; 54:66
    12  Move r53, r3                         ; 54:20
-   13  Call r50, @skate.json.Json.decode
+   13  Call r50, @skate.json.Json.decode    ; 54:25
    14  Move r4, r50
    15  LoadConst r5, type Order             ; 56:37
    16  LoadGlobal r6, g15 order             ; 56:44
@@ -133,13 +133,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
    27  Move r56, r6                         ; 56:44
    28  Move r57, r7                         ; 56:25
    29  Move r58, r8
-   30  Call r55, @skate.json.Json.decode
+   30  Call r55, @skate.json.Json.decode    ; 56:30
    31  Move r49, r55
    32  Call r49, index.issuesOf             ; 56:16
    33  Move r47, r49
    34  MakeClosure r59, index.main#1        ; 56:56
    35  Move r48, r59
-   36  Call r47, @skate.array.$Item[].map   ; 56:16
+   36  Call r47, @skate.array.$Item[].map   ; 56:52
    37  Move r37, r47
    38  LoadConst r9, type Order             ; 57:40
    39  LoadGlobal r10, g15 order            ; 57:47
@@ -156,7 +156,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
    50  Move r67, r10                        ; 57:47
    51  Move r68, r11                        ; 57:28
    52  Move r69, r12
-   53  Call r66, @skate.json.Json.decode
+   53  Call r66, @skate.json.Json.decode    ; 57:33
    54  Move r60, r66
    55  Call r60, index.messageOf            ; 57:18
    56  Move r38, r60
@@ -175,13 +175,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
    69  Move r79, r14                        ; 61:33
    70  Move r80, r15                        ; 61:13
    71  Move r81, r16
-   72  Call r78, @skate.json.Json.decode
+   72  Call r78, @skate.json.Json.decode    ; 61:18
    73  Move r72, r78
    74  Call r72, index.issuesOf             ; 60:18
    75  Move r70, r72
    76  MakeClosure r82, index.main#2        ; 62:15
    77  Move r71, r82
-   78  Call r70, @skate.array.$Item[].map   ; 60:18
+   78  Call r70, @skate.array.$Item[].map   ; 62:11
    79  Move r39, r70
    80  LoadConst r17, type integer[]        ; 63:37
    81  Call r84, index.tooMany              ; 63:48
@@ -199,7 +199,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
    93  Move r91, r18                        ; 63:48
    94  Move r92, r19                        ; 63:25
    95  Move r93, r20
-   96  Call r90, @skate.json.Json.decode
+   96  Call r90, @skate.json.Json.decode    ; 63:30
    97  Move r83, r90
    98  Call r83, index.counted              ; 63:17
    99  Move r40, r83
@@ -216,7 +216,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
   110  Move r100, r22                       ; 64:47
   111  Move r101, r23                       ; 64:70
   112  Move r102, r24                       ; 64:24
-  113  Call r99, @skate.json.Json.decode
+  113  Call r99, @skate.json.Json.decode    ; 64:29
   114  Move r94, r99
   115  Call r94, index.counted              ; 64:16
   116  Move r41, r94
@@ -244,13 +244,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
   138  Move r118, r26                       ; 67:46
   139  Move r119, r27                       ; 67:25
   140  Move r120, r28
-  141  Call r117, @skate.json.Json.decode
+  141  Call r117, @skate.json.Json.decode   ; 67:30
   142  Move r111, r117
   143  Call r111, index.issuesOf            ; 67:16
   144  Move r109, r111
   145  MakeClosure r121, index.main#3       ; 67:70
   146  Move r110, r121
-  147  Call r109, @skate.array.$Item[].map  ; 67:16
+  147  Call r109, @skate.array.$Item[].map  ; 67:66
   148  Move r43, r109
   149  LoadConst r29, type Order            ; 69:37
   150  LoadConst r30, "[]"                  ; 69:44
@@ -267,7 +267,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
   161  Move r129, r30                       ; 69:44
   162  Move r130, r31                       ; 69:25
   163  Move r131, r32
-  164  Call r128, @skate.json.Json.decode
+  164  Call r128, @skate.json.Json.decode   ; 69:30
   165  Move r122, r128
   166  Call r122, index.messageOf           ; 69:15
   167  Move r44, r122
@@ -286,7 +286,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=151
   180  Move r139, r34                       ; 70:44
   181  Move r140, r35                       ; 70:25
   182  Move r141, r36
-  183  Call r138, @skate.json.Json.decode
+  183  Call r138, @skate.json.Json.decode   ; 70:30
   184  Move r132, r138
   185  Call r132, index.messageOf           ; 70:15
   186  Move r45, r132

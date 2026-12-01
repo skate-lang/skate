@@ -22,7 +22,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=11
    14  JumpIfFalse r7, -> 20
    15  UnwrapOk r2, r1
    16  Move r10, r2                         ; 12:20
-   17  Call r10, @skate.bytes.bytes.toHex
+   17  Call r10, @skate.bytes.bytes.toHex   ; 12:25
    18  Move r3, r10
    19  Jump -> 21                           ; 10:60
    20  Unreachable
@@ -32,18 +32,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
     ; () => { fromJson: string, read: string, written: string }
     ; r0=result r1=data r2=result r3=three r4=result r5=visitor r6=json r7=back r8=arg0 r9=arg1 r10=value r11=value r12=value r13=written r14=written r15=written
     0  LoadConst r16, "fbff"                ; 17:35
-    1  Call r16, @skate.bytes.bytes.fromHex ; 17:21
+    1  Call r16, @skate.bytes.bytes.fromHex ; 17:27
     2  Move r0, r16
-    3  IsFailure r17, r0
+    3  IsFailure r17, r0                    ; 17:21
     4  JumpIfFalse r17, -> 8
     5  LoadConst r18, "hex"                 ; 17:52
     6  PanicWithCause r18, r0               ; 17:46
     7  Jump -> 9                            ; 17:21
     8  UnwrapOk r1, r0
     9  LoadConst r16, "fbff00"              ; 18:36
-   10  Call r16, @skate.bytes.bytes.fromHex ; 18:22
+   10  Call r16, @skate.bytes.bytes.fromHex ; 18:28
    11  Move r2, r16
-   12  IsFailure r17, r2
+   12  IsFailure r17, r2                    ; 18:22
    13  JumpIfFalse r17, -> 17
    14  LoadConst r18, "hex"                 ; 18:55
    15  PanicWithCause r18, r2               ; 18:49
@@ -51,9 +51,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    17  UnwrapOk r3, r2
    18  LoadConst r16, "Ada"                 ; 20:15
    19  LoadConst r19, "2026-01-02T03:04:05Z" ; 21:32
-   20  Call r19, @skate.timestamp.Timestamp.parse ; 21:16
+   20  Call r19, @skate.timestamp.Timestamp.parse ; 21:26
    21  Move r4, r19
-   22  IsFailure r20, r4
+   22  IsFailure r20, r4                    ; 21:16
    23  JumpIfFalse r20, -> 27
    24  LoadConst r21, "instant"             ; 21:65
    25  PanicWithCause r21, r4               ; 21:59
@@ -63,11 +63,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    29  MakeRecord r5, Visitor, r16          ; 19:32
    30  LoadConst r16, type Visitor          ; 24:35
    31  Move r17, r5                         ; 24:44
-   32  Call r16, @skate.json.Json.fromData  ; 24:21
+   32  Call r16, @skate.json.Json.fromData  ; 24:26
    33  Move r6, r16
    34  Copy r16, r6                         ; 25:21
    35  LoadConst r17, type Visitor          ; 25:33
-   36  Call r16, @skate.json.Json.readAs    ; 25:21
+   36  Call r16, @skate.json.Json.readAs    ; 25:26
    37  Move r7, r16
    38  Copy r8, r1                          ; 27:20
    39  Copy r21, r8
@@ -75,25 +75,25 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    41  Move r9, r21
    42  Move r22, r8
    43  Move r23, r9
-   44  Call r22, @skate.bytes.bytes.toBase64
+   44  Call r22, @skate.bytes.bytes.toBase64 ; 27:25
    45  Move r20, r22
    46  LoadConst r24, " "                   ; 27:18
    47  ConcatStr r19, r20, r24
    48  Move r26, r1                         ; 27:38
    49  LoadBool r27, true                   ; 27:62
-   50  Call r26, @skate.bytes.bytes.toBase64 ; 27:38
+   50  Call r26, @skate.bytes.bytes.toBase64 ; 27:43
    51  Move r25, r26
    52  ConcatStr r18, r19, r25              ; 27:18
    53  LoadConst r28, " "
    54  ConcatStr r17, r18, r28
    55  Move r30, r3                         ; 27:70
    56  LoadBool r31, true                   ; 27:95
-   57  Call r30, @skate.bytes.bytes.toBase64 ; 27:70
+   57  Call r30, @skate.bytes.bytes.toBase64 ; 27:76
    58  Move r29, r30
    59  ConcatStr r13, r17, r29              ; 27:18
    60  LoadConst r41, "-_8"                 ; 30:40
    61  LoadBool r42, true                   ; 30:57
-   62  Call r41, @skate.bytes.bytes.fromBase64 ; 30:23
+   62  Call r41, @skate.bytes.bytes.fromBase64 ; 30:29
    63  Move r40, r41
    64  Call r40, index.shown                ; 30:17
    65  Move r39, r40
@@ -101,7 +101,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    67  ConcatStr r38, r39, r43
    68  LoadConst r46, "-_8A"                ; 30:89
    69  LoadBool r47, true                   ; 30:107
-   70  Call r46, @skate.bytes.bytes.fromBase64 ; 30:72
+   70  Call r46, @skate.bytes.bytes.fromBase64 ; 30:78
    71  Move r45, r46
    72  Call r45, index.shown                ; 30:66
    73  Move r44, r45
@@ -110,7 +110,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    76  ConcatStr r36, r37, r48
    77  LoadConst r51, "-_8="                ; 30:139
    78  LoadBool r52, true                   ; 30:157
-   79  Call r51, @skate.bytes.bytes.fromBase64 ; 30:122
+   79  Call r51, @skate.bytes.bytes.fromBase64 ; 30:128
    80  Move r50, r51
    81  Call r50, index.shown                ; 30:116
    82  Move r49, r50
@@ -119,7 +119,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    85  ConcatStr r34, r35, r53
    86  LoadConst r56, "+/8"                 ; 30:189
    87  LoadBool r57, true                   ; 30:206
-   88  Call r56, @skate.bytes.bytes.fromBase64 ; 30:172
+   88  Call r56, @skate.bytes.bytes.fromBase64 ; 30:178
    89  Move r55, r56
    90  Call r55, index.shown                ; 30:166
    91  Move r54, r55
@@ -128,7 +128,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
    94  ConcatStr r32, r33, r58
    95  LoadConst r61, "-_8AB"               ; 30:238
    96  LoadBool r62, true                   ; 30:257
-   97  Call r61, @skate.bytes.bytes.fromBase64 ; 30:221
+   97  Call r61, @skate.bytes.bytes.fromBase64 ; 30:227
    98  Move r60, r61
    99  Call r60, index.shown                ; 30:215
   100  Move r59, r60
@@ -155,9 +155,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=87
   121  Jump -> 126
   122  Move r75, r11
   123  LoadConst r76, type string           ; 32:63
-  124  Call r75, @skate.json.Json.readAs    ; 32:41
+  124  Call r75, @skate.json.Json.readAs    ; 32:56
   125  Move r71, r75
-  126  IsNull r77, r71
+  126  IsNull r77, r71                      ; 32:41
   127  JumpIfFalse r77, -> 129
   128  LoadConst r71, "-"                   ; 32:74
   129  ConcatStr r64, r65, r71              ; 32:19

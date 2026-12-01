@@ -8,10 +8,10 @@ fn index.joined (src/index.sk8) params=1 captures=0 frame=7
     0  Move r4, r0                          ; 7:50
     1  MakeClosure r6, index.joined#1       ; 7:61
     2  Move r5, r6
-    3  Call r4, @skate.array.$Item[].map    ; 7:50
+    3  Call r4, @skate.array.$Item[].map    ; 7:57
     4  Move r2, r4
     5  LoadConst r3, " "                    ; 7:88
-    6  Call r2, @skate.array.string[].join  ; 7:50
+    6  Call r2, @skate.array.string[].join  ; 7:83
     7  Move r1, r2
     8  Return r1
 
@@ -20,7 +20,7 @@ fn index.edge (src/index.sk8) params=1 captures=0 frame=25
     ; r0=point r1=matched r2=error r3=text
     0  Copy r6, r0                          ; 11:75
     1  MakeArray r5, r6, 1                  ; 11:74
-    2  Call r5, @skate.string.string.fromCodePoints ; 11:52
+    2  Call r5, @skate.string.string.fromCodePoints ; 11:59
     3  Move r1, r5
     4  IsFailure r8, r1                     ; 11:45
     5  LoadBool r7, false
@@ -42,7 +42,7 @@ fn index.edge (src/index.sk8) params=1 captures=0 frame=25
    21  JumpIfFalse r13, -> 40
    22  UnwrapOk r3, r1
    23  Copy r18, r3                         ; 13:22
-   24  Call r18, @skate.string.string.toCodePoints
+   24  Call r18, @skate.string.string.toCodePoints ; 13:27
    25  Move r17, r18
    26  Move r20, r0                         ; 13:46
    27  MakeArray r19, r20, 1                ; 13:45
@@ -52,7 +52,7 @@ fn index.edge (src/index.sk8) params=1 captures=0 frame=25
    31  Jump -> 39                           ; 13:21
    32  LoadConst r21, "wrong:"              ; 13:63
    33  Move r24, r3                         ; 13:78
-   34  Call r24, @skate.string.string.toCodePoints
+   34  Call r24, @skate.string.string.toCodePoints ; 13:83
    35  Move r23, r24
    36  Call r23, index.joined               ; 13:71
    37  Move r22, r23
@@ -65,7 +65,7 @@ fn index.made (src/index.sk8) params=1 captures=0 frame=20
     ; (points: integer[]) => string
     ; r0=points r1=matched r2=error r3=text
     0  Move r5, r0                          ; 16:77
-    1  Call r5, @skate.string.string.fromCodePoints ; 16:55
+    1  Call r5, @skate.string.string.fromCodePoints ; 16:62
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 16:48
     4  LoadBool r6, false
@@ -100,7 +100,7 @@ fn index.message (src/index.sk8) params=1 captures=0 frame=13
     ; (points: integer[]) => string
     ; r0=points r1=matched r2=error r3=text
     0  Move r5, r0                          ; 21:80
-    1  Call r5, @skate.string.string.fromCodePoints ; 21:58
+    1  Call r5, @skate.string.string.fromCodePoints ; 21:65
     2  Move r1, r5
     3  IsFailure r7, r1                     ; 21:51
     4  LoadBool r6, false
@@ -110,7 +110,7 @@ fn index.message (src/index.sk8) params=1 captures=0 frame=13
     8  JumpIfFalse r6, -> 14
     9  UnwrapFailure r2, r1
    10  Move r9, r2                          ; 22:32
-   11  Call r9, @skate.errors.InvalidCodePoint.message
+   11  Call r9, @skate.errors.InvalidCodePoint.message ; 22:38
    12  Move r4, r9
    13  Jump -> 24                           ; 21:51
    14  IsFailure r11, r1
@@ -129,14 +129,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
     ; () => { edges: string, empty: string, first: string, hi: string, message: string, points: string, roundTrip: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
     0  LoadConst r9, "é!😀"              ; 36:20
-    1  Call r9, @skate.string.string.toCodePoints
+    1  Call r9, @skate.string.string.toCodePoints ; 36:26
     2  Move r8, r9
     3  Call r8, index.joined                ; 36:13
     4  Move r0, r8
     5  LoadConst r15, ""                    ; 37:14
-    6  Call r15, @skate.string.string.toCodePoints
+    6  Call r15, @skate.string.string.toCodePoints ; 37:17
     7  Move r14, r15
-    8  Call r14, @skate.array.$Item[].length
+    8  Call r14, @skate.array.$Item[].length ; 37:32
     9  Move r13, r14
    10  ToText r12, r13, s64
    11  LoadConst r16, " ["                  ; 37:12
@@ -153,7 +153,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    22  Call r21, index.made                 ; 38:9
    23  Move r2, r21
    24  LoadConst r25, "naïve 😀"         ; 39:21
-   25  Call r25, @skate.string.string.toCodePoints
+   25  Call r25, @skate.string.string.toCodePoints ; 39:31
    26  Move r24, r25
    27  Call r24, index.made                 ; 39:16
    28  Move r3, r24
@@ -167,10 +167,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=51
    36  LoadInt r37, 0                       ; 42:69
    37  MakeArray r28, r30, 8                ; 42:12
    38  MakeClosure r29, index.edge          ; 42:76
-   39  Call r28, @skate.array.$Item[].map   ; 42:12
+   39  Call r28, @skate.array.$Item[].map   ; 42:72
    40  Move r26, r28
    41  LoadConst r27, " "                   ; 42:87
-   42  Call r26, @skate.array.string[].join ; 42:12
+   42  Call r26, @skate.array.string[].join ; 42:82
    43  Move r4, r26
    44  LoadInt r39, 65                      ; 44:18
    45  LoadInt r40, -1                      ; 44:25

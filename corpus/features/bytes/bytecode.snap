@@ -8,7 +8,7 @@ fn index.counted (src/index.sk8) params=1 captures=0 frame=4
     0  Move r3, r0                          ; 10:53
     1  CallNative r3, native bytes_from_text, 1 ; 10:47
     2  Move r2, r3
-    3  Call r2, @skate.bytes.bytes.length
+    3  Call r2, @skate.bytes.bytes.length   ; 10:59
     4  Move r1, r2
     5  Return r1
 
@@ -40,7 +40,7 @@ fn index.byteAt (src/index.sk8) params=2 captures=0 frame=13
     6  JumpIfFalse r6, -> 12
     7  UnwrapFailure r3, r2
     8  Move r9, r3                          ; 21:31
-    9  Call r9, @skate.errors.IndexOutOfRange.message
+    9  Call r9, @skate.errors.IndexOutOfRange.message ; 21:37
    10  Move r5, r9
    11  Jump -> 22                           ; 20:60
    12  IsFailure r11, r2
@@ -76,10 +76,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=67
    15  Jump -> 17                           ; 41:15
    16  UnwrapOk r10, r2
    17  Copy r27, r1                         ; 42:19
-   18  Call r27, @skate.bytes.bytes.length
+   18  Call r27, @skate.bytes.bytes.length  ; 42:24
    19  Move r26, r27
    20  Copy r29, r0                         ; 42:34
-   21  Call r29, @skate.string.string.byteLength
+   21  Call r29, @skate.string.string.byteLength ; 42:42
    22  Move r28, r29
    23  Eq r25, r26, r28                     ; 42:19
    24  ToText r11, r25, s64                 ; 42:17
@@ -114,7 +114,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=67
    53  Move r44, r4
    54  Move r45, r5                         ; 49:37
    55  Move r46, r6                         ; 49:26
-   56  Call r44, @skate.bytes.bytes.slice
+   56  Call r44, @skate.bytes.bytes.slice   ; 49:31
    57  Move r41, r44
    58  Call r41, index.readable             ; 49:17
    59  Move r7, r41

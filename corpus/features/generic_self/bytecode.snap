@@ -28,10 +28,10 @@ fn index.$E extends Entity.movedTwice (src/index.sk8) params=2 captures=0 frame=
     ; r0=self r1=at
     0  Move r5, r0                          ; 26:69
     1  Copy r6, r1                          ; 26:81
-    2  Call r5, index.$E extends Entity.withAt ; 26:69
+    2  Call r5, index.$E extends Entity.withAt ; 26:74
     3  Move r3, r5
     4  Move r4, r1                          ; 26:92
-    5  Call r3, index.$E extends Entity.withAt ; 26:69
+    5  Call r3, index.$E extends Entity.withAt ; 26:85
     6  Move r2, r3
     7  Return r2
 
@@ -66,7 +66,7 @@ fn index.$E extends Entity.viaFunction (src/index.sk8) params=1 captures=0 frame
     ; (self: $E) => integer
     ; r0=self
     0  Move r2, r0                          ; 38:62
-    1  Call r2, index.Entity.idOf
+    1  Call r2, index.Entity.idOf           ; 38:67
     2  Move r1, r2
     3  Return r1
 
@@ -74,7 +74,7 @@ fn index.$E extends Entity.viaProperty (src/index.sk8) params=1 captures=0 frame
     ; (self: $E) => integer
     ; r0=self
     0  Move r2, r0                          ; 39:62
-    1  Call r2, index.$E extends Entity.doubled
+    1  Call r2, index.$E extends Entity.doubled ; 39:67
     2  Move r1, r2
     3  Return r1
 
@@ -90,7 +90,7 @@ fn index.$T extends Tagged.labelled (src/index.sk8) params=1 captures=0 frame=3
     ; (self: $T) => string
     ; r0=self
     0  Move r2, r0                          ; 43:58
-    1  CallRequired r2, required label, 1
+    1  CallRequired r2, required label, 1   ; 43:63
     2  Move r1, r2
     3  Return r1
 
@@ -98,7 +98,7 @@ fn index.nameOf (src/index.sk8) params=1 captures=0 frame=3
     ; (value: $N) => string
     ; r0=value
     0  Move r2, r0                          ; 46:56
-    1  CallRequired r2, required label, 1
+    1  CallRequired r2, required label, 1   ; 46:62
     2  Move r1, r2
     3  Return r1
 
@@ -121,15 +121,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=68
    13  Copy r3, r0                          ; 63:20
    14  LoadInt r17, 9                       ; 64:17
    15  Move r16, r3                         ; 64:5
-   16  Call r16, index.$E extends Entity.moveTo
+   16  Call r16, index.$E extends Entity.moveTo ; 64:10
    17  Move r3, r17
    18  Move r15, r16
    19  Copy r17, r0                         ; 65:22
    20  LoadInt r18, 5                       ; 65:34
-   21  Call r17, index.$E extends Entity.withAt ; 65:22
+   21  Call r17, index.$E extends Entity.withAt ; 65:27
    22  Move r15, r17
    23  LoadInt r16, 7                       ; 65:48
-   24  Call r15, index.$E extends Entity.movedTwice ; 65:22
+   24  Call r15, index.$E extends Entity.movedTwice ; 65:37
    25  Move r4, r15
    26  GetField r17, r4, .name, #3          ; 68:20
    27  LoadConst r18, "/"                   ; 68:18
@@ -147,47 +147,47 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=68
    39  ConcatStr r7, r22, r26               ; 71:25
    40  Copy r29, r2                         ; 73:19
    41  LoadInt r30, 4                       ; 73:33
-   42  Call r29, index.$E extends Entity.withAt ; 73:19
+   42  Call r29, index.$E extends Entity.withAt ; 73:26
    43  Move r28, r29
-   44  GetField r27, r28, .at, #1
+   44  GetField r27, r28, .at, #1           ; 73:19
    45  ToText r8, r27, s64                  ; 73:17
    46  Move r32, r2                         ; 74:23
-   47  Call r32, index.$E extends Entity.viaFunction
+   47  Call r32, index.$E extends Entity.viaFunction ; 74:30
    48  Move r31, r32
    49  ToText r9, r31, s64                  ; 74:21
    50  Copy r36, r0                         ; 75:23
-   51  Call r36, index.$E extends Entity.viaFunction
+   51  Call r36, index.$E extends Entity.viaFunction ; 75:28
    52  Move r35, r36
    53  ToText r34, r35, s64
    54  LoadConst r37, "/"                   ; 75:21
    55  ConcatStr r33, r34, r37
    56  Copy r40, r0                         ; 75:44
-   57  Call r40, index.$E extends Entity.viaProperty
+   57  Call r40, index.$E extends Entity.viaProperty ; 75:49
    58  Move r39, r40
    59  ToText r38, r39, s64
    60  ConcatStr r10, r33, r38              ; 75:21
    61  Copy r42, r0                         ; 76:17
-   62  Call r42, index.$E extends Entity.doubled
+   62  Call r42, index.$E extends Entity.doubled ; 76:22
    63  Move r41, r42
    64  ToText r11, r41, s64                 ; 76:15
    65  Copy r46, r0                         ; 77:19
-   66  Call r46, index.$E extends Entity.viaParameter
+   66  Call r46, index.$E extends Entity.viaParameter ; 77:24
    67  Move r45, r46
    68  ToText r44, r45, s64
    69  LoadConst r47, "/"                   ; 77:17
    70  ConcatStr r43, r44, r47
    71  Copy r50, r0                         ; 77:41
-   72  Call r50, index.$E extends Entity.doubled
+   72  Call r50, index.$E extends Entity.doubled ; 77:46
    73  Move r49, r50
    74  ToText r48, r49, s64
    75  ConcatStr r12, r43, r48              ; 77:17
    76  Copy r53, r0                         ; 80:19
-   77  Call r53, index.$T extends Tagged.labelled
+   77  Call r53, index.$T extends Tagged.labelled ; 80:24
    78  Move r52, r53
    79  LoadConst r54, "/"                   ; 80:17
    80  ConcatStr r51, r52, r54
    81  Move r56, r1                         ; 80:37
-   82  Call r56, index.$T extends Tagged.labelled
+   82  Call r56, index.$T extends Tagged.labelled ; 80:41
    83  Move r55, r56
    84  ConcatStr r13, r51, r55              ; 80:17
    85  Move r57, r0                         ; 81:32

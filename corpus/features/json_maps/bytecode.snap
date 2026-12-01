@@ -20,7 +20,7 @@ fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
    12  Move r12, r1                         ; 19:47
    13  Move r13, r2                         ; 19:27
    14  Move r14, r3
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 19:32
    16  Move r4, r11
    17  IsFailure r15, r4                    ; 19:23
    18  JumpIfFalse r15, -> 23
@@ -30,7 +30,7 @@ fn index.invalid (src/index.sk8) params=0 captures=0 frame=18
    22  Return r16
    23  UnwrapOk r5, r4
    24  Move r9, r5                          ; 20:17
-   25  Call r9, @skate.map.Map.length
+   25  Call r9, @skate.map.Map.length       ; 20:24
    26  Move r8, r9
    27  ToText r7, r8, s64                   ; 20:15
    28  MakeOk r6, r7                        ; 20:12
@@ -54,9 +54,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
    12  Move r36, r1                         ; 33:43
    13  Move r37, r2                         ; 33:23
    14  Move r38, r3
-   15  Call r35, @skate.json.Json.decode
+   15  Call r35, @skate.json.Json.decode    ; 33:28
    16  Move r4, r35
-   17  IsFailure r39, r4
+   17  IsFailure r39, r4                    ; 33:23
    18  JumpIfFalse r39, -> 22
    19  LoadConst r40, "prices"              ; 33:82
    20  PanicWithCause r40, r4               ; 33:76
@@ -77,9 +77,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
    35  Move r36, r7                         ; 34:41
    36  Move r37, r8                         ; 34:22
    37  Move r38, r9
-   38  Call r35, @skate.json.Json.decode
+   38  Call r35, @skate.json.Json.decode    ; 34:27
    39  Move r10, r35
-   40  IsFailure r39, r10
+   40  IsFailure r39, r10                   ; 34:22
    41  JumpIfFalse r39, -> 45
    42  LoadConst r40, "order"               ; 34:90
    43  PanicWithCause r40, r10              ; 34:84
@@ -100,9 +100,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
    58  Move r36, r13                        ; 36:42
    59  Move r37, r14                        ; 36:24
    60  Move r38, r15
-   61  Call r35, @skate.json.Json.decode
+   61  Call r35, @skate.json.Json.decode    ; 36:29
    62  Move r16, r35
-   63  IsFailure r39, r16
+   63  IsFailure r39, r16                   ; 36:24
    64  JumpIfFalse r39, -> 68
    65  LoadConst r40, "payload"             ; 36:78
    66  PanicWithCause r40, r16              ; 36:72
@@ -110,11 +110,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
    68  UnwrapOk r17, r16
    69  Move r30, r17                        ; 37:22
    70  LoadConst r31, type { flags: Map<string, boolean> } ; 37:37
-   71  Call r30, @skate.json.Json.readAs    ; 37:22
+   71  Call r30, @skate.json.Json.readAs    ; 37:30
    72  Move r18, r30
    73  LoadConst r31, type Map<string, decimal> ; 39:29
    74  Copy r32, r5                         ; 39:37
-   75  Call r31, @skate.json.Json.encode    ; 39:17
+   75  Call r31, @skate.json.Json.encode    ; 39:22
    76  Move r24, r31
    77  LoadConst r33, "apple"               ; 40:23
    78  IndexGet r19, r5, r33                ; 40:16
@@ -127,12 +127,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
    85  JumpIfFalse r35, -> 87
    86  LoadConst r25, 0d                    ; 40:35
    87  GetField r39, r11, .extras, #1       ; 41:16
-   88  Call r39, @skate.map.Map.keys
+   88  Call r39, @skate.map.Map.keys        ; 41:29
    89  Move r38, r39
-   90  Call r38, @skate.iterator.Iterator.toArray
+   90  Call r38, @skate.iterator.Iterator.toArray ; 41:34
    91  Move r36, r38
    92  LoadConst r37, ","                   ; 41:49
-   93  Call r36, @skate.array.string[].join ; 41:16
+   93  Call r36, @skate.array.string[].join ; 41:44
    94  Move r26, r36
    95  LoadConst r40, type Map<string, integer[]> ; 42:30
    96  LoadInt r45, 1                       ; 42:47
@@ -142,7 +142,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=65
   100  LoadConst r43, type { k: integer[] }
   101  CallNative r42, native map_from_record, 2 ; 42:37
   102  Move r41, r42
-  103  Call r40, @skate.json.Json.encode    ; 42:18
+  103  Call r40, @skate.json.Json.encode    ; 42:23
   104  Move r27, r40
   105  Call r47, index.invalid              ; 43:18
   106  Move r20, r47
@@ -206,10 +206,10 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
     4  GetField r7, r2, .issues, #0         ; 46:44
     5  MakeClosure r9, index.main#1#1       ; 46:62
     6  Move r8, r9
-    7  Call r7, @skate.array.$Item[].map    ; 46:44
+    7  Call r7, @skate.array.$Item[].map    ; 46:58
     8  Move r5, r7
     9  LoadConst r6, "; "                   ; 47:61
-   10  Call r5, @skate.array.string[].join  ; 46:44
+   10  Call r5, @skate.array.string[].join  ; 47:56
    11  Move r3, r5
    12  Jump -> 18                           ; 45:17
    13  LoadBool r10, true

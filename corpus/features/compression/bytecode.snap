@@ -11,9 +11,9 @@ fn index.fromHex (src/index.sk8) params=1 captures=0 frame=6
     ; (text: string) => bytes
     ; r0=text r1=result
     0  Move r3, r0                          ; 27:59
-    1  Call r3, @skate.bytes.bytes.fromHex  ; 27:45
+    1  Call r3, @skate.bytes.bytes.fromHex  ; 27:51
     2  Move r1, r3
-    3  IsFailure r4, r1
+    3  IsFailure r4, r1                     ; 27:45
     4  JumpIfFalse r4, -> 8
     5  LoadConst r5, "valid fixture"        ; 27:74
     6  PanicWithCause r5, r1                ; 27:68
@@ -96,7 +96,7 @@ fn index.problem (src/index.sk8) params=3 captures=0 frame=18
    19  JumpIfFalse r13, -> 26
    20  UnwrapOk r5, r3
    21  Move r17, r5                         ; 47:23
-   22  Call r17, @skate.bytes.bytes.length
+   22  Call r17, @skate.bytes.bytes.length  ; 47:29
    23  Move r16, r17
    24  ToText r6, r16, s64                  ; 47:21
    25  Jump -> 27                           ; 45:14
@@ -141,7 +141,7 @@ fn index.sample (src/index.sk8) params=0 captures=0 frame=30
    32  LoadConst r29, " times"
    33  ConcatStr r5, r6, r29
    34  Move r4, r0                          ; 55:9
-   35  Call r4, @skate.array.$Item[].push
+   35  Call r4, @skate.array.$Item[].push   ; 55:15
    36  Move r0, r5
    37  Move r3, r4
    38  LoadInt r3, 1                        ; 56:14
@@ -149,7 +149,7 @@ fn index.sample (src/index.sk8) params=0 captures=0 frame=30
    40  Jump -> 2
    41  Move r5, r0                          ; 58:18
    42  LoadConst r6, "\n"                   ; 58:29
-   43  Call r5, @skate.array.string[].join  ; 58:18
+   43  Call r5, @skate.array.string[].join  ; 58:24
    44  Move r4, r5
    45  CallNative r4, native bytes_from_text, 1 ; 58:12
    46  Move r3, r4
@@ -206,12 +206,12 @@ fn index.roundTrips (src/index.sk8) params=1 captures=0 frame=23
    45  Ne r15, r14, r0                      ; 68:17
    46  JumpIfTrue r15, -> 56
    47  Move r18, r9                         ; 68:33
-   48  Call r18, @skate.bytes.bytes.length
+   48  Call r18, @skate.bytes.bytes.length  ; 68:40
    49  Move r17, r18
    50  LoadInt r19, 4                       ; 68:49
    51  MulS64 r16, r17, r19                 ; 68:33
    52  Copy r21, r0                         ; 68:54
-   53  Call r21, @skate.bytes.bytes.length
+   53  Call r21, @skate.bytes.bytes.length  ; 68:59
    54  Move r20, r21
    55  CmpS64 r15, r16, r20, >=             ; 68:33
    56  JumpIfFalse r15, -> 59
@@ -303,7 +303,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
    75  PanicWithCause r84, r14              ; 103:58
    76  Jump -> 78                           ; 103:20
    77  UnwrapOk r76, r14
-   78  Call r76, @skate.bytes.bytes.length  ; 103:19
+   78  Call r76, @skate.bytes.bytes.length  ; 103:79
    79  Move r39, r76
    80  Copy r15, r0                         ; 104:30
    81  LoadConst r16, "gzip"                ; 104:36
@@ -318,9 +318,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
    90  Move r86, r91
    91  LoadInt r87, 0                       ; 104:50
    92  LoadInt r88, 3                       ; 104:53
-   93  Call r86, @skate.bytes.bytes.slice   ; 104:21
+   93  Call r86, @skate.bytes.bytes.slice   ; 104:44
    94  Move r85, r86
-   95  Call r85, @skate.bytes.bytes.toHex
+   95  Call r85, @skate.bytes.bytes.toHex   ; 104:56
    96  Move r40, r85
    97  Copy r18, r0                         ; 105:30
    98  LoadConst r19, "zstd"                ; 105:36
@@ -335,9 +335,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
   107  Move r95, r100
   108  LoadInt r96, 0                       ; 105:50
   109  LoadInt r97, 4                       ; 105:53
-  110  Call r95, @skate.bytes.bytes.slice   ; 105:21
+  110  Call r95, @skate.bytes.bytes.slice   ; 105:44
   111  Move r94, r95
-  112  Call r94, @skate.bytes.bytes.toHex
+  112  Call r94, @skate.bytes.bytes.toHex   ; 105:56
   113  Move r41, r94
   114  Copy r103, r0                        ; 106:32
   115  Call r103, index.roundTrips          ; 106:21
@@ -347,14 +347,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
   119  LoadConst r108, "smallest"           ; 107:40
   120  Call r106, @skate.compression.compress ; 107:17
   121  Move r105, r106
-  122  Call r105, @skate.bytes.bytes.length
+  122  Call r105, @skate.bytes.bytes.length ; 107:52
   123  Move r104, r105
   124  Move r111, r0                        ; 108:22
   125  LoadConst r112, "zstd"               ; 108:28
   126  LoadConst r113, "fastest"            ; 108:36
   127  Call r111, @skate.compression.compress ; 108:13
   128  Move r110, r111
-  129  Call r110, @skate.bytes.bytes.length
+  129  Call r110, @skate.bytes.bytes.length ; 108:47
   130  Move r109, r110
   131  CmpS64 r43, r104, r109, <            ; 107:17
   132  Copy r21, r1                         ; 109:30
@@ -384,11 +384,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=159
   156  Copy r125, r1                        ; 111:27
   157  LoadInt r126, 0                      ; 111:39
   158  Move r129, r1                        ; 111:42
-  159  Call r129, @skate.bytes.bytes.length
+  159  Call r129, @skate.bytes.bytes.length ; 111:48
   160  Move r128, r129
   161  LoadInt r130, 3                      ; 111:57
   162  SubS64 r127, r128, r130              ; 111:42
-  163  Call r125, @skate.bytes.bytes.slice  ; 111:27
+  163  Call r125, @skate.bytes.bytes.slice  ; 111:33
   164  Move r27, r125
   165  LoadConst r28, "gzip"                ; 111:61
   166  Copy r131, r27                       ; 111:27

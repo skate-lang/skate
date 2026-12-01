@@ -33,7 +33,7 @@ fn index.@divide (src/index.sk8) params=2 captures=0 frame=6
     ; r0=left r1=by
     0  GetField r4, r0, .cents, #0          ; 22:20
     1  Move r5, r1                          ; 22:43
-    2  Call r4, @skate.number.integer.divideWhole ; 22:20
+    2  Call r4, @skate.number.integer.divideWhole ; 22:31
     3  Move r3, r4
     4  MakeRecord r2, Money, r3             ; 22:11
     5  Return r2
@@ -59,7 +59,7 @@ fn index.@compare (src/index.sk8) params=2 captures=0 frame=5
     ; r0=left r1=right
     0  GetField r3, r0, .cents, #0          ; 30:62
     1  GetField r4, r1, .cents, #0          ; 30:81
-    2  Call r3, @skate.number.integer.compare ; 30:62
+    2  Call r3, @skate.number.integer.compare ; 30:73
     3  Move r2, r3
     4  Return r2
 
@@ -89,7 +89,7 @@ fn index.@iterate (src/index.sk8) params=1 captures=0 frame=6
     4  JumpIfFalse r3, -> 13
     5  Copy r5, r2                          ; 52:20
     6  Move r4, r1                          ; 52:9
-    7  Call r4, @skate.array.$Item[].push
+    7  Call r4, @skate.array.$Item[].push   ; 52:15
     8  Move r1, r5
     9  Move r3, r4
    10  LoadInt r3, 1                        ; 53:15
@@ -98,7 +98,7 @@ fn index.@iterate (src/index.sk8) params=1 captures=0 frame=6
    13  Move r5, r1                          ; 55:16
    14  CallNative r5, native set_from, 1    ; 55:12
    15  Move r4, r5
-   16  Call r4, @skate.set.Set.values
+   16  Call r4, @skate.set.Set.values       ; 55:23
    17  Move r3, r4
    18  Return r3
 
@@ -133,7 +133,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=85
    25  Move r5, r12
    26  ToText r14, r5, s64                  ; 70:20
    27  Move r13, r3                         ; 70:9
-   28  Call r13, @skate.array.$Item[].push
+   28  Call r13, @skate.array.$Item[].push  ; 70:15
    29  Move r3, r14
    30  Move r12, r13
    31  Jump -> 19
@@ -166,9 +166,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=85
    58  ConcatStr r8, r12, r19               ; 72:23
    59  Move r13, r2                         ; 73:9
    60  LoadInt r14, 9                       ; 73:22
-   61  Call r13, index.@get                 ; 73:9
+   61  Call r13, index.@get                 ; 73:15
    62  Move r9, r13
-   63  IsFailure r15, r9
+   63  IsFailure r15, r9                    ; 73:9
    64  LoadBool r12, false
    65  JumpIfFalse r15, -> 68
    66  UnwrapFailure r16, r9
@@ -258,7 +258,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=85
   150  Move r15, r8                         ; 81:18
   151  Move r83, r3                         ; 82:17
   152  LoadConst r84, ","                   ; 82:28
-  153  Call r83, @skate.array.string[].join ; 82:17
+  153  Call r83, @skate.array.string[].join ; 82:23
   154  Move r16, r83
   155  MakeRecord r12, { arithmetic: string, compared: string, indexed: string, walked: string }, r13 ; 76:12
   156  Return r12

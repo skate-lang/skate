@@ -18,12 +18,12 @@ fn index.@compare (src/index.sk8) params=2 captures=0 frame=7
     ; (left: Timestamp, right: Timestamp) => 'less' | 'equal' | 'greater'
     ; r0=left r1=right
     0  Move r5, r0                          ; 26:5
-    1  Call r5, index.Timestamp.toEpochMillis
+    1  Call r5, index.Timestamp.toEpochMillis ; 26:10
     2  Move r3, r5
     3  Move r6, r1                          ; 26:34
-    4  Call r6, index.Timestamp.toEpochMillis
+    4  Call r6, index.Timestamp.toEpochMillis ; 26:40
     5  Move r4, r6
-    6  Call r3, @skate.number.integer.compare ; 26:5
+    6  Call r3, @skate.number.integer.compare ; 26:26
     7  Move r2, r3
     8  Return r2
 
@@ -32,7 +32,7 @@ fn index.Label.create (src/index.sk8) params=1 captures=0 frame=5
     ; r0=text
     0  Copy r2, r0                          ; 41:25
     1  Move r4, r0                          ; 41:43
-    2  Call r4, @skate.string.string.length
+    2  Call r4, @skate.string.string.length ; 41:48
     3  Move r3, r4
     4  MakeRecord r1, LabelData, r2         ; 41:11
     5  Return r1
@@ -79,7 +79,7 @@ fn index.Frame.frame (src/index.sk8) params=2 captures=0 frame=6
     0  Move r4, r0                          ; 59:64
     1  GetField r3, r4, .wrap, #0
     2  Move r5, r1                          ; 59:74
-    3  CallClosure r3, r5, 1                ; 59:64
+    3  CallClosure r3, r5, 1                ; 59:69
     4  Move r2, r5
     5  Return r2
 
@@ -87,10 +87,10 @@ fn index.framed (src/index.sk8) params=0 captures=0 frame=5
     ; () => string
     0  LoadConst r3, "["                    ; 61:46
     1  LoadConst r4, "]"                    ; 61:51
-    2  Call r3, index.Frame.create          ; 61:33
+    2  Call r3, index.Frame.create          ; 61:39
     3  Move r1, r3
     4  LoadConst r2, "hi"                   ; 61:62
-    5  Call r1, index.Frame.frame           ; 61:33
+    5  Call r1, index.Frame.frame           ; 61:56
     6  Move r0, r1
     7  Return r0
 
@@ -98,15 +98,15 @@ fn index.label (src/index.sk8) params=0 captures=0 frame=21
     ; () => string
     ; r0=made
     0  LoadConst r1, "hi"                   ; 64:34
-    1  Call r1, index.Label.create          ; 64:21
+    1  Call r1, index.Label.create          ; 64:27
     2  Move r0, r1
     3  Copy r8, r0                          ; 65:14
-    4  Call r8, index.Label.text
+    4  Call r8, index.Label.text            ; 65:19
     5  Move r7, r8
     6  LoadConst r9, "/"                    ; 65:12
     7  ConcatStr r6, r7, r9
     8  Copy r12, r0                         ; 65:26
-    9  Call r12, index.Label.size
+    9  Call r12, index.Label.size           ; 65:31
    10  Move r11, r12
    11  ToText r10, r11, s64
    12  ConcatStr r5, r6, r10                ; 65:12
@@ -129,9 +129,9 @@ fn index.label (src/index.sk8) params=0 captures=0 frame=21
 fn index.roundTrip (src/index.sk8) params=0 captures=0 frame=4
     ; () => string
     0  LoadConst r3, 1700000000000          ; 70:64
-    1  Call r3, index.Timestamp.fromEpochMillis ; 70:38
+    1  Call r3, index.Timestamp.fromEpochMillis ; 70:48
     2  Move r2, r3
-    3  Call r2, index.Timestamp.toEpochMillis
+    3  Call r2, index.Timestamp.toEpochMillis ; 70:79
     4  Move r1, r2
     5  ToText r0, r1, s64                   ; 70:36
     6  Return r0
@@ -140,13 +140,13 @@ fn index.compared (src/index.sk8) params=0 captures=0 frame=10
     ; () => string
     ; r0=a r1=b r2=c
     0  LoadConst r3, 1700000000000          ; 75:44
-    1  Call r3, index.Timestamp.fromEpochMillis ; 75:18
+    1  Call r3, index.Timestamp.fromEpochMillis ; 75:28
     2  Move r0, r3
     3  LoadConst r3, 1700000000000          ; 76:44
-    4  Call r3, index.Timestamp.fromEpochMillis ; 76:18
+    4  Call r3, index.Timestamp.fromEpochMillis ; 76:28
     5  Move r1, r3
     6  LoadInt r3, 5                        ; 77:44
-    7  Call r3, index.Timestamp.fromEpochMillis ; 77:18
+    7  Call r3, index.Timestamp.fromEpochMillis ; 77:28
     8  Move r2, r3
     9  Eq r6, r0, r1                        ; 78:14
    10  ToText r5, r6, s64
@@ -162,10 +162,10 @@ fn index.encoded (src/index.sk8) params=0 captures=0 frame=6
     0  LoadConst r1, type Order             ; 85:17
     1  LoadInt r3, 1                        ; 85:36
     2  LoadConst r5, 1700000000000          ; 85:76
-    3  Call r5, index.Timestamp.fromEpochMillis ; 85:50
+    3  Call r5, index.Timestamp.fromEpochMillis ; 85:60
     4  Move r4, r5
     5  MakeRecord r2, Order, r3             ; 85:30
-    6  Call r1, @skate.json.Json.encode     ; 85:5
+    6  Call r1, @skate.json.Json.encode     ; 85:10
     7  Move r0, r1
     8  Return r0
 
@@ -173,10 +173,10 @@ fn index.ordered (src/index.sk8) params=0 captures=0 frame=26
     ; () => string
     ; r0=a r1=b
     0  LoadInt r2, 1                        ; 90:44
-    1  Call r2, index.Timestamp.fromEpochMillis ; 90:18
+    1  Call r2, index.Timestamp.fromEpochMillis ; 90:28
     2  Move r0, r2
     3  LoadInt r2, 2                        ; 91:44
-    4  Call r2, index.Timestamp.fromEpochMillis ; 91:18
+    4  Call r2, index.Timestamp.fromEpochMillis ; 91:28
     5  Move r1, r2
     6  Copy r9, r0                          ; 92:14
     7  Copy r10, r1                         ; 92:18

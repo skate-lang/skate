@@ -28,13 +28,13 @@ fn index.rows (src/index.sk8) params=0 captures=0 frame=13
    20  GetField r12, r4, .name, #1          ; 13:29
    21  ConcatStr r7, r8, r12                ; 13:18
    22  Move r6, r1                          ; 13:9
-   23  Call r6, @skate.array.$Item[].push
+   23  Call r6, @skate.array.$Item[].push   ; 13:13
    24  Move r1, r7
    25  Move r5, r6
    26  Jump -> 10
    27  Move r6, r1                          ; 15:12
    28  LoadConst r7, "/"                    ; 15:21
-   29  Call r6, @skate.array.string[].join  ; 15:12
+   29  Call r6, @skate.array.string[].join  ; 15:16
    30  Move r5, r6
    31  Return r5
 
@@ -46,7 +46,7 @@ fn index.typed (src/index.sk8) params=0 captures=0 frame=5
     2  Move r2, r0                          ; 22:12
     3  LoadInt r4, 5                        ; 22:27
     4  MakeRecord r3, Money, r4             ; 22:18
-    5  CallClosure r2, r3, 1                ; 22:12
+    5  CallClosure r2, r3, 1                ; 22:32
     6  Move r1, r3
     7  Return r1
 
@@ -92,13 +92,13 @@ fn index.getters (src/index.sk8) params=1 captures=0 frame=33
    10  LoadNull r5                          ; 55:38
    11  Copy r14, r1                         ; 56:18
    12  Copy r15, r4                         ; 56:14
-   13  CallClosure r14, r15, 1
+   13  CallClosure r14, r15, 1              ; 56:18
    14  Move r13, r15
    15  LoadConst r16, "/"                   ; 56:12
    16  ConcatStr r12, r13, r16
    17  Move r18, r2                         ; 56:34
    18  Move r19, r4                         ; 56:30
-   19  CallClosure r18, r19, 1
+   19  CallClosure r18, r19, 1              ; 56:34
    20  Move r17, r19
    21  ConcatStr r11, r12, r17              ; 56:12
    22  LoadConst r20, "/"
@@ -110,9 +110,9 @@ fn index.getters (src/index.sk8) params=1 captures=0 frame=33
    28  Jump -> 33
    29  Move r23, r1                         ; 56:52
    30  Move r24, r6                         ; 56:44
-   31  CallClosure r23, r24, 1
+   31  CallClosure r23, r24, 1              ; 56:52
    32  Move r21, r24
-   33  IsNull r25, r21
+   33  IsNull r25, r21                      ; 56:44
    34  JumpIfFalse r25, -> 36
    35  LoadConst r21, "none"                ; 56:65
    36  ConcatStr r9, r10, r21               ; 56:12
@@ -121,9 +121,9 @@ fn index.getters (src/index.sk8) params=1 captures=0 frame=33
    39  Move r30, r3                         ; 56:92
    40  LoadInt r32, 4                       ; 56:87
    41  MakeRecord r31, Pair, r32            ; 56:79
-   42  CallClosure r30, r31, 1              ; 56:74
+   42  CallClosure r30, r31, 1              ; 56:92
    43  Move r29, r31
-   44  Call r29, @skate.array.$Item[].length
+   44  Call r29, @skate.array.$Item[].length ; 56:97
    45  Move r28, r29
    46  ToText r27, r28, s64
    47  ConcatStr r7, r8, r27                ; 56:12
@@ -179,9 +179,9 @@ fn index.getters#2 (src/index.sk8) params=1 captures=1 frame=6
     0  GetCapture r1, capture 0
     1  Move r4, r1                          ; 48:49
     2  Move r5, r0                          ; 48:44
-    3  CallClosure r4, r5, 1
+    3  CallClosure r4, r5, 1                ; 48:49
     4  Move r3, r5
-    5  Call r3, @skate.string.string.toUpperCase
+    5  Call r3, @skate.string.string.toUpperCase ; 48:59
     6  Move r2, r3
     7  Return r2
 

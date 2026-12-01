@@ -10,17 +10,17 @@ fn index.total (src/index.sk8) params=2 captures=0 frame=11
     ; (shapes: Shape[], first: Shape) => float
     ; r0=shapes r1=first r2=one r3=named r4=unit r5=zero r6=made
     0  Copy r7, r1                          ; 7:20
-    1  CallRequired r7, required area, 1
+    1  CallRequired r7, required area, 1    ; 7:26
     2  Move r2, r7
     3  Move r7, r1                          ; 8:22
-    4  Call r7, lib.shapes.Shape.label
+    4  Call r7, lib.shapes.Shape.label      ; 8:28
     5  Move r3, r7
-    6  Call r7, lib.shapes.Circle.unit      ; 9:21
+    6  Call r7, lib.shapes.Circle.unit      ; 9:28
     7  Move r4, r7
     8  LoadGlobal r5, g15 Circle.zero       ; 10:21
     9  MakeClosure r6, lib.shapes.Circle.unit ; 11:21
    10  Move r10, r4                         ; 12:18
-   11  Call r10, lib.shapes.Circle.area
+   11  Call r10, lib.shapes.Circle.area     ; 12:23
    12  Move r9, r10
    13  AddF64 r8, r2, r9                    ; 12:12
    14  AddF64 r7, r8, r5
@@ -37,12 +37,12 @@ fn index.counting (src/index.sk8) params=0 captures=0 frame=10
     5  Move r2, r7
     6  Move r8, r1
     7  Move r9, r2
-    8  Call r8, lib.shapes.Counter.bump
+    8  Call r8, lib.shapes.Counter.bump     ; 17:13
     9  Move r0, r9
    10  Move r6, r8
    11  LoadInt r8, 5                        ; 18:23
    12  Move r7, r0                          ; 18:5
-   13  Call r7, lib.shapes.Counter.bump
+   13  Call r7, lib.shapes.Counter.bump     ; 18:13
    14  Move r0, r8
    15  Move r6, r7
    16  LoadInt r7, 1                        ; 19:47
@@ -54,7 +54,7 @@ fn index.counting (src/index.sk8) params=0 captures=0 frame=10
    22  Move r5, r7
    23  Move r8, r4
    24  Move r9, r5
-   25  Call r8, lib.shapes.Counter.bump
+   25  Call r8, lib.shapes.Counter.bump     ; 20:17
    26  SetField r3, .inner, #0, r9
    27  Move r6, r8
    28  GetField r6, r0, .count, #0          ; 21:12
@@ -65,7 +65,7 @@ fn index.handled (src/index.sk8) params=1 captures=0 frame=4
     ; r0=handler
     0  GetField r2, r0, .run, #0            ; 24:51
     1  LoadInt r3, 3                        ; 24:63
-    2  CallClosure r2, r3, 1                ; 24:51
+    2  CallClosure r2, r3, 1                ; 24:59
     3  Move r1, r3
     4  Return r1
 
@@ -78,11 +78,11 @@ fn index.local (src/index.sk8) params=1 captures=0 frame=7
     3  Move r2, r4
     4  Move r4, r1                          ; 30:20
     5  Move r5, r0                          ; 30:29
-    6  CallClosure r4, r5, 1                ; 30:20
+    6  CallClosure r4, r5, 1                ; 30:24
     7  Move r3, r5
     8  Move r5, r2                          ; 31:12
     9  Move r6, r3
-   10  CallClosure r5, r6, 1
+   10  CallClosure r5, r6, 1                ; 31:16
    11  Move r4, r6
    12  Return r4
 
@@ -103,11 +103,11 @@ fn index.Timestamp.next (src/index.sk8) params=1 captures=0 frame=5
 
 fn index.ticked (src/index.sk8) params=0 captures=0 frame=4
     ; () => integer
-    0  Call r3, index.Timestamp.first       ; 47:34
+    0  Call r3, index.Timestamp.first       ; 47:44
     1  Move r2, r3
-    2  Call r2, index.Timestamp.next
+    2  Call r2, index.Timestamp.next        ; 47:52
     3  Move r1, r2
-    4  GetField r0, r1, .tick, #0
+    4  GetField r0, r1, .tick, #0           ; 47:34
     5  Return r0
 
 fn index.respond (src/index.sk8) params=3 captures=0 frame=10
@@ -211,6 +211,6 @@ fn index.app (src/index.sk8) params=0 captures=0 frame=10
     6  Move r7, r0                          ; 56:54
     7  Move r8, r1                          ; 56:73
     8  Move r9, r2                          ; 56:23
-    9  Call r7, @skate.http.Application.create
+    9  Call r7, @skate.http.Application.create ; 56:35
    10  Move r3, r7
    11  Return r3

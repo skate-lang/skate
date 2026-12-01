@@ -94,9 +94,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=150
    71  MakeRecord r26, UnsupportedMediaType, r40
    72  GetField r46, r23, .onStart, #2      ; 43:23
    73  GetField r47, r23, .context, #0      ; 43:35
-   74  CallClosure r46, r47, 1              ; 43:23
+   74  CallClosure r46, r47, 1              ; 43:27
    75  Move r27, r47
-   76  IsFailure r48, r27
+   76  IsFailure r48, r27                   ; 43:23
    77  LoadBool r45, false
    78  JumpIfFalse r48, -> 81
    79  UnwrapFailure r49, r27
@@ -165,15 +165,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=150
   142  LoadConst r80, "set"                 ; 45:291
   143  ConcatStr r41, r56, r80              ; 45:19
   144  GetField r92, r8, .headers, #0       ; 46:20
-  145  Call r92, @skate.http.Headers.keys
+  145  Call r92, @skate.http.Headers.keys   ; 46:36
   146  Move r91, r92
-  147  Call r91, @skate.array.$Item[].length
+  147  Call r91, @skate.array.$Item[].length ; 46:41
   148  Move r90, r91
   149  ToText r89, r90, s64
   150  LoadConst r93, " "                   ; 46:18
   151  ConcatStr r88, r89, r93
   152  GetField r96, r8, .body, #1          ; 46:50
-  153  Call r96, @skate.bytes.bytes.length
+  153  Call r96, @skate.bytes.bytes.length  ; 46:63
   154  Move r95, r96
   155  ToText r94, r95, s64
   156  ConcatStr r87, r88, r94              ; 46:18
@@ -191,7 +191,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=150
   168  ConcatStr r84, r85, r102
   169  GetField r106, r8, .url, #3          ; 46:123
   170  GetField r105, r106, .rawQuery, #6
-  171  Call r105, @skate.string.string.length
+  171  Call r105, @skate.string.string.length ; 46:144
   172  Move r104, r105
   173  ToText r103, r104, s64
   174  ConcatStr r83, r84, r103             ; 46:18
@@ -206,16 +206,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=150
   183  LoadConst r115, " "                  ; 47:19
   184  ConcatStr r112, r113, r115
   185  GetField r118, r12, .body, #1        ; 47:39
-  186  Call r118, @skate.bytes.bytes.length
+  186  Call r118, @skate.bytes.bytes.length ; 47:53
   187  Move r117, r118
   188  ToText r116, r117, s64
   189  ConcatStr r111, r112, r116           ; 47:19
   190  LoadConst r119, " "
   191  ConcatStr r110, r111, r119
   192  GetField r123, r12, .headers, #0     ; 47:62
-  193  Call r123, @skate.http.Headers.keys
+  193  Call r123, @skate.http.Headers.keys  ; 47:79
   194  Move r122, r123
-  195  Call r122, @skate.array.$Item[].length
+  195  Call r122, @skate.array.$Item[].length ; 47:84
   196  Move r121, r122
   197  ToText r120, r121, s64
   198  ConcatStr r43, r110, r120            ; 47:19

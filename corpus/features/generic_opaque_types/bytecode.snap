@@ -69,7 +69,7 @@ fn index.Router.dispatch (src/index.sk8) params=3 captures=0 frame=12
    11  JumpIfFalse r7, -> 17
    12  GetField r10, r6, .take, #1          ; 51:20
    13  Move r11, r2                         ; 51:31
-   14  CallClosure r10, r11, 1              ; 51:20
+   14  CallClosure r10, r11, 1              ; 51:26
    15  Move r9, r11
    16  Return r9
    17  Jump -> 3
@@ -81,7 +81,7 @@ fn index.countRoutes (src/index.sk8) params=1 captures=0 frame=4
     ; r0=router r1=entries
     0  Move r1, r0                          ; 61:39
     1  Move r3, r1                          ; 62:12
-    2  Call r3, @skate.array.$Item[].length
+    2  Call r3, @skate.array.$Item[].length ; 62:20
     3  Move r2, r3
     4  Return r2
 
@@ -95,21 +95,21 @@ fn index.routed (src/index.sk8) params=0 captures=0 frame=14
     4  MakeArray r3, r4, 1                  ; 67:18
     5  MakeRecord r0, Table, r3             ; 66:28
     6  Move r3, r0                          ; 69:37
-    7  Call r3, index.Table.finish
+    7  Call r3, index.Table.finish          ; 69:43
     8  Move r1, r3
     9  LoadConst r3, "docs"                 ; 70:34
    10  MakeRecord r2, Site, r3              ; 70:26
    11  Copy r6, r1                          ; 71:14
    12  LoadConst r7, "/"                    ; 71:30
    13  Copy r8, r2                          ; 71:35
-   14  Call r6, index.Router.dispatch       ; 71:14
+   14  Call r6, index.Router.dispatch       ; 71:21
    15  Move r5, r6
    16  LoadConst r9, "/"                    ; 71:12
    17  ConcatStr r4, r5, r9
    18  Move r11, r1                         ; 71:43
    19  LoadConst r12, "/nowhere"            ; 71:59
    20  Move r13, r2                         ; 71:71
-   21  Call r11, index.Router.dispatch      ; 71:43
+   21  Call r11, index.Router.dispatch      ; 71:50
    22  Move r10, r11
    23  ConcatStr r3, r4, r10                ; 71:12
    24  Return r3
@@ -130,9 +130,9 @@ fn index.sized (src/index.sk8) params=0 captures=0 frame=5
 fn index.boxed (src/index.sk8) params=0 captures=0 frame=5
     ; () => integer
     0  LoadInt r3, 40                       ; 83:44
-    1  Call r3, index.Box.create            ; 83:33
+    1  Call r3, index.Box.create            ; 83:37
     2  Move r2, r3
-    3  Call r2, index.Box.open
+    3  Call r2, index.Box.open              ; 83:48
     4  Move r1, r2
     5  LoadInt r4, 2                        ; 83:57
     6  AddS64 r0, r1, r4                    ; 83:33
@@ -143,7 +143,7 @@ fn index.inferred (src/index.sk8) params=0 captures=0 frame=5
     ; r0=box
     0  LoadInt r0, 5                        ; 88:24
     1  Move r3, r0                          ; 89:12
-    2  Call r3, index.Box.open
+    2  Call r3, index.Box.open              ; 89:16
     3  Move r2, r3
     4  LoadInt r4, 3                        ; 89:25
     5  AddS64 r1, r2, r4                    ; 89:12
@@ -153,15 +153,15 @@ fn index.encoded (src/index.sk8) params=0 captures=0 frame=9
     ; () => string
     0  LoadConst r1, type Holder            ; 97:17
     1  LoadInt r5, 3                        ; 97:50
-    2  Call r5, index.Box.create            ; 97:39
+    2  Call r5, index.Box.create            ; 97:43
     3  Move r3, r5
     4  LoadConst r7, "a"                    ; 97:73
     5  LoadConst r8, "b"                    ; 97:78
     6  MakeArray r6, r7, 2                  ; 97:72
-    7  Call r6, index.Box.create            ; 97:61
+    7  Call r6, index.Box.create            ; 97:65
     8  Move r4, r6
     9  MakeRecord r2, Holder, r3            ; 97:32
-   10  Call r1, @skate.json.Json.encode     ; 97:5
+   10  Call r1, @skate.json.Json.encode     ; 97:10
    11  Move r0, r1
    12  Return r0
 
@@ -170,26 +170,26 @@ fn index.paired (src/index.sk8) params=0 captures=0 frame=18
     ; r0=pair
     0  LoadInt r2, 12                       ; 100:33
     1  LoadConst r3, "cd"                   ; 100:37
-    2  Call r2, index.Pair.create           ; 100:21
+    2  Call r2, index.Pair.create           ; 100:26
     3  Move r1, r2
-    4  Call r1, index.Pair.swap
+    4  Call r1, index.Pair.swap             ; 100:43
     5  Move r0, r1
     6  Copy r6, r0                          ; 101:14
-    7  Call r6, index.Pair.readFirst
+    7  Call r6, index.Pair.readFirst        ; 101:19
     8  Move r5, r6
     9  LoadConst r7, ":"                    ; 101:12
    10  ConcatStr r4, r5, r7
    11  Copy r11, r0                         ; 101:33
-   12  Call r11, index.Pair.readFirst
+   12  Call r11, index.Pair.readFirst       ; 101:38
    13  Move r10, r11
-   14  Call r10, @skate.string.string.length
+   14  Call r10, @skate.string.string.length ; 101:50
    15  Move r9, r10
    16  ToText r8, r9, s64
    17  ConcatStr r3, r4, r8                 ; 101:12
    18  LoadConst r12, "/"
    19  ConcatStr r2, r3, r12
    20  Move r16, r0                         ; 101:59
-   21  Call r16, index.Pair.readSecond
+   21  Call r16, index.Pair.readSecond      ; 101:64
    22  Move r15, r16
    23  LoadInt r17, 1                       ; 101:79
    24  AddS64 r14, r15, r17                 ; 101:59

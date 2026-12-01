@@ -73,17 +73,17 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
    37  Move r47, r6
    38  Move r48, r7
    39  LoadConst r49, type {}
-   40  Call r42, @skate.http.Request.create
+   40  Call r42, @skate.http.Request.create ; 38:32
    41  Move r19, r42
    42  LoadConst r20, type Avatar           ; 38:66
    43  Move r21, r0                         ; 38:74
-   44  Call r19, @skate.http.$M extends Message.setForm ; 38:24
+   44  Call r19, @skate.http.$M extends Message.setForm ; 38:58
    45  Move r8, r19
    46  Copy r21, r8                         ; 41:28
    47  Call r21, index.text                 ; 41:23
    48  Move r19, r21
    49  LoadConst r20, "SECRET"              ; 41:46
-   50  Call r19, @skate.string.string.contains ; 41:23
+   50  Call r19, @skate.string.string.contains ; 41:37
    51  Move r9, r19
    52  Move r10, r8                         ; 42:19
    53  LoadConst r11, type Avatar           ; 42:38
@@ -100,7 +100,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
    64  LoadConst r26, type Avatar           ; 42:38
    65  Move r27, r12                        ; 42:19
    66  Move r28, r13
-   67  Call r25, @skate.http.Request.decodeForm
+   67  Call r25, @skate.http.Request.decodeForm ; 42:27
    68  Move r14, r25
    69  IsFailure r30, r14                   ; 42:12
    70  LoadBool r29, false
@@ -110,7 +110,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
    74  JumpIfFalse r29, -> 80
    75  UnwrapFailure r15, r14
    76  Move r32, r15                        ; 43:36
-   77  Call r32, @skate.http.UnsupportedMediaType.message
+   77  Call r32, @skate.http.UnsupportedMediaType.message ; 43:38
    78  Move r19, r32
    79  Jump -> 121                          ; 42:12
    80  IsFailure r34, r14
@@ -121,7 +121,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
    85  JumpIfFalse r33, -> 91
    86  UnwrapFailure r16, r14
    87  Move r36, r16                        ; 44:27
-   88  Call r36, @skate.http.InvalidForm.message
+   88  Call r36, @skate.http.InvalidForm.message ; 44:29
    89  Move r19, r36
    90  Jump -> 121                          ; 42:12
    91  IsFailure r38, r14
@@ -132,7 +132,7 @@ fn index.multipart (src/index.sk8) params=1 captures=0 frame=53
    96  JumpIfFalse r37, -> 102
    97  UnwrapFailure r17, r14
    98  Move r40, r17                        ; 45:27
-   99  Call r40, @skate.errors.DecodeError.message
+   99  Call r40, @skate.errors.DecodeError.message ; 45:29
   100  Move r19, r40
   101  Jump -> 121                          ; 42:12
   102  IsFailure r42, r14
@@ -174,7 +174,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
    12  MakeRecord r2, FormFile, r38         ; 68:29
    13  LoadConst r48, type { name: string } ; 75:33
    14  Copy r49, r0                         ; 75:56
-   15  Call r48, @skate.json.Json.encode    ; 75:21
+   15  Call r48, @skate.json.Json.encode    ; 75:26
    16  Move r44, r48
    17  LoadConst r3, "POST"                 ; 76:39
    18  LoadConst r4, "/users"               ; 76:47
@@ -216,20 +216,20 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
    54  Move r79, r8
    55  Move r80, r9
    56  LoadConst r81, type {}
-   57  Call r74, @skate.http.Request.create
+   57  Call r74, @skate.http.Request.create ; 76:32
    58  Move r51, r74
    59  LoadConst r52, type { name: string } ; 76:65
    60  Copy r53, r0                         ; 76:88
-   61  Call r51, @skate.http.$M extends Message.setForm ; 76:24
+   61  Call r51, @skate.http.$M extends Message.setForm ; 76:57
    62  Move r50, r51
    63  Call r50, index.text                 ; 76:19
    64  Move r45, r50
    65  LoadConst r82, type Json             ; 77:35
    66  LoadConst r84, type { name: string } ; 77:55
    67  Copy r85, r0                         ; 77:78
-   68  Call r84, @skate.json.Json.fromData  ; 77:41
+   68  Call r84, @skate.json.Json.fromData  ; 77:46
    69  Move r83, r84
-   70  Call r82, @skate.json.Json.encode    ; 77:23
+   70  Call r82, @skate.json.Json.encode    ; 77:28
    71  Move r46, r82
    72  LoadConst r10, "POST"                ; 78:42
    73  LoadConst r11, "/users"              ; 78:50
@@ -271,11 +271,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   109  Move r115, r15
   110  Move r116, r16
   111  LoadConst r117, type {}
-  112  Call r110, @skate.http.Request.create
+  112  Call r110, @skate.http.Request.create ; 78:35
   113  Move r87, r110
   114  LoadConst r88, type { name: string } ; 78:68
   115  Copy r89, r0                         ; 78:91
-  116  Call r87, @skate.http.$M extends Message.setJson ; 78:27
+  116  Call r87, @skate.http.$M extends Message.setJson ; 78:60
   117  Move r86, r87
   118  Call r86, index.text                 ; 78:22
   119  Move r47, r86
@@ -300,11 +300,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   138  LoadConst r137, type Public[]        ; 86:32
   139  Copy r139, r0                        ; 86:43
   140  MakeArray r138, r139, 1              ; 86:42
-  141  Call r137, @skate.json.Json.encode   ; 86:20
+  141  Call r137, @skate.json.Json.encode   ; 86:25
   142  Move r129, r137
   143  LoadConst r140, type Public          ; 87:33
   144  Copy r141, r0                        ; 87:41
-  145  Call r140, @skate.json.Json.encode   ; 87:21
+  145  Call r140, @skate.json.Json.encode   ; 87:26
   146  Move r130, r140
   147  LoadConst r17, "POST"                ; 88:39
   148  LoadConst r18, "/users"              ; 88:47
@@ -346,20 +346,20 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   184  Move r171, r22
   185  Move r172, r23
   186  LoadConst r173, type {}
-  187  Call r166, @skate.http.Request.create
+  187  Call r166, @skate.http.Request.create ; 88:32
   188  Move r143, r166
   189  LoadConst r144, type Public          ; 88:65
   190  Copy r145, r0                        ; 88:73
-  191  Call r143, @skate.http.$M extends Message.setForm ; 88:24
+  191  Call r143, @skate.http.$M extends Message.setForm ; 88:57
   192  Move r142, r143
   193  Call r142, index.text                ; 88:19
   194  Move r131, r142
   195  LoadConst r174, type Json            ; 89:35
   196  LoadConst r176, type Public          ; 89:55
   197  Copy r177, r0                        ; 89:63
-  198  Call r176, @skate.json.Json.fromData ; 89:41
+  198  Call r176, @skate.json.Json.fromData ; 89:46
   199  Move r175, r176
-  200  Call r174, @skate.json.Json.encode   ; 89:23
+  200  Call r174, @skate.json.Json.encode   ; 89:28
   201  Move r132, r174
   202  LoadConst r179, "A cat"              ; 90:70
   203  Move r180, r2                        ; 90:88
@@ -371,7 +371,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   209  LoadConst r184, "Hi"                 ; 91:53
   210  Copy r185, r0                        ; 91:67
   211  MakeRecord r183, Post, r184          ; 91:44
-  212  Call r182, @skate.json.Json.encode   ; 91:21
+  212  Call r182, @skate.json.Json.encode   ; 91:26
   213  Move r134, r182
   214  Copy r187, r0                        ; 92:30
   215  Call r187, index.script              ; 92:23
@@ -417,27 +417,27 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   255  Move r217, r29
   256  Move r218, r30
   257  LoadConst r219, type {}
-  258  Call r212, @skate.http.Request.create
+  258  Call r212, @skate.http.Request.create ; 93:35
   259  Move r189, r212
   260  LoadConst r190, type Public          ; 93:68
   261  Copy r191, r0                        ; 93:76
-  262  Call r189, @skate.http.$M extends Message.setJson ; 93:27
+  262  Call r189, @skate.http.$M extends Message.setJson ; 93:60
   263  Move r188, r189
   264  Call r188, index.text                ; 93:22
   265  Move r136, r188
   266  MakeRecord r41, { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, r129 ; 85:16
   267  LoadConst r222, type User            ; 97:43
   268  Copy r223, r0                        ; 97:49
-  269  Call r222, @skate.json.Json.encode   ; 97:31
+  269  Call r222, @skate.json.Json.encode   ; 97:36
   270  Move r220, r222
   271  LoadConst r224, type Public | User   ; 97:77
   272  Move r225, r1                        ; 97:92
-  273  Call r224, @skate.json.Json.encode   ; 97:65
+  273  Call r224, @skate.json.Json.encode   ; 97:70
   274  Move r221, r224
   275  MakeRecord r42, { asItself: string, inUnion: string }, r220 ; 97:19
   276  LoadConst r229, type Public | Guest  ; 99:33
   277  Copy r230, r0                        ; 99:49
-  278  Call r229, @skate.json.Json.encode   ; 99:21
+  278  Call r229, @skate.json.Json.encode   ; 99:26
   279  Move r226, r229
   280  LoadConst r31, "POST"                ; 100:39
   281  LoadConst r32, "/users"              ; 100:47
@@ -479,17 +479,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=265
   317  Move r260, r36
   318  Move r261, r37
   319  LoadConst r262, type {}
-  320  Call r255, @skate.http.Request.create
+  320  Call r255, @skate.http.Request.create ; 100:32
   321  Move r232, r255
   322  LoadConst r233, type Public | Guest  ; 100:65
   323  Copy r234, r0                        ; 100:81
-  324  Call r232, @skate.http.$M extends Message.setForm ; 100:24
+  324  Call r232, @skate.http.$M extends Message.setForm ; 100:57
   325  Move r231, r232
   326  Call r231, index.text                ; 100:19
   327  Move r227, r231
   328  LoadConst r263, type null | Public   ; 101:35
   329  Move r264, r0                        ; 101:50
-  330  Call r263, @skate.json.Json.encode   ; 101:23
+  330  Call r263, @skate.json.Json.encode   ; 101:28
   331  Move r228, r263
   332  MakeRecord r43, { encode: string, form: string, nullable: string }, r226 ; 98:16
   333  MakeRecord r38, { anonymous: { encode: string, form: string, fromData: string, setJson: string }, generic: { encode: string, form: string, setJson: string }, named: { array: string, encode: string, form: string, fromData: string, multipart: string, nested: string, script: string, setJson: string }, subtypes: { asItself: string, inUnion: string }, union: { encode: string, form: string, nullable: string } }, r39 ; 73:12
@@ -500,7 +500,7 @@ fn index.written<Public> (src/index.sk8) params=2 captures=0 frame=5
     ; r0=$Body r1=value
     0  LoadConst r3, type Public            ; 33:84
     1  Move r4, r1                          ; 33:91
-    2  Call r3, @skate.json.Json.encode     ; 33:72
+    2  Call r3, @skate.json.Json.encode     ; 33:77
     3  Move r2, r3
     4  Return r2
 
@@ -547,11 +547,11 @@ fn index.post<Public> (src/index.sk8) params=2 captures=0 frame=41
    37  Move r38, r7
    38  Move r39, r8
    39  LoadConst r40, type {}
-   40  Call r33, @skate.http.Request.create
+   40  Call r33, @skate.http.Request.create ; 32:13
    41  Move r10, r33
    42  LoadConst r11, type Public           ; 32:46
    43  Move r12, r1                         ; 32:53
-   44  Call r10, @skate.http.$M extends Message.setForm ; 32:5
+   44  Call r10, @skate.http.$M extends Message.setForm ; 32:38
    45  Move r9, r10
    46  Return r9
 
@@ -598,10 +598,10 @@ fn index.send<Public> (src/index.sk8) params=2 captures=0 frame=41
    37  Move r38, r7
    38  Move r39, r8
    39  LoadConst r40, type {}
-   40  Call r33, @skate.http.Request.create
+   40  Call r33, @skate.http.Request.create ; 30:13
    41  Move r10, r33
    42  LoadConst r11, type Public           ; 30:46
    43  Move r12, r1                         ; 30:53
-   44  Call r10, @skate.http.$M extends Message.setJson ; 30:5
+   44  Call r10, @skate.http.$M extends Message.setJson ; 30:38
    45  Move r9, r10
    46  Return r9

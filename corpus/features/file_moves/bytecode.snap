@@ -34,7 +34,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=20
    22  LoadConst r17, ": "
    23  ConcatStr r10, r11, r17
    24  Move r19, r2                         ; 11:60
-   25  Call r19, @skate.io.FileError.message
+   25  Call r19, @skate.io.FileError.message ; 11:66
    26  Move r18, r19
    27  ConcatStr r3, r10, r18               ; 11:25
    28  Jump -> 30                           ; 9:65
@@ -69,7 +69,7 @@ fn index.holds (src/index.sk8) params=1 captures=0 frame=30
     ; (path: string) => string
     ; r0=path r1=matched r2=found r3=result r4=result r5=error
     0  Copy r7, r0                          ; 22:64
-    1  Call r7, @skate.io.File.inspect      ; 22:51
+    1  Call r7, @skate.io.File.inspect      ; 22:56
     2  Move r1, r7
     3  IsFailure r9, r1                     ; 22:44
     4  LoadBool r8, false
@@ -83,9 +83,9 @@ fn index.holds (src/index.sk8) params=1 captures=0 frame=30
    12  Eq r11, r12, r13                     ; 23:28
    13  JumpIfFalse r11, -> 32               ; 23:27
    14  Move r15, r0                         ; 24:28
-   15  Call r15, @skate.io.File.read        ; 24:18
+   15  Call r15, @skate.io.File.read        ; 24:23
    16  Move r3, r15
-   17  IsFailure r16, r3
+   17  IsFailure r16, r3                    ; 24:18
    18  JumpIfFalse r16, -> 22
    19  LoadConst r17, "read"                ; 24:43
    20  PanicWithCause r17, r3               ; 24:37
@@ -121,7 +121,7 @@ fn index.holds (src/index.sk8) params=1 captures=0 frame=30
    50  JumpIfFalse r26, -> 56
    51  UnwrapFailure r5, r1
    52  Move r29, r5                         ; 27:25
-   53  Call r29, @skate.io.FileError.message
+   53  Call r29, @skate.io.FileError.message ; 27:31
    54  Move r6, r29
    55  Jump -> 57                           ; 22:44
    56  Unreachable
@@ -135,9 +135,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
     2  CallNative r62, native bytes_from_text, 1 ; 55:30
     3  Move r60, r62
     4  LoadConst r61, "create"              ; 55:46
-    5  Call r59, @skate.io.File.write       ; 55:5
+    5  Call r59, @skate.io.File.write       ; 55:10
     6  Move r0, r59
-    7  IsFailure r63, r0
+    7  IsFailure r63, r0                    ; 55:5
     8  JumpIfFalse r63, -> 12
     9  LoadConst r64, "written"             ; 55:65
    10  PanicWithCause r64, r0               ; 55:59
@@ -148,9 +148,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    15  CallNative r62, native bytes_from_text, 1 ; 56:30
    16  Move r60, r62
    17  LoadConst r61, "create"              ; 56:47
-   18  Call r59, @skate.io.File.write       ; 56:5
+   18  Call r59, @skate.io.File.write       ; 56:10
    19  Move r1, r59
-   20  IsFailure r63, r1
+   20  IsFailure r63, r1                    ; 56:5
    21  JumpIfFalse r63, -> 25
    22  LoadConst r64, "written"             ; 56:66
    23  PanicWithCause r64, r1               ; 56:60
@@ -165,7 +165,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    32  Move r61, r2                         ; 58:43
    33  Move r62, r3                         ; 58:57
    34  Move r63, r4                         ; 58:33
-   35  Call r61, @skate.io.File.move
+   35  Call r61, @skate.io.File.move        ; 58:38
    36  Move r58, r61
    37  Call r58, index.outcome              ; 58:25
    38  Move r5, r58
@@ -181,7 +181,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    48  LoadConst r59, "work/a.txt"          ; 60:46
    49  LoadConst r60, "work/b.txt"          ; 60:60
    50  LoadBool r61, true                   ; 60:84
-   51  Call r59, @skate.io.File.move        ; 60:36
+   51  Call r59, @skate.io.File.move        ; 60:41
    52  Move r58, r59
    53  Call r58, index.outcome              ; 60:28
    54  Move r7, r58
@@ -195,9 +195,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    62  Move r62, r63
    63  ConcatStr r8, r58, r62               ; 61:32
    64  LoadConst r59, "work/d/e"            ; 62:23
-   65  Call r59, @skate.io.File.createFolder ; 62:5
+   65  Call r59, @skate.io.File.createFolder ; 62:10
    66  Move r9, r59
-   67  IsFailure r60, r9
+   67  IsFailure r60, r9                    ; 62:5
    68  JumpIfFalse r60, -> 72
    69  LoadConst r61, "made"                ; 62:44
    70  PanicWithCause r61, r9               ; 62:38
@@ -208,9 +208,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    75  CallNative r62, native bytes_from_text, 1 ; 63:34
    76  Move r60, r62
    77  LoadConst r61, "create"              ; 63:49
-   78  Call r59, @skate.io.File.write       ; 63:5
+   78  Call r59, @skate.io.File.write       ; 63:10
    79  Move r10, r59
-   80  IsFailure r63, r10
+   80  IsFailure r63, r10                   ; 63:5
    81  JumpIfFalse r63, -> 85
    82  LoadConst r64, "written"             ; 63:68
    83  PanicWithCause r64, r10              ; 63:62
@@ -225,7 +225,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
    92  Move r61, r11                        ; 64:45
    93  Move r62, r12                        ; 64:55
    94  Move r63, r13                        ; 64:35
-   95  Call r61, @skate.io.File.move
+   95  Call r61, @skate.io.File.move        ; 64:40
    96  Move r58, r61
    97  Call r58, index.outcome              ; 64:27
    98  Move r14, r58
@@ -247,7 +247,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   114  Move r63, r16                        ; 67:43
   115  Move r64, r17                        ; 67:58
   116  Move r65, r18                        ; 67:33
-  117  Call r63, @skate.io.File.copy
+  117  Call r63, @skate.io.File.copy        ; 67:38
   118  Move r60, r63
   119  Call r60, index.outcome              ; 67:25
   120  Move r59, r60
@@ -266,14 +266,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   133  Move r61, r20                        ; 68:44
   134  Move r62, r21                        ; 68:58
   135  Move r63, r22                        ; 68:34
-  136  Call r61, @skate.io.File.copy
+  136  Call r61, @skate.io.File.copy        ; 68:39
   137  Move r58, r61
   138  Call r58, index.outcome              ; 68:26
   139  Move r23, r58
   140  LoadConst r61, "work/b.txt"          ; 69:49
   141  LoadConst r62, "work/c.txt"          ; 69:63
   142  LoadBool r63, true                   ; 69:87
-  143  Call r61, @skate.io.File.copy        ; 69:39
+  143  Call r61, @skate.io.File.copy        ; 69:44
   144  Move r60, r61
   145  Call r60, index.outcome              ; 69:31
   146  Move r59, r60
@@ -292,7 +292,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   159  Move r63, r25                        ; 72:45
   160  Move r64, r26                        ; 72:59
   161  Move r65, r27                        ; 72:35
-  162  Call r63, @skate.io.File.copy
+  162  Call r63, @skate.io.File.copy        ; 72:40
   163  Move r60, r63
   164  Call r60, index.outcome              ; 72:27
   165  Move r59, r60
@@ -303,7 +303,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   170  Move r67, r68
   171  ConcatStr r28, r58, r67              ; 72:25
   172  LoadConst r58, "work/linked.txt"     ; 73:49
-  173  Call r58, @skate.io.File.inspect     ; 73:36
+  173  Call r58, @skate.io.File.inspect     ; 73:41
   174  Move r29, r58
   175  IsFailure r60, r29                   ; 73:29
   176  LoadBool r59, false
@@ -336,7 +336,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   203  Move r77, r32                        ; 80:39
   204  Move r78, r33                        ; 80:47
   205  Move r79, r34                        ; 80:29
-  206  Call r77, @skate.io.File.copy
+  206  Call r77, @skate.io.File.copy        ; 80:34
   207  Move r74, r77
   208  Call r74, index.outcome              ; 80:21
   209  Move r60, r74
@@ -351,7 +351,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   218  Move r83, r35                        ; 84:38
   219  Move r84, r36                        ; 84:51
   220  Move r85, r37                        ; 84:28
-  221  Call r83, @skate.io.File.copy
+  221  Call r83, @skate.io.File.copy        ; 84:33
   222  Move r80, r83
   223  Call r80, index.problemOf            ; 84:18
   224  Move r63, r80
@@ -365,7 +365,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   232  Move r89, r38                        ; 86:38
   233  Move r90, r39                        ; 86:45
   234  Move r91, r40                        ; 86:28
-  235  Call r89, @skate.io.File.move
+  235  Call r89, @skate.io.File.move        ; 86:33
   236  Move r86, r89
   237  Call r86, index.outcome              ; 86:20
   238  Move r65, r86
@@ -380,7 +380,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   247  Move r95, r41                        ; 89:40
   248  Move r96, r42                        ; 89:53
   249  Move r97, r43                        ; 89:30
-  250  Call r95, @skate.io.File.move
+  250  Call r95, @skate.io.File.move        ; 89:35
   251  Move r92, r95
   252  Call r92, index.outcome              ; 89:22
   253  Move r68, r92
@@ -395,7 +395,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   262  Move r101, r44                       ; 92:41
   263  Move r102, r45                       ; 92:51
   264  Move r103, r46                       ; 92:31
-  265  Call r101, @skate.io.File.move
+  265  Call r101, @skate.io.File.move       ; 92:36
   266  Move r98, r101
   267  Call r98, index.outcome              ; 92:23
   268  Move r71, r98
@@ -408,9 +408,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   275  Move r49, r59
   276  Move r60, r48                        ; 96:17
   277  Move r61, r49                        ; 96:5
-  278  Call r60, @skate.io.File.remove
+  278  Call r60, @skate.io.File.remove      ; 96:10
   279  Move r50, r60
-  280  IsFailure r62, r50
+  280  IsFailure r62, r50                   ; 96:5
   281  JumpIfFalse r62, -> 285
   282  LoadConst r63, "removed"             ; 96:40
   283  PanicWithCause r63, r50              ; 96:34
@@ -422,9 +422,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   289  Move r52, r59
   290  Move r60, r51                        ; 97:17
   291  Move r61, r52                        ; 97:5
-  292  Call r60, @skate.io.File.remove
+  292  Call r60, @skate.io.File.remove      ; 97:10
   293  Move r53, r60
-  294  IsFailure r62, r53
+  294  IsFailure r62, r53                   ; 97:5
   295  JumpIfFalse r62, -> 299
   296  LoadConst r63, "removed"             ; 97:40
   297  PanicWithCause r63, r53              ; 97:34
@@ -436,9 +436,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   303  Move r55, r59
   304  Move r60, r54                        ; 98:17
   305  Move r61, r55                        ; 98:5
-  306  Call r60, @skate.io.File.remove
+  306  Call r60, @skate.io.File.remove      ; 98:10
   307  Move r56, r60
-  308  IsFailure r62, r56
+  308  IsFailure r62, r56                   ; 98:5
   309  JumpIfFalse r62, -> 313
   310  LoadConst r63, "removed"             ; 98:45
   311  PanicWithCause r63, r56              ; 98:39
@@ -446,9 +446,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   313  UnwrapOk r58, r56
   314  LoadConst r59, "work/moved"          ; 99:17
   315  LoadBool r60, true                   ; 99:43
-  316  Call r59, @skate.io.File.remove      ; 99:5
+  316  Call r59, @skate.io.File.remove      ; 99:10
   317  Move r57, r59
-  318  IsFailure r61, r57
+  318  IsFailure r61, r57                   ; 99:5
   319  JumpIfFalse r61, -> 323
   320  LoadConst r62, "removed"             ; 99:58
   321  PanicWithCause r62, r57              ; 99:52

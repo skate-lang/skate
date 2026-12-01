@@ -6,7 +6,7 @@ fn index.read (src/index.sk8) params=1 captures=0 frame=11
     ; (text: string) => string
     ; r0=text r1=matched r2=n
     0  Move r4, r0                          ; 7:66
-    1  Call r4, @skate.number.integer.fromHex ; 7:50
+    1  Call r4, @skate.number.integer.fromHex ; 7:58
     2  Move r1, r4
     3  IsFailure r6, r1                     ; 7:43
     4  LoadBool r5, false
@@ -48,7 +48,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
     7  MakeArray r16, r18, 7                ; 26:24
     8  MakeClosure r25, index.main#1        ; 26:69
     9  Move r17, r25
-   10  Call r16, @skate.array.$Item[].map   ; 26:24
+   10  Call r16, @skate.array.$Item[].map   ; 26:65
    11  Move r0, r16
    12  LoadConst r18, "200B"                ; 29:9
    13  LoadConst r19, "200b"                ; 30:9
@@ -60,7 +60,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    19  LoadConst r25, "-8000000000000000"   ; 36:9
    20  MakeArray r16, r18, 8                ; 28:25
    21  MakeClosure r17, index.read          ; 37:11
-   22  Call r16, @skate.array.$Item[].map   ; 28:25
+   22  Call r16, @skate.array.$Item[].map   ; 37:7
    23  Move r1, r16
    24  LoadConst r18, "8000000000000000"    ; 41:9
    25  LoadConst r19, ""                    ; 42:9
@@ -73,7 +73,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    32  LoadConst r26, "1-"                  ; 49:9
    33  MakeArray r16, r18, 9                ; 40:24
    34  MakeClosure r17, index.read          ; 50:11
-   35  Call r16, @skate.array.$Item[].map   ; 40:24
+   35  Call r16, @skate.array.$Item[].map   ; 50:7
    36  Move r2, r16
    37  LoadInt r16, 0                       ; 51:25
    38  LoadInt r17, 1                       ; 51:28
@@ -87,10 +87,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    46  Move r16, r3                         ; 52:21
    47  MakeClosure r18, index.main#2        ; 52:35
    48  Move r17, r18
-   49  Call r16, @skate.array.$Item[].every ; 52:21
+   49  Call r16, @skate.array.$Item[].every ; 52:29
    50  Move r4, r16
    51  LoadConst r16, "0x1f"                ; 53:47
-   52  Call r16, @skate.number.integer.fromHex ; 53:31
+   52  Call r16, @skate.number.integer.fromHex ; 53:39
    53  Move r5, r16
    54  IsFailure r18, r5                    ; 53:24
    55  LoadBool r17, false
@@ -100,7 +100,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    59  JumpIfFalse r17, -> 65
    60  UnwrapFailure r6, r5
    61  Move r20, r6                         ; 54:33
-   62  Call r20, @skate.errors.InvalidNumber.message
+   62  Call r20, @skate.errors.InvalidNumber.message ; 54:39
    63  Move r8, r20
    64  Jump -> 77                           ; 53:24
    65  IsFailure r22, r5
@@ -117,24 +117,24 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
    76  Unreachable
    77  Move r17, r0                         ; 58:18
    78  LoadConst r18, " "                   ; 58:31
-   79  Call r17, @skate.array.string[].join ; 58:18
+   79  Call r17, @skate.array.string[].join ; 58:26
    80  Move r9, r17
    81  Move r19, r1                         ; 59:15
    82  LoadConst r20, " "                   ; 59:29
-   83  Call r19, @skate.array.string[].join ; 59:15
+   83  Call r19, @skate.array.string[].join ; 59:24
    84  Move r10, r19
    85  Move r21, r2                         ; 60:18
    86  LoadConst r22, " "                   ; 60:31
-   87  Call r21, @skate.array.string[].join ; 60:18
+   87  Call r21, @skate.array.string[].join ; 60:26
    88  Move r11, r21
    89  LoadConst r25, 9223372036854775807   ; 61:22
-   90  Call r25, @skate.number.integer.toHex ; 61:21
+   90  Call r25, @skate.number.integer.toHex ; 61:43
    91  Move r24, r25
    92  LoadConst r26, " "                   ; 61:19
    93  ConcatStr r23, r24, r26
    94  Call r29, index.smallest             ; 61:53
    95  Move r28, r29
-   96  Call r28, @skate.number.integer.toHex
+   96  Call r28, @skate.number.integer.toHex ; 61:64
    97  Move r27, r28
    98  ConcatStr r12, r23, r27              ; 61:19
    99  JumpIfFalse r4, -> 102               ; 62:20
@@ -147,10 +147,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=44
   106  MakeArray r32, r34, 2                ; 65:20
   107  MakeClosure r36, index.main#3        ; 65:39
   108  Move r33, r36
-  109  Call r32, @skate.array.$Item[].map   ; 65:20
+  109  Call r32, @skate.array.$Item[].map   ; 65:35
   110  Move r30, r32
   111  LoadConst r31, " "                   ; 66:64
-  112  Call r30, @skate.array.string[].join ; 65:20
+  112  Call r30, @skate.array.string[].join ; 66:59
   113  Move r15, r30
   114  Move r37, r15
   115  Move r38, r12                        ; 61:19
@@ -166,7 +166,7 @@ fn index.main#1 (src/index.sk8) params=1 captures=0 frame=3
     ; (n: integer) => string
     ; r0=n
     0  Move r2, r0                          ; 26:76
-    1  Call r2, @skate.number.integer.toHex
+    1  Call r2, @skate.number.integer.toHex ; 26:78
     2  Move r1, r2
     3  Return r1
 
@@ -174,9 +174,9 @@ fn index.main#2 (src/index.sk8) params=1 captures=0 frame=6
     ; (n: integer) => boolean
     ; r0=n
     0  Copy r4, r0                          ; 52:58
-    1  Call r4, @skate.number.integer.toHex
+    1  Call r4, @skate.number.integer.toHex ; 52:60
     2  Move r3, r4
-    3  Call r3, @skate.number.integer.fromHex ; 52:42
+    3  Call r3, @skate.number.integer.fromHex ; 52:50
     4  Move r2, r3
     5  MakeOk r5, r0                        ; 52:72
     6  Eq r1, r2, r5                        ; 52:42
@@ -186,12 +186,12 @@ fn index.main#3 (src/index.sk8) params=1 captures=0 frame=7
     ; (point: integer) => string
     ; r0=point
     0  Move r6, r0                          ; 66:13
-    1  Call r6, @skate.number.integer.toHex
+    1  Call r6, @skate.number.integer.toHex ; 66:19
     2  Move r5, r6
-    3  Call r5, @skate.string.string.toUpperCase
+    3  Call r5, @skate.string.string.toUpperCase ; 66:27
     4  Move r2, r5
     5  LoadInt r3, 4                        ; 66:50
     6  LoadConst r4, "0"                    ; 66:53
-    7  Call r2, @skate.string.string.padStart ; 66:13
+    7  Call r2, @skate.string.string.padStart ; 66:41
     8  Move r1, r2
     9  Return r1

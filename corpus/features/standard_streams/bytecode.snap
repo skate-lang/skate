@@ -9,7 +9,7 @@ fn index.Prefixed.write (src/index.sk8) params=2 captures=0 frame=11
     1  GetField r7, r0, .prefix, #0         ; 12:28
     2  CallNative r7, native bytes_from_text, 1 ; 12:22
     3  Move r6, r7
-    4  Call r5, @skate.io.Stdout.write      ; 12:9
+    4  Call r5, @skate.io.Stdout.write      ; 12:16
     5  Move r2, r5
     6  IsFailure r8, r2                     ; 12:5
     7  JumpIfFalse r8, -> 12
@@ -20,7 +20,7 @@ fn index.Prefixed.write (src/index.sk8) params=2 captures=0 frame=11
    12  UnwrapOk r4, r2
    13  LoadGlobal r5, g15 stdout            ; 13:9
    14  Move r6, r1                          ; 13:22
-   15  Call r5, @skate.io.Stdout.write      ; 13:9
+   15  Call r5, @skate.io.Stdout.write      ; 13:16
    16  Move r3, r5
    17  IsFailure r7, r3                     ; 13:5
    18  JumpIfFalse r7, -> 23
@@ -35,7 +35,7 @@ fn index.Prefixed.flush (src/index.sk8) params=1 captures=0 frame=3
     ; (self: Prefixed) => Result<void, WriteError>
     ; r0=self
     0  LoadGlobal r2, g15 stdout            ; 16:71
-    1  Call r2, @skate.io.Stdout.flush
+    1  Call r2, @skate.io.Stdout.flush      ; 16:78
     2  Move r1, r2
     3  Return r1
 
@@ -45,7 +45,7 @@ fn index.greet (src/index.sk8) params=2 captures=0 frame=10
     0  Move r4, r0                          ; 20:9
     1  LoadConst r6, "hello, "              ; 20:23
     2  ConcatStr r5, r6, r1
-    3  Call r4, @skate.io.Writer.writeLine  ; 20:9
+    3  Call r4, @skate.io.Writer.writeLine  ; 20:13
     4  Move r2, r4
     5  IsFailure r7, r2                     ; 20:5
     6  JumpIfFalse r7, -> 11
@@ -66,7 +66,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=13
     4  LoadConst r9, "tw"                   ; 26:28
     5  CallNative r9, native bytes_from_text, 1 ; 26:22
     6  Move r8, r9
-    7  Call r7, @skate.io.Stdout.write      ; 26:9
+    7  Call r7, @skate.io.Stdout.write      ; 26:16
     8  Move r0, r7
     9  IsFailure r10, r0                    ; 26:5
    10  JumpIfFalse r10, -> 15
@@ -79,7 +79,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=13
    17  LoadConst r9, "o\n"                  ; 27:28
    18  CallNative r9, native bytes_from_text, 1 ; 27:22
    19  Move r8, r9
-   20  Call r7, @skate.io.Stdout.write      ; 27:9
+   20  Call r7, @skate.io.Stdout.write      ; 27:16
    21  Move r1, r7
    22  IsFailure r10, r1                    ; 27:5
    23  JumpIfFalse r10, -> 28
@@ -90,7 +90,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=13
    28  UnwrapOk r6, r1
    29  LoadGlobal r7, g16 stderr            ; 28:9
    30  LoadConst r8, "three"                ; 28:26
-   31  Call r7, @skate.io.Writer.writeLine  ; 28:9
+   31  Call r7, @skate.io.Writer.writeLine  ; 28:16
    32  Move r2, r7
    33  IsFailure r9, r2                     ; 28:5
    34  JumpIfFalse r9, -> 39
@@ -126,7 +126,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=13
    64  Call r7, @skate.io.print             ; 31:5
    65  Move r6, r7
    66  LoadGlobal r7, g15 stdout            ; 32:9
-   67  Call r7, @skate.io.Stdout.flush
+   67  Call r7, @skate.io.Stdout.flush      ; 32:16
    68  Move r5, r7
    69  IsFailure r8, r5                     ; 32:5
    70  JumpIfFalse r8, -> 75

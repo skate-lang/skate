@@ -17,7 +17,7 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
     6  Move r7, r1
     7  Move r8, r2                          ; 16:65
     8  Move r9, r3                          ; 16:48
-    9  Call r7, @skate.string.string.split
+    9  Call r7, @skate.string.string.split  ; 16:59
    10  Move r4, r7
    11  Return r4
 
@@ -46,7 +46,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    19  Move r5, r24
    20  Move r25, r4
    21  Move r26, r5
-   22  Call r25, @skate.html.Page.create
+   22  Call r25, @skate.html.Page.create    ; 26:26
    23  Move r21, r25
    24  LoadGlobal r6, g15 readme            ; 26:83
    25  Copy r29, r6
@@ -63,7 +63,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    36  Move r27, r32
    37  LoadConst r28, "Read me"             ; 26:51
    38  MakeRecord r22, { body: Html, title: string }, r27 ; 26:42
-   39  Call r21, @skate.html.Page.finish    ; 26:21
+   39  Call r21, @skate.html.Page.finish    ; 26:35
    40  Move r9, r21
    41  Move r21, r9                         ; 27:30
    42  Call r21, index.linesOf              ; 27:22
@@ -74,17 +74,17 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    47  Copy r23, r10                        ; 30:17
    48  Copy r26, r10                        ; 30:29
    49  LoadConst r27, "<body>"              ; 30:43
-   50  Call r26, @skate.array.$Item[].indexOf ; 30:29
+   50  Call r26, @skate.array.$Item[].indexOf ; 30:35
    51  Move r24, r26
-   52  IsNull r28, r24
+   52  IsNull r28, r24                      ; 30:29
    53  JumpIfFalse r28, -> 55
    54  LoadInt r24, 0                       ; 30:56
    55  Move r30, r10                        ; 30:59
-   56  Call r30, @skate.array.$Item[].length
+   56  Call r30, @skate.array.$Item[].length ; 30:65
    57  Move r29, r30
    58  LoadInt r31, 1                       ; 30:74
    59  SubS64 r25, r29, r31                 ; 30:59
-   60  Call r23, @skate.array.$Item[].slice ; 30:17
+   60  Call r23, @skate.array.$Item[].slice ; 30:23
    61  Move r18, r23
    62  LoadConst r11, "Tom & Jerry &amp; co" ; 32:45
    63  Copy r33, r11

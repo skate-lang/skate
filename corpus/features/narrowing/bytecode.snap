@@ -24,7 +24,7 @@ fn index.shout (src/index.sk8) params=1 captures=0 frame=3
     ; (name: string) => string
     ; r0=name
     0  Move r2, r0                          ; 22:44
-    1  Call r2, @skate.string.string.toUpperCase
+    1  Call r2, @skate.string.string.toUpperCase ; 22:49
     2  Move r1, r2
     3  Return r1
 
@@ -35,7 +35,7 @@ fn index.postfix (src/index.sk8) params=1 captures=0 frame=5
     1  IsTag r2, r1, HttpError
     2  JumpIfFalse r2, -> 7
     3  Move r4, r0                          ; 27:12
-    4  CallRequired r4, required status, 1
+    4  CallRequired r4, required status, 1  ; 27:19
     5  Move r3, r4
     6  Return r3
     7  LoadInt r2, 500                      ; 28:12
@@ -99,7 +99,7 @@ fn index.andThen (src/index.sk8) params=2 captures=0 frame=8
     5  JumpIfFalse r2, -> 11                ; 54:5
     6  Move r5, r1                          ; 54:38
     7  Move r7, r0                          ; 54:46
-    8  Call r7, @skate.string.string.length
+    8  Call r7, @skate.string.string.length ; 54:51
     9  Move r6, r7
    10  CmpS64 r2, r5, r6, >                 ; 54:38
    11  Return r2
@@ -111,7 +111,7 @@ fn index.orElse (src/index.sk8) params=1 captures=0 frame=6
     1  Eq r1, r0, r2                        ; 55:53
     2  JumpIfTrue r1, -> 8
     3  Move r4, r0                          ; 55:69
-    4  Call r4, @skate.string.string.length
+    4  Call r4, @skate.string.string.length ; 55:74
     5  Move r3, r4
     6  LoadInt r5, 0                        ; 55:84
     7  Eq r1, r3, r5                        ; 55:69
@@ -153,7 +153,7 @@ fn index.withinLambda (src/index.sk8) params=1 captures=0 frame=8
     8  Move r7, r0                          ; 69:23
     9  MakeClosure r6, index.withinLambda#1
    10  Move r3, r6
-   11  Call r2, @skate.array.$Item[].map    ; 69:12
+   11  Call r2, @skate.array.$Item[].map    ; 69:19
    12  Move r1, r2
    13  Return r1
 
@@ -232,7 +232,7 @@ fn index.negated (src/index.sk8) params=1 captures=0 frame=7
     5  LoadInt r2, 500                      ; 105:40
     6  Jump -> 10                           ; 105:5
     7  Move r6, r0                          ; 105:46
-    8  CallRequired r6, required status, 1
+    8  CallRequired r6, required status, 1  ; 105:53
     9  Move r2, r6
    10  Return r2
 
@@ -311,7 +311,7 @@ fn index.pairs (src/index.sk8) params=1 captures=0 frame=23
     6  Eq r6, r7, r9
     7  JumpIfFalse r6, -> 12
     8  Move r10, r0                         ; 130:11
-    9  Call r10, @skate.array.$Item[].length
+    9  Call r10, @skate.array.$Item[].length ; 130:17
    10  Move r5, r10
    11  Jump -> 38                           ; 129:55
    12  IsKind r11, r1, array
@@ -330,7 +330,7 @@ fn index.pairs (src/index.sk8) params=1 captures=0 frame=23
    25  Call r16, @skate.array.$Item[].slice
    26  Move r4, r16
    27  Move r20, r0                         ; 131:25
-   28  Call r20, @skate.array.$Item[].length
+   28  Call r20, @skate.array.$Item[].length ; 131:31
    29  Move r19, r20
    30  LoadInt r21, 10                      ; 131:40
    31  AddS64 r5, r19, r21                  ; 131:25
@@ -389,7 +389,7 @@ fn index.loaded (src/index.sk8) params=1 captures=0 frame=12
     9  JumpIfFalse r4, -> 17
    10  LoadConst r8, "http "                ; 149:12
    11  UnwrapFailure r11, r1                ; 149:19
-   12  CallRequired r11, required status, 1
+   12  CallRequired r11, required status, 1 ; 149:26
    13  Move r10, r11
    14  ToText r9, r10, s64
    15  ConcatStr r7, r8, r9                 ; 149:12
@@ -589,13 +589,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
    92  Move r84, r89
    93  MakeArray r80, r82, 3                ; 215:18
    94  LoadConst r81, "/"                   ; 219:16
-   95  Call r80, @skate.array.string[].join ; 215:18
+   95  Call r80, @skate.array.string[].join ; 219:11
    96  Move r6, r80
    97  LoadConst r93, "e"                   ; 220:36
    98  Call r93, index.withinLambda         ; 220:23
    99  Move r91, r93
   100  LoadConst r92, ","                   ; 220:46
-  101  Call r91, @skate.array.string[].join ; 220:23
+  101  Call r91, @skate.array.string[].join ; 220:41
   102  Move r7, r91
   103  Call r96, index.topLevel             ; 221:21
   104  Move r95, r96
@@ -626,7 +626,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   129  Move r110, r114
   130  MakeArray r106, r108, 3              ; 223:16
   131  LoadConst r107, "/"                  ; 223:92
-  132  Call r106, @skate.array.string[].join ; 223:16
+  132  Call r106, @skate.array.string[].join ; 223:87
   133  Move r10, r106
   134  LoadInt r120, 3                      ; 224:42
   135  MakeRecord r119, NoEntry, r120       ; 224:36
@@ -663,7 +663,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   166  Move r138, r141
   167  MakeArray r134, r136, 3              ; 226:18
   168  LoadConst r135, "/"                  ; 226:63
-  169  Call r134, @skate.array.string[].join ; 226:18
+  169  Call r134, @skate.array.string[].join ; 226:58
   170  Move r13, r134
   171  LoadNull r147                        ; 227:21
   172  Call r147, index.flag                ; 227:16
@@ -676,7 +676,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   179  Move r146, r149
   180  MakeArray r142, r144, 3              ; 227:15
   181  LoadConst r143, "/"                  ; 227:58
-  182  Call r142, @skate.array.string[].join ; 227:15
+  182  Call r142, @skate.array.string[].join ; 227:53
   183  Move r14, r142
   184  MakeArray r155, r156, 0              ; 228:24
   185  Call r155, index.pairs               ; 228:18
@@ -709,7 +709,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   212  Move r171, r174
   213  MakeArray r167, r169, 3              ; 229:17
   214  LoadConst r168, "/"                  ; 229:56
-  215  Call r167, @skate.array.string[].join ; 229:17
+  215  Call r167, @skate.array.string[].join ; 229:51
   216  Move r16, r167
   217  LoadConst r183, "ab"                 ; 231:24
   218  Call r183, index.orReturn            ; 231:15
@@ -767,7 +767,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=240
   270  ConcatStr r180, r212, r218           ; 234:13
   271  MakeArray r175, r177, 4              ; 230:18
   272  LoadConst r176, "|"                  ; 235:16
-  273  Call r175, @skate.array.string[].join ; 230:18
+  273  Call r175, @skate.array.string[].join ; 235:11
   274  Move r17, r175
   275  Move r222, r4                        ; 213:18
   276  Move r223, r9                        ; 222:21

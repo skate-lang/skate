@@ -25,7 +25,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=41
    12  Move r15, r2                         ; 25:91
    13  Move r16, r3                         ; 25:54
    14  Move r17, r4
-   15  Call r14, @skate.process.ProfileParameters.decode
+   15  Call r14, @skate.process.ProfileParameters.decode ; 25:72
    16  Move r5, r14
    17  Move r6, r5                          ; 26:19
    18  IsFailure r11, r6                    ; 26:12
@@ -36,7 +36,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=41
    23  JumpIfFalse r10, -> 29
    24  UnwrapFailure r7, r6
    25  Move r13, r7                         ; 27:32
-   26  Call r13, @skate.errors.DecodeError.message
+   26  Call r13, @skate.errors.DecodeError.message ; 27:39
    27  Move r9, r13
    28  Jump -> 68                           ; 26:12
    29  IsFailure r15, r6
@@ -56,7 +56,7 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=41
    43  LoadConst r29, "|"
    44  ConcatStr r21, r22, r29
    45  GetField r32, r8, .admins, #3        ; 28:67
-   46  Call r32, @skate.array.$Item[].length
+   46  Call r32, @skate.array.$Item[].length ; 28:80
    47  Move r31, r32
    48  ToText r30, r31, s64
    49  ConcatStr r20, r21, r30              ; 28:30
@@ -102,7 +102,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=68
    16  ConcatStr r13, r14, r29
    17  LoadGlobal r33, g15 parameters       ; 61:13
    18  GetField r32, r33, .admins, #3
-   19  Call r32, @skate.array.$Item[].length
+   19  Call r32, @skate.array.$Item[].length ; 61:31
    20  Move r31, r32
    21  ToText r30, r31, s64
    22  ConcatStr r12, r13, r30              ; 60:15
@@ -135,15 +135,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=68
    49  GetField r49, r50, .retries, #1
    50  ToText r43, r49, s64                 ; 63:58
    51  ConcatStr r0, r7, r43                ; 60:15
-   52  Call r55, @skate.process.ProfileParameters.read ; 66:16
+   52  Call r55, @skate.process.ProfileParameters.read ; 66:34
    53  Move r54, r55
-   54  Call r54, @skate.json.Json.keys
+   54  Call r54, @skate.json.Json.keys      ; 66:41
    55  Move r52, r54
-   56  IsNull r56, r52
+   56  IsNull r56, r52                      ; 66:16
    57  JumpIfFalse r56, -> 59
    58  MakeArray r52, r57, 0                ; 66:49
    59  LoadConst r53, ","                   ; 66:58
-   60  Call r52, @skate.array.string[].join ; 66:15
+   60  Call r52, @skate.array.string[].join ; 66:53
    61  Move r1, r52
    62  LoadGlobal r58, g16 productionLike   ; 67:32
    63  Call r58, index.described            ; 67:22
@@ -169,7 +169,7 @@ fn index.parameters (src/index.sk8) params=0 captures=0 frame=19
     ; () => Result<Parameters, $Error>
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result
     0  LoadConst r0, type Parameters        ; 21:52
-    1  Call r6, @skate.process.ProfileParameters.read ; 21:64
+    1  Call r6, @skate.process.ProfileParameters.read ; 21:82
     2  Move r1, r6
     3  Copy r7, r0                          ; 21:52
     4  Copy r8, r1                          ; 21:64
@@ -184,7 +184,7 @@ fn index.parameters (src/index.sk8) params=0 captures=0 frame=19
    13  Move r13, r1                         ; 21:64
    14  Move r14, r2                         ; 21:27
    15  Move r15, r3
-   16  Call r12, @skate.process.ProfileParameters.decode
+   16  Call r12, @skate.process.ProfileParameters.decode ; 21:45
    17  Move r4, r12
    18  IsFailure r16, r4                    ; 21:23
    19  JumpIfFalse r16, -> 24
@@ -213,7 +213,7 @@ fn index.productionLike (src/index.sk8) params=0 captures=0 frame=18
    12  Move r12, r1                         ; 38:5
    13  Move r13, r2                         ; 36:31
    14  Move r14, r3
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 36:36
    16  Move r4, r11
    17  IsFailure r15, r4                    ; 36:27
    18  JumpIfFalse r15, -> 23
@@ -242,7 +242,7 @@ fn index.notAPayment (src/index.sk8) params=0 captures=0 frame=18
    12  Move r12, r1                         ; 42:5
    13  Move r13, r2                         ; 40:28
    14  Move r14, r3
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 40:33
    16  Move r4, r11
    17  IsFailure r15, r4                    ; 40:24
    18  JumpIfFalse r15, -> 23
@@ -271,7 +271,7 @@ fn index.noPageSize (src/index.sk8) params=0 captures=0 frame=18
    12  Move r12, r1                         ; 46:5
    13  Move r13, r2                         ; 44:27
    14  Move r14, r3
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 44:32
    16  Move r4, r11
    17  IsFailure r15, r4                    ; 44:23
    18  JumpIfFalse r15, -> 23

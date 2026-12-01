@@ -6,9 +6,9 @@ fn index.sku (src/index.sk8) params=1 captures=0 frame=4
     ; (sku: string) => string
     ; r0=sku
     0  Move r3, r0                          ; 34:27
-    1  Call r3, @skate.string.string.trim
+    1  Call r3, @skate.string.string.trim   ; 34:31
     2  Move r2, r3
-    3  Call r2, @skate.string.string.toUpperCase
+    3  Call r2, @skate.string.string.toUpperCase ; 34:38
     4  Move r1, r2
     5  Return r1
 
@@ -24,7 +24,7 @@ fn index.reason (src/index.sk8) params=1 captures=0 frame=9
     6  JumpIfFalse r4, -> 12
     7  UnwrapFailure r2, r1
     8  Move r7, r2                          ; 48:28
-    9  Call r7, @skate.errors.DecodeError.message
+    9  Call r7, @skate.errors.DecodeError.message ; 48:35
    10  Move r3, r7
    11  Jump -> 17                           ; 47:58
    12  LoadBool r8, true
@@ -61,7 +61,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
     ; () => Result<string, Error>
     ; r0=result r1=db r2=result r3=result r4=result r5=plain r6=result r7=chosen
     0  LoadConst r8, "sqlite::memory:"      ; 56:42
-    1  Call r8, @skate.sql.Database.configure ; 56:23
+    1  Call r8, @skate.sql.Database.configure ; 56:32
     2  Move r0, r8
     3  IsFailure r9, r0                     ; 56:19
     4  JumpIfFalse r9, -> 9
@@ -73,7 +73,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
    10  Copy r9, r1                          ; 57:9
    11  SqlNew r10                           ; 57:20
    12  SqlText r10, "CREATE TABLE people (name TEXT)"
-   13  Call r9, @skate.sql.Database.execute ; 57:9
+   13  Call r9, @skate.sql.Database.execute ; 57:12
    14  Move r2, r9
    15  IsFailure r11, r2                    ; 57:5
    16  JumpIfFalse r11, -> 21
@@ -85,7 +85,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
    22  Copy r9, r1                          ; 58:9
    23  SqlNew r10                           ; 58:20
    24  SqlText r10, "INSERT INTO people VALUES ('Ada')"
-   25  Call r9, @skate.sql.Database.execute ; 58:9
+   25  Call r9, @skate.sql.Database.execute ; 58:12
    26  Move r3, r9
    27  IsFailure r11, r3                    ; 58:5
    28  JumpIfFalse r11, -> 33
@@ -98,7 +98,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
    35  LoadConst r9, type Person            ; 60:38
    36  SqlNew r10                           ; 60:46
    37  SqlText r10, "SELECT name FROM people"
-   38  Call r8, @skate.sql.Database.fetchOne ; 60:26
+   38  Call r8, @skate.sql.Database.fetchOne ; 60:29
    39  Move r4, r8
    40  IsFailure r11, r4                    ; 60:22
    41  JumpIfFalse r11, -> 46
@@ -111,7 +111,7 @@ fn index.stored (src/index.sk8) params=0 captures=0 frame=14
    48  LoadConst r9, type Person            ; 61:39
    49  SqlNew r10                           ; 61:47
    50  SqlText r10, "SELECT name, 'admin' AS role FROM people"
-   51  Call r8, @skate.sql.Database.fetchOne ; 61:27
+   51  Call r8, @skate.sql.Database.fetchOne ; 61:30
    52  Move r6, r8
    53  IsFailure r11, r6                    ; 61:23
    54  JumpIfFalse r11, -> 59
@@ -170,7 +170,7 @@ fn index.posted (src/index.sk8) params=1 captures=0 frame=35
    36  Move r32, r6                         ; 66:5
    37  Move r33, r7
    38  LoadConst r34, type {}
-   39  Call r27, @skate.http.Request.create
+   39  Call r27, @skate.http.Request.create ; 66:13
    40  Move r8, r27
    41  Return r8
 
@@ -192,9 +192,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
    12  Move r149, r1                        ; 91:42
    13  Move r150, r2                        ; 91:23
    14  Move r151, r3
-   15  Call r148, @skate.json.Json.decode
+   15  Call r148, @skate.json.Json.decode   ; 91:28
    16  Move r4, r148
-   17  IsFailure r152, r4
+   17  IsFailure r152, r4                   ; 91:23
    18  JumpIfFalse r152, -> 22
    19  LoadConst r153, "absent"             ; 92:15
    20  PanicWithCause r153, r4              ; 92:9
@@ -215,9 +215,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
    35  Move r149, r7                        ; 95:9
    36  Move r150, r8                        ; 93:24
    37  Move r151, r9
-   38  Call r148, @skate.json.Json.decode
+   38  Call r148, @skate.json.Json.decode   ; 93:29
    39  Move r10, r148
-   40  IsFailure r152, r10
+   40  IsFailure r152, r10                  ; 93:24
    41  JumpIfFalse r152, -> 45
    42  LoadConst r153, "present"            ; 96:16
    43  PanicWithCause r153, r10             ; 96:10
@@ -238,9 +238,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
    58  Move r149, r13                       ; 97:39
    59  Move r150, r14                       ; 97:21
    60  Move r151, r15
-   61  Call r148, @skate.json.Json.decode
+   61  Call r148, @skate.json.Json.decode   ; 97:26
    62  Move r16, r148
-   63  IsFailure r152, r16
+   63  IsFailure r152, r16                  ; 97:21
    64  JumpIfFalse r152, -> 68
    65  LoadConst r153, "a cart"             ; 98:15
    66  PanicWithCause r153, r16             ; 98:9
@@ -261,9 +261,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
    81  Move r149, r19                       ; 99:48
    82  Move r150, r20                       ; 99:23
    83  Move r151, r21
-   84  Call r148, @skate.json.Json.decode
+   84  Call r148, @skate.json.Json.decode   ; 99:28
    85  Move r22, r148
-   86  IsFailure r152, r22
+   86  IsFailure r152, r22                  ; 99:23
    87  JumpIfFalse r152, -> 91
    88  LoadConst r153, "a map"              ; 100:15
    89  PanicWithCause r153, r22             ; 100:9
@@ -284,9 +284,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   104  Move r149, r25                       ; 101:89
   105  Move r150, r26                       ; 101:21
   106  Move r151, r27
-  107  Call r148, @skate.json.Json.decode
+  107  Call r148, @skate.json.Json.decode   ; 101:26
   108  Move r28, r148
-  109  IsFailure r152, r28
+  109  IsFailure r152, r28                  ; 101:21
   110  JumpIfFalse r152, -> 114
   111  LoadConst r153, "an inline type"     ; 102:15
   112  PanicWithCause r153, r28             ; 102:9
@@ -307,16 +307,16 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   127  Move r151, r31                       ; 103:40
   128  Move r152, r32                       ; 103:22
   129  Move r153, r33
-  130  Call r150, @skate.json.Json.decode
+  130  Call r150, @skate.json.Json.decode   ; 103:27
   131  Move r34, r150
-  132  IsFailure r154, r34
+  132  IsFailure r154, r34                  ; 103:22
   133  JumpIfFalse r154, -> 137
   134  LoadConst r155, "json"               ; 103:64
   135  PanicWithCause r155, r34             ; 103:58
   136  Jump -> 138                          ; 103:22
   137  UnwrapOk r143, r34
   138  LoadConst r144, type Line            ; 103:80
-  139  Call r143, @skate.json.Json.readAs   ; 103:21
+  139  Call r143, @skate.json.Json.readAs   ; 103:73
   140  Move r35, r143
   141  LoadConst r143, "name=Ada"           ; 105:9
   142  Call r143, index.posted              ; 104:22
@@ -335,9 +335,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   155  LoadConst r150, type { name: string, newsletter: boolean, page: integer } ; 106:18
   156  Move r151, r38                       ; 104:22
   157  Move r152, r39
-  158  Call r149, @skate.http.Request.decodeForm
+  158  Call r149, @skate.http.Request.decodeForm ; 106:7
   159  Move r40, r149
-  160  IsFailure r153, r40
+  160  IsFailure r153, r40                  ; 104:22
   161  JumpIfFalse r153, -> 165
   162  LoadConst r154, "a form"             ; 107:15
   163  PanicWithCause r154, r40             ; 107:9
@@ -360,9 +360,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   180  LoadConst r150, type { name: string, newsletter: boolean, page: integer } ; 110:18
   181  Move r151, r44                       ; 108:23
   182  Move r152, r45
-  183  Call r149, @skate.http.Request.decodeForm
+  183  Call r149, @skate.http.Request.decodeForm ; 110:7
   184  Move r46, r149
-  185  IsFailure r153, r46
+  185  IsFailure r153, r46                  ; 108:23
   186  JumpIfFalse r153, -> 190
   187  LoadConst r154, "a form"             ; 111:15
   188  PanicWithCause r154, r46             ; 111:9
@@ -411,9 +411,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   231  Move r172, r53
   232  Move r173, r54
   233  LoadConst r174, type {}
-  234  Call r167, @skate.http.Request.create
+  234  Call r167, @skate.http.Request.create ; 112:30
   235  Move r144, r167
-  236  GetField r143, r144, .url, #3
+  236  GetField r143, r144, .url, #3        ; 112:22
   237  GetField r55, r143, .query, #5
   238  LoadConst r56, type { page: integer, term: string } ; 116:24
   239  Copy r175, r55                       ; 112:22
@@ -429,9 +429,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   249  LoadConst r181, type { page: integer, term: string } ; 116:24
   250  Move r182, r57                       ; 112:22
   251  Move r183, r58
-  252  Call r180, @skate.http.Query.decode
+  252  Call r180, @skate.http.Query.decode  ; 116:17
   253  Move r59, r180
-  254  IsFailure r184, r59
+  254  IsFailure r184, r59                  ; 112:22
   255  JumpIfFalse r184, -> 259
   256  LoadConst r185, "a query"            ; 116:75
   257  PanicWithCause r185, r59             ; 116:69
@@ -481,9 +481,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   301  Move r173, r66
   302  Move r174, r67
   303  LoadConst r175, type {}
-  304  Call r168, @skate.http.Request.create
+  304  Call r168, @skate.http.Request.create ; 117:30
   305  Move r144, r168
-  306  GetField r143, r144, .url, #3
+  306  GetField r143, r144, .url, #3        ; 117:22
   307  GetField r68, r143, .query, #5
   308  LoadConst r69, type { page: integer, term: string } ; 121:24
   309  Copy r176, r68                       ; 117:22
@@ -499,9 +499,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   319  LoadConst r182, type { page: integer, term: string } ; 121:24
   320  Move r183, r70                       ; 117:22
   321  Move r184, r71
-  322  Call r181, @skate.http.Query.decode
+  322  Call r181, @skate.http.Query.decode  ; 121:17
   323  Move r72, r181
-  324  IsFailure r185, r72
+  324  IsFailure r185, r72                  ; 117:22
   325  JumpIfFalse r185, -> 329
   326  LoadConst r186, "a query"            ; 121:75
   327  PanicWithCause r186, r72             ; 121:69
@@ -525,9 +525,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   345  Move r152, r75                       ; 122:51
   346  Move r153, r76                       ; 122:22
   347  Move r154, r77
-  348  Call r151, @skate.process.Environment.decode
+  348  Call r151, @skate.process.Environment.decode ; 122:34
   349  Move r78, r151
-  350  IsFailure r155, r78
+  350  IsFailure r155, r78                  ; 122:22
   351  JumpIfFalse r155, -> 355
   352  LoadConst r156, "the environment"    ; 122:67
   353  PanicWithCause r156, r78             ; 122:61
@@ -552,9 +552,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   372  Move r152, r81                       ; 123:49
   373  Move r153, r82                       ; 123:20
   374  Move r154, r83
-  375  Call r151, @skate.process.Environment.decode
+  375  Call r151, @skate.process.Environment.decode ; 123:32
   376  Move r84, r151
-  377  IsFailure r155, r84
+  377  IsFailure r155, r84                  ; 123:20
   378  JumpIfFalse r155, -> 382
   379  LoadConst r156, "the environment"    ; 123:80
   380  PanicWithCause r156, r84             ; 123:74
@@ -562,7 +562,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   382  UnwrapOk r85, r84
   383  LoadConst r143, "/posts{/:page}?"    ; 124:35
   384  LoadConst r144, type { page: integer } ; 124:54
-  385  Call r143, @skate.http.Route.create  ; 124:22
+  385  Call r143, @skate.http.Route.create  ; 124:28
   386  Move r86, r143
   387  Copy r143, r86                       ; 125:24
   388  LoadConst r87, "GET"                 ; 125:51
@@ -605,9 +605,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   425  Move r170, r92
   426  Move r171, r93
   427  LoadConst r172, type {}
-  428  Call r165, @skate.http.Request.create
+  428  Call r165, @skate.http.Request.create ; 125:44
   429  Move r144, r165
-  430  Call r143, @skate.http.Route.match   ; 125:24
+  430  Call r143, @skate.http.Route.match   ; 125:30
   431  Move r94, r143
   432  Move r143, r86                       ; 126:22
   433  LoadConst r95, "GET"                 ; 126:49
@@ -650,9 +650,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   470  Move r170, r100
   471  Move r171, r101
   472  LoadConst r172, type {}
-  473  Call r165, @skate.http.Request.create
+  473  Call r165, @skate.http.Request.create ; 126:42
   474  Move r144, r165
-  475  Call r143, @skate.http.Route.match   ; 126:22
+  475  Call r143, @skate.http.Route.match   ; 126:28
   476  Move r102, r143
   477  GetField r170, r79, .MODE, #0        ; 128:24
   478  ToText r169, r170, s64
@@ -703,7 +703,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   523  Move r196, r104                      ; 129:92
   524  Move r197, r105                      ; 129:37
   525  Move r198, r106
-  526  Call r195, @skate.process.Environment.decode
+  526  Call r195, @skate.process.Environment.decode ; 129:49
   527  Move r186, r195
   528  Call r186, index.reason              ; 129:30
   529  Move r145, r186
@@ -722,7 +722,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   542  Move r206, r108                      ; 130:45
   543  Move r207, r109                      ; 130:24
   544  Move r208, r110
-  545  Call r205, @skate.json.Json.decode
+  545  Call r205, @skate.json.Json.decode   ; 130:29
   546  Move r199, r205
   547  Call r199, index.reason              ; 130:17
   548  Move r146, r199
@@ -776,7 +776,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   596  Move r244, r112                      ; 134:45
   597  Move r245, r113                      ; 134:26
   598  Move r246, r114
-  599  Call r243, @skate.json.Json.decode
+  599  Call r243, @skate.json.Json.decode   ; 134:31
   600  Move r237, r243
   601  Call r237, index.reason              ; 134:19
   602  Move r150, r237
@@ -795,7 +795,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   615  Move r254, r116                      ; 135:49
   616  Move r255, r117                      ; 135:30
   617  Move r256, r118
-  618  Call r253, @skate.json.Json.decode
+  618  Call r253, @skate.json.Json.decode   ; 135:35
   619  Move r247, r253
   620  Call r247, index.reason              ; 135:23
   621  Move r151, r247
@@ -908,9 +908,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   728  Move r308, r129                      ; 140:41
   729  Move r309, r130                      ; 140:22
   730  Move r310, r131
-  731  Call r307, @skate.json.Json.decode
+  731  Call r307, @skate.json.Json.decode   ; 140:27
   732  Move r132, r307
-  733  IsFailure r311, r132
+  733  IsFailure r311, r132                 ; 140:22
   734  JumpIfFalse r311, -> 738
   735  LoadConst r312, "an admin"           ; 140:82
   736  PanicWithCause r312, r132            ; 140:76
@@ -977,9 +977,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=344
   797  Move r339, r139                      ; 143:39
   798  Move r340, r140                      ; 143:18
   799  Move r341, r141
-  800  Call r338, @skate.json.Json.decode
+  800  Call r338, @skate.json.Json.decode   ; 143:23
   801  Move r142, r338
-  802  IsFailure r342, r142
+  802  IsFailure r342, r142                 ; 143:18
   803  JumpIfFalse r342, -> 807
   804  LoadConst r343, "a product"          ; 143:54
   805  PanicWithCause r343, r142            ; 143:48

@@ -7,13 +7,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=33
     ; r0=result r1=visitor r2=result r3=order r4=readOrder r5=readVisitor r6=result r7=first r8=result r9=second r10=result r11=handed r12=matched r13=wrong r14=result r15=check
     0  LoadConst r19, type Visitor          ; 35:35
     1  LoadConst r20, "a"                   ; 35:44
-    2  Call r19, index.Box.create<Visitor>  ; 35:24
+    2  Call r19, index.Box.create<Visitor>  ; 35:28
     3  Move r16, r19
     4  LoadConst r17, "{\"name\":\"Ada\"}"  ; 35:54
     5  LoadConst r18, type Visitor          ; 35:24
-    6  Call r16, index.Box.open<Visitor>
+    6  Call r16, index.Box.open<Visitor>    ; 35:49
     7  Move r0, r16
-    8  IsFailure r21, r0
+    8  IsFailure r21, r0                    ; 35:24
     9  JumpIfFalse r21, -> 13
    10  LoadConst r22, "a visitor"           ; 35:81
    11  PanicWithCause r22, r0               ; 35:75
@@ -21,13 +21,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=33
    13  UnwrapOk r1, r0
    14  LoadConst r19, type Order            ; 36:33
    15  LoadConst r20, "b"                   ; 36:40
-   16  Call r19, index.Box.create<Order>    ; 36:22
+   16  Call r19, index.Box.create<Order>    ; 36:26
    17  Move r16, r19
    18  LoadConst r17, "{\"id\":7}"          ; 36:50
    19  LoadConst r18, type Order            ; 36:22
-   20  Call r16, index.Box.open<Order>
+   20  Call r16, index.Box.open<Order>      ; 36:45
    21  Move r2, r16
-   22  IsFailure r21, r2
+   22  IsFailure r21, r2                    ; 36:22
    23  JumpIfFalse r21, -> 27
    24  LoadConst r22, "an order"            ; 36:71
    25  PanicWithCause r22, r2               ; 36:65
@@ -148,7 +148,7 @@ fn index.reader#1 (src/index.sk8) params=1 captures=0 frame=15
    12  Move r12, r2                         ; 25:95
    13  Move r13, r3                         ; 25:76
    14  Move r14, r4
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 25:81
    16  Move r5, r11
    17  Return r5
 
@@ -170,7 +170,7 @@ fn index.Box.open<Visitor> (src/index.sk8) params=3 captures=0 frame=17
    12  Move r14, r4                         ; 20:67
    13  Move r15, r5                         ; 20:48
    14  Move r16, r6
-   15  Call r13, @skate.json.Json.decode
+   15  Call r13, @skate.json.Json.decode    ; 20:53
    16  Move r7, r13
    17  Return r7
 
@@ -199,7 +199,7 @@ fn index.Box.open<Order> (src/index.sk8) params=3 captures=0 frame=17
    12  Move r14, r4                         ; 20:67
    13  Move r15, r5                         ; 20:48
    14  Move r16, r6
-   15  Call r13, @skate.json.Json.decode
+   15  Call r13, @skate.json.Json.decode    ; 20:53
    16  Move r7, r13
    17  Return r7
 
@@ -229,11 +229,11 @@ fn index.viaBox<Visitor> (src/index.sk8) params=2 captures=0 frame=8
     ; r0=$Data r1=text
     0  LoadConst r6, type Visitor           ; 31:59
     1  LoadConst r7, "handed"               ; 31:66
-    2  Call r6, index.Box.create<Visitor>   ; 31:48
+    2  Call r6, index.Box.create<Visitor>   ; 31:52
     3  Move r3, r6
     4  Move r4, r1                          ; 31:81
     5  LoadConst r5, type Visitor           ; 31:48
-    6  Call r3, index.Box.open<Visitor>
+    6  Call r3, index.Box.open<Visitor>     ; 31:76
     7  Move r2, r3
     8  Return r2
 
@@ -255,7 +255,7 @@ fn index.reader#1<Visitor> (src/index.sk8) params=1 captures=0 frame=15
    12  Move r12, r2                         ; 25:95
    13  Move r13, r3                         ; 25:76
    14  Move r14, r4
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 25:81
    16  Move r5, r11
    17  Return r5
 
@@ -277,6 +277,6 @@ fn index.reader#1<Order> (src/index.sk8) params=1 captures=0 frame=15
    12  Move r12, r2                         ; 25:95
    13  Move r13, r3                         ; 25:76
    14  Move r14, r4
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 25:81
    16  Move r5, r11
    17  Return r5

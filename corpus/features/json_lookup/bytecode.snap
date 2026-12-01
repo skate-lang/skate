@@ -20,9 +20,9 @@ fn index.document (src/index.sk8) params=0 captures=0 frame=17
    12  Move r12, r1                         ; 11:9
    13  Move r13, r2                         ; 9:5
    14  Move r14, r3
-   15  Call r11, @skate.json.Json.decode
+   15  Call r11, @skate.json.Json.decode    ; 9:10
    16  Move r4, r11
-   17  IsFailure r15, r4
+   17  IsFailure r15, r4                    ; 9:5
    18  JumpIfFalse r15, -> 22
    19  LoadConst r16, "the document is JSON" ; 12:16
    20  PanicWithCause r16, r4               ; 12:10
@@ -66,9 +66,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
    30  Jump -> 35
    31  Move r33, r5
    32  LoadConst r34, type string           ; 33:49
-   33  Call r33, @skate.json.Json.readAs    ; 33:15
+   33  Call r33, @skate.json.Json.readAs    ; 33:42
    34  Move r16, r33
-   35  IsNull r35, r16
+   35  IsNull r35, r16                      ; 33:15
    36  JumpIfFalse r35, -> 38
    37  LoadConst r16, "none"                ; 33:60
    38  Copy r6, r2                          ; 34:15
@@ -86,9 +86,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
    50  Jump -> 55
    51  Move r40, r7
    52  LoadConst r41, type string           ; 34:33
-   53  Call r40, @skate.json.Json.readAs    ; 34:15
+   53  Call r40, @skate.json.Json.readAs    ; 34:26
    54  Move r17, r40
-   55  IsNull r42, r17
+   55  IsNull r42, r17                      ; 34:15
    56  JumpIfFalse r42, -> 58
    57  LoadConst r17, "none"                ; 34:44
    58  Copy r43, r0                         ; 35:16
@@ -101,9 +101,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
    65  Jump -> 70
    66  Move r46, r8
    67  LoadConst r47, type decimal          ; 35:41
-   68  Call r46, @skate.json.Json.readAs    ; 35:16
+   68  Call r46, @skate.json.Json.readAs    ; 35:34
    69  Move r18, r46
-   70  IsNull r48, r18
+   70  IsNull r48, r18                      ; 35:16
    71  JumpIfFalse r48, -> 73
    72  LoadConst r18, 0d                    ; 35:53
    73  Copy r49, r0                         ; 36:16
@@ -116,13 +116,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
    80  Jump -> 85
    81  Move r52, r9
    82  LoadConst r53, type integer          ; 36:39
-   83  Call r52, @skate.json.Json.readAs    ; 36:16
+   83  Call r52, @skate.json.Json.readAs    ; 36:32
    84  Move r19, r52
-   85  IsNull r54, r19
+   85  IsNull r54, r19                      ; 36:16
    86  JumpIfFalse r54, -> 88
    87  LoadInt r19, 0                       ; 36:51
    88  Copy r55, r0                         ; 37:15
-   89  Call r55, @skate.json.Json.keys
+   89  Call r55, @skate.json.Json.keys      ; 37:23
    90  Move r10, r55
    91  IsNull r56, r10
    92  JumpIfFalse r56, -> 95
@@ -130,9 +130,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
    94  Jump -> 99
    95  Move r57, r10
    96  LoadConst r58, ","                   ; 37:34
-   97  Call r57, @skate.array.string[].join ; 37:15
+   97  Call r57, @skate.array.string[].join ; 37:29
    98  Move r20, r57
-   99  IsNull r59, r20
+   99  IsNull r59, r20                      ; 37:15
   100  JumpIfFalse r59, -> 102
   101  LoadConst r20, "not an object"       ; 37:42
   102  Copy r61, r0                         ; 40:17
@@ -150,9 +150,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
   114  LoadNull r22
   115  Jump -> 119
   116  Move r67, r11
-  117  Call r67, @skate.json.Json.isNull
+  117  Call r67, @skate.json.Json.isNull    ; 41:32
   118  Move r22, r67
-  119  IsNull r68, r22
+  119  IsNull r68, r22                      ; 41:15
   120  JumpIfFalse r68, -> 122
   121  LoadBool r22, false                  ; 41:42
   122  Move r12, r2                         ; 44:20
@@ -183,9 +183,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
   147  Jump -> 152
   148  Move r81, r13
   149  LoadConst r82, type string           ; 47:44
-  150  Call r81, @skate.json.Json.readAs    ; 47:19
+  150  Call r81, @skate.json.Json.readAs    ; 47:37
   151  Move r24, r81
-  152  IsNull r83, r24
+  152  IsNull r83, r24                      ; 47:19
   153  JumpIfFalse r83, -> 155
   154  LoadConst r24, "none"                ; 47:55
   155  Move r84, r0                         ; 49:17
@@ -198,9 +198,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=102
   162  Jump -> 167
   163  Move r87, r14
   164  LoadConst r88, type { name: string, tags: string[] } ; 49:41
-  165  Call r87, @skate.json.Json.readAs    ; 49:17
+  165  Call r87, @skate.json.Json.readAs    ; 49:34
   166  Move r15, r87
-  167  IsNull r89, r15
+  167  IsNull r89, r15                      ; 49:17
   168  JumpIfFalse r89, -> 171
   169  LoadNull r25
   170  Jump -> 173

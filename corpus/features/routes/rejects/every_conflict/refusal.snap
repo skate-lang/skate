@@ -3,25 +3,25 @@ source: crates/skate-conformance/tests/features.rs
 description: "`finish` reports every conflict in a table at once, each with both of its routes, not only the first it finds: two pairs that conflict for reasons of their own, and a route between them that conflicts with neither"
 ---
 error[E0692]: the routes `GET /entries/:id` and `GET /entries/:slug` conflict
-   ╭▸ src/index.sk8:22:18
+   ╭▸ src/index.sk8:26:6
    │
-22 │ constant pages = Routes.create()
-   │                  ┯━━━━━
-   │                  │
-   │                  adds `GET /entries/:slug`
-   │                  adds `GET /entries/:id`, which it conflicts with
+23 │     .add('GET', '/entries/:id', handleEntry)
+   │      ─── adds `GET /entries/:id`, which it conflicts with
+   ‡
+26 │     .add('GET', '/entries/:slug', handleSlug)
+   │      ━━━ adds `GET /entries/:slug`
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
    ╰ help: make one more specific, with a literal segment, or remove one
 
 error[E0692]: the routes `GET /files/:name` and `GET /files/:name(\w+)` conflict
-   ╭▸ src/index.sk8:22:18
+   ╭▸ src/index.sk8:27:6
    │
-22 │ constant pages = Routes.create()
-   │                  ┯━━━━━
-   │                  │
-   │                  adds `GET /files/:name(\w+)`
-   │                  adds `GET /files/:name`, which it conflicts with
+25 │     .add('GET', '/files/:name', handleName)
+   │      ─── adds `GET /files/:name`, which it conflicts with
+26 │     .add('GET', '/entries/:slug', handleSlug)
+27 │     .add('GET', '/files/:name(\\w+)', handleName)
+   │      ━━━ adds `GET /files/:name(\w+)`
    │
    ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
    ╰ help: make one more specific, with a literal segment, or remove one

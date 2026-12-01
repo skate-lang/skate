@@ -11,9 +11,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
     ; () => { kinds: string, named: string, position: null | integer, same: string, services: integer }
     ; r0=result r1=again r2=byService r3=entry r4=entry r5=entry
     0  LoadConst r6, "sqlite::memory:"      ; 38:50
-    1  Call r6, @skate.sql.Database.configure ; 38:31
+    1  Call r6, @skate.sql.Database.configure ; 38:40
     2  Move r0, r6
-    3  IsFailure r7, r0
+    3  IsFailure r7, r0                     ; 38:31
     4  JumpIfFalse r7, -> 8
     5  LoadConst r8, "again"                ; 38:78
     6  PanicWithCause r8, r0                ; 38:72
@@ -26,19 +26,19 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
    13  LoadGlobal r8, g15 database          ; 40:19
    14  LoadConst r9, "database"             ; 40:29
    15  Move r7, r2                          ; 40:5
-   16  Call r7, @skate.map.Map.set
+   16  Call r7, @skate.map.Map.set          ; 40:15
    17  Move r2, r8
    18  Move r6, r7
    19  LoadGlobal r8, g16 cache             ; 41:19
    20  LoadConst r9, "cache"                ; 41:26
    21  Move r7, r2                          ; 41:5
-   22  Call r7, @skate.map.Map.set
+   22  Call r7, @skate.map.Map.set          ; 41:15
    23  Move r2, r8
    24  Move r6, r7
    25  LoadGlobal r8, g17 client            ; 42:19
    26  LoadConst r9, "client"               ; 42:27
    27  Move r7, r2                          ; 42:5
-   28  Call r7, @skate.map.Map.set
+   28  Call r7, @skate.map.Map.set          ; 42:15
    29  Move r2, r8
    30  Move r6, r7
    31  LoadGlobal r17, g15 database         ; 44:18
@@ -100,7 +100,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
    87  LoadGlobal r50, g17 client           ; 48:37
    88  MakeArray r46, r48, 3                ; 48:19
    89  LoadGlobal r47, g17 client           ; 48:53
-   90  Call r46, @skate.array.$Item[].indexOf ; 48:19
+   90  Call r46, @skate.array.$Item[].indexOf ; 48:45
    91  Move r9, r46
    92  LoadGlobal r54, g15 database         ; 49:17
    93  LoadGlobal r55, g15 database         ; 49:29
@@ -113,7 +113,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
   100  ToText r57, r58, s64
   101  ConcatStr r10, r51, r57              ; 49:15
   102  LoadGlobal r60, g18 services         ; 50:19
-  103  Call r60, @skate.set.Set.length
+  103  Call r60, @skate.set.Set.length      ; 50:28
   104  Move r11, r60
   105  MakeRecord r6, { kinds: string, named: string, position: integer | null, same: string, services: integer }, r7 ; 43:12
   106  Return r6
@@ -122,9 +122,9 @@ fn index.database (src/index.sk8) params=0 captures=0 frame=5
     ; () => Result<Database | Redis | HttpClient, $Error>
     ; r0=result
     0  LoadConst r2, "sqlite::memory:"      ; 24:49
-    1  Call r2, @skate.sql.Database.configure ; 24:30
+    1  Call r2, @skate.sql.Database.configure ; 24:39
     2  Move r0, r2
-    3  IsFailure r3, r0
+    3  IsFailure r3, r0                     ; 24:30
     4  JumpIfFalse r3, -> 8
     5  LoadConst r4, "database"             ; 24:77
     6  PanicWithCause r4, r0                ; 24:71
@@ -159,9 +159,9 @@ fn index.cache (src/index.sk8) params=0 captures=0 frame=24
    21  Move r19, r2
    22  Move r20, r3
    23  Move r21, r4
-   24  Call r17, @skate.redis.Redis.configure
+   24  Call r17, @skate.redis.Redis.configure ; 25:33
    25  Move r5, r17
-   26  IsFailure r22, r5
+   26  IsFailure r22, r5                    ; 25:27
    27  JumpIfFalse r22, -> 31
    28  LoadConst r23, "cache"               ; 25:78
    29  PanicWithCause r23, r5               ; 25:72
@@ -204,9 +204,9 @@ fn index.client (src/index.sk8) params=0 captures=0 frame=31
    29  Move r26, r3
    30  Move r27, r4
    31  Move r28, r5
-   32  Call r23, @skate.http.HttpClient.configure
+   32  Call r23, @skate.http.HttpClient.configure ; 26:39
    33  Move r6, r23
-   34  IsFailure r29, r6
+   34  IsFailure r29, r6                    ; 26:28
    35  JumpIfFalse r29, -> 39
    36  LoadConst r30, "client"              ; 26:85
    37  PanicWithCause r30, r6               ; 26:79

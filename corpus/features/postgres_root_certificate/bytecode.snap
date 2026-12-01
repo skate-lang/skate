@@ -6,7 +6,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=12
     ; (url: string) => string
     ; r0=url r1=matched r2=error
     0  Move r4, r0                          ; 9:71
-    1  Call r4, @skate.sql.Database.configure ; 9:52
+    1  Call r4, @skate.sql.Database.configure ; 9:61
     2  Move r1, r4
     3  IsFailure r6, r1                     ; 9:45
     4  LoadBool r5, false
@@ -24,7 +24,7 @@ fn index.outcome (src/index.sk8) params=1 captures=0 frame=12
    16  JumpIfFalse r8, -> 22
    17  UnwrapFailure r2, r1
    18  Move r11, r2                         ; 11:34
-   19  Call r11, @skate.errors.ConfigurationError.message
+   19  Call r11, @skate.errors.ConfigurationError.message ; 11:40
    20  Move r3, r11
    21  Jump -> 23                           ; 9:45
    22  Unreachable
@@ -42,7 +42,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=15
     6  Move r2, r0                          ; 27:9
     7  Move r7, r1                          ; 28:18
     8  LoadConst r8, "/postgres_root_certificate/certs/missing.pem` can't be read" ; 28:35
-    9  Call r7, @skate.string.string.contains ; 28:18
+    9  Call r7, @skate.string.string.contains ; 28:26
    10  Move r3, r7
    11  LoadConst r9, "postgres://ann@other.example.com/app" ; 31:23
    12  Call r9, index.outcome               ; 31:15

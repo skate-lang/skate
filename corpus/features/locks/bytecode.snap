@@ -6,7 +6,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
     ; () => { first: string, other: string, ownBusy: string }
     ; r0=wait r1=arg0 r2=arg1 r3=arg2 r4=result r5=lock r6=heldBefore r7=heldAfter r8=arg0 r9=arg1 r10=arg2 r11=result r12=again r13=arg0 r14=arg1 r15=arg2 r16=result r17=other r18=arg0 r19=arg1 r20=arg2 r21=twice r22=tested r23=busy
     0  LoadInt r24, 1                       ; 9:42
-    1  Call r24, @skate.timestamp.Duration.fromSeconds ; 9:21
+    1  Call r24, @skate.timestamp.Duration.fromSeconds ; 9:30
     2  Move r0, r24
     3  LoadConst r1, "counter/visits"       ; 10:34
     4  Copy r2, r0                          ; 10:52
@@ -17,22 +17,22 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
     9  Move r26, r1                         ; 10:34
    10  Move r27, r2                         ; 10:52
    11  Move r28, r3                         ; 10:21
-   12  Call r26, @skate.lock.Lock.acquire
+   12  Call r26, @skate.lock.Lock.acquire   ; 10:26
    13  Move r4, r26
-   14  IsFailure r29, r4
+   14  IsFailure r29, r4                    ; 10:21
    15  JumpIfFalse r29, -> 19
    16  LoadConst r30, "free"                ; 10:67
    17  PanicWithCause r30, r4               ; 10:61
    18  Jump -> 20                           ; 10:21
    19  UnwrapOk r5, r4
    20  Copy r24, r5                         ; 11:27
-   21  Call r24, @skate.lock.Lock.held
+   21  Call r24, @skate.lock.Lock.held      ; 11:32
    22  Move r6, r24
    23  Copy r25, r5                         ; 12:5
-   24  Call r25, @skate.lock.Lock.release
+   24  Call r25, @skate.lock.Lock.release   ; 12:10
    25  Move r24, r25
    26  Move r24, r5                         ; 13:26
-   27  Call r24, @skate.lock.Lock.held
+   27  Call r24, @skate.lock.Lock.held      ; 13:31
    28  Move r7, r24
    29  LoadConst r8, "counter/visits"       ; 15:35
    30  Move r9, r0                          ; 15:53
@@ -43,9 +43,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    35  Move r26, r8                         ; 15:35
    36  Move r27, r9                         ; 15:53
    37  Move r28, r10                        ; 15:22
-   38  Call r26, @skate.lock.Lock.acquire
+   38  Call r26, @skate.lock.Lock.acquire   ; 15:27
    39  Move r11, r26
-   40  IsFailure r29, r11
+   40  IsFailure r29, r11                   ; 15:22
    41  JumpIfFalse r29, -> 45
    42  LoadConst r30, "free again"          ; 15:68
    43  PanicWithCause r30, r11              ; 15:62
@@ -53,7 +53,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    45  UnwrapOk r12, r11
    46  LoadConst r13, "counter/other"       ; 17:35
    47  LoadInt r24, 0                       ; 17:73
-   48  Call r24, @skate.timestamp.Duration.fromSeconds ; 17:52
+   48  Call r24, @skate.timestamp.Duration.fromSeconds ; 17:61
    49  Move r14, r24
    50  Copy r25, r13                        ; 17:35
    51  Copy r26, r14                        ; 17:52
@@ -62,9 +62,9 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    54  Move r27, r13                        ; 17:35
    55  Move r28, r14                        ; 17:52
    56  Move r29, r15                        ; 17:22
-   57  Call r27, @skate.lock.Lock.acquire
+   57  Call r27, @skate.lock.Lock.acquire   ; 17:27
    58  Move r16, r27
-   59  IsFailure r30, r16
+   59  IsFailure r30, r16                   ; 17:22
    60  JumpIfFalse r30, -> 64
    61  LoadConst r31, "free"                ; 17:86
    62  PanicWithCause r31, r16              ; 17:80
@@ -72,7 +72,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    64  UnwrapOk r17, r16
    65  LoadConst r18, "counter/visits"      ; 21:35
    66  LoadInt r24, 0                       ; 21:74
-   67  Call r24, @skate.timestamp.Duration.fromSeconds ; 21:53
+   67  Call r24, @skate.timestamp.Duration.fromSeconds ; 21:62
    68  Move r19, r24
    69  Copy r25, r18                        ; 21:35
    70  Copy r26, r19                        ; 21:53
@@ -81,7 +81,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    73  Move r27, r18                        ; 21:35
    74  Move r28, r19                        ; 21:53
    75  Move r29, r20                        ; 21:22
-   76  Call r27, @skate.lock.Lock.acquire
+   76  Call r27, @skate.lock.Lock.acquire   ; 21:27
    77  Move r21, r27
    78  Move r22, r21                        ; 22:22
    79  IsFailure r25, r22
@@ -101,18 +101,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=45
    93  LoadConst r34, " "
    94  ConcatStr r28, r29, r34
    95  Copy r37, r12                        ; 24:43
-   96  Call r37, @skate.lock.Lock.held
+   96  Call r37, @skate.lock.Lock.held      ; 24:49
    97  Move r36, r37
    98  ToText r35, r36, s64
    99  ConcatStr r25, r28, r35              ; 24:16
   100  Move r39, r17                        ; 25:18
-  101  Call r39, @skate.lock.Lock.held
+  101  Call r39, @skate.lock.Lock.held      ; 25:24
   102  Move r38, r39
   103  ToText r26, r38, s64                 ; 25:16
   104  LoadConst r41, " "                   ; 26:18
   105  ConcatStr r40, r23, r41
   106  Move r44, r12                        ; 26:27
-  107  Call r44, @skate.lock.Lock.held
+  107  Call r44, @skate.lock.Lock.held      ; 26:33
   108  Move r43, r44
   109  ToText r42, r43, s64
   110  ConcatStr r27, r40, r42              ; 26:18
