@@ -1,0 +1,54 @@
+// feature: a route's literal beyond ASCII is matched as a browser sends it, percent-encoded as UTF-8 in NFC, and filled the same way, so `/café` answers `/caf%C3%A9`
+// describes: "@skate.http.sk8"
+// expect: { decomposed: '404', encoded: '200 menu', filled: '/caf%C3%A9/menus/7', fromDecomposed: '/caf%C3%A9', item: '200 menu 7' }
+
+import @skate.http [Request, Response, Route, Routes];
+import @skate.test [createResponse];
+
+constant handleMenu = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('menu'));
+
+constant handleItem = (
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText(`menu {request.params.id}`));
+
+type Context = { site: string };
+
+constant pages = Routes.create(Context)
+    .add('GET', '/café', handleMenu)
+    .add('GET', '/café/menus/:id', handleItem)
+    .finish();
+
+constant run = (path: string): string => {
+    constant sent = pages.dispatch(
+        Request.create('GET', path),
+        createResponse(),
+        { site: 'test' },
+    ).catch((error) => ok(createResponse().answer(error)));
+    return '404' if (sent.status == 404);
+    return `{sent.status} {string(sent.body) ?? panic('the body is text')}`;
+};
+
+constant itemRoute = Route.create('/café/menus/:id', type { id: integer });
+
+// `e` then U+0301, the combining acute accent: the same text as `é` in
+// NFC, which is how the route is matched and filled.
+constant decomposedRoute = Route.create('/cafe\u{301}', type {});
+
+export constant main = (): {
+    decomposed: string,
+    encoded: string,
+    filled: string,
+    fromDecomposed: string,
+    item: string,
+} => ({
+    // A client that sends the decomposed form gets nothing: a link from
+    // `fill` never does.
+    decomposed: run('/cafe%CC%81'),
+    // What every browser sends for `/café`.
+    encoded: run('/caf%C3%A9'),
+    filled: itemRoute.fill({ id: 7 }),
+    fromDecomposed: decomposedRoute.fill({}),
+    item: run('/caf%C3%A9/menus/7'),
+});

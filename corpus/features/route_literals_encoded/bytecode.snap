@@ -1,0 +1,197 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route's literal beyond ASCII is matched as a browser sends it, percent-encoded as UTF-8 in NFC, and filled the same way, so `/café` answers `/caf%C3%A9`"
+---
+global g15 pages = index.pages
+global g16 itemRoute = index.itemRoute
+global g17 decomposedRoute = index.decomposedRoute
+
+fn index.handleMenu (src/index.sk8) params=2 captures=0 frame=6
+    ; (request: Request<{}>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  Move r4, r1                          ; 9:8
+    1  LoadConst r5, "menu"                 ; 9:25
+    2  Call r4, @skate.http.$M extends Message.setText ; 9:17
+    3  Move r3, r4
+    4  MakeOk r2, r3                        ; 9:5
+    5  Return r2
+
+fn index.handleItem (src/index.sk8) params=2 captures=0 frame=10
+    ; (request: Request<{ id: integer }>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  Move r4, r1                          ; 14:34
+    1  LoadConst r6, "menu "                ; 14:51
+    2  GetField r9, r0, .params, #4         ; 14:58
+    3  GetField r8, r9, .id, #0
+    4  ToText r7, r8, s64
+    5  ConcatStr r5, r6, r7                 ; 14:51
+    6  Call r4, @skate.http.$M extends Message.setText ; 14:43
+    7  Move r3, r4
+    8  MakeOk r2, r3                        ; 14:31
+    9  Return r2
+
+fn index.run (src/index.sk8) params=1 captures=0 frame=49
+    ; (path: string) => string
+    ; r0=path r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=result r9=sent r10=result
+    0  LoadGlobal r11, g15 pages            ; 24:21
+    1  LoadConst r1, "GET"                  ; 25:24
+    2  Move r2, r0                          ; 25:31
+    3  Copy r15, r1                         ; 25:24
+    4  Copy r16, r2                         ; 25:31
+    5  Call r15, @skate.http.Request.create#default.query ; 25:9
+    6  Move r3, r15
+    7  Copy r17, r1                         ; 25:24
+    8  Copy r18, r2                         ; 25:31
+    9  Copy r19, r3                         ; 25:9
+   10  Call r17, @skate.http.Request.create#default.headers
+   11  Move r4, r17
+   12  Copy r20, r1                         ; 25:24
+   13  Copy r21, r2                         ; 25:31
+   14  Copy r22, r3                         ; 25:9
+   15  Copy r23, r4
+   16  Call r20, @skate.http.Request.create#default.body
+   17  Move r5, r20
+   18  Copy r24, r1                         ; 25:24
+   19  Copy r25, r2                         ; 25:31
+   20  Copy r26, r3                         ; 25:9
+   21  Copy r27, r4
+   22  Copy r28, r5
+   23  Call r24, @skate.http.Request.create#default.params
+   24  Move r6, r24
+   25  Copy r29, r1                         ; 25:24
+   26  Copy r30, r2                         ; 25:31
+   27  Copy r31, r3                         ; 25:9
+   28  Copy r32, r4
+   29  Copy r33, r5
+   30  Copy r34, r6
+   31  Call r29, @skate.http.Request.create#default.clientAddress
+   32  Move r7, r29
+   33  Move r35, r1                         ; 25:24
+   34  Move r36, r2                         ; 25:31
+   35  Move r37, r3                         ; 25:9
+   36  Move r38, r4
+   37  Move r39, r5
+   38  Move r40, r6
+   39  Move r41, r7
+   40  LoadConst r42, type {}
+   41  Call r35, @skate.http.Request.create ; 25:17
+   42  Move r12, r35
+   43  Call r43, @skate.test.createResponse ; 26:9
+   44  Move r13, r43
+   45  LoadConst r44, "test"                ; 27:17
+   46  MakeRecord r14, Context, r44         ; 27:9
+   47  Call r11, @skate.http.Router.dispatch ; 24:27
+   48  Move r8, r11
+   49  IsFailure r45, r8                    ; 24:21
+   50  JumpIfFalse r45, -> 57
+   51  MakeClosure r47, index.run#1         ; 28:13
+   52  Move r46, r47
+   53  UnwrapFailure r48, r8                ; 24:21
+   54  CallClosure r46, r48, 1
+   55  Move r9, r48
+   56  Jump -> 58
+   57  UnwrapOk r9, r8
+   58  GetField r12, r9, .status, #2        ; 29:22
+   59  LoadInt r13, 404                     ; 29:37
+   60  Eq r11, r12, r13                     ; 29:22
+   61  JumpIfFalse r11, -> 64
+   62  LoadConst r14, "404"                 ; 29:12
+   63  Return r14
+   64  GetField r14, r9, .status, #2        ; 30:14
+   65  ToText r13, r14, s64
+   66  LoadConst r15, " "                   ; 30:12
+   67  ConcatStr r12, r13, r15
+   68  GetField r17, r9, .body, #1          ; 30:35
+   69  CallNative r17, native text_from_bytes, 1 ; 30:28
+   70  Move r10, r17
+   71  IsFailure r18, r10
+   72  JumpIfFalse r18, -> 76
+   73  LoadConst r19, "the body is text"    ; 30:55
+   74  PanicWithCause r19, r10              ; 30:49
+   75  Jump -> 77                           ; 30:28
+   76  UnwrapOk r16, r10
+   77  ConcatStr r11, r12, r16              ; 30:12
+   78  Return r11
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    ; () => { decomposed: string, encoded: string, filled: string, fromDecomposed: string, item: string }
+    0  LoadConst r6, "/cafe%CC%81"          ; 48:21
+    1  Call r6, index.run                   ; 48:17
+    2  Move r1, r6
+    3  LoadConst r7, "/caf%C3%A9"           ; 50:18
+    4  Call r7, index.run                   ; 50:14
+    5  Move r2, r7
+    6  LoadGlobal r8, g16 itemRoute         ; 51:13
+    7  LoadInt r10, 7                       ; 51:34
+    8  MakeRecord r9, { id: integer }, r10  ; 51:28
+    9  Call r8, @skate.http.Route.fill      ; 51:23
+   10  Move r3, r8
+   11  LoadGlobal r11, g17 decomposedRoute  ; 52:21
+   12  MakeRecord r12, {}, r13              ; 52:42
+   13  Call r11, @skate.http.Route.fill     ; 52:37
+   14  Move r4, r11
+   15  LoadConst r14, "/caf%C3%A9/menus/7"  ; 53:15
+   16  Call r14, index.run                  ; 53:11
+   17  Move r5, r14
+   18  MakeRecord r0, { decomposed: string, encoded: string, filled: string, fromDecomposed: string, item: string }, r1 ; 45:7
+   19  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Router<Context>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type Context           ; 18:32
+    1  Move r14, r0
+    2  Call r14, @skate.http.Routes.create#default.checkOrigin ; 18:18
+    3  Move r1, r14
+    4  LoadConst r15, type Context          ; 18:32
+    5  Move r16, r1                         ; 18:18
+    6  Call r15, @skate.http.Routes.create<Context> ; 18:25
+    7  Move r9, r15
+    8  LoadConst r10, "GET"                 ; 19:10
+    9  LoadConst r11, "/café"              ; 19:17
+   10  MakeClosure r12, index.handleMenu    ; 19:26
+   11  LoadConst r13, type {}               ; 18:18
+   12  Call r9, @skate.http.Routes.add<{}>  ; 19:6
+   13  Move r4, r9
+   14  LoadConst r5, "GET"                  ; 20:10
+   15  LoadConst r6, "/café/menus/:id"     ; 20:17
+   16  MakeClosure r7, index.handleItem     ; 20:36
+   17  LoadConst r8, type { id: integer }   ; 18:18
+   18  Call r4, @skate.http.Routes.add<{ id: integer }> ; 20:6
+   19  Move r3, r4
+   20  Call r3, @skate.http.Routes.finish   ; 21:6
+   21  Move r2, r3
+   22  Return r2
+
+fn index.run#1 (src/index.sk8) params=1 captures=0 frame=11
+    ; (error: Error) => Response
+    ; r0=error r1=arg0 r2=arg1 r3=arg2
+    0  Call r5, @skate.test.createResponse  ; 28:27
+    1  Move r1, r5
+    2  Move r2, r0                          ; 28:51
+    3  Copy r6, r1                          ; 28:27
+    4  Copy r7, r2                          ; 28:51
+    5  Call r6, @skate.http.answer#default.format ; 28:27
+    6  Move r3, r6
+    7  Move r8, r1
+    8  Move r9, r2                          ; 28:51
+    9  Move r10, r3                         ; 28:27
+   10  Call r8, @skate.http.Response.answer ; 28:44
+   11  Move r4, r8
+   12  Return r4
+
+fn index.itemRoute (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{ id: integer }>, $Error>
+    0  LoadConst r1, "/café/menus/:id"     ; 33:35
+    1  LoadConst r2, type { id: integer }   ; 33:54
+    2  Call r1, @skate.http.Route.create    ; 33:28
+    3  Move r0, r1
+    4  Return r0
+
+fn index.decomposedRoute (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{}>, $Error>
+    0  LoadConst r1, "/cafe\u{301}"         ; 37:41
+    1  LoadConst r2, type {}                ; 37:57
+    2  Call r1, @skate.http.Route.create    ; 37:34
+    3  Move r0, r1
+    4  Return r0

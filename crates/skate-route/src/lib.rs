@@ -215,7 +215,7 @@ impl Parser<'_> {
         let mut text = String::new();
         let flush = |parts: &mut Vec<Part>, text: &mut String| {
             if !text.is_empty() {
-                parts.push(Part::Text(std::mem::take(text)));
+                parts.push(Part::Text(encode_literal(&std::mem::take(text))));
             }
         };
         while let Some(c) = self.peek() {
@@ -687,6 +687,27 @@ fn write_parts(parts: &[Part], out: &mut String) {
     }
 }
 
+/// A literal as a browser sends it in a path, which is how it's matched
+/// and filled: text beyond ASCII in NFC, percent-encoded as UTF-8
+/// (`café` is `caf%C3%A9`). ASCII stays as written.
+fn encode_literal(text: &str) -> String {
+    use unicode_normalization::UnicodeNormalization as _;
+    if text.is_ascii() {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for c in text.nfc() {
+        if c.is_ascii() {
+            out.push(c);
+        } else {
+            for byte in c.encode_utf8(&mut [0; 4]).bytes() {
+                let _ = write!(out, "%{byte:02X}");
+            }
+        }
+    }
+    out
+}
+
 /// Percent-encodes a value for one path segment: everything but the
 /// characters a segment may hold as they are (RFC 3986 `pchar`).
 pub fn encode_segment(value: &str) -> String {
@@ -1095,6 +1116,24 @@ mod tests {
         );
         assert!(parse("/a/{b").is_err());
         assert!(parse("/a?").is_err());
+    }
+
+    #[test]
+    fn a_literal_beyond_ascii_is_matched_as_a_browser_sends_it() {
+        // `café` written precomposed and decomposed (`e` and U+0301)
+        // are one literal, in NFC, as a browser encodes it.
+        for source in ["/caf\u{E9}/:id", "/cafe\u{301}/:id"] {
+            let pattern = p(source);
+            let regex = regex::Regex::new(&pattern.regex()).expect("a regex");
+            assert!(regex.is_match("/caf%C3%A9/7"), "{source}");
+            assert!(!regex.is_match("/caf\u{E9}/7"), "{source}");
+            assert!(!regex.is_match("/cafe%CC%81/7"), "{source}");
+            assert_eq!(
+                pattern.fill(&|_| vec!["7".to_string()]),
+                Ok("/caf%C3%A9/7".to_string())
+            );
+        }
+        assert_eq!(p("/a.b-c_d~").fill(&|_| Vec::new()), Ok("/a.b-c_d~".into()));
     }
 
     #[test]

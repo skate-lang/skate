@@ -200,7 +200,10 @@
 //!   (`/entries/abc`, or `042`, since a path's integers have one spelling)
 //!   doesn't take the request, so a less specific one may. Matching
 //!   splits the raw path into segments before decoding each, so `%2F`
-//!   stays inside its segment.
+//!   stays inside its segment. A literal beyond ASCII is matched as a
+//!   browser sends it, percent-encoded as UTF-8 in NFC: `/café` takes
+//!   `/caf%C3%A9`, and [Route.fill] writes it so. A client that sends
+//!   the decomposed form (`e` and a combining accent) gets a 404.
 //! - **Two routes for one method that a path could match with neither
 //!   more specific conflict**, two parameters of different kinds at one
 //!   position included. **`finish` checks every pair**, however the table

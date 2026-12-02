@@ -113,6 +113,10 @@ do for you.
 
 ### Other changes
 
+- **A route's literal beyond ASCII matches what a browser sends**:
+  `/café` is matched, and filled, as `/caf%C3%A9`, UTF-8 in NFC. It
+  matched only the raw UTF-8, which no browser sends, so such a route
+  passed `skate check` and answered 404.
 - **A deeply nested value no longer crashes the server.** A linked
   list built in a loop, 100,000 nodes deep, overflowed the worker's
   stack when it was compared with `==`, used as a `Map` key or `Set`
