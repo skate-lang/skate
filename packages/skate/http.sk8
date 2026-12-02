@@ -506,11 +506,21 @@
 //!   sends.
 //! - **The scheme comes with it.** The server speaks plain HTTP (a proxy
 //!   terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-//!   proxy says otherwise: `x-forwarded-proto: https` (its last value,
-//!   which the connecting proxy wrote) or the client's element's
-//!   `proto=https` with `forwardedHeader = 'forwarded'` make it `'https'`,
-//!   and the port `host` leaves out is then 443. The same header from
-//!   anyone else changes nothing.
+//!   proxy says otherwise: `x-forwarded-proto: https` or the client's
+//!   element's `proto=https` with `forwardedHeader = 'forwarded'` make
+//!   it `'https'`, and the port `host` leaves out is then 443. The same
+//!   header from anyone else changes nothing. **The proxy must set
+//!   `x-forwarded-proto`, replacing the client's** (nginx:
+//!   `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
+//!   header it isn't told to set, so without that line a visitor's own
+//!   `https` arrives as if nginx said it, which the server can't tell
+//!   apart. Two values (the client's and an appending proxy's) can't be
+//!   told apart either, so the scheme is then `'http'`. `proto=` in
+//!   `forwarded` is in the element the proxy wrote, so it needs no such
+//!   line.
+//! - **An address may carry the port the proxy saw**
+//!   (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
+//!   some proxies write it: the client is the address.
 //! - **So does the host.** `request.url.host` and `port` are the trusted
 //!   proxy's `x-forwarded-host` (its last value), or the client's
 //!   element's `host=` with `forwardedHeader = 'forwarded'`, and `Host`

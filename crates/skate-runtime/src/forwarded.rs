@@ -98,19 +98,26 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
             let hops = values("x-forwarded-for")
                 .into_iter()
                 .flat_map(|value| value.split(','))
-                .map(|entry| entry.trim().parse::<IpAddr>().ok())
+                .map(|entry| read_address(entry.trim()))
                 .map(|address| Hop {
                     address,
                     https: None,
                     host: None,
                 })
                 .collect::<Vec<_>>();
-            // The last value is the one the proxy that connected wrote.
-            let https = values("x-forwarded-proto")
+            // Read only when it's one value, which the proxy that
+            // connected set, replacing any the client sent. A proxy that
+            // doesn't set it passes the client's own through, and one
+            // that appends leaves the client's beside its own: two
+            // values can't say which is whose, so neither is taken.
+            let protos = values("x-forwarded-proto")
                 .into_iter()
                 .flat_map(|value| value.split(','))
-                .next_back()
-                .map(|proto| proto.trim().eq_ignore_ascii_case("https"));
+                .collect::<Vec<_>>();
+            let https = match protos.as_slice() {
+                [proto] => Some(proto.trim().eq_ignore_ascii_case("https")),
+                _ => None,
+            };
             let host = values("x-forwarded-host")
                 .into_iter()
                 .flat_map(|value| value.split(','))
@@ -207,6 +214,20 @@ fn elements(value: &str) -> Vec<Hop> {
             hop
         })
         .collect()
+}
+
+/// An `x-forwarded-for` entry: an address, or one with the port the
+/// proxy saw (`192.0.2.60:4711`, `[2001:db8::17]:4711`), as some proxies
+/// write it; an IPv6 address with no port may be bare or bracketed.
+fn read_address(text: &str) -> Option<IpAddr> {
+    if let Ok(address) = text.parse::<IpAddr>() {
+        return Some(address);
+    }
+    if let Ok(socket) = text.parse::<std::net::SocketAddr>() {
+        return Some(socket.ip());
+    }
+    let inner = text.strip_prefix('[')?.strip_suffix(']')?;
+    inner.parse::<Ipv6Addr>().ok().map(IpAddr::V6)
 }
 
 /// A `for=` node: `192.0.2.60`, `192.0.2.60:4711`, `[2001:db8::17]` or
@@ -388,7 +409,7 @@ mod tests {
     #[test]
     fn a_header_that_doesnt_read_leaves_the_peer() {
         let loopback = proxies(&["127.0.0.1"], XForwardedFor);
-        for value in ["", "nonsense", "203.0.113.9:80", "6.6.6.6, garbage"] {
+        for value in ["", "nonsense", "203.0.113.9:x", "6.6.6.6, garbage", "[::1"] {
             let sent = headers(&[("x-forwarded-for", value)]);
             let sender = sender(peer("127.0.0.1"), &sent, &loopback);
             assert_eq!(client(&sender).as_deref(), Some("127.0.0.1"), "{value}");
@@ -413,12 +434,39 @@ mod tests {
             ("x-forwarded-proto", "http"),
         ]);
         assert!(!sender(peer("127.0.0.1"), &sent, &loopback).https);
-        // The last value is the connecting proxy's.
-        let sent = headers(&[
-            ("x-forwarded-for", "203.0.113.9"),
-            ("x-forwarded-proto", "http, https"),
-        ]);
-        assert!(sender(peer("127.0.0.1"), &sent, &loopback).https);
+        // Two values, one perhaps the client's beside the proxy's, in
+        // one line or two: neither is taken.
+        for sent in [
+            headers(&[
+                ("x-forwarded-for", "203.0.113.9"),
+                ("x-forwarded-proto", "http, https"),
+            ]),
+            headers(&[
+                ("x-forwarded-for", "203.0.113.9"),
+                ("x-forwarded-proto", "https"),
+                ("x-forwarded-proto", "https"),
+            ]),
+        ] {
+            assert!(!sender(peer("127.0.0.1"), &sent, &loopback).https);
+        }
+    }
+
+    /// Some proxies write the port they saw beside the address. Read as
+    /// the address alone; without it, every client became the proxy.
+    #[test]
+    fn an_entry_with_a_port_is_its_address() {
+        let loopback = proxies(&["127.0.0.1"], XForwardedFor);
+        for (value, expected) in [
+            ("203.0.113.9:4711", "203.0.113.9"),
+            ("[2001:db8::17]:4711", "2001:db8::17"),
+            ("[2001:db8::17]", "2001:db8::17"),
+            ("2001:db8::17", "2001:db8::17"),
+            ("6.6.6.6, 203.0.113.9:80, 127.0.0.1:5000", "203.0.113.9"),
+        ] {
+            let sent = headers(&[("x-forwarded-for", value)]);
+            let sender = sender(peer("127.0.0.1"), &sent, &loopback);
+            assert_eq!(client(&sender).as_deref(), Some(expected), "{value}");
+        }
     }
 
     #[test]

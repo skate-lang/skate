@@ -204,6 +204,13 @@ do for you.
 
 ### Other changes
 
+- **`x-forwarded-proto` from a trusted proxy is read only when it's one
+  value**, and a trusted proxy's `x-forwarded-for` entry may carry a
+  port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
+  client's beside a proxy's, made the scheme the last one's; now it's
+  `http`. An entry with a port didn't read, so every client was the
+  proxy. Behind nginx, set the header so a visitor's own doesn't pass
+  through: `proxy_set_header X-Forwarded-Proto $scheme;`.
 - **`escapeLike(text)` in `@skate.sql`** writes `\` before each `\`,
   `%` and `_`, so `` sql`… WHERE name LIKE {pattern} ESCAPE '\'` ``,
   with `` pattern = `%{escapeLike(search)}%` ``, finds what a visitor
