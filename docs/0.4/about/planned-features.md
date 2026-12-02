@@ -91,6 +91,16 @@ language as currently designed; this file lists what comes after it.
   says where a script or stylesheet comes from; a hash of the file it
   should be (`integrity`) would say what it is, so a changed file on a
   listed CDN isn't run.
+- **Rate limits and blocked addresses.** A limiter in its own file,
+  `@skate.ratelimit`: `RateLimiter.create(name, limit, window)`, then
+  `count(key)` to record an attempt (refused with 429 and `Retry-After`
+  over the limit), `check(key)` to ask without recording, and
+  `reset(key)`, its counts kept in the process or in Redis. Signing in
+  is a recipe over it, and so is marking an address as bad for a day: a
+  limiter with a limit of 1 and a long window. Beside it, a fixed list
+  in `skate.toml`, `[http] blockedAddresses`, of addresses and ranges
+  answered 403 before `onRequest`, and `IpAddress.mask` in
+  `@skate.network`, so a key or a block covers an IPv6 /64.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages
@@ -175,6 +185,17 @@ language as currently designed; this file lists what comes after it.
   each element an `Html` template with typed holes (`content`, plus
   `href`, `level`, `language`…), as i18n fills markup. Escaping and the
   URL check still apply. `topHeading` would become one case of it.
+- **A block list the program adds to**, `@skate.blocklist`:
+  `blocks.add(request.clientAddress, reason, duration)` from a handler
+  or a step, enforced by the server before `onRequest` (403) as
+  `blockedAddresses` is, kept in a JSON Lines file read at startup and
+  never watched, or in a database or Redis as sessions are. Not built
+  while a limiter with a long window does the same job: a saved block
+  outlives a restart, so a mistake such as a missing
+  `trustedProxies`, which blocks the proxy and so everyone, would
+  outlive one too. Worth building when blocked traffic visibly costs
+  workers, when people need to see who is blocked and why, or once
+  the server has a control socket.
 - **Bit operations as functions** (`combineBits`, `shiftBits`), never
   operators. Not needed yet: the QR encoder is native, and the registry
   needs none. Add them when a real Skate program, a binary format or
