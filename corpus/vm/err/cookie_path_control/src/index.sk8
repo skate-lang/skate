@@ -1,0 +1,11 @@
+// A cookie's path is written into its `set-cookie` header, so a line
+// break in it stops the run, naming the cookie's rule rather than the
+// header's. The path starts with `/` and has no `;`, so it passes the
+// cookie's other rules: only this one refuses it.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setCookie('theme', 'dark', path = '/a\nb');
+    return response.headers.get('set-cookie') ?? '';
+};

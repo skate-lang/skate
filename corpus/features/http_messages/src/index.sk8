@@ -1,6 +1,6 @@
 // feature: the message shape: `Headers` and `Query` as multi-maps, a `Url` taken apart, a `bytes` body read as text, and headers changed by deriving a copy
 // describes: "@skate.http.sk8"
-// expect: { added: 'a/b', body: 'hi', chained: '201/set-cookie', folded: 'application/json', keys: 'content-type,x-trace,set-cookie', missing: 'none/false/0', notText: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }
+// expect: { accepted: 'a<tab>café ☕/2', added: 'a/b', body: 'hi', chained: '201/set-cookie', folded: 'application/json', keys: 'content-type,x-trace,set-cookie', missing: 'none/false/0', notText: 'the bytes aren\'t valid UTF-8: the first byte that isn\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }
 
 import @skate.http [Headers, Message, Query, Request, Response, Url];
 
@@ -31,6 +31,7 @@ constant described = (message: Message): string =>
     string(message.body).catch((error) => ok(error.message));
 
 export constant main = (): {
+    accepted: string,
     added: string,
     body: string,
     chained: string,
@@ -62,7 +63,15 @@ export constant main = (): {
         .setHeader('content-type', 'text/plain')
         .addHeader('set-cookie', 'a')
         .removeHeader('content-type');
+    // A header's value can hold a tab and text beyond ASCII, which go
+    // as they are: only control characters are refused. A request may
+    // carry `content-length`, which a response can't set, since a
+    // client leaves it out when it sends one. The tab is shown as
+    // `<tab>`, which the expected result can spell.
+    constant noted = chained.setHeader('x-note', 'a\tcafé ☕');
+    constant sized = request.setHeader('content-length', '2');
     return {
+        accepted: `{(noted.headers.get('x-note') ?? 'none').split('\t').join('<tab>')}/{sized.headers.get('content-length') ?? 'none'}`,
         folded: request.headers.get('CONTENT-TYPE') ?? 'none',
         missing: `{request.headers.get('accept') ?? 'none'}/{request.headers.has('accept')}/{request.headers.getAll('accept').length}`,
         added: twice.headers.getAll('set-cookie').join('/'),

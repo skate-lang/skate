@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use bytes::Bytes;
 use indexmap::IndexMap;
+use skate_hub::headers::{Fault, check_name, check_value};
 use skate_vm::{Args, Blob, Json, Key, Shared, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
@@ -169,8 +170,38 @@ fn headers_keys(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     each_key(vm, args)
 }
 
+/// `Headers({ … })`: each name and value checked as `setHeader` checks
+/// them, but for the headers only a response can't set, since the
+/// value doesn't know which message it's for. The server checks those
+/// before it writes a response.
 fn headers_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    if let Value::Map(entries) = vm.arg(args, 0) {
+        for (name, value) in entries.iter() {
+            let name = name.0.as_str().to_ascii_lowercase();
+            check_name(&name)
+                .and_then(|()| check_value(value.as_str()))
+                .map_err(|fault| refuse_header(&name, &fault))?;
+        }
+    }
     from_map(vm, args, Fields::Headers)
+}
+
+/// The panic for a header that can't be sent, naming it and the rule.
+fn refuse_header(name: &str, fault: &Fault) -> Trap {
+    panic(fault.describe(name))
+}
+
+/// Checks a header a message is given: a name and value the server can
+/// write, and on a response, not one the server writes itself
+/// ([`skate_hub::headers::SERVER_OWNED`]). A request a client sends
+/// leaves those out itself.
+fn check_header(vm: &Vm<'_>, message: &Value, name: &str, value: &str) -> Result<(), Trap> {
+    let checked = if vm.is_std_record(message, "Response") {
+        skate_hub::headers::check_response_header(name, value)
+    } else {
+        check_name(name).and_then(|()| check_value(value))
+    };
+    checked.map_err(|fault| refuse_header(name, &fault))
 }
 
 fn query_get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -647,6 +678,8 @@ fn with_headers(
 
 fn set_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let value = vm.arg(args, 2).as_str().to_string();
+    let name = vm.arg(args, 1).as_str().to_ascii_lowercase();
+    check_header(vm, vm.arg(args, 0), &name, &value)?;
     with_headers(vm, args, |pairs, name| {
         // In place of the ones it had, where the first of them was.
         let at = pairs.iter().position(|(held, _)| held == name);
@@ -661,6 +694,8 @@ fn set_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn add_header(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let value = vm.arg(args, 2).as_str().to_string();
+    let name = vm.arg(args, 1).as_str().to_ascii_lowercase();
+    check_header(vm, vm.arg(args, 0), &name, &value)?;
     with_headers(vm, args, |pairs, name| {
         pairs.push((name.to_string(), value));
     })
@@ -983,6 +1018,7 @@ fn response_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`setBody` without bytes"));
     }
     let content_type = vm.arg(args, 2).as_str().to_string();
+    check_value(&content_type).map_err(|fault| refuse_header("content-type", &fault))?;
     let status = vm.field(vm.arg(args, 0), "status").as_int();
     derived(vm, args, status, Some(&content_type), body)
 }
@@ -1005,9 +1041,21 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             "{status} isn't a redirect status: use `Status.seeOther` (303, after a form), `Status.temporaryRedirect` (307) or `Status.permanentRedirect` (308)"
         )));
     }
-    if url.is_empty() || url.contains(['\r', '\n']) {
+    if url.is_empty() {
+        return Err(panic(
+            "can't redirect to \"\": a redirect needs a URL, such as `/`",
+        ));
+    }
+    // A control character can't go in the `location` header. It's
+    // refused rather than encoded: a line break in a URL is a bug in
+    // how it was built, not text to pass on.
+    if let Some(c) = url
+        .chars()
+        .find(|&c| skate_hub::headers::is_forbidden_in_value(c))
+    {
         return Err(panic(format!(
-            "can't redirect to {url:?}: a redirect needs a URL on one line"
+            "can't redirect to {url:?}: a URL can't hold {}; encode text that goes in one with `Url.encodeComponent`, or fill a route with it",
+            skate_hub::headers::describe_char(c)
         )));
     }
     let response = vm.arg(args, 0).clone();

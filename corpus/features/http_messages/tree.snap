@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { added: 'a/b', body: 'hi', chained: '201/set-cookie', folded: 'application/json', keys: 'content-type,x-trace,set-cookie', missing: 'none/false/0', notText: 'the bytes aren\\'t valid UTF-8: the first byte that isn\\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }"
+  COMMENT "// expect: { accepted: 'a<tab>café ☕/2', added: 'a/b', body: 'hi', chained: '201/set-cookie', folded: 'application/json', keys: 'content-type,x-trace,set-cookie', missing: 'none/false/0', notText: 'the bytes aren\\'t valid UTF-8: the first byte that isn\\'t part of a character is at 0', removed: 'false', replaced: 'text/plain', shown: 'http://example.test/caf%C3%A9?tag=a', stripped: 'new', url: '/café|/caf%C3%A9|a' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -335,6 +335,17 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "accepted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
@@ -735,12 +746,161 @@ SOURCE_FILE
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// A header's value can hold a tab and text beyond ASCII, which go"
+          WHITESPACE "\n    "
+          COMMENT "// as they are: only control characters are refused. A request may"
+          WHITESPACE "\n    "
+          COMMENT "// carry `content-length`, which a response can't set, since a"
+          WHITESPACE "\n    "
+          COMMENT "// client leaves it out when it sends one. The tab is shown as"
+          WHITESPACE "\n    "
+          COMMENT "// `<tab>`, which the expected result can spell."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "noted"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "chained"
+              DOT "."
+              NAME_REF
+                IDENT "setHeader"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'x-note'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'a\\tcafé ☕'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "sized"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "request"
+              DOT "."
+              NAME_REF
+                IDENT "setHeader"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'content-length'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'2'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
             RETURN_KW "return"
             WHITESPACE " "
             OBJECT_EXPR
               L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "accepted"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            PAREN_EXPR
+                              L_PAREN "("
+                              BIN_EXPR
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    FIELD_EXPR
+                                      NAME_REF
+                                        IDENT "noted"
+                                      DOT "."
+                                      NAME_REF
+                                        IDENT "headers"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "get"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      STRING "'x-note'"
+                                    R_PAREN ")"
+                                WHITESPACE " "
+                                QUESTION2 "??"
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'none'"
+                              R_PAREN ")"
+                            DOT "."
+                            NAME_REF
+                              IDENT "split"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'\\t'"
+                            R_PAREN ")"
+                        DOT "."
+                        NAME_REF
+                          IDENT "join"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'<tab>'"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "/"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "sized"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "get"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'content-length'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF

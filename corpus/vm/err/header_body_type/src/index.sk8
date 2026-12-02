@@ -1,0 +1,9 @@
+// A body's content type is a header's value too: a carriage return in
+// it stops the run, as it would in `setHeader`.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setBody(bytes('x'), 'text/plain\r');
+    return response.headers.get('content-type') ?? '';
+};

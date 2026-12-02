@@ -1,0 +1,10 @@
+// `Headers({ … })` checks each name and value as `setHeader` does, so a
+// message written as a record can't carry one the server couldn't
+// send. A line feed is the witness here.
+
+import @skate.http [Headers];
+
+export constant main = (): string => {
+    constant headers = Headers({ 'x-trace': 'a\nb' });
+    return headers.get('x-trace') ?? '';
+};

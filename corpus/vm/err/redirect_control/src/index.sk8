@@ -1,0 +1,10 @@
+// A redirect's URL goes in the `location` header, so it can't hold a
+// control character: DEL, the one past the others, which a rule
+// stopping at U+001F would let through.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().redirect('/next\u{7f}');
+    return response.headers.get('location') ?? '';
+};

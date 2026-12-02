@@ -666,7 +666,10 @@ the message they belong to, with [`Message.setHeader`](#Message.setHeader),
 [`Message.addHeader`](#Message.addHeader) and [`Message.removeHeader`](#Message.removeHeader), so there is one way to
 change one. There is no `[ ]`: indexing would quietly give the first of
 several. Headers are written from a record, as a `Map` is:
-`Headers({ 'content-type': 'application/json' })`.
+`Headers({ 'content-type': 'application/json' })`. A name or value
+[`Message.setHeader`](#Message.setHeader) refuses panics here too; a header only a
+response can't set is refused by the server instead, which answers
+500 and logs why.
 
 #### get {#Headers.get}
 
@@ -878,6 +881,17 @@ It gives back the type it was called on, so calls chain and a
 once, for every message type, rather than once per type. So do
 [`Message.addHeader`](#Message.addHeader) and [`Message.removeHeader`](#Message.removeHeader).
 
+**A header the server couldn't send panics**, naming it and why: a
+name that isn't letters, digits and `-` (HTTP allows
+``!#$%&'*+.^_`|~`` too), or a value holding a control character
+other than tab, such as a line break. Text from a request that goes
+in a header is encoded first, with [`Url.encodeComponent`](#Url.encodeComponent). **So does
+a response setting a header the server writes itself**, since it
+frames the body or describes the connection: `content-length`,
+`transfer-encoding`, `trailer`, `connection`, `keep-alive`,
+`proxy-connection` and `te`. A request leaves them out when a client
+sends it.
+
 #### addHeader {#Message.addHeader}
 
 ```sk8
@@ -885,7 +899,8 @@ constant addHeader = (self: $M extends Message, name: string, value: string): $M
 ```
 
 A copy with `value` added under the header `name`, after the values it
-had: for a header that repeats, such as `set-cookie`.
+had: for a header that repeats, such as `set-cookie`. It panics where
+[`Message.setHeader`](#Message.setHeader) does.
 
 #### removeHeader {#Message.removeHeader}
 
@@ -1096,6 +1111,8 @@ constant setBody = (self: Response, body: bytes, contentType: string): Response
 
 Binary content as the body, with the content type given: an image, a
 PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
+A content type holding a control character panics, as a header's
+value does in [`Message.setHeader`](#Message.setHeader).
 
 #### setFile {#Response.setFile}
 
@@ -1169,7 +1186,8 @@ text is safe, and `request.cookies` decodes it.
 
 A combination a browser would silently drop panics, naming the rule:
 a name that isn't a cookie name (letters, digits, `-`, `_` and `.`
-are), a path not starting with `/`, a path or domain holding `;`, a
+are), a path not starting with `/`, a path or domain holding `;` or
+a control character (a line break, which no header can hold), a
 `__Host-` name without `secure` and path `/` or with a domain, a
 `__Secure-` name without `secure`, and `sameSite = 'None'` without
 `secure`. It's written in Skate over `headers` and `addHeader`.
@@ -1193,6 +1211,9 @@ constant redirect = (self: Response, url: string, status: integer = Status.seeOt
 Sends the browser to `url`: 303 See Other by default, the right answer
 to a form (the browser follows with a `GET`). `Status.temporaryRedirect`
 and `Status.permanentRedirect` keep the method; any other status panics.
+So does a `url` that's empty or holds a control character, such as a
+line break: text from a request that goes in it is encoded first,
+with [`Url.encodeComponent`](#Url.encodeComponent), or filled into a route.
 
 #### answer {#Response.answer}
 

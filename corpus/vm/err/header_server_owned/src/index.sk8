@@ -1,0 +1,11 @@
+// A response's `content-length` is the server's to write, from the body
+// it sends: one the program set could say 5 while 13 bytes go, and the
+// client would read the rest as the next response. Setting it is a
+// bug, and it stops the run naming the header.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setText('hello, world!').setHeader('content-length', '5');
+    return response.headers.get('content-length') ?? '';
+};

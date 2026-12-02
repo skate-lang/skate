@@ -1,0 +1,10 @@
+// A header's value can't hold a control character: a NUL, which isn't
+// a line break, so a rule that refused only those would let it through.
+// `addHeader` checks as `setHeader` does.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().addHeader('x-trace', 'a\u{0}b');
+    return response.headers.get('x-trace') ?? '';
+};

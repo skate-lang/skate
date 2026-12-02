@@ -49,205 +49,246 @@ fn index.described (src/index.sk8) params=1 captures=0 frame=8
    11  UnwrapOk r2, r1
    12  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=115
-    ; () => { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }
-    ; r0=written r1=written r2=written r3=written r4=written r5=default r6=request r7=twice r8=plain r9=chained r10=result r11=written r12=written r13=written r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written
-    0  LoadConst r0, "GET"                  ; 48:17
-    1  Call r23, index.address              ; 49:14
-    2  Move r1, r23
-    3  Call r24, index.headers              ; 50:18
-    4  Move r2, r24
-    5  LoadConst r25, "hi"                  ; 51:21
-    6  CallNative r25, native bytes_from_text, 1 ; 51:15
-    7  Move r3, r25
-    8  MakeRecord r4, {}, r26               ; 52:17
-    9  Call r27, @skate.http.Request#default.clientAddress ; 47:32
-   10  Move r5, r27
-   11  Move r28, r2                         ; 50:18
-   12  Move r29, r3                         ; 51:15
-   13  Move r30, r0                         ; 48:17
-   14  Move r31, r1                         ; 49:14
-   15  Move r32, r4                         ; 52:17
-   16  Move r33, r5                         ; 47:32
-   17  MakeRecord r6, Request, r28
-   18  Copy r26, r6                         ; 59:22
-   19  LoadConst r27, "set-cookie"          ; 59:40
-   20  LoadConst r28, "a"                   ; 59:54
-   21  Call r26, @skate.http.$M extends Message.addHeader ; 59:30
-   22  Move r23, r26
-   23  LoadConst r24, "set-cookie"          ; 59:69
-   24  LoadConst r25, "b"                   ; 59:83
-   25  Call r23, @skate.http.$M extends Message.addHeader ; 59:59
-   26  Move r7, r23
-   27  Copy r23, r6                         ; 60:22
-   28  LoadConst r24, "content-type"        ; 60:40
-   29  LoadConst r25, "text/plain"          ; 60:56
-   30  Call r23, @skate.http.$M extends Message.setHeader ; 60:30
-   31  Move r8, r23
-   32  MakeRecord r35, {}, r37              ; 61:65
-   33  LoadConst r36, type {}
-   34  CallNative r35, native map_from_record, 2 ; 61:57
-   35  Move r34, r35
-   36  Call r34, @skate.http.Headers.from
-   37  Move r31, r34
-   38  LoadConst r38, ""                    ; 61:82
-   39  CallNative r38, native bytes_from_text, 1 ; 61:76
-   40  Move r32, r38
-   41  LoadInt r33, 201                     ; 61:43
-   42  MakeRecord r28, Response, r31        ; 61:33
-   43  LoadConst r29, "content-type"        ; 62:20
-   44  LoadConst r30, "text/plain"          ; 62:36
-   45  Call r28, @skate.http.$M extends Message.setHeader ; 62:10
-   46  Move r25, r28
-   47  LoadConst r26, "set-cookie"          ; 63:20
-   48  LoadConst r27, "a"                   ; 63:34
-   49  Call r25, @skate.http.$M extends Message.addHeader ; 63:10
-   50  Move r23, r25
-   51  LoadConst r24, "content-type"        ; 64:23
-   52  Call r23, @skate.http.$M extends Message.removeHeader ; 64:10
-   53  Move r9, r23
-   54  GetField r24, r6, .headers, #0       ; 66:17
-   55  LoadConst r25, "CONTENT-TYPE"        ; 66:37
-   56  Call r24, @skate.http.Headers.get    ; 66:33
-   57  Move r11, r24
-   58  IsNull r26, r11                      ; 66:17
-   59  JumpIfFalse r26, -> 61
-   60  LoadConst r11, "none"                ; 66:56
-   61  GetField r31, r6, .headers, #0       ; 67:20
-   62  LoadConst r32, "accept"              ; 67:40
-   63  Call r31, @skate.http.Headers.get    ; 67:36
-   64  Move r30, r31
-   65  IsNull r33, r30                      ; 67:20
-   66  JumpIfFalse r33, -> 68
-   67  LoadConst r30, "none"                ; 67:53
-   68  LoadConst r34, "/"                   ; 67:18
-   69  ConcatStr r29, r30, r34
-   70  GetField r37, r6, .headers, #0       ; 67:62
-   71  LoadConst r38, "accept"              ; 67:82
-   72  Call r37, @skate.http.Headers.has    ; 67:78
-   73  Move r36, r37
-   74  ToText r35, r36, s64
-   75  ConcatStr r28, r29, r35              ; 67:18
-   76  LoadConst r39, "/"
-   77  ConcatStr r27, r28, r39
-   78  GetField r43, r6, .headers, #0       ; 67:94
-   79  LoadConst r44, "accept"              ; 67:117
-   80  Call r43, @skate.http.Headers.getAll ; 67:110
-   81  Move r42, r43
-   82  Call r42, @skate.array.$Item[].length ; 67:127
-   83  Move r41, r42
-   84  ToText r40, r41, s64
-   85  ConcatStr r12, r27, r40              ; 67:18
-   86  GetField r47, r7, .headers, #0       ; 68:16
-   87  LoadConst r48, "set-cookie"          ; 68:37
-   88  Call r47, @skate.http.Headers.getAll ; 68:30
-   89  Move r45, r47
-   90  LoadConst r46, "/"                   ; 68:56
-   91  Call r45, @skate.array.string[].join ; 68:51
-   92  Move r13, r45
-   93  GetField r51, r7, .headers, #0       ; 71:15
-   94  Call r51, @skate.http.Headers.keys   ; 71:29
-   95  Move r49, r51
-   96  LoadConst r50, ","                   ; 71:39
-   97  Call r49, @skate.array.string[].join ; 71:34
-   98  Move r14, r49
-   99  GetField r54, r9, .status, #2        ; 72:20
-  100  ToText r53, r54, s64
-  101  LoadConst r55, "/"                   ; 72:18
-  102  ConcatStr r52, r53, r55
-  103  GetField r59, r9, .headers, #0       ; 72:37
-  104  Call r59, @skate.http.Headers.keys   ; 72:53
-  105  Move r57, r59
-  106  LoadConst r58, ","                   ; 72:63
-  107  Call r57, @skate.array.string[].join ; 72:58
-  108  Move r56, r57
-  109  ConcatStr r15, r52, r56              ; 72:18
-  110  GetField r60, r8, .headers, #0       ; 73:19
-  111  LoadConst r61, "content-type"        ; 73:37
-  112  Call r60, @skate.http.Headers.get    ; 73:33
-  113  Move r16, r60
-  114  IsNull r62, r16                      ; 73:19
-  115  JumpIfFalse r62, -> 117
-  116  LoadConst r16, "none"                ; 73:56
-  117  Copy r67, r6                         ; 74:20
-  118  LoadConst r68, "x-trace"             ; 74:41
-  119  Call r67, @skate.http.$M extends Message.removeHeader ; 74:28
-  120  Move r66, r67
-  121  GetField r64, r66, .headers, #0      ; 74:20
-  122  LoadConst r65, "x-trace"             ; 74:64
-  123  Call r64, @skate.http.Headers.has    ; 74:60
-  124  Move r63, r64
-  125  ToText r17, r63, s64                 ; 74:18
-  126  GetField r73, r6, .url, #3           ; 75:16
-  127  GetField r72, r73, .path, #3
-  128  LoadConst r74, "|"                   ; 75:14
-  129  ConcatStr r71, r72, r74
-  130  GetField r76, r6, .url, #3           ; 75:35
-  131  GetField r75, r76, .rawPath, #4
-  132  ConcatStr r70, r71, r75              ; 75:14
-  133  LoadConst r77, "|"
-  134  ConcatStr r69, r70, r77
-  135  GetField r81, r6, .url, #3           ; 75:57
-  136  GetField r79, r81, .query, #5
-  137  LoadConst r80, "tag"                 ; 75:79
-  138  Call r79, @skate.http.Query.get      ; 75:75
-  139  Move r78, r79
-  140  IsNull r82, r78                      ; 75:57
-  141  JumpIfFalse r82, -> 143
-  142  LoadConst r78, "none"                ; 75:89
-  143  ConcatStr r18, r69, r78              ; 75:14
-  144  LoadConst r88, "new"                 ; 76:39
-  145  MakeRecord r86, { filter[]: string }, r88 ; 76:25
-  146  LoadConst r87, type { filter[]: string }
-  147  CallNative r86, native map_from_record, 2 ; 76:19
-  148  Move r85, r86
-  149  Call r85, @skate.http.Query.from
-  150  Move r83, r85
-  151  LoadConst r84, "filter"              ; 76:52
-  152  Call r83, @skate.http.Query.get      ; 76:48
-  153  Move r19, r83
-  154  IsNull r89, r19                      ; 76:19
-  155  JumpIfFalse r89, -> 157
-  156  LoadConst r19, "none"                ; 76:65
-  157  GetField r90, r6, .url, #3           ; 77:18
-  158  Call r90, @skate.http.@toString      ; 77:16
-  159  Move r20, r90
-  160  Move r91, r6                         ; 78:25
-  161  Call r91, index.described            ; 78:15
-  162  Move r21, r91
-  163  MakeRecord r97, {}, r99              ; 82:34
-  164  LoadConst r98, type {}
-  165  CallNative r97, native map_from_record, 2 ; 82:26
-  166  Move r96, r97
-  167  Call r96, @skate.http.Headers.from
-  168  Move r93, r96
-  169  LoadConst r100, "ff"                 ; 83:37
-  170  Call r100, @skate.bytes.bytes.fromHex ; 83:29
-  171  Move r10, r100
-  172  IsFailure r101, r10                  ; 83:23
-  173  JumpIfFalse r101, -> 177
-  174  LoadConst r102, "one hex pair"       ; 83:52
-  175  PanicWithCause r102, r10             ; 83:46
-  176  Jump -> 178                          ; 83:23
-  177  UnwrapOk r94, r10
-  178  LoadInt r95, 200                     ; 81:25
-  179  MakeRecord r92, Response, r93        ; 80:22
-  180  Call r92, index.described            ; 79:18
-  181  Move r22, r92
-  182  Move r103, r13                       ; 68:16
-  183  Move r104, r21                       ; 78:15
-  184  Move r105, r15                       ; 72:18
-  185  Move r106, r11                       ; 66:17
-  186  Move r107, r14                       ; 71:15
-  187  Move r108, r12                       ; 67:18
-  188  Move r109, r22                       ; 79:18
-  189  Move r110, r17                       ; 74:18
-  190  Move r111, r16                       ; 73:19
-  191  Move r112, r20                       ; 77:16
-  192  Move r113, r19                       ; 76:19
-  193  Move r114, r18                       ; 75:14
-  194  MakeRecord r23, { added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }, r103 ; 65:12
-  195  Return r23
+fn index.main (src/index.sk8) params=0 captures=0 frame=139
+    ; () => { accepted: string, added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }
+    ; r0=written r1=written r2=written r3=written r4=written r5=default r6=request r7=twice r8=plain r9=chained r10=noted r11=sized r12=arg0 r13=arg1 r14=arg2 r15=result r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written
+    0  LoadConst r0, "GET"                  ; 49:17
+    1  Call r29, index.address              ; 50:14
+    2  Move r1, r29
+    3  Call r30, index.headers              ; 51:18
+    4  Move r2, r30
+    5  LoadConst r31, "hi"                  ; 52:21
+    6  CallNative r31, native bytes_from_text, 1 ; 52:15
+    7  Move r3, r31
+    8  MakeRecord r4, {}, r32               ; 53:17
+    9  Call r33, @skate.http.Request#default.clientAddress ; 48:32
+   10  Move r5, r33
+   11  Move r34, r2                         ; 51:18
+   12  Move r35, r3                         ; 52:15
+   13  Move r36, r0                         ; 49:17
+   14  Move r37, r1                         ; 50:14
+   15  Move r38, r4                         ; 53:17
+   16  Move r39, r5                         ; 48:32
+   17  MakeRecord r6, Request, r34
+   18  Copy r32, r6                         ; 60:22
+   19  LoadConst r33, "set-cookie"          ; 60:40
+   20  LoadConst r34, "a"                   ; 60:54
+   21  Call r32, @skate.http.$M extends Message.addHeader ; 60:30
+   22  Move r29, r32
+   23  LoadConst r30, "set-cookie"          ; 60:69
+   24  LoadConst r31, "b"                   ; 60:83
+   25  Call r29, @skate.http.$M extends Message.addHeader ; 60:59
+   26  Move r7, r29
+   27  Copy r29, r6                         ; 61:22
+   28  LoadConst r30, "content-type"        ; 61:40
+   29  LoadConst r31, "text/plain"          ; 61:56
+   30  Call r29, @skate.http.$M extends Message.setHeader ; 61:30
+   31  Move r8, r29
+   32  MakeRecord r41, {}, r43              ; 62:65
+   33  LoadConst r42, type {}
+   34  CallNative r41, native map_from_record, 2 ; 62:57
+   35  Move r40, r41
+   36  Call r40, @skate.http.Headers.from
+   37  Move r37, r40
+   38  LoadConst r44, ""                    ; 62:82
+   39  CallNative r44, native bytes_from_text, 1 ; 62:76
+   40  Move r38, r44
+   41  LoadInt r39, 201                     ; 62:43
+   42  MakeRecord r34, Response, r37        ; 62:33
+   43  LoadConst r35, "content-type"        ; 63:20
+   44  LoadConst r36, "text/plain"          ; 63:36
+   45  Call r34, @skate.http.$M extends Message.setHeader ; 63:10
+   46  Move r31, r34
+   47  LoadConst r32, "set-cookie"          ; 64:20
+   48  LoadConst r33, "a"                   ; 64:34
+   49  Call r31, @skate.http.$M extends Message.addHeader ; 64:10
+   50  Move r29, r31
+   51  LoadConst r30, "content-type"        ; 65:23
+   52  Call r29, @skate.http.$M extends Message.removeHeader ; 65:10
+   53  Move r9, r29
+   54  Copy r29, r9                         ; 71:22
+   55  LoadConst r30, "x-note"              ; 71:40
+   56  LoadConst r31, "a\tcafé ☕"        ; 71:50
+   57  Call r29, @skate.http.$M extends Message.setHeader ; 71:30
+   58  Move r10, r29
+   59  Copy r29, r6                         ; 72:22
+   60  LoadConst r30, "content-length"      ; 72:40
+   61  LoadConst r31, "2"                   ; 72:58
+   62  Call r29, @skate.http.$M extends Message.setHeader ; 72:30
+   63  Move r11, r29
+   64  GetField r34, r10, .headers, #0      ; 74:22
+   65  LoadConst r35, "x-note"              ; 74:40
+   66  Call r34, @skate.http.Headers.get    ; 74:36
+   67  Move r12, r34
+   68  IsNull r36, r12                      ; 74:22
+   69  JumpIfFalse r36, -> 71
+   70  LoadConst r12, "none"                ; 74:53
+   71  LoadConst r13, "\t"                  ; 74:67
+   72  Copy r37, r12                        ; 74:22
+   73  Copy r38, r13                        ; 74:67
+   74  Call r37, @skate.string.split#default.limit ; 74:21
+   75  Move r14, r37
+   76  Move r39, r12                        ; 74:22
+   77  Move r40, r13                        ; 74:67
+   78  Move r41, r14                        ; 74:21
+   79  Call r39, @skate.string.string.split ; 74:61
+   80  Move r32, r39
+   81  LoadConst r33, "<tab>"               ; 74:78
+   82  Call r32, @skate.array.string[].join ; 74:73
+   83  Move r31, r32
+   84  LoadConst r42, "/"                   ; 74:19
+   85  ConcatStr r30, r31, r42
+   86  GetField r44, r11, .headers, #0      ; 74:89
+   87  LoadConst r45, "content-length"      ; 74:107
+   88  Call r44, @skate.http.Headers.get    ; 74:103
+   89  Move r43, r44
+   90  IsNull r46, r43                      ; 74:89
+   91  JumpIfFalse r46, -> 93
+   92  LoadConst r43, "none"                ; 74:128
+   93  ConcatStr r16, r30, r43              ; 74:19
+   94  GetField r47, r6, .headers, #0       ; 75:17
+   95  LoadConst r48, "CONTENT-TYPE"        ; 75:37
+   96  Call r47, @skate.http.Headers.get    ; 75:33
+   97  Move r17, r47
+   98  IsNull r49, r17                      ; 75:17
+   99  JumpIfFalse r49, -> 101
+  100  LoadConst r17, "none"                ; 75:56
+  101  GetField r54, r6, .headers, #0       ; 76:20
+  102  LoadConst r55, "accept"              ; 76:40
+  103  Call r54, @skate.http.Headers.get    ; 76:36
+  104  Move r53, r54
+  105  IsNull r56, r53                      ; 76:20
+  106  JumpIfFalse r56, -> 108
+  107  LoadConst r53, "none"                ; 76:53
+  108  LoadConst r57, "/"                   ; 76:18
+  109  ConcatStr r52, r53, r57
+  110  GetField r60, r6, .headers, #0       ; 76:62
+  111  LoadConst r61, "accept"              ; 76:82
+  112  Call r60, @skate.http.Headers.has    ; 76:78
+  113  Move r59, r60
+  114  ToText r58, r59, s64
+  115  ConcatStr r51, r52, r58              ; 76:18
+  116  LoadConst r62, "/"
+  117  ConcatStr r50, r51, r62
+  118  GetField r66, r6, .headers, #0       ; 76:94
+  119  LoadConst r67, "accept"              ; 76:117
+  120  Call r66, @skate.http.Headers.getAll ; 76:110
+  121  Move r65, r66
+  122  Call r65, @skate.array.$Item[].length ; 76:127
+  123  Move r64, r65
+  124  ToText r63, r64, s64
+  125  ConcatStr r18, r50, r63              ; 76:18
+  126  GetField r70, r7, .headers, #0       ; 77:16
+  127  LoadConst r71, "set-cookie"          ; 77:37
+  128  Call r70, @skate.http.Headers.getAll ; 77:30
+  129  Move r68, r70
+  130  LoadConst r69, "/"                   ; 77:56
+  131  Call r68, @skate.array.string[].join ; 77:51
+  132  Move r19, r68
+  133  GetField r74, r7, .headers, #0       ; 80:15
+  134  Call r74, @skate.http.Headers.keys   ; 80:29
+  135  Move r72, r74
+  136  LoadConst r73, ","                   ; 80:39
+  137  Call r72, @skate.array.string[].join ; 80:34
+  138  Move r20, r72
+  139  GetField r77, r9, .status, #2        ; 81:20
+  140  ToText r76, r77, s64
+  141  LoadConst r78, "/"                   ; 81:18
+  142  ConcatStr r75, r76, r78
+  143  GetField r82, r9, .headers, #0       ; 81:37
+  144  Call r82, @skate.http.Headers.keys   ; 81:53
+  145  Move r80, r82
+  146  LoadConst r81, ","                   ; 81:63
+  147  Call r80, @skate.array.string[].join ; 81:58
+  148  Move r79, r80
+  149  ConcatStr r21, r75, r79              ; 81:18
+  150  GetField r83, r8, .headers, #0       ; 82:19
+  151  LoadConst r84, "content-type"        ; 82:37
+  152  Call r83, @skate.http.Headers.get    ; 82:33
+  153  Move r22, r83
+  154  IsNull r85, r22                      ; 82:19
+  155  JumpIfFalse r85, -> 157
+  156  LoadConst r22, "none"                ; 82:56
+  157  Copy r90, r6                         ; 83:20
+  158  LoadConst r91, "x-trace"             ; 83:41
+  159  Call r90, @skate.http.$M extends Message.removeHeader ; 83:28
+  160  Move r89, r90
+  161  GetField r87, r89, .headers, #0      ; 83:20
+  162  LoadConst r88, "x-trace"             ; 83:64
+  163  Call r87, @skate.http.Headers.has    ; 83:60
+  164  Move r86, r87
+  165  ToText r23, r86, s64                 ; 83:18
+  166  GetField r96, r6, .url, #3           ; 84:16
+  167  GetField r95, r96, .path, #3
+  168  LoadConst r97, "|"                   ; 84:14
+  169  ConcatStr r94, r95, r97
+  170  GetField r99, r6, .url, #3           ; 84:35
+  171  GetField r98, r99, .rawPath, #4
+  172  ConcatStr r93, r94, r98              ; 84:14
+  173  LoadConst r100, "|"
+  174  ConcatStr r92, r93, r100
+  175  GetField r104, r6, .url, #3          ; 84:57
+  176  GetField r102, r104, .query, #5
+  177  LoadConst r103, "tag"                ; 84:79
+  178  Call r102, @skate.http.Query.get     ; 84:75
+  179  Move r101, r102
+  180  IsNull r105, r101                    ; 84:57
+  181  JumpIfFalse r105, -> 183
+  182  LoadConst r101, "none"               ; 84:89
+  183  ConcatStr r24, r92, r101             ; 84:14
+  184  LoadConst r111, "new"                ; 85:39
+  185  MakeRecord r109, { filter[]: string }, r111 ; 85:25
+  186  LoadConst r110, type { filter[]: string }
+  187  CallNative r109, native map_from_record, 2 ; 85:19
+  188  Move r108, r109
+  189  Call r108, @skate.http.Query.from
+  190  Move r106, r108
+  191  LoadConst r107, "filter"             ; 85:52
+  192  Call r106, @skate.http.Query.get     ; 85:48
+  193  Move r25, r106
+  194  IsNull r112, r25                     ; 85:19
+  195  JumpIfFalse r112, -> 197
+  196  LoadConst r25, "none"                ; 85:65
+  197  GetField r113, r6, .url, #3          ; 86:18
+  198  Call r113, @skate.http.@toString     ; 86:16
+  199  Move r26, r113
+  200  Move r114, r6                        ; 87:25
+  201  Call r114, index.described           ; 87:15
+  202  Move r27, r114
+  203  MakeRecord r120, {}, r122            ; 91:34
+  204  LoadConst r121, type {}
+  205  CallNative r120, native map_from_record, 2 ; 91:26
+  206  Move r119, r120
+  207  Call r119, @skate.http.Headers.from
+  208  Move r116, r119
+  209  LoadConst r123, "ff"                 ; 92:37
+  210  Call r123, @skate.bytes.bytes.fromHex ; 92:29
+  211  Move r15, r123
+  212  IsFailure r124, r15                  ; 92:23
+  213  JumpIfFalse r124, -> 217
+  214  LoadConst r125, "one hex pair"       ; 92:52
+  215  PanicWithCause r125, r15             ; 92:46
+  216  Jump -> 218                          ; 92:23
+  217  UnwrapOk r117, r15
+  218  LoadInt r118, 200                    ; 90:25
+  219  MakeRecord r115, Response, r116      ; 89:22
+  220  Call r115, index.described           ; 88:18
+  221  Move r28, r115
+  222  Move r126, r16                       ; 74:19
+  223  Move r127, r19                       ; 77:16
+  224  Move r128, r27                       ; 87:15
+  225  Move r129, r21                       ; 81:18
+  226  Move r130, r17                       ; 75:17
+  227  Move r131, r20                       ; 80:15
+  228  Move r132, r18                       ; 76:18
+  229  Move r133, r28                       ; 88:18
+  230  Move r134, r23                       ; 83:18
+  231  Move r135, r22                       ; 82:19
+  232  Move r136, r26                       ; 86:16
+  233  Move r137, r25                       ; 85:19
+  234  Move r138, r24                       ; 84:14
+  235  MakeRecord r29, { accepted: string, added: string, body: string, chained: string, folded: string, keys: string, missing: string, notText: string, removed: string, replaced: string, shown: string, stripped: string, url: string }, r126 ; 73:12
+  236  Return r29
 
 fn index.described#1 (src/index.sk8) params=1 captures=0 frame=3
     ; (error: InvalidUtf8) => string

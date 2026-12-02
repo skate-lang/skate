@@ -1,0 +1,10 @@
+// A header name is HTTP's token characters: a space isn't one, and the
+// server couldn't write the header, so setting it stops the run naming
+// the character and a name that would do.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setHeader('x request id', '7');
+    return response.headers.get('x request id') ?? '';
+};
