@@ -41,7 +41,7 @@ pub use packages::{
     CAPABILITIES, Dependency, LOCAL, PackagePolicy, PackageSettings, Revision, Source, Version,
     is_package_name, normalize_path,
 };
-pub use proxies::{ForwardedHeader, Proxies, ProxyKind, TrustedProxy};
+pub use proxies::{ForwardedHeader, Proxies, ProxyKind, Scheme, TrustedProxy};
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -165,9 +165,12 @@ pub struct Profile {
     /// `127.0.0.1` and `[::1]`). Lowercase; `*.example.com` for its
     /// subdomains. Read with [`match_host`].
     pub hosts: Vec<String>,
-    /// `[profiles.<name>.http] trustedProxies` and `forwardedHeader`:
-    /// which peers may say who the client is. None by default.
+    /// `[profiles.<name>.http] trustedProxies`, `forwardedHeader` and
+    /// `scheme`: which peers may say who the client is. None by default.
     pub proxies: Proxies,
+    /// Clients answered 403 before the program sees them: `[http]
+    /// blockedAddresses`, then this profile's own. Empty by default.
+    pub blocked_addresses: Vec<cidr::Cidr>,
     /// `workingDirectory` as written, if it is: resolve it with
     /// [`Profile::working_directory`].
     pub working_directory: Option<String>,
@@ -1278,6 +1281,7 @@ pub fn parse_as(text: &str, file: FileId, running: SkateVersion) -> (Config, Vec
             reader.distinct_daemon_files();
             reader.rotation_needs();
             reader.proxy_needs();
+            reader.blocked_clear_of_proxies();
             reader.check_skate(text, running);
         }
         Err(error) => {
@@ -1431,6 +1435,10 @@ enum Value {
     Rotation(LogInterval),
     Proxies(Vec<TrustedProxy>),
     ForwardedHeader(ForwardedHeader),
+    Scheme(Scheme),
+    /// Each entry with where it's written, for a check against the
+    /// profile's proxies.
+    Blocked(Vec<(cidr::Cidr, Range<usize>)>),
     Hosts(Vec<String>),
 }
 
@@ -1795,6 +1803,84 @@ impl Reader {
         }
     }
 
+    /// Every `blockedAddresses` entry profile `name` has, the top-level
+    /// list's first, each once, with where it's written.
+    fn blocked(&self, name: &str) -> Vec<(cidr::Cidr, Range<usize>)> {
+        let mut all: Vec<(cidr::Cidr, Range<usize>)> = Vec::new();
+        for path in [
+            "http.blockedAddresses".to_string(),
+            format!("profiles.{name}.http.blockedAddresses"),
+        ] {
+            if let Some(Value::Blocked(list)) = self.values.get(&path) {
+                for (range, at) in list {
+                    if !all.iter().any(|(seen, _)| seen == range) {
+                        all.push((*range, at.clone()));
+                    }
+                }
+            }
+        }
+        all
+    }
+
+    /// E0703 for a `blockedAddresses` entry holding one of the profile's
+    /// trusted proxies, or this machine's loopback address: every client
+    /// behind the proxy, or the proxy itself, would be refused.
+    fn blocked_clear_of_proxies(&mut self) {
+        let mut names: Vec<String> = vec![DEVELOPMENT.to_string(), PRODUCTION.to_string()];
+        for (name, _) in &self.declared {
+            if !names.contains(name) {
+                names.push(name.clone());
+            }
+        }
+        let loopback = [
+            cidr::Cidr::v4([127, 0, 0, 1], 32),
+            cidr::Cidr::v6([0, 0, 0, 0, 0, 0, 0, 1], 128),
+        ];
+        let mut reported: Vec<Range<usize>> = Vec::new();
+        for name in names {
+            let trusted: Vec<(cidr::Cidr, String)> = match self
+                .values
+                .get(&format!("profiles.{name}.http.trustedProxies"))
+            {
+                Some(Value::Proxies(list)) => list
+                    .iter()
+                    .filter_map(|proxy| match proxy.kind {
+                        ProxyKind::Range(range) => Some((range, proxy.text())),
+                        ProxyKind::Unix => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            for (range, at) in self.blocked(&name) {
+                if reported.contains(&at) {
+                    continue;
+                }
+                let held = if let Some(local) = loopback.iter().find(|l| range.overlaps(**l)) {
+                    Some((
+                        format!("`'{range}'` holds this machine's loopback address, `{}`", local.network()),
+                        "a request from this machine, or from a proxy on it that `trustedProxies` doesn't list, would be refused".to_string(),
+                    ))
+                } else {
+                    trusted.iter().find(|(proxy, _)| range.overlaps(*proxy)).map(|(_, text)| {
+                        (
+                            format!("`'{range}'` holds `'{text}'`, a proxy profile `{name}` trusts"),
+                            "a request the proxy sends without naming its client would be refused, and so would every client if the proxy stops naming them".to_string(),
+                        )
+                    })
+                };
+                if let Some((problem, why)) = held {
+                    reported.push(at.clone());
+                    self.diagnostics.push(
+                        Diagnostic::error("E0703", problem)
+                            .primary(self.span(at), "the value of `blockedAddresses`")
+                            .note(format!("Blocking it means {why}."))
+                            .help("list only the clients to refuse, such as `'198.51.100.0/24'`: a proxy and this machine are never blocked"),
+                    );
+                }
+            }
+        }
+    }
+
     /// E0768 for a profile's `trustedProxies` without `forwardedHeader`,
     /// or the reverse: each is half of one decision.
     fn proxy_needs(&mut self) {
@@ -1852,10 +1938,63 @@ impl Reader {
                 }
                 _ => {}
             }
+            self.scheme_needs(&name);
         }
     }
 
-    /// E0704: `[http] trustedProxies` or `forwardedHeader` at the top of
+    /// E0768 for a profile's `trustedProxies` without `scheme`, or
+    /// `scheme` with no proxy: behind a proxy, the deployment says how
+    /// clients reach it, and without one the connection says.
+    fn scheme_needs(&mut self, name: &str) {
+        let path = |key: &str| format!("profiles.{name}.http.{key}");
+        let heading = format!("[profiles.{name}.http]");
+        let trusting = matches!(
+            self.values.get(&path("trustedProxies")),
+            Some(Value::Proxies(list)) if !list.is_empty()
+        );
+        let scheme_written = self.written.contains(&path("scheme"));
+        if trusting && !scheme_written {
+            let at = self
+                .value_at
+                .get(&path("trustedProxies"))
+                .cloned()
+                .unwrap_or_default();
+            self.diagnostics.push(
+                Diagnostic::error(
+                    "E0768",
+                    format!("profile `{name}` trusts proxies, and doesn't say whether clients reach them over HTTPS"),
+                )
+                .primary(self.span(at), "`trustedProxies` needs `scheme`")
+                .note("No header is read for the scheme, since a client can send one the proxy passes on: behind a proxy, `request.url`'s scheme is the one you write.")
+                .help(format!(
+                    "add how clients reach your proxy under `{heading}`, beside `trustedProxies`:\n    scheme = 'https'"
+                )),
+            );
+        }
+        let untrusting = !self.written.contains(&path("trustedProxies"))
+            || matches!(
+                self.values.get(&path("trustedProxies")),
+                Some(Value::Proxies(list)) if list.is_empty()
+            );
+        if scheme_written
+            && untrusting
+            && let Some(at) = self.value_at.get(&path("scheme")).cloned()
+        {
+            self.diagnostics.push(
+                Diagnostic::error(
+                    "E0768",
+                    format!("profile `{name}` says how clients reach its proxies, and trusts no proxy"),
+                )
+                .primary(self.span(at), "`scheme` needs `trustedProxies`")
+                .note("Without a proxy, a request's scheme is the one it connected with, so `scheme` says nothing.")
+                .help(format!(
+                    "list the addresses your proxies connect from under `{heading}`, beside `scheme`, such as nginx on this machine:\n    trustedProxies = ['127.0.0.1']\nor remove `scheme`"
+                )),
+            );
+        }
+    }
+
+    /// E0704: `[http] trustedProxies`, `forwardedHeader` or `scheme` at the top of
     /// the file, where `[http] trustedOrigins` is: the proxies in front
     /// of a server are the deployment's, so they're set per profile.
     fn proxies_outside_profile(&mut self, at: Range<usize>, name: &str) {
@@ -1875,7 +2014,8 @@ impl Reader {
                     self.moved_destinations(key.span(), value.span(), path);
                     continue;
                 }
-                if matches!(name, "trustedProxies" | "forwardedHeader") && path == "http" {
+                if matches!(name, "trustedProxies" | "forwardedHeader" | "scheme") && path == "http"
+                {
                     self.proxies_outside_profile(key.span(), name);
                     continue;
                 }
@@ -2268,6 +2408,48 @@ impl Reader {
                 }
                 ok.then_some(Value::Hosts(list))
             }
+            (Kind::Scheme, DeValue::String(text)) => match Scheme::parse(text) {
+                Some(scheme) => Some(Value::Scheme(scheme)),
+                None => {
+                    let lower = text.to_ascii_lowercase();
+                    let help = match Scheme::parse(lower.trim_end_matches("://")) {
+                        Some(scheme) => format!("write `scheme = '{}'`", scheme.name()),
+                        None => "write how clients reach your proxy: `'https'`, or `'http'` if it serves plain HTTP".to_string(),
+                    };
+                    self.invalid(
+                        at,
+                        name,
+                        &format!("`'{text}'` isn't a scheme the server serves"),
+                        &help,
+                    );
+                    None
+                }
+            },
+            (Kind::Blocked, DeValue::Array(items)) => {
+                let mut list = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "an address or range in quotes, such as `'203.0.113.7'` or `'198.51.100.0/24'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    match proxies::range_entry(text, proxies::List::Blocked) {
+                        Ok(range) => list.push((range, at)),
+                        Err((problem, help)) => {
+                            self.invalid(at, name, &problem, &help);
+                            ok = false;
+                        }
+                    }
+                }
+                ok.then_some(Value::Blocked(list))
+            }
             (Kind::ForwardedHeader, DeValue::String(text)) => match ForwardedHeader::parse(text) {
                 Some(header) => Some(Value::ForwardedHeader(header)),
                 None => {
@@ -2334,6 +2516,11 @@ impl Reader {
                             .to_string()
                     }
                     Kind::Hosts => "a list of host names, such as `['example.com']`".to_string(),
+                    Kind::Scheme => "a scheme in quotes, `'https'` or `'http'`".to_string(),
+                    Kind::Blocked => {
+                        "a list of addresses and ranges, such as `['203.0.113.7', '198.51.100.0/24']`"
+                            .to_string()
+                    }
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -3181,8 +3368,17 @@ impl Reader {
                     Some(Value::ForwardedHeader(header)) => Some(*header),
                     _ => None,
                 },
+                scheme: match self.values.get(&format!("profiles.{name}.http.scheme")) {
+                    Some(Value::Scheme(scheme)) => Some(*scheme),
+                    _ => None,
+                },
             }
             .checked(),
+            blocked_addresses: self
+                .blocked(&name)
+                .into_iter()
+                .map(|(range, _)| range)
+                .collect(),
             working_directory: match self
                 .values
                 .get(&format!("profiles.{name}.workingDirectory"))

@@ -532,8 +532,8 @@ reading it unchecked (the leftmost `X-Forwarded-For`) lets anyone
 choose their own address. So **no header is read unless `skate.toml`
 names the proxies**:
 
-- **By default the client is the peer**, and `X-Forwarded-For`,
-  `Forwarded` and `X-Forwarded-Proto` are ignored, whoever sends them.
+- **By default the client is the peer**, and `X-Forwarded-For` and
+  `Forwarded` are ignored, whoever sends them.
   The first one the server ignores is logged once per start, at
   `warning`, naming the peer and the lines that would trust it:
   ``ignored `x-forwarded-for` from 127.0.0.1, which isn't a trusted
@@ -553,20 +553,16 @@ names the proxies**:
   leaves the peer; when every entry is a proxy, the leftmost is the
   client. A peer that isn't in the list gets nothing read, whatever it
   sends.
-- **The scheme comes with it.** The server speaks plain HTTP (a proxy
-  terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-  proxy says otherwise: `x-forwarded-proto: https` or the client's
-  element's `proto=https` with `forwardedHeader = 'forwarded'` make
-  it `'https'`, and the port `host` leaves out is then 443. The same
-  header from anyone else changes nothing. **The proxy must set
-  `x-forwarded-proto`, replacing the client's** (nginx:
-  `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
-  header it isn't told to set, so without that line a visitor's own
-  `https` arrives as if nginx said it, which the server can't tell
-  apart. Two values (the client's and an appending proxy's) can't be
-  told apart either, so the scheme is then `'http'`. `proto=` in
-  `forwarded` is in the element the proxy wrote, so it needs no such
-  line.
+- **The scheme is the profile's, never a header's.** The server
+  speaks plain HTTP (a proxy terminates TLS), so a request straight
+  from a client has `request.url.scheme` `'http'`. A request through
+  a trusted proxy has the scheme `[profiles.<name>.http] scheme`
+  says, `'https'` or `'http'`, required beside `trustedProxies`, and
+  with `'https'` the port `host` leaves out is 443.
+  `x-forwarded-proto` and `forwarded`'s `proto=` are never read: a
+  proxy passes a client's own `x-forwarded-proto` on unless it's told
+  to replace it, and nothing shows who wrote one, so the proxy needn't
+  send either.
 - **An address may carry the port the proxy saw**
   (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
   some proxies write it: the client is the address.

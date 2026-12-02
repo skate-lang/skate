@@ -80,6 +80,13 @@ skate = '<current minor>'
 # refused with 403. A profile's list adds to this one.
 # trustedOrigins = []
 
+# Clients answered 403 Forbidden before the program sees them: IPv4
+# addresses (`'203.0.113.7'`) and ranges (`'198.51.100.0/24'`,
+# `'2001:db8:42::/64'`). Each request's client is read as
+# `request.clientAddress` is, behind `trustedProxies`. A profile's list
+# adds to this one.
+# blockedAddresses = []
+
 # Which other sites a page may load scripts, stylesheets and frames
 # from, for every profile.
 [html]
@@ -376,14 +383,20 @@ skate = '<current minor>'
 # refused with 403. A profile's list adds to this one.
 # trustedOrigins = []
 
+# Clients answered 403 Forbidden before the program sees them: IPv4
+# addresses (`'203.0.113.7'`) and ranges (`'198.51.100.0/24'`,
+# `'2001:db8:42::/64'`). Each request's client is read as
+# `request.clientAddress` is, behind `trustedProxies`. A profile's list
+# adds to this one.
+# blockedAddresses = []
+
 # The proxies in front of this server, such as nginx: addresses
 # (`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever
 # connects to the server's own Unix socket. A request from one of them
 # has its client read from `forwardedHeader`, right to left, skipping the
-# proxies, and its scheme from `x-forwarded-proto` (or `proto=`). From
-# any other peer the headers are ignored, since anyone can write them:
-# the client is the peer, and none over a Unix socket. Needs
-# `forwardedHeader`.
+# proxies, and its scheme is `scheme`. From any other peer the header is
+# ignored, since anyone can write it: the client is the peer, and none
+# over a Unix socket. Needs `forwardedHeader` and `scheme`.
 # trustedProxies = []
 
 # The header `trustedProxies` set to name the client: `'x-forwarded-for'`
@@ -392,6 +405,13 @@ skate = '<current minor>'
 # send the one the proxy doesn't overwrite. Required with
 # `trustedProxies`, and has no default.
 # forwardedHeader = 'x-forwarded-for'
+
+# How clients reach the proxies in `trustedProxies`, `'https'` or
+# `'http'`: a request through one of them has this scheme in
+# `request.url`. No header is read for it, since nothing shows who
+# wrote one. Without a trusted proxy, the scheme is the connection's.
+# Required with `trustedProxies`, and has no default.
+# scheme = 'https'
 
 # Which origins this profile's pages may also load from, added to the
 # top-level `[html] resourceOrigins`.

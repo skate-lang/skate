@@ -3,12 +3,13 @@
 //! address, and *Cookies and URLs: when*; `std/http#client-address`):
 //! the peer by default, whatever header it sends;
 //! the client a trusted proxy names in `forwardedHeader`, read from the
-//! right past every trusted proxy; `x-forwarded-proto` or `proto=` from a
-//! trusted proxy only; a mapped peer read as IPv4; nobody over a Unix
+//! right past every trusted proxy; the scheme the profile's `scheme`
+//! through a trusted proxy, never a header's; a mapped peer read as IPv4; nobody over a Unix
 //! socket unless `'unix'` is trusted; the warning, once, for a header
 //! ignored; a WebSocket's `request`; a reload that changes the
 //! setting; and the host a trusted proxy forwards, which `[http] hosts`
-//! is checked against. How a header is read is unit-tested in
+//! is checked against; and `[http] blockedAddresses`, matched against the
+//! client so read. How a header is read is unit-tested in
 //! `skate-runtime/src/forwarded.rs`, the settings in `skate-config`, and
 //! `Request.create(…, clientAddress = …)` in
 //! `corpus/features/client_address`.
@@ -240,13 +241,14 @@ fn with_no_trusted_proxy_the_client_is_the_peer() {
 
 /// From a trusted proxy, the client is the rightmost address that isn't
 /// one: not the leftmost, which the client wrote itself, and not a
-/// proxy in a trusted range. `x-forwarded-proto: https` makes the scheme
-/// `https`, and the port `host` leaves out 443.
+/// proxy in a trusted range. The scheme is the profile's `scheme`, and
+/// `x-forwarded-proto` says nothing either way.
+// describes: "tools/skate-toml/http#scheme"
 #[test]
 fn a_trusted_proxy_names_the_client_from_the_right() {
     let server = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'http'\n",
     );
     assert_eq!(
         server.ask("X-Forwarded-For: 6.6.6.6, 203.0.113.9\r\n"),
@@ -259,7 +261,7 @@ fn a_trusted_proxy_names_the_client_from_the_right() {
     );
     assert_eq!(
         server.ask("X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Proto: https\r\n"),
-        "203.0.113.9 https 443"
+        "203.0.113.9 http 80"
     );
     // No header from a proxy: the proxy.
     assert_eq!(server.ask(""), "127.0.0.1 http 80");
@@ -268,23 +270,29 @@ fn a_trusted_proxy_names_the_client_from_the_right() {
 
     let server = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['127.0.0.1', '10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['127.0.0.1', '10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     );
     assert_eq!(
         server.ask("X-Forwarded-For: 6.6.6.6, 203.0.113.9, 10.1.2.3\r\n"),
-        "203.0.113.9 http 80"
+        "203.0.113.9 https 443"
+    );
+    // A proxy passing on a client's own `X-Forwarded-Proto: http`
+    // doesn't make the site look like `http`.
+    assert_eq!(
+        server.ask("X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Proto: http\r\n"),
+        "203.0.113.9 https 443"
     );
     server.stop();
 }
 
 /// The same headers from a peer that isn't trusted give the peer and
-/// `http`, and the warning names the peer and the list that would
-/// trust it.
+/// the connection's scheme, `http`, not the proxies' `scheme`; the
+/// warning names the peer and the list that would trust it.
 #[test]
 fn an_untrusted_peer_is_the_client() {
     let server = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     );
     assert_eq!(
         server.ask("X-Forwarded-For: 6.6.6.6, 203.0.113.9\r\nX-Forwarded-Proto: https\r\n"),
@@ -301,19 +309,19 @@ fn an_untrusted_peer_is_the_client() {
 }
 
 /// `forwardedHeader = 'forwarded'` reads `for=` with a quoted IPv6
-/// address and a port, and its `proto=`; `x-forwarded-for` is then
+/// address and a port, and not its `proto=`; `x-forwarded-for` is then
 /// ignored entirely.
 #[test]
 fn forwarded_is_the_only_header_read_when_its_named() {
     let server = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'forwarded'\n",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'forwarded'\nscheme = 'http'\n",
     );
     assert_eq!(
         server.ask(
             "X-Forwarded-For: 6.6.6.6\r\nForwarded: for=\"[2001:db8:cafe::17]:4711\";proto=https\r\n"
         ),
-        "2001:db8:cafe::17 https 443"
+        "2001:db8:cafe::17 http 80"
     );
     assert_eq!(
         server.ask("X-Forwarded-For: 6.6.6.6\r\nX-Forwarded-Proto: https\r\n"),
@@ -328,7 +336,7 @@ fn forwarded_is_the_only_header_read_when_its_named() {
 fn a_mapped_peer_is_its_ipv4_address() {
     let server = serve(
         "[::]:0",
-        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'http'\n",
     );
     assert_eq!(server.ask(""), "127.0.0.1 http 80");
     assert_eq!(
@@ -359,16 +367,17 @@ fn a_unix_socket_has_a_client_only_through_a_trusted_proxy() {
 
     let server = serve(
         "unix",
-        "trustedProxies = ['unix']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['unix']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     );
     assert_eq!(
-        server.ask("X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Proto: https\r\n"),
+        server.ask("X-Forwarded-For: 203.0.113.9\r\n"),
         "203.0.113.9 https 443"
     );
-    assert_eq!(server.ask(""), "none http 80");
+    // Through the proxy, naming no one: nobody, by `https`.
+    assert_eq!(server.ask(""), "none https 443");
     let socket = Path::new(server.address.strip_prefix("unix:").unwrap()).to_path_buf();
     let mut client = Client::connect(&socket, "/ws", "X-Forwarded-For: 198.51.100.7\r\n");
-    assert_eq!(client.read(), "198.51.100.7 http 80");
+    assert_eq!(client.read(), "198.51.100.7 https 443");
     client.close(1000, "");
     server.stop();
 }
@@ -385,12 +394,12 @@ fn a_reload_applies_the_trusted_proxies() {
         server.dir.path().join("skate.toml"),
         settings(
             "127.0.0.1:0",
-            "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+            "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'http'\n",
         ),
     )
     .unwrap();
     server.signal("HUP");
-    server.wait_for("changed: http.trustedProxies, http.forwardedHeader");
+    server.wait_for("changed: http.trustedProxies, http.forwardedHeader, http.scheme");
     assert_eq!(server.ask(forwarded), "203.0.113.9 http 80");
     server.stop();
 }
@@ -406,7 +415,7 @@ fn a_reload_applies_the_trusted_proxies() {
 fn only_the_hosts_the_profile_lists_are_answered() {
     let server = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'http'\n",
     );
     let body = |response: &str| response.split_once("\r\n\r\n").unwrap().1.to_string();
     let listed = server.send("/host", "app.example.com:8080", "");
@@ -461,4 +470,87 @@ fn only_the_hosts_the_profile_lists_are_answered() {
     assert!(ignored.starts_with("HTTP/1.1 200"), "{ignored}");
     assert_eq!(body(&ignored), "app.example.com 80");
     untrusted.stop();
+}
+
+/// `[http] blockedAddresses` (decisions: *Rate limits and blocked
+/// addresses*): the client, read behind the trusted proxies as
+/// `request.clientAddress` is, is answered 403 before `onRequest` when
+/// a listed range holds it, and the refusal is logged. A `/64` covers
+/// two addresses in it and not the next `/64`; a header from a peer
+/// that isn't trusted lands no block; a reload applies a change.
+// describes: "tools/skate-toml/http#blockedAddresses", "tools/request-lifecycle#blocked-clients"
+#[test]
+fn a_blocked_client_is_refused_before_the_program() {
+    let proxy =
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n";
+    let server = serve(
+        "127.0.0.1:0",
+        &format!("{proxy}blockedAddresses = ['2001:db8:1::/64', '198.51.100.0/24']\n"),
+    );
+    let from = |client: &str| {
+        server.send(
+            "/",
+            "app.example.com",
+            &format!("X-Forwarded-For: {client}\r\n"),
+        )
+    };
+    for blocked in [
+        "2001:db8:1::5",
+        "2001:db8:1:0:ffff:ffff:ffff:ffff",
+        "198.51.100.0",
+        "198.51.100.255",
+    ] {
+        let response = from(blocked);
+        assert!(
+            response.starts_with("HTTP/1.1 403"),
+            "{blocked}: {response}"
+        );
+        assert!(response.ends_with("\r\n\r\nForbidden\n"), "{response}");
+    }
+    for answered in [
+        "2001:db8:1:1::1",
+        "2001:db8:0:ffff:ffff:ffff:ffff:ffff",
+        "198.51.99.255",
+        "198.51.101.0",
+    ] {
+        assert_eq!(
+            server.ask(&format!("X-Forwarded-For: {answered}\r\n")),
+            format!("{answered} https 443")
+        );
+    }
+    let log = server.stop();
+    assert!(
+        log.contains("GET / 403 ") && log.contains("ms: the client, 2001:db8:1::5, is in `2001:db8:1::/64`, which `[http] blockedAddresses` lists for profile `production`"),
+        "{log}"
+    );
+
+    // From a peer that isn't a trusted proxy the header is ignored: the
+    // client is the peer, which isn't blocked.
+    let untrusted = serve(
+        "127.0.0.1:0",
+        "trustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\nblockedAddresses = ['198.51.100.0/24']\n",
+    );
+    assert_eq!(
+        untrusted.ask("X-Forwarded-For: 198.51.100.7\r\n"),
+        "127.0.0.1 http 80"
+    );
+    untrusted.stop();
+
+    // A reload applies the list: the next request is refused.
+    let server = serve("127.0.0.1:0", proxy);
+    let client = "X-Forwarded-For: 203.0.113.9\r\n";
+    assert_eq!(server.ask(client), "203.0.113.9 https 443");
+    std::fs::write(
+        server.dir.path().join("skate.toml"),
+        settings(
+            "127.0.0.1:0",
+            &format!("{proxy}blockedAddresses = ['203.0.113.9']\n"),
+        ),
+    )
+    .unwrap();
+    server.signal("HUP");
+    server.wait_for("changed: http.blockedAddresses");
+    let refused = server.send("/", "app.example.com", client);
+    assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
+    server.stop();
 }

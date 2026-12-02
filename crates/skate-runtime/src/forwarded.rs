@@ -13,10 +13,14 @@
 //! proxy, the last `x-forwarded-host` (beside `x-forwarded-for`), or the
 //! `host=` of the entry that names the client (in `forwarded`); from any
 //! other peer, or when the proxy sends none, it's `Host`.
+//!
+//! The scheme is never read from a header (`x-forwarded-proto`,
+//! `proto=`): nothing shows who wrote one. Through a trusted proxy it's
+//! the profile's `scheme`; otherwise the connection's, plain HTTP.
 
 use std::net::{IpAddr, Ipv6Addr};
 
-use skate_config::{ForwardedHeader, Proxies};
+use skate_config::{ForwardedHeader, Proxies, Scheme};
 
 /// What connected to the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +46,8 @@ pub struct Sender {
     /// `None` over a Unix socket that no proxy setting covers, and when a
     /// trusted proxy on it named no client.
     pub client: Option<IpAddr>,
-    /// A trusted proxy said the client used HTTPS.
+    /// The request came through a trusted proxy whose profile says
+    /// clients reach it over HTTPS (`scheme = 'https'`).
     pub https: bool,
     /// The host a trusted proxy said the client asked for, as written:
     /// `None` when there's no trusted proxy or it said none, and the
@@ -53,13 +58,8 @@ pub struct Sender {
     pub ignored: Option<&'static str>,
 }
 
-/// The headers a proxy names the client, its scheme or its host in.
-const FORWARDING: [&str; 4] = [
-    "x-forwarded-for",
-    "forwarded",
-    "x-forwarded-proto",
-    "x-forwarded-host",
-];
+/// The headers a proxy names the client or its host in.
+const FORWARDING: [&str; 3] = ["x-forwarded-for", "forwarded", "x-forwarded-host"];
 
 /// Who sent a request that arrived from `peer` with `headers` (names
 /// lowercase), under `proxies`.
@@ -93,7 +93,8 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
             .map(|(_, value)| value.as_str())
             .collect()
     };
-    let (hops, https, host) = match header {
+    let https = proxies.scheme == Some(Scheme::Https);
+    let (hops, host) = match header {
         ForwardedHeader::XForwardedFor => {
             let hops = values("x-forwarded-for")
                 .into_iter()
@@ -101,53 +102,38 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
                 .map(|entry| read_address(entry.trim()))
                 .map(|address| Hop {
                     address,
-                    https: None,
                     host: None,
                 })
                 .collect::<Vec<_>>();
-            // Read only when it's one value, which the proxy that
-            // connected set, replacing any the client sent. A proxy that
-            // doesn't set it passes the client's own through, and one
-            // that appends leaves the client's beside its own: two
-            // values can't say which is whose, so neither is taken.
-            let protos = values("x-forwarded-proto")
-                .into_iter()
-                .flat_map(|value| value.split(','))
-                .collect::<Vec<_>>();
-            let https = match protos.as_slice() {
-                [proto] => Some(proto.trim().eq_ignore_ascii_case("https")),
-                _ => None,
-            };
             let host = values("x-forwarded-host")
                 .into_iter()
                 .flat_map(|value| value.split(','))
                 .next_back()
                 .map(|host| host.trim().to_string());
-            (hops, https, host)
+            (hops, host)
         }
         ForwardedHeader::Forwarded => {
             let hops = values("forwarded")
                 .into_iter()
                 .flat_map(elements)
                 .collect::<Vec<_>>();
-            (hops, None, None)
+            (hops, None)
         }
     };
     let chosen = choose(&hops, proxies);
     match chosen {
-        // The header named a client: its own `proto=` says how it
-        // connected, or `x-forwarded-proto` does.
         Some(hop) => Sender {
             client: hop.address,
-            https: hop.https.or(https).unwrap_or(false),
+            https,
             host: hop.host.or(host),
             ignored: None,
         },
         // No header, or one that doesn't read: the peer, as if none had
-        // been sent, and the scheme and host it connected with.
+        // been sent, and the host it connected with. It came through the
+        // proxy all the same, so the scheme is the profile's.
         None => Sender {
             client: own,
-            https: false,
+            https,
             host: None,
             ignored: None,
         },
@@ -155,12 +141,11 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
 }
 
 /// One entry of a forwarding header: the address it names, if it reads
-/// as one, and the scheme and host it says (`Forwarded`'s `proto=` and
-/// `host=`).
+/// as one, and the host it says (`Forwarded`'s `host=`). Its `proto=`
+/// isn't read.
 #[derive(Debug, Clone)]
 struct Hop {
     address: Option<IpAddr>,
-    https: Option<bool>,
     host: Option<String>,
 }
 
@@ -192,7 +177,6 @@ fn elements(value: &str) -> Vec<Hop> {
         .map(|element| {
             let mut hop = Hop {
                 address: None,
-                https: None,
                 host: None,
             };
             for pair in split_outside_quotes(element, ';') {
@@ -206,7 +190,6 @@ fn elements(value: &str) -> Vec<Hop> {
                     .unwrap_or(raw);
                 match name.trim().to_ascii_lowercase().as_str() {
                     "for" => hop.address = node(text),
-                    "proto" => hop.https = Some(text.eq_ignore_ascii_case("https")),
                     "host" => hop.host = Some(text.to_string()),
                     _ => {}
                 }
@@ -290,6 +273,7 @@ mod tests {
         Proxies {
             trusted,
             header: Some(header),
+            scheme: Some(Scheme::Https),
         }
     }
 
@@ -400,6 +384,7 @@ mod tests {
         ]);
         let sender = sender(peer("198.51.100.4"), &sent, &loopback);
         assert_eq!(client(&sender).as_deref(), Some("198.51.100.4"));
+        // Its scheme is the connection's, not the proxies'.
         assert!(!sender.https);
         assert_eq!(sender.ignored, Some("x-forwarded-for"));
     }
@@ -418,35 +403,44 @@ mod tests {
         assert_eq!(client(&sender).as_deref(), Some("203.0.113.9"));
     }
 
+    /// Through a trusted proxy the scheme is the profile's `scheme`,
+    /// whatever `x-forwarded-proto` or `proto=` says; from any other
+    /// peer it's the connection's, plain HTTP.
+    // describes: "tools/skate-toml/http#scheme"
     #[test]
-    fn the_scheme_is_read_from_a_trusted_peer_only() {
-        let loopback = proxies(&["127.0.0.1"], XForwardedFor);
-        let sent = headers(&[
-            ("x-forwarded-for", "203.0.113.9"),
-            ("x-forwarded-proto", "https"),
-        ]);
-        assert!(sender(peer("127.0.0.1"), &sent, &loopback).https);
-        // `http` is `http`, not "anything but nothing".
+    fn the_scheme_is_the_profiles_and_never_a_headers() {
+        let https = proxies(&["127.0.0.1"], XForwardedFor);
         let sent = headers(&[
             ("x-forwarded-for", "203.0.113.9"),
             ("x-forwarded-proto", "http"),
         ]);
-        assert!(!sender(peer("127.0.0.1"), &sent, &loopback).https);
-        // Two values, one perhaps the client's beside the proxy's, in
-        // one line or two: neither is taken.
-        for sent in [
-            headers(&[
-                ("x-forwarded-for", "203.0.113.9"),
-                ("x-forwarded-proto", "http, https"),
-            ]),
-            headers(&[
-                ("x-forwarded-for", "203.0.113.9"),
-                ("x-forwarded-proto", "https"),
-                ("x-forwarded-proto", "https"),
-            ]),
-        ] {
-            assert!(!sender(peer("127.0.0.1"), &sent, &loopback).https);
-        }
+        assert!(sender(peer("127.0.0.1"), &sent, &https).https);
+        // A proxy that names no client: through it all the same.
+        assert!(sender(peer("127.0.0.1"), &[], &https).https);
+        let http = Proxies {
+            scheme: Some(Scheme::Http),
+            ..https.clone()
+        };
+        let sent = headers(&[
+            ("x-forwarded-for", "203.0.113.9"),
+            ("x-forwarded-proto", "https"),
+        ]);
+        assert!(!sender(peer("127.0.0.1"), &sent, &http).https);
+        let rfc = Proxies {
+            header: Some(Forwarded),
+            scheme: Some(Scheme::Http),
+            ..https.clone()
+        };
+        let sent = headers(&[("forwarded", "for=203.0.113.9;proto=https")]);
+        let through = sender(peer("127.0.0.1"), &sent, &rfc);
+        assert_eq!(client(&through).as_deref(), Some("203.0.113.9"));
+        assert!(!through.https);
+        // No proxy: the connection's, and the header isn't even worth a
+        // warning, since it's never read.
+        let sent = headers(&[("x-forwarded-proto", "https")]);
+        let direct = sender(peer("198.51.100.4"), &sent, &https);
+        assert!(!direct.https);
+        assert_eq!(direct.ignored, None);
     }
 
     /// Some proxies write the port they saw beside the address. Read as
@@ -479,19 +473,10 @@ mod tests {
         ]);
         let sender = sender(peer("127.0.0.1"), &sent, &loopback);
         assert_eq!(client(&sender).as_deref(), Some("2001:db8:cafe::17"));
-        assert!(sender.https);
         // x-forwarded-for alone is ignored when `forwarded` is the header.
         let sent = headers(&[("x-forwarded-for", "203.0.113.9")]);
         let sender = super::sender(peer("127.0.0.1"), &sent, &loopback);
         assert_eq!(client(&sender).as_deref(), Some("127.0.0.1"));
-        // So is x-forwarded-proto.
-        let sent = headers(&[
-            ("forwarded", "for=203.0.113.9"),
-            ("x-forwarded-proto", "https"),
-        ]);
-        let sender = super::sender(peer("127.0.0.1"), &sent, &loopback);
-        assert_eq!(client(&sender).as_deref(), Some("203.0.113.9"));
-        assert!(!sender.https);
         // A quoted comma doesn't split an element; `unknown` doesn't read.
         let sent = headers(&[("forwarded", "for=unknown;by=\"a,b\"")]);
         let sender = super::sender(peer("127.0.0.1"), &sent, &loopback);

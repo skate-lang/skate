@@ -36,8 +36,9 @@ pub fn list_hand_written_tables() -> Vec<(&'static str, &'static [&'static str])
 /// Settings refused unless others are written beside them, so the
 /// example of each writes those too.
 const WRITTEN_WITH: &[(&str, &[&str])] = &[
-    ("trustedProxies", &["forwardedHeader"]),
-    ("forwardedHeader", &["trustedProxies"]),
+    ("trustedProxies", &["forwardedHeader", "scheme"]),
+    ("forwardedHeader", &["trustedProxies", "scheme"]),
+    ("scheme", &["trustedProxies", "forwardedHeader"]),
     ("rotateLog", &["logFile", "keepLogs"]),
     ("keepLogs", &["logFile", "rotateLog"]),
 ];

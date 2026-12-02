@@ -1,5 +1,7 @@
-//! `[profiles.<name>.http] trustedProxies` and `forwardedHeader`: which
-//! peers may say who the client is, and the one header they say it in.
+//! `[profiles.<name>.http] trustedProxies`, `forwardedHeader` and
+//! `scheme`: which peers may say who the client is, the one header they
+//! say it in, and how clients reach them; and the entries of
+//! `[http] blockedAddresses`, read as the proxies' are.
 
 use std::net::IpAddr;
 use std::ops::Range;
@@ -15,13 +17,16 @@ pub struct Proxies {
     /// `Some` whenever `trusted` isn't empty: one without the other is
     /// refused (E0768).
     pub header: Option<ForwardedHeader>,
+    /// How clients reach the proxies, the scheme of every request
+    /// through one. `Some` whenever `trusted` isn't empty, as `header`.
+    pub scheme: Option<Scheme>,
 }
 
 impl Proxies {
     /// As the server uses them: no proxy is trusted without a header to
-    /// read, which the file is refused for anyway (E0768).
+    /// read and a scheme, which the file is refused for anyway (E0768).
     pub(crate) fn checked(self) -> Proxies {
-        if self.header.is_none() {
+        if self.header.is_none() || self.scheme.is_none() {
             Proxies::default()
         } else {
             self
@@ -83,6 +88,32 @@ impl TrustedProxy {
             ProxyKind::Unix => "unix".to_string(),
             ProxyKind::Range(range) if range.is_single() => range.network().to_string(),
             ProxyKind::Range(range) => range.to_string(),
+        }
+    }
+}
+
+/// How clients reach the trusted proxies: `scheme`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    Https,
+    Http,
+}
+
+impl Scheme {
+    /// As `scheme` writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Scheme::Https => "https",
+            Scheme::Http => "http",
+        }
+    }
+
+    /// `scheme`'s value read, exactly as written.
+    pub(crate) fn parse(text: &str) -> Option<Scheme> {
+        match text {
+            "https" => Some(Scheme::Https),
+            "http" => Some(Scheme::Http),
+            _ => None,
         }
     }
 }

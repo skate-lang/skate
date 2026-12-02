@@ -858,7 +858,12 @@ fn the_example_is_a_valid_file_of_defaults() {
     let uncommented: String = text
         .lines()
         .map(|line| match line.strip_prefix("# ") {
-            Some(rest) if rest_is_setting(line) => rest.to_string(),
+            // `scheme` has no default, so its line is an example, which
+            // needs `trustedProxies`: `forwardedHeader`'s is left as it
+            // is by its name, and `scheme`'s by this.
+            Some(rest) if rest_is_setting(line) && !rest.starts_with("scheme = ") => {
+                rest.to_string()
+            }
             _ => line.to_string(),
         })
         .collect::<Vec<_>>()
@@ -1905,7 +1910,7 @@ fn trusted_proxies_are_read_with_their_header() {
     assert_eq!(problems, "");
     assert_eq!(production(&empty).proxies, Proxies::default());
     let (config, problems) = check(&proxy_settings(
-        "trustedProxies = ['127.0.0.1', '10.0.0.0/8', '2001:DB8::/32', 'unix']\nforwardedHeader = 'forwarded'\n",
+        "trustedProxies = ['127.0.0.1', '10.0.0.0/8', '2001:DB8::/32', 'unix']\nforwardedHeader = 'forwarded'\nscheme = 'https'\n",
     ));
     assert_eq!(problems, "");
     let proxies = &production(&config).proxies;
@@ -1936,7 +1941,7 @@ fn trusted_proxies_are_read_with_their_header() {
 #[test]
 fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
     let (config, problems) = check(&proxy_settings(
-        "trustedProxies = ['0.0.0.0/0']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['0.0.0.0/0']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     ));
     assert_eq!(
         problems,
@@ -1987,7 +1992,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
         ("Unix", "written `'unix'`", "`'unix'`"),
     ] {
         let (_, problems) = check(&proxy_settings(&format!(
-            "trustedProxies = ['{entry}']\nforwardedHeader = 'x-forwarded-for'\n"
+            "trustedProxies = ['{entry}']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n"
         )));
         assert!(
             problems.starts_with("error[E0703]") && problems.contains(says),
@@ -1999,7 +2004,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
     }
     // The narrowest ranges are one address, and are read.
     let (config, problems) = check(&proxy_settings(
-        "trustedProxies = ['10.0.0.1/32', '::1/128', '0.0.0.0/1']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['10.0.0.1/32', '::1/128', '0.0.0.0/1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     ));
     assert_eq!(problems, "");
     assert_eq!(
@@ -2021,7 +2026,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
 fn a_forwarded_header_the_server_doesnt_read_is_refused() {
     let lines = |header: &str| {
         proxy_settings(&format!(
-            "trustedProxies = ['127.0.0.1']\nforwardedHeader = '{header}'\n"
+            "trustedProxies = ['127.0.0.1']\nforwardedHeader = '{header}'\nscheme = 'https'\n"
         ))
     };
     let (config, problems) = check(&lines("x-forwarded-for"));
@@ -2048,7 +2053,9 @@ fn a_forwarded_header_the_server_doesnt_read_is_refused() {
 // describes: "tools/skate-toml/http#trustedProxies", "tools/skate-toml/http#forwardedHeader"
 #[test]
 fn trusted_proxies_and_forwarded_header_come_together() {
-    let (config, problems) = check(&proxy_settings("trustedProxies = ['127.0.0.1']\n"));
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['127.0.0.1']\nscheme = 'https'\n",
+    ));
     assert_eq!(
         problems,
         "error[E0768]: profile `production` trusts proxies, and doesn't say which header they name the client in
@@ -2091,19 +2098,163 @@ fn trusted_proxies_and_forwarded_header_come_together() {
     assert_eq!(problems, "");
     // The lines each help gives make a file with nothing to report.
     let (_, problems) = check(&proxy_settings(
-        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     ));
     assert_eq!(problems, "");
     // A declared profile needn't write either: trusting no proxy is
     // the usual case, as an empty `trustedOrigins` is.
     let (config, problems) = check(&format!(
-        "{QA}\n[profiles.qa.http]\ntrustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\n"
+        "{QA}\n[profiles.qa.http]\ntrustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n"
     ));
     assert_eq!(problems, "");
     let qa = config.profile("qa").expect("the qa profile");
     assert_eq!(qa.proxies.texts(), ["10.0.0.0/8"]);
     let (_, problems) = check(QA);
     assert_eq!(problems, "");
+}
+
+/// Behind a trusted proxy the scheme is what `scheme` says, so it's
+/// required beside `trustedProxies`, and refused without one: each with
+/// the line to write (E0768). Per profile only (E0704).
+// describes: "tools/skate-toml/http#scheme"
+#[test]
+fn a_scheme_comes_with_trusted_proxies() {
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'http'\n",
+    ));
+    assert_eq!(problems, "");
+    assert_eq!(production(&config).proxies.scheme, Some(Scheme::Http));
+    let (config, problems) = check(&proxy_settings(
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+    ));
+    assert_eq!(
+        problems,
+        "error[E0768]: profile `production` trusts proxies, and doesn't say whether clients reach them over HTTPS
+  ╭▸ skate.toml:2:18
+  │
+2 │ trustedProxies = ['127.0.0.1']
+  │                  ━━━━━━━━━━━━━ `trustedProxies` needs `scheme`
+  │
+  ├ note: No header is read for the scheme, since a client can send one the proxy passes on: behind a proxy, `request.url`'s scheme is the one you write.
+  ╰ help: add how clients reach your proxy under `[profiles.production.http]`, beside `trustedProxies`:
+              scheme = 'https'
+
+"
+    );
+    // Refused, so nothing is trusted.
+    assert_eq!(production(&config).proxies, Proxies::default());
+    let (_, problems) = check(&proxy_settings("scheme = 'https'\n"));
+    assert_eq!(
+        problems,
+        "error[E0768]: profile `production` says how clients reach its proxies, and trusts no proxy
+  ╭▸ skate.toml:2:10
+  │
+2 │ scheme = 'https'
+  │          ━━━━━━━ `scheme` needs `trustedProxies`
+  │
+  ├ note: Without a proxy, a request's scheme is the one it connected with, so `scheme` says nothing.
+  ╰ help: list the addresses your proxies connect from under `[profiles.production.http]`, beside `scheme`, such as nginx on this machine:
+              trustedProxies = ['127.0.0.1']
+          or remove `scheme`
+
+"
+    );
+    let (_, problems) = check(&proxy_settings("scheme = 'HTTPS'\n"));
+    assert!(
+        problems.starts_with("error[E0703]: `'HTTPS'` isn't a scheme the server serves")
+            && problems.contains("write `scheme = 'https'`"),
+        "{problems}"
+    );
+    let (_, problems) = check("[http]\nscheme = 'https'\n");
+    assert!(
+        problems.starts_with("error[E0704]: `scheme` belongs to a profile"),
+        "{problems}"
+    );
+}
+
+/// `blockedAddresses` reads IPv4 addresses and ranges, and a profile's
+/// list adds to the top-level one; a bare IPv6 address is refused with
+/// its `/64` as the fix, and so is a range that would refuse everyone, a
+/// trusted proxy or this machine (E0703).
+// describes: "tools/skate-toml/http#blockedAddresses"
+#[test]
+fn blocked_addresses_are_read_and_added_to_by_a_profile() {
+    let (config, problems) = check(
+        "[http]\nblockedAddresses = ['203.0.113.7', '198.51.100.0/24']\n\n[profiles.production.http]\nblockedAddresses = ['2001:db8:42::/64', '198.51.100.0/24', '2001:DB8::7/128']\n",
+    );
+    assert_eq!(problems, "");
+    let shown: Vec<String> = production(&config)
+        .blocked_addresses
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            "203.0.113.7/32",
+            "198.51.100.0/24",
+            "2001:db8:42::/64",
+            "2001:db8::7/128"
+        ]
+    );
+    let development = config.profile("development").expect("development");
+    assert_eq!(development.blocked_addresses.len(), 2);
+
+    let (_, problems) = check("[http]\nblockedAddresses = ['2001:db8::7']\n");
+    assert_eq!(
+        problems,
+        "error[E0703]: `'2001:db8::7'` is one IPv6 address, and a client is usually given the whole `/64` it's in, so it could move to the next address
+  ╭▸ skate.toml:2:21
+  │
+2 │ blockedAddresses = ['2001:db8::7']
+  │                     ━━━━━━━━━━━━━ the value of `blockedAddresses`
+  │
+  ╰ help: block the `/64` it's in, `'2001:db8::/64'`, or write the one address as `'2001:db8::7/128'`
+
+"
+    );
+    for (entry, problem) in [
+        (
+            "0.0.0.0/0",
+            "`'0.0.0.0/0'` is every IPv4 address, so every client would be refused",
+        ),
+        (
+            "198.51.100.7/24",
+            "`'198.51.100.7/24'` has bits set past its first 24, so it's an address, not the start of a range",
+        ),
+        (
+            "::ffff:192.0.2.1",
+            "`'::ffff:192.0.2.1'` is an IPv4 address written as IPv6, and the server reads such a client as its IPv4 address",
+        ),
+        (
+            "bad.example",
+            "`'bad.example'` isn't an IP address or a range",
+        ),
+        (
+            "127.0.0.0/8",
+            "`'127.0.0.0/8'` holds this machine's loopback address, `127.0.0.1`",
+        ),
+        (
+            "::1/128",
+            "`'::1/128'` holds this machine's loopback address, `::1`",
+        ),
+    ] {
+        let (_, problems) = check(&format!("[http]\nblockedAddresses = ['{entry}']\n"));
+        assert!(
+            problems.starts_with(&format!("error[E0703]: {problem}\n")),
+            "{entry}: {problems}"
+        );
+    }
+    // A trusted proxy, by the top-level list or the profile's own.
+    let (_, problems) = check(
+        "[http]\nblockedAddresses = ['10.0.0.0/8']\n\n[profiles.production.http]\ntrustedProxies = ['10.1.2.3']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
+    );
+    assert!(
+        problems.starts_with(
+            "error[E0703]: `'10.0.0.0/8'` holds `'10.1.2.3'`, a proxy profile `production` trusts\n"
+        ),
+        "{problems}"
+    );
 }
 
 /// The top-level `[http]` holds `trustedOrigins`, and refuses the

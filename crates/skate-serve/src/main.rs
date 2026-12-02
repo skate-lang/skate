@@ -1331,6 +1331,9 @@ struct Program {
     /// The host names requests may name, under this version's settings
     /// (`[http] hosts`).
     hosts: Vec<String>,
+    /// The clients answered 403 before the program sees them, under
+    /// this version's settings (`[http] blockedAddresses`).
+    blocked: Vec<skate_config::cidr::Cidr>,
     /// Set once a reload has replaced this version: dropping it, after
     /// its last request, then lets go of what it kept.
     replaced: Arc<AtomicBool>,
@@ -1417,6 +1420,7 @@ impl Program {
             grants,
             proxies: profile.proxies.clone(),
             hosts: profile.hosts.clone(),
+            blocked: profile.blocked_addresses.clone(),
             replaced,
             failing: None,
         }
@@ -1487,6 +1491,16 @@ impl Program {
         ))
     }
 
+    /// The `blockedAddresses` entry holding the request's client, the one
+    /// the program would see as `request.clientAddress`.
+    fn blocked_by(&self, arrival: &skate_std::http::Arrival) -> Option<skate_config::cidr::Cidr> {
+        let client = arrival.client?;
+        self.blocked
+            .iter()
+            .find(|range| range.contains(client))
+            .copied()
+    }
+
     /// The request's entry, written once it's answered: `GET /entries
     /// 200 3ms`. A status of 500 or above is always written, at `error`,
     /// because it carries the reference a proxy's log can't have; below
@@ -1533,6 +1547,21 @@ impl Handler for Program {
         // the program, the development error page included, is shown
         // to it.
         let arrival = self.arrival(&request);
+        // A client `[http] blockedAddresses` lists: refused before
+        // anything else, its host included, is looked at.
+        if let Some(range) = self.blocked_by(&arrival) {
+            reply.send(Response::text(403, "Forbidden\n"));
+            let client = arrival.client.map(|c| c.to_string()).unwrap_or_default();
+            let message = format!(
+                "{} 403 {}ms: the client, {client}, is in `{range}`, which `[http] blockedAddresses` lists for profile `{}`",
+                request.line(),
+                request.arrived.elapsed().as_millis(),
+                self.grants.profile
+            );
+            self.log
+                .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
+            return;
+        }
         if let Some((status, reason)) = self.misdirected(&request, &arrival) {
             let body = match status {
                 421 => "Misdirected Request\n",

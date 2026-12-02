@@ -175,8 +175,21 @@ do for you.
   the request's own scheme, host and port (`request.url.destination`),
   where the host and port were enough, so a page on
   `http://example.com` could post to `https://example.com`. Behind a
-  proxy that ends TLS, trust the proxy (`trustedProxies`) so the
-  request is `https`.
+  proxy that ends TLS, trust the proxy (`trustedProxies`, with
+  `scheme = 'https'`) so the request is `https`.
+- **Behind a trusted proxy, the profile says the scheme:
+  `[profiles.<name>.http] scheme = 'https'` (or `'http'`) is required
+  beside `trustedProxies`**, as `forwardedHeader` is (E0768, with the
+  line to add), and `x-forwarded-proto` and `forwarded`'s `proto=` are
+  no longer read. Add the line to every profile that trusts a proxy:
+  a project that doesn't is refused. A request through the proxy has
+  that scheme whatever header it carries; one from anywhere else has
+  the connection's, `http`. A proxy no longer needs
+  `proxy_set_header X-Forwarded-Proto $scheme;`: nothing shows whether
+  the proxy or the client wrote the header, and a site whose proxy
+  sent none looked like `http`. `scheme` at the top-level `[http]` is
+  refused (E0704). One proxy serving both schemes to one app can't be
+  described: have it redirect `http` to `https`.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them
@@ -219,6 +232,15 @@ do for you.
 
 ### Other changes
 
+- **`[http] blockedAddresses` refuses clients before the program sees
+  them**: each request whose client, read behind `trustedProxies` as
+  `request.clientAddress` is, is in a listed address or range is
+  answered 403 and logged, before `onRequest`. A profile's list adds
+  to the top-level one, and a reload applies a change. A bare IPv6
+  address is refused (E0703) with its `/64` as the fix, since a client
+  is usually given the whole `/64`; one address is written `/128`.
+  `0.0.0.0/0`, `::/0` and a range holding a trusted proxy or loopback
+  are refused too.
 - **IP ranges, `Cidr` in `@skate.network`**: `Cidr.parse('198.51.100.0/24')`
   reads a range strictly (bits past the prefix, a bare address, a
   prefix too long for the family or with a leading zero are refused,
@@ -254,13 +276,9 @@ do for you.
   `_` was refused) with no empty part (`a..b`, `.a`), and a port has
   no sign (`:+80` read as 80). `HttpClient.configure` reads its
   destination the same way.
-- **`x-forwarded-proto` from a trusted proxy is read only when it's one
-  value**, and a trusted proxy's `x-forwarded-for` entry may carry a
-  port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
-  client's beside a proxy's, made the scheme the last one's; now it's
-  `http`. An entry with a port didn't read, so every client was the
-  proxy. Behind nginx, set the header so a visitor's own doesn't pass
-  through: `proxy_set_header X-Forwarded-Proto $scheme;`.
+- **A trusted proxy's `x-forwarded-for` entry may carry a port**
+  (`203.0.113.9:4711`, `[2001:db8::17]:4711`). An entry with a port
+  didn't read, so every client was the proxy.
 - **`escapeLike(text)` in `@skate.sql`** writes `\` before each `\`,
   `%` and `_`, so `` sql`… WHERE name LIKE {pattern} ESCAPE '\'` ``,
   with `` pattern = `%{escapeLike(search)}%` ``, finds what a visitor

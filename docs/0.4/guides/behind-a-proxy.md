@@ -5,4 +5,5 @@
 [profiles.production.http]
 trustedProxies = ['127.0.0.1', '10.0.0.0/8']
 forwardedHeader = 'x-forwarded-for'
+scheme = 'https'
 ```
