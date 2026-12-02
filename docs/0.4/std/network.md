@@ -14,7 +14,7 @@ value is in, and [`Cidr`](#Cidr), a range of them (`198.51.100.0/24`).
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@compare(Cidr,Cidr)`](#@compare(Cidr,Cidr)) · [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(Cidr)`](#@toString(Cidr)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`Cidr`](#Cidr) · [`Cidr.fromAddress`](#Cidr.fromAddress) · [`Cidr.parse`](#Cidr.parse) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`address`](#Cidr.address) · [`bytes`](#IpAddress.bytes) · [`contains`](#Cidr.contains) · [`prefixLength`](#Cidr.prefixLength) · [`version`](#IpAddress.version)
+**All names:** [`@compare(Cidr,Cidr)`](#@compare(Cidr,Cidr)) · [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(Cidr)`](#@toString(Cidr)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`Cidr`](#Cidr) · [`Cidr.fromAddress`](#Cidr.fromAddress) · [`Cidr.parse`](#Cidr.parse) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`address`](#Cidr.address) · [`bytes`](#IpAddress.bytes) · [`contains`](#Cidr.contains) · [`containsCidr`](#Cidr.containsCidr) · [`prefixLength`](#Cidr.prefixLength) · [`version`](#IpAddress.version)
 
 `IpAddress.parse('203.0.113.9')` and `IpAddress.parse('2001:db8::1')`
 give an `IpAddress`; `{address}` in a template writes it back in its
@@ -83,7 +83,9 @@ constant keyOf = (client: IpAddress): string => `{Cidr.fromAddress(client)}`;
 - **A `Cidr` isn't `Data`**, as an `IpAddress` isn't: write
   `` `{range}` `` into a `string` field and read it back with
   [`Cidr.parse`](#Cidr.parse).
-- **(later):** whether a range contains another, whether two
+- **[`Cidr.containsCidr`](#Cidr.containsCidr) asks whether a whole CIDR is inside another**,
+  where [`Cidr.contains`](#Cidr.contains) asks it of one address.
+- **(later):** whether two
   overlap, splitting one and going through its addresses.
 
 ## Types {#types}
@@ -216,6 +218,18 @@ constant contains = (self: Cidr, address: IpAddress): boolean
 Whether `address` is in this range: the same family, and the same
 first `prefixLength` bits. An IPv4 range never contains an IPv6
 address, an IPv4-mapped one (`::ffff:192.0.2.1`) included.
+
+#### containsCidr {#Cidr.containsCidr}
+
+```sk8
+constant containsCidr = (self: Cidr, other: Cidr): boolean
+```
+
+Whether every address of `other` is in this one: the same family, a
+prefix at least as long, and its first address inside this one. A
+CIDR contains itself; one that only overlaps isn't contained
+(`10.0.0.0/8` doesn't contain `0.0.0.0/0`), and one of the other
+family never is. [`Cidr.contains`](#Cidr.contains) asks the same of one address.
 
 #### address {#Cidr.address}
 

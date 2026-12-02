@@ -294,7 +294,8 @@ do for you.
   prefix too long for the family or with a leading zero are refused,
   each with what to write), `Cidr.fromAddress(address)` gives the
   range an address is in (the address alone for IPv4, its `/64` for
-  IPv6), and `range.contains(address)` says whether it's in it.
+  IPv6), `cidr.contains(address)` says whether an address is in it,
+  and `cidr.containsCidr(other)` whether a whole CIDR is.
   `address`, `prefixLength`, `{range}`, `==` and the orderings work
   as `IpAddress`'s do. `InvalidAddress` gains `kind`, `'address'` or
   `'range'`, which its message names.

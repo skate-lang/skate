@@ -307,6 +307,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.network.Cidr.parse",
     "@skate.network.Cidr.fromAddress",
     "@skate.network.Cidr.contains",
+    "@skate.network.Cidr.containsCidr",
     "@skate.network.Cidr.address",
     "@skate.network.Cidr.prefixLength",
     "@skate.network.compareRanges",

@@ -29,6 +29,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.network.Cidr.parse", parse_range),
     ("@skate.network.Cidr.fromAddress", from_address),
     ("@skate.network.Cidr.contains", contains),
+    ("@skate.network.Cidr.containsCidr", contains_cidr),
     ("@skate.network.Cidr.address", range_address),
     ("@skate.network.Cidr.prefixLength", prefix_length),
     ("@skate.network.compareRanges", compare_ranges),
@@ -178,6 +179,13 @@ fn contains(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let within = range(vm.arg(args, 0))?;
     let address = address(vm.arg(args, 1))?;
     Ok(Value::Bool(within.contains(address)))
+}
+
+/// `cidr.containsCidr(other)`.
+fn contains_cidr(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let within = range(vm.arg(args, 0))?;
+    let other = range(vm.arg(args, 1))?;
+    Ok(Value::Bool(within.covers(other)))
 }
 
 /// `cidr.address`: the first address.

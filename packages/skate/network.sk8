@@ -71,7 +71,9 @@
 //! - **A `Cidr` isn't `Data`**, as an `IpAddress` isn't: write
 //!   `` `{range}` `` into a `string` field and read it back with
 //!   [Cidr.parse].
-//! - **(later):** whether a range contains another, whether two
+//! - **[Cidr.containsCidr] asks whether a whole CIDR is inside another**,
+//!   where [Cidr.contains] asks it of one address.
+//! - **(later):** whether two
 //!   overlap, splitting one and going through its addresses.
 
 import @skate.typing [opaque];
@@ -173,6 +175,13 @@ export constant Cidr.fromAddress = (
 /// first `prefixLength` bits. An IPv4 range never contains an IPv6
 /// address, an IPv4-mapped one (`::ffff:192.0.2.1`) included.
 export constant contains = (self: Cidr, address: IpAddress): boolean => native;
+
+/// Whether every address of `other` is in this one: the same family, a
+/// prefix at least as long, and its first address inside this one. A
+/// CIDR contains itself; one that only overlaps isn't contained
+/// (`10.0.0.0/8` doesn't contain `0.0.0.0/0`), and one of the other
+/// family never is. [Cidr.contains] asks the same of one address.
+export constant containsCidr = (self: Cidr, other: Cidr): boolean => native;
 
 /// The range's first address: `10.0.0.0` for `10.0.0.0/8`.
 export property address = (self: Cidr): IpAddress => native;
