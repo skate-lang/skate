@@ -30,6 +30,7 @@ The headers must arrive within 10 seconds of the connection opening or of the la
 A request is answered 400 Bad Request before its body is read when:
 
 - its path, or a name or value in its query, has a `%` not followed by two hexadecimal digits (`%zz`, a lone `%`), has `%00`, or decodes to bytes that aren't UTF-8 (`/a%FFb`): `request.url.path` and `request.url.query` are always the text that was sent, never a guess at it;
+- its path decodes to a control character (`%01` to `%1F`, `%7F`), or a name or value in its query decodes to one other than tab, line feed and carriage return (`%09`, `%0A`, `%0D`, which a form's text may hold): such a character is never printed, so it can only hide something in a log, a file name or a header;
 - a header's value isn't UTF-8;
 - it has no `Host` header, more than one, or one that isn't a host name or address with an optional port from 1 to 65535 (`[::1]:8080` is read as the address `[::1]` and the port 8080);
 - its target isn't a path: a full URL (`GET http://example.com/a`), a host and port, or `*` for any method but `OPTIONS`. `OPTIONS *` reaches the app with the path `*`.

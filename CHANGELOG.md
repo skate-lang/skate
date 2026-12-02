@@ -232,6 +232,11 @@ do for you.
 
 ### Other changes
 
+- **A control character in a request's path or query is answered 400**
+  before `onRequest`, logged with why: in the path, any that `%01` to
+  `%1F` or `%7F` decodes to, and in a query name or value, any but tab,
+  line feed and carriage return (`%09`, `%0A`, `%0D`), which a form's
+  text may hold. Only `%00` was refused.
 - **`[http] blockedAddresses` refuses clients before the program sees
   them**: each request whose client, read behind `trustedProxies` as
   `request.clientAddress` is, is in a listed address or range is
