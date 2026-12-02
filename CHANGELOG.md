@@ -96,6 +96,13 @@ do for you.
   header used to make the response a bare 500 with nothing in the
   log. Text from a request that goes in a header is encoded first,
   with `Url.encodeComponent`.
+- **A hole after a `/` in an HTML template's URL holds one path
+  segment: a `/` in its value is percent-encoded** (`a/b` is
+  `a%2Fb`). It was kept, so `src="/{path}"` given
+  `/evil.example/x.js` loaded `//evil.example/x.js`, a script from
+  another site, and `href="/users/{name}"` given `../admin` led to
+  `/admin`. A URL of several segments goes in a hole that is the
+  whole value instead: `href="{path}"`, where its scheme is checked.
 
 ### Other changes
 

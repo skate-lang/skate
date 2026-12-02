@@ -1,0 +1,22 @@
+// feature: a hole after a `/` in a URL holds one path segment: `/` and `\` in its value are percent-encoded, so it can't add a segment or name another site, and `..` can't be encoded away
+// describes: "language/templates"
+// expect: { dots: '<a href="/users/..">profile</a>', host: '<script src="/%2Fevil.example%2Fx.js"></script>', nested: '<a href="/users/ada%2F..%2Fadmin">profile</a>', slashes: '<img src="/%5C%5Cevil.example%2Fx.png" />' }
+
+import @skate.html [Html, html];
+
+// A user name is one segment: `ada/../admin` stays inside it.
+constant profile = (name: string): Html => html`<a href="/users/{name}">profile</a>`;
+
+// After a lone `/`, a value starting with `/` or `\` would make
+// `//host`, a URL on another site.
+constant script = (path: string): Html => html`<script src="/{path}"></script>`;
+
+constant image = (path: string): Html => html`<img src="/{path}" />`;
+
+export constant main = (): { dots: Html, host: Html, nested: Html, slashes: Html } => ({
+    // A browser reads `%2E%2E` as `..` too, so it's written as it is.
+    dots: profile('..'),
+    host: script('/evil.example/x.js'),
+    nested: profile('ada/../admin'),
+    slashes: image('\\\\evil.example/x.png'),
+});

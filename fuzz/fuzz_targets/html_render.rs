@@ -291,6 +291,8 @@ fn check(page: &Page, a: &str, b: &str) {
         .strip_prefix("/users/")
         .and_then(|rest| rest.strip_suffix("/posts"))
         .unwrap_or_else(|| panic!("{parts}"));
+    // A path hole is one segment: its value adds no `/`.
+    assert!(!path.contains('/'), "{parts}:\n{html}");
     assert_eq!(percent_decode(path), a, "{html}");
     let query = query
         .strip_prefix("q=")

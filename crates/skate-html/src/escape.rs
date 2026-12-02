@@ -21,14 +21,12 @@ pub fn escape(context: Context, value: &str, out: &mut String) -> Option<()> {
             normalize_url(value, &mut url);
             escape_text(&url, out);
         }
-        Context::UrlPath => {
+        // One path segment: `/` is encoded too, so a value can't add a
+        // segment, or a host after a fixed `/` (`/{p}` with
+        // `/evil.example/x.js` would be `//evil.example/x.js`).
+        Context::UrlPath | Context::UrlQuery => {
             let mut part = String::with_capacity(value.len());
-            percent_encode(value, &mut part, |b| b == b'/');
-            escape_text(&part, out);
-        }
-        Context::UrlQuery => {
-            let mut part = String::with_capacity(value.len());
-            percent_encode(value, &mut part, |_| false);
+            percent_encode(value, &mut part);
             escape_text(&part, out);
         }
         Context::JsonScript => escape_json(value, out),
@@ -92,12 +90,11 @@ fn normalize_url(value: &str, out: &mut String) {
     }
 }
 
-/// Everything but the unreserved characters (and what `also` keeps)
-/// percent-encoded as UTF-8: the value is data, never pre-encoded URL
-/// text, so `%` is encoded too.
-fn percent_encode(value: &str, out: &mut String, also: impl Fn(u8) -> bool) {
+/// Everything but the unreserved characters percent-encoded as UTF-8:
+/// the value is data, never pre-encoded URL text, so `%` is encoded too.
+fn percent_encode(value: &str, out: &mut String) {
     for &b in value.as_bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) || also(b) {
+        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
             out.push(b as char);
         } else {
             push_percent(b, out);
@@ -150,7 +147,16 @@ mod tests {
 
     #[test]
     fn url_parts() {
-        assert_eq!(run(Context::UrlPath, "guide/intro"), "guide/intro");
+        // One segment: a `/` can't add another, or make `//host`. A
+        // value of exactly `..` stays (a browser resolves `%2E%2E` as
+        // `..` too), and at worst leads elsewhere on the same site.
+        assert_eq!(run(Context::UrlPath, "guide/intro"), "guide%2Fintro");
+        assert_eq!(
+            run(Context::UrlPath, "/evil.example/x.js"),
+            "%2Fevil.example%2Fx.js"
+        );
+        assert_eq!(run(Context::UrlPath, "\\\\evil"), "%5C%5Cevil");
+        assert_eq!(run(Context::UrlPath, ".."), "..");
         assert_eq!(
             run(Context::UrlPath, "a b?c#d%e&'\"<>é"),
             "a%20b%3Fc%23d%25e%26%27%22%3C%3E%C3%A9"

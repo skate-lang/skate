@@ -50,7 +50,8 @@ pub enum Context {
     Attribute,
     /// The start of a URL attribute's value: scheme-checked.
     UrlWhole,
-    /// After a `/` or `:` in a URL: percent-encoded as a path.
+    /// After a `/` or `:` in a URL: percent-encoded as one path
+    /// segment, `/` included.
     UrlPath,
     /// After a `?` or `#` in a URL: percent-encoded as a component.
     UrlQuery,
