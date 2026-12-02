@@ -131,7 +131,7 @@ fn range_reason(text: &str, refusal: Refusal) -> String {
         Refusal::Bare(address) => {
             let whole = if address.is_ipv4() { 32 } else { 128 };
             format!(
-                "it's one address, and a range has its prefix length after `/`: the range of that address alone is `{address}/{whole}`"
+                "it's one address, and a CIDR has its prefix length after `/`: the CIDR of that address alone is `{address}/{whole}`"
             )
         }
         Refusal::Length { address, length } => {
@@ -145,7 +145,7 @@ fn range_reason(text: &str, refusal: Refusal) -> String {
             )
         }
         Refusal::HostBits { length, masked, .. } => format!(
-            "it has bits set past its first {length}, so it's an address in a range rather than the range: the range is `{masked}/{length}`"
+            "it has bits set past its first {length}, so it's an address inside a CIDR rather than the CIDR: the CIDR is `{masked}/{length}`"
         ),
         Refusal::Address(address) => {
             if text.contains('/') {
