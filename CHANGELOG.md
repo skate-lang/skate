@@ -96,9 +96,53 @@ do for you.
   header used to make the response a bare 500 with nothing in the
   log. Text from a request that goes in a header is encoded first,
   with `Url.encodeComponent`.
+- **A hole after a `/` in an HTML template's URL holds one path
+  segment: a `/` in its value is percent-encoded** (`a/b` is
+  `a%2Fb`). It was kept, so `src="/{path}"` given
+  `/evil.example/x.js` loaded `//evil.example/x.js`, a script from
+  another site, and `href="/users/{name}"` given `../admin` led to
+  `/admin`. A URL of several segments goes in a hole that is the
+  whole value instead: `href="{path}"`, where its scheme is checked.
+- **A hole that starts the URL of something a page loads as its own
+  takes a `ResourceUrl`, not a `string`** (E0659): `<script src>`,
+  `<link href>` (any `rel`), `<base href>`, `<iframe src>`,
+  `<object data>` and `<embed src>`. `ResourceUrl.fromString(url)`,
+  from `@skate.html`, makes one from a path on this site or an `https`
+  URL whose origin `skate.toml` lists in the new `[html]
+  resourceOrigins` (a profile's `[profiles.<name>.html]
+  resourceOrigins` adds to it), and fails with a `RefusedUrl` saying
+  why otherwise. The scheme check passed `https://evil.example/x.js`,
+  a script from another site running as this one. Make the
+  `ResourceUrl` where the URL is chosen and pass it to the template;
+  list a CDN's origin under `[html]`. A URL written in the template,
+  or a hole after a fixed part (`src="/js/{name}.js"`), needs nothing.
+  `Page.create(favicon)`, `addStylesheet` and `addScript` still take
+  text, and panic on a URL a `ResourceUrl` can't be.
+- **`redirect` stays on this site unless `otherSite = true`**: a URL
+  with a scheme, or starting `//` or `/\`, panics without it, naming
+  the URL. Even with it, only `http:` and `https:` URLs are sent:
+  `javascript:`, `data:` and the rest always panic. A `?next=` from a
+  request could send visitors anywhere (an open redirect). Add
+  `otherSite = true` where another site is meant, and check a URL from
+  a request first, as `redirect`'s docs show.
+- **`Route.fill` panics on a value whose link wouldn't lead back to
+  its route**: `''`, `.` or `..` for a parameter or an item of a
+  repeated one, and an empty array for `:name+`, naming the route, the
+  parameter and the value. `..` gave `/names/..`, which a browser reads
+  as `/`, and `''` a path no route matched. `Request.create`'s `params`
+  are filled the same way. Check such a value where it's chosen (a
+  user name at sign-up) so it never reaches a link.
+- **An `integer` in a query has one spelling, as in a path**:
+  `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
+  an `integer` field (400, naming the parameter), where it read them
+  all as numbers. A link that writes such a number writes it plainly.
 
 ### Other changes
 
+- **A route's literal beyond ASCII matches what a browser sends**:
+  `/café` is matched, and filled, as `/caf%C3%A9`, UTF-8 in NFC. It
+  matched only the raw UTF-8, which no browser sends, so such a route
+  passed `skate check` and answered 404.
 - **A deeply nested value no longer crashes the server.** A linked
   list built in a loop, 100,000 nodes deep, overflowed the worker's
   stack when it was compared with `==`, used as a `Map` key or `Set`

@@ -100,6 +100,8 @@ impl Checker<'_> {
                 Source::Placeholder(child, name) => {
                     let ty = if hole.context == Context::Text {
                         self.markup_or_text()
+                    } else if let Some(resource) = self.find_required_resource_url(&hole) {
+                        resource
                     } else {
                         self.displayable()
                     };
@@ -134,6 +136,24 @@ impl Checker<'_> {
         if hole.context == Context::JsonScript {
             return self.json_script_hole(node, value, hole);
         }
+        if let Some(resource) = self.find_required_resource_url(hole) {
+            let null = self.sig.types.null;
+            let members = self.sig.types.members(value.ty);
+            if !members.iter().all(|&m| m == resource || m == null) {
+                let file = self.file();
+                let shown = self.sig.types.display(value.ty);
+                let written = node.text().to_string();
+                self.analysis.diagnostics.push(errors::resource_url_needed(
+                    file,
+                    trimmed_range(node),
+                    &shown,
+                    &hole.element,
+                    hole.attribute.as_deref().unwrap_or_default(),
+                    written.trim(),
+                ));
+                return None;
+            }
+        }
         let in_text = hole.context == Context::Text;
         match self.as_markup(value) {
             Ok((markup, open)) if in_text => {
@@ -160,6 +180,17 @@ impl Checker<'_> {
                 }))
             }
         }
+    }
+
+    /// `ResourceUrl`, when the hole starts a URL the page loads as its
+    /// own (`<script src="{url}">`), which only it may fill; `None`
+    /// anywhere else.
+    fn find_required_resource_url(&mut self, hole: &skate_html::Hole) -> Option<TypeId> {
+        let decl = self.sig.types.resource_url_decl?;
+        let attribute = hole.attribute.as_deref()?;
+        (hole.context == Context::UrlWhole
+            && skate_html::is_resource_attribute(&hole.element, attribute))
+        .then(|| self.sig.types.intern(TypeKind::Named(decl, Vec::new())))
     }
 
     /// A hole that is a JSON `<script>`'s whole body: plain data, written

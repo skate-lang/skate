@@ -1,0 +1,94 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`fill` writes each value as one segment that leads back to its route: a name with dots in it is a name like any other, and `:tag*` takes no values (while `''`, `.`, `..` and an empty array for `:tag+` panic, in `corpus/vm/err/route_fill_*` and `request_params_empty`)"
+---
+global g15 nameRoute = index.nameRoute
+global g16 tagRoute = index.tagRoute
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=54
+    ; () => { dotted: string, hidden: string, none: string, request: string, slashed: string }
+    ; r0=arg0 r1=arg1 r2=arg5 r3=arg2 r4=arg3 r5=arg4 r6=arg6
+    0  LoadGlobal r13, g15 nameRoute        ; 19:13
+    1  LoadConst r15, "..."                 ; 19:36
+    2  MakeRecord r14, { name: string }, r15 ; 19:28
+    3  Call r13, @skate.http.Route.fill     ; 19:23
+    4  Move r8, r13
+    5  LoadGlobal r16, g15 nameRoute        ; 20:13
+    6  LoadConst r18, ".profile"            ; 20:36
+    7  MakeRecord r17, { name: string }, r18 ; 20:28
+    8  Call r16, @skate.http.Route.fill     ; 20:23
+    9  Move r9, r16
+   10  LoadGlobal r19, g16 tagRoute         ; 21:11
+   11  MakeArray r21, r22, 0                ; 21:32
+   12  MakeRecord r20, { tag: string[] }, r21 ; 21:25
+   13  Call r19, @skate.http.Route.fill     ; 21:20
+   14  Move r10, r19
+   15  LoadConst r0, "GET"                  ; 22:29
+   16  LoadConst r1, "/files/:part+"        ; 22:36
+   17  LoadConst r26, "a"                   ; 22:71
+   18  LoadConst r27, "..b"                 ; 22:76
+   19  MakeArray r25, r26, 2                ; 22:70
+   20  MakeRecord r2, { part: string[] }, r25 ; 22:62
+   21  Copy r28, r0                         ; 22:29
+   22  Copy r29, r1                         ; 22:36
+   23  Call r28, @skate.http.Request.create#default.query ; 22:14
+   24  Move r3, r28
+   25  Copy r30, r0                         ; 22:29
+   26  Copy r31, r1                         ; 22:36
+   27  Copy r32, r3                         ; 22:14
+   28  Call r30, @skate.http.Request.create#default.headers
+   29  Move r4, r30
+   30  Copy r33, r0                         ; 22:29
+   31  Copy r34, r1                         ; 22:36
+   32  Copy r35, r3                         ; 22:14
+   33  Copy r36, r4
+   34  Call r33, @skate.http.Request.create#default.body
+   35  Move r5, r33
+   36  Copy r37, r0                         ; 22:29
+   37  Copy r38, r1                         ; 22:36
+   38  Copy r39, r3                         ; 22:14
+   39  Copy r40, r4
+   40  Copy r41, r5
+   41  Copy r42, r2                         ; 22:62
+   42  Call r37, @skate.http.Request.create#default.clientAddress ; 22:14
+   43  Move r6, r37
+   44  Move r43, r0                         ; 22:29
+   45  Move r44, r1                         ; 22:36
+   46  Move r45, r3                         ; 22:14
+   47  Move r46, r4
+   48  Move r47, r5
+   49  Move r48, r2                         ; 22:62
+   50  Move r49, r6                         ; 22:14
+   51  LoadConst r50, type { part: string[] }
+   52  Call r43, @skate.http.Request.create ; 22:22
+   53  Move r24, r43
+   54  GetField r23, r24, .url, #3          ; 22:14
+   55  GetField r11, r23, .rawPath, #4
+   56  LoadGlobal r51, g15 nameRoute        ; 24:14
+   57  LoadConst r53, "a/.."                ; 24:37
+   58  MakeRecord r52, { name: string }, r53 ; 24:29
+   59  Call r51, @skate.http.Route.fill     ; 24:24
+   60  Move r12, r51
+   61  MakeRecord r7, { dotted: string, hidden: string, none: string, request: string, slashed: string }, r8 ; 17:7
+   62  Return r7
+
+fn index.nameRoute (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{ name: string }>, $Error>
+    0  LoadConst r1, "/names/:name"         ; 7:35
+    1  LoadConst r2, type { name: string }  ; 7:51
+    2  Call r1, @skate.http.Route.create    ; 7:28
+    3  Move r0, r1
+    4  Return r0
+
+fn index.tagRoute (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Route<{ tag: string[] }>, $Error>
+    0  LoadConst r1, "/tags/:tag*"          ; 9:34
+    1  LoadConst r2, type { tag: string[] } ; 9:49
+    2  Call r1, @skate.http.Route.create    ; 9:27
+    3  Move r0, r1
+    4  Return r0
+
+fn index.type#default.tag (src/index.sk8) params=0 captures=0 frame=2
+    ; () => string[]
+    0  MakeArray r0, r1, 0                  ; 9:72
+    1  Return r0

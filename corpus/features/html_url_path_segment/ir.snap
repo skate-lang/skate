@@ -1,0 +1,19 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole after a `/` in a URL holds one path segment: `/` and `\\` in its value are percent-encoded, so it can't add a segment or name another site, and `..` can't be encoded away"
+---
+fn index.profile(name%0: string): Html {
+    return add(add("<a href=\"/users/", escape(name%0 @url_path)), "\">profile</a>")
+}
+
+fn index.script(path%0: string): Html {
+    return add(add("<script src=\"/", escape(path%0 @url_path)), "\"></script>")
+}
+
+fn index.image(path%0: string): Html {
+    return add(add("<img src=\"/", escape(path%0 @url_path)), "\" />")
+}
+
+fn index.main(): { dots: Html, host: Html, nested: Html, slashes: Html } {
+    return record { call index.profile(".."), call index.script("/evil.example/x.js"), call index.profile("ada/../admin"), call index.image("\\\\evil.example/x.png") }
+}

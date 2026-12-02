@@ -1,0 +1,396 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`fill` writes each value as one segment that leads back to its route: a name with dots in it is a name like any other, and `:tag*` takes no values (while `''`, `.`, `..` and an empty array for `:tag+` panic, in `corpus/vm/err/route_fill_*` and `request_params_empty`)"
+---
+SOURCE_FILE
+  COMMENT "// feature: `fill` writes each value as one segment that leads back to its route: a name with dots in it is a name like any other, and `:tag*` takes no values (while `''`, `.`, `..` and an empty array for `:tag+` panic, in `corpus/vm/err/route_fill_*` and `request_params_empty`)"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.http.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { dotted: '/names/...', hidden: '/names/.profile', none: '/tags', request: '/files/a/..b', slashed: '/names/a%2F..' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Route"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "nameRoute"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Route"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/names/:name'"
+        COMMA ","
+        WHITESPACE " "
+        TYPE_ARG_EXPR
+          TYPE_KW "type"
+          WHITESPACE " "
+          RECORD_TYPE
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "name"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+            WHITESPACE " "
+            R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "tagRoute"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "Route"
+        DOT "."
+        NAME_REF
+          IDENT "create"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/tags/:tag*'"
+        COMMA ","
+        WHITESPACE " "
+        TYPE_ARG_EXPR
+          TYPE_KW "type"
+          WHITESPACE " "
+          RECORD_TYPE
+            L_CURLY "{"
+            WHITESPACE " "
+            RECORD_TYPE_FIELD
+              NAME
+                IDENT "tag"
+              TYPE_ANNOTATION
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+                  L_BRACK "["
+                  R_BRACK "]"
+              WHITESPACE " "
+              DEFAULT
+                EQ "="
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  R_BRACK "]"
+            WHITESPACE " "
+            R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "dotted"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "hidden"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "none"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "request"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "slashed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// Only a whole `.` or `..` is resolved by a browser."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "dotted"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "nameRoute"
+                DOT "."
+                NAME_REF
+                  IDENT "fill"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "name"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'...'"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "hidden"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "nameRoute"
+                DOT "."
+                NAME_REF
+                  IDENT "fill"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "name"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'.profile'"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "none"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "tagRoute"
+                DOT "."
+                NAME_REF
+                  IDENT "fill"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "tag"
+                    COLON ":"
+                    WHITESPACE " "
+                    ARRAY_EXPR
+                      L_BRACK "["
+                      R_BRACK "]"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "request"
+            COLON ":"
+            WHITESPACE " "
+            FIELD_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'GET'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/files/:part+'"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "params"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "part"
+                          COLON ":"
+                          WHITESPACE " "
+                          ARRAY_EXPR
+                            L_BRACK "["
+                            LITERAL
+                              STRING "'a'"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'..b'"
+                            R_BRACK "]"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "url"
+              DOT "."
+              NAME_REF
+                IDENT "rawPath"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// `/` is encoded, so `..` inside a longer value stays in its segment."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "slashed"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "nameRoute"
+                DOT "."
+                NAME_REF
+                  IDENT "fill"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "name"
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'a/..'"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

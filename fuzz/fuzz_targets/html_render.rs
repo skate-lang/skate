@@ -291,11 +291,21 @@ fn check(page: &Page, a: &str, b: &str) {
         .strip_prefix("/users/")
         .and_then(|rest| rest.strip_suffix("/posts"))
         .unwrap_or_else(|| panic!("{parts}"));
+    // A path hole is one segment: its value adds no `/`.
+    assert!(!path.contains('/'), "{parts}:\n{html}");
     assert_eq!(percent_decode(path), a, "{html}");
     let query = query
         .strip_prefix("q=")
         .unwrap_or_else(|| panic!("{parts}"));
     assert_eq!(percent_decode(query), b, "{html}");
+    // A resource the page loads stays on the site: the hole after
+    // `/files/` is one segment of its path.
+    let data = attr(one("object", 0), "data");
+    let file = data
+        .strip_prefix("/files/")
+        .unwrap_or_else(|| panic!("{data}"));
+    assert!(!file.contains('/'), "{data}:\n{html}");
+    assert_eq!(percent_decode(file), a, "{html}");
     let mail = attr(one("a", 2), "href");
     let (address, subject) = mail
         .strip_prefix("mailto:")

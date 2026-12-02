@@ -1,0 +1,10 @@
+// A link from `fill` leads back to its route: a name of `..` would make
+// `/names/..`, which a browser reads as `/`, so it panics, naming the
+// route, the parameter and the value. Encoding can't help: `%2E%2E` is
+// `..` to a browser too.
+
+import @skate.http [Route];
+
+constant nameRoute = Route.create('/names/:name', type { name: string });
+
+export constant main = (): string => nameRoute.fill({ name: '..' });

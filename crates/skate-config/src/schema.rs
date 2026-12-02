@@ -302,6 +302,12 @@ pub(crate) const SECTIONS: &[Section] = &[
         settings: &[TRUSTED_ORIGINS],
     },
     Section {
+        name: "html",
+        doc: "Which other sites a page may load scripts, stylesheets and frames\nfrom, for every profile.",
+        details: "",
+        settings: &[RESOURCE_ORIGINS],
+    },
+    Section {
         name: "commands",
         doc: "The programs the program may run with `Command`, for every profile.\nWith none, it runs no program at all. A program, once started, is\noutside every check Skate makes: it reads any file its user can and\nconnects anywhere. This list says which programs, not what they do.",
         details: "",
@@ -398,6 +404,18 @@ pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
     development: None,
     doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there), each as the browser names it in\n`Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.\nEvery other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is\nrefused with 403. A profile's list adds to this one.",
     details: "*Origin* is the web's word here: who may call you, where a [destination](network.md#destinations) is where you may call. A profile's list adds to the top-level one, as its destinations do: `[profiles.development.http] trustedOrigins = ['http://localhost:5173']` lets a development server's pages send them too.",
+};
+
+/// `[html] resourceOrigins`: other sites a page may load as its own
+/// (`ResourceUrl.fromString` accepts an `https` URL on one). A
+/// profile's list adds to the top-level one.
+pub(crate) const RESOURCE_ORIGINS: Setting = Setting {
+    name: "resourceOrigins",
+    kind: Kind::Origins,
+    default: Some("[]"),
+    development: None,
+    doc: "Other sites a page may load scripts, stylesheets, frames and other\nresources from, each an `https` origin: `'https://cdn.example.com'`.\n`ResourceUrl.fromString` accepts an `https` URL on one, and a path on\nthis site; a template's `<script src>` and the like take only a\n`ResourceUrl`. A profile's list adds to this one.",
+    details: "Each is an exact origin, a host and a port as a browser compares them, with no wildcards: a script from a site runs as this one, so each site a page loads from is named. Only `https` is accepted, since a page loading over `http` can be changed on the way. A profile's list adds to the top-level one: `[profiles.development.html] resourceOrigins = ['https://localhost:5173']` lets a development server's pages load from a local build server. What a page may load is on [`@skate.html`](../../std/html.md#resource-urls).",
 };
 
 /// `[profiles.<name>.http] trustedProxies`: the peers whose
@@ -761,6 +779,12 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         doc: "Which origins this profile also trusts, added to the top-level\n`[http] trustedOrigins`, and the proxies in front of it.",
         details: "",
         settings: &[TRUSTED_ORIGINS, TRUSTED_PROXIES, FORWARDED_HEADER],
+    },
+    Section {
+        name: "html",
+        doc: "Which origins this profile's pages may also load from, added to the\ntop-level `[html] resourceOrigins`.",
+        details: "",
+        settings: &[RESOURCE_ORIGINS],
     },
     Section {
         name: "commands",

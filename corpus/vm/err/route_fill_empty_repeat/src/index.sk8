@@ -1,0 +1,9 @@
+// `:tag+` takes one value or more: an empty array would make `/tags`,
+// which the route doesn't match, so filling it panics. (`:tag*` takes
+// an empty one.)
+
+import @skate.http [Route];
+
+constant tagRoute = Route.create('/tags/:tag+', type { tag: string[] });
+
+export constant main = (): string => tagRoute.fill({ tag: [] });

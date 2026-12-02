@@ -249,7 +249,10 @@ its own functions.
   (`/entries/abc`, or `042`, since a path's integers have one spelling)
   doesn't take the request, so a less specific one may. Matching
   splits the raw path into segments before decoding each, so `%2F`
-  stays inside its segment.
+  stays inside its segment. A literal beyond ASCII is matched as a
+  browser sends it, percent-encoded as UTF-8 in NFC: `/café` takes
+  `/caf%C3%A9`, and [`Route.fill`](#Route.fill) writes it so. A client that sends
+  the decomposed form (`e` and a combining accent) gets a 404.
 - **Two routes for one method that a path could match with neither
   more specific conflict**, two parameters of different kinds at one
   position included. **`finish` checks every pair**, however the table
@@ -758,7 +761,9 @@ constant decode = (self: Query, $Params: type extends Data, maxIssues: integer |
 
 The query read into a `$Params`, as a form is: text read as the
 field's type, a name given more than once filling an array field.
-Every parameter that doesn't fit is reported at once, up to
+An `integer` has one spelling, as in a route's path: `?page=2`, not
+`02`, `2.0`, `2e0` or `+2`, which don't fit, so one page has one URL
+(a `float` field takes any number). Every parameter that doesn't fit is reported at once, up to
 `maxIssues`, in an `InvalidQuery` (400) whose issues name the
 parameters: `request.url.query.decode(type { page: integer })`.
 
@@ -993,7 +998,8 @@ test to call `onRequest` with. `path` is the path as sent, from `/`,
 and may carry a query (`'/users?page=2'`), taken apart as the server
 takes one apart; `query` adds parameters after it. The path is a URL
 Pattern, as a route's is, filled from `params` with each value escaped
-for its segment: `Request.create('POST', '/v1/payment_intents/:id/capture',
+for its segment as [`Route.fill`](#Route.fill) fills it, refusing the same values:
+`Request.create('POST', '/v1/payment_intents/:id/capture',
 params = { id: intent.id })`; a literal path's names are checked
 against `params` by `skate check` (E0691), and a query after `?`
 passes through. The host is the `host` header's, if
@@ -1205,7 +1211,7 @@ was set with, or the browser keeps it.
 #### redirect {#Response.redirect}
 
 ```sk8
-constant redirect = (self: Response, url: string, status: integer = Status.seeOther): Response
+constant redirect = (self: Response, url: string, status: integer = Status.seeOther, otherSite: boolean = false): Response
 ```
 
 Sends the browser to `url`: 303 See Other by default, the right answer
@@ -1214,6 +1220,26 @@ and `Status.permanentRedirect` keep the method; any other status panics.
 So does a `url` that's empty or holds a control character, such as a
 line break: text from a request that goes in it is encoded first,
 with [`Url.encodeComponent`](#Url.encodeComponent), or filled into a route.
+
+**`url` stays on this site unless `otherSite` is `true`:** a URL with
+a scheme (`https://…`) or starting with two slashes (`//host`, or
+`/\host`, which a browser reads the same) panics without it. Even
+with it, only `http:` and `https:` URLs are sent; `javascript:`,
+`data:` and every other scheme panic. So a URL taken from a request,
+such as where to go after signing in, can't send visitors to another
+site (an *open redirect*); check it first, so a bad one gets a page
+rather than a 500:
+
+```sk8
+// After signing in, on to `?next=/orders/7`: a path on this site,
+// or else home.
+constant afterSignIn = (request: Request, response: Response): Response => {
+    constant next = request.url.query.get('next') ?? '/';
+    constant local = next.startsWith('/') && next.startsWith('//') == false &&
+        next.startsWith('/\\') == false;
+    return response.redirect((local) ? next : '/');
+};
+```
 
 #### answer {#Response.answer}
 
@@ -1357,6 +1383,13 @@ constant fill = (self: Route<$Params>, values: $Params): string
 The path for `values`, each percent-encoded: `entryRoute.fill({ id: 7 })`
 is `'/entries/7'`. Every parameter needs a value, except an optional
 one, which `null` leaves out.
+
+**A value whose link wouldn't lead back to the route panics**, naming
+the route, the parameter and the value: `''` (an empty segment), `.`
+or `..` (which a browser resolves to another folder, encoded or
+not), for a parameter or an item of a repeated one, and an empty
+array for `:name+`. Check such a value where it's chosen, at
+sign-up say, so it never reaches a link.
 
 ### Handler {#Handler}
 

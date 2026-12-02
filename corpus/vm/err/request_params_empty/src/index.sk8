@@ -1,0 +1,8 @@
+// `Request.create`'s `params` are filled as `Route.fill` fills a route,
+// refusing the same values: an empty item of a repeated parameter would
+// make an empty segment, `/files/a//b`.
+
+import @skate.http [Request];
+
+export constant main = (): string =>
+    Request.create('GET', '/files/:part+', params = { part: ['a', '', 'b'] }).url.rawPath;

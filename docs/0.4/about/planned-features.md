@@ -87,6 +87,10 @@ language as currently designed; this file lists what comes after it.
   JSON (`--format json`), links from a project's page to the published
   standard-library pages, ```` ```sk8 ```` examples run as tests, and
   pages rendered as HTML, with raw HTML in a comment shown as text.
+- **Subresource Integrity for what a page loads.** A [`ResourceUrl`](../std/html.md#resource-urls)
+  says where a script or stylesheet comes from; a hash of the file it
+  should be (`integrity`) would say what it is, so a changed file on a
+  listed CDN isn't run.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages

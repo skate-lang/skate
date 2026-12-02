@@ -261,7 +261,7 @@ pub(crate) fn fill_pattern(vm: &Vm<'_>, source: &str, values: &Value) -> Result<
     };
     pair.0
         .fill(&|name| text_of(&vm.field(values, name)))
-        .map_err(|why| panic(format!("`{source}` can't be filled: {why}")))
+        .map_err(|why| panic(format!("can't fill `{source}`: {why}")))
 }
 
 fn items(value: &Value) -> Vec<Value> {

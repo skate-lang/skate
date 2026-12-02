@@ -15,10 +15,10 @@ mod escape;
 mod parse;
 mod url;
 
-pub use attrs::is_library_attribute;
+pub use attrs::{is_library_attribute, is_resource_attribute};
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
-pub use url::{is_safe_url, scheme as url_scheme};
+pub use url::{is_safe_url, names_other_site, scheme as url_scheme};
 
 use std::ops::Range;
 
@@ -50,7 +50,8 @@ pub enum Context {
     Attribute,
     /// The start of a URL attribute's value: scheme-checked.
     UrlWhole,
-    /// After a `/` or `:` in a URL: percent-encoded as a path.
+    /// After a `/` or `:` in a URL: percent-encoded as one path
+    /// segment, `/` included.
     UrlPath,
     /// After a `?` or `#` in a URL: percent-encoded as a component.
     UrlQuery,

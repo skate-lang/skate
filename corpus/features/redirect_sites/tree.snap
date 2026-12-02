@@ -1,0 +1,607 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`redirect` sends the browser to a path on this site, or to another site's `http:` or `https:` URL only with `otherSite = true`; a `?next=` taken from a request is checked first"
+---
+SOURCE_FILE
+  COMMENT "// feature: `redirect` sends the browser to a path on this site, or to another site's `http:` or `https:` URL only with `otherSite = true`; a `?next=` taken from a request is checked first"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.http.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { checked: ['/orders/7', '/', '/', '/', '/'], elsewhere: 'https://example.com/a', local: '/a//b?next=//x', relative: 'edit', schemeless: '//cdn.example/x' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+      DOT "."
+      NAME
+        IDENT "status"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Status"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "createResponse"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "locationOf"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "headers"
+            DOT "."
+            NAME_REF
+              IDENT "get"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'location'"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        LITERAL
+          STRING "'none'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The docs' recipe: where to go after signing in, a path on this site"
+    WHITESPACE "\n"
+    COMMENT "// or home. `/\\host` is `//host` to a browser."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "afterSignIn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "next"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "wanted"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            NAME_REF
+              IDENT "next"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "'/'"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "local"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            BIN_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "wanted"
+                  DOT "."
+                  NAME_REF
+                    IDENT "startsWith"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'/'"
+                  R_PAREN ")"
+              WHITESPACE " "
+              AMP2 "&&"
+              WHITESPACE " "
+              BIN_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "wanted"
+                    DOT "."
+                    NAME_REF
+                      IDENT "startsWith"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'//'"
+                    R_PAREN ")"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  FALSE_KW "false"
+            WHITESPACE " "
+            AMP2 "&&"
+            WHITESPACE "\n        "
+            BIN_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "wanted"
+                  DOT "."
+                  NAME_REF
+                    IDENT "startsWith"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'/\\\\'"
+                  R_PAREN ")"
+              WHITESPACE " "
+              EQ2 "=="
+              WHITESPACE " "
+              LITERAL
+                FALSE_KW "false"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "locationOf"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "createResponse"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "redirect"
+                  ARG_LIST
+                    L_PAREN "("
+                    TERNARY_EXPR
+                      PAREN_EXPR
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "local"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION "?"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "wanted"
+                      WHITESPACE " "
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/'"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "checked"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "elsewhere"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "local"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "relative"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "schemeless"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "checked"
+            COLON ":"
+            WHITESPACE " "
+            ARRAY_EXPR
+              L_BRACK "["
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "afterSignIn"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'/orders/7'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "afterSignIn"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'//evil.example'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "afterSignIn"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'/\\\\evil.example'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "afterSignIn"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'https://evil.example'"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "afterSignIn"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    NULL_KW "null"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "elsewhere"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "locationOf"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "createResponse"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "redirect"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'https://example.com/a'"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "otherSite"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        TRUE_KW "true"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// Two slashes after the first segment, or in the query, are a path"
+            WHITESPACE "\n    "
+            COMMENT "// on this site."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "local"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "locationOf"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "createResponse"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "redirect"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'/a//b?next=//x'"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "relative"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "locationOf"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "createResponse"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "redirect"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'edit'"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// `//host` keeps the page's own scheme, which is HTTP's."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "schemeless"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "locationOf"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "createResponse"
+                      ARG_LIST
+                        L_PAREN "("
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "redirect"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "'//cdn.example/x'"
+                    COMMA ","
+                    WHITESPACE " "
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Status"
+                      DOT "."
+                      NAME_REF
+                        IDENT "temporaryRedirect"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "otherSite"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        TRUE_KW "true"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

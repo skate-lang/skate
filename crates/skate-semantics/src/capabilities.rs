@@ -289,6 +289,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.map.Map.remove",
     "@skate.map.Map.set",
     "@skate.map.Map.values",
+    // @skate.html: whether a URL is one a page may load as its own,
+    // read against the profile's `[html] resourceOrigins`: public
+    // settings, as `trustedOrigins` are.
+    "@skate.html.findResourceRefusal",
     // @skate.markdown: parsing the text it's given. A link or image in
     // it is written for the page, never fetched.
     "@skate.markdown.listHeadings",

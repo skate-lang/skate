@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
-  COMMENT "// expect: { action: '<my-button action=\"save &amp; close\"></my-button>', cite: '<blockquote cite=\"/a%20b\"></blockquote>', form: '<form action=\"about:invalid#blocked\"></form>', hourly: '<span data-hourly=\"lunch: 12 to 2\"></span>', icon: '<span data-icon=\"mdi:home\"></span>', object: '<object data=\"about:invalid#blocked\"></object>', stimulus: '<div data-action=\"click-&gt;hello#greet\"></div>' }"
+  COMMENT "// expect: { action: '<my-button action=\"save &amp; close\"></my-button>', cite: '<blockquote cite=\"/a%20b\"></blockquote>', form: '<form action=\"about:invalid#blocked\"></form>', hourly: '<span data-hourly=\"lunch: 12 to 2\"></span>', icon: '<span data-icon=\"mdi:home\"></span>', poster: '<video poster=\"about:invalid#blocked\"></video>', stimulus: '<div data-action=\"click-&gt;hello#greet\"></div>' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -287,11 +287,15 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// The standard's other URL attributes are still checked and encoded."
     WHITESPACE "\n"
+    COMMENT "// (`<object data>` is one too, and a page loads it as its own, so a hole"
+    WHITESPACE "\n"
+    COMMENT "// starting it takes a `ResourceUrl`: `html_resource_urls`.)"
+    WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "object"
+        IDENT "poster"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -323,14 +327,14 @@ SOURCE_FILE
           IDENT "html"
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "<object data=\""
+          TEMPLATE_TEXT "<video poster=\""
         TEMPLATE_HOLE
           HOLE_START "{"
           NAME_REF
             IDENT "file"
           HOLE_END "}"
         TEMPLATE_FRAGMENT
-          TEMPLATE_TEXT "\"></object>"
+          TEMPLATE_TEXT "\"></video>"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -460,7 +464,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "object"
+              IDENT "poster"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -566,12 +570,12 @@ SOURCE_FILE
           WHITESPACE "\n    "
           OBJECT_FIELD
             NAME_REF
-              IDENT "object"
+              IDENT "poster"
             COLON ":"
             WHITESPACE " "
             CALL_EXPR
               NAME_REF
-                IDENT "object"
+                IDENT "poster"
               ARG_LIST
                 L_PAREN "("
                 LITERAL

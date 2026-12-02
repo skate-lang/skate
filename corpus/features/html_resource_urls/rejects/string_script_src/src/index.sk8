@@ -1,0 +1,9 @@
+// feature: a `string` at the start of `<script src>` is refused, since it could name any site and the script would run as this one, with `ResourceUrl.fromString` as the fix; the hole's own text is in the help
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant widget = (scriptUrl: string): Html => html`<script src="{scriptUrl}" defer></script>`;
+
+export constant main = (): Html => widget('/js/app.js');

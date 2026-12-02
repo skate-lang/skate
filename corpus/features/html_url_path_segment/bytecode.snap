@@ -1,0 +1,50 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole after a `/` in a URL holds one path segment: `/` and `\\` in its value are percent-encoded, so it can't add a segment or name another site, and `..` can't be encoded away"
+---
+fn index.profile (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
+    ; r0=name
+    0  LoadConst r3, "<a href=\"/users/"    ; 8:44
+    1  Escape r4, r0, UrlPath               ; 8:66
+    2  ConcatStr r2, r3, r4                 ; 8:44
+    3  LoadConst r5, "\">profile</a>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.script (src/index.sk8) params=1 captures=0 frame=6
+    ; (path: string) => Html
+    ; r0=path
+    0  LoadConst r3, "<script src=\"/"      ; 12:43
+    1  Escape r4, r0, UrlPath               ; 12:63
+    2  ConcatStr r2, r3, r4                 ; 12:43
+    3  LoadConst r5, "\"></script>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.image (src/index.sk8) params=1 captures=0 frame=6
+    ; (path: string) => Html
+    ; r0=path
+    0  LoadConst r3, "<img src=\"/"         ; 14:42
+    1  Escape r4, r0, UrlPath               ; 14:59
+    2  ConcatStr r2, r3, r4                 ; 14:42
+    3  LoadConst r5, "\" />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=9
+    ; () => { dots: Html, host: Html, nested: Html, slashes: Html }
+    0  LoadConst r5, ".."                   ; 18:19
+    1  Call r5, index.profile               ; 18:11
+    2  Move r1, r5
+    3  LoadConst r6, "/evil.example/x.js"   ; 19:18
+    4  Call r6, index.script                ; 19:11
+    5  Move r2, r6
+    6  LoadConst r7, "ada/../admin"         ; 20:21
+    7  Call r7, index.profile               ; 20:13
+    8  Move r3, r7
+    9  LoadConst r8, "\\\\evil.example/x.png" ; 21:20
+   10  Call r8, index.image                 ; 21:14
+   11  Move r4, r8
+   12  MakeRecord r0, { dots: Html, host: Html, nested: Html, slashes: Html }, r1 ; 16:88
+   13  Return r0

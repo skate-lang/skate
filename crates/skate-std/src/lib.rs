@@ -23,7 +23,9 @@ mod errors;
 pub mod files;
 pub use files::{Files, Unclaimed, set_files};
 pub mod groups;
+mod html;
 pub mod http;
+pub use html::set_resource_origins;
 mod i18n;
 pub mod image;
 pub mod io;
@@ -83,6 +85,7 @@ pub fn natives() -> NativeTable {
         .chain(errors::NATIVES)
         .chain(groups::NATIVES)
         .chain(http::NATIVES)
+        .chain(html::NATIVES)
         .chain(i18n::NATIVES)
         .chain(image::NATIVES)
         .chain(io::NATIVES)

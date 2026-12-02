@@ -204,6 +204,10 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
         texts(&old.trusted_origins) != texts(&new.trusted_origins),
     );
     check(
+        "html.resourceOrigins",
+        texts(&old.resource_origins) != texts(&new.resource_origins),
+    );
+    check(
         "http.trustedProxies",
         old.proxies.texts() != new.proxies.texts(),
     );

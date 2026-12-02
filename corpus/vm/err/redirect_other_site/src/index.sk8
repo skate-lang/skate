@@ -1,0 +1,11 @@
+// A redirect stays on the site unless `otherSite` says otherwise. A
+// browser reads `/\evil.example` as `//evil.example`, another site,
+// though it starts with one `/` as a path on this site does: a check
+// for a leading `//` alone would let it through.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().redirect('/\\evil.example/login');
+    return response.headers.get('location') ?? '';
+};

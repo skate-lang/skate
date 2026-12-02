@@ -1,0 +1,86 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none"
+---
+global g15 frame: Html<{ src: ResourceUrl }> = index.frame
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.tags(src%0: ResourceUrl): Html {
+    return add(add(add(add(add(add(add(add(add(add(add(add("<script", escape(call @skate.html.@toString(src%0) @url whole " src")), "></script><link rel=\"preload\""), escape(call @skate.html.@toString(src%0) @url whole " href")), " /><iframe"), escape(call @skate.html.@toString(src%0) @url whole " src")), "></iframe><object"), escape(call @skate.html.@toString(src%0) @url whole " data")), "></object><embed"), escape(call @skate.html.@toString(src%0) @url whole " src")), " /><base"), escape(call @skate.html.@toString(src%0) @url whole " href")), " />")
+}
+
+fn index.judged(url%0: string): string {
+    return {
+        let matched%1: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString(url%0)
+        if(test(matched%1 is RefusedUrl), {
+            let refused%2: RefusedUrl = downcast(matched%1 to RefusedUrl)
+            refused%2.reason#1
+        }, if(test(matched%1 is not null), {
+            let found%3: ResourceUrl = downcast(matched%1 to ResourceUrl)
+            call @skate.html.@toString(found%3)
+        }, unreachable))
+    }
+}
+
+fn index.prefixed(base%0: ResourceUrl): Html {
+    return add(add("<script src=\"", escape(call @skate.html.@toString(base%0) @url)), "/app.js\"></script>")
+}
+
+fn index.segment(name%0: string): Html {
+    return add(add("<script src=\"/js/", escape(name%0 @url_path)), ".js\"></script>")
+}
+
+fn index.maybe(src%0: ResourceUrl | null): Html {
+    return add(add("<script", escape({
+        let value%1: ResourceUrl | null = src%0
+        if(test(value%1 is null), null, call @skate.html.@toString(downcast(value%1 to ResourceUrl)))
+    } @url whole " src")), "></script>")
+}
+
+fn index.main(): Result<{ absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error> {
+    return ok(record { call index.maybe(coerce(null to ResourceUrl | null)), {
+        let values%1: { src: ResourceUrl } = record { {
+            let result%0: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/embed/map")
+            if is_failure(result%0) {
+                return propagate(result%0) @3044
+            }
+            unwrap_ok(result%0)
+        } }
+        render(g15, src: call @skate.html.@toString(values%1.src#0))
+    }, call @skate.array.$Item[].map(["/js/app.js", "https://cdn.example/x.js", "https://localhost:5173/@vite/client", "//evil.example/x.js", "https://evil.example/x.js", "javascript:alert(1)", "js/app.js"]: string[], coerce(index.judged to (item: string) => string)), {
+        let matched%2: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("//evil.example/x.js")
+        if(test(matched%2 is RefusedUrl), {
+            let refused%3: RefusedUrl = downcast(matched%2 to RefusedUrl)
+            call @skate.html.RefusedUrl.message(refused%3)
+        }, if(test(matched%2 is not null), {
+            let found%4: ResourceUrl = downcast(matched%2 to ResourceUrl)
+            "accepted"
+        }, unreachable))
+    }, call index.prefixed({
+        let result%5: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("https://cdn.example")
+        if is_failure(result%5) {
+            return propagate(result%5) @3647
+        }
+        unwrap_ok(result%5)
+    }), call index.segment("app/../x"), call index.tags({
+        let result%6: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/a.js")
+        if is_failure(result%6) {
+            return propagate(result%6) @3756
+        }
+        unwrap_ok(result%6)
+    }) })
+}
+
+fn index.frame(): Html<{ src: ResourceUrl }> {
+    return template("<iframe", $src @url whole " src", "></iframe>")
+}

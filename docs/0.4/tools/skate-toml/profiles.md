@@ -2,7 +2,7 @@
 
 How the program runs differs by deployment, so the rest is set per profile. `skate serve --profile <name>` picks one, and `production` is the default; `development` adds detailed error pages. You may declare more (`[profiles.qa.server]` and so on), and a profile you declare must set every setting itself: only these two have defaults.
 
-A profile's sections are `[profiles.<name>.<section>]`, each on its own page: [`server`](server.md) · [`limits`](limits.md) · [`websockets`](websockets.md) · [`eventStreams`](event-streams.md) · [`log`](log.md) · [`timers`](timers.md) · [`subscriptions`](subscriptions.md) · [`daemon`](daemon.md) · [`network`](network.md) · [`files`](files.md) · [`http`](http.md) · [`commands`](commands.md) · [`parameters`](parameters.md). Its own settings, outside any section, are below, under `[profiles.<name>]`.
+A profile's sections are `[profiles.<name>.<section>]`, each on its own page: [`server`](server.md) · [`limits`](limits.md) · [`websockets`](websockets.md) · [`eventStreams`](event-streams.md) · [`log`](log.md) · [`timers`](timers.md) · [`subscriptions`](subscriptions.md) · [`daemon`](daemon.md) · [`network`](network.md) · [`files`](files.md) · [`http`](http.md) · [`html`](html.md) · [`commands`](commands.md) · [`parameters`](parameters.md). Its own settings, outside any section, are below, under `[profiles.<name>]`.
 
 **On this page:** [`workingDirectory`](#workingDirectory)
 

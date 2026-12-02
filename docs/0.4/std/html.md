@@ -1,7 +1,7 @@
 # @skate.html
 
 ```sk8
-import @skate.html [Html, html, AllowedMetaName, Page];
+import @skate.html [Html, html, ResourceUrl, RefusedUrl, AllowedMetaName, Page];
 ```
 
 Needs no [grants](../tools/grants.md).
@@ -12,9 +12,9 @@ gives it a title and a body. The rules for templates themselves, where
 a hole sits and how it's escaped, are in
 [*Templates*](../language/templates.md).
 
-**On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
+**On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`AllowedMetaName`](#AllowedMetaName) · [`Html`](#Html) · [`Page`](#Page) · [`Page.create`](#Page.create) · [`addMeta`](#Page.addMeta) · [`addScript`](#Page.addScript) · [`addStylesheet`](#Page.addStylesheet) · [`addToHead`](#Page.addToHead) · [`finish`](#Page.finish) · [`html`](#html)
+**All names:** [`@toString(ResourceUrl)`](#@toString(ResourceUrl)) · [`AllowedMetaName`](#AllowedMetaName) · [`Html`](#Html) · [`Page`](#Page) · [`Page.create`](#Page.create) · [`RefusedUrl`](#RefusedUrl) · [`ResourceUrl`](#ResourceUrl) · [`ResourceUrl.fromString`](#ResourceUrl.fromString) · [`addMeta`](#Page.addMeta) · [`addScript`](#Page.addScript) · [`addStylesheet`](#Page.addStylesheet) · [`addToHead`](#Page.addToHead) · [`finish`](#Page.finish) · [`html`](#html)
 
 ## Recipes {#recipes}
 
@@ -39,6 +39,34 @@ Each addition gives back a `Page` whose head is still open, so tags
 come out in the order they were added. [`Page`](#Page) is written in Skate, in
 this file, as any function returning `Html` could be.
 
+#### What a page loads {#resource-urls}
+
+A URL a page loads as its own, a script, a stylesheet or any other
+`<link>`, a frame, a plugin or the page's `<base>`, can't be chosen
+by a value: a hole that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
+a path on this site or an `https` URL on an origin `skate.toml`
+lists (E0659 otherwise). A URL written in the template needs nothing,
+and neither does a hole after a fixed part, which holds one segment:
+
+```sk8
+// skate.toml: [html] resourceOrigins = ['https://cdn.example']
+constant widget = (src: ResourceUrl, version: string): Html => html`
+<script src="{src}" defer></script>
+<link rel="stylesheet" href="/css/widget-{version}.css" />`;
+
+constant embedded = (src: string): Result<Html, Error> =>
+    ok(widget(try ResourceUrl.fromString(src), '2'));
+```
+
+**A path on this site isn't proof of safety**: files people upload,
+served from the site's own origin, pass as `'/uploads/' + name`.
+Serve uploads from another origin, or never load them as a script.
+[`Page`](#Page)'s helpers take text and make the `ResourceUrl` themselves,
+panicking on one that's refused: a page is a top-level constant, so
+that stops the program loading rather than a request. Checking the
+file a resource URL loads against a hash (Subresource Integrity) is
+**(later)**.
+
 ## Types {#types}
 
 ### Html {#Html}
@@ -51,6 +79,37 @@ Markup, built by an `html` template. `$Params` are the placeholders it
 still has open (`{$title}`), filled with `fill`; `Html` alone
 (`Html<{}>`) has none, as `string` is `Text<{}>`. There is no
 conversion between `Html` and `string` either way.
+
+### ResourceUrl {#ResourceUrl}
+
+```sk8
+type ResourceUrl = opaque(string)
+```
+
+A URL a page may load as its own: a path on this site (`/js/app.js`),
+or an `https` URL on an origin listed in `skate.toml`'s `[html]
+resourceOrigins`. Only [`ResourceUrl.fromString`](#ResourceUrl.fromString) makes one, and only a
+`ResourceUrl` may start `<script src>`, `<link href>`, `<base href>`,
+`<iframe src>`, `<object data>` or `<embed src>` in a template. It
+shows as the URL it holds.
+
+#### ResourceUrl.fromString {#ResourceUrl.fromString}
+
+```sk8
+constant ResourceUrl.fromString = (url: string): Result<ResourceUrl, RefusedUrl>
+```
+
+`url` as a [`ResourceUrl`](#ResourceUrl), if it's a path on this site (it starts
+with one `/`, not `//` or `/\`) or an `https` URL whose origin, its
+host and port, is listed in `[html] resourceOrigins`; a [`RefusedUrl`](#RefusedUrl)
+saying why otherwise. A space or a control character anywhere is
+refused, since a browser drops or trims them; percent-encode it.
+
+#### @toString(ResourceUrl) {#@toString(ResourceUrl)}
+
+```sk8
+constant @toString = (self: ResourceUrl): string
+```
 
 ### AllowedMetaName {#AllowedMetaName}
 
@@ -86,7 +145,8 @@ constant Page.create = (language: string = 'en', favicon: string | null = null):
 A page with nothing in it yet: the doctype, `<html lang>` with
 `language`, its character set (UTF-8), the viewport phones need, its
 `<title>`, and the favicon's `<link rel="icon" />` when one is given. It
-adds no heading of its own.
+adds no heading of its own. `favicon` must be one a [`ResourceUrl`](#ResourceUrl) can
+be: anything else panics.
 
 #### addStylesheet {#Page.addStylesheet}
 
@@ -95,7 +155,7 @@ constant addStylesheet = (self: Page, url: string): Page
 ```
 
 Adds a stylesheet to the page's head, after any added before it. The
-URL goes through the same check as any `href`.
+URL must be one a [`ResourceUrl`](#ResourceUrl) can be: anything else panics.
 
 #### addScript {#Page.addScript}
 
@@ -105,7 +165,7 @@ constant addScript = (self: Page, url: string): Page
 
 Adds a script to the page's head. It loads while the page is read and
 runs once it has been (`defer`), in the order the scripts were added.
-The URL goes through the same check as any `src`.
+The URL must be one a [`ResourceUrl`](#ResourceUrl) can be: anything else panics.
 
 #### addMeta {#Page.addMeta}
 
@@ -149,5 +209,19 @@ constant html
 
 The tag of an HTML template: `` html`<p>{name}</p>` `` is an [`Html`](#Html),
 with each hole escaped by where it sits.
+
+## Errors {#errors}
+
+### RefusedUrl {#RefusedUrl}
+
+```sk8
+type RefusedUrl extends Error = {
+    url: string,
+    reason: string,
+    getter message: string,
+}
+```
+
+A URL [`ResourceUrl.fromString`](#ResourceUrl.fromString) refused, and why.
 
 Source: `packages/skate/html.sk8`

@@ -319,6 +319,10 @@ pub struct Types {
     /// keep it out of every format but a form's, which `decodeForm`
     /// reads it from and `setForm` writes it to as a part of its own.
     pub form_file_decl: Option<TypeDeclId>,
+    /// `@skate.html`'s `ResourceUrl`, an opaque type: what a hole at the
+    /// start of a URL the page loads as its own (`<script src>`) must
+    /// hold.
+    pub resource_url_decl: Option<TypeDeclId>,
     /// The type parameters a caller passes a *type* to (`$Row: type
     /// extends Data`), as against those inferred from a value
     /// (`$Value extends Data`). The difference is the direction: the
@@ -380,6 +384,7 @@ impl Types {
                 self.duration_decl,
                 self.secret_decl,
                 self.form_file_decl,
+                self.resource_url_decl,
             ),
         )
     }
@@ -410,6 +415,7 @@ impl Types {
             duration_decl: None,
             secret_decl: None,
             form_file_decl: None,
+            resource_url_decl: None,
             type_args: std::collections::HashSet::new(),
         };
         types.error = types.raw(TypeKind::Error);

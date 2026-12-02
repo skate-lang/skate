@@ -1142,6 +1142,63 @@ fn trusted_origins_are_listed_once_and_added_to_by_a_profile() {
     assert!(development(&config).destinations.is_empty());
 }
 
+/// `[html] resourceOrigins` is every profile's, a profile's own adding
+/// to it, as `trustedOrigins` is; each is an `https` origin, written
+/// back with the scheme's own port left out and the host lowercase.
+// describes: "tools/skate-toml/html#resourceOrigins"
+#[test]
+fn resource_origins_are_https_and_added_to_by_a_profile() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert!(production(&empty).resource_origins.is_empty());
+    let (config, problems) = check(
+        "[html]\nresourceOrigins = ['HTTPS://CDN.example.com:443']\n\n[profiles.development.html]\nresourceOrigins = ['https://localhost:5173']\n",
+    );
+    assert_eq!(problems, "");
+    let texts = |profile: &Profile| -> Vec<String> {
+        profile
+            .resource_origins
+            .iter()
+            .map(Destination::text)
+            .collect()
+    };
+    assert_eq!(texts(production(&config)), ["https://cdn.example.com"]);
+    assert_eq!(
+        texts(development(&config)),
+        ["https://cdn.example.com", "https://localhost:5173"]
+    );
+    // Trusted origins and resource origins are separate lists.
+    assert!(development(&config).trusted_origins.is_empty());
+    for (entry, says, fix) in [
+        (
+            "http://cdn.example.com",
+            "isn't `https`",
+            "'https://cdn.example.com'",
+        ),
+        (
+            "http://localhost:5173",
+            "isn't `https`",
+            "'https://localhost:5173'",
+        ),
+        (
+            "https://*.example.com",
+            "names more than one site",
+            "'https://admin.example.com'",
+        ),
+        (
+            "https://cdn.example.com/js/",
+            "no path, query or user name",
+            "'https://admin.example.com'",
+        ),
+    ] {
+        let (_, problems) = check(&format!(
+            "[profiles.production.html]\nresourceOrigins = ['{entry}']\n"
+        ));
+        assert!(problems.contains(says), "{entry}: {problems}");
+        assert!(problems.contains(fix), "{entry}: {problems}");
+    }
+}
+
 /// A trusted origin is one site: a wildcard, a path or a missing scheme
 /// is refused with the form to write.
 // describes: "tools/skate-toml/http#trustedOrigins"

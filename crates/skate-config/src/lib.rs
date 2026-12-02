@@ -155,6 +155,10 @@ pub struct Profile {
     /// Other sites trusted to send requests that change something:
     /// `[http] trustedOrigins`, then this profile's own. Never wildcards.
     pub trusted_origins: Vec<Destination>,
+    /// Other sites a page may load scripts and the like from: `[html]
+    /// resourceOrigins`, then this profile's own. Each `https`, never
+    /// wildcards.
+    pub resource_origins: Vec<Destination>,
     /// `[profiles.<name>.http] trustedProxies` and `forwardedHeader`:
     /// which peers may say who the client is. None by default.
     pub proxies: Proxies,
@@ -1808,6 +1812,25 @@ impl Reader {
                             self.invalid(at, name, &format!("`{text}` isn't a site a browser can be on: a browser's origin is `https://` or `http://`"), "list the site as a browser sends it in `Origin`: `'https://admin.example.com'`");
                             ok = false;
                         }
+                        // A resource is loaded as the page's own, so
+                        // over plain HTTP anyone on the way could change it.
+                        Ok((scheme, host, port))
+                            if setting.name == "resourceOrigins" && scheme != "https" =>
+                        {
+                            let port = if port == default_port(&scheme) {
+                                443
+                            } else {
+                                port
+                            };
+                            let wanted = Destination {
+                                scheme: "https".into(),
+                                host,
+                                port,
+                                at: at.clone(),
+                            };
+                            self.invalid(at, name, &format!("`{text}` isn't `https`: a page loads its resources only over `https`, which no one on the way can change"), &format!("list the site's `https` origin: `'{}'`", wanted.text()));
+                            ok = false;
+                        }
                         Ok((_, host, _)) if origins && host.contains('*') => {
                             self.invalid(at, name, &format!("`{text}` names more than one site: a trusted origin is one site, as a browser sends it in `Origin`"), "list each site on its own, as a browser sends it in `Origin`: `'https://admin.example.com'`");
                             ok = false;
@@ -2864,6 +2887,19 @@ impl Reader {
                 if let Some(Value::Destinations(own)) = self
                     .values
                     .get(&format!("profiles.{name}.http.trustedOrigins"))
+                {
+                    all.extend(own.iter().cloned());
+                }
+                all
+            },
+            resource_origins: {
+                let mut all = match self.get("html.resourceOrigins", None) {
+                    Value::Destinations(list) => list,
+                    other => unreachable!("{other:?}"),
+                };
+                if let Some(Value::Destinations(own)) = self
+                    .values
+                    .get(&format!("profiles.{name}.html.resourceOrigins"))
                 {
                     all.extend(own.iter().cloned());
                 }
