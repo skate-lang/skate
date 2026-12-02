@@ -344,6 +344,12 @@ impl<'a> Compiler<'a> {
         self.code
             .files
             .push(self.program.files.get(file).name.clone());
+        let info = self.program.info(file);
+        self.code.origins.push(match &info.package {
+            _ if info.is_std => skate_bytecode::Origin::Std,
+            Some(package) => skate_bytecode::Origin::Package(package.clone()),
+            None => skate_bytecode::Origin::App,
+        });
         self.files.insert(file, index);
         index
     }

@@ -33,6 +33,10 @@ pub struct Code {
     pub globals: Vec<Global>,
     /// File names, for locations.
     pub files: Vec<String>,
+    /// Who wrote each of `files`, by the same index: what a refusal's
+    /// code is prefixed with. A package's file is named by its path or
+    /// its version, so its name is kept here.
+    pub origins: Vec<Origin>,
     /// The standard error types the language's own operations fail with.
     pub errors: KnownErrors,
     /// The standard library's record types by name, for natives that
@@ -48,6 +52,17 @@ pub struct Code {
     /// The languages a translator serves partly, unannounced: each a
     /// warning to log as the program starts, its headline first.
     pub announcements: Vec<Vec<String>>,
+}
+
+/// Who wrote a file of the program.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+pub enum Origin {
+    /// The standard library, whose refusals keep Skate's own codes.
+    Std,
+    /// The app's own source, a test file included.
+    App,
+    /// A package, by name: `@acme.table`.
+    Package(String),
 }
 
 /// A file made part of the program.

@@ -10,7 +10,7 @@ mod verify;
 
 pub use code::{
     Code, Constant, DecimalBits, Dispatch, EmbeddedFile, Function, Global, HookTable, KnownErrors,
-    Layout, Location, Native, Signature, TypeDesc,
+    Layout, Location, Native, Origin, Signature, TypeDesc,
 };
 pub use disasm::{disassemble, disassemble_files, disassemble_where, signature_text, type_text};
 pub use op::{
