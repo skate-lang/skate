@@ -87,6 +87,10 @@ fn server_logging(
             address,
             workers,
             queue,
+            connections: skate_config::ConnectionSettings {
+                maximum: 1024,
+                stall: Duration::from_secs(30),
+            },
             shutdown_timeout: Duration::from_secs(5),
         },
         time: Duration::from_secs(5),
@@ -382,6 +386,10 @@ fn the_socket_listens_only_once_the_shutdown_future_is_made() {
                 address,
                 workers: Workers::Fixed(1),
                 queue: queue(4, Duration::from_secs(5)),
+                connections: skate_config::ConnectionSettings {
+                    maximum: 1024,
+                    stall: Duration::from_secs(30),
+                },
                 shutdown_timeout: Duration::from_secs(5),
             },
             time: Duration::from_secs(5),

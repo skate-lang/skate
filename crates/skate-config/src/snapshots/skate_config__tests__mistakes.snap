@@ -35,7 +35,7 @@ error[E0701]: `[profiles.production.server]` has no setting `adress`
 2 │ adress = '127.0.0.1:80'
   │ ━━━━━━ unknown setting
   │
-  ╰ note: The settings in `[profiles.production.server]` are `address`, `workers`, `queue`, `shutdown_timeout`.
+  ╰ note: The settings in `[profiles.production.server]` are `address`, `workers`, `queue`, `connections`, `shutdown_timeout`.
 help: did you mean `address`?
   ╭╴
 2 │ address = '127.0.0.1:80'
@@ -111,7 +111,7 @@ error[E0701]: `[profiles.production.limits]` has no setting `shard`
 2 │ shard = '256MB'
   │ ━━━━━ unknown setting
   │
-  ╰ note: The settings in `[profiles.production.limits]` are `time`, `memory`, `shared`, `body`.
+  ╰ note: The settings in `[profiles.production.limits]` are `time`, `memory`, `shared`, `body`, `bodies`, `minimumUploadPerSecond`.
 help: did you mean `shared`?
   ╭╴
 2 │ shared = '256MB'
@@ -233,22 +233,26 @@ error[E0702]: `requests` is `true` or `false`
 
 === [profiles.prodution.server]
 workers = 2
-error[E0705]: profile `prodution` doesn't set 22 settings
+error[E0705]: profile `prodution` doesn't set 26 settings
   ╭▸ skate.toml:1:11
   │
 1 │ [profiles.prodution.server]
-  │           ━━━━━━━━━ 22 settings missing
+  │           ━━━━━━━━━ 26 settings missing
   │
   ├ note: A profile you declare sets every setting itself, so each one is a decision you made; only `development` and `production` have defaults.
   ╰ help: set each of these in `[profiles.prodution]`; the values shown are production's defaults:
               server.address = '127.0.0.1:8080'
               server.queue.capacity = 256
               server.queue.wait = '10s'
+              server.connections.maximum = 1024
+              server.connections.stall = '30s'
               server.shutdown_timeout = '30s'
               limits.time = '30s'
               limits.memory = '128MB'
               limits.shared = '256MB'
               limits.body = '8MB'
+              limits.bodies = '256MB'
+              limits.minimumUploadPerSecond = '8KB'
               websockets.maximum = 1024
               websockets.message = '64KB'
               websockets.state = '16KB'

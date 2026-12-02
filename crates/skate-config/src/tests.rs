@@ -318,11 +318,20 @@ fn an_empty_file_has_every_default() {
     assert!(production.server.workers.minimum() >= 1);
     assert_eq!(production.server.queue.capacity, 256);
     assert_eq!(production.server.queue.wait, Duration::from_secs(10));
+    assert_eq!(
+        production.server.connections,
+        ConnectionSettings {
+            maximum: 1024,
+            stall: Duration::from_secs(30)
+        }
+    );
     assert_eq!(production.server.shutdown_timeout, Duration::from_secs(30));
     assert_eq!(production.limits.time, Duration::from_secs(30));
     assert_eq!(production.limits.memory, 128 << 20);
     assert_eq!(production.limits.shared, 256 << 20);
     assert_eq!(production.limits.body, 8 << 20);
+    assert_eq!(production.limits.bodies, 256 << 20);
+    assert_eq!(production.limits.minimum_upload_per_second, 8 << 10);
     assert_eq!(production.timers.maximum, 100_000);
     // decisions: *WebSockets and pub/sub*, 22 and 24.
     assert_eq!(
@@ -443,7 +452,7 @@ fn settings_are_read() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.eventStreams]\nmaximum = 96\nbuffer = '48KB'\nping = '15s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '7s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '20MB'\nminimumUploadPerSecond = '2KB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.eventStreams]\nmaximum = 96\nbuffer = '48KB'\nping = '15s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -460,9 +469,18 @@ fn a_declared_profile_that_sets_everything_is_read() {
             wait: Duration::from_secs(5)
         }
     );
+    assert_eq!(
+        qa.server.connections,
+        ConnectionSettings {
+            maximum: 64,
+            stall: Duration::from_secs(7)
+        }
+    );
     assert_eq!(qa.server.shutdown_timeout, Duration::from_secs(10));
     assert_eq!(qa.limits.memory, 64 << 20);
     assert_eq!(qa.limits.shared, 96 << 20);
+    assert_eq!(qa.limits.bodies, 20 << 20);
+    assert_eq!(qa.limits.minimum_upload_per_second, 2 << 10);
     assert_eq!(
         qa.websockets,
         WebSocketSettings {
@@ -507,18 +525,22 @@ fn a_declared_profile_that_sets_everything_is_read() {
 fn a_declared_profile_must_set_every_setting() {
     let (_, problems) = check("[profiles.qa.server]\nworkers = 2\n");
     assert!(
-        problems.contains("error[E0705]: profile `qa` doesn't set 22 settings"),
+        problems.contains("error[E0705]: profile `qa` doesn't set 26 settings"),
         "{problems}"
     );
     for line in [
         "server.address = '127.0.0.1:8080'",
         "server.queue.capacity = 256",
         "server.queue.wait = '10s'",
+        "server.connections.maximum = 1024",
+        "server.connections.stall = '30s'",
         "server.shutdown_timeout = '30s'",
         "limits.time = '30s'",
         "limits.memory = '128MB'",
         "limits.shared = '256MB'",
         "limits.body = '8MB'",
+        "limits.bodies = '256MB'",
+        "limits.minimumUploadPerSecond = '8KB'",
         "websockets.maximum = 1024",
         "websockets.message = '64KB'",
         "websockets.state = '16KB'",
@@ -1006,7 +1028,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -1168,6 +1190,87 @@ fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
     assert!(problems.contains("an origin in quotes"), "{problems}");
 }
 
+/// `[http] hosts` is every profile's, a profile's own adding to it,
+/// lowercase. Production lists none unless the file does, a declared
+/// profile needn't write any (`skate serve` refuses an empty list), and
+/// `development` lists the names a server on this machine is reached by
+/// until it writes its own, which replace them.
+// describes: "tools/skate-toml/http#hosts"
+#[test]
+fn hosts_are_listed_once_and_added_to_by_a_profile() {
+    let (empty, problems) = check("");
+    assert_eq!(problems, "");
+    assert!(production(&empty).hosts.is_empty());
+    assert_eq!(
+        development(&empty).hosts,
+        ["localhost", "127.0.0.1", "[::1]"]
+    );
+    let (config, problems) = check(&format!(
+        "[http]\nhosts = ['Example.com', '*.example.com']\n\n[profiles.development.http]\nhosts = ['app.test', 'example.com']\n\n[profiles.qa.http]\nhosts = ['[::1]']\n\n{QA}"
+    ));
+    assert_eq!(problems, "");
+    assert_eq!(production(&config).hosts, ["example.com", "*.example.com"]);
+    assert_eq!(
+        development(&config).hosts,
+        ["example.com", "*.example.com", "app.test"]
+    );
+    assert_eq!(
+        config.profile("qa").unwrap().hosts,
+        ["example.com", "*.example.com", "[::1]"]
+    );
+}
+
+/// A listed name matches itself in any case; `*.example.com` matches a
+/// subdomain at any depth and never the name itself, nor a name that
+/// only ends the same way.
+// describes: "tools/skate-toml/http#hosts"
+#[test]
+fn a_host_matches_its_entry_or_a_subdomain_of_a_wildcard() {
+    let hosts = ["example.com".to_string(), "*.shop.test".to_string()];
+    for (host, matches) in [
+        ("example.com", true),
+        ("EXAMPLE.com", true),
+        ("www.example.com", false),
+        ("example.co", false),
+        ("a.shop.test", true),
+        ("a.b.shop.test", true),
+        ("shop.test", false),
+        ("evilshop.test", false),
+        (".shop.test", false),
+    ] {
+        assert_eq!(match_host(&hosts, host), matches, "{host}");
+    }
+}
+
+/// A host is listed as `Host` names it, without a scheme, a port or a
+/// path, and a `*` only as a leading `*.`: anything else is refused
+/// with the entry to write.
+// describes: "tools/skate-toml/http#hosts"
+#[test]
+fn a_host_with_a_scheme_a_port_or_a_misplaced_wildcard_is_refused() {
+    for (entry, says, fix) in [
+        ("https://example.com", "has a scheme", "`'example.com'`"),
+        ("example.com:8080", "has a port", "`'example.com'`"),
+        ("[::1]:8080", "has a port", "`'[::1]'`"),
+        ("example.com/admin", "a host has no path", "`'example.com'`"),
+        (
+            "www.*.example.com",
+            "a `*` may only start one",
+            "`'*.example.com'`",
+        ),
+        ("*", "a `*` may only start one", "`'*.example.com'`"),
+        ("", "names no host", "`'example.com'`"),
+        ("[nope]", "isn't an IPv6 address", "`'[::1]'`"),
+    ] {
+        let (_, problems) = check(&format!("[http]\nhosts = ['{entry}']\n"));
+        assert!(problems.contains("E0703"), "{entry}: {problems}");
+        assert!(problems.contains(says), "{entry}: {problems}");
+        assert!(problems.contains(fix), "{entry}: {problems}");
+    }
+    let (_, problems) = check("[http]\nhosts = [5]\n");
+    assert!(problems.contains("a host name in quotes"), "{problems}");
+}
+
 /// `workingDirectory` is a profile's own, outside any section, and
 /// optional even in a declared profile: unset, relative paths start
 /// from the folder holding `skate.toml` (or the `.sk8r`); relative, from
@@ -1216,7 +1319,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

@@ -220,6 +220,10 @@ fn server(event_streams: EventStreamSettings, clock: Clock, shutdown_timeout: Du
                 capacity: 16,
                 wait: Duration::from_secs(5),
             },
+            connections: skate_config::ConnectionSettings {
+                maximum: 1024,
+                stall: Duration::from_secs(30),
+            },
             shutdown_timeout,
         },
         time: Duration::from_secs(15),

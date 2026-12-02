@@ -1,6 +1,6 @@
 ---
 source: crates/skate-config/src/tests.rs
-expression: text
+expression: "text.replace(&skate, \"skate = '<current minor>'\")"
 ---
 # skate.toml: a Skate project's settings.
 #
@@ -61,9 +61,17 @@ skate = '<current minor>'
 # to this one.
 # write = []
 
-# Which other sites' pages may send the program requests that change
-# something, for every profile.
+# The host names the program answers to, and which other sites' pages
+# may send it requests that change something, for every profile.
 [http]
+
+# The host names this program answers to, as a browser sends them in
+# `Host`, without the port: `'example.com'`, `'www.example.com'`, or
+# `'*.example.com'` for every subdomain. A request for any other host is
+# answered with 421 Misdirected Request. `skate serve` refuses to start
+# the `production` profile, or one you declare, with none listed. A
+# profile's list adds to this one.
+# hosts = []
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in
@@ -125,6 +133,17 @@ skate = '<current minor>'
 #     longer is answered with 503 without running.
 # queue = { capacity = 256, wait = '10s' }
 
+# The connections clients hold open.
+#   maximum: How many connections may be open at once, idle ones and those with a
+#     request waiting or running among them. At the maximum the server
+#     accepts no more until one closes, and the system holds the rest
+#     unanswered. Each is an open file, so the server checks as it starts
+#     that the process may open enough (`ulimit -n`).
+#   stall: How long the server waits for a client to read what it's sending.
+#     A connection whose client has read nothing of it for this long is
+#     closed.
+# connections = { maximum = 1024, stall = '30s' }
+
 # On shutdown, how long to let running and waiting requests finish
 # before stopping anyway.
 # shutdown_timeout = '30s'
@@ -146,8 +165,22 @@ skate = '<current minor>'
 # Checked as the server starts, which refuses to if they'd take more.
 # shared = '256MB'
 
-# The largest request body accepted.
+# The largest request body accepted. A larger one is answered with 413
+# Content Too Large, before any of it is read when its `Content-Length`
+# says so. A body is counted under `memory` too, so it can't be more
+# than `memory`, nor than `bodies`.
 # body = '8MB'
+
+# Memory for the bodies of every request at once, those arriving and
+# those waiting or running. A request whose body doesn't fit in what's
+# left is answered with 503 Service Unavailable and `Retry-After`. At
+# least `body`.
+# bodies = '256MB'
+
+# How fast a request's body must arrive, on average, once it has been
+# arriving for 30 seconds. A slower one is answered with 408 Request
+# Timeout and its connection closed.
+# minimumUploadPerSecond = '8KB'
 
 # WebSocket connections, which the server holds open on its own threads
 # between messages, with no worker waiting on them. Read once, as the
@@ -312,9 +345,18 @@ skate = '<current minor>'
 # to this one.
 # write = []
 
-# Which origins this profile also trusts, added to the top-level
-# `[http] trustedOrigins`, and the proxies in front of it.
+# The host names this profile also answers to and the origins it also
+# trusts, added to the top-level `[http] hosts` and `trustedOrigins`,
+# and the proxies in front of it.
 [profiles.production.http]
+
+# The host names this program answers to, as a browser sends them in
+# `Host`, without the port: `'example.com'`, `'www.example.com'`, or
+# `'*.example.com'` for every subdomain. A request for any other host is
+# answered with 421 Misdirected Request. `skate serve` refuses to start
+# the `production` profile, or one you declare, with none listed. A
+# profile's list adds to this one.
+# hosts = []
 
 # Other sites whose pages may send this program requests that change
 # something (a `POST` from a form there), each as the browser names it in
@@ -399,3 +441,6 @@ skate = '<current minor>'
 [profiles.development.log]
 # minimum_level = 'debug'
 # requests = true
+
+[profiles.development.http]
+# hosts = ['localhost', '127.0.0.1', '[::1]']

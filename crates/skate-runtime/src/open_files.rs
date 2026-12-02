@@ -149,6 +149,10 @@ mod tests {
                 capacity,
                 wait: Duration::from_secs(1),
             },
+            connections: skate_config::ConnectionSettings {
+                maximum: 1024,
+                stall: Duration::from_secs(30),
+            },
             shutdown_timeout: Duration::from_secs(1),
         };
         let profile = &skate_config::Config::default().profiles[0];
