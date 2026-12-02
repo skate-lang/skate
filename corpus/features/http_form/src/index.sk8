@@ -1,6 +1,6 @@
 // feature: `message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one
 // describes: "@skate.http.sk8"
-// expect: { escaped: 'Ada/café/3/solo', missing: '`/message` should be `string`, but it\'s missing', multipart: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\'s the string "lots"', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', emptyWithoutDefault: '`/picture` is missing: no file was chosen, and `picture` has no default; give it `= null` if the input may be left empty', fileForText: '`/caption` should be `string`, but it\'s a file, "caption.txt"', names: '../../etc/passwd=70,a "quoted" name.png=71', noBoundary: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string "cat.png": add `enctype="multipart/form-data"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\'t a form that can be read: it has more than 1000 parts, at byte 55007', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a "cat".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a "cat".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string "cat.png": make its input a file input, `<input type="file" name="picture" />`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }
+// expect: { escaped: 'Ada/café/3/solo', fieldsUpToTheCap: 'Ada/997 tags', missing: '`/message` should be `string`, but it\'s missing', multipart: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\'s the string "lots"', oneFieldOver: 'the body isn\'t a form that can be read: it has more than 1000 fields, at byte 7006', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', emptyWithoutDefault: '`/picture` is missing: no file was chosen, and `picture` has no default; give it `= null` if the input may be left empty', fileForText: '`/caption` should be `string`, but it\'s a file, "caption.txt"', names: '../../etc/passwd=70,a "quoted" name.png=71', noBoundary: 'the body isn\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string "cat.png": add `enctype="multipart/form-data"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\'t a form that can be read: it has more than 1000 parts, at byte 55007', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a "cat".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a "cat".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string "cat.png": make its input a file input, `<input type="file" name="picture" />`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }
 
 import @skate.http [Headers, InvalidBody, InvalidForm, Request, UnsupportedMediaType, Url];
 import uploads [uploads];
@@ -37,11 +37,33 @@ constant read = (
 
 constant urlencoded = 'application/x-www-form-urlencoded';
 
+// A body of `count` fields: three, then `tags=a` for the rest.
+constant fields = (count: integer): string => {
+    mutable body = 'name=Ada&message=x&votes=1';
+    mutable made = 3;
+    while (made < count) {
+        body = body + '&tags=a';
+        made += 1;
+    }
+    return body;
+};
+
+constant countTags = (
+    body: string,
+): string => match (posted(body, urlencoded).decodeForm(Signing)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    signed: Signing => `{signed.name}/{signed.tags.length} tags`,
+};
+
 export constant main = (): {
     escaped: string,
+    fieldsUpToTheCap: string,
     missing: string,
     multipart: string,
     notANumber: string,
+    oneFieldOver: string,
     repeated: string,
     torn: string,
     uploads: {
@@ -80,6 +102,10 @@ export constant main = (): {
         // Strict about escapes: a lenient reader would pass `%zz`
         // through as text and mangle the value in silence.
         torn: read('name=Ada&message=%zz&votes=1&tags=a', urlencoded),
+        // At most 1,000 fields, as a multipart body has at most 1,000
+        // parts: the one too many is refused where it starts.
+        fieldsUpToTheCap: countTags(fields(1000)),
+        oneFieldOver: countTags(fields(1001)),
         uploads: uploads(),
     };
 };

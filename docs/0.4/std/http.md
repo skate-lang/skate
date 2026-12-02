@@ -1911,8 +1911,8 @@ type InvalidForm extends HttpError = {
 ```
 
 A form's body that can't be read as the form its content type says.
-Urlencoded: a `%` escape that isn't two hex digits, or bytes that
-aren't UTF-8 once the escapes are undone. Multipart: a content type
+Urlencoded: a `%` escape that isn't two hex digits, bytes that aren't
+UTF-8 once the escapes are undone, or more than 1,000 fields. Multipart: a content type
 with no boundary, a body that doesn't start with its boundary or ends
 before the one that closes it, a part that isn't a form field, or
 more than 1,000 parts. `reason` says which, and `at` is the byte the

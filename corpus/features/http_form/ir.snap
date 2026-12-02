@@ -62,7 +62,46 @@ fn index.read(body%0: string, contentType%1: string): string {
     }
 }
 
-fn index.main(): { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
+fn index.fields(count%0: integer): string {
+    let mutable body%1: string = "name=Ada&message=x&votes=1"
+    let mutable made%2: integer = 3: integer
+    loop {
+        if less(made%2, count%0) {
+        } else {
+            break
+        }
+        body%1 = add(body%1, "&tags=a")
+        made%2 = add(made%2, 1: integer)
+    }
+    return body%1
+}
+
+fn index.countTags(body%0: string): string {
+    return {
+        let matched%5: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%1: Request = call index.posted(body%0, g15)
+            let arg1%2: Signing = type Signing
+            let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
+            let arg3%4: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
+            call @skate.http.Request.decodeForm(arg0%1, type Signing, arg2%3, arg3%4)
+        }
+        if(test(matched%5 is UnsupportedMediaType), {
+            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%6)
+        }, if(test(matched%5 is InvalidForm), {
+            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%7)
+        }, if(test(matched%5 is InvalidBody), {
+            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
+        }, if(test(matched%5 is Signing), {
+            let signed%9: Signing = downcast(matched%5 to Signing)
+            add(add(add(signed%9.name#0, "/"), to_text(call @skate.array.$Item[].length(signed%9.tags#3))), " tags")
+        }, unreachable))))
+    }
+}
+
+fn index.main(): { escaped: string, fieldsUpToTheCap: string, missing: string, multipart: string, notANumber: string, oneFieldOver: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
     return {
         let written%0: string = call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g15)
         let written%1: string = call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g15)
@@ -70,8 +109,10 @@ fn index.main(): { escaped: string, missing: string, multipart: string, notANumb
         let written%3: string = call index.read("name=Ada&votes=1&tags=a", g15)
         let written%4: string = call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data")
         let written%5: string = call index.read("name=Ada&message=%zz&votes=1&tags=a", g15)
-        let written%6: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
-        record { written%1, written%3, written%4, written%2, written%0, written%5, written%6 }
+        let written%6: string = call index.countTags(call index.fields(1000: integer))
+        let written%7: string = call index.countTags(call index.fields(1001: integer))
+        let written%8: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
+        record { written%1, written%6, written%3, written%4, written%2, written%7, written%0, written%5, written%8 }
     }
 }
 
