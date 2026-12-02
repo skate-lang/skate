@@ -1,6 +1,7 @@
 //! A `Diagnostic` from `@skate.diagnostics` built with a literal `code`:
 //! the code is a name the author picks (`duplicateRoute`), which `refuse`
-//! prefixes with who refused, so one that isn't such a name is refused
+//! prefixes with who refused, so one that isn't a single word (a letter,
+//! then letters, digits, `-` and `_`) is refused
 //! here, when the program is checked, rather than by `refuse` as the
 //! program loads. A code built while the program runs is `refuse`'s to
 //! check. The standard library writes Skate's own codes (`E0692`), held
@@ -8,23 +9,19 @@
 
 use super::*;
 use crate::collect::span;
+use skate_diagnostics::catalogue::is_library_name;
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
 
-/// Whether `code` is a name a library may give a diagnostic: a
-/// lower-case letter, then letters and digits. The runtime holds codes
-/// to the same rule.
-pub(crate) fn is_library_code(code: &str) -> bool {
-    let mut chars = code.chars();
-    chars.next().is_some_and(|c| c.is_ascii_lowercase())
-        && chars.all(|c| c.is_ascii_alphanumeric())
-        && code.len() <= 64
-}
-
 /// `code` written as such a name, when its words can be read from it:
-/// `duplicate_route`, `Duplicate-Route` and `@acme.table/duplicateRoute`
-/// are `duplicateRoute`.
+/// the part after a package's name as written when that's already one
+/// (`@acme.table/duplicate_route` is `duplicate_route`), and otherwise
+/// its words in lowerCamelCase, the convention (`two words` is
+/// `twoWords`).
 fn suggest_library_code(code: &str) -> Option<String> {
     let local = code.rsplit('/').next().unwrap_or(code);
+    if is_library_name(local) {
+        return Some(local.to_string());
+    }
     let mut words: Vec<String> = Vec::new();
     let mut word = String::new();
     for c in local.chars() {
@@ -53,14 +50,12 @@ fn suggest_library_code(code: &str) -> Option<String> {
             fixed.push_str(chars.as_str());
         }
     }
-    // A code like Skate's own, `E0304`, has no words to read.
-    let letters = fixed.chars().filter(char::is_ascii_alphabetic).count();
-    (is_library_code(&fixed) && letters > 1).then_some(fixed)
+    is_library_name(&fixed).then_some(fixed)
 }
 
 impl Checker<'_> {
     /// E0778 for `Diagnostic({ code: '…', … })` whose literal code isn't
-    /// a name, outside the standard library.
+    /// one word, outside the standard library.
     pub(super) fn check_diagnostic_code(&mut self, decl: TypeDeclId, record: &SyntaxNode) {
         let declared = self.sig.types.decl(decl);
         if declared.name != "Diagnostic"
@@ -83,7 +78,7 @@ impl Checker<'_> {
             let Some(code) = string_value(value.text().to_string().trim()) else {
                 continue;
             };
-            if is_library_code(&code) {
+            if is_library_name(&code) {
                 continue;
             }
             let at = span(file, trimmed_range(&value));
@@ -91,9 +86,9 @@ impl Checker<'_> {
                 "E0778",
                 format!("`{code}` can't be a diagnostic's code"),
             )
-            .primary(at, "not a name in lowerCamelCase")
+            .primary(at, "not one word")
             .note(
-                "A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.",
+                "A code is one word: a letter, then letters, digits, `-` and `_`, such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so you don't write a package's name, and the code can be typed after `skate explain`.",
             );
             let diagnostic = match suggest_library_code(&code) {
                 Some(fixed) => diagnostic.suggest(
@@ -102,7 +97,7 @@ impl Checker<'_> {
                     Applicability::NeedsReview,
                 ),
                 None => diagnostic
-                    .help("write a name that says what's wrong, such as `'duplicateRoute'`"),
+                    .help("write one word that says what's wrong, such as `'duplicateRoute'`"),
             };
             self.analysis.diagnostics.push(diagnostic);
         }
@@ -116,18 +111,17 @@ mod tests {
     #[test]
     fn a_code_is_suggested_as_the_name_its_words_make() {
         assert_eq!(
-            suggest_library_code("duplicate_route").as_deref(),
+            suggest_library_code("@acme.table/duplicate_route").as_deref(),
+            Some("duplicate_route")
+        );
+        assert_eq!(
+            suggest_library_code("duplicate route").as_deref(),
             Some("duplicateRoute")
         );
         assert_eq!(
-            suggest_library_code("Duplicate-Route").as_deref(),
+            suggest_library_code("Duplicate.Route!").as_deref(),
             Some("duplicateRoute")
         );
-        assert_eq!(
-            suggest_library_code("@acme.table/duplicateRoute").as_deref(),
-            Some("duplicateRoute")
-        );
-        assert_eq!(suggest_library_code("E0304").as_deref(), None);
         assert_eq!(suggest_library_code("42").as_deref(), None);
         assert_eq!(suggest_library_code("").as_deref(), None);
     }

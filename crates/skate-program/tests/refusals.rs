@@ -270,6 +270,36 @@ constant names = Table({ entries: [] }).add('alpha').add('alpha').check();
     assert_eq!(said[0].2[1].1, "3:41");
 }
 
+/// A code's casing is its author's, as a name's is in Skate code: one
+/// in snake_case, perhaps a column's name, is refused with as it's
+/// written, and so is one shaped like Skate's own, which the prefix
+/// keeps apart from it.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_code_keeps_its_author_s_casing() {
+    for code in ["duplicate_name", "Duplicate-Name", "E0304"] {
+        let index = format!(
+            "import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
+
+constant here = SourceLocation({{ file: 'src/index.sk8', line: 1, column: 1 }});
+
+constant stopped: string = refuse([Diagnostic({{
+    code: '{code}',
+    message: 'it broke',
+    primary: Label({{ location: here, message: 'here' }}),
+    help: 'mend it',
+}})]);
+
+export constant main = (): string => 'never called';
+"
+        );
+        let (_dir, project) = project(&index, &[]);
+        let said = read_refusal(&load(&project));
+        assert_eq!(said.len(), 1, "{code}: {said:?}");
+        assert_eq!(said[0].0, format!("app/{code}"));
+    }
+}
+
 /// A call `refuse` can't say: each a plain panic naming the mistake,
 /// a bug in the check, with no diagnostics to show. A code built while
 /// the program runs is checked here; a literal one when the program is
@@ -280,12 +310,12 @@ fn a_malformed_refusal_is_a_plain_panic() {
     let cases = [
         ("refuse([])", "`refuse` was given no diagnostics"),
         (
-            "refuse([Diagnostic({ ...one, code: ['duplicate', 'Name'].join('_') })])",
-            "`duplicate_Name` can't be a diagnostic's code: write a name that starts with a lower-case letter",
+            "refuse([Diagnostic({ ...one, code: ['duplicate', 'name'].join(' ') })])",
+            "`duplicate name` can't be a diagnostic's code: write a name that starts with a letter",
         ),
         (
-            "refuse([Diagnostic({ ...one, code: ['E', '0304'].join('') })])",
-            "`E0304` can't be a diagnostic's code",
+            "refuse([Diagnostic({ ...one, code: ['@acme.table', 'broken'].join('/') })])",
+            "`@acme.table/broken` can't be a diagnostic's code",
         ),
         (
             "refuse([Diagnostic({ ...one, message: ' ' })])",

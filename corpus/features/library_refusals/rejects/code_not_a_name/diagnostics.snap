@@ -1,38 +1,38 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a `Diagnostic`'s code written as a literal must be a name in lowerCamelCase, refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand or a code shaped like Skate's own can't be one"
+description: "a `Diagnostic`'s code written as a literal must be one word (a letter, then letters, digits, `-` and `_`, in any casing), refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand, a space or a leading digit can't be in one"
 ---
-error[E0778]: `duplicate_route` can't be a diagnostic's code
+error[E0778]: `duplicate route` can't be a diagnostic's code
    ╭▸ src/index.sk8:11:15
    │
-11 │         code: 'duplicate_route',
-   │               ━━━━━━━━━━━━━━━━━ not a name in lowerCamelCase
+11 │         code: 'duplicate route',
+   │               ━━━━━━━━━━━━━━━━━ not one word
    │
-   ╰ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
+   ╰ note: A code is one word: a letter, then letters, digits, `-` and `_`, such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so you don't write a package's name, and the code can be typed after `skate explain`.
 help: write it as `'duplicateRoute'`
    ╭╴
-11 -         code: 'duplicate_route',
+11 -         code: 'duplicate route',
 11 +         code: 'duplicateRoute',
    ╰╴
 
-error[E0778]: `@acme.table/duplicateRoute` can't be a diagnostic's code
+error[E0778]: `@acme.table/duplicate_route` can't be a diagnostic's code
    ╭▸ src/index.sk8:17:15
    │
-17 │         code: '@acme.table/duplicateRoute',
-   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a name in lowerCamelCase
+17 │         code: '@acme.table/duplicate_route',
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not one word
    │
-   ╰ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
-help: write it as `'duplicateRoute'`
+   ╰ note: A code is one word: a letter, then letters, digits, `-` and `_`, such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so you don't write a package's name, and the code can be typed after `skate explain`.
+help: write it as `'duplicate_route'`
    ╭╴
-17 -         code: '@acme.table/duplicateRoute',
-17 +         code: 'duplicateRoute',
+17 -         code: '@acme.table/duplicate_route',
+17 +         code: 'duplicate_route',
    ╰╴
 
-error[E0778]: `E0304` can't be a diagnostic's code
+error[E0778]: `404` can't be a diagnostic's code
    ╭▸ src/index.sk8:23:15
    │
-23 │         code: 'E0304',
-   │               ━━━━━━━ not a name in lowerCamelCase
+23 │         code: '404',
+   │               ━━━━━ not one word
    │
-   ├ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
-   ╰ help: write a name that says what's wrong, such as `'duplicateRoute'`
+   ├ note: A code is one word: a letter, then letters, digits, `-` and `_`, such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so you don't write a package's name, and the code can be typed after `skate explain`.
+   ╰ help: write one word that says what's wrong, such as `'duplicateRoute'`

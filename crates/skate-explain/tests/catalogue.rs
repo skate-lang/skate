@@ -1077,7 +1077,7 @@ fn the_app_s_own_code_is_said_to_be_the_app_s() {
 /// forms a code takes, not offered a catalogue code like it.
 #[test]
 fn a_malformed_library_code_is_refused_with_the_forms_codes_take() {
-    for code in ["acme/duplicateRoute", "@acme.table/DuplicateRoute", "app/"] {
+    for code in ["acme/duplicateRoute", "@acme.table/duplicate route", "app/"] {
         let output = explain(&[code]);
         assert_eq!(output.status.code(), Some(1), "{code}");
         let text = String::from_utf8(output.stderr).unwrap();

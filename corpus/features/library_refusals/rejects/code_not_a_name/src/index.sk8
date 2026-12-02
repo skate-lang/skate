@@ -1,4 +1,4 @@
-// feature: a `Diagnostic`'s code written as a literal must be a name in lowerCamelCase, refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand or a code shaped like Skate's own can't be one
+// feature: a `Diagnostic`'s code written as a literal must be one word (a letter, then letters, digits, `-` and `_`, in any casing), refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand, a space or a leading digit can't be in one
 // describes: "@skate.diagnostics.sk8"
 // expect: error E0778
 
@@ -8,22 +8,22 @@ constant here = SourceLocation({ file: 'src/index.sk8', line: 1, column: 1 });
 
 constant found = [
     Diagnostic({
-        code: 'duplicate_route',
+        code: 'duplicate route',
         message: 'the route is added twice',
         primary: Label({ location: here, message: 'added again' }),
         help: 'remove one of the two',
     }),
     Diagnostic({
-        code: '@acme.table/duplicateRoute',
+        code: '@acme.table/duplicate_route',
         message: 'the route is added twice',
         primary: Label({ location: here, message: 'added again' }),
         help: 'remove one of the two',
     }),
     Diagnostic({
-        code: 'E0304',
-        message: 'a type mismatch',
+        code: '404',
+        message: 'the page is missing',
         primary: Label({ location: here, message: 'here' }),
-        help: 'change the type',
+        help: 'add the page',
     }),
 ];
 

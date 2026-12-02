@@ -5,6 +5,7 @@
 //! the standard library's, whose codes are Skate's own.
 
 use skate_bytecode::Origin;
+use skate_diagnostics::catalogue::is_library_name;
 use skate_vm::{Args, Location, Trap, TrapDiagnostic, Value, Vm};
 
 use crate::{Natives, panic};
@@ -128,9 +129,9 @@ fn prefix(origin: &Origin, code: &str) -> Result<String, Trap> {
             )))
         };
     }
-    if !is_local_code(code) {
+    if !is_library_name(code) {
         return Err(panic(format!(
-            "`{}` can't be a diagnostic's code: write a name that starts with a lower-case letter and has only letters and digits, such as `duplicateRoute`; Skate puts your package's name, or `app`, in front of it",
+            "`{}` can't be a diagnostic's code: write a name that starts with a letter and has only letters, digits, `-` and `_`, such as `duplicateRoute`; Skate puts your package's name, or `app`, in front of it",
             clean(code, true)
         )));
     }
@@ -138,14 +139,6 @@ fn prefix(origin: &Origin, code: &str) -> Result<String, Trap> {
         Origin::Package(name) => format!("{name}/{code}"),
         _ => format!("app/{code}"),
     })
-}
-
-/// A code a library writes: `duplicateRoute`.
-fn is_local_code(code: &str) -> bool {
-    let mut chars = code.chars();
-    chars.next().is_some_and(|c| c.is_ascii_lowercase())
-        && chars.all(|c| c.is_ascii_alphanumeric())
-        && code.len() <= 64
 }
 
 /// One of Skate's own codes: `E0692`.
@@ -179,18 +172,6 @@ fn items(value: &Value) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_local_code_is_a_lower_camel_case_name() {
-        assert!(is_local_code("duplicateRoute"));
-        assert!(is_local_code("route2"));
-        assert!(!is_local_code("DuplicateRoute"));
-        assert!(!is_local_code("E0304"));
-        assert!(!is_local_code("duplicate_route"));
-        assert!(!is_local_code("duplicate-route"));
-        assert!(!is_local_code("@acme.table/duplicateRoute"));
-        assert!(!is_local_code(""));
-    }
 
     #[test]
     fn cleaning_escapes_what_would_move_the_cursor() {
