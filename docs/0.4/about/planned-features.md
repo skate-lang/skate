@@ -100,8 +100,10 @@ language as currently designed; this file lists what comes after it.
   is a recipe over it, and so is marking an address as bad for a day: a
   limiter with a limit of 1 and a long window. Beside it, a fixed list
   in `skate.toml`, `[http] blockedAddresses`, of addresses and ranges
-  answered 403 before `onRequest`, and `IpAddress.mask` in
-  `@skate.network`, so a key or a block covers an IPv6 /64.
+  answered 403 before `onRequest`, and a range type in
+  `@skate.network`, `Cidr` (`Cidr.parse('198.51.100.0/24')`,
+  `contains`, and `Cidr.fromAddress` for the range an address is in), so
+  a key or a block covers an IPv6 /64.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages
