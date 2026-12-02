@@ -436,7 +436,7 @@ fn url_parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// An absolute URL's parts, as `Url.parse` reads them.
-pub(crate) struct UrlParts {
+pub struct UrlParts {
     pub scheme: String,
     pub host: String,
     pub port: i64,
@@ -445,7 +445,7 @@ pub(crate) struct UrlParts {
 }
 
 /// Reads `scheme://host[:port][/path][?query]`; `Err((reason, at))`.
-pub(crate) fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
+pub fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Err(("it has no `scheme://`".to_string(), 0));
     };
@@ -629,14 +629,14 @@ fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// or query doesn't decode to UTF-8 (400); a URL the program parsed or
 /// built may still hold one, whose bytes that aren't UTF-8 become
 /// U+FFFD.
-pub(crate) fn path_decode(text: &str) -> String {
+pub fn path_decode(text: &str) -> String {
     percent_decode(text, false)
 }
 
 /// A query string part decoded: `+` is a space and `%XX` a byte; a
 /// broken escape stays as written (the server has refused a request
 /// with one).
-fn query_decode(text: &str) -> String {
+pub fn query_decode(text: &str) -> String {
     percent_decode(text, true)
 }
 

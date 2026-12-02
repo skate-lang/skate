@@ -34,7 +34,7 @@ pub mod json;
 pub mod lock;
 mod log;
 mod markdown;
-mod multipart;
+pub mod multipart;
 pub mod network;
 mod number;
 mod postgres;
@@ -55,7 +55,7 @@ pub mod testing;
 pub mod timers;
 mod timestamp;
 mod tls;
-mod toml;
+pub mod toml;
 pub mod websocket;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`

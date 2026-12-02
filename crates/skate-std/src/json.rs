@@ -31,7 +31,7 @@ const DEPTH: usize = skate_vm::depth::MAX_DEPTH;
 
 /// Why text isn't JSON, and where: the byte offset.
 #[derive(Debug, PartialEq)]
-pub(crate) struct Invalid {
+pub struct Invalid {
     at: usize,
     reason: String,
 }
@@ -40,7 +40,7 @@ pub(crate) struct Invalid {
 /// text written from values the run already holds (read back from
 /// `Json.encode`), and a database's JSON column, whose text was counted
 /// as its row was read. Text from outside goes through [`parse_within`].
-pub(crate) fn parse(text: &str) -> Result<Value, Invalid> {
+pub fn parse(text: &str) -> Result<Value, Invalid> {
     parse_checked(text, None).map_err(|stop| match stop {
         Stop::Invalid(invalid) => invalid,
         Stop::Limit(_) => unreachable!("nothing checks the limits"),
@@ -548,8 +548,8 @@ fn issues_record(vm: &Vm<'_>, ty: Option<&TypeDesc>, type_name: &str, issues: Is
 }
 
 /// `text` read as a value of `ty`: the value, or a failed `Result` (an
-/// `InvalidJson`, or a `DecodeError` holding every issue).
-/// A trap when the run reaches a limit while the text is read.
+/// `InvalidJson`, or a `DecodeError` holding every issue); or the trap,
+/// when the run reaches a limit while the text is read.
 pub fn decode_text(
     vm: &Vm<'_>,
     ty: &TypeDesc,

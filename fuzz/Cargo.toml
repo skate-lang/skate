@@ -32,6 +32,19 @@ skate-compile = { path = "../crates/skate-compile" }
 skate-diagnostics = { path = "../crates/skate-diagnostics" }
 skate-format = { path = "../crates/skate-format" }
 skate-syntax = { path = "../crates/skate-syntax" }
+# `json_parse`, `multipart`, `form`, `toml_build`, `url_parse`: the
+# standard library's readers of request bodies and URLs, each held to
+# a second reader: serde_json, the `url` crate's, the `toml` crate's own
+# table.
+skate-std = { path = "../crates/skate-std" }
+serde = "1"
+percent-encoding = "2"
+toml = "1"
+# `host` and `websocket_handshake`: what the server reads before a
+# program sees a request, the accept key checked by a second SHA-1.
+skate-hub = { path = "../crates/skate-hub" }
+base64 = "0.22"
+sha1_smol = "1"
 html5ever = "0.27"
 markup5ever_rcdom = "0.3"
 serde_json = "1"
@@ -96,6 +109,55 @@ bench = false
 [[bin]]
 name = "check"
 path = "fuzz_targets/check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_parse"
+path = "fuzz_targets/json_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "multipart"
+path = "fuzz_targets/multipart.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "form"
+path = "fuzz_targets/form.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "toml_build"
+path = "fuzz_targets/toml_build.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "url_parse"
+path = "fuzz_targets/url_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "host"
+path = "fuzz_targets/host.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "websocket_handshake"
+path = "fuzz_targets/websocket_handshake.rs"
 test = false
 doc = false
 bench = false
