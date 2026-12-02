@@ -614,6 +614,7 @@ fn run_on_a_worker(folder: &Path, checked: Option<(Program, Analysis)>) -> Resul
                 true,
             );
             let profile = skate_program::development_profile(&project)?;
+            skate_std::set_resource_origins(&profile.resource_origins, true);
             skate_std::timers::set_maximum(profile.timers.maximum, true);
             skate_std::websocket::set_settings(profile.websockets, true);
             skate_std::event_stream::set_settings(profile.event_streams, true);

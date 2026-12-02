@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `string` at the start of `<script src>` is refused, since it could name any site and the script would run as this one, with `ResourceUrl.fromString` as the fix; the hole's own text is in the help"
+---
+error[E0659]: `<script src>` needs a `ResourceUrl`, not `string`
+  ╭▸ src/index.sk8:7:67
+  │
+7 │ constant widget = (scriptUrl: string): Html => html`<script src="{scriptUrl}" defer></script>`;
+  │                                                                   ━━━━━━━━━ `string` at the start of `src`
+  │
+  ├ note: What starts `src` chooses the site `<script>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
+  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(scriptUrl)` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else
+  ╰ help: or write the URL in the template, which needs nothing: `src="/js/app.js"`

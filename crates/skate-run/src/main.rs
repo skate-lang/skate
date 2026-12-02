@@ -601,6 +601,7 @@ fn execute(
     };
     skate_std::set_destinations(profile.destinations.clone(), false);
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
+    skate_std::set_resource_origins(&profile.resource_origins, false);
     let mut files = skate_std::Files::of_profile(&found.config, profile, &directory);
     if let Some(unclaimed) = found.unclaimed.clone() {
         files.set_unclaimed(unclaimed);

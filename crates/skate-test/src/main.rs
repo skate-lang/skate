@@ -102,6 +102,7 @@ fn main() -> ExitCode {
     };
     skate_std::set_destinations(profile.destinations.clone(), false);
     skate_std::set_trusted_origins(&profile.trusted_origins, false);
+    skate_std::set_resource_origins(&profile.resource_origins, false);
     let project = match Project::from_config(&config) {
         Ok(project) => project,
         Err(message) => {

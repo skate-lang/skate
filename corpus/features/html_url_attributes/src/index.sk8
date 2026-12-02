@@ -1,6 +1,6 @@
 // feature: an HTML attribute is a URL only when the HTML standard says so, on the elements it says, and every other attribute, `data-*` ones included, is text escaped as written
 // describes: "language/templates"
-// expect: { action: '<my-button action="save &amp; close"></my-button>', cite: '<blockquote cite="/a%20b"></blockquote>', form: '<form action="about:invalid#blocked"></form>', hourly: '<span data-hourly="lunch: 12 to 2"></span>', icon: '<span data-icon="mdi:home"></span>', object: '<object data="about:invalid#blocked"></object>', stimulus: '<div data-action="click-&gt;hello#greet"></div>' }
+// expect: { action: '<my-button action="save &amp; close"></my-button>', cite: '<blockquote cite="/a%20b"></blockquote>', form: '<form action="about:invalid#blocked"></form>', hourly: '<span data-hourly="lunch: 12 to 2"></span>', icon: '<span data-icon="mdi:home"></span>', poster: '<video poster="about:invalid#blocked"></video>', stimulus: '<div data-action="click-&gt;hello#greet"></div>' }
 
 import @skate.html [Html, html];
 
@@ -21,7 +21,9 @@ constant form = (target: string): Html => html`<form action="{target}"></form>`;
 constant action = (verb: string): Html => html`<my-button action="{verb}"></my-button>`;
 
 // The standard's other URL attributes are still checked and encoded.
-constant object = (file: string): Html => html`<object data="{file}"></object>`;
+// (`<object data>` is one too, and a page loads it as its own, so a hole
+// starting it takes a `ResourceUrl`: `html_resource_urls`.)
+constant poster = (file: string): Html => html`<video poster="{file}"></video>`;
 
 constant cite = (source: string): Html => html`<blockquote cite="{source}"></blockquote>`;
 
@@ -31,7 +33,7 @@ export constant main = (): {
     form: Html,
     hourly: Html,
     icon: Html,
-    object: Html,
+    poster: Html,
     stimulus: Html,
 } => ({
     action: action('save & close'),
@@ -39,6 +41,6 @@ export constant main = (): {
     form: form('mdi:home'),
     hourly: hourly('lunch: 12 to 2'),
     icon: icon('mdi:home'),
-    object: object('javascript:alert(1)'),
+    poster: poster('javascript:alert(1)'),
     stimulus: stimulus('click->hello#greet'),
 });

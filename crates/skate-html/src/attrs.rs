@@ -147,6 +147,29 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
     ("poster", Some(&["video"])),
 ];
 
+/// The URL attributes whose resource runs as the page's own, or changes
+/// where the page's other URLs lead: a script, a stylesheet or other
+/// `<link>`, a plugin, a frame, the page's base. A hole at the start of
+/// one takes a `ResourceUrl`, so a value can't choose another site.
+const RESOURCE_ATTRIBUTES: [(&str, &str); 6] = [
+    ("script", "src"),
+    ("base", "href"),
+    ("link", "href"),
+    ("object", "data"),
+    ("embed", "src"),
+    ("iframe", "src"),
+];
+
+/// Whether `attribute` on `element` (lowercase) is a URL the page loads
+/// as its own: where a hole that starts the value must be a
+/// `ResourceUrl`, which can only name this site or an origin
+/// `skate.toml` lists.
+pub fn is_resource_attribute(element: &str, attribute: &str) -> bool {
+    RESOURCE_ATTRIBUTES
+        .iter()
+        .any(|(e, a)| *e == element && attribute.eq_ignore_ascii_case(a))
+}
+
 /// Whether a client library reads `attribute` (lowercase) as code or
 /// JSON, so that a hole there is refused: a `data-*` name chosen to
 /// carry a value mustn't be one (`data-hx-vals`).

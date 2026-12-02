@@ -3920,6 +3920,35 @@ pub(crate) fn markup_in_attribute(file: FileId, at: Range<usize>, attribute: &st
         .help("pass a `string` with the text you need")
 }
 
+/// E0659: a hole at the start of a URL the page loads as its own
+/// (`<script src="{url}">`) that isn't a `ResourceUrl`.
+pub(crate) fn resource_url_needed(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    element: &str,
+    attribute: &str,
+    value: &str,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E0659",
+        format!("`<{element} {attribute}>` needs a `ResourceUrl`, not `{ty}`"),
+    )
+    .primary(span(file, at), format!("`{ty}` at the start of `{attribute}`"))
+    .note(format!("What starts `{attribute}` chooses the site `<{element}>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`."))
+    .help(format!("make one where the URL is chosen, with `ResourceUrl.fromString({value})` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else"))
+    .help(format!(
+        "or write the URL in the template, which needs nothing: `{attribute}=\"{}\"`",
+        match element {
+            "script" => "/js/app.js",
+            "link" => "/css/site.css",
+            "base" => "/",
+            "iframe" => "/embed/map",
+            _ => "/files/plan.pdf",
+        }
+    ))
+}
+
 /// E0644: `Html` given to a placeholder that holds text.
 pub(crate) fn markup_in_placeholder(
     file: FileId,

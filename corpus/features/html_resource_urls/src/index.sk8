@@ -1,0 +1,65 @@
+// feature: a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none
+// describes: "@skate.html.sk8" "language/templates" "tools/skate-toml/html#resourceOrigins"
+// expect: { absent: '<script></script>', filled: '<iframe src="/embed/map"></iframe>', judged: ['/js/app.js', 'https://cdn.example/x.js', 'https://localhost:5173/@vite/client', 'it starts with two slashes, which a browser reads as another site\'s address, not a path on this one', '`https://evil.example` isn\'t listed in `skate.toml`\'s `[html] resourceOrigins`: add `\'https://evil.example\'` there to load from it', 'only a path on this site, such as `/js/app.js`, or an `https` URL can be one, and this is `javascript:`', 'a relative path depends on the page it\'s on: start it with `/`, as `/js/app.js`'], message: 'can\'t load //evil.example/x.js as part of a page: it starts with two slashes, which a browser reads as another site\'s address, not a path on this one', prefixed: '<script src="https://cdn.example/app.js"></script>', segment: '<script src="/js/app%2F..%2Fx.js"></script>', tags: '<script src="/a.js"></script><link rel="preload" href="/a.js" /><iframe src="/a.js"></iframe><object data="/a.js"></object><embed src="/a.js" /><base href="/a.js" />' }
+
+import @skate.html [Html, html, RefusedUrl, ResourceUrl];
+
+// Each attribute whose URL the page loads as its own, any `rel` of
+// `<link>` included.
+constant tags = (src: ResourceUrl): Html =>
+    html`<script src="{src}"></script><link rel="preload" href="{src}" /><iframe src="{src}"></iframe><object data="{src}"></object><embed src="{src}" /><base href="{src}" />`;
+
+// What `fromString` makes of a URL, or why it refuses it.
+constant judged = (url: string): string => match (ResourceUrl.fromString(url)) {
+    refused: RefusedUrl => refused.reason,
+    found: ResourceUrl => `{found}`,
+};
+
+// A hole that starts the value chooses the host even with more after
+// it, so it takes a `ResourceUrl` too.
+constant prefixed = (base: ResourceUrl): Html => html`<script src="{base}/app.js"></script>`;
+
+// After a fixed `/`, a hole is one segment of this site's path, so a
+// `string` will do.
+constant segment = (name: string): Html => html`<script src="/js/{name}.js"></script>`;
+
+// A placeholder there takes a `ResourceUrl` too, when it's filled.
+constant frame = html`<iframe src="{$src}"></iframe>`;
+
+// `null`, as the whole value, leaves the attribute out.
+constant maybe = (src: ResourceUrl | null): Html => html`<script src="{src}"></script>`;
+
+export constant main = (): Result<
+    {
+        absent: Html,
+        filled: Html,
+        judged: string[],
+        message: string,
+        prefixed: Html,
+        segment: Html,
+        tags: Html,
+    },
+    Error,
+> => {
+    return ok({
+        absent: maybe(null),
+        filled: frame.fill({ src: try ResourceUrl.fromString('/embed/map') }),
+        judged: [
+            '/js/app.js',
+            'https://cdn.example/x.js',
+            // Listed by the development profile only.
+            'https://localhost:5173/@vite/client',
+            '//evil.example/x.js',
+            'https://evil.example/x.js',
+            'javascript:alert(1)',
+            'js/app.js',
+        ].map(judged),
+        message: match (ResourceUrl.fromString('//evil.example/x.js')) {
+            refused: RefusedUrl => refused.message,
+            found: ResourceUrl => 'accepted',
+        },
+        prefixed: prefixed(try ResourceUrl.fromString('https://cdn.example')),
+        segment: segment('app/../x'),
+        tags: tags(try ResourceUrl.fromString('/a.js')),
+    });
+};

@@ -1957,13 +1957,15 @@ impl Drop for Program {
 }
 
 /// What the natives may reach under a profile: where they may connect,
-/// the origins `checkOrigin` trusts, the files they may open, the
+/// the origins `checkOrigin` trusts, the origins a page may load from
+/// (`ResourceUrl`), the files they may open, the
 /// profile's name, and the version their registrations belong to. Each version of a reloaded server has its own, which
 /// a worker takes up for its thread with its first request of that
 /// version.
 struct Grants {
     destinations: Vec<skate_config::Destination>,
     trusted_origins: Vec<skate_config::Destination>,
+    resource_origins: Vec<skate_config::Destination>,
     files: skate_std::Files,
     profile: String,
     /// The version's number: what its runs register (a timer) belongs
@@ -1981,6 +1983,7 @@ impl Grants {
         Grants {
             destinations: profile.destinations.clone(),
             trusted_origins: profile.trusted_origins.clone(),
+            resource_origins: profile.resource_origins.clone(),
             files: skate_std::Files::of_profile(config, profile, directory),
             profile: profile.name.clone(),
             version,
@@ -2000,6 +2003,7 @@ impl Grants {
     fn apply(&self, thread: bool) {
         skate_std::set_destinations(self.destinations.clone(), thread);
         skate_std::set_trusted_origins(&self.trusted_origins, thread);
+        skate_std::set_resource_origins(&self.resource_origins, thread);
         skate_std::set_files(self.files.clone(), thread);
         skate_std::set_profile(&self.profile, thread);
         skate_std::timers::set_version(self.version, thread);

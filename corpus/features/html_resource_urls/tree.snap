@@ -1,0 +1,799 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none"
+---
+SOURCE_FILE
+  COMMENT "// feature: a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.html.sk8\" \"language/templates\" \"tools/skate-toml/html#resourceOrigins\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { absent: '<script></script>', filled: '<iframe src=\"/embed/map\"></iframe>', judged: ['/js/app.js', 'https://cdn.example/x.js', 'https://localhost:5173/@vite/client', 'it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', '`https://evil.example` isn\\'t listed in `skate.toml`\\'s `[html] resourceOrigins`: add `\\'https://evil.example\\'` there to load from it', 'only a path on this site, such as `/js/app.js`, or an `https` URL can be one, and this is `javascript:`', 'a relative path depends on the page it\\'s on: start it with `/`, as `/js/app.js`'], message: 'can\\'t load //evil.example/x.js as part of a page: it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', prefixed: '<script src=\"https://cdn.example/app.js\"></script>', segment: '<script src=\"/js/app%2F..%2Fx.js\"></script>', tags: '<script src=\"/a.js\"></script><link rel=\"preload\" href=\"/a.js\" /><iframe src=\"/a.js\"></iframe><object data=\"/a.js\"></object><embed src=\"/a.js\" /><base href=\"/a.js\" />' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RefusedUrl"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ResourceUrl"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each attribute whose URL the page loads as its own, any `rel` of"
+    WHITESPACE "\n"
+    COMMENT "// `<link>` included."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "tags"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "src"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ResourceUrl"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<script src=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></script><link rel=\"preload\" href=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" /><iframe src=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></iframe><object data=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></object><embed src=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" /><base href=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What `fromString` makes of a URL, or why it refuses it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "judged"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "url"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "ResourceUrl"
+            DOT "."
+            NAME_REF
+              IDENT "fromString"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "url"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "refused"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "RefusedUrl"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "refused"
+            DOT "."
+            NAME_REF
+              IDENT "reason"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "found"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ResourceUrl"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "found"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A hole that starts the value chooses the host even with more after"
+    WHITESPACE "\n"
+    COMMENT "// it, so it takes a `ResourceUrl` too."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "prefixed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "base"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ResourceUrl"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<script src=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "base"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "/app.js\"></script>"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// After a fixed `/`, a hole is one segment of this site's path, so a"
+    WHITESPACE "\n"
+    COMMENT "// `string` will do."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "segment"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "name"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<script src=\"/js/"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "name"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT ".js\"></script>"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A placeholder there takes a `ResourceUrl` too, when it's filled."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "frame"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "html"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "<iframe src=\""
+      TEMPLATE_PLACEHOLDER
+        PLACEHOLDER "{$src}"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "\"></iframe>"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `null`, as the whole value, leaves the attribute out."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "maybe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "src"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "ResourceUrl"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<script src=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></script>"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            WHITESPACE "\n    "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "absent"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "filled"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "judged"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  ARRAY_TYPE
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                    L_BRACK "["
+                    R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "message"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "prefixed"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "segment"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "tags"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            COMMA ","
+            WHITESPACE "\n"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "absent"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "maybe"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          NULL_KW "null"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "filled"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "frame"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fill"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "src"
+                            COLON ":"
+                            WHITESPACE " "
+                            PREFIX_EXPR
+                              TRY_KW "try"
+                              WHITESPACE " "
+                              CALL_EXPR
+                                FIELD_EXPR
+                                  NAME_REF
+                                    IDENT "ResourceUrl"
+                                  DOT "."
+                                  NAME_REF
+                                    IDENT "fromString"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  LITERAL
+                                    STRING "'/embed/map'"
+                                  R_PAREN ")"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "judged"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        ARRAY_EXPR
+                          L_BRACK "["
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'/js/app.js'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'https://cdn.example/x.js'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          COMMENT "// Listed by the development profile only."
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'https://localhost:5173/@vite/client'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'//evil.example/x.js'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'https://evil.example/x.js'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'javascript:alert(1)'"
+                          COMMA ","
+                          WHITESPACE "\n            "
+                          LITERAL
+                            STRING "'js/app.js'"
+                          COMMA ","
+                          WHITESPACE "\n        "
+                          R_BRACK "]"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "judged"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "message"
+                    COLON ":"
+                    WHITESPACE " "
+                    MATCH_EXPR
+                      MATCH_KW "match"
+                      WHITESPACE " "
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "ResourceUrl"
+                          DOT "."
+                          NAME_REF
+                            IDENT "fromString"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'//evil.example/x.js'"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                      WHITESPACE " "
+                      L_CURLY "{"
+                      WHITESPACE "\n            "
+                      MATCH_ARM
+                        BINDING_PAT
+                          NAME
+                            IDENT "refused"
+                          COLON ":"
+                          WHITESPACE " "
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "RefusedUrl"
+                        WHITESPACE " "
+                        FAT_ARROW "=>"
+                        WHITESPACE " "
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "refused"
+                          DOT "."
+                          NAME_REF
+                            IDENT "message"
+                      COMMA ","
+                      WHITESPACE "\n            "
+                      MATCH_ARM
+                        BINDING_PAT
+                          NAME
+                            IDENT "found"
+                          COLON ":"
+                          WHITESPACE " "
+                          PATH_TYPE
+                            NAME_REF
+                              IDENT "ResourceUrl"
+                        WHITESPACE " "
+                        FAT_ARROW "=>"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'accepted'"
+                      COMMA ","
+                      WHITESPACE "\n        "
+                      R_CURLY "}"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "prefixed"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "prefixed"
+                      ARG_LIST
+                        L_PAREN "("
+                        PREFIX_EXPR
+                          TRY_KW "try"
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "ResourceUrl"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromString"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'https://cdn.example'"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "segment"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "segment"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'app/../x'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "tags"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "tags"
+                      ARG_LIST
+                        L_PAREN "("
+                        PREFIX_EXPR
+                          TRY_KW "try"
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "ResourceUrl"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromString"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'/a.js'"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_CURLY "}"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

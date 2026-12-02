@@ -52,48 +52,48 @@ fn index.action (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn index.object (src/index.sk8) params=1 captures=0 frame=6
+fn index.poster (src/index.sk8) params=1 captures=0 frame=6
     ; (file: string) => Html
     ; r0=file
-    0  LoadConst r3, "<object"              ; 24:43
-    1  Escape r4, r0, UrlWhole whole "data" ; 24:63
-    2  ConcatStr r2, r3, r4                 ; 24:43
-    3  LoadConst r5, "></object>"
+    0  LoadConst r3, "<video"               ; 26:43
+    1  Escape r4, r0, UrlWhole whole "poster" ; 26:64
+    2  ConcatStr r2, r3, r4                 ; 26:43
+    3  LoadConst r5, "></video>"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.cite (src/index.sk8) params=1 captures=0 frame=6
     ; (source: string) => Html
     ; r0=source
-    0  LoadConst r3, "<blockquote"          ; 26:43
-    1  Escape r4, r0, UrlWhole whole "cite" ; 26:67
-    2  ConcatStr r2, r3, r4                 ; 26:43
+    0  LoadConst r3, "<blockquote"          ; 28:43
+    1  Escape r4, r0, UrlWhole whole "cite" ; 28:67
+    2  ConcatStr r2, r3, r4                 ; 28:43
     3  LoadConst r5, "></blockquote>"
     4  ConcatStr r1, r2, r5
     5  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=15
-    ; () => { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, object: Html, stimulus: Html }
-    0  LoadConst r8, "save & close"         ; 37:20
-    1  Call r8, index.action                ; 37:13
+    ; () => { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, poster: Html, stimulus: Html }
+    0  LoadConst r8, "save & close"         ; 39:20
+    1  Call r8, index.action                ; 39:13
     2  Move r1, r8
-    3  LoadConst r9, "/a b"                 ; 38:16
-    4  Call r9, index.cite                  ; 38:11
+    3  LoadConst r9, "/a b"                 ; 40:16
+    4  Call r9, index.cite                  ; 40:11
     5  Move r2, r9
-    6  LoadConst r10, "mdi:home"            ; 39:16
-    7  Call r10, index.form                 ; 39:11
+    6  LoadConst r10, "mdi:home"            ; 41:16
+    7  Call r10, index.form                 ; 41:11
     8  Move r3, r10
-    9  LoadConst r11, "lunch: 12 to 2"      ; 40:20
-   10  Call r11, index.hourly               ; 40:13
+    9  LoadConst r11, "lunch: 12 to 2"      ; 42:20
+   10  Call r11, index.hourly               ; 42:13
    11  Move r4, r11
-   12  LoadConst r12, "mdi:home"            ; 41:16
-   13  Call r12, index.icon                 ; 41:11
+   12  LoadConst r12, "mdi:home"            ; 43:16
+   13  Call r12, index.icon                 ; 43:11
    14  Move r5, r12
-   15  LoadConst r13, "javascript:alert(1)" ; 42:20
-   16  Call r13, index.object               ; 42:13
+   15  LoadConst r13, "javascript:alert(1)" ; 44:20
+   16  Call r13, index.poster               ; 44:13
    17  Move r6, r13
-   18  LoadConst r14, "click->hello#greet"  ; 43:24
-   19  Call r14, index.stimulus             ; 43:15
+   18  LoadConst r14, "click->hello#greet"  ; 45:24
+   19  Call r14, index.stimulus             ; 45:15
    20  Move r7, r14
-   21  MakeRecord r0, { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, object: Html, stimulus: Html }, r1 ; 36:7
+   21  MakeRecord r0, { action: Html, cite: Html, form: Html, hourly: Html, icon: Html, poster: Html, stimulus: Html }, r1 ; 38:7
    22  Return r0

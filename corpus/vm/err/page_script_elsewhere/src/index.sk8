@@ -1,0 +1,10 @@
+// A page's helpers take a URL as text and make it a `ResourceUrl`,
+// panicking when it can't be one: here a script from a site that
+// `[html] resourceOrigins` doesn't list. A page is a top-level
+// constant, so the program stops loading rather than a request failing.
+
+import @skate.html [Html, html, Page];
+
+constant page = Page.create().addScript('https://evil.example/x.js');
+
+export constant main = (): Html => page.finish({ title: 'Home', body: html`<p>Hello</p>` });

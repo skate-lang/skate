@@ -103,6 +103,21 @@ do for you.
   another site, and `href="/users/{name}"` given `../admin` led to
   `/admin`. A URL of several segments goes in a hole that is the
   whole value instead: `href="{path}"`, where its scheme is checked.
+- **A hole that starts the URL of something a page loads as its own
+  takes a `ResourceUrl`, not a `string`** (E0659): `<script src>`,
+  `<link href>` (any `rel`), `<base href>`, `<iframe src>`,
+  `<object data>` and `<embed src>`. `ResourceUrl.fromString(url)`,
+  from `@skate.html`, makes one from a path on this site or an `https`
+  URL whose origin `skate.toml` lists in the new `[html]
+  resourceOrigins` (a profile's `[profiles.<name>.html]
+  resourceOrigins` adds to it), and fails with a `RefusedUrl` saying
+  why otherwise. The scheme check passed `https://evil.example/x.js`,
+  a script from another site running as this one. Make the
+  `ResourceUrl` where the URL is chosen and pass it to the template;
+  list a CDN's origin under `[html]`. A URL written in the template,
+  or a hole after a fixed part (`src="/js/{name}.js"`), needs nothing.
+  `Page.create(favicon)`, `addStylesheet` and `addScript` still take
+  text, and panic on a URL a `ResourceUrl` can't be.
 - **`redirect` stays on this site unless `otherSite = true`**: a URL
   with a scheme, or starting `//` or `/\`, panics without it, naming
   the URL. Even with it, only `http:` and `https:` URLs are sent:

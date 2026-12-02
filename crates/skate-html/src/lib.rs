@@ -15,7 +15,7 @@ mod escape;
 mod parse;
 mod url;
 
-pub use attrs::is_library_attribute;
+pub use attrs::{is_library_attribute, is_resource_attribute};
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
 pub use url::{is_safe_url, names_other_site, scheme as url_scheme};

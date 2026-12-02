@@ -1,0 +1,220 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none"
+---
+global g15 frame = index.frame
+
+fn index.tags (src/index.sk8) params=1 captures=0 frame=38
+    ; (src: ResourceUrl) => Html
+    ; r0=src
+    0  LoadConst r13, "<script"             ; 10:5
+    1  Copy r16, r0                         ; 10:24
+    2  Call r16, @skate.html.@toString
+    3  Move r15, r16
+    4  Escape r14, r15, UrlWhole whole "src"
+    5  ConcatStr r12, r13, r14              ; 10:5
+    6  LoadConst r17, "></script><link rel=\"preload\""
+    7  ConcatStr r11, r12, r17
+    8  Copy r20, r0                         ; 10:66
+    9  Call r20, @skate.html.@toString
+   10  Move r19, r20
+   11  Escape r18, r19, UrlWhole whole "href"
+   12  ConcatStr r10, r11, r18              ; 10:5
+   13  LoadConst r21, " /><iframe"
+   14  ConcatStr r9, r10, r21
+   15  Copy r24, r0                         ; 10:88
+   16  Call r24, @skate.html.@toString
+   17  Move r23, r24
+   18  Escape r22, r23, UrlWhole whole "src"
+   19  ConcatStr r8, r9, r22                ; 10:5
+   20  LoadConst r25, "></iframe><object"
+   21  ConcatStr r7, r8, r25
+   22  Copy r28, r0                         ; 10:118
+   23  Call r28, @skate.html.@toString
+   24  Move r27, r28
+   25  Escape r26, r27, UrlWhole whole "data"
+   26  ConcatStr r6, r7, r26                ; 10:5
+   27  LoadConst r29, "></object><embed"
+   28  ConcatStr r5, r6, r29
+   29  Copy r32, r0                         ; 10:146
+   30  Call r32, @skate.html.@toString
+   31  Move r31, r32
+   32  Escape r30, r31, UrlWhole whole "src"
+   33  ConcatStr r4, r5, r30                ; 10:5
+   34  LoadConst r33, " /><base"
+   35  ConcatStr r3, r4, r33
+   36  Move r36, r0                         ; 10:167
+   37  Call r36, @skate.html.@toString
+   38  Move r35, r36
+   39  Escape r34, r35, UrlWhole whole "href"
+   40  ConcatStr r2, r3, r34                ; 10:5
+   41  LoadConst r37, " />"
+   42  ConcatStr r1, r2, r37
+   43  Return r1
+
+fn index.judged (src/index.sk8) params=1 captures=0 frame=13
+    ; (url: string) => string
+    ; r0=url r1=matched r2=refused r3=found
+    0  Move r5, r0                          ; 13:74
+    1  Call r5, @skate.html.ResourceUrl.fromString ; 13:63
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 13:44
+    4  LoadBool r6, false
+    5  JumpIfFalse r7, -> 8
+    6  UnwrapFailure r8, r1
+    7  IsTag r6, r8, RefusedUrl
+    8  JumpIfFalse r6, -> 12
+    9  UnwrapFailure r2, r1
+   10  GetField r4, r2, .reason, #1         ; 14:28
+   11  Jump -> 24                           ; 13:44
+   12  IsFailure r10, r1
+   13  LoadBool r9, false
+   14  JumpIfTrue r10, -> 17
+   15  UnwrapOk r11, r1
+   16  IsNotNull r9, r11
+   17  JumpIfFalse r9, -> 23
+   18  UnwrapOk r3, r1
+   19  Move r12, r3                         ; 15:29
+   20  Call r12, @skate.html.@toString      ; 15:27
+   21  Move r4, r12
+   22  Jump -> 24                           ; 13:44
+   23  Unreachable
+   24  Return r4
+
+fn index.prefixed (src/index.sk8) params=1 captures=0 frame=8
+    ; (base: ResourceUrl) => Html
+    ; r0=base
+    0  LoadConst r3, "<script src=\""       ; 20:50
+    1  Move r6, r0                          ; 20:69
+    2  Call r6, @skate.html.@toString
+    3  Move r5, r6
+    4  Escape r4, r5, UrlWhole
+    5  ConcatStr r2, r3, r4                 ; 20:50
+    6  LoadConst r7, "/app.js\"></script>"
+    7  ConcatStr r1, r2, r7
+    8  Return r1
+
+fn index.segment (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
+    ; r0=name
+    0  LoadConst r3, "<script src=\"/js/"   ; 24:44
+    1  Escape r4, r0, UrlPath               ; 24:67
+    2  ConcatStr r2, r3, r4                 ; 24:44
+    3  LoadConst r5, ".js\"></script>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.maybe (src/index.sk8) params=1 captures=0 frame=10
+    ; (src: null | ResourceUrl) => Html
+    ; r0=src r1=value
+    0  LoadConst r4, "<script"              ; 30:53
+    1  Move r1, r0                          ; 30:72
+    2  IsNull r7, r1
+    3  JumpIfFalse r7, -> 6
+    4  LoadNull r6
+    5  Jump -> 9
+    6  Move r8, r1
+    7  Call r8, @skate.html.@toString
+    8  Move r6, r8
+    9  Escape r5, r6, UrlWhole whole "src"
+   10  ConcatStr r3, r4, r5                 ; 30:53
+   11  LoadConst r9, "></script>"
+   12  ConcatStr r2, r3, r9
+   13  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=49
+    ; () => Result<{ absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error>
+    ; r0=result r1=values r2=matched r3=refused r4=found r5=result r6=result
+    0  LoadNull r16                         ; 45:23
+    1  Call r16, index.maybe                ; 45:17
+    2  Move r9, r16
+    3  LoadConst r18, "/embed/map"          ; 46:62
+    4  Call r18, @skate.html.ResourceUrl.fromString ; 46:51
+    5  Move r0, r18
+    6  IsFailure r19, r0                    ; 46:35
+    7  JumpIfFalse r19, -> 12
+    8  Move r21, r0
+    9  AppendTrace r21, site 46:35
+   10  Return r21
+   11  Return r20
+   12  UnwrapOk r17, r0
+   13  MakeRecord r1, { src: ResourceUrl }, r17 ; 46:28
+   14  LoadGlobal r20, g15 frame            ; 46:17
+   15  GetField r22, r1, .src, #0           ; 46:28
+   16  Call r22, @skate.html.@toString
+   17  Move r21, r22
+   18  TemplateFill r20, "src", r21
+   19  TemplateFinish r10, r20
+   20  LoadConst r25, "/js/app.js"          ; 48:13
+   21  LoadConst r26, "https://cdn.example/x.js" ; 49:13
+   22  LoadConst r27, "https://localhost:5173/@vite/client" ; 51:13
+   23  LoadConst r28, "//evil.example/x.js" ; 52:13
+   24  LoadConst r29, "https://evil.example/x.js" ; 53:13
+   25  LoadConst r30, "javascript:alert(1)" ; 54:13
+   26  LoadConst r31, "js/app.js"           ; 55:13
+   27  MakeArray r23, r25, 7                ; 47:17
+   28  MakeClosure r24, index.judged        ; 56:15
+   29  Call r23, @skate.array.$Item[].map   ; 56:11
+   30  Move r11, r23
+   31  LoadConst r32, "//evil.example/x.js" ; 57:48
+   32  Call r32, @skate.html.ResourceUrl.fromString ; 57:37
+   33  Move r2, r32
+   34  IsFailure r34, r2                    ; 57:18
+   35  LoadBool r33, false
+   36  JumpIfFalse r34, -> 39
+   37  UnwrapFailure r35, r2
+   38  IsTag r33, r35, RefusedUrl
+   39  JumpIfFalse r33, -> 45
+   40  UnwrapFailure r3, r2
+   41  Move r36, r3                         ; 58:36
+   42  Call r36, @skate.html.RefusedUrl.message ; 58:44
+   43  Move r12, r36
+   44  Jump -> 55                           ; 57:18
+   45  IsFailure r38, r2
+   46  LoadBool r37, false
+   47  JumpIfTrue r38, -> 50
+   48  UnwrapOk r39, r2
+   49  IsNotNull r37, r39
+   50  JumpIfFalse r37, -> 54
+   51  UnwrapOk r4, r2
+   52  LoadConst r12, "accepted"            ; 59:35
+   53  Jump -> 55                           ; 57:18
+   54  Unreachable
+   55  LoadConst r41, "https://cdn.example" ; 61:55
+   56  Call r41, @skate.html.ResourceUrl.fromString ; 61:44
+   57  Move r5, r41
+   58  IsFailure r42, r5                    ; 61:28
+   59  JumpIfFalse r42, -> 64
+   60  Move r44, r5
+   61  AppendTrace r44, site 61:28
+   62  Return r44
+   63  Return r43
+   64  UnwrapOk r40, r5
+   65  Call r40, index.prefixed             ; 61:19
+   66  Move r13, r40
+   67  LoadConst r43, "app/../x"            ; 62:26
+   68  Call r43, index.segment              ; 62:18
+   69  Move r14, r43
+   70  LoadConst r45, "/a.js"               ; 63:47
+   71  Call r45, @skate.html.ResourceUrl.fromString ; 63:36
+   72  Move r6, r45
+   73  IsFailure r46, r6                    ; 63:20
+   74  JumpIfFalse r46, -> 79
+   75  Move r48, r6
+   76  AppendTrace r48, site 63:20
+   77  Return r48
+   78  Return r47
+   79  UnwrapOk r44, r6
+   80  Call r44, index.tags                 ; 63:15
+   81  Move r15, r44
+   82  MakeRecord r8, { absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, r9 ; 44:15
+   83  MakeOk r7, r8                        ; 44:12
+   84  Return r7
+
+fn index.frame (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Html<{ src: ResourceUrl }>, $Error>
+    0  TemplateNew r0                       ; 27:18
+    1  TemplateText r0, "<iframe"
+    2  TemplateSlot r0, "src", UrlWhole whole "src"
+    3  TemplateText r0, "></iframe>"
+    4  Return r0

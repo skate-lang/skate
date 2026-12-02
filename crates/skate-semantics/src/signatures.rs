@@ -1796,6 +1796,14 @@ pub(crate) fn find_known(
     {
         signatures.types.form_file_decl = Some(decl);
     }
+    // `ResourceUrl` too, an opaque type: a program's own `ResourceUrl`
+    // is its own type, and can't fill `<script src>`.
+    if let [key] = keys(analysis, "ResourceUrl", "@skate.html")[..]
+        && let Some(TypeEntry::Decl(decl)) = signatures.entry(analysis, key)
+        && signatures.types.decl(decl).opaque.is_some()
+    {
+        signatures.types.resource_url_decl = Some(decl);
+    }
 }
 
 /// Lowers the top-level type declarations [`declare`] found, then the

@@ -26,6 +26,36 @@
 //! Each addition gives back a `Page` whose head is still open, so tags
 //! come out in the order they were added. [Page] is written in Skate, in
 //! this file, as any function returning `Html` could be.
+//!
+//! ## What a page loads {#resource-urls}
+//!
+//! A URL a page loads as its own, a script, a stylesheet or any other
+//! `<link>`, a frame, a plugin or the page's `<base>`, can't be chosen
+//! by a value: a hole that starts one must be a [ResourceUrl], which is
+//! a path on this site or an `https` URL on an origin `skate.toml`
+//! lists (E0659 otherwise). A URL written in the template needs nothing,
+//! and neither does a hole after a fixed part, which holds one segment:
+//!
+//! ```sk8
+//! // skate.toml: [html] resourceOrigins = ['https://cdn.example']
+//! constant widget = (src: ResourceUrl, version: string): Html => html`
+//! <script src="{src}" defer></script>
+//! <link rel="stylesheet" href="/css/widget-{version}.css" />`;
+//!
+//! constant embedded = (src: string): Result<Html, Error> =>
+//!     ok(widget(try ResourceUrl.fromString(src), '2'));
+//! ```
+//!
+//! **A path on this site isn't proof of safety**: files people upload,
+//! served from the site's own origin, pass as `'/uploads/' + name`.
+//! Serve uploads from another origin, or never load them as a script.
+//! [Page]'s helpers take text and make the `ResourceUrl` themselves,
+//! panicking on one that's refused: a page is a top-level constant, so
+//! that stops the program loading rather than a request. Checking the
+//! file a resource URL loads against a hash (Subresource Integrity) is
+//! **(later)**.
+
+import @skate.typing [opaque];
 
 /// Markup, built by an `html` template. `$Params` are the placeholders it
 /// still has open (`{$title}`), filled with `fill`; `Html` alone
@@ -36,6 +66,43 @@ export type Html<$Params> = native;
 /// The tag of an HTML template: `` html`<p>{name}</p>` `` is an [Html],
 /// with each hole escaped by where it sits.
 export constant html = native;
+
+/// A URL a page may load as its own: a path on this site (`/js/app.js`),
+/// or an `https` URL on an origin listed in `skate.toml`'s `[html]
+/// resourceOrigins`. Only [ResourceUrl.fromString] makes one, and only a
+/// `ResourceUrl` may start `<script src>`, `<link href>`, `<base href>`,
+/// `<iframe src>`, `<object data>` or `<embed src>` in a template. It
+/// shows as the URL it holds.
+export type ResourceUrl = opaque(string);
+
+/// `url` as a [ResourceUrl], if it's a path on this site (it starts
+/// with one `/`, not `//` or `/\`) or an `https` URL whose origin, its
+/// host and port, is listed in `[html] resourceOrigins`; a [RefusedUrl]
+/// saying why otherwise. A space or a control character anywhere is
+/// refused, since a browser drops or trims them; percent-encode it.
+export constant ResourceUrl.fromString = (url: string): Result<ResourceUrl, RefusedUrl> => {
+    constant reason = findResourceRefusal(url) ?? return ok(ResourceUrl(url));
+    fail RefusedUrl({ url, reason });
+};
+
+export constant @toString = (self: ResourceUrl): string => self;
+
+/// A URL [ResourceUrl.fromString] refused, and why.
+export type RefusedUrl extends Error = {
+    url: string,
+    reason: string,
+    getter message: string = (self) => `can't load {self.url} as part of a page: {self.reason}`,
+};
+
+// Why `url` can't be a `ResourceUrl`, or `null` when it can.
+constant findResourceRefusal = (url: string): string | null => native;
+
+// A helper's URL, which [Page]'s helpers take as text: made a
+// `ResourceUrl`, with a panic when it can't be one.
+constant requireResourceUrl = (url: string): ResourceUrl => match (ResourceUrl.fromString(url)) {
+    refused: RefusedUrl => panic(refused.message),
+    found: ResourceUrl => found,
+};
 
 /// The `<meta>` names [Page.addMeta] takes: those whose `content` is text
 /// for people to read. Any other tag is written with [Page.addToHead].
@@ -55,14 +122,15 @@ export type Page = Html<{ title: string, body: Html, head: Html }>;
 /// A page with nothing in it yet: the doctype, `<html lang>` with
 /// `language`, its character set (UTF-8), the viewport phones need, its
 /// `<title>`, and the favicon's `<link rel="icon" />` when one is given. It
-/// adds no heading of its own.
+/// adds no heading of its own. `favicon` must be one a [ResourceUrl] can
+/// be: anything else panics.
 export constant Page.create = (language: string = 'en', favicon: string | null = null): Page => html`<!DOCTYPE html>
 <html lang="{language}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{$title}</title>{(favicon is string) ? html`
-<link rel="icon" href="{favicon}" />` : html``}{$head}
+<link rel="icon" href="{requireResourceUrl(favicon)}" />` : html``}{$head}
 </head>
 <body>
 {$body}
@@ -73,18 +141,18 @@ export constant Page.create = (language: string = 'en', favicon: string | null =
 // head stays open for the next one until `finish` closes it.
 
 /// Adds a stylesheet to the page's head, after any added before it. The
-/// URL goes through the same check as any `href`.
+/// URL must be one a [ResourceUrl] can be: anything else panics.
 export constant addStylesheet = (self: Page, url: string): Page => self.fill({
     head: html`
-<link rel="stylesheet" href="{url}" />{$head}`,
+<link rel="stylesheet" href="{requireResourceUrl(url)}" />{$head}`,
 });
 
 /// Adds a script to the page's head. It loads while the page is read and
 /// runs once it has been (`defer`), in the order the scripts were added.
-/// The URL goes through the same check as any `src`.
+/// The URL must be one a [ResourceUrl] can be: anything else panics.
 export constant addScript = (self: Page, url: string): Page => self.fill({
     head: html`
-<script src="{url}" defer></script>{$head}`,
+<script src="{requireResourceUrl(url)}" defer></script>{$head}`,
 });
 
 /// Adds a `<meta name="…" content="…" />` tag to the page's head: its

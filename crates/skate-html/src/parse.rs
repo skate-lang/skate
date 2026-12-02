@@ -1384,12 +1384,16 @@ impl Parser {
                     // A link has no single-URL attribute to ping one.
                     self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
                 } else {
-                    let single = if element == "link" { "href" } else { "src" };
+                    // A `<link>` loads its `href` as the page's own, so
+                    // a hole starting it takes a `ResourceUrl`.
+                    let single = if element == "link" {
+                        "`href=\"{url}\"`, `url` a `ResourceUrl`"
+                    } else {
+                        "`src=\"{url}\"`"
+                    };
                     self.help(
                         e,
-                        &format!(
-                            "use one URL in `{single}=\"{{url}}\"`, or write the list from fixed URLs"
-                        ),
+                        &format!("use one URL in {single}, or write the list from fixed URLs"),
                     );
                 }
             }

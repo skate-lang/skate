@@ -6,7 +6,7 @@
 //! script, Prism, only colours the code blocks, so a page reads the same
 //! without it.
 
-import @skate.html [Html, html, Page];
+import @skate.html [Html, html, Page, ResourceUrl];
 import site [Anchor, compareMinors, findVersion, PageRef, Served, Site, Version, writePath];
 
 // What every page shares: the document around it, its favicon, the
@@ -127,7 +127,10 @@ export constant renderPage = (site: Site, served: Served): Html => {
     constant rendered = served.page;
     mutable head = page.addScript(`/{served.minor}/prism-skate.js`);
     if (served.minor == site.latest) {
-        constant canonical = writePath('latest', rendered.id, introduction);
+        // A path on this site, which a `ResourceUrl` always takes.
+        constant canonical = ResourceUrl.fromString(
+            writePath('latest', rendered.id, introduction),
+        ) ?? panic('a path on this site');
         head = head.addToHead(html`<link rel="canonical" href="{canonical}" />`);
     }
     if (version.released == null) {

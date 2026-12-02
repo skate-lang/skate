@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.html.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { blocked: ['<!DOCTYPE html>', '<html lang=\"en\">', '<head>', '<meta charset=\"utf-8\" />', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />', '<title>Links</title>', '<link rel=\"stylesheet\" href=\"about:invalid#blocked\" />', '</head>', '<body>', '<p>none</p>', '</body>', '</html>'], plain: ['<!DOCTYPE html>', '<html lang=\"fr\">', '<head>', '<meta charset=\"utf-8\" />', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang=\"en\">', '<head>', '<meta charset=\"utf-8\" />', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel=\"icon\" href=\"/icon.svg\" />', '<link rel=\"stylesheet\" href=\"/base.css\" />', '<link rel=\"stylesheet\" href=\"/theme.css\" />', '<script src=\"/app.js\" defer></script>', '<link rel=\"stylesheet\" href=\"/entry.css\" />', '<meta name=\"description\" content=\"A &lt;b&gt;cat&lt;/b&gt; &amp; a &#34;mouse&#34;, who&#39;s who �\" />', '<meta name=\"author\" content=\"Ada\" />', '<link rel=\"preload\" href=\"/font.woff2\" as=\"font\" />', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }"
+  COMMENT "// expect: { plain: ['<!DOCTYPE html>', '<html lang=\"fr\">', '<head>', '<meta charset=\"utf-8\" />', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />', '<title>Bonjour</title>', '</head>', '<body>', '<p>Salut</p>', '</body>', '</html>'], site: ['<!DOCTYPE html>', '<html lang=\"en\">', '<head>', '<meta charset=\"utf-8\" />', '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />', '<title>Tom &amp; &#34;Jerry&#34; &lt;3</title>', '<link rel=\"icon\" href=\"/icon.svg\" />', '<link rel=\"stylesheet\" href=\"/base.css\" />', '<link rel=\"stylesheet\" href=\"/theme.css\" />', '<script src=\"/app.js\" defer></script>', '<link rel=\"stylesheet\" href=\"/entry.css\" />', '<meta name=\"description\" content=\"A &lt;b&gt;cat&lt;/b&gt; &amp; a &#34;mouse&#34;, who&#39;s who �\" />', '<meta name=\"author\" content=\"Ada\" />', '<link rel=\"preload\" href=\"/font.woff2\" as=\"font\" />', '</head>', '<body>', '<h1>Tom &amp; &#34;Jerry&#34; &lt;3</h1>', '</body>', '</html>'] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -320,87 +320,9 @@ SOURCE_FILE
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"
-  BINDING_DECL
-    COMMENT "// A stylesheet's URL goes through the URL check, as any `href` does."
-    WHITESPACE "\n"
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "blocked"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    LAMBDA_EXPR
-      PARAM_LIST
-        L_PAREN "("
-        R_PAREN ")"
-      RET_TYPE
-        COLON ":"
-        WHITESPACE " "
-        PATH_TYPE
-          NAME_REF
-            IDENT "Html"
-      WHITESPACE " "
-      FAT_ARROW "=>"
-      WHITESPACE " "
-      CALL_EXPR
-        FIELD_EXPR
-          CALL_EXPR
-            FIELD_EXPR
-              CALL_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "Page"
-                  DOT "."
-                  NAME_REF
-                    IDENT "create"
-                ARG_LIST
-                  L_PAREN "("
-                  R_PAREN ")"
-              WHITESPACE "\n    "
-              DOT "."
-              NAME_REF
-                IDENT "addStylesheet"
-            ARG_LIST
-              L_PAREN "("
-              LITERAL
-                STRING "'javascript:alert(1)'"
-              R_PAREN ")"
-          WHITESPACE "\n    "
-          DOT "."
-          NAME_REF
-            IDENT "finish"
-        ARG_LIST
-          L_PAREN "("
-          OBJECT_EXPR
-            L_CURLY "{"
-            WHITESPACE " "
-            OBJECT_FIELD
-              NAME_REF
-                IDENT "title"
-              COLON ":"
-              WHITESPACE " "
-              LITERAL
-                STRING "'Links'"
-            COMMA ","
-            WHITESPACE " "
-            OBJECT_FIELD
-              NAME_REF
-                IDENT "body"
-              COLON ":"
-              WHITESPACE " "
-              TEMPLATE_LITERAL
-                NAME_REF
-                  IDENT "html"
-                TEMPLATE_START "`"
-                TEMPLATE_FRAGMENT
-                  TEMPLATE_TEXT "<p>none</p>"
-                TEMPLATE_END "`"
-            WHITESPACE " "
-            R_CURLY "}"
-          R_PAREN ")"
-    SEMICOLON ";"
+  COMMENT "// A URL the helpers are given must be one a `ResourceUrl` can be, or"
+  WHITESPACE "\n"
+  COMMENT "// they panic: `corpus/vm/err/page_script_elsewhere`."
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// Each page split into its lines, so the result can be compared line by"
@@ -454,20 +376,6 @@ SOURCE_FILE
                 L_BRACK "["
                 R_BRACK "]"
           COMMA ","
-          WHITESPACE "\n    "
-          RECORD_TYPE_FIELD
-            NAME
-              IDENT "blocked"
-            TYPE_ANNOTATION
-              COLON ":"
-              WHITESPACE " "
-              ARRAY_TYPE
-                PATH_TYPE
-                  NAME_REF
-                    IDENT "string"
-                L_BRACK "["
-                R_BRACK "]"
-          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -477,7 +385,7 @@ SOURCE_FILE
         L_PAREN "("
         OBJECT_EXPR
           L_CURLY "{"
-          WHITESPACE "\n    "
+          WHITESPACE " "
           OBJECT_FIELD
             NAME_REF
               IDENT "site"
@@ -508,7 +416,7 @@ SOURCE_FILE
                   STRING "'\\n'"
                 R_PAREN ")"
           COMMA ","
-          WHITESPACE "\n    "
+          WHITESPACE " "
           OBJECT_FIELD
             NAME_REF
               IDENT "plain"
@@ -536,37 +444,7 @@ SOURCE_FILE
                 LITERAL
                   STRING "'\\n'"
                 R_PAREN ")"
-          COMMA ","
-          WHITESPACE "\n    "
-          OBJECT_FIELD
-            NAME_REF
-              IDENT "blocked"
-            COLON ":"
-            WHITESPACE " "
-            CALL_EXPR
-              FIELD_EXPR
-                TEMPLATE_LITERAL
-                  TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
-                    CALL_EXPR
-                      NAME_REF
-                        IDENT "blocked"
-                      ARG_LIST
-                        L_PAREN "("
-                        R_PAREN ")"
-                    HOLE_END "}"
-                  TEMPLATE_END "`"
-                DOT "."
-                NAME_REF
-                  IDENT "split"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'\\n'"
-                R_PAREN ")"
-          COMMA ","
-          WHITESPACE "\n"
+          WHITESPACE " "
           R_CURLY "}"
         R_PAREN ")"
     SEMICOLON ";"
