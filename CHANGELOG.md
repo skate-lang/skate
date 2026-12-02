@@ -81,6 +81,10 @@ do for you.
 
 ### Other changes
 
+- **The checker no longer crashes on a captured name passed first to
+  a function whose last parameter is `context`**, from inside a lambda
+  (`() => show(prefix, 'b')`).
+
 - **The checker no longer crashes on a name assigned and then
   declared** in the same block (`total = 1;` before
   `constant total = 2;`). It reports the assignment (E0206), as it

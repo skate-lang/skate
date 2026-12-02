@@ -35,7 +35,7 @@ fn index.echo(socket%0: WebSocket, state%1: {}, text%2: string): Result<{}, Erro
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add("seen: ", text%2))
         if is_failure(result%3) {
-            return propagate(result%3) @1715
+            return propagate(result%3) @1732
         }
         unwrap_ok(result%3)
     }
@@ -46,7 +46,7 @@ fn index.greet(stream%0: EventStream, state%1: {}): Result<{}, Error> {
     {
         let result%2: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, add("opened ", call @skate.http.EventStream.request(stream%0).url#3.path#3))
         if is_failure(result%2) {
-            return propagate(result%2) @1856
+            return propagate(result%2) @1873
         }
         unwrap_ok(result%2)
     }
@@ -70,7 +70,14 @@ fn index.get(path%0: string): string {
     })
 }
 
-fn index.main(): { bare: string, closed: string, home: string, site: string, socket: string, stream: string } {
+fn index.readCaptured(): string {
+    let prefix%0: string = "a"
+    let show%1: (label: string, context: string) => string = closure index.readCaptured#1 []
+    let inner%2: () => string = closure index.readCaptured#2 [show%1, prefix%0]
+    return call_value inner%2()
+}
+
+fn index.main(): { bare: string, captured: string, closed: string, home: string, site: string, socket: string, stream: string } {
     let socket%7: WebSocketClient = call @skate.test.connectWebSocket(g18, {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/socket"
@@ -95,7 +102,7 @@ fn index.main(): { bare: string, closed: string, home: string, site: string, soc
     return record { {
         let result%16: Result<string, InvalidUtf8> = text_from_bytes(answered%15.body#1)
         if(is_failure(result%16), panic("text", cause: result%16), unwrap_ok(result%16))
-    }, call index.get("/closed"), call index.get("/"), call index.get("/site"), add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%7), " | ")), "]"), add(add("[", call @skate.array.string[].join(call @skate.test.EventStreamClient.received(call @skate.test.connectEventStream(g18, {
+    }, call index.readCaptured(), call index.get("/closed"), call index.get("/"), call index.get("/site"), add(add("[", call @skate.array.string[].join(call @skate.test.WebSocketClient.received(socket%7), " | ")), "]"), add(add("[", call @skate.array.string[].join(call @skate.test.EventStreamClient.received(call @skate.test.connectEventStream(g18, {
         let arg0%17: Method = coerce("GET" to Method)
         let arg1%18: string = "/events"
         let arg2%19: Query = call @skate.http.Request.create#default.query(arg0%17, arg1%18)
@@ -192,4 +199,12 @@ fn index.bare(): Application<{}> {
         let arg2%2: (context: {}) => Result<void, Error> = call @skate.http.Application.create#default.onStart(arg0%0, arg1%1)
         call @skate.http.Application.create(arg0%0, arg1%1, arg2%2)
     }
+}
+
+fn index.readCaptured#1(label%0: string, context%1: string): string {
+    return add(add(label%0, "-"), context%1)
+}
+
+fn index.readCaptured#2(): string captures [show%0: (label: string, context: string) => string, prefix%1: string] {
+    return call_value show%0(prefix%1, "b")
 }

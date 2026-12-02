@@ -4035,7 +4035,12 @@ impl Checker<'_> {
             (self.frames.last_mut(), poisoned, locals)
         {
             frame.poisoned = poisoned;
+            // The locals the peek declared or captured go, and so does
+            // every way of finding them, or a later read of a name it
+            // captured would find a local that isn't there.
             frame.locals.truncate(locals);
+            frame.by_decl.retain(|_, id| (id.0 as usize) < locals);
+            frame.captures.retain(|(id, _)| (id.0 as usize) < locals);
         }
         (!self.sig.types.involves_error(value.ty)).then_some(value.ty)
     }
