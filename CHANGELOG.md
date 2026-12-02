@@ -219,6 +219,12 @@ do for you.
 
 ### Other changes
 
+- **A log message is cut at 8KB** (8,192 bytes as written), and so is
+  each line of a trace, ending `…(cut: N bytes)` with the whole length,
+  so a value logged by mistake can't fill the disk. U+2028 and U+2029,
+  which some viewers break a line at, and the direction marks U+200E
+  and U+200F are written `\u{…}`, as the other characters that could
+  break or reorder a line are.
 - **`x-forwarded-proto` from a trusted proxy is read only when it's one
   value**, and a trusted proxy's `x-forwarded-for` entry may carry a
   port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a

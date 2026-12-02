@@ -19,7 +19,8 @@
 //! - the level, padded to 7 (`warning` is the longest);
 //! - the request's reference, 12 hex digits, or `-` padded to 12 for a
 //!   line outside any request;
-//! - the message, escaped (see [`escape`]), then where the app wrote it.
+//! - the message, escaped (see [`escape`]) and cut at
+//!   [`MESSAGE_BYTES`], then where the app wrote it.
 //!
 //! A multi-line entry (a trace) repeats the prefix on every line and
 //! indents the continuation by two spaces, so `grep <reference>`, a
@@ -70,6 +71,13 @@ pub struct Reference(String);
 
 /// The width of the reference column.
 const REFERENCE_WIDTH: usize = 12;
+
+/// The most of a message, or of one line of an entry's detail, a line
+/// holds, in bytes as written (escapes included): 8KB. The rest is left
+/// out and the line says so, ending `…(cut: 1048576 bytes)` with the
+/// whole message's length, so one value logged by mistake (a body, a
+/// file) can't fill the disk or bury the lines around it.
+pub const MESSAGE_BYTES: usize = 8192;
 
 impl Reference {
     /// A new, likely unique reference.
@@ -144,7 +152,7 @@ pub fn format(time: jiff::Timestamp, entry: &Entry<'_>) -> String {
         entry.reference.map_or("-", Reference::as_str),
     );
     let mut out = prefix.clone();
-    escape(entry.message, &mut out);
+    escape_within(entry.message, &mut out);
     if let Some(position) = entry.position {
         out.push_str(" (");
         escape(position, &mut out);
@@ -154,10 +162,27 @@ pub fn format(time: jiff::Timestamp, entry: &Entry<'_>) -> String {
     for line in entry.detail {
         out.push_str(&prefix);
         out.push_str("  ");
-        escape(line, &mut out);
+        escape_within(line, &mut out);
         out.push('\n');
     }
     out
+}
+
+/// `text` escaped onto `out`, cut where its escaped form would pass
+/// [`MESSAGE_BYTES`], never inside an escape or a character, and then
+/// marked with the whole text's length.
+fn escape_within(text: &str, out: &mut String) {
+    let start = out.len();
+    let mut one = String::new();
+    for (at, c) in text.char_indices() {
+        one.clear();
+        escape(&text[at..at + c.len_utf8()], &mut one);
+        if out.len() - start + one.len() > MESSAGE_BYTES {
+            let _ = write!(out, "…(cut: {} bytes)", text.len());
+            return;
+        }
+        out.push_str(&one);
+    }
 }
 
 /// Writes `text` so that it can't break the one-entry-per-line promise,
@@ -168,8 +193,11 @@ pub fn format(time: jiff::Timestamp, entry: &Entry<'_>) -> String {
 /// - the other C0 controls, DEL and the C1 controls as `\u{…}` (ESC
 ///   starts a terminal's colour and cursor codes, and some terminals take
 ///   U+009B for ESC `[`);
-/// - the bidirectional overrides and isolates as `\u{…}`, since they can
-///   make a line display in a different order from what it holds;
+/// - the bidirectional overrides and isolates, and the left-to-right
+///   and right-to-left marks, as `\u{…}`, since they can make a line
+///   display in a different order from what it holds;
+/// - the line and paragraph separators (U+2028, U+2029) as `\u{…}`,
+///   which some viewers and JavaScript-based tools break a line at;
 /// - a backslash doubled, so a `\n` the app wrote can't be mistaken for an
 ///   escaped newline and the text can be restored exactly.
 ///
@@ -185,7 +213,9 @@ pub fn escape(text: &str, out: &mut String) {
             '\\' => out.push_str("\\\\"),
             '\u{0}'..='\u{1f}'
             | '\u{7f}'..='\u{9f}'
-            | '\u{202a}'..='\u{202e}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{2028}'..='\u{202e}'
             | '\u{2066}'..='\u{2069}' => {
                 let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
             }
@@ -369,7 +399,13 @@ mod tests {
             ("\u{9b}", "\\u{9b}"),
             ("\u{9f}", "\\u{9f}"),
             ("\u{a0}", "\u{a0}"),
-            ("\u{2029}", "\u{2029}"),
+            ("\u{200d}", "\u{200d}"),
+            ("\u{200e}", "\\u{200e}"),
+            ("\u{200f}", "\\u{200f}"),
+            ("\u{2010}", "\u{2010}"),
+            ("\u{2027}", "\u{2027}"),
+            ("\u{2028}", "\\u{2028}"),
+            ("\u{2029}", "\\u{2029}"),
             ("\u{202a}", "\\u{202a}"),
             ("\u{202e}", "\\u{202e}"),
             ("\u{202f}", "\u{202f}"),
@@ -384,6 +420,48 @@ mod tests {
             escape(text, &mut out);
             assert_eq!(out, written, "{text:?}");
         }
+    }
+
+    /// A message is cut where its written form would pass the limit:
+    /// one exactly at it is whole, one a byte over is cut, and an escape
+    /// or a character that would cross it is left out whole.
+    #[test]
+    fn a_message_is_cut_at_the_limit_with_its_length() {
+        let written = |message: &str| {
+            let mut out = String::new();
+            escape_within(message, &mut out);
+            out
+        };
+        let exact = "a".repeat(MESSAGE_BYTES);
+        assert_eq!(written(&exact), exact);
+        let over = "a".repeat(MESSAGE_BYTES + 1);
+        assert_eq!(
+            written(&over),
+            format!("{}…(cut: {} bytes)", exact, MESSAGE_BYTES + 1)
+        );
+        // `\n` is written as two bytes, which one byte of room can't hold.
+        let escaped = format!("{}\n", "a".repeat(MESSAGE_BYTES - 1));
+        assert_eq!(
+            written(&escaped),
+            format!(
+                "{}…(cut: {} bytes)",
+                "a".repeat(MESSAGE_BYTES - 1),
+                MESSAGE_BYTES
+            )
+        );
+        // `é` is two bytes, and isn't split.
+        let wide = format!("{}é", "a".repeat(MESSAGE_BYTES - 1));
+        assert!(written(&wide).starts_with(&format!("{}…", "a".repeat(MESSAGE_BYTES - 1))));
+        // Each line of a trace is cut on its own.
+        let detail = [over.clone()];
+        let line = format(
+            at("2026-11-09T14:03:00.123Z"),
+            &Entry::new(Level::Error, "failed").detail(&detail),
+        );
+        assert!(
+            line.contains(&format!("…(cut: {} bytes)\n", MESSAGE_BYTES + 1)),
+            "{line}"
+        );
     }
 
     #[test]
