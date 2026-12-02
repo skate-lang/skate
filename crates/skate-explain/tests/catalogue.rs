@@ -632,6 +632,20 @@ fn open_file_codes(example: &str) -> Vec<String> {
 }
 
 /// The diagnostic codes `skate.toml` with this text produces, and then
+/// `skate serve` under `production`, which refuses settings it can't
+/// serve under.
+fn serving_codes(example: &str) -> Vec<String> {
+    let file = skate_diagnostics::Files::new().add("skate.toml", example);
+    let (config, diagnostics) = skate_config::parse(example, file);
+    let production = config.profile("production").expect("production");
+    diagnostics
+        .into_iter()
+        .chain(production.check_serving())
+        .map(|diagnostic| diagnostic.code)
+        .collect()
+}
+
+/// The diagnostic codes `skate.toml` with this text produces, and then
 /// `skate serve -d` under `production`, which needs `[daemon]` files.
 fn daemon_codes(example: &str) -> Vec<String> {
     let file = skate_diagnostics::Files::new().add("skate.toml", example);
@@ -877,6 +891,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // Refused by `skate serve` from the settings and the process's
         // limit on open files.
         let open_files = *code == "E0735";
+        // Refused by `skate serve` from the profile's settings alone.
+        let serving = matches!(&code[..], "E0779" | "E0780");
         // A profile's parameters read against the program: both files.
         let parameters = matches!(
             &code[..],
@@ -923,6 +939,8 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
                 daemon_codes(example)
             } else if open_files {
                 open_file_codes(example)
+            } else if serving {
+                serving_codes(example)
             } else if parameters {
                 parameter_codes(example)
             } else if config {
@@ -948,8 +966,9 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         };
         // Each `skate.toml` with the `[project]` table its page leaves out.
         // `config` covers E0708 and E0709 too, whose examples are files.
-        let whole =
-            |example: &str| (config || daemon || open_files) && !example.starts_with("// file: ");
+        let whole = |example: &str| {
+            (config || daemon || open_files || serving) && !example.starts_with("// file: ")
+        };
         let wrong = &supply_project_table(wrong, whole(wrong));
         let right = &supply_project_table(right, whole(right));
         let wrong_codes = codes_for(wrong, semantic);

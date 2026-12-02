@@ -84,7 +84,7 @@ impl Project {
         self.write(
             "skate.toml",
             &format!(
-                "[project]\nskate = '{}'\n\n[profiles.{profile}.server]\naddress = '{}'\n{server}\n[profiles.{profile}.daemon]\npidFile = 'app.pid'\nlogFile = 'app.log'\n",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\n\n[profiles.{profile}.server]\naddress = '{}'\n{server}\n[profiles.{profile}.daemon]\npidFile = 'app.pid'\nlogFile = 'app.log'\n",
                 skate_config::read_current_minor(),
                 address(&self.socket)
             ),

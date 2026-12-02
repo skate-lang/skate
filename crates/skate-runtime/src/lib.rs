@@ -1,8 +1,10 @@
 //! The web runtime: serves HTTP and runs each request on a worker thread.
 //!
 //! The I/O threads (tokio and hyper; half as many as the workers, and
-//! at least two) own every socket: they parse requests, read each body
-//! in full, handle keep-alive and slow clients, and write responses. A
+//! at least two) own every socket: they parse requests, refuse a head
+//! that breaks its limits, read each body in full within the space
+//! `limits.bodies` leaves, handle keep-alive and slow clients, and write
+//! responses. A
 //! pool of OS threads owns the work: each takes a fully read request
 //! from one bounded queue and gives it to the [`Handler`] (which runs it
 //! on a VM). Nothing of a request's values crosses threads but the
@@ -27,9 +29,11 @@
 //! event stream by ending it, spread over [`SPREAD`], each after its
 //! event in flight (decision 18).
 
+mod bodies;
 mod clock;
 pub mod event_stream;
 pub mod forwarded;
+mod head;
 mod listen;
 mod open_files;
 mod pool;
@@ -316,10 +320,17 @@ impl Reply {
 pub struct Settings {
     pub server: skate_config::ServerSettings,
     /// The request time limit: a handler running longer than this plus
-    /// [`GRACE`] is given up on (500), and its worker replaced.
+    /// [`GRACE`] is given up on (500), and its worker replaced. The time
+    /// its body takes to arrive isn't counted.
     pub time: Duration,
     /// The largest body accepted (413 above it).
     pub body: u64,
+    /// What every request's body may take at once (503 for one that
+    /// doesn't fit).
+    pub bodies: u64,
+    /// Bytes a second a body must arrive at, on average, once it has
+    /// been arriving for [`skate_config::UPLOAD_GRACE`] (408 below it).
+    pub minimum_upload_per_second: u64,
     /// The WebSocket connections it may hold.
     pub websockets: skate_config::WebSocketSettings,
     /// The event streams it may hold.

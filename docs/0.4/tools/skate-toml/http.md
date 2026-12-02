@@ -1,9 +1,26 @@
 # [http]
 
-- **`[http]`**: Which other sites' pages may send the program requests that change something, for every profile.
-- **`[profiles.<name>.http]`**: Which origins this profile also trusts, added to the top-level `[http] trustedOrigins`, and the proxies in front of it.
+- **`[http]`**: The host names the program answers to, and which other sites' pages may send it requests that change something, for every profile.
+- **`[profiles.<name>.http]`**: The host names this profile also answers to and the origins it also trusts, added to the top-level `[http] hosts` and `trustedOrigins`, and the proxies in front of it.
 
-**On this page:** [`trustedOrigins`](#trustedOrigins) · [`trustedProxies`](#trustedProxies) · [`forwardedHeader`](#forwardedHeader)
+**On this page:** [`hosts`](#hosts) · [`trustedOrigins`](#trustedOrigins) · [`trustedProxies`](#trustedProxies) · [`forwardedHeader`](#forwardedHeader)
+
+## hosts {#hosts}
+
+The host names this program answers to, as a browser sends them in `Host`, without the port: `'example.com'`, `'www.example.com'`, or `'*.example.com'` for every subdomain. A request for any other host is answered with 421 Misdirected Request. `skate serve` refuses to start the `production` profile, or one you declare, with none listed. A profile's list adds to this one.
+
+`request.url` is built from the host a request names, so without this list a client could choose it: a password-reset link mailed from `request.url` would point wherever the client said (and a rebound DNS name could reach the server as another site). Behind a [trusted proxy](#trustedProxies), the host checked is the one the proxy forwards (`x-forwarded-host`, or `host=` in `forwarded`), if it sends one, and otherwise `Host`, so either have the proxy forward the client's or list the name it sends. A name is compared without regard to case; `'*.example.com'` covers `a.example.com` and `a.b.example.com` but not `example.com`, as in [`destinations`](network.md#destinations). The `development` profile lists `'localhost'`, `'127.0.0.1'` and `'[::1]'` unless it writes its own.
+
+**Refused** (E0703): a scheme, a port, a path, a `*` anywhere but a leading `*.`, and an empty entry.
+
+- **Value:** A list of text, each a host name as a browser sends it in `Host`, without the port: a name (`'example.com'`), `*.` and a name for every subdomain of it (`'*.example.com'`), or an address (`'127.0.0.1'`, `'[::1]'`).
+- **Default:** `[]`
+- **Where:** `[http]` and `[profiles.<name>.http]`. Optional in a profile you declare.
+
+```toml
+[http]
+hosts = ['example.com']
+```
 
 ## trustedOrigins {#trustedOrigins}
 

@@ -22,10 +22,12 @@
 //!
 //! [`headers`] holds the rules for the headers a response carries: the
 //! workers refuse one that breaks them when it's set, and the I/O
-//! threads check again before writing it.
+//! threads check again before writing it. [`host`] reads the host a
+//! request names, for the I/O threads' check of it and the workers'.
 
 pub mod event_stream;
 pub mod headers;
+pub mod host;
 
 use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};

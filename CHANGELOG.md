@@ -137,12 +137,66 @@ do for you.
   an `integer` field (400, naming the parameter), where it read them
   all as numbers. A link that writes such a number writes it plainly.
 
+- **`skate serve` answers only the host names `[http] hosts` lists**,
+  and refuses to start `production`, or a profile you declare, that
+  lists none (E0779). Any other `Host` is answered 421 before
+  `onRequest`, and logged. Add the names your site is reached by:
+  `[http] hosts = ['example.com', 'www.example.com']` (`*.example.com`
+  for every subdomain). `development` lists `localhost`, `127.0.0.1`
+  and `[::1]` until it writes its own. `request.url` was built from
+  whatever `Host` the client sent, so a link mailed from it could
+  point anywhere. Behind a trusted proxy the host checked, and the one
+  `request.url` is built from, is the proxy's `x-forwarded-host` (or
+  `forwarded`'s `host=`) when it sends one.
+- **A profile you declare sets four more settings** (E0705 lists
+  them): `server.connections = { maximum = 1024, stall = '30s' }`,
+  `limits.bodies = '256MB'` and `limits.minimumUploadPerSecond =
+  '8KB'`, the built-in profiles' defaults.
+- **`skate serve` refuses a `limits.body` over `limits.memory` or
+  over `limits.bodies`** (E0780), naming both settings: a request's
+  body now counts under its memory, so such a body could never be
+  served. Lower `body`, or raise the other.
+- **A request that isn't well formed is answered 400 before
+  `onRequest`**, logged with why, where the app used to see a guess at
+  it: a broken percent-escape (`%zz`, a lone `%`), `%00` or bytes that
+  aren't UTF-8 once decoded, in the path or the query (`/a%FFb` and
+  `/a%EF%BF%BDb` were one path); a header value that isn't UTF-8; no
+  `Host`, two, or one that isn't a host and a port from 1 to 65535;
+  and a target that isn't a path (a full URL, a host and port, or `*`
+  for any method but `OPTIONS`). `[::1]:8080` is now read as the host
+  `[::1]` and the port 8080, where the port was 80.
+- **A body's arrival no longer counts against `limits.time`**: a body
+  is refused (408, the connection closed) only when, past its first
+  30 seconds, it has arrived slower than `limits.minimumUploadPerSecond`
+  on average. A client that relied on `limits.time` cutting a slow
+  upload short now has about 17 minutes for an 8MB body at the
+  defaults.
+
 ### Other changes
 
 - **A route's literal beyond ASCII matches what a browser sends**:
   `/café` is matched, and filled, as `/caf%C3%A9`, UTF-8 in NFC. It
   matched only the raw UTF-8, which no browser sends, so such a route
   passed `skate check` and answered 404.
+- **The server bounds what clients can make it hold.** At most
+  `server.connections.maximum` connections are open (1024 by default);
+  past it the server stops accepting until one closes, and its check of
+  open files as it starts counts them in place of the queue. A
+  connection whose client hasn't read what it's sent for
+  `server.connections.stall` is closed, and TCP keepalive is on. A
+  WebSocket or an event stream the server holds gives its place back,
+  and an event stream's connection now closes when its stream ends.
+- **Request bodies have a budget and a single buffer.** A body is read
+  into one buffer sized from its `Content-Length` and handed to the
+  program uncopied (an 8MB body of one-byte chunks took about 308MB);
+  one over `limits.body` by its `Content-Length` is 413 before any of
+  it is read, with no `100 Continue`; one that doesn't fit in what's
+  left of `limits.bodies` is 503 with `Retry-After`; and a body counts
+  under its request's `limits.memory`.
+- **A request's head has fixed limits**, each logged naming it when
+  passed: 64KB in all and 100 headers (431), and an 8KB target, 256
+  query parameters and 128 path segments (414).
+
 - **A deeply nested value no longer crashes the server.** A linked
   list built in a loop, 100,000 nodes deep, overflowed the worker's
   stack when it was compared with `==`, used as a `Map` key or `Set`

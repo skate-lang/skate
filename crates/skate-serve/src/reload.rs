@@ -80,6 +80,14 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             ),
         ),
         (
+            "server.connections".into(),
+            format!(
+                "{{ maximum = {}, stall = {} }}",
+                profile.server.connections.maximum,
+                duration(profile.server.connections.stall)
+            ),
+        ),
+        (
             "server.shutdown_timeout".into(),
             duration(profile.server.shutdown_timeout),
         ),
@@ -87,6 +95,11 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
         (
             "limits.body".into(),
             format!("'{}'", skate_config::show_size(profile.limits.body)),
+        ),
+        ("limits.bodies".into(), size(profile.limits.bodies)),
+        (
+            "limits.minimumUploadPerSecond".into(),
+            size(profile.limits.minimum_upload_per_second),
         ),
         (
             "websockets.maximum".into(),
@@ -199,6 +212,7 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
         "network.destinations",
         texts(&old.destinations) != texts(&new.destinations),
     );
+    check("http.hosts", old.hosts != new.hosts);
     check(
         "http.trustedOrigins",
         texts(&old.trusted_origins) != texts(&new.trusted_origins),
@@ -658,6 +672,17 @@ impl Reloader {
                 detail: changed,
                 diagnostics: None,
             });
+        }
+        let refusals = profile.check_serving();
+        if !refusals.is_empty() {
+            return Err(Failure::diagnostics(
+                format!(
+                    "profile `{}` can't be served with these settings",
+                    profile.name
+                ),
+                refusals,
+                read.files.clone(),
+            ));
         }
         // What the natives may reach, for this thread's top level: the
         // workers take them up with the version's first request on each.

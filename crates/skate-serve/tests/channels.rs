@@ -354,7 +354,7 @@ impl Project {
         std::fs::write(
             project.dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[files]\nwrite = ['{}']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\n\n[files]\nwrite = ['{}']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::read_current_minor(),
                 redis.display(),
                 address(&project.socket)

@@ -7,13 +7,13 @@ use std::future::Future;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use http_body_util::{BodyExt, Either, Full, LengthLimitError, Limited};
+use http_body_util::{BodyExt, Either, Full};
 use hyper::body::Incoming;
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
@@ -21,9 +21,11 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use skate_config::Address;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, UnixListener};
-use tokio::sync::oneshot;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 
+use crate::bodies::{Bodies, Reserved};
 use crate::event_stream::{self, Feed};
+use crate::head;
 use crate::pool::{Job, Pool, busy};
 use crate::websocket::{self, Accepted, Refusal};
 use skate_hub::{Hub, Kind, Refused};
@@ -33,6 +35,13 @@ use crate::{Answer, Current, GRACE, Handler, Hold, Peer, Request, Response, Sett
 
 /// How long a client may take to send a request's headers.
 const HEADERS: Duration = Duration::from_secs(10);
+
+/// How long a TCP connection may be idle before the system asks whether
+/// its client is still there, and how often it asks again: a client
+/// that vanished without closing (a phone that lost its network) is
+/// found in about two minutes rather than the system's two hours.
+const KEEPALIVE: Duration = Duration::from_secs(60);
+const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Where the server is listening.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -283,6 +292,7 @@ where
     let log = Arc::clone(&settings.log);
     let server = Arc::new(Server {
         pool: Arc::clone(&pool),
+        bodies: Bodies::new(settings.bodies),
         settings,
         hub,
     });
@@ -327,25 +337,45 @@ struct Server {
     settings: Arc<Settings>,
     /// The connections held open.
     hub: Arc<Hub>,
+    /// The space left for request bodies.
+    bodies: Arc<Bodies>,
 }
 
 /// Accepts connections until `shutdown`, then lets them finish: an HTTP
 /// connection its request in flight, a WebSocket its closing handshake,
 /// sent 1001 (decisions: *WebSockets and pub/sub*, 18). Returns the
 /// deadline for the workers.
+///
+/// At most `server.connections.maximum` are open at once: at the
+/// maximum, none is accepted until one closes, and the system's backlog
+/// holds the rest. A connection the server holds as a WebSocket or an
+/// event stream gives its place back, since those have maxima of their
+/// own.
 async fn accept(
     listener: Listener,
     server: Arc<Server>,
     shutdown: impl Future<Output = ()>,
 ) -> Option<Instant> {
     let open = Open::new();
+    let places = Arc::new(Semaphore::new(server.settings.server.connections.maximum));
     tokio::pin!(shutdown);
     loop {
+        let place = tokio::select! {
+            () = &mut shutdown => break,
+            place = Arc::clone(&places).acquire_owned() => match place {
+                Ok(place) => place,
+                // Never closed.
+                Err(_) => break,
+            },
+        };
         tokio::select! {
             () = &mut shutdown => break,
             accepted = accept_one(&listener) => match accepted {
-                Ok((Stream::Tcp(stream), peer)) => connection(stream, peer, &open, &server),
-                Ok((Stream::Unix(stream), peer)) => connection(stream, peer, &open, &server),
+                Ok((Stream::Tcp(stream), peer)) => {
+                    keep_alive(&stream);
+                    connection(stream, peer, place, &open, &server);
+                }
+                Ok((Stream::Unix(stream), peer)) => connection(stream, peer, place, &open, &server),
                 Err(error) => {
                     server
                         .settings
@@ -374,6 +404,16 @@ async fn accept(
         );
     }
     Some(deadline)
+}
+
+/// Turns on TCP keepalive for `stream`, so a client gone without a word
+/// is found: [`KEEPALIVE`].
+fn keep_alive(stream: &tokio::net::TcpStream) {
+    let keepalive = socket2::TcpKeepalive::new()
+        .with_time(KEEPALIVE)
+        .with_interval(KEEPALIVE_INTERVAL);
+    // A socket that refuses it is served anyway.
+    let _ = socket2::SockRef::from(stream).set_tcp_keepalive(&keepalive);
 }
 
 /// `1 connection`, `12 connections`.
@@ -472,12 +512,26 @@ async fn accept_one(listener: &Listener) -> std::io::Result<(Stream, Peer)> {
     }
 }
 
-fn connection<S>(stream: S, peer: Peer, open: &Open, server: &Arc<Server>)
-where
+/// A connection's place among `server.connections.maximum`, which an
+/// event stream gives back once the server holds it.
+type Place = Arc<Mutex<Option<OwnedSemaphorePermit>>>;
+
+fn connection<S>(
+    stream: S,
+    peer: Peer,
+    place: OwnedSemaphorePermit,
+    open: &Open,
+    server: &Arc<Server>,
+) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
     let server = Arc::clone(server);
     let log = Arc::clone(&server.settings.log);
+    let stall = server.settings.server.connections.stall;
+    // Held until the connection closes, unless an event stream gives it
+    // back first.
+    let place: Place = Arc::new(Mutex::new(Some(place)));
+    let holding = Arc::clone(&place);
     // Rung by an event stream whose client has stopped reading: hyper
     // owns the socket, and only dropping the connection closes it.
     let abort = Arc::new(tokio::sync::Notify::new());
@@ -485,19 +539,18 @@ where
     // What the client has sent, and how much of it had arrived when the
     // last request was answered: equal when a header timeout ends a
     // connection, nothing of a next request ever came.
-    let stream = Counted {
-        inner: stream,
-        read: Arc::new(AtomicU64::new(0)),
-    };
+    let stream = Counted::new(stream, stall);
     let read = Arc::clone(&stream.read);
+    let stalled = Arc::clone(&stream.stalled);
     let answered = Arc::new(AtomicU64::new(0));
     let (reading, answering) = (Arc::clone(&read), Arc::clone(&answered));
     let service = service_fn(move |request| {
         let server = Arc::clone(&server);
         let abort = Arc::clone(&aborting);
+        let place = Arc::clone(&holding);
         let (read, answered) = (Arc::clone(&reading), Arc::clone(&answering));
         async move {
-            let response = respond(request, peer, server, abort).await;
+            let response = respond(request, peer, server, abort, place).await;
             answered.store(read.load(Ordering::Relaxed), Ordering::Relaxed);
             Ok::<_, Infallible>(response)
         }
@@ -505,11 +558,14 @@ where
     let connection = http1::Builder::new()
         .timer(TokioTimer::new())
         .header_read_timeout(HEADERS)
+        .max_header_size(head::HEAD)
+        .max_headers(head::HEADERS)
         .serve_connection(TokioIo::new(stream), service)
         .with_upgrades();
     let (guard, mut stopping) = open.guard();
     tokio::spawn(async move {
         let _guard = guard;
+        let _place = place;
         tokio::pin!(connection);
         // `None` when an event stream gave up on its client: the
         // connection is dropped, closing the socket.
@@ -526,20 +582,74 @@ where
         };
         // A connection a browser opened ahead of need, or kept open after
         // its last request, sent nothing more: closing it isn't a refusal.
-        let unused = read.load(Ordering::Relaxed) == answered.load(Ordering::Relaxed);
-        if let Some(Err(error)) = ended
-            && !(unused && error.is_timeout())
-            && let Some((level, message)) = rejection(&error)
+        let pending = read
+            .load(Ordering::Relaxed)
+            .saturating_sub(answered.load(Ordering::Relaxed));
+        if stalled.load(Ordering::Relaxed) {
+            let message = format!(
+                "closed a connection whose client hadn't read what it was sent for server.connections.stall ({})",
+                skate_config::show_duration(stall)
+            );
+            log.write(&Entry::new(Level::Warning, &message).reference(&Reference::new()));
+        } else if let Some(Err(error)) = ended
+            && !(pending == 0 && error.is_timeout())
+            && let Some((level, message)) = rejection(&error, pending)
         {
             log.write(&Entry::new(level, &message).reference(&Reference::new()));
         }
     });
 }
 
-/// A connection's stream, counting the bytes read from it.
+/// A connection's stream, counting the bytes read from it, and failing
+/// a write the client hasn't taken any of for `stall`: hyper has no
+/// write timeout, so without one a client that never reads holds the
+/// connection open forever.
 struct Counted<S> {
     inner: S,
     read: Arc<AtomicU64>,
+    stall: Duration,
+    /// Set when a write first waited on the client, cleared when the
+    /// client takes some.
+    waiting: Option<Pin<Box<tokio::time::Sleep>>>,
+    /// Whether a write waited `stall`, ending the connection.
+    stalled: Arc<AtomicBool>,
+}
+
+impl<S> Counted<S> {
+    fn new(inner: S, stall: Duration) -> Counted<S> {
+        Counted {
+            inner,
+            read: Arc::new(AtomicU64::new(0)),
+            stall,
+            waiting: None,
+            stalled: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// `polled`, a write's outcome, unless the client has now taken
+    /// nothing for `stall`.
+    fn watch<T>(
+        &mut self,
+        context: &mut Context<'_>,
+        polled: Poll<std::io::Result<T>>,
+    ) -> Poll<std::io::Result<T>> {
+        if polled.is_ready() {
+            self.waiting = None;
+            return polled;
+        }
+        let stall = self.stall;
+        let waiting = self
+            .waiting
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep(stall)));
+        if waiting.as_mut().poll(context).is_ready() {
+            self.stalled.store(true, Ordering::Relaxed);
+            return Poll::Ready(Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "the client stopped reading",
+            )));
+        }
+        Poll::Pending
+    }
 }
 
 impl<S: AsyncRead + Unpin> AsyncRead for Counted<S> {
@@ -562,14 +672,16 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Counted<S> {
         context: &mut Context<'_>,
         bytes: &[u8],
     ) -> Poll<std::io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_write(context, bytes)
+        let polled = Pin::new(&mut self.inner).poll_write(context, bytes);
+        self.watch(context, polled)
     }
 
     fn poll_flush(
         mut self: Pin<&mut Self>,
         context: &mut Context<'_>,
     ) -> Poll<std::io::Result<()>> {
-        Pin::new(&mut self.inner).poll_flush(context)
+        let polled = Pin::new(&mut self.inner).poll_flush(context);
+        self.watch(context, polled)
     }
 
     fn poll_shutdown(
@@ -584,7 +696,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Counted<S> {
         context: &mut Context<'_>,
         buffers: &[std::io::IoSlice<'_>],
     ) -> Poll<std::io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_write_vectored(context, buffers)
+        let polled = Pin::new(&mut self.inner).poll_write_vectored(context, buffers);
+        self.watch(context, polled)
     }
 
     fn is_write_vectored(&self) -> bool {
@@ -593,12 +706,19 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Counted<S> {
 }
 
 /// What to log for a connection hyper ended itself, before any request
-/// reached `respond`: a request it couldn't read (answered 400, 414 or
-/// 431 by hyper, which says so in its error), or headers that didn't
+/// reached `respond`: a head it couldn't read (answered 400), one past
+/// [`head::HEAD`] or [`head::HEADERS`] (431), or headers that didn't
 /// arrive in time (the connection closed with no answer). `None` for the
 /// rest, a client going away: that isn't the server refusing anything,
 /// and every closed browser tab would be a warning.
-fn rejection(error: &hyper::Error) -> Option<(Level, String)> {
+///
+/// hyper reports both 431s as one kind of error, so `pending`, what the
+/// client had sent since its last request was answered, tells them
+/// apart: a head that filled [`head::HEAD`] is the size, anything less
+/// had too many headers. A client that sent the start of its next
+/// request before the last was answered can make the size look like the
+/// count, never the other way round.
+fn rejection(error: &hyper::Error, pending: u64) -> Option<(Level, String)> {
     if error.is_timeout() {
         return Some((
             Level::Warning,
@@ -608,25 +728,28 @@ fn rejection(error: &hyper::Error) -> Option<(Level, String)> {
             ),
         ));
     }
-    if !error.is_parse() {
-        return None;
-    }
-    // hyper's own description is the only thing that tells its parse
-    // errors apart; it answers each as `on_error` in its h1 role does.
-    let reason = error.to_string();
-    let status = if reason.contains("URI too long") {
-        "answered 414"
-    } else if reason.contains("message head is too large") {
-        "answered 431"
-    } else if reason.contains("HTTP2 preface") {
-        "closed without an answer"
+    // hyper's own 414, for a target over 64KB, can't happen: no head
+    // that long is read.
+    let message = if error.is_parse_too_large() {
+        if pending >= head::HEAD as u64 {
+            format!(
+                "a request's head (its request line and headers) was over {}KB, so it was answered 431",
+                head::HEAD >> 10
+            )
+        } else {
+            format!(
+                "a request had more than {} headers, so it was answered 431",
+                head::HEADERS
+            )
+        }
+    } else if error.is_parse_version_h2() {
+        format!("a request the server couldn't read was closed without an answer: {error}")
+    } else if error.is_parse() {
+        format!("a request the server couldn't read was answered 400: {error}")
     } else {
-        "answered 400"
+        return None;
     };
-    Some((
-        Level::Warning,
-        format!("a request the server couldn't read was {status}: {reason}"),
-    ))
+    Some((Level::Warning, message))
 }
 
 /// The line for a request the server answered itself, before `onRequest`:
@@ -661,6 +784,7 @@ async fn respond(
     peer: Peer,
     server: Arc<Server>,
     abort: Arc<tokio::sync::Notify>,
+    place: Place,
 ) -> hyper::Response<Body> {
     let (pool, settings) = (&server.pool, &server.settings);
     let arrived = Instant::now();
@@ -669,58 +793,54 @@ async fn respond(
     // Taken before the request is, for a response that holds it.
     let upgrade = hyper::upgrade::on(&mut request);
     let (parts, body) = request.into_parts();
-    let line = format!("{} {}", parts.method, parts.uri.path());
-    let limit = usize::try_from(settings.body).unwrap_or(usize::MAX);
-    let read = tokio::time::timeout(settings.time, Limited::new(body, limit).collect()).await;
-    let body = match read {
-        Err(_) => {
-            let reason = format!(
-                "the body took longer than limits.time ({}) to arrive",
-                skate_config::show_duration(settings.time)
+    let line = refused_line(&parts.method, parts.uri.path());
+    let headers = match head::check_head(&parts.method, &parts.uri, &parts.headers) {
+        Ok(headers) => headers,
+        Err(refusal) => {
+            refused(
+                settings,
+                &line,
+                &reference,
+                arrived,
+                refusal.status,
+                &refusal.reason,
             );
-            refused(settings, &line, &reference, arrived, 408, &reason);
-            return reply(Response::text(
-                408,
-                "Request Timeout: the body took too long to arrive\n",
-            ));
+            return reply(Response::text(refusal.status, refusal.body()));
         }
-        Ok(Err(error)) if error.downcast_ref::<LengthLimitError>().is_some() => {
-            let reason = format!(
-                "the body is over limits.body ({})",
-                skate_config::show_size(settings.body)
-            );
-            refused(settings, &line, &reference, arrived, 413, &reason);
-            return reply(Response::text(413, "Content Too Large\n"));
-        }
-        Ok(Err(error)) => {
-            let reason = format!("the body couldn't be read: {error}");
-            refused(settings, &line, &reference, arrived, 400, &reason);
-            return reply(Response::text(
-                400,
-                "Bad Request: the body couldn't be read\n",
-            ));
-        }
-        Ok(Ok(collected)) => collected.to_bytes(),
     };
-    // A body is bytes: `message.text()` reads it as text and says so
-    // when it isn't UTF-8, so the server no longer refuses one.
-    let body = body.to_vec();
+    // Held until the request is answered: the space its body takes.
+    let (body, _reserved) = match receive(body, settings, &server.bodies).await {
+        Ok(received) => received,
+        Err(refusal) => {
+            refused(
+                settings,
+                &line,
+                &reference,
+                arrived,
+                refusal.status,
+                &refusal.reason,
+            );
+            let mut response = match refusal.status {
+                503 => busy(),
+                413 => Response::text(413, "Content Too Large\n"),
+                408 => Response::text(408, "Request Timeout: the body arrived too slowly\n"),
+                _ => Response::text(400, "Bad Request: the body couldn't be read\n"),
+            };
+            // What's left of the body isn't read, so the connection
+            // can't carry another request.
+            response
+                .headers
+                .push(("connection".to_string(), "close".to_string()));
+            return reply(response);
+        }
+    };
     let request = Request {
         method: parts.method.to_string(),
         target: parts
             .uri
             .path_and_query()
             .map_or_else(|| parts.uri.path().to_string(), |p| p.to_string()),
-        headers: parts
-            .headers
-            .iter()
-            .map(|(name, value)| {
-                (
-                    name.to_string(),
-                    String::from_utf8_lossy(value.as_bytes()).into_owned(),
-                )
-            })
-            .collect(),
+        headers,
         body,
         peer,
         reference,
@@ -764,7 +884,7 @@ async fn respond(
                         accept_websocket(asked, response, hold, handler, upgrade, &server)
                     }
                     Kind::EventStream => {
-                        accept_event_stream(asked, response, hold, handler, &server, abort)
+                        accept_event_stream(asked, response, hold, handler, &server, abort, place)
                     }
                 }
             }
@@ -783,6 +903,133 @@ async fn respond(
             pool.replace_stuck();
             reply(Response::text(500, "Internal Server Error\n"))
         }
+    }
+}
+
+/// `GET /path`, for a line about a request the server answered itself:
+/// a path past 200 bytes is cut short, since one refused for its length
+/// would otherwise fill the log.
+fn refused_line(method: &hyper::Method, path: &str) -> String {
+    match path.get(..200) {
+        Some(start) if path.len() > 200 => format!("{method} {start}…"),
+        _ => format!("{method} {path}"),
+    }
+}
+
+/// Reads a request's body into one buffer, the size its `Content-Length`
+/// says or growing as it arrives, within the space `limits.bodies`
+/// leaves, which is held until the request is answered. Refused: a body
+/// over `limits.body` (413, before any of it is read when its
+/// `Content-Length` says so, so no `100 Continue` is sent), one that
+/// doesn't fit in what's left of `limits.bodies` (503), one arriving
+/// slower than `limits.minimumUploadPerSecond` on average once it has
+/// been arriving for [`skate_config::UPLOAD_GRACE`] (408), and one that
+/// can't be read (400).
+async fn receive(
+    mut body: Incoming,
+    settings: &Settings,
+    bodies: &Arc<Bodies>,
+) -> Result<(Vec<u8>, Option<Reserved>), head::Refusal> {
+    use hyper::body::Body as _;
+    let refuse = |status: u16, reason: String| head::Refusal { status, reason };
+    if body.is_end_stream() {
+        return Ok((Vec::new(), None));
+    }
+    let limit = settings.body;
+    let over = || {
+        refuse(
+            413,
+            format!(
+                "the body is over limits.body ({})",
+                skate_config::show_size(limit)
+            ),
+        )
+    };
+    let full = |wanted: u64| {
+        refuse(
+            503,
+            format!(
+                "the bodies arriving and waiting fill limits.bodies ({}), with no room for this one's {}",
+                skate_config::show_size(settings.bodies),
+                show_bytes(wanted)
+            ),
+        )
+    };
+    let length = body.size_hint().exact();
+    if length.is_some_and(|length| length > limit) {
+        return Err(over());
+    }
+    let mut reserved = match bodies.reserve(length.unwrap_or(0)) {
+        Some(reserved) => reserved,
+        None => return Err(full(length.unwrap_or(0))),
+    };
+    let mut data: Vec<u8> = Vec::new();
+    data.reserve_exact(usize::try_from(length.unwrap_or(0)).unwrap_or(0));
+    let minimum = settings.minimum_upload_per_second.max(1);
+    let clock = &settings.clock;
+    let started = clock.now();
+    loop {
+        let received = data.len() as u64;
+        // The latest the body may have got this far: any time in the
+        // grace, then `minimum` bytes for each second since it began.
+        let due = started
+            + skate_config::UPLOAD_GRACE.max(Duration::from_millis(
+                received.saturating_mul(1000) / minimum,
+            ));
+        let frame = tokio::select! {
+            frame = body.frame() => frame,
+            () = clock.sleep_until(due) => {
+                if clock.now() < due {
+                    continue;
+                }
+                return Err(refuse(
+                    408,
+                    format!(
+                        "the body arrived slower than limits.minimumUploadPerSecond ({}) on average: {} in {}",
+                        skate_config::show_size(minimum),
+                        show_bytes(received),
+                        skate_config::show_duration(Duration::from_secs(
+                            clock.now().saturating_sub(started).as_secs()
+                        ))
+                    ),
+                ));
+            }
+        };
+        let chunk = match frame {
+            None => break,
+            Some(Err(error)) => {
+                return Err(refuse(400, format!("the body couldn't be read: {error}")));
+            }
+            Some(Ok(frame)) => match frame.into_data() {
+                Ok(chunk) => chunk,
+                // Trailers: nothing of the body.
+                Err(_) => continue,
+            },
+        };
+        let total = received + chunk.len() as u64;
+        if total > limit {
+            return Err(over());
+        }
+        if total as usize > data.capacity() {
+            // Doubling, as a `Vec` grows, but never past the limit.
+            let wanted = (data.capacity() as u64 * 2).max(total).min(limit);
+            if !reserved.grow(wanted) {
+                return Err(full(wanted));
+            }
+            data.reserve_exact(wanted as usize - data.len());
+        }
+        data.extend_from_slice(&chunk);
+    }
+    Ok((data, Some(reserved)))
+}
+
+/// `512B`, `12KB`, `3MB`: a size for a log line, in the largest unit it
+/// has at least one of, rounded down.
+fn show_bytes(bytes: u64) -> String {
+    match bytes {
+        0..1024 => format!("{bytes}B"),
+        1024..1_048_576 => format!("{}KB", bytes >> 10),
+        _ => format!("{}MB", bytes >> 20),
     }
 }
 
@@ -894,7 +1141,10 @@ fn accept_websocket(
 /// Holds the event stream a handler answered with, if there's room, and
 /// answers with its head and the stream as its body; 503 when
 /// `eventStreams.maximum` are open (decisions: *WebSockets and pub/sub*,
-/// 14 and 30).
+/// 14 and 30). The stream gives its connection's place among
+/// `server.connections.maximum` back, being counted under its own
+/// maximum, so its connection closes when the stream ends rather than
+/// carry another request without one.
 fn accept_event_stream(
     asked: Asked,
     response: Response,
@@ -902,6 +1152,7 @@ fn accept_event_stream(
     handler: Arc<Box<dyn Handler>>,
     server: &Arc<Server>,
     abort: Arc<tokio::sync::Notify>,
+    place: Place,
 ) -> hyper::Response<Body> {
     let settings = &server.settings;
     let Asked {
@@ -943,6 +1194,8 @@ fn accept_event_stream(
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string())),
     );
+    headers.push(("connection".to_string(), "close".to_string()));
+    drop(place.lock().unwrap_or_else(|e| e.into_inner()).take());
     if handler.logs_requests() {
         let message = format!(
             "{line} {} {}ms",
@@ -1044,7 +1297,24 @@ fn internal_error() -> hyper::Response<Body> {
 
 #[cfg(test)]
 mod tests {
-    use super::io_threads;
+    use super::{KEEPALIVE, io_threads, keep_alive};
+
+    /// A connection the server accepts asks after a silent client once
+    /// it has been idle for a minute, where the system's default is
+    /// never, or two hours.
+    // describes: "tools/skate-toml/server#connections"
+    #[tokio::test]
+    async fn an_accepted_connection_has_tcp_keepalive_on() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let _client = tokio::net::TcpStream::connect(address).await.unwrap();
+        let (accepted, _) = listener.accept().await.unwrap();
+        let socket = socket2::SockRef::from(&accepted);
+        assert!(!socket.keepalive().unwrap());
+        keep_alive(&accepted);
+        assert!(socket.keepalive().unwrap());
+        assert_eq!(socket.tcp_keepalive_time().unwrap(), KEEPALIVE);
+    }
 
     #[test]
     fn io_threads_are_half_the_workers_and_at_least_two() {

@@ -52,6 +52,10 @@ pub(crate) enum Kind {
     Proxies,
     /// `'x-forwarded-for'` or `'forwarded'`.
     ForwardedHeader,
+    /// The host names a request may be sent to, as a client writes them
+    /// in `Host`, without a port: exact names, addresses, and `*.` for
+    /// every subdomain: `['example.com', '*.example.com', '[::1]']`.
+    Hosts,
     /// A table of its own settings.
     Table(&'static [Setting]),
 }
@@ -101,6 +105,9 @@ impl Kind {
                 "A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`) or `'unix'`."
             }
             Kind::ForwardedHeader => "Text: `'x-forwarded-for'` or `'forwarded'`.",
+            Kind::Hosts => {
+                "A list of text, each a host name as a browser sends it in `Host`, without the port: a name (`'example.com'`), `*.` and a name for every subdomain of it (`'*.example.com'`), or an address (`'127.0.0.1'`, `'[::1]'`)."
+            }
             Kind::Table(_) => "A table of the settings below.",
         }
     }
@@ -127,6 +134,7 @@ impl Kind {
             Kind::Rotation => "'1d'".to_string(),
             Kind::Proxies => "['127.0.0.1']".to_string(),
             Kind::ForwardedHeader => "'x-forwarded-for'".to_string(),
+            Kind::Hosts => "['example.com']".to_string(),
             Kind::Table(_) => "{}".to_string(),
         }
     }
@@ -191,6 +199,25 @@ const QUEUE: &[Setting] = &[
         default: Some("'10s'"),
         development: None,
         doc: "How long a request may wait for a worker. One that waited\nlonger is answered with 503 without running.",
+        details: "",
+    },
+];
+
+const CONNECTIONS: &[Setting] = &[
+    Setting {
+        name: "maximum",
+        kind: Kind::Count,
+        default: Some("1024"),
+        development: None,
+        doc: "How many connections may be open at once, idle ones and those with a\nrequest waiting or running among them. At the maximum the server\naccepts no more until one closes, and the system holds the rest\nunanswered. Each is an open file, so the server checks as it starts\nthat the process may open enough (`ulimit -n`).",
+        details: "",
+    },
+    Setting {
+        name: "stall",
+        kind: Kind::Duration,
+        default: Some("'30s'"),
+        development: None,
+        doc: "How long the server waits for a client to read what it's sending.\nA connection whose client has read nothing of it for this long is\nclosed.",
         details: "",
     },
 ];
@@ -297,9 +324,9 @@ pub(crate) const SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "Which other sites' pages may send the program requests that change\nsomething, for every profile.",
+        doc: "The host names the program answers to, and which other sites' pages\nmay send it requests that change something, for every profile.",
         details: "",
-        settings: &[TRUSTED_ORIGINS],
+        settings: &[HOSTS, TRUSTED_ORIGINS],
     },
     Section {
         name: "html",
@@ -418,6 +445,24 @@ pub(crate) const RESOURCE_ORIGINS: Setting = Setting {
     details: "Each is an exact origin, a host and a port as a browser compares them, with no wildcards: a script from a site runs as this one, so each site a page loads from is named. Only `https` is accepted, since a page loading over `http` can be changed on the way. A profile's list adds to the top-level one: `[profiles.development.html] resourceOrigins = ['https://localhost:5173']` lets a development server's pages load from a local build server. What a page may load is on [`@skate.html`](../../std/html.md#resource-urls).",
 };
 
+/// `[http] hosts`: the names a request may be sent to. A profile's list
+/// adds to the top-level one ([`PROFILE_HOSTS`]).
+pub(crate) const HOSTS: Setting = Setting {
+    name: "hosts",
+    kind: Kind::Hosts,
+    default: Some("[]"),
+    development: None,
+    doc: "The host names this program answers to, as a browser sends them in\n`Host`, without the port: `'example.com'`, `'www.example.com'`, or\n`'*.example.com'` for every subdomain. A request for any other host is\nanswered with 421 Misdirected Request. `skate serve` refuses to start\nthe `production` profile, or one you declare, with none listed. A\nprofile's list adds to this one.",
+    details: "`request.url` is built from the host a request names, so without this list a client could choose it: a password-reset link mailed from `request.url` would point wherever the client said (and a rebound DNS name could reach the server as another site). Behind a [trusted proxy](#trustedProxies), the host checked is the one the proxy forwards (`x-forwarded-host`, or `host=` in `forwarded`), if it sends one, and otherwise `Host`, so either have the proxy forward the client's or list the name it sends. A name is compared without regard to case; `'*.example.com'` covers `a.example.com` and `a.b.example.com` but not `example.com`, as in [`destinations`](network.md#destinations). The `development` profile lists `'localhost'`, `'127.0.0.1'` and `'[::1]'` unless it writes its own.\n\n**Refused** (E0703): a scheme, a port, a path, a `*` anywhere but a leading `*.`, and an empty entry.",
+};
+
+/// `[profiles.<name>.http] hosts`: [`HOSTS`], with the names a
+/// development server is reached by as the `development` profile's.
+pub(crate) const PROFILE_HOSTS: Setting = Setting {
+    development: Some("['localhost', '127.0.0.1', '[::1]']"),
+    ..HOSTS
+};
+
 /// `[profiles.<name>.http] trustedProxies`: the peers whose
 /// `forwardedHeader` names the client. Per profile only, since the
 /// proxies in front of a server differ by deployment.
@@ -481,7 +526,12 @@ pub(crate) const SCRIPT: Section = Section {
 pub(crate) fn must_declare(section: &str, setting: &Setting) -> bool {
     !matches!(
         setting.kind,
-        Kind::Destinations | Kind::Origins | Kind::Files | Kind::Proxies | Kind::ForwardedHeader
+        Kind::Destinations
+            | Kind::Origins
+            | Kind::Hosts
+            | Kind::Files
+            | Kind::Proxies
+            | Kind::ForwardedHeader
     ) && section != DAEMON
         && section != "commands"
         && PROFILE_SECTIONS.iter().any(|s| s.name == section)
@@ -530,6 +580,14 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 details: "",
             },
             Setting {
+                name: "connections",
+                kind: Kind::Table(CONNECTIONS),
+                default: Some("{ maximum = 1024, stall = '30s' }"),
+                development: None,
+                doc: "The connections clients hold open.",
+                details: "A WebSocket or an event stream isn't one of them once the server holds it: those have their own maxima, [`websockets.maximum`](websockets.md#maximum) and [`eventStreams.maximum`](event-streams.md#maximum), and an event stream's connection closes when its stream ends. `stall` is the only limit on how long the server waits to write: a client that stops reading a response, an event stream or a WebSocket's messages is given up on after it. TCP keepalive is on for every connection, so one whose client vanished without closing it is found.",
+            },
+            Setting {
                 name: "shutdown_timeout",
                 kind: Kind::Duration,
                 default: Some("'30s'"),
@@ -573,8 +631,24 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'8MB'"),
                 development: None,
-                doc: "The largest request body accepted.",
+                doc: "The largest request body accepted. A larger one is answered with 413\nContent Too Large, before any of it is read when its `Content-Length`\nsays so. A body is counted under `memory` too, so it can't be more\nthan `memory`, nor than `bodies`.",
                 details: "",
+            },
+            Setting {
+                name: "bodies",
+                kind: Kind::Size,
+                default: Some("'256MB'"),
+                development: None,
+                doc: "Memory for the bodies of every request at once, those arriving and\nthose waiting or running. A request whose body doesn't fit in what's\nleft is answered with 503 Service Unavailable and `Retry-After`. At\nleast `body`.",
+                details: "Space is set aside from a body's `Content-Length` before it's read, or as a body without one arrives, and given back when the request is answered. It bounds what clients sending bodies at once can make the server hold, which `body` alone doesn't: a thousand connections each sending 8MB would be 8GB.",
+            },
+            Setting {
+                name: "minimumUploadPerSecond",
+                kind: Kind::Size,
+                default: Some("'8KB'"),
+                development: None,
+                doc: "How fast a request's body must arrive, on average, once it has been\narriving for 30 seconds. A slower one is answered with 408 Request\nTimeout and its connection closed.",
+                details: "An upload is the request's [`body`](#body), which counts under [`bodies`](#bodies) while it arrives. Up to 30 seconds in, any speed is accepted, so a body of up to 240KB at the default is never checked; past that, a body must have arrived at this many bytes for each second since it began. The slowest body accepted takes `body` divided by this, and 30 seconds more: about 17 minutes for an 8MB body at the defaults. It applies only while a body is arriving, so never to a `GET`, and never to a response, which [`server.connections.stall`](server.md#connections.stall) covers. The time a body takes to arrive doesn't count under [`time`](#time), which is for running the request.",
             },
         ],
     },
@@ -776,9 +850,14 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "Which origins this profile also trusts, added to the top-level\n`[http] trustedOrigins`, and the proxies in front of it.",
+        doc: "The host names this profile also answers to and the origins it also\ntrusts, added to the top-level `[http] hosts` and `trustedOrigins`,\nand the proxies in front of it.",
         details: "",
-        settings: &[TRUSTED_ORIGINS, TRUSTED_PROXIES, FORWARDED_HEADER],
+        settings: &[
+            PROFILE_HOSTS,
+            TRUSTED_ORIGINS,
+            TRUSTED_PROXIES,
+            FORWARDED_HEADER,
+        ],
     },
     Section {
         name: "html",

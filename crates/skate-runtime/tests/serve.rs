@@ -82,23 +82,43 @@ fn server_logging(
     pause: Duration,
     log: Arc<skate_log::Log>,
 ) -> Running {
-    let settings = Settings {
+    let mut settings = settings(log);
+    settings.server.address = address;
+    settings.server.workers = workers;
+    settings.server.queue = queue;
+    start(settings, Box::new(Echo { pause }))
+}
+
+/// The settings the tests serve under, logging to `log`: a body of
+/// 1KB, 1MB of bodies at once, 8KB a second, two workers.
+fn settings(log: Arc<skate_log::Log>) -> Settings {
+    Settings {
         server: ServerSettings {
-            address,
-            workers,
-            queue,
+            address: local(),
+            workers: Workers::Fixed(2),
+            queue: queue(16, Duration::from_secs(5)),
+            connections: skate_config::ConnectionSettings {
+                maximum: 1024,
+                stall: Duration::from_secs(30),
+            },
             shutdown_timeout: Duration::from_secs(5),
         },
         time: Duration::from_secs(5),
         body: 1024,
+        bodies: 1 << 20,
+        minimum_upload_per_second: 8 << 10,
         websockets: skate_config::Config::default().profiles[0].websockets,
         event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock: skate_runtime::Clock::System,
         log,
-    };
+    }
+}
+
+/// Serves `handler` under `settings`.
+fn start(settings: Settings, handler: Box<dyn Handler>) -> Running {
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let (ready, bound) = mpsc::channel();
-    let current = Current::new(Box::new(Echo { pause }));
+    let current = Current::new(handler);
     let serving = Arc::clone(&current);
     let thread = std::thread::spawn(move || {
         let current = serving;
@@ -382,10 +402,16 @@ fn the_socket_listens_only_once_the_shutdown_future_is_made() {
                 address,
                 workers: Workers::Fixed(1),
                 queue: queue(4, Duration::from_secs(5)),
+                connections: skate_config::ConnectionSettings {
+                    maximum: 1024,
+                    stall: Duration::from_secs(30),
+                },
                 shutdown_timeout: Duration::from_secs(5),
             },
             time: Duration::from_secs(5),
             body: 1024,
+            bodies: 1 << 20,
+            minimum_upload_per_second: 8 << 10,
             websockets: skate_config::Config::default().profiles[0].websockets,
             event_streams: skate_config::Config::default().profiles[0].event_streams,
             clock: skate_runtime::Clock::System,
@@ -685,4 +711,518 @@ fn a_handler_s_headers_are_checked_before_they_are_written() {
         rest,
         "the handler's response wasn't sent, since the value of `x-copied` holds a line feed (`\\\\n`), which a header can't: take it out, or encode the text with `Url.encodeComponent`"
     );
+}
+
+/// The TCP address a test server listens on.
+fn address(running: &Running) -> std::net::SocketAddr {
+    match &running.bound {
+        Bound::Tcp(address) => *address,
+        Bound::Unix(_) => unreachable!("a TCP server"),
+    }
+}
+
+/// Writes `bytes` on a new connection and reads until the server closes
+/// it, or five seconds pass.
+fn exchange(running: &Running, bytes: &[u8]) -> String {
+    let mut stream = std::net::TcpStream::connect(address(running)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream.write_all(bytes).unwrap();
+    let mut response = Vec::new();
+    let _ = stream.read_to_end(&mut response);
+    String::from_utf8_lossy(&response).into_owned()
+}
+
+/// A server logging to a buffer, under `settings` changed by `change`.
+fn logged(change: impl FnOnce(&mut Settings), handler: Box<dyn Handler>) -> (Running, Written) {
+    let written = Written::default();
+    let log = skate_log::Log::to(Box::new(written.clone()), skate_log::Level::Info);
+    let mut settings = settings(Arc::new(log));
+    change(&mut settings);
+    (start(settings, handler), written)
+}
+
+/// The log's lines that hold `text`.
+fn lines_with(written: &Written, text: &str) -> Vec<String> {
+    written
+        .text()
+        .lines()
+        .filter(|line| line.contains(text))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `server.connections.maximum` (decisions: *Hardening the paths client
+/// data takes*, 1): with one connection open at the maximum of one, the
+/// next is accepted by the system but not answered; once the first
+/// closes, it is.
+// describes: "tools/skate-toml/server#connections.maximum"
+#[test]
+fn the_next_connection_waits_while_the_maximum_are_open() {
+    let (running, _) = logged(
+        |settings| settings.server.connections.maximum = 1,
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let mut first = std::net::TcpStream::connect(address(&running)).unwrap();
+    first
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    write!(first, "GET /first HTTP/1.1\r\nHost: t\r\n\r\n").unwrap();
+    assert_eq!(read_response(&mut first), "GET /first ");
+
+    let mut next = std::net::TcpStream::connect(address(&running)).unwrap();
+    next.write_all(b"GET /next HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n")
+        .unwrap();
+    next.set_read_timeout(Some(Duration::from_millis(500)))
+        .unwrap();
+    let mut byte = [0];
+    let waited = next.read(&mut byte);
+    assert!(
+        matches!(&waited, Err(error) if matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut)),
+        "{waited:?}"
+    );
+
+    drop(first);
+    next.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut response = String::new();
+    next.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    assert!(response.ends_with("GET /next "), "{response}");
+    running.stop();
+}
+
+/// Answers every request with a megabyte.
+struct Large;
+
+impl Handler for Large {
+    fn handle(&self, _: Request, mut reply: Reply) {
+        reply.send(Response::text(200, "x".repeat(1 << 20)));
+    }
+}
+
+/// `server.connections.stall`: a client that pipelines requests and
+/// never reads the responses is closed once the server has waited the
+/// stall to write, with a line in the log; one that reads them slowly,
+/// over longer than the stall but never pausing for it, gets them all.
+// describes: "tools/skate-toml/server#connections.stall"
+#[test]
+fn a_client_that_stops_reading_is_closed_after_the_stall() {
+    let (running, written) = logged(
+        |settings| settings.server.connections.stall = Duration::from_secs(1),
+        Box::new(Large),
+    );
+    let requests = "GET / HTTP/1.1\r\nHost: t\r\n\r\n".repeat(64);
+    let mut stalled = std::net::TcpStream::connect(address(&running)).unwrap();
+    stalled.write_all(requests.as_bytes()).unwrap();
+    std::thread::sleep(Duration::from_secs(3));
+    stalled
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let mut received = Vec::new();
+    let ended = stalled.read_to_end(&mut received);
+    // Closed, by an end or a reset, well short of 64 megabytes.
+    assert!(
+        ended.is_ok()
+            || matches!(&ended, Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset),
+        "{ended:?}"
+    );
+    assert!(received.len() < 32 << 20, "{}", received.len());
+    eventually("the stall's line", || {
+        !lines_with(&written, "server.connections.stall (1s)").is_empty()
+    });
+    let line = &lines_with(&written, "server.connections.stall (1s)")[0];
+    assert!(line.contains(" warning "), "{line}");
+    assert!(
+        line.ends_with(
+            "closed a connection whose client hadn't read what it was sent for server.connections.stall (1s)"
+        ),
+        "{line}"
+    );
+
+    let mut reading = std::net::TcpStream::connect(address(&running)).unwrap();
+    let four = "GET / HTTP/1.1\r\nHost: t\r\n\r\n".repeat(3)
+        + "GET / HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n";
+    reading.write_all(four.as_bytes()).unwrap();
+    reading
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let started = Instant::now();
+    let mut total = 0;
+    let mut buffer = vec![0; 64 << 10];
+    loop {
+        std::thread::sleep(Duration::from_millis(50));
+        match reading.read(&mut buffer).unwrap() {
+            0 => break,
+            n => total += n,
+        }
+    }
+    assert!(started.elapsed() > Duration::from_secs(1));
+    assert!(total > 4 << 20, "{total}");
+    running.stop();
+}
+
+/// The request head's fixed limits (decisions: *Hardening the paths
+/// client data takes*, 10), each at the limit and one past it: 100
+/// headers are read and 101 are 431; a head of exactly 64KB is read and
+/// one byte more is 431; a target of 8KB is read and one byte more is
+/// 414. Each refusal is logged naming its limit.
+// describes: "tools/request-lifecycle#head-limits"
+#[test]
+fn a_head_past_its_limits_is_refused_and_logged() {
+    let (running, written) = logged(
+        |_| {},
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let with_headers = |count: usize| {
+        // `Host` and `Connection` are two of them.
+        let extra: String = (0..count - 2).map(|i| format!("X-H{i}: {i}\r\n")).collect();
+        format!("GET / HTTP/1.1\r\nHost: t\r\nConnection: close\r\n{extra}\r\n")
+    };
+    assert!(exchange(&running, with_headers(100).as_bytes()).starts_with("HTTP/1.1 200"));
+    assert!(exchange(&running, with_headers(101).as_bytes()).starts_with("HTTP/1.1 431"));
+
+    let head_of = |size: usize| {
+        let start = "GET / HTTP/1.1\r\nHost: t\r\nConnection: close\r\nX-Pad: ";
+        let end = "\r\n\r\n";
+        format!("{start}{}{end}", "a".repeat(size - start.len() - end.len()))
+    };
+    assert_eq!(head_of(64 << 10).len(), 65536);
+    assert!(exchange(&running, head_of(64 << 10).as_bytes()).starts_with("HTTP/1.1 200"));
+    assert!(exchange(&running, head_of((64 << 10) + 1).as_bytes()).starts_with("HTTP/1.1 431"));
+
+    let target_of = |size: usize| {
+        format!(
+            "GET /{} HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n",
+            "a".repeat(size - 1)
+        )
+    };
+    assert!(exchange(&running, target_of(8 << 10).as_bytes()).starts_with("HTTP/1.1 200"));
+    let refused = exchange(&running, target_of((8 << 10) + 1).as_bytes());
+    assert!(refused.starts_with("HTTP/1.1 414"), "{refused}");
+    assert!(refused.ends_with("\r\n\r\nURI Too Long\n"), "{refused}");
+    running.stop();
+
+    assert_eq!(
+        lines_with(
+            &written,
+            "a request had more than 100 headers, so it was answered 431"
+        )
+        .len(),
+        1,
+        "{}",
+        written.text()
+    );
+    assert_eq!(
+        lines_with(
+            &written,
+            "a request's head (its request line and headers) was over 64KB, so it was answered 431"
+        )
+        .len(),
+        1,
+        "{}",
+        written.text()
+    );
+    let long = lines_with(&written, " 414 ");
+    assert_eq!(long.len(), 1, "{}", written.text());
+    // The line's path is cut short.
+    assert!(
+        long[0].contains(&format!("GET /{}… 414 ", "a".repeat(199))),
+        "{}",
+        long[0]
+    );
+    assert!(
+        long[0].ends_with("ms: its target is over 8KB"),
+        "{}",
+        long[0]
+    );
+}
+
+/// A malformed request is 400 before the handler sees it, logged with
+/// the rule it broke (decisions: *Hardening the paths client data
+/// takes*, 4): its nearest good form is answered by the handler.
+// describes: "tools/request-lifecycle#malformed-requests"
+#[test]
+fn a_malformed_request_is_refused_before_the_handler_and_logged() {
+    let (running, written) = logged(
+        |_| {},
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let ask = |head: &[u8]| exchange(&running, &[head, b"\r\nConnection: close\r\n\r\n"].concat());
+    for (head, reason) in [
+        (
+            &b"GET /a%FFb HTTP/1.1\r\nHost: t"[..],
+            "its path decodes to bytes that aren't UTF-8",
+        ),
+        (
+            b"GET /a?q=%zz HTTP/1.1\r\nHost: t",
+            "its query has a `%` that isn't followed by two hexadecimal digits",
+        ),
+        (b"GET / HTTP/1.1\r\nX-Other: t", "it has no `Host` header"),
+        (
+            b"GET / HTTP/1.1\r\nHost: a.example\r\nHost: b.example",
+            "it has more than one `Host` header",
+        ),
+        (
+            b"GET / HTTP/1.1\r\nHost: t:-5",
+            "its `Host` header, \"t:-5\", isn't a host and port: its port isn't a number from 1 to 65535",
+        ),
+        (
+            b"GET http://t/a HTTP/1.1\r\nHost: t",
+            "its target names a host, where only a path is answered: the host goes in `Host`",
+        ),
+        (
+            b"GET * HTTP/1.1\r\nHost: t",
+            "its target is `*`, which only `OPTIONS` may ask for, not `GET`",
+        ),
+        (
+            b"GET / HTTP/1.1\r\nHost: t\r\nX-Name: caf\xe9",
+            "the value of its `x-name` header isn't UTF-8",
+        ),
+    ] {
+        let response = ask(head);
+        assert!(response.starts_with("HTTP/1.1 400"), "{reason}: {response}");
+        assert!(
+            response.ends_with("\r\n\r\nBad Request\n"),
+            "{reason}: {response}"
+        );
+        let lines = lines_with(&written, reason);
+        assert_eq!(lines.len(), 1, "{reason}: {}", written.text());
+        assert!(lines[0].contains(" 400 "), "{}", lines[0]);
+    }
+    for head in [
+        &b"GET /caf%C3%A9 HTTP/1.1\r\nHost: t"[..],
+        b"GET / HTTP/1.1\r\nHost: [::1]:8080",
+        b"OPTIONS * HTTP/1.1\r\nHost: t",
+        b"GET / HTTP/1.1\r\nHost: t\r\nX-Name: caf\xc3\xa9",
+    ] {
+        let response = ask(head);
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    }
+    running.stop();
+}
+
+/// A `Content-Length` over `limits.body` is 413 before any of the body
+/// is read: a client that asked to be told to go on (`Expect:
+/// 100-continue`) is told no without being told to send it. One at the
+/// limit is told to go on and answered.
+// describes: "tools/skate-toml/limits#body"
+#[test]
+fn a_body_declared_over_the_limit_is_refused_before_it_is_read() {
+    let (running, written) = logged(
+        |_| {},
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let ask = |length: usize| {
+        let mut stream = std::net::TcpStream::connect(address(&running)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            stream,
+            "POST / HTTP/1.1\r\nHost: t\r\nConnection: close\r\nExpect: 100-continue\r\nContent-Length: {length}\r\n\r\n"
+        )
+        .unwrap();
+        let mut first = vec![0; 12];
+        stream.read_exact(&mut first).unwrap();
+        let first = String::from_utf8(first).unwrap();
+        if first == "HTTP/1.1 100" {
+            stream.write_all("b".repeat(length).as_bytes()).unwrap();
+        }
+        let mut rest = String::new();
+        let _ = stream.read_to_string(&mut rest);
+        first + &rest
+    };
+    let refused = ask(1025);
+    assert!(refused.starts_with("HTTP/1.1 413"), "{refused}");
+    assert!(!refused.contains("100 Continue"), "{refused}");
+    let accepted = ask(1024);
+    assert!(accepted.starts_with("HTTP/1.1 100 Continue"), "{accepted}");
+    assert!(accepted.contains("HTTP/1.1 200 OK"), "{accepted}");
+    assert!(accepted.ends_with(&"b".repeat(1024)), "{accepted}");
+    // A body without a length is refused as it passes the limit.
+    let chunked = exchange(
+        &running,
+        format!(
+            "POST / HTTP/1.1\r\nHost: t\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n401\r\n{}\r\n0\r\n\r\n",
+            "c".repeat(1025)
+        )
+        .as_bytes(),
+    );
+    assert!(chunked.starts_with("HTTP/1.1 413"), "{chunked}");
+    running.stop();
+    assert_eq!(lines_with(&written, "413 ").len(), 2, "{}", written.text());
+    assert!(lines_with(&written, "413 ")[0].ends_with("ms: the body is over limits.body (1KB)"));
+}
+
+/// `limits.bodies`: the space every body takes at once. Two bodies
+/// filling it exactly are read; a third, of one byte, is 503 with
+/// `Retry-After` and logged; once the first is answered, its space is
+/// free again.
+// describes: "tools/skate-toml/limits#bodies"
+#[test]
+fn a_body_that_doesn_t_fit_in_the_bodies_left_is_answered_503() {
+    let (running, written) = logged(
+        |settings| settings.bodies = 2048,
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let open = |length: usize, sent: &str| {
+        let mut stream = std::net::TcpStream::connect(address(&running)).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(
+            stream,
+            "POST / HTTP/1.1\r\nHost: t\r\nConnection: close\r\nContent-Length: {length}\r\n\r\n{sent}"
+        )
+        .unwrap();
+        stream
+    };
+    let finish = |mut stream: std::net::TcpStream, rest: &str| {
+        let _ = stream.write_all(rest.as_bytes());
+        let mut response = String::new();
+        let _ = stream.read_to_string(&mut response);
+        response
+    };
+    // Each holds its space while the rest of its body hasn't come.
+    let first = open(1024, "a");
+    std::thread::sleep(Duration::from_millis(200));
+    let second = open(1024, "b");
+    std::thread::sleep(Duration::from_millis(200));
+    let third = finish(open(1, ""), "");
+    assert!(third.starts_with("HTTP/1.1 503"), "{third}");
+    assert!(
+        third.to_lowercase().contains("retry-after: 1\r\n"),
+        "{third}"
+    );
+    assert!(finish(first, &"a".repeat(1023)).starts_with("HTTP/1.1 200"));
+    let fourth = finish(open(1, ""), "d");
+    assert!(fourth.starts_with("HTTP/1.1 200"), "{fourth}");
+    assert!(finish(second, &"b".repeat(1023)).starts_with("HTTP/1.1 200"));
+    running.stop();
+    let full = lines_with(&written, " 503 ");
+    assert_eq!(full.len(), 1, "{}", written.text());
+    assert!(full[0].contains(" error "), "{}", full[0]);
+    assert!(
+        full[0].ends_with(
+            "ms: the bodies arriving and waiting fill limits.bodies (2KB), with no room for this one's 1B"
+        ),
+        "{}",
+        full[0]
+    );
+}
+
+/// `limits.minimumUploadPerSecond`, on a clock the test moves: a body
+/// is never refused inside the 30-second grace, and past it only once
+/// it has averaged under the minimum, so 40KB at 1KB a second may take
+/// 40 seconds, not 30. Too slow, it's 408 and logged.
+// describes: "tools/skate-toml/limits#minimumUploadPerSecond"
+#[test]
+fn a_body_arriving_slower_than_the_minimum_is_answered_408() {
+    let clock = skate_runtime::ManualClock::new();
+    let moved = Arc::clone(&clock);
+    let (running, written) = logged(
+        move |settings| {
+            settings.body = 1 << 20;
+            settings.minimum_upload_per_second = 1 << 10;
+            settings.clock = skate_runtime::Clock::Manual(moved);
+        },
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let mut stream = std::net::TcpStream::connect(address(&running)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    write!(
+        stream,
+        "POST / HTTP/1.1\r\nHost: t\r\nContent-Length: 100000\r\n\r\n{}",
+        "u".repeat(40 << 10)
+    )
+    .unwrap();
+    // 40KB at 1KB a second is on time until 40 seconds in.
+    assert!(clock.wait_for_timer(Duration::from_secs(40)));
+    clock.advance(Duration::from_secs(30));
+    assert!(clock.wait_for_timer(Duration::from_secs(40)));
+    std::thread::sleep(Duration::from_millis(100));
+    stream.set_nonblocking(true).unwrap();
+    let mut byte = [0];
+    assert!(stream.read(&mut byte).is_err(), "answered inside its time");
+    stream.set_nonblocking(false).unwrap();
+    clock.advance(Duration::from_secs(10));
+    let mut response = String::new();
+    let _ = stream.read_to_string(&mut response);
+    assert!(response.starts_with("HTTP/1.1 408"), "{response}");
+    assert!(
+        response.to_lowercase().contains("connection: close\r\n"),
+        "{response}"
+    );
+
+    // A small body is given the whole grace.
+    let mut small = std::net::TcpStream::connect(address(&running)).unwrap();
+    small
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    small
+        .write_all(b"POST / HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\n\r\nsmall")
+        .unwrap();
+    assert!(clock.wait_for_timer(Duration::from_secs(70)));
+    clock.advance(Duration::from_secs(30));
+    let mut response = String::new();
+    let _ = small.read_to_string(&mut response);
+    assert!(response.starts_with("HTTP/1.1 408"), "{response}");
+    running.stop();
+
+    let slow = lines_with(&written, " 408 ");
+    assert_eq!(slow.len(), 2, "{}", written.text());
+    assert!(
+        slow[0].ends_with("ms: the body arrived slower than limits.minimumUploadPerSecond (1KB) on average: 40KB in 40s"),
+        "{}",
+        slow[0]
+    );
+    assert!(
+        slow[1].ends_with("ms: the body arrived slower than limits.minimumUploadPerSecond (1KB) on average: 5B in 30s"),
+        "{}",
+        slow[1]
+    );
+}
+
+/// The time a body takes to arrive isn't the request's: with a time
+/// limit of one second, a body that takes two to arrive is answered.
+// describes: "tools/skate-toml/limits#minimumUploadPerSecond"
+#[test]
+fn a_body_s_arrival_doesn_t_count_against_the_time_limit() {
+    let (running, _) = logged(
+        |settings| settings.time = Duration::from_secs(1),
+        Box::new(Echo {
+            pause: Duration::ZERO,
+        }),
+    );
+    let mut stream = std::net::TcpStream::connect(address(&running)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    stream
+        .write_all(
+            b"POST / HTTP/1.1\r\nHost: t\r\nConnection: close\r\nContent-Length: 4\r\n\r\nsl",
+        )
+        .unwrap();
+    std::thread::sleep(Duration::from_secs(2));
+    stream.write_all(b"ow").unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+    assert!(response.ends_with("POST / slow"), "{response}");
+    running.stop();
 }

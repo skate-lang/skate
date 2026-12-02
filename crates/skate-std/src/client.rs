@@ -352,7 +352,7 @@ fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             &method,
             &target,
             &seen,
-            &body,
+            body,
             crate::http::Arrival::default(),
         );
         let full = parse_absolute(&format!("{}{target}", client.destination))

@@ -530,6 +530,20 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             );
         }
     }
+    // Settings no request could be served under: no host names (E0779),
+    // or a body the other limits can't hold (E0780). A library has
+    // nothing to serve, which is said once it's compiled.
+    let refusals = profile.check_serving();
+    if !refusals.is_empty() && read.config.package.is_none() {
+        return startup.refuse(
+            Some((&refusals, &read.files)),
+            &format!(
+                "not starting: profile `{}` can't be served with these settings",
+                profile.name
+            ),
+            &[],
+        );
+    }
     announce();
     if !args.daemonize && profile.daemon.rotation.is_some() {
         log.line(Level::Info, FOREGROUND_ROTATION);
@@ -1072,6 +1086,8 @@ fn run(
         server: profile.server,
         time: profile.limits.time,
         body: profile.limits.body,
+        bodies: profile.limits.bodies,
+        minimum_upload_per_second: profile.limits.minimum_upload_per_second,
         websockets: profile.websockets,
         event_streams: profile.event_streams,
         clock: skate_runtime::Clock::System,
@@ -1312,6 +1328,9 @@ struct Program {
     /// The peers trusted to say who the client is, under this version's
     /// settings.
     proxies: skate_config::Proxies,
+    /// The host names requests may name, under this version's settings
+    /// (`[http] hosts`).
+    hosts: Vec<String>,
     /// Set once a reload has replaced this version: dropping it, after
     /// its last request, then lets go of what it kept.
     replaced: Arc<AtomicBool>,
@@ -1393,6 +1412,7 @@ impl Program {
             version,
             grants,
             proxies: profile.proxies.clone(),
+            hosts: profile.hosts.clone(),
             replaced,
             failing: None,
         }
@@ -1417,7 +1437,50 @@ impl Program {
         skate_std::http::Arrival {
             client: sender.client,
             https: sender.https,
+            host: sender.host,
         }
+    }
+
+    /// Why `request` isn't for this program, with the status to answer:
+    /// 400 for a host a trusted proxy forwarded that isn't a host and a
+    /// port, 421 for a host `[http] hosts` doesn't list. `arrival.host`
+    /// is a trusted proxy's, or `Host`'s, which the I/O threads have
+    /// checked, is read.
+    fn misdirected(
+        &self,
+        request: &Request,
+        arrival: &skate_std::http::Arrival,
+    ) -> Option<(u16, String)> {
+        let (named, from) = match &arrival.host {
+            Some(forwarded) => (forwarded.as_str(), "the host its proxy forwarded"),
+            None => (
+                request
+                    .headers
+                    .iter()
+                    .find(|(name, _)| name == "host")
+                    .map_or("", |(_, value)| value.as_str()),
+                "its `Host`",
+            ),
+        };
+        let host = match skate_hub::host::parse_authority(named) {
+            Ok(authority) => authority.host,
+            Err(why) => {
+                return Some((
+                    400,
+                    format!("{from}, {named:?}, isn't a host and port: {why}"),
+                ));
+            }
+        };
+        if skate_config::match_host(&self.hosts, host) {
+            return None;
+        }
+        Some((
+            421,
+            format!(
+                "{from}, {host:?}, isn't one of the hosts `[http] hosts` lists for profile `{}`",
+                self.grants.profile
+            ),
+        ))
     }
 
     /// The request's entry, written once it's answered: `GET /entries
@@ -1461,7 +1524,26 @@ fn refused_header(headers: &[(String, String)], hold: Option<&Hold>) -> Option<S
 }
 
 impl Handler for Program {
-    fn handle(&self, request: Request, mut reply: Reply) {
+    fn handle(&self, mut request: Request, mut reply: Reply) {
+        // A host the profile doesn't list: answered before anything of
+        // the program, the development error page included, is shown
+        // to it.
+        let arrival = self.arrival(&request);
+        if let Some((status, reason)) = self.misdirected(&request, &arrival) {
+            let body = match status {
+                421 => "Misdirected Request\n",
+                _ => "Bad Request\n",
+            };
+            reply.send(Response::text(status, body));
+            let message = format!(
+                "{} {status} {}ms: {reason}",
+                request.line(),
+                request.arrived.elapsed().as_millis()
+            );
+            self.log
+                .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
+            return;
+        }
         // The latest build failed: whatever was asked for, the page
         // saying why, until a save fixes it.
         if let Some(broken) = self.failing.as_ref().and_then(|failing| failing.now()) {
@@ -1494,15 +1576,19 @@ impl Handler for Program {
             log: Arc::clone(&self.log),
             reference: Some(request.reference.clone()),
         });
-        let arrival = self.arrival(&request);
+        // The body is the run's, uncopied, and counted under its memory
+        // limit as though the run had made it, as a WebSocket message is.
+        let before = skate_vm::heap::used();
         let value = skate_std::http::request(
             run.vm(),
             &request.method,
             &request.target,
             &request.headers,
-            &request.body,
+            std::mem::take(&mut request.body),
             arrival,
         );
+        run.vm_mut()
+            .charge_next_run(skate_vm::heap::used().wrapping_sub(before));
         // `onRequest` is handed a seed response carrying the server's
         // defaults and returns the one to send, so there is no way to
         // answer twice and no way to answer not at all.

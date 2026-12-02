@@ -16,9 +16,22 @@ fn project(dir: &Path, config: &str, index: &str) {
     std::fs::write(dir.join("src/index.sk8"), index).unwrap();
 }
 
+/// The host names the tests' requests name, listed by every project
+/// they serve (`[http] hosts`, without which production won't start).
+const HOSTS: &str = "hosts = ['test', 't', '127.0.0.1']\n";
+
 /// `config` with this Skate's version under `[project]`, adding the
-/// heading when it has none.
+/// heading when it has none, and [`HOSTS`] under `[http]` unless it
+/// lists its own.
 fn with_version(config: &str) -> String {
+    let config = &if config.contains("hosts = ") {
+        config.to_string()
+    } else if let Some(at) = config.find("[http]\n") {
+        let after = at + "[http]\n".len();
+        format!("{}{HOSTS}{}", &config[..after], &config[after..])
+    } else {
+        format!("{config}\n[http]\n{HOSTS}")
+    };
     if config.contains("skate = ") {
         return config.to_string();
     }
@@ -1045,7 +1058,7 @@ fn an_unknown_profile_is_refused_naming_the_profiles() {
 }
 
 /// A declared profile, every setting written.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
 
 #[test]
 fn a_declared_profile_runs_with_its_own_settings_and_no_detailed_pages() {
@@ -1081,7 +1094,7 @@ fn a_declared_profile_missing_settings_is_refused() {
         INDEX,
     );
     assert!(
-        stderr.contains("error[E0705]: profile `qa` doesn't set 22 settings"),
+        stderr.contains("error[E0705]: profile `qa` doesn't set 26 settings"),
         "{stderr}"
     );
 }
@@ -1189,9 +1202,9 @@ fn requests_the_server_refuses_are_logged() {
         b"POST /upload HTTP/1.1\r\nHost: t\r\nContent-Length: 32\r\nConnection: close\r\n\r\n0123456789abcdef0123456789abcdef",
     );
     assert!(too_big.starts_with("HTTP/1.1 413"), "{too_big}");
-    let slow = server
-        .raw(b"POST /slow HTTP/1.1\r\nHost: t\r\nContent-Length: 10\r\nConnection: close\r\n\r\n");
-    assert!(slow.starts_with("HTTP/1.1 408"), "{slow}");
+    let elsewhere = server
+        .raw(b"GET /elsewhere HTTP/1.1\r\nHost: elsewhere.example\r\nConnection: close\r\n\r\n");
+    assert!(elsewhere.starts_with("HTTP/1.1 421"), "{elsewhere}");
     let broken = server.raw(
         b"POST /broken HTTP/1.1\r\nHost: t\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\nZZ\r\n",
     );
@@ -1200,7 +1213,7 @@ fn requests_the_server_refuses_are_logged() {
     assert!(garbage.starts_with("HTTP/1.1 400"), "{garbage}");
     let log = server.log_with(&[
         "POST /upload 413 ",
-        "POST /slow 408 ",
+        "GET /elsewhere 421 ",
         "POST /broken 400 ",
         "a request the server couldn't read was answered 400: ",
     ]);
@@ -1212,12 +1225,13 @@ fn requests_the_server_refuses_are_logged() {
         "POST /upload 413 _ms: the body is over limits.body (16B)"
     );
     assert_ne!(line.reference, "-", "a refused request has a reference");
-    let line = refusal(&log, "POST /slow 408 _ms: ");
+    let line = refusal(&log, "GET /elsewhere 421 _ms: ");
     assert_eq!(
         without_duration(&line.message),
-        "POST /slow 408 _ms: the body took longer than limits.time (1s) to arrive"
+        "GET /elsewhere 421 _ms: its `Host`, \"elsewhere.example\", isn't one of the hosts `[http] hosts` lists for profile `production`"
     );
     assert_eq!(line.level, "warning");
+    assert_ne!(line.reference, "-");
     let line = refusal(&log, "POST /broken 400 _ms: the body couldn't be read");
     assert_eq!(line.level, "warning");
     let line = refusal(
@@ -1366,7 +1380,8 @@ export constant app = Application.create(onRequest = respond, context = {});
         let _ = stream.read_to_end(&mut bytes);
         framed_responses(&bytes)
     };
-    for first in ["/split", "/copied?v=a%0Ab", "/copied?v=a%00b", "/built"] {
+    // `%00` never gets this far: the server answers 400 for it.
+    for first in ["/split", "/copied?v=a%0Ab", "/copied?v=a%7Fb", "/built"] {
         let responses = pipelined(first);
         assert_eq!(responses.len(), 2, "{first}: {responses:?}");
         assert_eq!(responses[0].0, 500, "{first}: {responses:?}");
@@ -1401,7 +1416,7 @@ export constant app = Application.create(onRequest = respond, context = {});
         copied,
         [
             "GET /copied 500 _ms: the value of `x-copied` holds a line feed (`\\\\n`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
-            "GET /copied 500 _ms: the value of `x-copied` holds a NUL character (`\\\\u{0}`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
+            "GET /copied 500 _ms: the value of `x-copied` holds a delete character (`\\\\u{7f}`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
         ]
     );
     let line = refusal(&log, "GET /built 500 _ms: ");
@@ -2254,9 +2269,9 @@ fn serve_with_open_files(dir: &Path, limit: u64) -> std::process::Output {
 
 /// The open files the profile needs, at its boundary: one below is
 /// refused (E0735), naming the numbers and the lines that fix it;
-/// exactly enough starts. 100 WebSockets and 50 event streams, 16
-/// requests waiting and 2 running, 4 files of each worker's own and 32
-/// of the server's: 208. The check counts both tables: 207 would hold
+/// exactly enough starts. 18 connections, 100 WebSockets and 50 event
+/// streams, 4 files of each of the 2 workers' own and 32 of the
+/// server's: 208. The check counts both tables: 207 would hold
 /// the WebSockets alone (they'd need 158), and it's refused (decisions:
 /// *WebSockets and pub/sub*, 14 and 30).
 #[test]
@@ -2264,7 +2279,7 @@ fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 18, stall = '30s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
         INDEX,
     );
     let output = serve_with_open_files(dir.path(), 207);
@@ -2278,7 +2293,7 @@ fn refuses_to_start_with_too_few_open_files_and_starts_with_exactly_enough() {
         diagnostic,
         "error[E0735]: the server needs 208 open files, and this process may open only 207
   │
-  ├ note: Each WebSocket connection and each event stream is an open file, and so is each request's connection: 100 for `websockets.maximum`, 50 for `eventStreams.maximum`, 18 for requests (16 waiting, as `server.queue.capacity` allows, and 2 running), 8 for what the workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 207 is as far as that goes.
+  ├ note: Each connection is an open file: 18 for `server.connections.maximum`, 100 for `websockets.maximum`, 50 for `eventStreams.maximum`, 8 for what the 2 workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 207 is as far as that goes.
   ├ help: raise the limit where the server is started: `ulimit -n 208` in the shell or script that runs `skate serve`, or `LimitNOFILE=208` in the `[Service]` section of its systemd unit
   ╰ help: or hold fewer connections at once: 149 WebSockets and event streams between them would fit
               [profiles.production.websockets]
@@ -2317,7 +2332,7 @@ fn a_soft_limit_on_open_files_below_the_need_is_raised() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 18, stall = '30s' }\n\n[profiles.production.websockets]\nmaximum = 100\n\n[profiles.production.eventStreams]\nmaximum = 50\n",
         INDEX,
     );
     let mut child = Command::new("sh")
@@ -2591,4 +2606,95 @@ fn an_upload_is_saved_under_its_own_name_and_served_back() {
         "POST /avatar 413 _ms: the body is over limits.body (1KB)"
     );
     server.stop();
+}
+
+/// `skate serve` refuses a profile with no `[http] hosts` (E0779): the
+/// built-in `production`, and a profile the file declares, each with the
+/// lines to write. `development` lists this machine's names itself
+/// (`skate-config`'s tests).
+// describes: "tools/skate-toml/http#hosts"
+#[test]
+fn a_profile_without_hosts_is_refused() {
+    let stderr = refused(
+        "[http]\nhosts = []\n\n[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        INDEX,
+    );
+    assert!(
+        stderr.contains("not starting: profile `production` can't be served with these settings"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("error[E0779]: profile `production` lists no host names in `[http] hosts`, and the server answers only those it lists"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("[http]\n              hosts = ['example.com', 'www.example.com']"),
+        "{stderr}"
+    );
+    let stderr = refused_with(
+        &["--profile", "qa"],
+        &format!("[http]\nhosts = []\n\n{QA}"),
+        INDEX,
+    );
+    assert!(
+        stderr.contains("error[E0779]: profile `qa` lists no host names"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("[profiles.qa.http]"), "{stderr}");
+}
+
+/// `skate serve` refuses limits that couldn't hold the body they allow
+/// (E0780), naming both settings: a `body` over `memory`, and `bodies`
+/// under `body`. At exactly `memory` and `bodies` it starts.
+// describes: "tools/skate-toml/limits#bodies", "tools/skate-toml/limits#body"
+#[test]
+fn a_body_the_other_limits_can_t_hold_is_refused() {
+    let stderr = refused(
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '2MB'\nmemory = '1MB'\nbodies = '1MB'\n",
+        INDEX,
+    );
+    assert!(
+        stderr.contains("error[E0780]: profile `production`'s `limits.body` ('2MB') is more than its `limits.memory` ('1MB')"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("error[E0780]: profile `production`'s `limits.bodies` ('1MB') is less than its `limits.body` ('2MB')"),
+        "{stderr}"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '1MB'\nmemory = '1MB'\nbodies = '1MB'\n",
+        INDEX,
+    );
+    start(dir.path()).stop();
+}
+
+/// A request's body counts under its `limits.memory`, as a value the
+/// request made: a body of 1MB stops a request allowed 1MB, whose own
+/// values come on top, and is answered under 2MB.
+// describes: "tools/request-lifecycle#bodies"
+#[test]
+fn a_body_counts_under_the_request_s_memory() {
+    let body = "b".repeat(1 << 20);
+    for (memory, status) in [("1MB", "HTTP/1.1 500"), ("2MB", "HTTP/1.1 200")] {
+        let dir = tempfile::tempdir().unwrap();
+        project(
+            dir.path(),
+            &format!(
+                "[profiles.production.server]\naddress = '127.0.0.1:0'\n[profiles.production.limits]\nbody = '1MB'\nmemory = '{memory}'\n"
+            ),
+            INDEX,
+        );
+        let server = start(dir.path());
+        let answer = server.raw(
+            format!(
+                "POST /upload HTTP/1.1\r\nHost: t\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
+        );
+        assert!(answer.starts_with(status), "{memory}: {answer}");
+        server.stop();
+    }
 }

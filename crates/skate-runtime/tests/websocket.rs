@@ -168,6 +168,10 @@ fn server(websockets: WebSocketSettings, clock: Clock, shutdown_timeout: Duratio
             capacity: 16,
             wait: Duration::from_secs(5),
         },
+        connections: skate_config::ConnectionSettings {
+            maximum: 1024,
+            stall: Duration::from_secs(30),
+        },
         shutdown_timeout,
     };
     server_with(server, websockets, clock)
@@ -179,6 +183,8 @@ fn server_with(server: ServerSettings, websockets: WebSocketSettings, clock: Clo
         server,
         time: Duration::from_secs(5),
         body: 1024,
+        bodies: 1 << 20,
+        minimum_upload_per_second: 8 << 10,
         websockets,
         event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock,
@@ -935,6 +941,10 @@ fn an_event_with_no_room_in_the_queue_is_closed_1013() {
             queue: QueueSettings {
                 capacity: 1,
                 wait: Duration::from_millis(200),
+            },
+            connections: skate_config::ConnectionSettings {
+                maximum: 1024,
+                stall: Duration::from_secs(30),
             },
             shutdown_timeout: Duration::from_secs(1),
         },

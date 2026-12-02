@@ -159,6 +159,11 @@ pub struct Profile {
     /// resourceOrigins`, then this profile's own. Each `https`, never
     /// wildcards.
     pub resource_origins: Vec<Destination>,
+    /// The host names requests may name: `[http] hosts`, then this
+    /// profile's own (`development`'s default to `localhost`,
+    /// `127.0.0.1` and `[::1]`). Lowercase; `*.example.com` for its
+    /// subdomains. Read with [`match_host`].
+    pub hosts: Vec<String>,
     /// `[profiles.<name>.http] trustedProxies` and `forwardedHeader`:
     /// which peers may say who the client is. None by default.
     pub proxies: Proxies,
@@ -565,6 +570,79 @@ pub fn destination(text: &str) -> Result<(String, String, u16), String> {
     Ok((scheme.to_string(), host.to_ascii_lowercase(), port))
 }
 
+/// One `[http] hosts` entry read, lowercase: `Err` gives why it can't
+/// be one and the help to give.
+pub fn host_entry(text: &str) -> Result<String, (String, String)> {
+    let refuse = |what: String, help: &str| Err((what, help.to_string()));
+    if text.is_empty() {
+        return refuse(
+            "an empty entry names no host".to_string(),
+            "write a host name, such as `'example.com'`",
+        );
+    }
+    if let Some((_, rest)) = text.split_once("://") {
+        let host = rest.split(['/', ':']).next().unwrap_or_default();
+        return refuse(
+            format!("`{text}` has a scheme: a host is listed as `Host` names it, without one"),
+            &format!("write the host alone: `'{host}'`"),
+        );
+    }
+    if text.contains(['/', '?', '#', '@']) {
+        return refuse(
+            format!("`{text}` has more than a host name: a host has no path, query or user name"),
+            "write the host alone, such as `'example.com'`",
+        );
+    }
+    let lower = text.to_ascii_lowercase();
+    if let Some(inner) = lower.strip_prefix('[') {
+        return match inner.split_once(']') {
+            Some((address, "")) if address.parse::<std::net::Ipv6Addr>().is_ok() => Ok(lower),
+            Some((address, after)) if after.starts_with(':') => refuse(
+                format!(
+                    "`{text}` has a port: a host is listed without one, and matches on every port"
+                ),
+                &format!("write the address alone: `'[{address}]'`"),
+            ),
+            _ => refuse(
+                format!("`{text}` isn't an IPv6 address in brackets"),
+                "write an IPv6 address as a browser sends it, in brackets: `'[::1]'`",
+            ),
+        };
+    }
+    if let Some((host, _)) = lower.split_once(':') {
+        return refuse(
+            format!("`{text}` has a port: a host is listed without one, and matches on every port"),
+            &format!("write the host alone: `'{host}'`"),
+        );
+    }
+    let named = lower.strip_prefix("*.").unwrap_or(&lower);
+    if named.is_empty()
+        || named.contains('*')
+        || !named
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
+    {
+        return refuse(
+            format!("`{text}` isn't a host name: a `*` may only start one, as `*.example.com`"),
+            "write a name of letters, digits, `-` and `.`, such as `'example.com'`, or `'*.example.com'` for every subdomain",
+        );
+    }
+    Ok(lower)
+}
+
+/// Whether `host` (as a request names it, without the port) is one of
+/// `hosts`, `[http] hosts` entries as [`host_entry`] reads them: equal to
+/// one, ignoring case, or a subdomain of one written `*.example.com`.
+pub fn match_host(hosts: &[String], host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    hosts.iter().any(|entry| match entry.strip_prefix("*.") {
+        Some(parent) => host
+            .strip_suffix(parent)
+            .is_some_and(|sub| sub.len() > 1 && sub.ends_with('.')),
+        None => *entry == host,
+    })
+}
+
 /// A profile's `parameters` table, its keys in the file's order. A
 /// profile that writes none has an empty one, with no `at`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -639,6 +717,72 @@ impl Profile {
     /// them on, so a declared one can't put them in front of the public.
     pub fn is_development(&self) -> bool {
         self.name == DEVELOPMENT
+    }
+
+    /// What stops `skate serve` serving under this profile, from its
+    /// settings alone: no `[http] hosts` outside `development` (E0779),
+    /// and a `limits.body` more than `limits.memory` or than
+    /// `limits.bodies` (E0780), each naming both settings.
+    pub fn check_serving(&self) -> Vec<Diagnostic> {
+        let profile = &self.name;
+        let mut refusals = Vec::new();
+        if self.hosts.is_empty() && !self.is_development() {
+            let heading = if profile == PRODUCTION {
+                "[http]".to_string()
+            } else {
+                format!("[profiles.{profile}.http]")
+            };
+            refusals.push(
+                Diagnostic::error(
+                    "E0779",
+                    format!(
+                        "profile `{profile}` lists no host names in `[http] hosts`, and the server answers only those it lists"
+                    ),
+                )
+                .note("`request.url` is built from the host a request names, which the client chooses: listing the site's names keeps a link built from it on the site.")
+                .help(format!(
+                    "list the names the site is reached by in {FILE_NAME}:\n    {heading}\n    hosts = ['example.com', 'www.example.com']"
+                )),
+            );
+        }
+        let limits = &self.limits;
+        let size = |bytes: u64| format!("'{}'", show_size(bytes));
+        let heading = format!("[profiles.{profile}.limits]");
+        if limits.body > limits.memory {
+            refusals.push(
+                Diagnostic::error(
+                    "E0780",
+                    format!(
+                        "profile `{profile}`'s `limits.body` ({}) is more than its `limits.memory` ({})",
+                        size(limits.body),
+                        size(limits.memory)
+                    ),
+                )
+                .note("A request's body counts under its memory, so a body `limits.body` allows could stop its request before it ran.")
+                .help(format!(
+                    "lower `limits.body` to at most `limits.memory`, or raise `limits.memory`:\n    {heading}\n    body = {}",
+                    size(limits.memory)
+                )),
+            );
+        }
+        if limits.bodies < limits.body {
+            refusals.push(
+                Diagnostic::error(
+                    "E0780",
+                    format!(
+                        "profile `{profile}`'s `limits.bodies` ({}) is less than its `limits.body` ({})",
+                        size(limits.bodies),
+                        size(limits.body)
+                    ),
+                )
+                .note("`limits.bodies` is the space every request's body takes at once, so a body `limits.body` allows could never fit in it.")
+                .help(format!(
+                    "raise `limits.bodies` to at least `limits.body`, or lower `limits.body`:\n    {heading}\n    bodies = {}",
+                    size(limits.body)
+                )),
+            );
+        }
+        refusals
     }
 
     /// The folder relative paths start from while the program runs:
@@ -941,7 +1085,19 @@ pub struct ServerSettings {
     pub address: Address,
     pub workers: Workers,
     pub queue: QueueSettings,
+    pub connections: ConnectionSettings,
     pub shutdown_timeout: Duration,
+}
+
+/// `server.connections`: the connections clients hold open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ConnectionSettings {
+    /// How many may be open at once; past it, no more are accepted
+    /// until one closes.
+    pub maximum: usize,
+    /// How long a client may leave unread what the server is sending
+    /// before its connection is closed.
+    pub stall: Duration,
 }
 
 /// Where the server listens.
@@ -1005,7 +1161,17 @@ pub struct LimitSettings {
     pub shared: u64,
     /// Bytes.
     pub body: u64,
+    /// Bytes: what every request's body may take at once.
+    pub bodies: u64,
+    /// Bytes a second: how fast a body must arrive on average, once
+    /// it has been arriving for [`UPLOAD_GRACE`].
+    pub minimum_upload_per_second: u64,
 }
+
+/// How long a request's body may arrive at any speed before
+/// `minimumUploadPerSecond` applies: 30 seconds, long enough for a slow
+/// phone to send a small form whatever its speed.
+pub const UPLOAD_GRACE: Duration = Duration::from_secs(30);
 
 /// `[profiles.<name>.websockets]`: the WebSocket connections the server
 /// holds open, each read once as it starts.
@@ -1221,6 +1387,7 @@ enum Value {
     Rotation(LogInterval),
     Proxies(Vec<TrustedProxy>),
     ForwardedHeader(ForwardedHeader),
+    Hosts(Vec<String>),
 }
 
 struct Reader {
@@ -2032,6 +2199,31 @@ impl Reader {
                 }
                 ok.then_some(Value::Proxies(list))
             }
+            (Kind::Hosts, DeValue::Array(items)) => {
+                let mut list: Vec<String> = Vec::new();
+                let mut ok = true;
+                for item in items.iter() {
+                    let at = item.span();
+                    let DeValue::String(text) = item.get_ref() else {
+                        self.wrong_type(
+                            at,
+                            name,
+                            "a host name in quotes, such as `'example.com'`",
+                            item.get_ref(),
+                        );
+                        ok = false;
+                        continue;
+                    };
+                    match host_entry(text) {
+                        Ok(host) => list.push(host),
+                        Err((problem, help)) => {
+                            self.invalid(at, name, &problem, &help);
+                            ok = false;
+                        }
+                    }
+                }
+                ok.then_some(Value::Hosts(list))
+            }
             (Kind::ForwardedHeader, DeValue::String(text)) => match ForwardedHeader::parse(text) {
                 Some(header) => Some(Value::ForwardedHeader(header)),
                 None => {
@@ -2097,6 +2289,7 @@ impl Reader {
                         "a header's name in quotes, `'x-forwarded-for'` or `'forwarded'`"
                             .to_string()
                     }
+                    Kind::Hosts => "a list of host names, such as `['example.com']`".to_string(),
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
                 };
                 self.wrong_type(at, name, &wanted, other);
@@ -2792,6 +2985,13 @@ impl Reader {
                     },
                     wait: duration("server.queue.wait"),
                 },
+                connections: ConnectionSettings {
+                    maximum: match get("server.connections.maximum") {
+                        Value::Count(count) => count,
+                        other => unreachable!("{other:?}"),
+                    },
+                    stall: duration("server.connections.stall"),
+                },
                 shutdown_timeout: duration("server.shutdown_timeout"),
             },
             limits: LimitSettings {
@@ -2799,6 +2999,8 @@ impl Reader {
                 memory: size("limits.memory"),
                 shared: size("limits.shared"),
                 body: size("limits.body"),
+                bodies: size("limits.bodies"),
+                minimum_upload_per_second: size("limits.minimumUploadPerSecond"),
             },
             websockets: WebSocketSettings {
                 maximum: match get(&format!("{WEBSOCKETS}.maximum")) {
@@ -2902,6 +3104,21 @@ impl Reader {
                     .get(&format!("profiles.{name}.html.resourceOrigins"))
                 {
                     all.extend(own.iter().cloned());
+                }
+                all
+            },
+            hosts: {
+                let mut all = match self.get("http.hosts", None) {
+                    Value::Hosts(list) => list,
+                    other => unreachable!("{other:?}"),
+                };
+                // The profile's own, or `development`'s default.
+                if let Value::Hosts(own) = get("http.hosts") {
+                    for host in own {
+                        if !all.contains(&host) {
+                            all.push(host);
+                        }
+                    }
                 }
                 all
             },

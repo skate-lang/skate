@@ -388,7 +388,7 @@ impl Project {
         std::fs::write(
             project.dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[files]\nwrite = [{}]\n\n[network]\ndestinations = [{}]\n\n[profiles.production.server]\naddress = '{}'\nworkers = 4\n",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\n\n[files]\nwrite = [{}]\n\n[network]\ndestinations = [{}]\n\n[profiles.production.server]\naddress = '{}'\nworkers = 4\n",
                 skate_config::read_current_minor(),
                 files.join(", "),
                 destinations.join(", "),

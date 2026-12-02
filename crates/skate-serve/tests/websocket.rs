@@ -51,7 +51,7 @@ impl Project {
         std::fs::write(
             project.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[http]\ntrustedOrigins = ['https://chat.example.com']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\ntrustedOrigins = ['https://chat.example.com']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::read_current_minor(),
                 address(&project.socket)
             ),
@@ -868,7 +868,7 @@ fn each_websockets_lines_carry_its_one_reference() {
 #[test]
 fn a_binary_message_counts_against_the_runs_memory() {
     let project = Project::new(
-        "\n[profiles.production.limits]\nmemory = '1MB'\n\n[profiles.production.websockets]\nmessage = '4MB'\nbuffer = '4MB'\n",
+        "\n[profiles.production.limits]\nmemory = '1MB'\nbody = '1MB'\n\n[profiles.production.websockets]\nmessage = '4MB'\nbuffer = '4MB'\n",
         &corpus_app(),
     );
     let server = project.serve();

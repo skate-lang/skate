@@ -1,9 +1,9 @@
 //! The open files a server needs, checked once as it starts (decisions:
-//! *WebSockets and pub/sub*, 14 and 30). Each WebSocket connection and
-//! each event stream is an open file, and so is each request's
-//! connection, so a server allowed `websockets.maximum` connections and
-//! `eventStreams.maximum` streams can need more than the 1,024 a
-//! process is commonly given. Found as it starts, that's a refusal
+//! *WebSockets and pub/sub*, 14 and 30). Each connection is an open
+//! file: the `server.connections.maximum` clients may hold open, and
+//! the `websockets.maximum` WebSockets and `eventStreams.maximum` event
+//! streams the server holds besides, so a server can need more than the
+//! 1,024 a process is commonly given. Found as it starts, that's a refusal
 //! naming the numbers and the line that fixes it; found later, it's the
 //! 1,025th connection failing inside `accept` with an error no user can
 //! act on.
@@ -28,10 +28,10 @@ pub struct OpenFiles {
     pub websockets: u64,
     /// `eventStreams.maximum`.
     pub event_streams: u64,
-    /// `server.queue.capacity`: requests waiting, each holding its
-    /// connection.
-    pub waiting: u64,
-    /// The most workers: requests running, each holding its connection.
+    /// `server.connections.maximum`: the connections clients hold open,
+    /// idle or with a request waiting or running.
+    pub connections: u64,
+    /// The most workers, each opening files of its own.
     pub workers: u64,
 }
 
@@ -45,7 +45,7 @@ pub fn open_files(
     OpenFiles {
         websockets: websockets.maximum as u64,
         event_streams: event_streams.maximum as u64,
-        waiting: server.queue.capacity as u64,
+        connections: server.connections.maximum as u64,
         workers: server.workers.maximum() as u64,
     }
 }
@@ -53,11 +53,7 @@ pub fn open_files(
 impl OpenFiles {
     /// The sum.
     pub fn need(&self) -> u64 {
-        self.websockets
-            + self.event_streams
-            + self.waiting
-            + self.workers * (1 + PER_WORKER)
-            + SERVER
+        self.connections + self.websockets + self.event_streams + self.workers * PER_WORKER + SERVER
     }
 
     /// Raises this process's limit on open files toward what's needed,
@@ -99,8 +95,7 @@ impl OpenFiles {
         if need <= limit {
             return None;
         }
-        let running = self.workers;
-        let worker_files = running * PER_WORKER;
+        let worker_files = self.workers * PER_WORKER;
         let mut diagnostic = Diagnostic::error(
             "E0735",
             format!(
@@ -108,11 +103,11 @@ impl OpenFiles {
             ),
         )
         .note(format!(
-            "Each WebSocket connection and each event stream is an open file, and so is each request's connection: {} for `websockets.maximum`, {} for `eventStreams.maximum`, {} for requests ({} waiting, as `server.queue.capacity` allows, and {running} running), {worker_files} for what the workers open themselves ({PER_WORKER} each) and {SERVER} for the server's own. The server raises its own limit as far as the system lets it, and {limit} is as far as that goes.",
+            "Each connection is an open file: {} for `server.connections.maximum`, {} for `websockets.maximum`, {} for `eventStreams.maximum`, {worker_files} for what the {} workers open themselves ({PER_WORKER} each) and {SERVER} for the server's own. The server raises its own limit as far as the system lets it, and {limit} is as far as that goes.",
+            self.connections,
             self.websockets,
             self.event_streams,
-            self.waiting + running,
-            self.waiting,
+            self.workers,
         ))
         .help(format!(
             "raise the limit where the server is started: `ulimit -n {need}` in the shell or script that runs `skate serve`, or `LimitNOFILE={need}` in the `[Service]` section of its systemd unit"
@@ -138,7 +133,7 @@ mod tests {
     use skate_config::{QueueSettings, Workers};
     use std::time::Duration;
 
-    fn files(websockets: usize, streams: usize, capacity: usize, workers: usize) -> OpenFiles {
+    fn files(websockets: usize, streams: usize, connections: usize, workers: usize) -> OpenFiles {
         let server = ServerSettings {
             address: skate_config::Address::Tcp("127.0.0.1:0".into()),
             workers: Workers::Range {
@@ -146,8 +141,12 @@ mod tests {
                 maximum: workers,
             },
             queue: QueueSettings {
-                capacity,
+                capacity: 256,
                 wait: Duration::from_secs(1),
+            },
+            connections: skate_config::ConnectionSettings {
+                maximum: connections,
+                stall: Duration::from_secs(30),
             },
             shutdown_timeout: Duration::from_secs(1),
         };
@@ -159,16 +158,19 @@ mod tests {
         open_files(&server, &sockets, &event_streams)
     }
 
-    /// The need is the WebSockets and the event streams, the requests
-    /// waiting and running, four files of each worker's own and the
-    /// server's 32, and it's the workers' maximum that counts.
+    /// The need is the connections clients hold, the WebSockets and the
+    /// event streams, four files of each worker's own and the server's
+    /// 32, and it's the workers' maximum that counts. The queue's
+    /// capacity (256 here) isn't counted: a waiting request holds one
+    /// of the connections.
+    // describes: "tools/skate-toml/server#connections.maximum"
     #[test]
-    fn the_need_sums_connections_streams_requests_workers_and_the_server() {
+    fn the_need_sums_connections_streams_workers_and_the_server() {
         assert_eq!(
-            files(1024, 1024, 256, 8).need(),
-            1024 + 1024 + 256 + 8 + 32 + 32
+            files(1024, 1024, 300, 8).need(),
+            300 + 1024 + 1024 + 32 + 32
         );
-        assert_eq!(files(10, 3, 4, 2).need(), 10 + 3 + 4 + 2 + 8 + 32);
+        assert_eq!(files(10, 3, 4, 2).need(), 4 + 10 + 3 + 8 + 32);
     }
 
     /// At exactly the need the server starts; one file fewer is E0735,
@@ -176,17 +178,17 @@ mod tests {
     /// A limit that would hold the WebSockets alone doesn't hold both.
     #[test]
     fn a_limit_one_below_the_need_is_refused_and_the_need_itself_is_not() {
-        let files = files(1024, 512, 256, 8);
-        assert_eq!(files.refusal(1864, "production"), None);
-        let refusal = files.refusal(1863, "production").unwrap();
+        let files = files(1024, 512, 300, 8);
+        assert_eq!(files.refusal(1900, "production"), None);
+        let refusal = files.refusal(1899, "production").unwrap();
         let rendered =
             skate_diagnostics::render_human(&[refusal], &skate_diagnostics::Files::new(), false);
         assert_eq!(
             rendered,
-            "error[E0735]: the server needs 1864 open files, and this process may open only 1863
+            "error[E0735]: the server needs 1900 open files, and this process may open only 1899
   │
-  ├ note: Each WebSocket connection and each event stream is an open file, and so is each request's connection: 1024 for `websockets.maximum`, 512 for `eventStreams.maximum`, 264 for requests (256 waiting, as `server.queue.capacity` allows, and 8 running), 32 for what the workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 1863 is as far as that goes.
-  ├ help: raise the limit where the server is started: `ulimit -n 1864` in the shell or script that runs `skate serve`, or `LimitNOFILE=1864` in the `[Service]` section of its systemd unit
+  ├ note: Each connection is an open file: 300 for `server.connections.maximum`, 1024 for `websockets.maximum`, 512 for `eventStreams.maximum`, 32 for what the 8 workers open themselves (4 each) and 32 for the server's own. The server raises its own limit as far as the system lets it, and 1899 is as far as that goes.
+  ├ help: raise the limit where the server is started: `ulimit -n 1900` in the shell or script that runs `skate serve`, or `LimitNOFILE=1900` in the `[Service]` section of its systemd unit
   ╰ help: or hold fewer connections at once: 1535 WebSockets and event streams between them would fit
               [profiles.production.websockets]
               maximum = 1023
@@ -195,16 +197,16 @@ mod tests {
 
 "
         );
-        // 1,352 holds the 1,024 WebSockets and the rest, not the streams
+        // 1,388 holds the 1,024 WebSockets and the rest, not the streams
         // too.
-        assert!(files.refusal(1352, "production").is_some());
+        assert!(files.refusal(1388, "production").is_some());
     }
 
     /// With too few files even for the requests, fewer connections
     /// wouldn't help, so only the limit is offered.
     #[test]
     fn a_limit_below_the_rest_offers_only_raising_it() {
-        let refusal = files(1024, 1024, 256, 8).refusal(256, "qa").unwrap();
+        let refusal = files(1024, 1024, 300, 8).refusal(300, "qa").unwrap();
         assert_eq!(refusal.help.len(), 1);
     }
 }
