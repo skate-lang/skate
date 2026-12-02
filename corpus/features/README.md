@@ -29,7 +29,10 @@ A case has a `skate.toml` only when it needs a setting (`[files]`,
 one, the harnesses read the case as if its `skate.toml` named only the
 running Skate version, so `make release` has nothing to move in it. A
 case that a command runs on, such as `skate check` or `skate test`, keeps
-its file, since a command needs one.
+its file, since a command needs one. A case that depends on a library by
+path keeps the library in its own `packages/` folder, with the
+`skate.lock` naming it; the harnesses don't read a folder there as a
+case (`library_refusals/rejects/package_code`).
 
 `src/index.sk8` opens with a header:
 
