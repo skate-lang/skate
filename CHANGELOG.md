@@ -243,6 +243,10 @@ do for you.
 
 ### Other changes
 
+- **A database's JSON column is parsed checking the request's memory
+  limit as it grows**, as a request's body is: 8MB of `[1,1,…]`, whose
+  tree is many times its text, held about 516MB under a 128MB limit
+  before the request stopped, and now stops near the limit.
 - **Rate limits, in the new `@skate.ratelimit`**:
   `RateLimiter.create(name, limit, window)` makes a limiter, and
   `limiter.count(key)` records an attempt, failing with `RateLimited`

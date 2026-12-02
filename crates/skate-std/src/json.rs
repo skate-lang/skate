@@ -38,8 +38,8 @@ pub struct Invalid {
 
 /// JSON text as a `Json` value, without checking the run's limits: for
 /// text written from values the run already holds (read back from
-/// `Json.encode`), and a database's JSON column, whose text was counted
-/// as its row was read. Text from outside goes through [`parse_within`].
+/// `Json.encode`). Text from outside, a request's body or a database's
+/// JSON column, goes through [`parse_within`].
 pub fn parse(text: &str) -> Result<Value, Invalid> {
     parse_checked(text, None).map_err(|stop| match stop {
         Stop::Invalid(invalid) => invalid,

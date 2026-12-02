@@ -92,6 +92,16 @@ export constant fetchRows = (rows: integer): integer => {
     ) ?? panic('rows');
     return all.length;
 };
+
+// One row whose JSON column is `count` ones: `[1,1,…,1]`.
+export constant fetchJson = (count: integer): integer => {
+    constant db = Database.configure('sqlite::memory:') ?? panic('settings');
+    constant row = db.fetchOne(
+        type { j: Json },
+        sql`SELECT '[' || replace(printf('%.*c', {count - 1}, 'x'), 'x', '1,') || '1]' AS j`,
+    ) ?? panic('row');
+    return (row.j.readAs(integer[]) ?? panic('an array')).length;
+};
 ";
 
 fn load() -> (tempfile::TempDir, skate_program::Loaded) {
@@ -324,6 +334,22 @@ fn many_distinct_routes_keep_memory_bounded() {
 #[test]
 fn sqlite_rows_stop_near_the_limit() {
     assert_stopped_near_the_limit("fetchRows", Argument::Int(200_000));
+}
+
+/// A JSON column of 8MB, about 4 million numbers: its text fits the
+/// limit, its tree is many times it, and it's parsed checking the limit
+/// as it grows, as a request's body is, so it stops near the limit
+/// rather than once parsed whole.
+#[test]
+fn a_json_column_stops_near_the_limit() {
+    assert_stopped_near_the_limit("fetchJson", Argument::Int(4 << 20));
+}
+
+/// A JSON column that fits is read whole: 100,000 numbers.
+#[test]
+fn a_json_column_within_the_limit_is_read() {
+    let (outcome, _) = measure("fetchJson", Argument::Int(100_000));
+    assert_eq!(outcome, Ok("100000".to_string()));
 }
 
 /// Rows that fit are all read: 1,000 rows of 1,000 bytes.
