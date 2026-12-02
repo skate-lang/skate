@@ -41,9 +41,9 @@ export constant join = (text: string): integer => text.slice(0, 300).split('').j
 
 export constant toCodePoints = (text: string): integer => text.toCodePoints().length;
 
-export constant regexSplit = (text: string): integer => regex`,`.split(text).length;
+export constant splitByRegex = (text: string): integer => regex`,`.split(text).length;
 
-export constant regexReplace = (text: string): integer =>
+export constant replaceByRegex = (text: string): integer =>
     regex`,`.replace(text, '0123456789abcdef').length;
 
 // A pattern built from a hole, a different one each time round.
@@ -222,7 +222,7 @@ fn split_on_many_separators_stops_near_the_limit() {
 fn split_within_the_limit_is_made() {
     let (outcome, _) = measure("split", repeat(",", 100_000));
     assert_eq!(outcome, Ok("100001".to_string()));
-    let (outcome, _) = measure("regexSplit", repeat(",", 100_000));
+    let (outcome, _) = measure("splitByRegex", repeat(",", 100_000));
     assert_eq!(outcome, Ok("100001".to_string()));
 }
 
@@ -241,7 +241,7 @@ fn replace_that_grows_the_text_stops_near_the_limit() {
 fn replace_within_the_limit_is_made() {
     let (outcome, _) = measure("replace", repeat(",", 100_000));
     assert_eq!(outcome, Ok("1600000".to_string()));
-    let (outcome, _) = measure("regexReplace", repeat(",", 100_000));
+    let (outcome, _) = measure("replaceByRegex", repeat(",", 100_000));
     assert_eq!(outcome, Ok("1600000".to_string()));
 }
 
@@ -257,16 +257,16 @@ fn to_code_points_stops_near_the_limit() {
 
 #[test]
 fn regex_split_stops_near_the_limit() {
-    assert_stopped_near_the_limit("regexSplit", repeat(",", 8 << 20));
+    assert_stopped_near_the_limit("splitByRegex", repeat(",", 8 << 20));
 }
 
 #[test]
 fn regex_replace_stops_near_the_limit() {
-    assert_stopped_near_the_limit("regexReplace", repeat(",", 16 << 20));
+    assert_stopped_near_the_limit("replaceByRegex", repeat(",", 16 << 20));
 }
 
 /// `count` numbers, as JSON or as TOML's `a = [...]`.
-fn numbers(count: usize, toml: bool) -> Argument {
+fn write_numbers(count: usize, toml: bool) -> Argument {
     let mut text = String::from(if toml { "a = [" } else { "[" });
     text.push_str(&"1,".repeat(count - 1));
     text.push_str(if toml { "1]\n" } else { "1]" });
@@ -277,12 +277,12 @@ fn numbers(count: usize, toml: bool) -> Argument {
 /// text is parsed into.
 #[test]
 fn json_decode_stops_near_the_limit() {
-    assert_stopped_near_the_limit("decodeJson", numbers(4 << 20, false));
+    assert_stopped_near_the_limit("decodeJson", write_numbers(4 << 20, false));
 }
 
 #[test]
 fn json_decode_within_the_limit_is_read() {
-    let (outcome, _) = measure("decodeJson", numbers(100_000, false));
+    let (outcome, _) = measure("decodeJson", write_numbers(100_000, false));
     assert_eq!(outcome, Ok("100000".to_string()));
 }
 
@@ -290,12 +290,12 @@ fn json_decode_within_the_limit_is_read() {
 /// the count, so the decode asks for room for it before parsing.
 #[test]
 fn toml_decode_stops_near_the_limit() {
-    assert_stopped_near_the_limit("decodeToml", numbers(4 << 20, true));
+    assert_stopped_near_the_limit("decodeToml", write_numbers(4 << 20, true));
 }
 
 #[test]
 fn toml_decode_within_the_limit_is_read() {
-    let (outcome, _) = measure("decodeToml", numbers(100_000, true));
+    let (outcome, _) = measure("decodeToml", write_numbers(100_000, true));
     assert_eq!(outcome, Ok("100000".to_string()));
 }
 

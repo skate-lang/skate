@@ -62,7 +62,7 @@ fn index.read(body%0: string, contentType%1: string): string {
     }
 }
 
-fn index.fields(count%0: integer): string {
+fn index.makeFields(count%0: integer): string {
     let mutable body%1: string = "name=Ada&message=x&votes=1"
     let mutable made%2: integer = 3: integer
     loop {
@@ -109,8 +109,8 @@ fn index.main(): { escaped: string, fieldsUpToTheCap: string, missing: string, m
         let written%3: string = call index.read("name=Ada&votes=1&tags=a", g15)
         let written%4: string = call index.read("name=Ada&message=x&votes=1&tags=a", "multipart/form-data")
         let written%5: string = call index.read("name=Ada&message=%zz&votes=1&tags=a", g15)
-        let written%6: string = call index.countTags(call index.fields(1000: integer))
-        let written%7: string = call index.countTags(call index.fields(1001: integer))
+        let written%6: string = call index.countTags(call index.makeFields(1000: integer))
+        let written%7: string = call index.countTags(call index.makeFields(1001: integer))
         let written%8: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
         record { written%1, written%6, written%3, written%4, written%2, written%7, written%0, written%5, written%8 }
     }

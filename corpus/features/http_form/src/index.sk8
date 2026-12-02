@@ -38,7 +38,7 @@ constant read = (
 constant urlencoded = 'application/x-www-form-urlencoded';
 
 // A body of `count` fields: three, then `tags=a` for the rest.
-constant fields = (count: integer): string => {
+constant makeFields = (count: integer): string => {
     mutable body = 'name=Ada&message=x&votes=1';
     mutable made = 3;
     while (made < count) {
@@ -104,8 +104,8 @@ export constant main = (): {
         torn: read('name=Ada&message=%zz&votes=1&tags=a', urlencoded),
         // At most 1,000 fields, as a multipart body has at most 1,000
         // parts: the one too many is refused where it starts.
-        fieldsUpToTheCap: countTags(fields(1000)),
-        oneFieldOver: countTags(fields(1001)),
+        fieldsUpToTheCap: countTags(makeFields(1000)),
+        oneFieldOver: countTags(makeFields(1001)),
         uploads: uploads(),
     };
 };

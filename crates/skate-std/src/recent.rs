@@ -59,7 +59,7 @@ impl<V: Clone> Recent<V> {
     }
 
     #[cfg(test)]
-    pub(crate) fn len(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.entries.len()
     }
 }
@@ -78,7 +78,7 @@ mod tests {
         }
         assert_eq!(recent.find("0"), Some(0));
         recent.insert("new".to_string(), KEPT);
-        assert_eq!(recent.len(), KEPT);
+        assert_eq!(recent.count(), KEPT);
         assert_eq!(recent.find("0"), Some(0));
         assert_eq!(recent.find("1"), None);
         assert_eq!(recent.find("2"), Some(2));
@@ -92,14 +92,14 @@ mod tests {
         for i in 0..10 * KEPT {
             recent.insert(i.to_string(), i);
         }
-        assert_eq!(recent.len(), KEPT);
+        assert_eq!(recent.count(), KEPT);
         assert_eq!(
             recent.find(&(10 * KEPT - 1).to_string()),
             Some(10 * KEPT - 1)
         );
         // Kept again under a key it holds, nothing else goes.
         recent.insert((10 * KEPT - 1).to_string(), 0);
-        assert_eq!(recent.len(), KEPT);
+        assert_eq!(recent.count(), KEPT);
         assert_eq!(
             recent.find(&(10 * KEPT - 2).to_string()),
             Some(10 * KEPT - 2)

@@ -990,7 +990,7 @@ type Row = Vec<Column>;
 
 /// What a column read takes: itself and its text or bytes. The value
 /// decoded from it takes about as much, once the column is dropped.
-pub(crate) fn column_size(column: &SqlValue) -> usize {
+pub(crate) fn measure_column(column: &SqlValue) -> usize {
     let held = match column {
         SqlValue::Text(text) => text.len(),
         SqlValue::Blob(bytes) => bytes.len(),
@@ -1047,7 +1047,7 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
             let mut columns = Vec::with_capacity(count);
             for i in 0..count {
                 let column = SqlValue::from(row.get_ref(i)?);
-                held = held.saturating_add(column_size(&column));
+                held = held.saturating_add(measure_column(&column));
                 columns.push(Column::One(column));
             }
             all.push(columns);

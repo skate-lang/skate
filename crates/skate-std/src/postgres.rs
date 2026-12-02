@@ -854,7 +854,7 @@ pub(crate) fn query(
                     Ok(columns) => columns,
                     Err(failed) => return Ok(Err(failed)),
                 };
-                held = held.saturating_add(columns.iter().map(column_size).sum::<usize>());
+                held = held.saturating_add(columns.iter().map(measure_read_column).sum::<usize>());
                 out.push(columns);
                 if let Err(trap) = room(held) {
                     return Ok(Err(Failed::Stopped(trap)));
@@ -881,11 +881,11 @@ fn read_row(statement: &Statement, row: &tokio_postgres::Row) -> Result<Vec<Colu
     Ok(columns)
 }
 
-/// What a column read takes, as [`crate::sql::column_size`] counts it.
-fn column_size(column: &Column) -> usize {
+/// What a column read takes, as [`crate::sql::measure_column`] counts it.
+fn measure_read_column(column: &Column) -> usize {
     match column {
-        Column::One(value) => crate::sql::column_size(value),
-        Column::Array(items) => items.iter().map(crate::sql::column_size).sum(),
+        Column::One(value) => crate::sql::measure_column(value),
+        Column::Array(items) => items.iter().map(crate::sql::measure_column).sum(),
     }
 }
 
