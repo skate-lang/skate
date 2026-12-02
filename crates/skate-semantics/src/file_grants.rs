@@ -166,12 +166,22 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         } else {
             format!("`{listed}` isn't in `skate.toml`'s `[files] {key}` for {profiles}")
         };
-        let diagnostic = Diagnostic::error("E0719", headline)
+        let mut diagnostic = Diagnostic::error("E0719", headline)
             .primary(span, opener.label())
             .note(format!(
                 "`skate.toml` lists every file the program may open while it runs, so a path built from a request can't reach anything else. {}",
                 opener.refused()
             ));
+        let hiding = config.profiles.iter().find_map(|profile| {
+            profile
+                .files
+                .find_hiding(&profile.working_directory(base), path)
+        });
+        if let Some((entry, part)) = hiding {
+            diagnostic = diagnostic.note(format!(
+                "`'{entry}'` doesn't reach `{part}`: a folder in `[files]` leaves out every name in it starting with `.`, since `.env`, `.git` and the like are often deployed by accident, so such a name is listed on its own."
+            ));
+        }
         found.push(match addition(text, "files", key, listed) {
             Some((range, written)) => diagnostic.suggest(
                 format!("add `'{listed}'` to `[files] {key}`"),

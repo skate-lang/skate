@@ -1144,6 +1144,55 @@ export constant chosen = (path: string): Result<FileReader, FileError> => FileRe
     assert!(text.contains("4 errors"), "{text}");
 }
 
+/// A folder entry doesn't reach a name in it starting with `.`, for
+/// reading, writing, inspecting or listing; an entry naming it does.
+/// The witnesses are `public/.env` refused beside `public/a.env`, and
+/// `public/.well-known/x` allowed by its own entry.
+#[test]
+fn a_folder_entry_doesnt_reach_a_name_starting_with_a_dot() {
+    let config = format!(
+        "[project]\nskate = '{}'\nsource = 'src'\n\n[files]\nread = ['public/', 'public/.well-known/']\nwrite = ['uploads/']\n",
+        skate_config::read_current_minor()
+    );
+    let source = "import @skate.io [File, FileError, ReadError, WriteError];
+
+export constant fine = (): Result<void, FileError | ReadError | WriteError> => {
+    try File.read('public/a.env');
+    try File.read('public/.well-known/x');
+    try File.list('public/.well-known/');
+    try File.write('uploads/a.png', bytes('x'), 'create');
+};
+
+export constant wrong = (): Result<void, FileError | ReadError | WriteError> => {
+    try File.read('public/.env');
+    try File.inspect('public/.git/config');
+    try File.list('public/.git');
+    try File.write('uploads/.htaccess', bytes('x'), 'create');
+};
+";
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("skate.toml"), &config).unwrap();
+    std::fs::create_dir(dir.path().join("src")).unwrap();
+    std::fs::write(dir.path().join("src/index.sk8"), source).unwrap();
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    for refused in [
+        "error[E0719]: `public/.env` isn't in `skate.toml`'s `[files] read` for any profile",
+        "error[E0719]: `public/.git/config` isn't in `skate.toml`'s `[files] read` for any profile",
+        "error[E0719]: `public/.git/` isn't a folder in `skate.toml`'s `[files] read` for any profile",
+        "error[E0719]: `uploads/.htaccess` isn't in `skate.toml`'s `[files] write` for any profile",
+        "`'public/'` doesn't reach `.env`: a folder in `[files]` leaves out every name in it starting with `.`",
+        "`'public/'` doesn't reach `.git`",
+        "`'uploads/'` doesn't reach `.htaccess`",
+        "add `'public/.env'` to `[files] read`",
+        "add `'public/.git/'` to `[files] read`",
+    ] {
+        assert!(text.contains(refused), "{refused}\n{text}");
+    }
+    assert!(text.contains("4 errors"), "{text}");
+}
+
 /// `File.read` needs what `FileReader.open` needs, and `File.list` a
 /// folder entry that is the folder or holds it, under `read` or
 /// `write`: a file's entry never lets its folder be listed, and the fix

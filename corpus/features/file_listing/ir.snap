@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`"
+description: "`File.list` with and without `recursive`, in an order that's the same on every computer, links listed and never followed, `.hidden` left out as a folder entry doesn't reach it; `File.read` in one step; and an `FileError`'s `problem`, every path through `[files]`"
 ---
 global g15 parent: string = index.parent
 global g16 unlisted: string = index.unlisted
@@ -28,7 +28,7 @@ fn index.readIfThere(path%0: string): Result<string | null, Error> {
     return coerce(text_from_bytes({
         let result%3: Result<bytes, ReadError | FileError> = read%1
         if is_failure(result%3) {
-            return propagate(result%3) @1661
+            return propagate(result%3) @1694
         }
         unwrap_ok(result%3)
     }) to Result<string | null, Error>)

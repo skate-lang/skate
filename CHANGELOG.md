@@ -153,6 +153,15 @@ do for you.
   linkRel = ''`. An image whose URL starts with two of `/` and `\`
   (`//host/cat.png`) is now shown as its description, as one from
   `http:` is; it passed as a relative URL.
+- **A folder in `[files]` doesn't reach a name in it starting with
+  `.`**: `'public/'` no longer lets the program read, write, inspect
+  or list `public/.env` or `public/.git/config`, and `File.list`
+  leaves such names out. A path built from a request (`public/{name}`)
+  could read a secret deployed by accident. Name what the program
+  should reach in an entry of its own, `'public/.well-known/'` or
+  `'public/.env'`: the `FileError`'s reason gives the line, and
+  `skate check` finds a path written in the code (E0719). A Postgres
+  unix socket (`.s.PGSQL.5432`) needs its file listed, not its folder.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them

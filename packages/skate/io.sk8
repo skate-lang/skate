@@ -507,7 +507,9 @@ constant writeWhole = (file: FileWriter, data: bytes): Result<void, WriteError> 
 /// **The order is the same on every computer**: each folder's names in
 /// the order of their characters' code points (so `Z` before `a`, and a
 /// folder `http` before `http.md`), never the disk's or the locale's.
-/// Hidden names, starting with `.`, are listed too.
+/// A name starting with `.` (`.env`, `.git/`) is left out, as a folder
+/// entry doesn't reach it, unless an entry names it, such as
+/// `'public/.well-known/'` ([`[files]`](../tools/skate-toml/files.md)).
 ///
 /// **A symbolic link is never followed**: it's listed by its own name,
 /// without a `/` whatever it leads to, and never looked into, so a

@@ -1,0 +1,77 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder entry in `[files]` doesn't reach a name in it starting with `.`, for reading, inspecting or listing, and the refusal names the line to add; a name with a dot elsewhere is reached; an entry that names the dotted folder reaches what's in it; `File.list` leaves such names out unless an entry names them"
+---
+global g15 env: string = index.env
+global g16 svn: string = index.svn
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
+    return {
+        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            add(add(to_text(error%2.problem#1), ": "), error%2.reason#2)
+        }, if(test(matched%1 is ReadError), {
+            let error%3: ReadError = downcast(matched%1 to ReadError)
+            add("read: ", error%3.reason#1)
+        }, if(true, "worked", unreachable)))
+    }
+}
+
+fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
+    return {
+        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        if(test(matched%1 is FileError), {
+            let error%2: FileError = downcast(matched%1 to FileError)
+            coerce(error%2.problem#1 to string)
+        }, if(true, "worked", unreachable))
+    }
+}
+
+fn index.readText(path%0: string): string {
+    return {
+        let result%2: Result<string, InvalidUtf8> = text_from_bytes({
+            let result%1: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+            if(is_failure(result%1), panic("read", cause: result%1), unwrap_ok(result%1))
+        })
+        if(is_failure(result%2), panic("UTF-8", cause: result%2), unwrap_ok(result%2))
+    }
+}
+
+fn index.main(): { aEnv: string, env: string, inspected: string, listed: string[], svn: string, wellKnown: string } {
+    return {
+        let written%3: string = call index.failed(call @skate.io.File.read(g15))
+        let written%4: string = call index.readText("public/a.env")
+        let written%5: string = call index.problem(coerce(call @skate.io.File.inspect(g15) to Result<FileDetails | null, ReadError | FileError>))
+        let written%6: string = call index.readText("public/.well-known/security.txt")
+        let written%7: string[] = {
+            let result%0: Result<string[], ReadError | FileError> = call @skate.io.File.list("public", true)
+            if(is_failure(result%0), panic("listed", cause: result%0), unwrap_ok(result%0))
+        }
+        let written%8: string = call index.failed({
+            let arg0%1: string = g16
+            let arg1%2: boolean = call @skate.io.File.list#default.recursive(arg0%1)
+            call @skate.io.File.list(arg0%1, arg1%2)
+        })
+        record { written%4, written%3, written%5, written%7, written%8, written%6 }
+    }
+}
+
+fn index.env(): string {
+    return "public/.env"
+}
+
+fn index.svn(): string {
+    return "public/.svn"
+}
