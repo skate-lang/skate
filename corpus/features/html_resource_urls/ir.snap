@@ -40,6 +40,10 @@ fn index.segment(name%0: string): Html {
     return add(add("<script src=\"/js/", escape(name%0 @url_path)), ".js\"></script>")
 }
 
+fn index.drawing(src%0: ResourceUrl, link%1: string): Html {
+    return add(add(add(add(add(add("<svg><script", escape(call @skate.html.@toString(src%0) @url whole " href")), "></script><script"), escape(call @skate.html.@toString(src%0) @url whole " xlink:href")), "></script><a"), escape(link%1 @url whole " href")), "><text>map</text></a></svg>")
+}
+
 fn index.maybe(src%0: ResourceUrl | null): Html {
     return add(add("<script", escape({
         let value%1: ResourceUrl | null = src%0
@@ -47,37 +51,43 @@ fn index.maybe(src%0: ResourceUrl | null): Html {
     } @url whole " src")), "></script>")
 }
 
-fn index.main(): Result<{ absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error> {
-    return ok(record { call index.maybe(coerce(null to ResourceUrl | null)), {
-        let values%1: { src: ResourceUrl } = record { {
-            let result%0: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/embed/map")
-            if is_failure(result%0) {
-                return propagate(result%0) @3044
+fn index.main(): Result<{ absent: Html, drawing: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error> {
+    return ok(record { call index.maybe(coerce(null to ResourceUrl | null)), call index.drawing({
+        let result%0: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/js/map.js")
+        if is_failure(result%0) {
+            return propagate(result%0) @3542
+        }
+        unwrap_ok(result%0)
+    }, "https://maps.example/where"), {
+        let values%2: { src: ResourceUrl } = record { {
+            let result%1: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/embed/map")
+            if is_failure(result%1) {
+                return propagate(result%1) @3649
             }
-            unwrap_ok(result%0)
+            unwrap_ok(result%1)
         } }
-        render(g15, src: call @skate.html.@toString(values%1.src#0))
+        render(g15, src: call @skate.html.@toString(values%2.src#0))
     }, call @skate.array.$Item[].map(["/js/app.js", "https://cdn.example/x.js", "https://localhost:5173/@vite/client", "//evil.example/x.js", "https://evil.example/x.js", "javascript:alert(1)", "js/app.js"]: string[], coerce(index.judged to (item: string) => string)), {
-        let matched%2: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("//evil.example/x.js")
-        if(test(matched%2 is RefusedUrl), {
-            let refused%3: RefusedUrl = downcast(matched%2 to RefusedUrl)
-            call @skate.html.RefusedUrl.message(refused%3)
-        }, if(test(matched%2 is not null), {
-            let found%4: ResourceUrl = downcast(matched%2 to ResourceUrl)
+        let matched%3: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("//evil.example/x.js")
+        if(test(matched%3 is RefusedUrl), {
+            let refused%4: RefusedUrl = downcast(matched%3 to RefusedUrl)
+            call @skate.html.RefusedUrl.message(refused%4)
+        }, if(test(matched%3 is not null), {
+            let found%5: ResourceUrl = downcast(matched%3 to ResourceUrl)
             "accepted"
         }, unreachable))
     }, call index.prefixed({
-        let result%5: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("https://cdn.example")
-        if is_failure(result%5) {
-            return propagate(result%5) @3647
-        }
-        unwrap_ok(result%5)
-    }), call index.segment("app/../x"), call index.tags({
-        let result%6: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/a.js")
+        let result%6: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("https://cdn.example")
         if is_failure(result%6) {
-            return propagate(result%6) @3756
+            return propagate(result%6) @4252
         }
         unwrap_ok(result%6)
+    }), call index.segment("app/../x"), call index.tags({
+        let result%7: Result<ResourceUrl, RefusedUrl> = call @skate.html.ResourceUrl.fromString("/a.js")
+        if is_failure(result%7) {
+            return propagate(result%7) @4361
+        }
+        unwrap_ok(result%7)
     }) })
 }
 

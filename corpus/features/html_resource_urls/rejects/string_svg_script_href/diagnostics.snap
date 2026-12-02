@@ -1,0 +1,23 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `string` at the start of an SVG `<script href>` or `<script xlink:href>` is refused, as at `<script src>`, since SVG loads the script from either"
+---
+error[E0659]: `<script href>` needs a `ResourceUrl`, not `string`
+  ╭▸ src/index.sk8:8:30
+  │
+8 │     html`<svg><script href="{scriptUrl}"></script><script xlink:href="{oldUrl}"></script></svg>`;
+  │                              ━━━━━━━━━ `string` at the start of `href`
+  │
+  ├ note: What starts `href` chooses the site `<script>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
+  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(scriptUrl)` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else
+  ╰ help: or write the URL in the template, which needs nothing: `href="/js/app.js"`
+
+error[E0659]: `<script xlink:href>` needs a `ResourceUrl`, not `string`
+  ╭▸ src/index.sk8:8:72
+  │
+8 │     html`<svg><script href="{scriptUrl}"></script><script xlink:href="{oldUrl}"></script></svg>`;
+  │                                                                        ━━━━━━ `string` at the start of `xlink:href`
+  │
+  ├ note: What starts `xlink:href` chooses the site `<script>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
+  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(oldUrl)` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else
+  ╰ help: or write the URL in the template, which needs nothing: `xlink:href="/js/app.js"`

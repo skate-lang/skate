@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.html.sk8\" \"language/templates\" \"tools/skate-toml/html#resourceOrigins\""
   WHITESPACE "\n"
-  COMMENT "// expect: { absent: '<script></script>', filled: '<iframe src=\"/embed/map\"></iframe>', judged: ['/js/app.js', 'https://cdn.example/x.js', 'https://localhost:5173/@vite/client', 'it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', '`https://evil.example` isn\\'t listed in `skate.toml`\\'s `[html] resourceOrigins`: add `\\'https://evil.example\\'` there to load from it', 'only a path on this site, such as `/js/app.js`, or an `https` URL can be one, and this is `javascript:`', 'a relative path depends on the page it\\'s on: start it with `/`, as `/js/app.js`'], message: 'can\\'t load //evil.example/x.js as part of a page: it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', prefixed: '<script src=\"https://cdn.example/app.js\"></script>', segment: '<script src=\"/js/app%2F..%2Fx.js\"></script>', tags: '<script src=\"/a.js\"></script><link rel=\"preload\" href=\"/a.js\" /><iframe src=\"/a.js\"></iframe><object data=\"/a.js\"></object><embed src=\"/a.js\" /><base href=\"/a.js\" />' }"
+  COMMENT "// expect: { absent: '<script></script>', drawing: '<svg><script href=\"/js/map.js\"></script><script xlink:href=\"/js/map.js\"></script><a href=\"https://maps.example/where\"><text>map</text></a></svg>', filled: '<iframe src=\"/embed/map\"></iframe>', judged: ['/js/app.js', 'https://cdn.example/x.js', 'https://localhost:5173/@vite/client', 'it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', '`https://evil.example` isn\\'t listed in `skate.toml`\\'s `[html] resourceOrigins`: add `\\'https://evil.example\\'` there to load from it', 'only a path on this site, such as `/js/app.js`, or an `https` URL can be one, and this is `javascript:`', 'a relative path depends on the page it\\'s on: start it with `/`, as `/js/app.js`'], message: 'can\\'t load //evil.example/x.js as part of a page: it starts with two slashes, which a browser reads as another site\\'s address, not a path on this one', prefixed: '<script src=\"https://cdn.example/app.js\"></script>', segment: '<script src=\"/js/app%2F..%2Fx.js\"></script>', tags: '<script src=\"/a.js\"></script><link rel=\"preload\" href=\"/a.js\" /><iframe src=\"/a.js\"></iframe><object data=\"/a.js\"></object><embed src=\"/a.js\" /><base href=\"/a.js\" />' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -333,6 +333,84 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// SVG's `<script>` loads from `href` and `xlink:href`, so they take a"
+    WHITESPACE "\n"
+    COMMENT "// `ResourceUrl`; its other `href`s are links, and take a `string`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "drawing"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "src"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ResourceUrl"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "link"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<svg><script href=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></script><script xlink:href=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "src"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"></script><a href=\""
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          NAME_REF
+            IDENT "link"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\"><text>map</text></a></svg>"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     COMMENT "// A placeholder there takes a `ResourceUrl` too, when it's filled."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
@@ -453,6 +531,17 @@ SOURCE_FILE
               WHITESPACE "\n        "
               RECORD_TYPE_FIELD
                 NAME
+                  IDENT "drawing"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
                   IDENT "filled"
                 TYPE_ANNOTATION
                   COLON ":"
@@ -559,6 +648,38 @@ SOURCE_FILE
                         L_PAREN "("
                         LITERAL
                           NULL_KW "null"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "drawing"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "drawing"
+                      ARG_LIST
+                        L_PAREN "("
+                        PREFIX_EXPR
+                          TRY_KW "try"
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "ResourceUrl"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromString"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'/js/map.js'"
+                              R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'https://maps.example/where'"
                         R_PAREN ")"
                   COMMA ","
                   WHITESPACE "\n        "

@@ -29,9 +29,10 @@
 //!
 //! ## What a page loads {#resource-urls}
 //!
-//! A URL a page loads as its own, a script, a stylesheet or any other
-//! `<link>`, a frame, a plugin or the page's `<base>`, can't be chosen
-//! by a value: a hole that starts one must be a [ResourceUrl], which is
+//! A URL a page loads as its own, a script (SVG's `<script href>` and
+//! `xlink:href` too), a stylesheet or any other `<link>`, a frame, a
+//! plugin or the page's `<base>`, can't be chosen by a value: a hole
+//! that starts one must be a [ResourceUrl], which is
 //! a path on this site or an `https` URL on an origin `skate.toml`
 //! lists (E0659 otherwise). A URL written in the template needs nothing,
 //! and neither does a hole after a fixed part, which holds one segment:
@@ -70,8 +71,9 @@ export constant html = native;
 /// A URL a page may load as its own: a path on this site (`/js/app.js`),
 /// or an `https` URL on an origin listed in `skate.toml`'s `[html]
 /// resourceOrigins`. Only [ResourceUrl.fromString] makes one, and only a
-/// `ResourceUrl` may start `<script src>`, `<link href>`, `<base href>`,
-/// `<iframe src>`, `<object data>` or `<embed src>` in a template. It
+/// `ResourceUrl` may start `<script src>` (and SVG's `<script href>` and
+/// `xlink:href`), `<link href>`, `<base href>`, `<iframe src>`,
+/// `<object data>` or `<embed src>` in a template. It
 /// shows as the URL it holds.
 export type ResourceUrl = opaque(string);
 

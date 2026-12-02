@@ -232,6 +232,12 @@ do for you.
 
 ### Other changes
 
+- **A hole at the start of an SVG `<script href>` or `<script
+  xlink:href>` takes a `ResourceUrl`** (E0659), as `<script src>` does:
+  SVG loads the script from either, so a `string` there could run
+  another site's script as this one's. Other SVG `href`s (`<a>`,
+  `<image>`, `<use>`) still take a `string`. Pass
+  `ResourceUrl.fromString(url)` where a `string` was.
 - **A control character in a request's path or query is answered 400**
   before `onRequest`, logged with why: in the path, any that `%01` to
   `%1F` or `%7F` decodes to, and in a query name or value, any but tab,
