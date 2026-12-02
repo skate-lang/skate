@@ -73,11 +73,11 @@ pub struct Trap {
     pub diagnostics: Vec<TrapDiagnostic>,
 }
 
-/// A diagnostic a trap carries: a code `skate explain` knows, a headline,
-/// the program's lines it's about, and what to do, as the checker would
-/// have said it. Any native can refuse with some, so a library's check
-/// that can only run as the program loads reports like one that runs
-/// when it's checked.
+/// A diagnostic a trap carries: a code (Skate's own, or a library's with
+/// who refused in front), a headline, the program's lines it's about, and
+/// what to do, as the checker would have said it. `refuse` from
+/// `@skate.diagnostics` makes them, so a library's check that can only run
+/// as the program loads reports like one that runs when it's checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrapDiagnostic {
     /// `E0692`.
