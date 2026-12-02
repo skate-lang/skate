@@ -259,7 +259,7 @@ import @skate.lock [Lock];
 import @skate.log [log];
 import @skate.process [Shared];
 import @skate.redis [Redis];
-import @skate.session [DatabaseBackend, SessionBackend, SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [Database];
 import @skate.timestamp [Duration, Timestamp];
 
@@ -643,16 +643,15 @@ fn ended() -> (u16, String) {
 
 // ---- the tests ----
 
-/// Two servers on one Redis, the store made with nothing but the `Redis`:
-/// Ann signs out on A, and her connection on B closes with 3000, its
-/// `onClose` running there, while Bob's on B stays open and still reads
-/// his session. The store announced on `skate:session-ended` on that
-/// Redis with nothing written to say so (decisions 8 and 32).
+/// Two servers on one Redis, the store announcing ended sessions on a
+/// channel there: Ann signs out on A, and her connection on B closes
+/// with 3000, its `onClose` running there, while Bob's on B stays open
+/// and still reads his session (decisions 8 and 32).
 #[test]
 fn a_sign_out_on_one_server_closes_the_connection_another_holds() {
     let Some(redis) = Redis::start() else { return };
     let url = redis.url();
-    let store = "SessionStore.create(Visitor, cache)";
+    let store = "SessionStore.create(Visitor, SessionBackend.fromRedis(cache), endedChannel = try Channel.configure(cache, 'skate:session-ended'))";
     let a = Project::new(store, &url, "sqlite::memory:").serve();
     let b = Project::new(store, &url, "sqlite::memory:").serve();
     let ann = a.sign_in("Ann");
@@ -673,6 +672,32 @@ fn a_sign_out_on_one_server_closes_the_connection_another_holds() {
     assert_eq!(a.ask("GET", "/whoami", &ann).2, "nobody");
 }
 
+/// Sessions on Redis announce nowhere unless the store is given a
+/// channel, as on any other backend (decisions: *Storage backends in
+/// the std*): B says so as it first watches a connection, and Ann's
+/// connection there stays open after she signs out on A, until its next
+/// check.
+// describes: "@skate.session.sk8"
+#[test]
+fn sessions_on_redis_announce_nowhere_without_a_channel() {
+    let Some(redis) = Redis::start() else { return };
+    let url = redis.url();
+    let store = "SessionStore.create(Visitor, SessionBackend.fromRedis(cache))";
+    let a = Project::new(store, &url, "sqlite::memory:").serve();
+    let b = Project::new(store, &url, "sqlite::memory:").serve();
+    let ann = a.sign_in("Ann");
+    let mut ann_on_b = b.connect("ann", &ann);
+    assert_eq!(ann_on_b.who(), "Ann");
+    b.wait_for("sessions: connections are closed when a session ends in this process only");
+    let (status, _, body) = a.ask("POST", "/signout", &ann);
+    assert_eq!((status, body.as_str()), (200, "out"));
+    // Still open, and still asking: the session's gone, so `who` says
+    // nobody rather than the socket closing.
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(b.count("closed ann"), 0, "{}", b.log());
+    assert_eq!(ann_on_b.who(), "nobody");
+}
+
 /// The channel's Redis is stopped when Ann signs out (the sessions are
 /// in a SQLite file, so the sign-out itself can work): the response is
 /// still the sign-out, this server's connection still closes with 3000,
@@ -682,7 +707,7 @@ fn a_sign_out_on_one_server_closes_the_connection_another_holds() {
 fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
     let Some(redis) = Redis::start() else { return };
     let url = redis.url();
-    let store = "SessionStore.create(Visitor, DatabaseBackend({ db }), endedChannel = try Channel.configure(cache, 'session_ended'))";
+    let store = "SessionStore.create(Visitor, SessionBackend.fromDatabase(db), endedChannel = try Channel.configure(cache, 'session_ended'))";
     let server = Project::new(store, &url, "sqlite:sessions.sqlite").serve();
     let ann = server.sign_in("Ann");
     let mut socket = server.connect("ann", &ann);
@@ -711,7 +736,7 @@ fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
 fn without_an_ended_channel_another_server_closes_at_its_next_check() {
     let Some(pg) = Postgres::start() else { return };
     let database = pg.url();
-    let store = "SessionStore.create(Visitor, db, idle = Duration.fromMinutes(1))";
+    let store = "SessionStore.create(Visitor, SessionBackend.fromDatabase(db), idle = Duration.fromMinutes(1))";
     // A Redis destination nothing uses, for the template's `cache`.
     let unused = "redis://127.0.0.1:1";
     let a = Project::new(store, unused, &database).serve();
@@ -749,7 +774,7 @@ fn without_an_ended_channel_another_server_closes_at_its_next_check() {
 /// (decision 9).
 #[test]
 fn a_read_that_records_a_use_keeps_a_change_made_meanwhile() {
-    let store = "SessionStore.create(Visitor, Slow({ inner: DatabaseBackend({ db }), slow }), idle = Duration.fromSeconds(1))";
+    let store = "SessionStore.create(Visitor, Slow({ inner: SessionBackend.fromDatabase(db), slow }), idle = Duration.fromSeconds(1))";
     let server = Project::new(store, "redis://127.0.0.1:1", "sqlite:sessions.sqlite").serve();
     let ann = server.sign_in("Ann");
     std::thread::sleep(Duration::from_millis(150));

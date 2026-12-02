@@ -3,7 +3,7 @@
 // expect: { idle: 'used: Ada Ada, unused: none', updated: 'was none, then Grace' }
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [Database];
 import @skate.test [createResponse];
 import @skate.timestamp [Duration, Timestamp];
@@ -26,7 +26,8 @@ constant wait = (span: Duration): void => {
 
 export constant main = (): { idle: string, updated: string } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
+    constant sessions = SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ??
+        panic('create');
 
     // `update` hands the change what's there (`null` at first) and saves
     // what it returns, under the cookie it set the first time.
@@ -44,8 +45,11 @@ export constant main = (): { idle: string, updated: string } => {
 
     // Idle for 600 ms at most. Read at 400 ms, and again at 800 ms: past
     // 600 ms since the save, but not since the last read, so it's there.
-    constant brief = SessionStore.create(Visitor, db, idle = Duration.fromMilliseconds(600)) ??
-        panic('create');
+    constant brief = SessionStore.create(
+        Visitor,
+        SessionBackend.fromDatabase(db),
+        idle = Duration.fromMilliseconds(600),
+    ) ?? panic('create');
     constant kept = brief.update(
         Request.create('GET', '/'),
         createResponse(),

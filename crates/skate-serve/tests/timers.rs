@@ -709,3 +709,52 @@ fn the_reminders_example_sends_what_was_written_before_a_restart() {
     assert_eq!(sent(&first), ["reminder: at once"], "{first}");
     assert_eq!(sent(&second), ["reminder: after the restart"], "{second}");
 }
+
+/// A rate limiter's counts in a real server (decisions: *Rate limits and
+/// blocked addresses*): kept once for the process, so requests on four
+/// workers at once share one count, and a reload, which makes the
+/// limiter again, keeps it. Each request holds its worker a moment after
+/// counting, so the eight are spread over the workers. The rules
+/// themselves, under a test's clock, are `corpus/features/rate_limits`.
+// describes: "@skate.ratelimit.sk8"
+#[test]
+fn a_rate_limit_is_counted_once_across_workers_and_a_reload() {
+    let index = "import @skate.http [Application, Request, Response];
+import @skate.ratelimit [RateLimiter];
+import @skate.timestamp [Duration, Timestamp];
+
+constant searches = RateLimiter.create('search', 3, Duration.fromMinutes(1));
+
+constant pause = (span: Duration): void => {
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {}
+};
+
+constant counted = (response: Response): Result<Response, Error> => {
+    try searches.count('one client');
+    pause(Duration.fromMilliseconds(200));
+    return ok(response.setText('counted'));
+};
+
+constant respond = (request: Request, response: Response, context: {}): Response =>
+    counted(response).catch((error) => ok(response.answer(error)));
+
+export constant app = Application.create(onRequest = respond, context = {});
+";
+    let project = Project::new("workers = 4\n", index);
+    let server = project.serve();
+    let socket = server.socket.clone();
+    let asked: Vec<_> = (0..8)
+        .map(|_| {
+            let socket = socket.clone();
+            std::thread::spawn(move || get(&socket, "/").0)
+        })
+        .collect();
+    let mut statuses: Vec<u16> = asked.into_iter().map(|t| t.join().unwrap()).collect();
+    statuses.sort_unstable();
+    assert_eq!(statuses, [200, 200, 200, 429, 429, 429, 429, 429]);
+    server.signal("HUP");
+    server.wait_for("reloaded: version 2 ");
+    assert_eq!(server.get("/").0, 429);
+    server.stop();
+}

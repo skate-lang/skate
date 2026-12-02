@@ -1,8 +1,12 @@
-//! `[profiles.<name>.http] trustedProxies` and `forwardedHeader`: which
-//! peers may say who the client is, and the one header they say it in.
+//! `[profiles.<name>.http] trustedProxies`, `forwardedHeader` and
+//! `scheme`: which peers may say who the client is, the one header they
+//! say it in, and how clients reach them; and the entries of
+//! `[http] blockedAddresses`, read as the proxies' are.
 
 use std::net::IpAddr;
 use std::ops::Range;
+
+use crate::cidr::{Cidr, Refusal, width};
 
 /// A profile's trusted proxies, with the header they set. With none
 /// trusted, every request's client is the peer that connected and no
@@ -13,13 +17,16 @@ pub struct Proxies {
     /// `Some` whenever `trusted` isn't empty: one without the other is
     /// refused (E0768).
     pub header: Option<ForwardedHeader>,
+    /// How clients reach the proxies, the scheme of every request
+    /// through one. `Some` whenever `trusted` isn't empty, as `header`.
+    pub scheme: Option<Scheme>,
 }
 
 impl Proxies {
     /// As the server uses them: no proxy is trusted without a header to
-    /// read, which the file is refused for anyway (E0768).
+    /// read and a scheme, which the file is refused for anyway (E0768).
     pub(crate) fn checked(self) -> Proxies {
-        if self.header.is_none() {
+        if self.header.is_none() || self.scheme.is_none() {
             Proxies::default()
         } else {
             self
@@ -58,9 +65,9 @@ pub struct TrustedProxy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyKind {
-    /// Addresses whose first `length` bits are `network`'s: one address
-    /// when `length` is the family's whole width.
-    Range { network: IpAddr, length: u8 },
+    /// The addresses of a range: one address when its length is the
+    /// family's whole width.
+    Range(Cidr),
     /// `'unix'`: whatever connects to the server's Unix socket.
     Unix,
 }
@@ -70,7 +77,7 @@ impl TrustedProxy {
     pub fn covers(&self, address: IpAddr) -> bool {
         match (self.kind, address) {
             (ProxyKind::Unix, _) => false,
-            (ProxyKind::Range { network, length }, address) => in_range(network, length, address),
+            (ProxyKind::Range(range), address) => range.contains(address),
         }
     }
 
@@ -79,8 +86,34 @@ impl TrustedProxy {
     pub fn text(&self) -> String {
         match self.kind {
             ProxyKind::Unix => "unix".to_string(),
-            ProxyKind::Range { network, length } if length == width(network) => network.to_string(),
-            ProxyKind::Range { network, length } => format!("{network}/{length}"),
+            ProxyKind::Range(range) if range.is_single() => range.network().to_string(),
+            ProxyKind::Range(range) => range.to_string(),
+        }
+    }
+}
+
+/// How clients reach the trusted proxies: `scheme`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    Https,
+    Http,
+}
+
+impl Scheme {
+    /// As `scheme` writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Scheme::Https => "https",
+            Scheme::Http => "http",
+        }
+    }
+
+    /// `scheme`'s value read, exactly as written.
+    pub(crate) fn parse(text: &str) -> Option<Scheme> {
+        match text {
+            "https" => Some(Scheme::Https),
+            "http" => Some(Scheme::Http),
+            _ => None,
         }
     }
 }
@@ -114,32 +147,6 @@ impl ForwardedHeader {
     }
 }
 
-fn width(address: IpAddr) -> u8 {
-    match address {
-        IpAddr::V4(_) => 32,
-        IpAddr::V6(_) => 128,
-    }
-}
-
-fn bits(address: IpAddr) -> u128 {
-    match address {
-        IpAddr::V4(v4) => u128::from(v4.to_bits()),
-        IpAddr::V6(v6) => v6.to_bits(),
-    }
-}
-
-/// Whether `address` has `network`'s first `length` bits, in the same
-/// family.
-fn in_range(network: IpAddr, length: u8, address: IpAddr) -> bool {
-    if network.is_ipv4() != address.is_ipv4() {
-        return false;
-    }
-    let shift = u32::from(width(network) - length);
-    // A shift by the whole width (`/0`) is refused when the file is read,
-    // and would overflow here.
-    shift >= 128 || bits(network) >> shift == bits(address) >> shift
-}
-
 /// One `trustedProxies` entry read, or what's wrong with it and the
 /// line to write instead.
 pub(crate) fn entry(text: &str) -> Result<ProxyKind, (String, String)> {
@@ -152,12 +159,41 @@ pub(crate) fn entry(text: &str) -> Result<ProxyKind, (String, String)> {
             "write `'unix'` to trust whatever connects to the server's Unix socket".to_string(),
         ));
     }
+    range_entry(text, List::Proxies).map(ProxyKind::Range)
+}
+
+/// Which list of addresses an entry is in, for the words of a refusal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum List {
+    /// `trustedProxies`: a bare address is one address.
+    Proxies,
+    /// `blockedAddresses`: a bare IPv4 address is one address, and a bare
+    /// IPv6 one is refused, since a client usually holds its whole `/64`.
+    Blocked,
+}
+
+impl List {
+    /// What an entry is matched by, after "and": "a proxy is trusted by
+    /// its address".
+    fn matched_by(self) -> &'static str {
+        match self {
+            List::Proxies => "a proxy is trusted by its address",
+            List::Blocked => "a client is blocked by its address",
+        }
+    }
+}
+
+/// One entry of a list of addresses and ranges read: an address (one
+/// address, but see [`List::Blocked`]) or a range, by [`Cidr::parse`]'s
+/// rules, and never every address of a family. `Err` is what's wrong
+/// and the line to write instead.
+pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, String)> {
     let (address, length) = match text.split_once('/') {
         Some((address, length)) => (address, Some(length)),
         None => (text, None),
     };
     let Ok(network) = address.parse::<IpAddr>() else {
-        return Err(not_an_address(text, address));
+        return Err(not_an_address(text, address, list));
     };
     if let IpAddr::V6(v6) = network
         && let Some(v4) = v6.to_ipv4_mapped()
@@ -169,26 +205,31 @@ pub(crate) fn entry(text: &str) -> Result<ProxyKind, (String, String)> {
             },
             None => v4.to_string(),
         };
+        let reads = match list {
+            List::Proxies => "the server reads such a peer as its IPv4 address",
+            List::Blocked => "the server reads such a client as its IPv4 address",
+        };
         return Err((
-            format!(
-                "`'{text}'` is an IPv4 address written as IPv6, and the server reads such a peer as its IPv4 address"
-            ),
+            format!("`'{text}'` is an IPv4 address written as IPv6, and {reads}"),
             format!("write it as IPv4: `'{suggested}'`"),
         ));
     }
     let full = width(network);
-    let Some(length) = length else {
-        return Ok(ProxyKind::Range {
-            network,
-            length: full,
-        });
-    };
-    let decimal = !length.is_empty()
-        && length.bytes().all(|b| b.is_ascii_digit())
-        && !(length.len() > 1 && length.starts_with('0'));
-    let length = match length.parse::<u8>() {
-        Ok(length) if decimal && length <= full => length,
-        _ => {
+    let range = match Cidr::parse(text) {
+        Ok(range) => range,
+        Err(Refusal::Bare(IpAddr::V6(_))) if list == List::Blocked => {
+            let block = Cidr::of(network, 64);
+            return Err((
+                format!(
+                    "`'{text}'` is one IPv6 address, and a client is usually given the whole `/64` it's in, so it could move to the next address"
+                ),
+                format!(
+                    "block the `/64` it's in, `'{block}'`, or write the one address as `'{network}/128'`"
+                ),
+            ));
+        }
+        Err(Refusal::Bare(address)) => Cidr::of(address, full),
+        Err(Refusal::Length { length, .. }) => {
             return Err((
                 format!(
                     "`/{length}` isn't a prefix length for {}: it's a number from 1 to {full}",
@@ -200,30 +241,40 @@ pub(crate) fn entry(text: &str) -> Result<ProxyKind, (String, String)> {
                 ),
             ));
         }
+        Err(Refusal::HostBits { length, masked, .. }) => {
+            let one = match list {
+                List::Blocked if network.is_ipv6() => format!("{network}/128"),
+                _ => network.to_string(),
+            };
+            return Err((
+                format!(
+                    "`'{text}'` has bits set past its first {length}, so it's an address, not the start of a range"
+                ),
+                format!(
+                    "write the range from its first address, `'{masked}/{length}'`, or the one address, `'{one}'`"
+                ),
+            ));
+        }
+        Err(Refusal::Address(_)) => return Err(not_an_address(text, address, list)),
     };
-    if length == 0 {
-        return Err((
-            format!("`'{text}'` is every {} address, so anyone could say who the client is", family(network)),
-            "list only the addresses your proxies connect from, such as `'127.0.0.1'` for one on this machine or `'10.0.0.0/8'` for a private network".to_string(),
-        ));
-    }
-    let masked = mask(network, length);
-    if masked != network {
-        return Err((
-            format!(
-                "`'{text}'` has bits set past its first {length}, so it's an address, not the start of a range"
+    if range.length() == 0 {
+        return Err(match list {
+            List::Proxies => (
+                format!("`'{text}'` is every {} address, so anyone could say who the client is", family(network)),
+                "list only the addresses your proxies connect from, such as `'127.0.0.1'` for one on this machine or `'10.0.0.0/8'` for a private network".to_string(),
             ),
-            format!(
-                "write the range from its first address, `'{masked}/{length}'`, or the one address, `'{network}'`"
+            List::Blocked => (
+                format!("`'{text}'` is every {} address, so every client would be refused", family(network)),
+                "list only the addresses to refuse, such as `'198.51.100.0/24'`".to_string(),
             ),
-        ));
+        });
     }
-    Ok(ProxyKind::Range { network, length })
+    Ok(range)
 }
 
 /// Why `text` (whose address part is `address`) isn't an address or a
 /// range.
-fn not_an_address(text: &str, address: &str) -> (String, String) {
+fn not_an_address(text: &str, address: &str, list: List) -> (String, String) {
     if let Some(inner) = address.strip_prefix('[')
         && let Some((inside, _)) = inner.split_once(']')
         && inside.parse::<IpAddr>().is_ok()
@@ -237,20 +288,27 @@ fn not_an_address(text: &str, address: &str) -> (String, String) {
         && before.parse::<std::net::Ipv4Addr>().is_ok()
     {
         return (
-            format!("`'{text}'` has a port, and a proxy is trusted by its address"),
+            format!("`'{text}'` has a port, and {}", list.matched_by()),
             format!("write the address alone: `'{before}'`"),
         );
     }
     if address.eq_ignore_ascii_case("localhost") {
         return (
-            format!("`'{text}'` is a host name, and a proxy is trusted by its address"),
+            format!("`'{text}'` is a host name, and {}", list.matched_by()),
             "write the addresses it stands for: `'127.0.0.1'` and `'::1'`".to_string(),
         );
     }
+    let help = match list {
+        List::Proxies => {
+            "write an address, such as `'127.0.0.1'`, a range, such as `'10.0.0.0/8'`, or `'unix'`"
+        }
+        List::Blocked => {
+            "write an address, such as `'203.0.113.7'`, or a range, such as `'198.51.100.0/24'`"
+        }
+    };
     (
         format!("`'{text}'` isn't an IP address or a range"),
-        "write an address, such as `'127.0.0.1'`, a range, such as `'10.0.0.0/8'`, or `'unix'`"
-            .to_string(),
+        help.to_string(),
     )
 }
 
@@ -263,19 +321,5 @@ fn example(address: IpAddr) -> &'static str {
         "10.0.0.0/8"
     } else {
         "fd00::/8"
-    }
-}
-
-/// `address` with every bit past the first `length` cleared.
-fn mask(address: IpAddr, length: u8) -> IpAddr {
-    let shift = u32::from(width(address) - length);
-    let kept = if shift >= 128 {
-        0
-    } else {
-        (bits(address) >> shift) << shift
-    };
-    match address {
-        IpAddr::V4(_) => IpAddr::V4(std::net::Ipv4Addr::from_bits(kept as u32)),
-        IpAddr::V6(_) => IpAddr::V6(std::net::Ipv6Addr::from_bits(kept)),
     }
 }

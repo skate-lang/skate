@@ -20,11 +20,11 @@ fn index.Unavailable.message(self%0: Unavailable): string {
 }
 
 fn index.through(failed%0: Error): string {
-    return call_required r2(failed%0)
+    return call_required r3(failed%0)
 }
 
 fn index.bounded(failed%0: $F): string {
-    return call_required r2(failed%0)
+    return call_required r3(failed%0)
 }
 
 fn index.either(failed%0: NotFound | Unavailable): string {
@@ -37,7 +37,7 @@ fn index.either(failed%0: NotFound | Unavailable): string {
 fn index.maybe(failed%0: Error | null): string {
     return or_else({
         let value%1: Error | null = failed%0
-        if(test(value%1 is null), coerce(null to string | null), coerce(call_required r2(downcast(value%1 to Error)) to string | null))
+        if(test(value%1 is null), coerce(null to string | null), coerce(call_required r3(downcast(value%1 to Error)) to string | null))
     }, "none")
 }
 

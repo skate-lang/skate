@@ -3,7 +3,7 @@ import @skate.errors [ConnectError, DecodeError];
 import @skate.test [createResponse, describe, test, assert, assertEqual];
 import @skate.http [Headers, Request];
 import @skate.json [Json];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import index [openDatabase];
 
 type Failure = DatabaseError | DecodeError | RowCountError;
@@ -273,7 +273,11 @@ describe('sessions', () => {
     test('makes the table at the first save, not when the store is made', () => {
         constant db = openDatabase();
         db.execute(sql`DROP TABLE IF EXISTS skate_sessions`) ?? panic('drop');
-        constant sessions = SessionStore.create(Visitor, db, secure = true) ?? panic('create');
+        constant sessions = SessionStore.create(
+            Visitor,
+            SessionBackend.fromDatabase(db),
+            secure = true,
+        ) ?? panic('create');
         assertEqual(said(hasSessionTable(db)), ['false']);
         constant first = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
         constant saved = first.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');

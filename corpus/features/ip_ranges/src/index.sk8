@@ -1,0 +1,63 @@
+// feature: `Cidr.parse` reads a range strictly, refusing bits past the prefix, a bare address, a prefix too long or with a leading zero, and a bad address, each with what to write; `Cidr.fromAddress` gives the range an address is in, /32 and /64 by default; `contains` takes an address of the same family only, at the range's edges; `address` and `prefixLength`; a template writes the canonical text; `==` compares ranges; the ordering puts IPv4 first, then first address, then the wider range
+// describes: "std/network#ip-ranges"
+// expect: { contained: 'true true false false false false true false', equal: 'true false false', from: ['192.0.2.77/32', '2001:db8:1:2::/64', '192.0.2.0/24', '2001:db8::/32', '0.0.0.0/0'], ordered: 'true true true false true', parts: '10.0.0.0 8 2001:db8:: 32', refused: ['`198.51.100.7/24` isn\'t an IP range: it has bits set past its first 24, so it\'s an address in a range rather than the range: the range is `198.51.100.0/24`', '`192.0.2.1` isn\'t an IP range: it\'s one address, and a range has its prefix length after `/`: the range of that address alone is `192.0.2.1/32`', '`2001:db8::1` isn\'t an IP range: it\'s one address, and a range has its prefix length after `/`: the range of that address alone is `2001:db8::1/128`', '`10.0.0.0/33` isn\'t an IP range: `/33` isn\'t a prefix length for IPv4, which is a whole number from 0 to 32 with no leading zeros', '`10.0.0.0/08` isn\'t an IP range: `/08` isn\'t a prefix length for IPv4, which is a whole number from 0 to 32 with no leading zeros', '`010.0.0.0/8` isn\'t an IP range: before `/`, `010` has a leading zero, which some readers take as octal: write `10` if it\'s decimal'], shown: ['198.51.100.0/24', '2001:db8::/32', '0.0.0.0/0', '::/0'] }
+
+import @skate.network [Cidr, InvalidAddress, IpAddress];
+
+constant address = (text: string): IpAddress => IpAddress.parse(text) ?? panic('an address');
+constant range = (text: string): Cidr => Cidr.parse(text) ?? panic('a range');
+
+constant refusal = (text: string): string => match (Cidr.parse(text)) {
+    refused: InvalidAddress => refused.message,
+    Cidr => panic(`{text} should be refused`),
+};
+
+export constant main = (): {
+    contained: string,
+    equal: string,
+    from: string[],
+    ordered: string,
+    parts: string,
+    refused: string[],
+    shown: string[],
+} => {
+    constant block = range('198.51.100.0/24');
+    return {
+        // The first and last address are in; the ones either side
+        // aren't; nor is the IPv4-mapped form of one inside, nor an
+        // IPv6 address in an IPv4 range covering everything.
+        contained: [
+            block.contains(address('198.51.100.0')),
+            block.contains(address('198.51.100.255')),
+            block.contains(address('198.51.99.255')),
+            block.contains(address('198.51.101.0')),
+            block.contains(address('::ffff:198.51.100.1')),
+            range('0.0.0.0/0').contains(address('::1')),
+            range('2001:db8::/32').contains(address('2001:db8:ffff::1')),
+            range('2001:db8::/32').contains(address('2001:db9::')),
+        ].map((found) => `{found}`).join(' '),
+        // Two spellings of one range are equal; the same first address
+        // with another length isn't, nor another range of one length.
+        equal: `{range('2001:DB8::/32') == range('2001:db8:0::/32')} {range('10.0.0.0/8') == range('10.0.0.0/16')} {range('10.0.0.0/16') == range('10.1.0.0/16')}`,
+        from: [
+            `{Cidr.fromAddress(address('192.0.2.77'))}`,
+            `{Cidr.fromAddress(address('2001:db8:1:2:3:4:5:6'))}`,
+            `{Cidr.fromAddress(address('192.0.2.77'), ipv4Bits = 24)}`,
+            `{Cidr.fromAddress(address('2001:db8:1:2:3:4:5:6'), ipv6Bits = 32)}`,
+            `{Cidr.fromAddress(address('192.0.2.77'), 0)}`,
+        ],
+        // Wider first for one first address, numeric first addresses
+        // (`10.0.0.9` text sorts after `10.0.0.10`), IPv4 before `::/0`.
+        ordered: `{range('10.0.0.0/8') < range('10.0.0.0/16')} {range('10.0.0.9/32') < range('10.0.0.10/32')} {range('255.0.0.0/8') < range('::/0')} {range('10.1.0.0/16') < range('10.0.0.0/8')} {range('10.0.0.0/8') <= range('10.0.0.0/8')}`,
+        parts: `{range('10.0.0.0/8').address} {range('10.0.0.0/8').prefixLength} {range('2001:db8::/32').address} {range('2001:db8::/32').prefixLength}`,
+        refused: [
+            refusal('198.51.100.7/24'),
+            refusal('192.0.2.1'),
+            refusal('2001:db8::1'),
+            refusal('10.0.0.0/33'),
+            refusal('10.0.0.0/08'),
+            refusal('010.0.0.0/8'),
+        ],
+        shown: [`{block}`, `{range('2001:0DB8::/32')}`, `{range('0.0.0.0/0')}`, `{range('::/0')}`],
+    };
+};

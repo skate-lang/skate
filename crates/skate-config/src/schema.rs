@@ -52,6 +52,11 @@ pub(crate) enum Kind {
     Proxies,
     /// `'x-forwarded-for'` or `'forwarded'`.
     ForwardedHeader,
+    /// `'https'` or `'http'`: how clients reach the proxies.
+    Scheme,
+    /// Clients refused before the program sees them: addresses and
+    /// ranges, `['203.0.113.7', '198.51.100.0/24']`.
+    Blocked,
     /// The host names a request may be sent to, as a client writes them
     /// in `Host`, without a port: exact names, addresses, and `*.` for
     /// every subdomain: `['example.com', '*.example.com', '[::1]']`.
@@ -105,6 +110,10 @@ impl Kind {
                 "A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`) or `'unix'`."
             }
             Kind::ForwardedHeader => "Text: `'x-forwarded-for'` or `'forwarded'`.",
+            Kind::Scheme => "Text: `'https'` or `'http'`.",
+            Kind::Blocked => {
+                "A list of text, each an IPv4 address (`'203.0.113.7'`), an IPv6 address with its length (`'2001:db8::7/128'`), or a range (`'198.51.100.0/24'`, `'2001:db8:42::/64'`)."
+            }
             Kind::Hosts => {
                 "A list of text, each a host name as a browser sends it in `Host`, without the port: a name (`'example.com'`), `*.` and a name for every subdomain of it (`'*.example.com'`), or an address (`'127.0.0.1'`, `'[::1]'`)."
             }
@@ -134,6 +143,8 @@ impl Kind {
             Kind::Rotation => "'1d'".to_string(),
             Kind::Proxies => "['127.0.0.1']".to_string(),
             Kind::ForwardedHeader => "'x-forwarded-for'".to_string(),
+            Kind::Scheme => "'https'".to_string(),
+            Kind::Blocked => "['198.51.100.0/24']".to_string(),
             Kind::Hosts => "['example.com']".to_string(),
             Kind::Table(_) => "{}".to_string(),
         }
@@ -326,7 +337,7 @@ pub(crate) const SECTIONS: &[Section] = &[
         name: "http",
         doc: "The host names the program answers to, and which other sites' pages\nmay send it requests that change something, for every profile.",
         details: "",
-        settings: &[HOSTS, TRUSTED_ORIGINS],
+        settings: &[HOSTS, TRUSTED_ORIGINS, BLOCKED_ADDRESSES],
     },
     Section {
         name: "html",
@@ -471,8 +482,8 @@ pub(crate) const TRUSTED_PROXIES: Setting = Setting {
     kind: Kind::Proxies,
     default: Some("[]"),
     development: None,
-    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. A request from one of them\nhas its client read from `forwardedHeader`, right to left, skipping the\nproxies, and its scheme from `x-forwarded-proto` (or `proto=`). From\nany other peer the headers are ignored, since anyone can write them:\nthe client is the peer, and none over a Unix socket. Needs\n`forwardedHeader`.",
-    details: "With [`forwardedHeader`](#forwardedHeader), it says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). Both are per profile only, because the proxies in front of a server are a deployment's: written under the top-level `[http]`, each is refused (E0704). A reload applies a change to either.\n\n`skate.toml` refuses, with the entry to write instead, anything that isn't an address, a range or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`), and **`0.0.0.0/0` and `::/0`**, which would let anyone name the client (E0703); and either setting without the other (E0768), with the line to add.",
+    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. A request from one of them\nhas its client read from `forwardedHeader`, right to left, skipping the\nproxies, and its scheme is `scheme`. From any other peer the header is\nignored, since anyone can write it: the client is the peer, and none\nover a Unix socket. Needs `forwardedHeader` and `scheme`.",
+    details: "With [`forwardedHeader`](#forwardedHeader), it says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). All three are per profile only, because the proxies in front of a server are a deployment's: written under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.\n\n`skate.toml` refuses, with the entry to write instead, anything that isn't an address, a range or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`), and **`0.0.0.0/0` and `::/0`**, which would let anyone name the client (E0703); and `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without it (E0768), with the line to add.",
 };
 
 /// `[profiles.<name>.http] forwardedHeader`: the one header the trusted
@@ -484,6 +495,28 @@ pub(crate) const FORWARDED_HEADER: Setting = Setting {
     development: None,
     doc: "The header `trustedProxies` set to name the client: `'x-forwarded-for'`\n(nginx, HAProxy, most load balancers) or `'forwarded'` (RFC 7239's\n`for=`). Only this one is read, since trusting both would let a client\nsend the one the proxy doesn't overwrite. Required with\n`trustedProxies`, and has no default.",
     details: "",
+};
+
+/// `[profiles.<name>.http] scheme`: how clients reach the trusted
+/// proxies. No default: the operator says what their proxy serves.
+pub(crate) const SCHEME: Setting = Setting {
+    name: "scheme",
+    kind: Kind::Scheme,
+    default: None,
+    development: None,
+    doc: "How clients reach the proxies in `trustedProxies`, `'https'` or\n`'http'`: a request through one of them has this scheme in\n`request.url`. No header is read for it, since nothing shows who\nwrote one. Without a trusted proxy, the scheme is the connection's.\nRequired with `trustedProxies`, and has no default.",
+    details: "`x-forwarded-proto` and `forwarded`'s `proto=` are never read: a proxy passes a client's own `x-forwarded-proto` through unless it's told to replace it, and a site whose proxy sent none would look like `http`, breaking its links and the check of a request's origin. The deployment knows what its clients are told, as it does for [`hosts`](#hosts). One proxy serving both `http` and `https` to one app can't be described: have the proxy redirect `http` to `https` instead.",
+};
+
+/// `[http] blockedAddresses`: clients refused before the program sees
+/// them. A profile's list adds to the top-level one.
+pub(crate) const BLOCKED_ADDRESSES: Setting = Setting {
+    name: "blockedAddresses",
+    kind: Kind::Blocked,
+    default: Some("[]"),
+    development: None,
+    doc: "Clients answered 403 Forbidden before the program sees them: IPv4\naddresses (`'203.0.113.7'`) and ranges (`'198.51.100.0/24'`,\n`'2001:db8:42::/64'`). Each request's client is read as\n`request.clientAddress` is, behind `trustedProxies`. A profile's list\nadds to this one.",
+    details: "The refusal is logged, with the client, as the server's other refusals before `onRequest` are ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change. For blocking that ends by itself, after too many failed sign-ins say, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)): this list is for the addresses a person decided to refuse, and a comment beside each can say why and since when.\n\n**Refused** (E0703): **a bare IPv6 address**, since a client is usually given the whole `/64` it's in and can move to the next address at will: the fix offers that `/64`, and one address is written with `/128`. Also refused: anything that isn't an address or a range (with the entry to write instead), bits set past a range's length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.",
 };
 
 /// A profile's settings outside any section: `[profiles.production]
@@ -532,6 +565,8 @@ pub(crate) fn must_declare(section: &str, setting: &Setting) -> bool {
             | Kind::Files
             | Kind::Proxies
             | Kind::ForwardedHeader
+            | Kind::Scheme
+            | Kind::Blocked
     ) && section != DAEMON
         && section != "commands"
         && PROFILE_SECTIONS.iter().any(|s| s.name == section)
@@ -855,8 +890,10 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         settings: &[
             PROFILE_HOSTS,
             TRUSTED_ORIGINS,
+            BLOCKED_ADDRESSES,
             TRUSTED_PROXIES,
             FORWARDED_HEADER,
+            SCHEME,
         ],
     },
     Section {

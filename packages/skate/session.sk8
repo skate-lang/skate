@@ -63,7 +63,7 @@
 //!   and removes the old one, so an identifier planted before sign-in is
 //!   worthless.
 //!
-//! In tests, `SessionStore.create(Visitor, Database.configure('sqlite::memory:') ?? panic(…))`
+//! In tests, `SessionStore.create(Visitor, SessionBackend.fromDatabase(Database.configure('sqlite::memory:') ?? panic(…)))`
 //! is empty per test. There is no in-memory store, since one would lose
 //! every session on deploy and split them across workers.
 //!
@@ -198,7 +198,7 @@
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.crypto [hash];
 import @skate.errors [DecodeError];
-import @skate.http [EventStream, EventStreamHandler, HttpError, Request, Response];
+import @skate.http [EventStream, EventStreamHandler, Request, Response, TemporaryError];
 import @skate.http.groups [ConnectionGroups];
 import @skate.http.status [Status];
 import @skate.http.websocket [Closed, CloseCode, WebSocket, WebSocketHandler];
@@ -240,11 +240,12 @@ export type SessionStore<$Data> = {
 type Told = { thisProcessOnly: boolean, unreachable: boolean };
 
 /// Sessions holding a `$Data` each. `backend` is where they're kept: by
-/// default the SQLite file `sessions.sqlite` in the working directory (it
-/// must be in `skate.toml`'s `[files] write`), or a `Database` (another
-/// file: `try Database.configure('sqlite:visitors.sqlite')`, or
-/// Postgres), kept as a [DatabaseBackend] keeps it, or a `Redis`, kept
-/// as a [RedisBackend] keeps it, or a [SessionBackend] of your own.
+/// default (`null`) the SQLite file `sessions.sqlite` in the working
+/// directory (it must be in `skate.toml`'s `[files] write`); or a
+/// database, `SessionBackend.fromDatabase(db)` (another file, `try
+/// Database.configure('sqlite:visitors.sqlite')`, or Postgres); or a
+/// Redis server, `SessionBackend.fromRedis(cache)`; or a
+/// [SessionBackend] of your own.
 ///
 /// **Making the store does no I/O**, as `Database.configure` does none:
 /// the file is opened, and its table made, by the first request that
@@ -266,15 +267,14 @@ type Told = { thisProcessOnly: boolean, unreachable: boolean };
 ///
 /// `endedChannel` is the `Channel` a session that ends is announced on,
 /// so that the connections [SessionStore.guard] watches in other
-/// processes close at once. **A `Redis` backend announces on that
-/// server, on `skate:session-ended`, with nothing written**, unless
-/// given another. Any other backend announces nowhere unless given one:
-/// on Postgres, `endedChannel = try Channel.configure(db,
+/// processes close at once. Without one a store announces nowhere: on
+/// Redis, write `endedChannel = try Channel.configure(cache,
+/// 'skate:session-ended')`, and on Postgres `try Channel.configure(db,
 /// 'session_ended')`; one SQLite file is served by one process, which
 /// needs none.
 export constant SessionStore.create = (
     $Data: type extends Data,
-    backend: Database | Redis | SessionBackend | null = null,
+    backend: SessionBackend | null = null,
     lifetime: Duration = Duration.fromDays(14),
     idle: Duration | null = Duration.fromDays(1),
     cookie: string = 'session',
@@ -282,16 +282,8 @@ export constant SessionStore.create = (
     lockWait: Duration = Duration.fromSeconds(5),
     endedChannel: Channel | null = null,
 ): Result<SessionStore<$Data>, Error> => {
-    constant chosen: SessionBackend = match (backend) {
-        db: Database => DatabaseBackend({ db }),
-        server: Redis => RedisBackend({ redis: server }),
-        own: SessionBackend => own,
-        null => DatabaseBackend({ db: try Database.configure('sqlite:sessions.sqlite') }),
-    };
-    mutable announced = endedChannel;
-    if (announced == null && backend is server: Redis) {
-        announced = try Channel.configure(server, 'skate:session-ended');
-    }
+    constant chosen: SessionBackend = backend ??
+        DatabaseBackend({ db: try Database.configure('sqlite:sessions.sqlite') });
     return ok(
         SessionStore({
             backend: chosen,
@@ -302,7 +294,7 @@ export constant SessionStore.create = (
             lockWait,
             connections: ConnectionGroups.create(),
             timers: Timers.create(),
-            endedChannel: announced,
+            endedChannel,
             told: Shared.create(Told({ thisProcessOnly: false, unreachable: false })),
         }),
     );
@@ -340,10 +332,12 @@ export type Session<$Data> = {
 type Stored = { created: Timestamp, seen: Timestamp, data: Json };
 
 /// Another request was still changing this session after `lockWait`: the
-/// client is told to try again (429). Only another request holding the
-/// session is `SessionBusy`; a backend that can't be reached fails with
-/// its own error, a 500.
-export type SessionBusy extends HttpError = {
+/// client is told to try again (429), after `retryAfter`, the store's
+/// `lockWait`, which `answer` writes as `Retry-After`. Only another
+/// request holding the session is `SessionBusy`; a backend that can't be
+/// reached fails with its own error, a 500.
+export type SessionBusy extends TemporaryError = {
+    retryAfter: Duration,
     getter message: string = (self) => 'another request is still changing this session; try again',
     getter status: integer = (self) => Status.tooManyRequests,
 };
@@ -488,7 +482,7 @@ constant lockAs = (
         constant fresh = try Lock.acquire(
             `session/new/{bytes.generateRandom(16).toHex()}`,
             Duration.fromSeconds(0),
-        ).catch((error) => failure(SessionBusy({})));
+        ).catch((error) => failure(SessionBusy({ retryAfter: self.lockWait })));
         return ok(Session({ data: null, id: null, lock: fresh, sessions: self }));
     }
     constant held = try self.locked(keyOf(id));
@@ -504,7 +498,7 @@ constant lockAs = (
 // is its own failure, a 500, since trying again won't help.
 constant locked = (self: SessionStore<$Data>, key: string): Result<Lock, Error> =>
     self.backend.lock(key, self.lockWait).catch((error) =>
-        failure((error is LockBusy) ? SessionBusy({}) : error));
+        failure((error is LockBusy) ? SessionBusy({ retryAfter: self.lockWait }) : error));
 
 /// Changes the session in one call: waits until no other request is
 /// changing it, reads it, stores what `change` makes of its data (`null`
@@ -961,7 +955,8 @@ constant recheckAll = (channel: string, connections: ConnectionGroups): Result<v
 /// still held it then (any other failure is the backend's, and a 500).
 /// One process's lock, `` Lock.acquire(`session/{key}`, wait) ``, will do
 /// for a backend only one process uses. Give one to [SessionStore.create]
-/// as its `backend`.
+/// as its `backend`, as [SessionBackend.fromDatabase] and
+/// [SessionBackend.fromRedis] give the two this file has.
 export type SessionBackend = {
     /// The text kept under `key`, or `null` when there's none.
     load: (self: Self, key: string) => Result<string | null, Error>,
@@ -976,25 +971,42 @@ export type SessionBackend = {
     lock: (self: Self, key: string, wait: Duration) => Result<Lock, Error>,
 };
 
-/// A backend in a database table, `skate_sessions`: `DatabaseBackend({ db })`,
-/// or a `Database` given to [SessionStore.create] as its `backend`. Give
-/// it a `Database` of its own (a second `Database.configure`), so a
-/// handler that rolls back its own transaction can't undo a session's
-/// save, and sessions don't contend with the app's writes. Making one
-/// does no I/O: the table is created by the first query that finds it
-/// missing (two first requests at once both succeed), so loading a
-/// program (`skate serve`, `skate test`) touches no file. Expired
-/// sessions are removed whenever one is created.
+/// Sessions in `db`, in a table, `skate_sessions`. Give it a `Database`
+/// of its own (a second `Database.configure`), so a handler that rolls
+/// back its own transaction can't undo a session's save, and sessions
+/// don't contend with the app's writes. Making one does no I/O: the
+/// table is created by the first query that finds it missing (two first
+/// requests at once both succeed), so loading a program (`skate serve`,
+/// `skate test`) touches no file. Expired sessions are removed whenever
+/// one is created.
 ///
 /// **Its lock is this process's own** (`Lock.acquire`): two processes or
 /// machines on one database (Postgres) can each change a session at
 /// once, and the later save wins. A lock in the database itself, so that
 /// it holds across machines, is **(later)**; until then, sessions shared
 /// by several processes belong in Redis.
-export type DatabaseBackend extends SessionBackend = { db: Database };
+export constant SessionBackend.fromDatabase = (db: Database): SessionBackend =>
+    DatabaseBackend({ db });
 
-/// The session kept under `key`, from the table.
-export constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
+/// Sessions on the Redis server `server`. Each session is one key,
+/// `skate:session:{key}`, which Redis itself removes when the session
+/// expires, and its lock is the server's, so every process using the
+/// server waits for the others. Ended sessions are announced only on an
+/// `endedChannel` given to [SessionStore.create].
+///
+/// **Keep sessions on a server configured to keep what it's given**
+/// (`maxmemory-policy noeviction`), not on one used as a cache, which
+/// drops keys when its memory is full, and with them the visitors'
+/// sessions. Two apps on one server share the key names: give each its
+/// own database number in the URL (`redis://cache.internal/2`).
+export constant SessionBackend.fromRedis = (server: Redis): SessionBackend =>
+    RedisBackend({ redis: server });
+
+// Sessions in a database table, `skate_sessions`.
+type DatabaseBackend extends SessionBackend = { db: Database };
+
+// The session kept under `key`, from the table.
+constant load = (self: DatabaseBackend, key: string): Result<string | null, Error> => {
     constant row = try self.withTable(() =>
         self.db.fetchOneOrNull(
             type { data: string },
@@ -1003,8 +1015,8 @@ export constant load = (self: DatabaseBackend, key: string): Result<string | nul
     return ok(row?.data);
 };
 
-/// Keeps the session under `key` in the table, replacing what was there.
-export constant save = (
+// Keeps the session under `key` in the table, replacing what was there.
+constant save = (
     self: DatabaseBackend,
     key: string,
     text: string,
@@ -1018,23 +1030,19 @@ export constant save = (
         ));
 };
 
-/// Deletes the session under `key` from the table.
-export constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
+// Deletes the session under `key` from the table.
+constant remove = (self: DatabaseBackend, key: string): Result<void, Error> => {
     try self.withTable(() => self.db.execute(sql`DELETE FROM skate_sessions WHERE key = {key}`));
 };
 
-/// Deletes every session that expired at or before `at` from the table.
-export constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
+// Deletes every session that expired at or before `at` from the table.
+constant removeExpired = (self: DatabaseBackend, at: Timestamp): Result<void, Error> => {
     try self.withTable(() =>
         self.db.execute(sql`DELETE FROM skate_sessions WHERE expires <= {at.toMicroseconds()}`));
 };
 
-/// This process's lock on the session under `key`, `Lock.acquire`.
-export constant lock = (
-    self: DatabaseBackend,
-    key: string,
-    wait: Duration,
-): Result<Lock, Error> => {
+// This process's lock on the session under `key`, `Lock.acquire`.
+constant lock = (self: DatabaseBackend, key: string, wait: Duration): Result<Lock, Error> => {
     constant held = try Lock.acquire(`session/{key}`, wait);
     return ok(held);
 };
@@ -1076,28 +1084,18 @@ constant withTable = (
 constant isMissingTable = (error: QueryError): boolean =>
     error.code == '42P01' || error.reason == 'no such table: skate_sessions';
 
-/// A backend on a Redis server: `RedisBackend({ redis })`, or a `Redis`
-/// given to [SessionStore.create] as its `backend`. Each session is one
-/// key, `skate:session:{key}`, which Redis itself removes when the
-/// session expires, so `removeExpired` has nothing to do, and its lock is
-/// the server's, so every process using the server waits for the others.
-///
-/// **Keep sessions on a server configured to keep what it's given**
-/// (`maxmemory-policy noeviction`), not on one used as a cache, which
-/// drops keys when its memory is full, and with them the visitors'
-/// sessions. Two apps on one server share the key names: give each its
-/// own database number in the URL (`redis://cache.internal/2`).
-export type RedisBackend extends SessionBackend = { redis: Redis };
+// Sessions on a Redis server, each one key, `skate:session:{key}`.
+type RedisBackend extends SessionBackend = { redis: Redis };
 
-/// The session kept under `key`, from `skate:session:{key}`.
-export constant load = (self: RedisBackend, key: string): Result<string | null, Error> => {
+// The session kept under `key`, from `skate:session:{key}`.
+constant load = (self: RedisBackend, key: string): Result<string | null, Error> => {
     constant text = try self.redis.call(string | null, redis`GET skate:session:{key}`);
     return ok(text);
 };
 
-/// Sets `skate:session:{key}` to the session, to expire when it does
-/// (`SET … PXAT`), so Redis removes it by itself.
-export constant save = (
+// Sets `skate:session:{key}` to the session, to expire when it does
+// (`SET … PXAT`), so Redis removes it by itself.
+constant save = (
     self: RedisBackend,
     key: string,
     text: string,
@@ -1109,18 +1107,18 @@ export constant save = (
     );
 };
 
-/// Deletes `skate:session:{key}`.
-export constant remove = (self: RedisBackend, key: string): Result<void, Error> => {
+// Deletes `skate:session:{key}`.
+constant remove = (self: RedisBackend, key: string): Result<void, Error> => {
     try self.redis.call(integer, redis`DEL skate:session:{key}`);
 };
 
-/// Does nothing: Redis removes each session at its own expiry.
-export constant removeExpired = (self: RedisBackend, at: Timestamp): Result<void, Error> => {};
+// Does nothing: Redis removes each session at its own expiry.
+constant removeExpired = (self: RedisBackend, at: Timestamp): Result<void, Error> => {};
 
-/// The server's lock on the session, `cache.lock` on
-/// `skate:session-lock:{key}`, so requests in every process using the
-/// server wait for each other.
-export constant lock = (self: RedisBackend, key: string, wait: Duration): Result<Lock, Error> => {
+// The server's lock on the session, `cache.lock` on
+// `skate:session-lock:{key}`, so requests in every process using the
+// server wait for each other.
+constant lock = (self: RedisBackend, key: string, wait: Duration): Result<Lock, Error> => {
     constant held = try self.redis.lock(`skate:session-lock:{key}`, wait);
     return ok(held);
 };

@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
+description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `SessionBackend.fromRedis(server)` keeps sessions there; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
+  COMMENT "// feature: `cache.lock(key, wait)` takes a `Lock` on a Redis server, and `SessionBackend.fromRedis(server)` keeps sessions there; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.redis.sk8\" \"@skate.session.sk8\""
   WHITESPACE "\n"
@@ -132,7 +132,7 @@ SOURCE_FILE
       L_BRACK "["
       IMPORT_ITEM
         NAME_REF
-          IDENT "RedisBackend"
+          IDENT "SessionBackend"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
@@ -894,22 +894,16 @@ SOURCE_FILE
           EQ "="
           WHITESPACE " "
           CALL_EXPR
-            NAME_REF
-              IDENT "RedisBackend"
+            FIELD_EXPR
+              NAME_REF
+                IDENT "SessionBackend"
+              DOT "."
+              NAME_REF
+                IDENT "fromRedis"
             ARG_LIST
               L_PAREN "("
-              OBJECT_EXPR
-                L_CURLY "{"
-                WHITESPACE " "
-                OBJECT_FIELD
-                  NAME_REF
-                    IDENT "redis"
-                  COLON ":"
-                  WHITESPACE " "
-                  NAME_REF
-                    IDENT "nowhere"
-                WHITESPACE " "
-                R_CURLY "}"
+              NAME_REF
+                IDENT "nowhere"
               R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n    "
@@ -966,8 +960,6 @@ SOURCE_FILE
           SEMICOLON ";"
         WHITESPACE "\n\n    "
         BINDING_DECL
-          COMMENT "// A `Redis` is a backend by itself."
-          WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
           IDENT_PAT
@@ -991,7 +983,7 @@ SOURCE_FILE
                 COMMA ","
                 WHITESPACE " "
                 NAME_REF
-                  IDENT "nowhere"
+                  IDENT "backend"
                 COMMA ","
                 WHITESPACE " "
                 NAMED_ARG

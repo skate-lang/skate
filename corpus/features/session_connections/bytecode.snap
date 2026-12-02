@@ -38,7 +38,7 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    16  LoadNull r13
    17  GetField r11, r0, .inner, #0         ; 70:25
    18  Copy r12, r1                         ; 70:41
-   19  Call r11, @skate.session.DatabaseBackend.load ; 70:36
+   19  CallRequired r11, required load, 2   ; 70:36
    20  Move r2, r11
    21  IsFailure r13, r2                    ; 70:21
    22  JumpIfFalse r13, -> 27
@@ -94,7 +94,7 @@ fn index.Recording.load (src/index.sk8) params=2 captures=0 frame=31
    72  Move r20, r22
    73  Call r19, @skate.timestamp.@add      ; 77:43
    74  Move r18, r19
-   75  Call r15, @skate.session.DatabaseBackend.save ; 77:24
+   75  CallRequired r15, required save, 4   ; 77:24
    76  Move r10, r15
    77  IsFailure r23, r10                   ; 77:9
    78  JumpIfFalse r23, -> 83
@@ -148,7 +148,7 @@ fn index.Recording.save (src/index.sk8) params=4 captures=0 frame=22
    36  Move r13, r1                         ; 92:28
    37  Move r14, r2                         ; 92:33
    38  Move r15, r3                         ; 92:39
-   39  Call r12, @skate.session.DatabaseBackend.save ; 92:23
+   39  CallRequired r12, required save, 4   ; 92:23
    40  Move r11, r12
    41  Return r11
 
@@ -157,7 +157,7 @@ fn index.Recording.remove (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=key
     0  GetField r3, r0, .inner, #0          ; 96:5
     1  Move r4, r1                          ; 96:23
-    2  Call r3, @skate.session.DatabaseBackend.remove ; 96:16
+    2  CallRequired r3, required remove, 2  ; 96:16
     3  Move r2, r3
     4  Return r2
 
@@ -166,7 +166,7 @@ fn index.Recording.removeExpired (src/index.sk8) params=2 captures=0 frame=5
     ; r0=self r1=at
     0  GetField r3, r0, .inner, #0          ; 99:5
     1  Move r4, r1                          ; 99:30
-    2  Call r3, @skate.session.DatabaseBackend.removeExpired ; 99:16
+    2  CallRequired r3, required removeExpired, 2 ; 99:16
     3  Move r2, r3
     4  Return r2
 
@@ -176,7 +176,7 @@ fn index.Recording.lock (src/index.sk8) params=3 captures=0 frame=7
     0  GetField r4, r0, .inner, #0          ; 102:5
     1  Move r5, r1                          ; 102:21
     2  Move r6, r2                          ; 102:26
-    3  Call r4, @skate.session.DatabaseBackend.lock ; 102:16
+    3  CallRequired r4, required lock, 3    ; 102:16
     4  Move r3, r4
     5  Return r3
 
@@ -2030,7 +2030,7 @@ fn index.race (src/index.sk8) params=0 captures=0 frame=29
    53  Move r19, r2                         ; 561:47
    54  Call r19, index.keyFor               ; 561:40
    55  Move r17, r19
-   56  Call r16, @skate.session.DatabaseBackend.load ; 561:35
+   56  CallRequired r16, required load, 2   ; 561:35
    57  Move r8, r16
    58  IsFailure r20, r8                    ; 561:21
    59  JumpIfFalse r20, -> 63
@@ -2313,26 +2313,27 @@ fn index.noRace (src/index.sk8) params=0 captures=0 frame=1
 
 fn index.backend (src/index.sk8) params=0 captures=0 frame=15
     ; () => Result<Recording, $Error>
-    0  LoadGlobal r6, g15 db                ; 108:30
-    1  MakeRecord r1, DatabaseBackend, r6   ; 108:28
-    2  LoadBool r7, false                   ; 109:25
-    3  LoadConst r8, type boolean           ; 109:11
-    4  Call r7, @skate.process.Shared.create ; 109:18
-    5  Move r2, r7
-    6  LoadInt r9, 0                        ; 110:26
-    7  LoadConst r10, type integer          ; 110:12
-    8  Call r9, @skate.process.Shared.create ; 110:19
-    9  Move r3, r9
-   10  LoadGlobal r11, g16 noTimes          ; 111:25
-   11  LoadConst r12, type Timestamp[]      ; 111:11
-   12  Call r11, @skate.process.Shared.create ; 111:18
-   13  Move r4, r11
-   14  LoadGlobal r13, g17 noRace           ; 112:27
-   15  LoadConst r14, type null | Racing    ; 112:13
-   16  Call r13, @skate.process.Shared.create ; 112:20
-   17  Move r5, r13
-   18  MakeRecord r0, Recording, r1         ; 107:30
-   19  Return r0
+    0  LoadGlobal r6, g15 db                ; 108:40
+    1  Call r6, @skate.session.SessionBackend.fromDatabase ; 108:27
+    2  Move r1, r6
+    3  LoadBool r7, false                   ; 109:25
+    4  LoadConst r8, type boolean           ; 109:11
+    5  Call r7, @skate.process.Shared.create ; 109:18
+    6  Move r2, r7
+    7  LoadInt r9, 0                        ; 110:26
+    8  LoadConst r10, type integer          ; 110:12
+    9  Call r9, @skate.process.Shared.create ; 110:19
+   10  Move r3, r9
+   11  LoadGlobal r11, g16 noTimes          ; 111:25
+   12  LoadConst r12, type Timestamp[]      ; 111:11
+   13  Call r11, @skate.process.Shared.create ; 111:18
+   14  Move r4, r11
+   15  LoadGlobal r13, g17 noRace           ; 112:27
+   16  LoadConst r14, type null | Racing    ; 112:13
+   17  Call r13, @skate.process.Shared.create ; 112:20
+   18  Move r5, r13
+   19  MakeRecord r0, Recording, r1         ; 107:30
+   20  Return r0
 
 fn index.cache (src/index.sk8) params=0 captures=0 frame=24
     ; () => Result<Redis, $Error>

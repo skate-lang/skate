@@ -483,8 +483,8 @@
 //! choose their own address. So **no header is read unless `skate.toml`
 //! names the proxies**:
 //!
-//! - **By default the client is the peer**, and `X-Forwarded-For`,
-//!   `Forwarded` and `X-Forwarded-Proto` are ignored, whoever sends them.
+//! - **By default the client is the peer**, and `X-Forwarded-For` and
+//!   `Forwarded` are ignored, whoever sends them.
 //!   The first one the server ignores is logged once per start, at
 //!   `warning`, naming the peer and the lines that would trust it:
 //!   ``ignored `x-forwarded-for` from 127.0.0.1, which isn't a trusted
@@ -504,20 +504,16 @@
 //!   leaves the peer; when every entry is a proxy, the leftmost is the
 //!   client. A peer that isn't in the list gets nothing read, whatever it
 //!   sends.
-//! - **The scheme comes with it.** The server speaks plain HTTP (a proxy
-//!   terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-//!   proxy says otherwise: `x-forwarded-proto: https` or the client's
-//!   element's `proto=https` with `forwardedHeader = 'forwarded'` make
-//!   it `'https'`, and the port `host` leaves out is then 443. The same
-//!   header from anyone else changes nothing. **The proxy must set
-//!   `x-forwarded-proto`, replacing the client's** (nginx:
-//!   `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
-//!   header it isn't told to set, so without that line a visitor's own
-//!   `https` arrives as if nginx said it, which the server can't tell
-//!   apart. Two values (the client's and an appending proxy's) can't be
-//!   told apart either, so the scheme is then `'http'`. `proto=` in
-//!   `forwarded` is in the element the proxy wrote, so it needs no such
-//!   line.
+//! - **The scheme is the profile's, never a header's.** The server
+//!   speaks plain HTTP (a proxy terminates TLS), so a request straight
+//!   from a client has `request.url.scheme` `'http'`. A request through
+//!   a trusted proxy has the scheme `[profiles.<name>.http] scheme`
+//!   says, `'https'` or `'http'`, required beside `trustedProxies`, and
+//!   with `'https'` the port `host` leaves out is 443.
+//!   `x-forwarded-proto` and `forwarded`'s `proto=` are never read: a
+//!   proxy passes a client's own `x-forwarded-proto` on unless it's told
+//!   to replace it, and nothing shows who wrote one, so the proxy needn't
+//!   send either.
 //! - **An address may carry the port the proxy saw**
 //!   (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
 //!   some proxies write it: the client is the address.
@@ -858,6 +854,25 @@ export type Response extends Message = { status: integer = 200 };
 /// has a `message` as well as a `status`, and `response.answer(failed)`
 /// answers any `HttpError` with both, whatever its type.
 export type HttpError extends Error = { getter status: integer };
+
+/// An [HttpError] the client may send again after a while, such as a
+/// 429 Too Many Requests or a 503 Service Unavailable: `retryAfter` says
+/// how long to wait, and `answer` writes it as `Retry-After`, in whole
+/// seconds rounded up, in either format, as it writes `allow` for a
+/// [MethodNotAllowed]. `RateLimited` (`@skate.ratelimit`) and
+/// `SessionBusy` (`@skate.session`) are ones; an app's own may be:
+///
+/// ```sk8
+/// import @skate.http.status [Status];
+/// import @skate.timestamp [Duration];
+///
+/// type Maintenance extends TemporaryError = {
+///     getter message: string = (self) => 'down for maintenance; back soon',
+///     getter status: integer = (self) => Status.serviceUnavailable,
+///     getter retryAfter: Duration = (self) => Duration.fromMinutes(10),
+/// };
+/// ```
+export type TemporaryError extends HttpError = { getter retryAfter: Duration };
 
 /// The request's body isn't the kind of content asked for: `contentType`
 /// is what the request said it is (`null` if it didn't say), and
@@ -1446,7 +1461,8 @@ export constant redirect = (
 /// `InvalidBody` an `errors` array with each issue as `{ "pointer":
 /// "/name", "detail": "can't be empty" }` (`{ "parameter": "page", … }`
 /// for an `InvalidQuery`). A 405 carries an `allow` header listing the
-/// methods the page answers. A 500 never says why: as
+/// methods the page answers, and a [TemporaryError] a `retry-after`
+/// header saying how many seconds to wait. A 500 never says why: as
 /// text it has no body, and as JSON it's `{ "title": "Internal Server
 /// Error", "status": 500 }`.
 ///
@@ -1468,7 +1484,21 @@ export constant answer = (
     if (failed is wrongMethod: MethodNotAllowed) {
         response = self.setHeader('allow', wrongMethod.allowed.join(', '));
     }
+    // How long to wait before trying again (RFC 9110 §10.2.3), in either
+    // format.
+    if (failed is temporary: TemporaryError) {
+        response = response.setHeader('retry-after', `{wholeSecondsIn(temporary.retryAfter)}`);
+    }
     return response.answerWith(failed, format);
+};
+
+// `span` in whole seconds, rounded up, and never below 0: what
+// `Retry-After` holds, since waiting less than asked would be refused
+// again.
+constant wholeSecondsIn = (span: Duration): integer => {
+    constant whole = span.toSeconds();
+    return 0 if (whole < 0 || span <= Duration.fromSeconds(0));
+    return (span > Duration.fromSeconds(whole)) ? whole + 1 : whole;
 };
 
 // `answer`, given the response to start from.

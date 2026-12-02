@@ -1079,7 +1079,7 @@ fn fetch_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // together take about what the rows did when they were read.
     for row in found {
         vm.check_limits()?;
-        match decode_row(vm, &ty, &names, &row) {
+        match decode_row(vm, &ty, &names, &row)? {
             Ok(value) => decoded.push(crate::json::gated(vm, &ty, value)?),
             Err(failure) => return Ok(failure),
         }
@@ -1105,7 +1105,7 @@ fn single(vm: &mut Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap
     let ty = row_type(vm, args)?;
     match found.as_slice() {
         [] if none_is_null => Ok(Value::Null),
-        [row] => match decode_row(vm, &ty, &names, row) {
+        [row] => match decode_row(vm, &ty, &names, row)? {
             Ok(value) => crate::json::gated(vm, &ty, value),
             Err(failure) => Ok(failure),
         },
@@ -1139,8 +1139,14 @@ fn row_type(vm: &Vm<'_>, args: Args) -> Result<Rc<TypeDesc>, Trap> {
 /// same names (others are ignored), or the only column for a plain type.
 /// A mismatch is a failed `DecodeError` naming every column that
 /// doesn't fit (a row has only so many, so there's no cap); nothing is
-/// half-filled.
-fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result<Value, Value> {
+/// half-filled. `Err` is the run reaching a limit, as a JSON column is
+/// parsed.
+fn decode_row(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    names: &[String],
+    row: &Row,
+) -> Result<Result<Value, Value>, Trap> {
     let code = vm.code();
     let mut issues = Issues::new(None);
     let mut wanted = |path: &str, expected: &TypeDesc, found: &str| {
@@ -1168,15 +1174,15 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
                 }
                 continue;
             };
-            match decode_column(&field_ty, &row[index]) {
+            match decode_column(vm, &field_ty, &row[index])? {
                 Some(value) => fields.push(value),
-                None => wanted(name, &field_ty, &shown_column(&field_ty, &row[index])),
+                None => wanted(name, &field_ty, &shown_column(vm, &field_ty, &row[index])),
             }
         }
         if !issues.is_empty() {
-            return Err(issues_failure(vm, "DecodeError", issues));
+            return Ok(Err(issues_failure(vm, "DecodeError", issues)));
         }
-        return Ok(Value::record(tag.0, fields));
+        return Ok(Ok(Value::record(tag.0, fields)));
     }
     let [column] = row.as_slice() else {
         let path = names.first().map_or("the row", String::as_str);
@@ -1185,33 +1191,45 @@ fn decode_row(vm: &Vm<'_>, ty: &TypeDesc, names: &[String], row: &Row) -> Result
             ty,
             &format!("{} columns, for a type that takes one", row.len()),
         );
-        return Err(issues_failure(vm, "DecodeError", issues));
+        return Ok(Err(issues_failure(vm, "DecodeError", issues)));
     };
-    match decode_column(ty, column) {
-        Some(value) => Ok(value),
+    match decode_column(vm, ty, column)? {
+        Some(value) => Ok(Ok(value)),
         None => {
-            wanted(&names[0], ty, &shown_column(ty, column));
-            Err(issues_failure(vm, "DecodeError", issues))
+            wanted(&names[0], ty, &shown_column(vm, ty, column));
+            Ok(Err(issues_failure(vm, "DecodeError", issues)))
         }
     }
 }
 
 /// One column as a value of `ty`: an array only into an array type, and
 /// all of it or none.
-fn decode_column(ty: &TypeDesc, column: &Column) -> Option<Value> {
+fn decode_column(vm: &Vm<'_>, ty: &TypeDesc, column: &Column) -> Result<Option<Value>, Trap> {
     if let TypeDesc::Secret(inner) = ty {
-        return decode_column(inner, column).map(Value::secret);
+        return Ok(decode_column(vm, inner, column)?.map(Value::secret));
     }
     match column {
-        Column::One(value) => decode(ty, value),
+        Column::One(value) => decode(vm, ty, value),
         Column::Array(items) => match ty {
-            TypeDesc::Union(members) => members.iter().find_map(|m| decode_column(m, column)),
-            TypeDesc::Array(item) => items
-                .iter()
-                .map(|value| decode(item, value))
-                .collect::<Option<Vec<_>>>()
-                .map(Value::array),
-            _ => None,
+            TypeDesc::Union(members) => {
+                for member in members {
+                    if let Some(value) = decode_column(vm, member, column)? {
+                        return Ok(Some(value));
+                    }
+                }
+                Ok(None)
+            }
+            TypeDesc::Array(item) => {
+                let mut values = Vec::with_capacity(items.len());
+                for value in items {
+                    let Some(decoded) = decode(vm, item, value)? else {
+                        return Ok(None);
+                    };
+                    values.push(decoded);
+                }
+                Ok(Some(Value::array(values)))
+            }
+            _ => Ok(None),
         },
     }
 }
@@ -1227,7 +1245,7 @@ fn array_item(ty: &TypeDesc) -> Option<&TypeDesc> {
 
 /// A column as the error shows it; for an array, the first item that
 /// doesn't fit, since the array itself was what was asked for.
-fn shown_column(expected: &TypeDesc, column: &Column) -> String {
+fn shown_column(vm: &Vm<'_>, expected: &TypeDesc, column: &Column) -> String {
     // What a secret's column held is as secret as the value would be.
     if let TypeDesc::Secret(_) = expected {
         return "a value of another type (not shown: the field is a `Secret`)".to_string();
@@ -1239,7 +1257,7 @@ fn shown_column(expected: &TypeDesc, column: &Column) -> String {
                 items
                     .iter()
                     .enumerate()
-                    .find(|(_, value)| decode(item, value).is_none())
+                    .find(|(_, value)| !matches!(decode(vm, item, value), Ok(Some(_))))
                     .map(|(at, value)| (at, shown(item, value)))
             });
             match misfit {
@@ -1283,15 +1301,34 @@ fn shown(expected: &TypeDesc, value: &SqlValue) -> String {
     }
 }
 
-/// One column as a value of `ty`; `None` if it isn't one.
-fn decode(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
-    use skate_bytecode::Width;
+/// One column as a value of `ty`; `None` if it isn't one. A JSON
+/// column's tree is many times the size of its text (a node for each
+/// `1,`), so it's parsed checking the run's limits as it grows, as a
+/// request's body is, and a huge one stops the run near its memory
+/// limit rather than once it's parsed whole.
+fn decode(vm: &Vm<'_>, ty: &TypeDesc, column: &SqlValue) -> Result<Option<Value>, Trap> {
     match (ty, column) {
-        (TypeDesc::Union(members), _) => members.iter().find_map(|m| decode(m, column)),
-        (TypeDesc::Null, SqlValue::Null) => Some(Value::Null),
+        (TypeDesc::Union(members), _) => {
+            for member in members {
+                if let Some(value) = decode(vm, member, column)? {
+                    return Ok(Some(value));
+                }
+            }
+            Ok(None)
+        }
         // JSON text only. SQLite's `json_extract` gives a JSON number as
         // an INTEGER, which says nothing about whether it was JSON.
-        (TypeDesc::Json, SqlValue::Text(text)) => crate::json::parse(text).ok(),
+        (TypeDesc::Json, SqlValue::Text(text)) => Ok(crate::json::parse_within(vm, text)?.ok()),
+        _ => Ok(decode_plain(ty, column)),
+    }
+}
+
+/// [`decode`] for every type but a union and `Json`, whose values are
+/// the column's size.
+fn decode_plain(ty: &TypeDesc, column: &SqlValue) -> Option<Value> {
+    use skate_bytecode::Width;
+    match (ty, column) {
+        (TypeDesc::Null, SqlValue::Null) => Some(Value::Null),
         // A BLOB only: text in a `bytes` field would need an encoding
         // chosen for it, which is the app's to write out.
         (TypeDesc::Bytes, SqlValue::Blob(data)) => Some(Value::bytes(data.clone())),

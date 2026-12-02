@@ -1,7 +1,7 @@
 # @skate.network
 
 ```sk8
-import @skate.network [IpAddress, InvalidAddress];
+import @skate.network [IpAddress, InvalidAddress, Cidr];
 ```
 
 Needs no [grants](../tools/grants.md).
@@ -9,11 +9,12 @@ Needs no [grants](../tools/grants.md).
 Addresses on a network: [`IpAddress`](#IpAddress), one type for both IPv4 and
 IPv6, so code that keeps or compares addresses (an allowlist, a
 database's host, a rate limit's key) needn't know which family a
-value is in. `import @skate.network [IpAddress];`
+value is in, and [`Cidr`](#Cidr), a range of them (`198.51.100.0/24`).
+`import @skate.network [IpAddress];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`bytes`](#IpAddress.bytes) · [`version`](#IpAddress.version)
+**All names:** [`@compare(Cidr,Cidr)`](#@compare(Cidr,Cidr)) · [`@compare(IpAddress,IpAddress)`](#@compare(IpAddress,IpAddress)) · [`@toString(Cidr)`](#@toString(Cidr)) · [`@toString(IpAddress)`](#@toString(IpAddress)) · [`Cidr`](#Cidr) · [`Cidr.fromAddress`](#Cidr.fromAddress) · [`Cidr.parse`](#Cidr.parse) · [`InvalidAddress`](#InvalidAddress) · [`IpAddress`](#IpAddress) · [`IpAddress.parse`](#IpAddress.parse) · [`address`](#Cidr.address) · [`bytes`](#IpAddress.bytes) · [`contains`](#Cidr.contains) · [`prefixLength`](#Cidr.prefixLength) · [`version`](#IpAddress.version)
 
 `IpAddress.parse('203.0.113.9')` and `IpAddress.parse('2001:db8::1')`
 give an `IpAddress`; `{address}` in a template writes it back in its
@@ -48,8 +49,42 @@ constant normalized = (text: string): Result<string, InvalidAddress> =>
 - **A request's client is an `IpAddress`**: `request.clientAddress`,
   read behind a list of trusted proxies
   ([*The client's address*](http.md#client-address)).
-- **(later):** ranges (`10.0.0.0/8`) as a type, ports, an address
-  from its bytes, and the IPv4 address inside a mapped one.
+- **(later):** ports, an address from its bytes, and the IPv4
+  address inside a mapped one.
+
+#### IP ranges {#ip-ranges}
+
+A [`Cidr`](#Cidr) is a range of addresses written as CIDR: the first address,
+`/`, and how many of its leading bits every address in the range
+shares, its prefix length.
+
+```sk8
+// Whether a client is on the office network.
+constant office = Cidr.parse('198.51.100.0/24') ?? panic('a range');
+
+constant isInOffice = (client: IpAddress): boolean => office.contains(client);
+
+// One key per IPv6 client network (`2001:db8:1:2::/64`), since a
+// client is usually given the whole /64, and per IPv4 address.
+constant keyOf = (client: IpAddress): string => `{Cidr.fromAddress(client)}`;
+```
+
+- **A range is written from its first address**: `198.51.100.7/24`
+  is refused, and the reason gives the range it's in,
+  `198.51.100.0/24`. A bare address is refused too, with its range
+  of one, `/32` or `/128`.
+- **A range holds addresses of its own family only.** `0.0.0.0/0`
+  doesn't contain an IPv6 address, and an IPv4 range doesn't contain
+  an IPv4-mapped one (`::ffff:192.0.2.1`), as `IpAddress`'s `==`
+  keeps the two apart.
+- **`==` compares ranges**, and the orderings put IPv4 ranges first,
+  then go by first address, then the wider range first:
+  `10.0.0.0/8 < 10.0.0.0/16 < 10.1.0.0/16`.
+- **A `Cidr` isn't `Data`**, as an `IpAddress` isn't: write
+  `` `{range}` `` into a `string` field and read it back with
+  [`Cidr.parse`](#Cidr.parse).
+- **(later):** whether a range contains another, whether two
+  overlap, splitting one and going through its addresses.
 
 ## Types {#types}
 
@@ -131,6 +166,94 @@ Every spelling of one address is written the same way, and what's
 written reads back as the same address. A mapped address keeps its
 IPv4 tail: `::ffff:192.0.2.1`.
 
+### Cidr {#Cidr}
+
+```sk8
+type Cidr = opaque(bytes)
+```
+
+A range of IP addresses, written as CIDR: `198.51.100.0/24` is every
+address whose first 24 bits are `198.51.100`'s, and `2001:db8::/32`
+every one starting `2001:db8:`. What it holds is the first address's
+bytes and the prefix length.
+
+#### Cidr.parse {#Cidr.parse}
+
+```sk8
+constant Cidr.parse = (text: string): Result<Cidr, InvalidAddress>
+```
+
+`text` read as a range: an address as [`IpAddress.parse`](#IpAddress.parse) reads it,
+`/`, and a prefix length, a whole number from 0 to 32 for IPv4 or to
+128 for IPv6, without leading zeros.
+
+**It reads nothing else**, and each refusal is an [`InvalidAddress`](#InvalidAddress)
+(its `kind` is `'range'`) whose `reason` says what to write instead:
+an address with bits set past the prefix (`198.51.100.7/24`, which
+is in `198.51.100.0/24`), a bare address (its range of one is
+`192.0.2.1/32`, or `/128` for IPv6), a prefix too long for the
+family (`10.0.0.0/33`) or with a leading zero (`/08`), and anything
+[`IpAddress.parse`](#IpAddress.parse) refuses before the `/`.
+
+#### Cidr.fromAddress {#Cidr.fromAddress}
+
+```sk8
+constant Cidr.fromAddress = (address: IpAddress, ipv4Bits: integer = 32, ipv6Bits: integer = 64): Cidr
+```
+
+The range `address` is in, of `ipv4Bits` for an IPv4 address and
+`ipv6Bits` for an IPv6 one: by default the address alone for IPv4,
+and its `/64` for IPv6, since a client is usually given a whole `/64`
+and can move between its addresses at will. A number of bits past
+the family's (33 for IPv4, 129 for IPv6) panics.
+
+#### contains {#Cidr.contains}
+
+```sk8
+constant contains = (self: Cidr, address: IpAddress): boolean
+```
+
+Whether `address` is in this range: the same family, and the same
+first `prefixLength` bits. An IPv4 range never contains an IPv6
+address, an IPv4-mapped one (`::ffff:192.0.2.1`) included.
+
+#### address {#Cidr.address}
+
+```sk8
+property address = (self: Cidr): IpAddress
+```
+
+The range's first address: `10.0.0.0` for `10.0.0.0/8`.
+
+#### prefixLength {#Cidr.prefixLength}
+
+```sk8
+property prefixLength = (self: Cidr): integer
+```
+
+How many leading bits every address in the range shares: `8` for
+`10.0.0.0/8`.
+
+#### @compare(Cidr,Cidr) {#@compare(Cidr,Cidr)}
+
+```sk8
+constant @compare = (left: Cidr, right: Cidr): Ordering
+```
+
+IPv4 ranges come before IPv6 ones; within a family, ranges are in
+order of their first address, and of two with the same first
+address the wider comes first: `10.0.0.0/8 < 10.0.0.0/16`.
+
+#### @toString(Cidr) {#@toString(Cidr)}
+
+```sk8
+constant @toString = (self: Cidr): string
+```
+
+`{range}` in a template writes the first address in its canonical
+text, `/` and the prefix length: `2001:db8::/32`. What's written
+reads back as the same range.
+
 ## Errors {#errors}
 
 ### InvalidAddress {#InvalidAddress}
@@ -139,11 +262,15 @@ IPv4 tail: `::ffff:192.0.2.1`.
 type InvalidAddress extends Error = {
     text: string,
     reason: string,
+    kind: 'address' | 'range' = 'address',
     getter message: string,
 }
 ```
 
 Text that isn't an IP address: `reason` says why, and what to write
 instead where there's one thing it could have meant.
+
+`kind` says which was asked for: `'address'` from
+[`IpAddress.parse`](#IpAddress.parse), `'range'` from [`Cidr.parse`](#Cidr.parse).
 
 Source: `packages/skate/network.sk8`

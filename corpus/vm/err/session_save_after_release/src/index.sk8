@@ -4,7 +4,7 @@
 // for it too.
 
 import @skate.http [Request];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [Database];
 import @skate.test [createResponse];
 
@@ -12,7 +12,8 @@ type Visitor = { name: string };
 
 export constant main = (): string => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant sessions = SessionStore.create(Visitor, db) ?? panic('create');
+    constant sessions = SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ??
+        panic('create');
     constant session = sessions.lock(Request.create('GET', '/')) ?? panic('lock');
     session.release();
     session.save(createResponse(), Visitor({ name: 'Ada' })) ?? panic('save');

@@ -50,7 +50,7 @@ fn index.run(): Result<{ kind: string, roundTrip: string, same: boolean, textCol
         let matched%9: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = fromText%8
         if(test(matched%9 is Error), {
             let failed%10: Error = downcast(matched%9 to Error)
-            call_required r2(failed%10)
+            call_required r3(failed%10)
         }, if(test(matched%9 is Stored), "read", unreachable))
     }
     return ok(record { kind%5, call @skate.bytes.bytes.toHex(stored%7.data#1), equal(stored%7.data#1, call index.sample()), textColumn%11 })

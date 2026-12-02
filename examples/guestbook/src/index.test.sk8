@@ -11,7 +11,7 @@
 import @skate.http [Headers, Request, Response];
 import @skate.json [Json];
 import @skate.log [log];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [sql, Database];
 import @skate.test [describe, test, assert, assertEqual, readLog, createResponse];
 import index [app, Context, Visitor];
@@ -26,7 +26,11 @@ constant createEmptyDatabase = (): Database =>
 // the same private database as the entries.
 constant contextOf = (
     db: Database,
-): Context => ({ db, log, sessions: SessionStore.create(Visitor, db) ?? panic('settings') });
+): Context => ({
+    db,
+    log,
+    sessions: SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ?? panic('settings'),
+});
 
 // A private database as the server leaves its own before the first
 // request: the app's `onStart` has run on it once, and made the table.

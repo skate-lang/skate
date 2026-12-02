@@ -1,0 +1,640 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `RateLimiter` in this process passes `limit` counts of a key in its window and refuses the next with `RateLimited`, a 429 whose `Retry-After` is what's left of the window, rounded up; `check` fails exactly when the next `count` would and counts nothing; a window starts at the key's first count and a count once it ends starts another; `reset` forgets one key; keys and limiters are kept apart; past `capacity` the key nearest its window's end is forgotten, logged once; a backend of your own is handed the limiter's name and the hash of the key, never the key"
+---
+global g15 tries = index.tries
+global g16 small = index.small
+global g17 noKeys = index.noKeys
+
+fn index.outcome (src/index.sk8) params=1 captures=0 frame=9
+    ; (result: Result<void, Error>) => string
+    ; r0=result r1=tested r2=tested r3=failed
+    0  Copy r1, r0                          ; 17:9
+    1  IsFailure r5, r1
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, RateLimited
+    6  JumpIfFalse r4, -> 9
+    7  LoadConst r7, "refused"              ; 18:16
+    8  Return r7
+    9  Move r2, r0                          ; 20:9
+   10  IsFailure r5, r2
+   11  LoadBool r4, false
+   12  JumpIfFalse r5, -> 15
+   13  UnwrapFailure r6, r2
+   14  IsTag r4, r6, Error
+   15  JumpIfFalse r4, -> 18
+   16  UnwrapFailure r3, r2
+   17  LoadBool r4, true
+   18  JumpIfFalse r4, -> 23
+   19  Move r8, r3                          ; 21:16
+   20  CallRequired r8, required message, 1 ; 21:23
+   21  Move r7, r8
+   22  Return r7
+   23  LoadConst r4, "ok"                   ; 23:12
+   24  Return r4
+
+fn index.answered (src/index.sk8) params=1 captures=0 frame=27
+    ; (result: Result<void, Error>) => string
+    ; r0=result r1=tested r2=refused r3=arg0 r4=arg1 r5=arg2 r6=sent r7=result
+    0  Move r1, r0                          ; 28:9
+    1  IsFailure r9, r1
+    2  LoadBool r8, false
+    3  JumpIfFalse r9, -> 6
+    4  UnwrapFailure r10, r1
+    5  IsTag r8, r10, RateLimited
+    6  JumpIfFalse r8, -> 9
+    7  UnwrapFailure r2, r1
+    8  LoadBool r8, true
+    9  JumpIfFalse r8, -> 47
+   10  Call r11, @skate.test.createResponse ; 29:25
+   11  Move r3, r11
+   12  Move r4, r2                          ; 29:49
+   13  Copy r12, r3                         ; 29:25
+   14  Copy r13, r4                         ; 29:49
+   15  Call r12, @skate.http.answer#default.format ; 29:25
+   16  Move r5, r12
+   17  Move r14, r3
+   18  Move r15, r4                         ; 29:49
+   19  Move r16, r5                         ; 29:25
+   20  Call r14, @skate.http.Response.answer ; 29:42
+   21  Move r6, r14
+   22  GetField r16, r6, .status, #2        ; 30:18
+   23  ToText r15, r16, s64
+   24  LoadConst r17, " "                   ; 30:16
+   25  ConcatStr r14, r15, r17
+   26  GetField r19, r6, .headers, #0       ; 30:32
+   27  LoadConst r20, "retry-after"         ; 30:49
+   28  Call r19, @skate.http.Headers.get    ; 30:45
+   29  Move r18, r19
+   30  IsNull r21, r18                      ; 30:32
+   31  JumpIfFalse r21, -> 33
+   32  LoadConst r18, "none"                ; 30:67
+   33  ConcatStr r13, r14, r18              ; 30:16
+   34  LoadConst r22, " "
+   35  ConcatStr r12, r13, r22
+   36  GetField r24, r6, .body, #1          ; 30:83
+   37  CallNative r24, native text_from_bytes, 1 ; 30:76
+   38  Move r7, r24
+   39  IsFailure r25, r7
+   40  JumpIfFalse r25, -> 44
+   41  LoadConst r26, "the body is text"    ; 30:103
+   42  PanicWithCause r26, r7               ; 30:97
+   43  Jump -> 45                           ; 30:76
+   44  UnwrapOk r23, r7
+   45  ConcatStr r11, r12, r23              ; 30:16
+   46  Return r11
+   47  LoadConst r8, "passed"               ; 32:12
+   48  Return r8
+
+fn index.Recording.count (src/index.sk8) params=3 captures=0 frame=8
+    ; (self: Recording, key: string, window: Duration) => Result<RateCount, Error>
+    ; r0=self r1=key r2=window r3=keys
+    0  GetField r4, r0, .keys, #0           ; 40:20
+    1  Call r4, @skate.process.Shared.get   ; 40:30
+    2  Move r3, r4
+    3  Move r6, r1                          ; 41:15
+    4  Move r5, r3                          ; 41:5
+    5  Call r5, @skate.array.$Item[].push   ; 41:10
+    6  Move r3, r6
+    7  Move r4, r5
+    8  GetField r5, r0, .keys, #0           ; 42:5
+    9  Move r6, r3                          ; 42:19
+   10  Call r5, @skate.process.Shared.set   ; 42:15
+   11  Move r4, r5
+   12  LoadInt r6, 1                        ; 43:34
+   13  Move r7, r2                          ; 43:48
+   14  MakeRecord r5, RateCount, r6         ; 43:25
+   15  MakeOk r4, r5                        ; 43:12
+   16  Return r4
+
+fn index.Recording.read (src/index.sk8) params=2 captures=0 frame=4
+    ; (self: Recording, key: string) => Result<null | RateCount, Error>
+    ; r0=self r1=key
+    0  LoadNull r3                          ; 46:87
+    1  MakeOk r2, r3                        ; 46:84
+    2  Return r2
+
+fn index.Recording.reset (src/index.sk8) params=2 captures=0 frame=4
+    ; (self: Recording, key: string) => Result<void, Error>
+    ; r0=self r1=key
+    0  LoadNull r3                          ; 48:73
+    1  MakeOk r2, r3
+    2  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=78
+    ; () => { answered: string, checked: string, counted: string, evicted: string, hashed: string[], logged: string[], other: string, reset: string, retry: string, windows: string }
+    ; r0=counted r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=elsewhere r7=other r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=checks r14=result r15=result r16=before r17=result r18=checked r19=arg0 r20=arg1 r21=arg2 r22=arg3 r23=arg4 r24=once r25=result r26=refusal r27=retry r28=arg0 r29=arg1 r30=arg2 r31=arg3 r32=arg4 r33=window r34=result r35=during r36=after r37=windows r38=arg0 r39=arg1 r40=arg2 r41=arg3 r42=arg4 r43=resets r44=result r45=result r46=reset r47=result r48=result r49=result r50=evicted r51=keys r52=arg0 r53=arg1 r54=arg2 r55=arg3 r56=arg4 r57=recorded r58=result
+    0  LoadInt r61, 0                       ; 63:38
+    1  Call r61, @skate.timestamp.Duration.fromSeconds ; 63:26
+    2  Move r60, r61
+    3  Call r60, @skate.test.advanceTime    ; 63:5
+    4  Move r59, r60
+    5  LoadGlobal r68, g15 tries            ; 67:9
+    6  LoadConst r69, "198.51.100.7"        ; 67:21
+    7  Call r68, @skate.ratelimit.RateLimiter.count ; 67:15
+    8  Move r63, r68
+    9  LoadGlobal r70, g15 tries            ; 68:9
+   10  LoadConst r71, "198.51.100.7"        ; 68:21
+   11  Call r70, @skate.ratelimit.RateLimiter.count ; 68:15
+   12  Move r64, r70
+   13  LoadGlobal r72, g15 tries            ; 69:9
+   14  LoadConst r73, "198.51.100.7"        ; 69:21
+   15  Call r72, @skate.ratelimit.RateLimiter.count ; 69:15
+   16  Move r65, r72
+   17  LoadGlobal r74, g15 tries            ; 70:9
+   18  LoadConst r75, "198.51.100.7"        ; 70:21
+   19  Call r74, @skate.ratelimit.RateLimiter.count ; 70:15
+   20  Move r66, r74
+   21  LoadGlobal r76, g15 tries            ; 71:9
+   22  LoadConst r77, "198.51.100.7"        ; 71:21
+   23  Call r76, @skate.ratelimit.RateLimiter.count ; 71:15
+   24  Move r67, r76
+   25  MakeArray r61, r63, 5                ; 66:24
+   26  MakeClosure r62, index.outcome       ; 72:11
+   27  Call r61, @skate.array.$Item[].map   ; 72:7
+   28  Move r59, r61
+   29  LoadConst r60, " "                   ; 72:25
+   30  Call r59, @skate.array.string[].join ; 72:20
+   31  Move r0, r59
+   32  LoadConst r1, "elsewhere"            ; 74:45
+   33  LoadInt r2, 3                        ; 74:58
+   34  LoadInt r59, 3                       ; 74:82
+   35  Call r59, @skate.timestamp.Duration.fromSeconds ; 74:70
+   36  Move r3, r59
+   37  Copy r60, r1                         ; 74:45
+   38  Copy r61, r2                         ; 74:58
+   39  Copy r62, r3                         ; 74:61
+   40  Call r60, @skate.ratelimit.RateLimiter.create#default.backend ; 74:26
+   41  Move r4, r60
+   42  Copy r63, r1                         ; 74:45
+   43  Copy r64, r2                         ; 74:58
+   44  Copy r65, r3                         ; 74:61
+   45  Copy r66, r4                         ; 74:26
+   46  Call r63, @skate.ratelimit.RateLimiter.create#default.capacity
+   47  Move r5, r63
+   48  Move r67, r1                         ; 74:45
+   49  Move r68, r2                         ; 74:58
+   50  Move r69, r3                         ; 74:61
+   51  Move r70, r4                         ; 74:26
+   52  Move r71, r5
+   53  Call r67, @skate.ratelimit.RateLimiter.create ; 74:38
+   54  Move r6, r67
+   55  LoadGlobal r62, g15 tries            ; 75:32
+   56  LoadConst r63, "198.51.100.8"        ; 75:44
+   57  Call r62, @skate.ratelimit.RateLimiter.count ; 75:38
+   58  Move r61, r62
+   59  Call r61, index.outcome              ; 75:24
+   60  Move r60, r61
+   61  LoadConst r64, " "                   ; 75:22
+   62  ConcatStr r59, r60, r64
+   63  Move r67, r6                         ; 75:71
+   64  LoadConst r68, "198.51.100.7"        ; 75:87
+   65  Call r67, @skate.ratelimit.RateLimiter.count ; 75:81
+   66  Move r66, r67
+   67  Call r66, index.outcome              ; 75:63
+   68  Move r65, r66
+   69  ConcatStr r7, r59, r65               ; 75:22
+   70  LoadConst r8, "checks"               ; 79:42
+   71  LoadInt r9, 3                        ; 79:52
+   72  LoadInt r59, 3                       ; 79:76
+   73  Call r59, @skate.timestamp.Duration.fromSeconds ; 79:64
+   74  Move r10, r59
+   75  Copy r60, r8                         ; 79:42
+   76  Copy r61, r9                         ; 79:52
+   77  Copy r62, r10                        ; 79:55
+   78  Call r60, @skate.ratelimit.RateLimiter.create#default.backend ; 79:23
+   79  Move r11, r60
+   80  Copy r63, r8                         ; 79:42
+   81  Copy r64, r9                         ; 79:52
+   82  Copy r65, r10                        ; 79:55
+   83  Copy r66, r11                        ; 79:23
+   84  Call r63, @skate.ratelimit.RateLimiter.create#default.capacity
+   85  Move r12, r63
+   86  Move r67, r8                         ; 79:42
+   87  Move r68, r9                         ; 79:52
+   88  Move r69, r10                        ; 79:55
+   89  Move r70, r11                        ; 79:23
+   90  Move r71, r12
+   91  Call r67, @skate.ratelimit.RateLimiter.create ; 79:35
+   92  Move r13, r67
+   93  Copy r60, r13                        ; 80:5
+   94  LoadConst r61, "k"                   ; 80:18
+   95  Call r60, @skate.ratelimit.RateLimiter.count ; 80:12
+   96  Move r14, r60
+   97  IsFailure r62, r14                   ; 80:5
+   98  JumpIfFalse r62, -> 102
+   99  LoadConst r63, "first"               ; 80:32
+  100  PanicWithCause r63, r14              ; 80:26
+  101  Jump -> 103                          ; 80:5
+  102  UnwrapOk r59, r14
+  103  Copy r60, r13                        ; 81:5
+  104  LoadConst r61, "k"                   ; 81:18
+  105  Call r60, @skate.ratelimit.RateLimiter.count ; 81:12
+  106  Move r15, r60
+  107  IsFailure r62, r15                   ; 81:5
+  108  JumpIfFalse r62, -> 112
+  109  LoadConst r63, "second"              ; 81:32
+  110  PanicWithCause r63, r15              ; 81:26
+  111  Jump -> 113                          ; 81:5
+  112  UnwrapOk r59, r15
+  113  Copy r60, r13                        ; 82:31
+  114  LoadConst r61, "k"                   ; 82:44
+  115  Call r60, @skate.ratelimit.RateLimiter.check ; 82:38
+  116  Move r59, r60
+  117  Call r59, index.outcome              ; 82:23
+  118  Move r16, r59
+  119  Copy r60, r13                        ; 83:5
+  120  LoadConst r61, "k"                   ; 83:18
+  121  Call r60, @skate.ratelimit.RateLimiter.count ; 83:12
+  122  Move r17, r60
+  123  IsFailure r62, r17                   ; 83:5
+  124  JumpIfFalse r62, -> 128
+  125  LoadConst r63, "third"               ; 83:32
+  126  PanicWithCause r63, r17              ; 83:26
+  127  Jump -> 129                          ; 83:5
+  128  UnwrapOk r59, r17
+  129  LoadConst r62, " "                   ; 84:24
+  130  ConcatStr r61, r16, r62
+  131  Copy r65, r13                        ; 84:43
+  132  LoadConst r66, "k"                   ; 84:56
+  133  Call r65, @skate.ratelimit.RateLimiter.check ; 84:50
+  134  Move r64, r65
+  135  Call r64, index.outcome              ; 84:35
+  136  Move r63, r64
+  137  ConcatStr r60, r61, r63              ; 84:24
+  138  LoadConst r67, " "
+  139  ConcatStr r59, r60, r67
+  140  Move r70, r13                        ; 84:72
+  141  LoadConst r71, "k"                   ; 84:85
+  142  Call r70, @skate.ratelimit.RateLimiter.count ; 84:79
+  143  Move r69, r70
+  144  Call r69, index.outcome              ; 84:64
+  145  Move r68, r69
+  146  ConcatStr r18, r59, r68              ; 84:24
+  147  LoadConst r19, "once"                ; 87:40
+  148  LoadInt r20, 1                       ; 87:48
+  149  LoadInt r59, 3                       ; 87:72
+  150  Call r59, @skate.timestamp.Duration.fromSeconds ; 87:60
+  151  Move r21, r59
+  152  Copy r60, r19                        ; 87:40
+  153  Copy r61, r20                        ; 87:48
+  154  Copy r62, r21                        ; 87:51
+  155  Call r60, @skate.ratelimit.RateLimiter.create#default.backend ; 87:21
+  156  Move r22, r60
+  157  Copy r63, r19                        ; 87:40
+  158  Copy r64, r20                        ; 87:48
+  159  Copy r65, r21                        ; 87:51
+  160  Copy r66, r22                        ; 87:21
+  161  Call r63, @skate.ratelimit.RateLimiter.create#default.capacity
+  162  Move r23, r63
+  163  Move r67, r19                        ; 87:40
+  164  Move r68, r20                        ; 87:48
+  165  Move r69, r21                        ; 87:51
+  166  Move r70, r22                        ; 87:21
+  167  Move r71, r23
+  168  Call r67, @skate.ratelimit.RateLimiter.create ; 87:33
+  169  Move r24, r67
+  170  Copy r60, r24                        ; 88:5
+  171  LoadConst r61, "k"                   ; 88:16
+  172  Call r60, @skate.ratelimit.RateLimiter.count ; 88:10
+  173  Move r25, r60
+  174  IsFailure r62, r25                   ; 88:5
+  175  JumpIfFalse r62, -> 179
+  176  LoadConst r63, "first"               ; 88:30
+  177  PanicWithCause r63, r25              ; 88:24
+  178  Jump -> 180                          ; 88:5
+  179  UnwrapOk r59, r25
+  180  Copy r60, r24                        ; 89:33
+  181  LoadConst r61, "k"                   ; 89:44
+  182  Call r60, @skate.ratelimit.RateLimiter.count ; 89:38
+  183  Move r59, r60
+  184  Call r59, index.answered             ; 89:24
+  185  Move r26, r59
+  186  LoadInt r61, 1500                    ; 92:43
+  187  Call r61, @skate.timestamp.Duration.fromMilliseconds ; 92:26
+  188  Move r60, r61
+  189  Call r60, @skate.test.advanceTime    ; 92:5
+  190  Move r59, r60
+  191  Move r60, r24                        ; 93:31
+  192  LoadConst r61, "k"                   ; 93:42
+  193  Call r60, @skate.ratelimit.RateLimiter.count ; 93:36
+  194  Move r59, r60
+  195  Call r59, index.answered             ; 93:22
+  196  Move r27, r59
+  197  LoadConst r28, "window"              ; 98:42
+  198  LoadInt r29, 1                       ; 98:52
+  199  LoadInt r59, 3                       ; 98:76
+  200  Call r59, @skate.timestamp.Duration.fromSeconds ; 98:64
+  201  Move r30, r59
+  202  Copy r60, r28                        ; 98:42
+  203  Copy r61, r29                        ; 98:52
+  204  Copy r62, r30                        ; 98:55
+  205  Call r60, @skate.ratelimit.RateLimiter.create#default.backend ; 98:23
+  206  Move r31, r60
+  207  Copy r63, r28                        ; 98:42
+  208  Copy r64, r29                        ; 98:52
+  209  Copy r65, r30                        ; 98:55
+  210  Copy r66, r31                        ; 98:23
+  211  Call r63, @skate.ratelimit.RateLimiter.create#default.capacity
+  212  Move r32, r63
+  213  Move r67, r28                        ; 98:42
+  214  Move r68, r29                        ; 98:52
+  215  Move r69, r30                        ; 98:55
+  216  Move r70, r31                        ; 98:23
+  217  Move r71, r32
+  218  Call r67, @skate.ratelimit.RateLimiter.create ; 98:35
+  219  Move r33, r67
+  220  Copy r60, r33                        ; 99:5
+  221  LoadConst r61, "k"                   ; 99:18
+  222  Call r60, @skate.ratelimit.RateLimiter.count ; 99:12
+  223  Move r34, r60
+  224  IsFailure r62, r34                   ; 99:5
+  225  JumpIfFalse r62, -> 229
+  226  LoadConst r63, "first"               ; 99:32
+  227  PanicWithCause r63, r34              ; 99:26
+  228  Jump -> 230                          ; 99:5
+  229  UnwrapOk r59, r34
+  230  LoadInt r61, 2                       ; 100:38
+  231  Call r61, @skate.timestamp.Duration.fromSeconds ; 100:26
+  232  Move r60, r61
+  233  Call r60, @skate.test.advanceTime    ; 100:5
+  234  Move r59, r60
+  235  Copy r60, r33                        ; 101:31
+  236  LoadConst r61, "k"                   ; 101:44
+  237  Call r60, @skate.ratelimit.RateLimiter.count ; 101:38
+  238  Move r59, r60
+  239  Call r59, index.outcome              ; 101:23
+  240  Move r35, r59
+  241  LoadInt r61, 1                       ; 102:38
+  242  Call r61, @skate.timestamp.Duration.fromSeconds ; 102:26
+  243  Move r60, r61
+  244  Call r60, @skate.test.advanceTime    ; 102:5
+  245  Move r59, r60
+  246  Copy r60, r33                        ; 103:30
+  247  LoadConst r61, "k"                   ; 103:43
+  248  Call r60, @skate.ratelimit.RateLimiter.count ; 103:37
+  249  Move r59, r60
+  250  Call r59, index.outcome              ; 103:22
+  251  Move r36, r59
+  252  LoadConst r64, " "                   ; 104:24
+  253  ConcatStr r63, r35, r64
+  254  ConcatStr r62, r63, r36
+  255  LoadConst r65, " "
+  256  ConcatStr r61, r62, r65
+  257  Copy r68, r33                        ; 104:51
+  258  LoadConst r69, "j"                   ; 104:64
+  259  Call r68, @skate.ratelimit.RateLimiter.check ; 104:58
+  260  Move r67, r68
+  261  Call r67, index.outcome              ; 104:43
+  262  Move r66, r67
+  263  ConcatStr r60, r61, r66              ; 104:24
+  264  LoadConst r70, " "
+  265  ConcatStr r59, r60, r70
+  266  Move r73, r33                        ; 104:80
+  267  LoadConst r74, "k"                   ; 104:93
+  268  Call r73, @skate.ratelimit.RateLimiter.count ; 104:87
+  269  Move r72, r73
+  270  Call r72, index.outcome              ; 104:72
+  271  Move r71, r72
+  272  ConcatStr r37, r59, r71              ; 104:24
+  273  LoadConst r38, "resets"              ; 107:42
+  274  LoadInt r39, 1                       ; 107:52
+  275  LoadInt r59, 30                      ; 107:76
+  276  Call r59, @skate.timestamp.Duration.fromSeconds ; 107:64
+  277  Move r40, r59
+  278  Copy r60, r38                        ; 107:42
+  279  Copy r61, r39                        ; 107:52
+  280  Copy r62, r40                        ; 107:55
+  281  Call r60, @skate.ratelimit.RateLimiter.create#default.backend ; 107:23
+  282  Move r41, r60
+  283  Copy r63, r38                        ; 107:42
+  284  Copy r64, r39                        ; 107:52
+  285  Copy r65, r40                        ; 107:55
+  286  Copy r66, r41                        ; 107:23
+  287  Call r63, @skate.ratelimit.RateLimiter.create#default.capacity
+  288  Move r42, r63
+  289  Move r67, r38                        ; 107:42
+  290  Move r68, r39                        ; 107:52
+  291  Move r69, r40                        ; 107:55
+  292  Move r70, r41                        ; 107:23
+  293  Move r71, r42
+  294  Call r67, @skate.ratelimit.RateLimiter.create ; 107:35
+  295  Move r43, r67
+  296  Copy r60, r43                        ; 108:5
+  297  LoadConst r61, "k"                   ; 108:18
+  298  Call r60, @skate.ratelimit.RateLimiter.count ; 108:12
+  299  Move r44, r60
+  300  IsFailure r62, r44                   ; 108:5
+  301  JumpIfFalse r62, -> 305
+  302  LoadConst r63, "first"               ; 108:32
+  303  PanicWithCause r63, r44              ; 108:26
+  304  Jump -> 306                          ; 108:5
+  305  UnwrapOk r59, r44
+  306  Copy r60, r43                        ; 109:5
+  307  LoadConst r61, "k"                   ; 109:18
+  308  Call r60, @skate.ratelimit.RateLimiter.reset ; 109:12
+  309  Move r45, r60
+  310  IsFailure r62, r45                   ; 109:5
+  311  JumpIfFalse r62, -> 315
+  312  LoadConst r63, "reset"               ; 109:32
+  313  PanicWithCause r63, r45              ; 109:26
+  314  Jump -> 316                          ; 109:5
+  315  UnwrapOk r59, r45
+  316  Copy r62, r43                        ; 110:32
+  317  LoadConst r63, "k"                   ; 110:45
+  318  Call r62, @skate.ratelimit.RateLimiter.check ; 110:39
+  319  Move r61, r62
+  320  Call r61, index.outcome              ; 110:24
+  321  Move r60, r61
+  322  LoadConst r64, " "                   ; 110:22
+  323  ConcatStr r59, r60, r64
+  324  Move r67, r43                        ; 110:61
+  325  LoadConst r68, "k"                   ; 110:74
+  326  Call r67, @skate.ratelimit.RateLimiter.count ; 110:68
+  327  Move r66, r67
+  328  Call r66, index.outcome              ; 110:53
+  329  Move r65, r66
+  330  ConcatStr r46, r59, r65              ; 110:22
+  331  LoadGlobal r60, g16 small            ; 114:5
+  332  LoadConst r61, "a"                   ; 114:17
+  333  Call r60, @skate.ratelimit.RateLimiter.count ; 114:11
+  334  Move r47, r60
+  335  IsFailure r62, r47                   ; 114:5
+  336  JumpIfFalse r62, -> 340
+  337  LoadConst r63, "a"                   ; 114:31
+  338  PanicWithCause r63, r47              ; 114:25
+  339  Jump -> 341                          ; 114:5
+  340  UnwrapOk r59, r47
+  341  LoadInt r61, 1                       ; 115:38
+  342  Call r61, @skate.timestamp.Duration.fromSeconds ; 115:26
+  343  Move r60, r61
+  344  Call r60, @skate.test.advanceTime    ; 115:5
+  345  Move r59, r60
+  346  LoadGlobal r60, g16 small            ; 116:5
+  347  LoadConst r61, "b"                   ; 116:17
+  348  Call r60, @skate.ratelimit.RateLimiter.count ; 116:11
+  349  Move r48, r60
+  350  IsFailure r62, r48                   ; 116:5
+  351  JumpIfFalse r62, -> 355
+  352  LoadConst r63, "b"                   ; 116:31
+  353  PanicWithCause r63, r48              ; 116:25
+  354  Jump -> 356                          ; 116:5
+  355  UnwrapOk r59, r48
+  356  LoadGlobal r60, g16 small            ; 117:5
+  357  LoadConst r61, "c"                   ; 117:17
+  358  Call r60, @skate.ratelimit.RateLimiter.count ; 117:11
+  359  Move r49, r60
+  360  IsFailure r62, r49                   ; 117:5
+  361  JumpIfFalse r62, -> 365
+  362  LoadConst r63, "c"                   ; 117:31
+  363  PanicWithCause r63, r49              ; 117:25
+  364  Jump -> 366                          ; 117:5
+  365  UnwrapOk r59, r49
+  366  LoadConst r63, "a:"                  ; 118:24
+  367  LoadGlobal r66, g16 small            ; 118:36
+  368  LoadConst r67, "a"                   ; 118:48
+  369  Call r66, @skate.ratelimit.RateLimiter.check ; 118:42
+  370  Move r65, r66
+  371  Call r65, index.outcome              ; 118:28
+  372  Move r64, r65
+  373  ConcatStr r62, r63, r64              ; 118:24
+  374  LoadConst r68, " b:"
+  375  ConcatStr r61, r62, r68
+  376  LoadGlobal r71, g16 small            ; 118:66
+  377  LoadConst r72, "b"                   ; 118:78
+  378  Call r71, @skate.ratelimit.RateLimiter.check ; 118:72
+  379  Move r70, r71
+  380  Call r70, index.outcome              ; 118:58
+  381  Move r69, r70
+  382  ConcatStr r60, r61, r69              ; 118:24
+  383  LoadConst r73, " c:"
+  384  ConcatStr r59, r60, r73
+  385  LoadGlobal r76, g16 small            ; 118:96
+  386  LoadConst r77, "c"                   ; 118:108
+  387  Call r76, @skate.ratelimit.RateLimiter.check ; 118:102
+  388  Move r75, r76
+  389  Call r75, index.outcome              ; 118:88
+  390  Move r74, r75
+  391  ConcatStr r50, r59, r74              ; 118:24
+  392  LoadGlobal r59, g17 noKeys           ; 120:35
+  393  LoadConst r60, type string[]         ; 120:21
+  394  Call r59, @skate.process.Shared.create ; 120:28
+  395  Move r51, r59
+  396  LoadConst r52, "sign-in/pair"        ; 122:9
+  397  LoadInt r53, 5                       ; 123:9
+  398  LoadInt r59, 15                      ; 124:30
+  399  Call r59, @skate.timestamp.Duration.fromMinutes ; 124:18
+  400  Move r54, r59
+  401  Copy r60, r51                        ; 125:21
+  402  MakeRecord r55, Recording, r60       ; 125:19
+  403  Copy r61, r52                        ; 122:9
+  404  Copy r62, r53                        ; 123:9
+  405  Copy r63, r54                        ; 124:9
+  406  Copy r64, r55                        ; 125:19
+  407  Call r61, @skate.ratelimit.RateLimiter.create#default.capacity ; 121:25
+  408  Move r56, r61
+  409  Move r65, r52                        ; 122:9
+  410  Move r66, r53                        ; 123:9
+  411  Move r67, r54                        ; 124:9
+  412  Move r68, r55                        ; 125:19
+  413  Move r69, r56                        ; 121:25
+  414  Call r65, @skate.ratelimit.RateLimiter.create ; 121:37
+  415  Move r57, r65
+  416  Move r60, r57                        ; 127:5
+  417  LoadConst r61, "foo"                 ; 127:20
+  418  Call r60, @skate.ratelimit.RateLimiter.count ; 127:14
+  419  Move r58, r60
+  420  IsFailure r62, r58                   ; 127:5
+  421  JumpIfFalse r62, -> 425
+  422  LoadConst r63, "recorded"            ; 127:36
+  423  PanicWithCause r63, r58              ; 127:30
+  424  Jump -> 426                          ; 127:5
+  425  UnwrapOk r59, r58
+  426  Move r60, r26                        ; 130:19
+  427  Move r61, r18                        ; 131:9
+  428  Move r62, r0                         ; 132:9
+  429  Move r63, r50                        ; 133:9
+  430  Move r70, r51                        ; 134:17
+  431  Call r70, @skate.process.Shared.get  ; 134:22
+  432  Move r64, r70
+  433  Call r73, @skate.test.readLog        ; 135:17
+  434  Move r71, r73
+  435  MakeClosure r74, index.main#1        ; 135:31
+  436  Move r72, r74
+  437  Call r71, @skate.array.$Item[].map   ; 135:27
+  438  Move r65, r71
+  439  Move r66, r7                         ; 136:9
+  440  Move r67, r46                        ; 137:9
+  441  Move r68, r27                        ; 138:9
+  442  Move r69, r37                        ; 139:9
+  443  MakeRecord r59, { answered: string, checked: string, counted: string, evicted: string, hashed: string[], logged: string[], other: string, reset: string, retry: string, windows: string }, r60 ; 129:12
+  444  Return r59
+
+fn index.tries (src/index.sk8) params=0 captures=0 frame=19
+    ; () => Result<RateLimiter, $Error>
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4
+    0  LoadConst r0, "sign-in/address"      ; 10:37
+    1  LoadInt r1, 3                        ; 10:56
+    2  LoadInt r6, 3                        ; 10:80
+    3  Call r6, @skate.timestamp.Duration.fromSeconds ; 10:68
+    4  Move r2, r6
+    5  Copy r7, r0                          ; 10:37
+    6  Copy r8, r1                          ; 10:56
+    7  Copy r9, r2                          ; 10:59
+    8  Call r7, @skate.ratelimit.RateLimiter.create#default.backend ; 10:18
+    9  Move r3, r7
+   10  Copy r10, r0                         ; 10:37
+   11  Copy r11, r1                         ; 10:56
+   12  Copy r12, r2                         ; 10:59
+   13  Copy r13, r3                         ; 10:18
+   14  Call r10, @skate.ratelimit.RateLimiter.create#default.capacity
+   15  Move r4, r10
+   16  Move r14, r0                         ; 10:37
+   17  Move r15, r1                         ; 10:56
+   18  Move r16, r2                         ; 10:59
+   19  Move r17, r3                         ; 10:18
+   20  Move r18, r4
+   21  Call r14, @skate.ratelimit.RateLimiter.create ; 10:30
+   22  Move r5, r14
+   23  Return r5
+
+fn index.small (src/index.sk8) params=0 captures=0 frame=15
+    ; () => Result<RateLimiter, $Error>
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg4 r4=arg3
+    0  LoadConst r0, "small"                ; 11:37
+    1  LoadInt r1, 1                        ; 11:46
+    2  LoadInt r6, 10                       ; 11:70
+    3  Call r6, @skate.timestamp.Duration.fromSeconds ; 11:58
+    4  Move r2, r6
+    5  LoadInt r3, 2                        ; 11:86
+    6  Copy r7, r0                          ; 11:37
+    7  Copy r8, r1                          ; 11:46
+    8  Copy r9, r2                          ; 11:49
+    9  Call r7, @skate.ratelimit.RateLimiter.create#default.backend ; 11:18
+   10  Move r4, r7
+   11  Move r10, r0                         ; 11:37
+   12  Move r11, r1                         ; 11:46
+   13  Move r12, r2                         ; 11:49
+   14  Move r13, r4                         ; 11:18
+   15  Move r14, r3                         ; 11:86
+   16  Call r10, @skate.ratelimit.RateLimiter.create ; 11:30
+   17  Move r5, r10
+   18  Return r5
+
+fn index.noKeys (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<string[], $Error>
+    0  MakeArray r0, r1, 0                  ; 13:29
+    1  Return r0
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=7
+    ; (entry: LogEntry) => string
+    ; r0=entry
+    0  GetField r4, r0, .level, #0          ; 135:44
+    1  ToText r3, r4, s64
+    2  LoadConst r5, ": "                   ; 135:42
+    3  ConcatStr r2, r3, r5
+    4  GetField r6, r0, .message, #1        ; 135:59
+    5  ConcatStr r1, r2, r6                 ; 135:42
+    6  Return r1

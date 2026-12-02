@@ -79,7 +79,7 @@ fn index.run(): Result<Seen, Error> {
             }.code#0)
         }, if(test(matched%30 is Error), {
             let failed%36: Error = downcast(matched%30 to Error)
-            add("not a status: ", call_required r2(failed%36))
+            add("not a status: ", call_required r3(failed%36))
         }, if(test(matched%30 is Response), "answered", unreachable)))
     }
     let again%46: Response = {
@@ -107,7 +107,7 @@ fn index.run(): Result<Seen, Error> {
         }
         if(test(matched%50 is Error), {
             let failed%51: Error = downcast(matched%50 to Error)
-            call_required r2(failed%51)
+            call_required r3(failed%51)
         }, if(test(matched%50 is Declined), "read", unreachable))
     }
     let listed%61: string = {
@@ -122,7 +122,7 @@ fn index.run(): Result<Seen, Error> {
         }
         if(test(matched%59 is Error), {
             let failed%60: Error = downcast(matched%59 to Error)
-            call_required r2(failed%60)
+            call_required r3(failed%60)
         }, if(test(matched%59 is HttpClient), "configured", unreachable))
     }
     let host%62: string = "evil.example.com"
@@ -138,7 +138,7 @@ fn index.run(): Result<Seen, Error> {
         }
         if(test(matched%69 is Error), {
             let failed%70: Error = downcast(matched%69 to Error)
-            call_required r2(failed%70)
+            call_required r3(failed%70)
         }, if(test(matched%69 is HttpClient), "configured", unreachable))
     }
     let first%73: Request = or_else({

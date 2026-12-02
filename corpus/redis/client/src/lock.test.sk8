@@ -7,7 +7,7 @@
 import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock, LockBusy];
 import @skate.redis [redis, RedisCommand, RedisError];
-import @skate.session [SessionBusy, SessionStore];
+import @skate.session [SessionBackend, SessionBusy, SessionStore];
 import @skate.test [describe, test, assert, assertEqual, createResponse];
 import @skate.timestamp [Duration, Timestamp];
 import index [server];
@@ -161,7 +161,7 @@ describe('sessions in Redis', () => {
         run(redis`FLUSHDB`);
         constant sessions = SessionStore.create(
             Visitor,
-            cache,
+            SessionBackend.fromRedis(cache),
             lifetime = Duration.fromSeconds(1),
             idle = null,
             secure = true,
@@ -190,7 +190,7 @@ describe('sessions in Redis', () => {
         run(redis`FLUSHDB`);
         constant sessions = SessionStore.create(
             Visitor,
-            cache,
+            SessionBackend.fromRedis(cache),
             secure = true,
             lockWait = Duration.fromMilliseconds(100),
         ) ?? panic('create');

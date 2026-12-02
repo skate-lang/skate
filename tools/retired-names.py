@@ -49,7 +49,7 @@ RETIRED = [
     # Renamed 2026-11-14: making a session store does no I/O, so it is
     # created, not opened; the backend's table is made on first use.
     (r"\bSessionStore\.open\b", "SessionStore.create(…)"),
-    (r"\bDatabaseBackend\.open\b", "DatabaseBackend({ db })"),
+    (r"\bDatabaseBackend\.open\b", "SessionBackend.fromDatabase(db)"),
     # The `std.` import era, superseded 2026-10-28 by *Package imports
     # and the standard library*. The package list is spelled out rather
     # than `std\.\w+` because other languages' standard libraries are

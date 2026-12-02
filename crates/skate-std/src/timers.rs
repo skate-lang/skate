@@ -258,6 +258,12 @@ fn server() -> Option<&'static Server> {
     SERVER.get()
 }
 
+/// Whether a server has started in this process: what keeps its runs'
+/// state process-wide, rather than a test's or a script's thread's.
+pub(crate) fn is_serving() -> bool {
+    SERVER.get().is_some()
+}
+
 impl Server {
     fn table(&self) -> MutexGuard<'_, Table> {
         self.table.lock().unwrap_or_else(|e| e.into_inner())

@@ -60,8 +60,10 @@ impl Refusal {
 /// text. Refused, in this order: a target over [`TARGET`]; a target in
 /// any form but a path (`OPTIONS *` excepted); a path of more than
 /// [`SEGMENTS`] segments or a query of more than [`PARAMETERS`]
-/// parameters; a broken percent-escape, `%00` or bytes that aren't
-/// UTF-8 once decoded, in the path or a query name or value; a header
+/// parameters; a broken percent-escape or bytes that aren't UTF-8 once
+/// decoded, in the path or a query name or value; a control character
+/// once decoded, any in the path (`%00` to `%1F`, `%7F`), and any but
+/// tab, line feed and carriage return in the query; a header
 /// value that isn't UTF-8; and no `Host`, two of them, or one that isn't
 /// a host and a port of 1 to 65535.
 pub(crate) fn check_head(
@@ -110,10 +112,13 @@ pub(crate) fn check_head(
             pairs.len()
         )));
     }
-    check_escapes(path).map_err(|why| Refusal::bad(format!("its path {why}")))?;
+    check_escapes(path, &[]).map_err(|why| Refusal::bad(format!("its path {why}")))?;
     for pair in pairs {
         for part in pair.splitn(2, '=') {
-            check_escapes(part).map_err(|why| Refusal::bad(format!("its query {why}")))?;
+            // A form's text may hold lines and tabs; nothing else that
+            // isn't printed has a place in a query.
+            check_escapes(part, b"\t\n\r")
+                .map_err(|why| Refusal::bad(format!("its query {why}")))?;
         }
     }
     let mut texts = Vec::with_capacity(headers.len());
@@ -146,10 +151,10 @@ pub(crate) fn check_head(
     Ok(texts)
 }
 
-/// Whether `text`'s percent-escapes decode to UTF-8 holding no NUL,
-/// each `%` followed by two hexadecimal digits; `Err` ends a sentence
-/// saying which rule it broke.
-fn check_escapes(text: &str) -> Result<(), &'static str> {
+/// Whether `text`'s percent-escapes decode to UTF-8 holding no control
+/// character but those in `allowed`, each `%` followed by two
+/// hexadecimal digits; `Err` ends a sentence saying which rule it broke.
+fn check_escapes(text: &str, allowed: &[u8]) -> Result<(), String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::new();
     let mut i = 0;
@@ -162,7 +167,13 @@ fn check_escapes(text: &str) -> Result<(), &'static str> {
             let byte = u8::from_str_radix(std::str::from_utf8(hex).unwrap_or("00"), 16)
                 .unwrap_or_default();
             if byte == 0 {
-                return Err("has `%00`, a NUL character");
+                return Err("has `%00`, a NUL character".to_string());
+            }
+            if (byte < 0x20 || byte == 0x7f) && !allowed.contains(&byte) {
+                let escape = std::str::from_utf8(hex).unwrap_or_default();
+                return Err(format!(
+                    "has `%{escape}`, a control character, which has no place in it"
+                ));
             }
             decoded.push(byte);
             i += 3;
@@ -173,7 +184,7 @@ fn check_escapes(text: &str) -> Result<(), &'static str> {
     }
     match std::str::from_utf8(&decoded) {
         Ok(_) => Ok(()),
-        Err(_) => Err("decodes to bytes that aren't UTF-8"),
+        Err(_) => Err("decodes to bytes that aren't UTF-8".to_string()),
     }
 }
 
@@ -248,8 +259,11 @@ mod tests {
     }
 
     /// Each broken escape is 400 wherever it is, and its nearest good
-    /// form is read: `%FF` isn't UTF-8 but `%C3%A9` is, `%00` is a NUL but
-    /// `%01` isn't refused by this rule, and `%2F` stays an escape.
+    /// form is read: `%FF` isn't UTF-8 but `%C3%A9` is, and `%2F` stays an
+    /// escape. A control character is refused in a path, and in a query
+    /// but for tab, line feed and carriage return, which a form's text
+    /// may hold.
+    // describes: "tools/request-lifecycle#malformed-requests"
     #[test]
     fn a_target_that_doesn_t_decode_is_refused() {
         for (target, says) in [
@@ -273,6 +287,30 @@ mod tests {
             ),
             ("/?%00=1", "its query has `%00`, a NUL character"),
             ("/?q=%C3", "its query decodes to bytes that aren't UTF-8"),
+            (
+                "/a%01b",
+                "its path has `%01`, a control character, which has no place in it",
+            ),
+            (
+                "/a%1Fb",
+                "its path has `%1F`, a control character, which has no place in it",
+            ),
+            (
+                "/a%7fb",
+                "its path has `%7f`, a control character, which has no place in it",
+            ),
+            (
+                "/a%0Ab",
+                "its path has `%0A`, a control character, which has no place in it",
+            ),
+            (
+                "/?q=a%0Bb",
+                "its query has `%0B`, a control character, which has no place in it",
+            ),
+            (
+                "/?q%1B=1",
+                "its query has `%1B`, a control character, which has no place in it",
+            ),
         ] {
             let refused = get(target).unwrap_err();
             assert_eq!(
@@ -285,7 +323,8 @@ mod tests {
             "/caf%C3%A9",
             "/a%2Fb",
             "/?q=%C3%A9&r=a+b",
-            "/a%01b",
+            "/?q=a%09b%0Ac%0Dd",
+            "/a%20b%7Eb",
             "/%EF%BF%BD",
         ] {
             assert_eq!(status(get(target)), 200, "{target}");

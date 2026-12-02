@@ -12,6 +12,7 @@ import @skate.http [
     SameSite,
     Response,
     HttpError,
+    TemporaryError,
     UnsupportedMediaType,
     InvalidForm,
     InvalidBody,
@@ -52,7 +53,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -532,8 +533,8 @@ reading it unchecked (the leftmost `X-Forwarded-For`) lets anyone
 choose their own address. So **no header is read unless `skate.toml`
 names the proxies**:
 
-- **By default the client is the peer**, and `X-Forwarded-For`,
-  `Forwarded` and `X-Forwarded-Proto` are ignored, whoever sends them.
+- **By default the client is the peer**, and `X-Forwarded-For` and
+  `Forwarded` are ignored, whoever sends them.
   The first one the server ignores is logged once per start, at
   `warning`, naming the peer and the lines that would trust it:
   ``ignored `x-forwarded-for` from 127.0.0.1, which isn't a trusted
@@ -553,20 +554,16 @@ names the proxies**:
   leaves the peer; when every entry is a proxy, the leftmost is the
   client. A peer that isn't in the list gets nothing read, whatever it
   sends.
-- **The scheme comes with it.** The server speaks plain HTTP (a proxy
-  terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-  proxy says otherwise: `x-forwarded-proto: https` or the client's
-  element's `proto=https` with `forwardedHeader = 'forwarded'` make
-  it `'https'`, and the port `host` leaves out is then 443. The same
-  header from anyone else changes nothing. **The proxy must set
-  `x-forwarded-proto`, replacing the client's** (nginx:
-  `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
-  header it isn't told to set, so without that line a visitor's own
-  `https` arrives as if nginx said it, which the server can't tell
-  apart. Two values (the client's and an appending proxy's) can't be
-  told apart either, so the scheme is then `'http'`. `proto=` in
-  `forwarded` is in the element the proxy wrote, so it needs no such
-  line.
+- **The scheme is the profile's, never a header's.** The server
+  speaks plain HTTP (a proxy terminates TLS), so a request straight
+  from a client has `request.url.scheme` `'http'`. A request through
+  a trusted proxy has the scheme `[profiles.<name>.http] scheme`
+  says, `'https'` or `'http'`, required beside `trustedProxies`, and
+  with `'https'` the port `host` leaves out is 443.
+  `x-forwarded-proto` and `forwarded`'s `proto=` are never read: a
+  proxy passes a client's own `x-forwarded-proto` on unless it's told
+  to replace it, and nothing shows who wrote one, so the proxy needn't
+  send either.
 - **An address may carry the port the proxy saw**
   (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
   some proxies write it: the client is the address.
@@ -1310,7 +1307,8 @@ RFC 9457 problem details (`application/problem+json`): `{ "title":
 `InvalidBody` an `errors` array with each issue as `{ "pointer":
 "/name", "detail": "can't be empty" }` (`{ "parameter": "page", … }`
 for an `InvalidQuery`). A 405 carries an `allow` header listing the
-methods the page answers. A 500 never says why: as
+methods the page answers, and a [`TemporaryError`](#TemporaryError) a `retry-after`
+header saying how many seconds to wait. A 500 never says why: as
 text it has no body, and as JSON it's `{ "title": "Internal Server
 Error", "status": 500 }`.
 
@@ -1923,6 +1921,32 @@ An error that maps to an HTTP status, such as 404 for a missing page:
 `type NotFound extends HttpError = { … };`. It's an `Error` too, so it
 has a `message` as well as a `status`, and `response.answer(failed)`
 answers any `HttpError` with both, whatever its type.
+
+### TemporaryError {#TemporaryError}
+
+```sk8
+type TemporaryError extends HttpError = {
+    getter retryAfter: Duration,
+}
+```
+
+An [`HttpError`](#HttpError) the client may send again after a while, such as a
+429 Too Many Requests or a 503 Service Unavailable: `retryAfter` says
+how long to wait, and `answer` writes it as `Retry-After`, in whole
+seconds rounded up, in either format, as it writes `allow` for a
+[`MethodNotAllowed`](#MethodNotAllowed). `RateLimited` (`@skate.ratelimit`) and
+`SessionBusy` (`@skate.session`) are ones; an app's own may be:
+
+```sk8
+import @skate.http.status [Status];
+import @skate.timestamp [Duration];
+
+type Maintenance extends TemporaryError = {
+    getter message: string = (self) => 'down for maintenance; back soon',
+    getter status: integer = (self) => Status.serviceUnavailable,
+    getter retryAfter: Duration = (self) => Duration.fromMinutes(10),
+};
+```
 
 ### UnsupportedMediaType {#UnsupportedMediaType}
 

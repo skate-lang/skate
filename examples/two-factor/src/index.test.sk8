@@ -6,7 +6,7 @@ import @skate.crypto [Totp];
 import @skate.http [Headers, Request, Response];
 import @skate.qr [QrCode];
 import @skate.secret [Secret];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [Database];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context, Pending];
@@ -14,7 +14,10 @@ import index [app, Context, Pending];
 // Sessions in a private in-memory database, empty for each test.
 constant createContext = (): Context => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    return { sessions: SessionStore.create(Pending, db) ?? panic('settings') };
+    return {
+        sessions: SessionStore.create(Pending, SessionBackend.fromDatabase(db)) ??
+            panic('settings'),
+    };
 };
 
 constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');

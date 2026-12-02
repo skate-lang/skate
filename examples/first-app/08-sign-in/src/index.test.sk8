@@ -3,7 +3,7 @@
 // involved.
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [sql, Database];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context, Visitor];
@@ -15,7 +15,8 @@ constant createContext = (): Context => {
     constant db = Database.configure('sqlite::memory:') ?? panic('the URL is right');
     constant context = Context({
         db,
-        sessions: SessionStore.create(Visitor, db) ?? panic('the settings are right'),
+        sessions: SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ??
+            panic('the settings are right'),
     });
     app.onStart(context) ?? panic('the table is made');
     return context;

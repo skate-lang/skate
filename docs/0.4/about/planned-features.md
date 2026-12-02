@@ -91,20 +91,23 @@ language as currently designed; this file lists what comes after it.
   says where a script or stylesheet comes from; a hash of the file it
   should be (`integrity`) would say what it is, so a changed file on a
   listed CDN isn't run.
-- **Rate limits and blocked addresses.** A limiter in its own file,
-  `@skate.ratelimit`: `RateLimiter.create(name, limit, window)`, then
-  `count(key)` to record an attempt (refused with 429 and `Retry-After`
-  over the limit), `check(key)` to ask without recording, and
-  `reset(key)`, its counts kept in the process or in Redis
-  (`backend = RateBackend.fromRedis(cache)`). Signing in
-  is a recipe over it, and so is marking an address as bad for a day: a
-  limiter with a limit of 1 and a long window. Beside it, a fixed list
-  in `skate.toml`, `[http] blockedAddresses`, of addresses and ranges
-  answered 403 before `onRequest`, and a range type in
-  `@skate.network`, `Cidr` (`Cidr.parse('198.51.100.0/24')`,
-  `contains` for an address or a whole range inside it, and
-  `Cidr.fromAddress` for the range an address is in), so
-  a key or a block covers an IPv6 /64.
+- **More for rate limits and blocked addresses.** Built:
+  [`@skate.ratelimit`](../std/ratelimit.md) and
+  [`[http] blockedAddresses`](../tools/skate-toml/http.md#blockedAddresses).
+  To come: a token bucket for API quotas, a ready-made step for a
+  route, `RateBackend.fromDatabase` for several servers with Postgres
+  and no Redis, the counts in `skate serve status`, a cap on
+  connections per address, an `allowedAddresses` beside the blocked
+  ones, and `skate serve block <address>` over the control socket.
+- **A block list the program adds to (possible).** A request blocking
+  its own address, with a reason and an expiry, enforced by the server
+  before `onRequest` and kept in a file, a database or Redis
+  (`BlockList.create(backend)`, `add`, `remove`, `find`, `list`). Not
+  built, since a limiter with a long window already marks an address
+  as bad ([*Marking an address as bad*](../std/ratelimit.md#marking)),
+  and a block that's saved would keep a wrong `trustedProxies` locking
+  everyone out across a restart. To revisit when blocked traffic
+  visibly costs workers, or people ask who is blocked and why.
 - **The minimum Skate version against the code and the packages.** From
   1.0, a use of standard-library API newer than `[project] skate` is an
   error, and a project naming an older minimum than one of its packages
@@ -141,10 +144,12 @@ language as currently designed; this file lists what comes after it.
   pattern can't answer.
 
 - **More of `@skate.network`.** Built: `IpAddress`
-  ([*IP addresses*](../std/network.md#ip-addresses)). To come: ranges (`10.0.0.0/8`) with a test for
-  whether an address is in one, an address made from its 4 or 16 bytes,
-  and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`), each
-  under its own name rather than folded into `==`.
+  ([*IP addresses*](../std/network.md#ip-addresses)) and `Cidr`
+  ([*IP ranges*](../std/network.md#ip-ranges)). To come: whether a
+  range contains another range, whether two overlap, splitting a range
+  and going through its addresses, an address made from its 4 or 16
+  bytes, and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`),
+  each under its own name rather than folded into `==`.
 
 - **More of `@skate.image`.** Built: `Image.parse`, `resize` with
   `'cover'` and `'inside'`, `toJpeg` and `toPng`. To come, as functions on

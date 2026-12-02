@@ -150,9 +150,13 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
 /// The URL attributes whose resource runs as the page's own, or changes
 /// where the page's other URLs lead: a script, a stylesheet or other
 /// `<link>`, a plugin, a frame, the page's base. A hole at the start of
-/// one takes a `ResourceUrl`, so a value can't choose another site.
-const RESOURCE_ATTRIBUTES: [(&str, &str); 6] = [
+/// one takes a `ResourceUrl`, so a value can't choose another site. SVG's
+/// `<script>` loads its script from `href` or `xlink:href`; an HTML one
+/// ignores both, so they're held to the rule on every `<script>`.
+const RESOURCE_ATTRIBUTES: [(&str, &str); 8] = [
     ("script", "src"),
+    ("script", "href"),
+    ("script", "xlink:href"),
     ("base", "href"),
     ("link", "href"),
     ("object", "data"),

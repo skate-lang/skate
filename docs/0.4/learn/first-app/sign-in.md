@@ -17,7 +17,7 @@ import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.html [html, Html, Page];
 import @skate.http [Application, Conflict, Forbidden, Handler, Request, Response, Route, Routes];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [sql, Database];
 
 // The database, in `hello.sqlite` beside `skate.toml`. `configure` only
@@ -31,7 +31,7 @@ export type Visitor = { name: string };
 
 // The visitors' sessions, kept in the same database. The browser holds
 // only a random identifier, in a cookie.
-constant sessions = try SessionStore.create(Visitor, db);
+constant sessions = try SessionStore.create(Visitor, SessionBackend.fromDatabase(db));
 
 // What the app gives every function the server calls: the database and
 // the sessions. A handler that needs it takes it, last.
@@ -301,7 +301,7 @@ The tests sign up and sign in as a browser does: they send the forms, keep the c
 // involved.
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [sql, Database];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import index [app, Context, Visitor];
@@ -313,7 +313,8 @@ constant createContext = (): Context => {
     constant db = Database.configure('sqlite::memory:') ?? panic('the URL is right');
     constant context = Context({
         db,
-        sessions: SessionStore.create(Visitor, db) ?? panic('the settings are right'),
+        sessions: SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ??
+            panic('the settings are right'),
     });
     app.onStart(context) ?? panic('the table is made');
     return context;
@@ -496,7 +497,7 @@ At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with
 - **`verifyPassword(form.password, stored)`** checks a password against a stored hash, and answers `'correct'`, `'incorrect'` or `'outdated'`: right, but hashed with other settings than this release's, so the app stores a new hash while it has the password. `stored` is `null` for a name with no account, and the check takes as long, so neither the answer nor its time says which names have one ([`verifyPassword`](../../std/crypto.md#verifyPassword), [`PasswordCheck`](../../std/crypto.md#PasswordCheck)).
 - **`fetchOneOrNull`** reads the one row a query finds, or `null` for none ([`fetchOneOrNull`](../../std/sql.md#Database.fetchOneOrNull)).
 - **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor, which `answer` sends ([*Refusals and errors*](../../std/http.md#refusals)).
-- **`SessionStore.create(Visitor, db)`** keeps sessions holding a `Visitor` each, in the database given. Making it does no I/O: the table is made by the first request that uses a session ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
+- **`SessionStore.create(Visitor, SessionBackend.fromDatabase(db))`** keeps sessions holding a `Visitor` each, in the database given. Making it does no I/O: the table is made by the first request that uses a session ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
 - **`context.sessions.read(request)`** gives the visitor's data, or `null` when they aren't signed in. **`lock`** waits until no other request is changing the session, and **`save`** stores the data and sets the cookie on the response. `renew = true` gives the session a new identifier at sign-in, so one planted in a browser beforehand is worthless. **`remove`** ends it ([`read`](../../std/session.md#SessionStore.read), [`lock`](../../std/session.md#SessionStore.lock), [`save`](../../std/session.md#Session.save), [`remove`](../../std/session.md#Session.remove)).
 - **`Visitor | null`** is a value that's a `Visitor` or nothing, and `(visitor == null) ? … : …` chooses between two values. After `visitor == null` is ruled out, `visitor` is a `Visitor` ([*Unions, absence and type tests*](../../language/unions.md)).
 - **`requireVisitor`** is a step: a handler with a `next` before its context. **`.addStep(requireVisitor)`** runs it before every route added after it, so `POST /hello` is the only route it guards ([`addStep`](../../std/http.md#Routes.addStep), [*Steps*](../../std/http.md#steps)).

@@ -104,11 +104,35 @@ fn index.segment (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
+fn index.drawing (src/index.sk8) params=2 captures=0 frame=19
+    ; (src: ResourceUrl, link: string) => Html
+    ; r0=src r1=link
+    0  LoadConst r8, "<svg><script"         ; 29:5
+    1  Copy r11, r0                         ; 29:30
+    2  Call r11, @skate.html.@toString
+    3  Move r10, r11
+    4  Escape r9, r10, UrlWhole whole "href"
+    5  ConcatStr r7, r8, r9                 ; 29:5
+    6  LoadConst r12, "></script><script"
+    7  ConcatStr r6, r7, r12
+    8  Move r15, r0                         ; 29:66
+    9  Call r15, @skate.html.@toString
+   10  Move r14, r15
+   11  Escape r13, r14, UrlWhole whole "xlink:href"
+   12  ConcatStr r5, r6, r13                ; 29:5
+   13  LoadConst r16, "></script><a"
+   14  ConcatStr r4, r5, r16
+   15  Escape r17, r1, UrlWhole whole "href" ; 29:91
+   16  ConcatStr r3, r4, r17                ; 29:5
+   17  LoadConst r18, "><text>map</text></a></svg>"
+   18  ConcatStr r2, r3, r18
+   19  Return r2
+
 fn index.maybe (src/index.sk8) params=1 captures=0 frame=10
     ; (src: null | ResourceUrl) => Html
     ; r0=src r1=value
-    0  LoadConst r4, "<script"              ; 30:53
-    1  Move r1, r0                          ; 30:72
+    0  LoadConst r4, "<script"              ; 35:53
+    1  Move r1, r0                          ; 35:72
     2  IsNull r7, r1
     3  JumpIfFalse r7, -> 6
     4  LoadNull r6
@@ -117,103 +141,116 @@ fn index.maybe (src/index.sk8) params=1 captures=0 frame=10
     7  Call r8, @skate.html.@toString
     8  Move r6, r8
     9  Escape r5, r6, UrlWhole whole "src"
-   10  ConcatStr r3, r4, r5                 ; 30:53
+   10  ConcatStr r3, r4, r5                 ; 35:53
    11  LoadConst r9, "></script>"
    12  ConcatStr r2, r3, r9
    13  Return r2
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=49
-    ; () => Result<{ absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error>
-    ; r0=result r1=values r2=matched r3=refused r4=found r5=result r6=result
-    0  LoadNull r16                         ; 45:23
-    1  Call r16, index.maybe                ; 45:17
-    2  Move r9, r16
-    3  LoadConst r18, "/embed/map"          ; 46:62
-    4  Call r18, @skate.html.ResourceUrl.fromString ; 46:51
-    5  Move r0, r18
-    6  IsFailure r19, r0                    ; 46:35
-    7  JumpIfFalse r19, -> 12
-    8  Move r21, r0
-    9  AppendTrace r21, site 46:35
-   10  Return r21
-   11  Return r20
-   12  UnwrapOk r17, r0
-   13  MakeRecord r1, { src: ResourceUrl }, r17 ; 46:28
-   14  LoadGlobal r20, g15 frame            ; 46:17
-   15  GetField r22, r1, .src, #0           ; 46:28
-   16  Call r22, @skate.html.@toString
-   17  Move r21, r22
-   18  TemplateFill r20, "src", r21
-   19  TemplateFinish r10, r20
-   20  LoadConst r25, "/js/app.js"          ; 48:13
-   21  LoadConst r26, "https://cdn.example/x.js" ; 49:13
-   22  LoadConst r27, "https://localhost:5173/@vite/client" ; 51:13
-   23  LoadConst r28, "//evil.example/x.js" ; 52:13
-   24  LoadConst r29, "https://evil.example/x.js" ; 53:13
-   25  LoadConst r30, "javascript:alert(1)" ; 54:13
-   26  LoadConst r31, "js/app.js"           ; 55:13
-   27  MakeArray r23, r25, 7                ; 47:17
-   28  MakeClosure r24, index.judged        ; 56:15
-   29  Call r23, @skate.array.$Item[].map   ; 56:11
-   30  Move r11, r23
-   31  LoadConst r32, "//evil.example/x.js" ; 57:48
-   32  Call r32, @skate.html.ResourceUrl.fromString ; 57:37
-   33  Move r2, r32
-   34  IsFailure r34, r2                    ; 57:18
-   35  LoadBool r33, false
-   36  JumpIfFalse r34, -> 39
-   37  UnwrapFailure r35, r2
-   38  IsTag r33, r35, RefusedUrl
-   39  JumpIfFalse r33, -> 45
-   40  UnwrapFailure r3, r2
-   41  Move r36, r3                         ; 58:36
-   42  Call r36, @skate.html.RefusedUrl.message ; 58:44
-   43  Move r12, r36
-   44  Jump -> 55                           ; 57:18
-   45  IsFailure r38, r2
-   46  LoadBool r37, false
-   47  JumpIfTrue r38, -> 50
-   48  UnwrapOk r39, r2
-   49  IsNotNull r37, r39
-   50  JumpIfFalse r37, -> 54
-   51  UnwrapOk r4, r2
-   52  LoadConst r12, "accepted"            ; 59:35
-   53  Jump -> 55                           ; 57:18
-   54  Unreachable
-   55  LoadConst r41, "https://cdn.example" ; 61:55
-   56  Call r41, @skate.html.ResourceUrl.fromString ; 61:44
-   57  Move r5, r41
-   58  IsFailure r42, r5                    ; 61:28
-   59  JumpIfFalse r42, -> 64
-   60  Move r44, r5
-   61  AppendTrace r44, site 61:28
-   62  Return r44
-   63  Return r43
-   64  UnwrapOk r40, r5
-   65  Call r40, index.prefixed             ; 61:19
-   66  Move r13, r40
-   67  LoadConst r43, "app/../x"            ; 62:26
-   68  Call r43, index.segment              ; 62:18
-   69  Move r14, r43
-   70  LoadConst r45, "/a.js"               ; 63:47
-   71  Call r45, @skate.html.ResourceUrl.fromString ; 63:36
-   72  Move r6, r45
-   73  IsFailure r46, r6                    ; 63:20
-   74  JumpIfFalse r46, -> 79
-   75  Move r48, r6
-   76  AppendTrace r48, site 63:20
-   77  Return r48
-   78  Return r47
-   79  UnwrapOk r44, r6
-   80  Call r44, index.tags                 ; 63:15
-   81  Move r15, r44
-   82  MakeRecord r8, { absent: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, r9 ; 44:15
-   83  MakeOk r7, r8                        ; 44:12
-   84  Return r7
+fn index.main (src/index.sk8) params=0 captures=0 frame=55
+    ; () => Result<{ absent: Html, drawing: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, Error>
+    ; r0=result r1=result r2=values r3=matched r4=refused r5=found r6=result r7=result
+    0  LoadNull r18                         ; 51:23
+    1  Call r18, index.maybe                ; 51:17
+    2  Move r10, r18
+    3  LoadConst r21, "/js/map.js"          ; 52:53
+    4  Call r21, @skate.html.ResourceUrl.fromString ; 52:42
+    5  Move r0, r21
+    6  IsFailure r22, r0                    ; 52:26
+    7  JumpIfFalse r22, -> 12
+    8  Move r24, r0
+    9  AppendTrace r24, site 52:26
+   10  Return r24
+   11  Return r23
+   12  UnwrapOk r19, r0
+   13  LoadConst r20, "https://maps.example/where" ; 52:68
+   14  Call r19, index.drawing              ; 52:18
+   15  Move r11, r19
+   16  LoadConst r24, "/embed/map"          ; 53:62
+   17  Call r24, @skate.html.ResourceUrl.fromString ; 53:51
+   18  Move r1, r24
+   19  IsFailure r25, r1                    ; 53:35
+   20  JumpIfFalse r25, -> 25
+   21  Move r27, r1
+   22  AppendTrace r27, site 53:35
+   23  Return r27
+   24  Return r26
+   25  UnwrapOk r23, r1
+   26  MakeRecord r2, { src: ResourceUrl }, r23 ; 53:28
+   27  LoadGlobal r26, g15 frame            ; 53:17
+   28  GetField r28, r2, .src, #0           ; 53:28
+   29  Call r28, @skate.html.@toString
+   30  Move r27, r28
+   31  TemplateFill r26, "src", r27
+   32  TemplateFinish r12, r26
+   33  LoadConst r31, "/js/app.js"          ; 55:13
+   34  LoadConst r32, "https://cdn.example/x.js" ; 56:13
+   35  LoadConst r33, "https://localhost:5173/@vite/client" ; 58:13
+   36  LoadConst r34, "//evil.example/x.js" ; 59:13
+   37  LoadConst r35, "https://evil.example/x.js" ; 60:13
+   38  LoadConst r36, "javascript:alert(1)" ; 61:13
+   39  LoadConst r37, "js/app.js"           ; 62:13
+   40  MakeArray r29, r31, 7                ; 54:17
+   41  MakeClosure r30, index.judged        ; 63:15
+   42  Call r29, @skate.array.$Item[].map   ; 63:11
+   43  Move r13, r29
+   44  LoadConst r38, "//evil.example/x.js" ; 64:48
+   45  Call r38, @skate.html.ResourceUrl.fromString ; 64:37
+   46  Move r3, r38
+   47  IsFailure r40, r3                    ; 64:18
+   48  LoadBool r39, false
+   49  JumpIfFalse r40, -> 52
+   50  UnwrapFailure r41, r3
+   51  IsTag r39, r41, RefusedUrl
+   52  JumpIfFalse r39, -> 58
+   53  UnwrapFailure r4, r3
+   54  Move r42, r4                         ; 65:36
+   55  Call r42, @skate.html.RefusedUrl.message ; 65:44
+   56  Move r14, r42
+   57  Jump -> 68                           ; 64:18
+   58  IsFailure r44, r3
+   59  LoadBool r43, false
+   60  JumpIfTrue r44, -> 63
+   61  UnwrapOk r45, r3
+   62  IsNotNull r43, r45
+   63  JumpIfFalse r43, -> 67
+   64  UnwrapOk r5, r3
+   65  LoadConst r14, "accepted"            ; 66:35
+   66  Jump -> 68                           ; 64:18
+   67  Unreachable
+   68  LoadConst r47, "https://cdn.example" ; 68:55
+   69  Call r47, @skate.html.ResourceUrl.fromString ; 68:44
+   70  Move r6, r47
+   71  IsFailure r48, r6                    ; 68:28
+   72  JumpIfFalse r48, -> 77
+   73  Move r50, r6
+   74  AppendTrace r50, site 68:28
+   75  Return r50
+   76  Return r49
+   77  UnwrapOk r46, r6
+   78  Call r46, index.prefixed             ; 68:19
+   79  Move r15, r46
+   80  LoadConst r49, "app/../x"            ; 69:26
+   81  Call r49, index.segment              ; 69:18
+   82  Move r16, r49
+   83  LoadConst r51, "/a.js"               ; 70:47
+   84  Call r51, @skate.html.ResourceUrl.fromString ; 70:36
+   85  Move r7, r51
+   86  IsFailure r52, r7                    ; 70:20
+   87  JumpIfFalse r52, -> 92
+   88  Move r54, r7
+   89  AppendTrace r54, site 70:20
+   90  Return r54
+   91  Return r53
+   92  UnwrapOk r50, r7
+   93  Call r50, index.tags                 ; 70:15
+   94  Move r17, r50
+   95  MakeRecord r9, { absent: Html, drawing: Html, filled: Html, judged: string[], message: string, prefixed: Html, segment: Html, tags: Html }, r10 ; 50:15
+   96  MakeOk r8, r9                        ; 50:12
+   97  Return r8
 
 fn index.frame (src/index.sk8) params=0 captures=0 frame=1
     ; () => Result<Html<{ src: ResourceUrl }>, $Error>
-    0  TemplateNew r0                       ; 27:18
+    0  TemplateNew r0                       ; 32:18
     1  TemplateText r0, "<iframe"
     2  TemplateSlot r0, "src", UrlWhole whole "src"
     3  TemplateText r0, "></iframe>"

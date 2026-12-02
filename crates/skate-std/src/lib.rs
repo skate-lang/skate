@@ -41,6 +41,7 @@ mod postgres;
 mod process;
 pub use process::set_profile;
 mod qr;
+mod ratelimit;
 mod recent;
 mod redis;
 mod regex;
@@ -99,6 +100,7 @@ pub fn natives() -> NativeTable {
         .chain(number::NATIVES)
         .chain(process::NATIVES)
         .chain(qr::NATIVES)
+        .chain(ratelimit::NATIVES)
         .chain(redis::NATIVES)
         .chain(regex::NATIVES)
         .chain(route::NATIVES)

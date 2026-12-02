@@ -1,0 +1,222 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `TemporaryError` is an `HttpError` with a `retryAfter`, by a getter or a field, and `response.answer` writes it as `retry-after` in whole seconds rounded up, never below 0, in the text and the JSON format alike; another `HttpError` gets none"
+---
+fn index.Throttled.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Throttled) => string
+    ; r0=self
+    0  LoadConst r1, "slow down"            ; 13:40
+    1  Return r1
+
+fn index.Throttled.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Throttled) => integer
+    ; r0=self
+    0  LoadGlobal r1, g12 Status.tooManyRequests ; 14:40
+    1  Return r1
+
+fn index.Maintenance.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Maintenance) => string
+    ; r0=self
+    0  LoadConst r1, "down for maintenance" ; 19:40
+    1  Return r1
+
+fn index.Maintenance.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Maintenance) => integer
+    ; r0=self
+    0  LoadGlobal r1, g15 Status.serviceUnavailable ; 20:40
+    1  Return r1
+
+fn index.Maintenance.retryAfter (src/index.sk8) params=1 captures=0 frame=3
+    ; (self: Maintenance) => Duration
+    ; r0=self
+    0  LoadInt r2, 1001                     ; 21:71
+    1  Call r2, @skate.timestamp.Duration.fromMilliseconds ; 21:54
+    2  Move r1, r2
+    3  Return r1
+
+fn index.Missing.message (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Missing) => string
+    ; r0=self
+    0  LoadConst r1, "no such page"         ; 25:40
+    1  Return r1
+
+fn index.Missing.status (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Missing) => integer
+    ; r0=self
+    0  LoadGlobal r1, g5 Status.notFound    ; 26:40
+    1  Return r1
+
+fn index.retryAfter (src/index.sk8) params=1 captures=0 frame=5
+    ; (answered: Response) => string
+    ; r0=answered
+    0  GetField r2, r0, .headers, #0        ; 29:55
+    1  LoadConst r3, "retry-after"          ; 29:76
+    2  Call r2, @skate.http.Headers.get     ; 29:72
+    3  Move r1, r2
+    4  IsNull r4, r1                        ; 29:55
+    5  JumpIfFalse r4, -> 7
+    6  LoadConst r1, "none"                 ; 29:94
+    7  Return r1
+
+fn index.waitFor (src/index.sk8) params=1 captures=0 frame=13
+    ; (span: Duration) => string
+    ; r0=span r1=arg0 r2=arg1 r3=arg2
+    0  Call r6, @skate.test.createResponse  ; 33:16
+    1  Move r1, r6
+    2  Move r7, r0                          ; 33:64
+    3  MakeRecord r2, Throttled, r7         ; 33:50
+    4  Copy r8, r1                          ; 33:16
+    5  Copy r9, r2                          ; 33:50
+    6  Call r8, @skate.http.answer#default.format ; 33:16
+    7  Move r3, r8
+    8  Move r10, r1
+    9  Move r11, r2                         ; 33:50
+   10  Move r12, r3                         ; 33:16
+   11  Call r10, @skate.http.Response.answer ; 33:33
+   12  Move r5, r10
+   13  Call r5, index.retryAfter            ; 33:5
+   14  Move r4, r5
+   15  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=80
+    ; () => { json: string, other: string, seconds: string[], text: string }
+    ; r0=arg0 r1=arg1 r2=arg2 r3=text r4=json r5=arg0 r6=arg1 r7=arg2 r8=other r9=result r10=written r11=written r12=written r13=written
+    0  Call r14, @skate.test.createResponse ; 36:21
+    1  Move r0, r14
+    2  LoadInt r16, 1                       ; 36:90
+    3  Call r16, @skate.timestamp.Duration.fromSeconds ; 36:78
+    4  Move r15, r16
+    5  MakeRecord r1, Throttled, r15        ; 36:55
+    6  Copy r17, r0                         ; 36:21
+    7  Copy r18, r1                         ; 36:55
+    8  Call r17, @skate.http.answer#default.format ; 36:21
+    9  Move r2, r17
+   10  Move r19, r0
+   11  Move r20, r1                         ; 36:55
+   12  Move r21, r2                         ; 36:21
+   13  Call r19, @skate.http.Response.answer ; 36:38
+   14  Move r3, r19
+   15  Call r17, @skate.test.createResponse ; 37:21
+   16  Move r14, r17
+   17  MakeRecord r15, Maintenance, r18     ; 37:57
+   18  LoadConst r16, "json"                ; 37:62
+   19  Call r14, @skate.http.Response.answer ; 37:38
+   20  Move r4, r14
+   21  Call r14, @skate.test.createResponse ; 38:22
+   22  Move r5, r14
+   23  MakeRecord r6, Missing, r15          ; 38:54
+   24  Copy r16, r5                         ; 38:22
+   25  Copy r17, r6                         ; 38:54
+   26  Call r16, @skate.http.answer#default.format ; 38:22
+   27  Move r7, r16
+   28  Move r18, r5
+   29  Move r19, r6                         ; 38:54
+   30  Move r20, r7                         ; 38:22
+   31  Call r18, @skate.http.Response.answer ; 38:39
+   32  Move r8, r18
+   33  GetField r21, r3, .status, #2        ; 40:17
+   34  ToText r20, r21, s64
+   35  LoadConst r22, " "                   ; 40:15
+   36  ConcatStr r19, r20, r22
+   37  GetField r24, r3, .headers, #0       ; 40:31
+   38  LoadConst r25, "content-type"        ; 40:48
+   39  Call r24, @skate.http.Headers.get    ; 40:44
+   40  Move r23, r24
+   41  IsNull r26, r23                      ; 40:31
+   42  JumpIfFalse r26, -> 44
+   43  LoadConst r23, ""                    ; 40:67
+   44  ConcatStr r18, r19, r23              ; 40:15
+   45  LoadConst r27, " "
+   46  ConcatStr r17, r18, r27
+   47  Copy r29, r3                         ; 40:83
+   48  Call r29, index.retryAfter           ; 40:72
+   49  Move r28, r29
+   50  ConcatStr r16, r17, r28              ; 40:15
+   51  LoadConst r30, " "
+   52  ConcatStr r15, r16, r30
+   53  GetField r32, r3, .body, #1          ; 40:98
+   54  CallNative r32, native text_from_bytes, 1 ; 40:91
+   55  Move r9, r32
+   56  IsFailure r33, r9
+   57  JumpIfFalse r33, -> 61
+   58  LoadConst r34, "text"                ; 40:118
+   59  PanicWithCause r34, r9               ; 40:112
+   60  Jump -> 62                           ; 40:91
+   61  UnwrapOk r31, r9
+   62  ConcatStr r10, r15, r31              ; 40:15
+   63  GetField r39, r4, .status, #2        ; 41:17
+   64  ToText r38, r39, s64
+   65  LoadConst r40, " "                   ; 41:15
+   66  ConcatStr r37, r38, r40
+   67  GetField r42, r4, .headers, #0       ; 41:31
+   68  LoadConst r43, "content-type"        ; 41:48
+   69  Call r42, @skate.http.Headers.get    ; 41:44
+   70  Move r41, r42
+   71  IsNull r44, r41                      ; 41:31
+   72  JumpIfFalse r44, -> 74
+   73  LoadConst r41, ""                    ; 41:67
+   74  ConcatStr r36, r37, r41              ; 41:15
+   75  LoadConst r45, " "
+   76  ConcatStr r35, r36, r45
+   77  Move r47, r4                         ; 41:83
+   78  Call r47, index.retryAfter           ; 41:72
+   79  Move r46, r47
+   80  ConcatStr r11, r35, r46              ; 41:15
+   81  GetField r50, r8, .status, #2        ; 42:18
+   82  ToText r49, r50, s64
+   83  LoadConst r51, " "                   ; 42:16
+   84  ConcatStr r48, r49, r51
+   85  Move r53, r8                         ; 42:44
+   86  Call r53, index.retryAfter           ; 42:33
+   87  Move r52, r53
+   88  ConcatStr r12, r48, r52              ; 42:16
+   89  LoadInt r62, 1                       ; 46:42
+   90  Call r62, @skate.timestamp.Duration.fromSeconds ; 46:30
+   91  Move r61, r62
+   92  Call r61, index.waitFor              ; 46:13
+   93  Move r54, r61
+   94  LoadInt r64, 1                       ; 47:47
+   95  Call r64, @skate.timestamp.Duration.fromMilliseconds ; 47:30
+   96  Move r63, r64
+   97  Call r63, index.waitFor              ; 47:13
+   98  Move r55, r63
+   99  LoadInt r66, 1001                    ; 48:47
+  100  Call r66, @skate.timestamp.Duration.fromMilliseconds ; 48:30
+  101  Move r65, r66
+  102  Call r65, index.waitFor              ; 48:13
+  103  Move r56, r65
+  104  LoadInt r68, 1500                    ; 49:47
+  105  Call r68, @skate.timestamp.Duration.fromMilliseconds ; 49:30
+  106  Move r67, r68
+  107  Call r67, index.waitFor              ; 49:13
+  108  Move r57, r67
+  109  LoadInt r70, 1                       ; 50:42
+  110  Call r70, @skate.timestamp.Duration.fromMinutes ; 50:30
+  111  Move r69, r70
+  112  Call r69, index.waitFor              ; 50:13
+  113  Move r58, r69
+  114  LoadInt r72, 0                       ; 51:42
+  115  Call r72, @skate.timestamp.Duration.fromSeconds ; 51:30
+  116  Move r71, r72
+  117  Call r71, index.waitFor              ; 51:13
+  118  Move r59, r71
+  119  LoadInt r75, 3                       ; 52:43
+  120  Call r75, @skate.timestamp.Duration.fromSeconds ; 52:31
+  121  Move r74, r75
+  122  Call r74, @skate.timestamp.@negate   ; 52:21
+  123  Move r73, r74
+  124  Call r73, index.waitFor              ; 52:13
+  125  Move r60, r73
+  126  MakeArray r13, r54, 7                ; 45:18
+  127  Move r76, r11                        ; 41:15
+  128  Move r77, r12                        ; 42:16
+  129  Move r78, r13                        ; 45:18
+  130  Move r79, r10                        ; 40:15
+  131  MakeRecord r14, { json: string, other: string, seconds: string[], text: string }, r76 ; 39:12
+  132  Return r14
+
+fn index.Throttled.retryAfter (src/index.sk8) params=1 captures=0 frame=2
+    ; (self: Throttled) => Duration
+    ; r0=self
+    0  GetField r1, r0, .retryAfter, #0     ; 11:6
+    1  Return r1

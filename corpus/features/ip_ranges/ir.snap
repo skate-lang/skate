@@ -1,0 +1,61 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Cidr.parse` reads a range strictly, refusing bits past the prefix, a bare address, a prefix too long or with a leading zero, and a bad address, each with what to write; `Cidr.fromAddress` gives the range an address is in, /32 and /64 by default; `contains` takes an address of the same family only, at the range's edges; `address` and `prefixLength`; a template writes the canonical text; `==` compares ranges; the ordering puts IPv4 first, then first address, then the wider range"
+---
+fn index.address(text%0: string): IpAddress {
+    return {
+        let result%1: Result<IpAddress, InvalidAddress> = call @skate.network.IpAddress.parse(text%0)
+        if(is_failure(result%1), panic("an address", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.range(text%0: string): Cidr {
+    return {
+        let result%1: Result<Cidr, InvalidAddress> = call @skate.network.Cidr.parse(text%0)
+        if(is_failure(result%1), panic("a range", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.refusal(text%0: string): string {
+    return {
+        let matched%1: Result<Cidr, InvalidAddress> = call @skate.network.Cidr.parse(text%0)
+        if(test(matched%1 is InvalidAddress), {
+            let refused%2: InvalidAddress = downcast(matched%1 to InvalidAddress)
+            call @skate.network.InvalidAddress.message(refused%2)
+        }, if(test(matched%1 is not null), coerce(panic(add(text%0, " should be refused")) to string), unreachable))
+    }
+}
+
+fn index.main(): { contained: string, equal: string, from: string[], ordered: string, parts: string, refused: string[], shown: string[] } {
+    let block%0: Cidr = call index.range("198.51.100.0/24")
+    return record { call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.network.Cidr.contains(block%0, call index.address("198.51.100.0")), call @skate.network.Cidr.contains(block%0, call index.address("198.51.100.255")), call @skate.network.Cidr.contains(block%0, call index.address("198.51.99.255")), call @skate.network.Cidr.contains(block%0, call index.address("198.51.101.0")), call @skate.network.Cidr.contains(block%0, call index.address("::ffff:198.51.100.1")), call @skate.network.Cidr.contains(call index.range("0.0.0.0/0"), call index.address("::1")), call @skate.network.Cidr.contains(call index.range("2001:db8::/32"), call index.address("2001:db8:ffff::1")), call @skate.network.Cidr.contains(call index.range("2001:db8::/32"), call index.address("2001:db9::"))]: boolean[], coerce(closure index.main#1 [] to (item: boolean) => string)), " "), add(add(add(add(to_text(equal(call index.range("2001:DB8::/32"), call index.range("2001:db8:0::/32"))), " "), to_text(equal(call index.range("10.0.0.0/8"), call index.range("10.0.0.0/16")))), " "), to_text(equal(call index.range("10.0.0.0/16"), call index.range("10.1.0.0/16")))), [call @skate.network.@toString~2({
+        let arg0%1: IpAddress = call index.address("192.0.2.77")
+        let arg1%2: integer = call @skate.network.Cidr.fromAddress#default.ipv4Bits(arg0%1)
+        let arg2%3: integer = call @skate.network.Cidr.fromAddress#default.ipv6Bits(arg0%1, arg1%2)
+        call @skate.network.Cidr.fromAddress(arg0%1, arg1%2, arg2%3)
+    }), call @skate.network.@toString~2({
+        let arg0%4: IpAddress = call index.address("2001:db8:1:2:3:4:5:6")
+        let arg1%5: integer = call @skate.network.Cidr.fromAddress#default.ipv4Bits(arg0%4)
+        let arg2%6: integer = call @skate.network.Cidr.fromAddress#default.ipv6Bits(arg0%4, arg1%5)
+        call @skate.network.Cidr.fromAddress(arg0%4, arg1%5, arg2%6)
+    }), call @skate.network.@toString~2({
+        let arg0%7: IpAddress = call index.address("192.0.2.77")
+        let arg1%8: integer = 24: integer
+        let arg2%9: integer = call @skate.network.Cidr.fromAddress#default.ipv6Bits(arg0%7, arg1%8)
+        call @skate.network.Cidr.fromAddress(arg0%7, arg1%8, arg2%9)
+    }), call @skate.network.@toString~2({
+        let arg0%10: IpAddress = call index.address("2001:db8:1:2:3:4:5:6")
+        let arg2%11: integer = 32: integer
+        let arg1%12: integer = call @skate.network.Cidr.fromAddress#default.ipv4Bits(arg0%10)
+        call @skate.network.Cidr.fromAddress(arg0%10, arg1%12, arg2%11)
+    }), call @skate.network.@toString~2({
+        let arg0%13: IpAddress = call index.address("192.0.2.77")
+        let arg1%14: integer = 0: integer
+        let arg2%15: integer = call @skate.network.Cidr.fromAddress#default.ipv6Bits(arg0%13, arg1%14)
+        call @skate.network.Cidr.fromAddress(arg0%13, arg1%14, arg2%15)
+    })]: string[], add(add(add(add(add(add(add(add(to_text(equal(call @skate.network.@compare~2(call index.range("10.0.0.0/8"), call index.range("10.0.0.0/16")), "less")), " "), to_text(equal(call @skate.network.@compare~2(call index.range("10.0.0.9/32"), call index.range("10.0.0.10/32")), "less"))), " "), to_text(equal(call @skate.network.@compare~2(call index.range("255.0.0.0/8"), call index.range("::/0")), "less"))), " "), to_text(equal(call @skate.network.@compare~2(call index.range("10.1.0.0/16"), call index.range("10.0.0.0/8")), "less"))), " "), to_text(not_equal(call @skate.network.@compare~2(call index.range("10.0.0.0/8"), call index.range("10.0.0.0/8")), "greater"))), add(add(add(add(add(add(call @skate.network.@toString(call @skate.network.Cidr.address(call index.range("10.0.0.0/8"))), " "), to_text(call @skate.network.Cidr.prefixLength(call index.range("10.0.0.0/8")))), " "), call @skate.network.@toString(call @skate.network.Cidr.address(call index.range("2001:db8::/32")))), " "), to_text(call @skate.network.Cidr.prefixLength(call index.range("2001:db8::/32")))), [call index.refusal("198.51.100.7/24"), call index.refusal("192.0.2.1"), call index.refusal("2001:db8::1"), call index.refusal("10.0.0.0/33"), call index.refusal("10.0.0.0/08"), call index.refusal("010.0.0.0/8")]: string[], [call @skate.network.@toString~2(block%0), call @skate.network.@toString~2(call index.range("2001:0DB8::/32")), call @skate.network.@toString~2(call index.range("0.0.0.0/0")), call @skate.network.@toString~2(call index.range("::/0"))]: string[] }
+}
+
+fn index.main#1(found%0: boolean): string {
+    return to_text(found%0)
+}

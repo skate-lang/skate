@@ -1,0 +1,10 @@
+// feature: a `string` at the start of an SVG `<script href>` or `<script xlink:href>` is refused, as at `<script src>`, since SVG loads the script from either
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant drawing = (scriptUrl: string, oldUrl: string): Html =>
+    html`<svg><script href="{scriptUrl}"></script><script xlink:href="{oldUrl}"></script></svg>`;
+
+export constant main = (): Html => drawing('/js/map.js', '/js/old.js');
