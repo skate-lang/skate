@@ -81,6 +81,9 @@ do for you.
 
 ### Other changes
 
+- **`@skate.diagnostics` is a new standard-library file, for locating
+  mistakes in source.** It holds `SourceLocation`, a file, line and
+  column, written `src/index.sk8:15:6`.
 - **`response.setFile(file, request)` sends an embedded file** as
   `addFile` does: its content type from the extension (or
   `contentType`), an `ETag`, `Cache-Control` (`immutable = true` for a
