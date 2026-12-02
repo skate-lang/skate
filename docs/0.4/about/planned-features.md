@@ -152,6 +152,12 @@ language as currently designed; this file lists what comes after it.
   for a table of contents. To come: footnotes, syntax highlighting, a
   base URL for a README's relative links, `rel` on links, a plain-text
   excerpt, front matter, and rendering doc comments with it.
+- **More for a library's startup check** (built:
+  [`refuse`](../std/diagnostics.md#refuse)): a fix as edits a tool
+  applies, beside the `help` text; explain pages a package ships for
+  its own codes, which `skate explain` would show; and the lines of a
+  file that isn't Skate (a TOML table a check read) shown under a label
+  pointing into it, where today the label is a note with its line.
 
 ## Possible {#possible}
 
