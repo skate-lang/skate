@@ -1,0 +1,141 @@
+// feature: a `RateLimiter` in this process passes `limit` counts of a key in its window and refuses the next with `RateLimited`, a 429 whose `Retry-After` is what's left of the window, rounded up; `check` fails exactly when the next `count` would and counts nothing; a window starts at the key's first count and a count once it ends starts another; `reset` forgets one key; keys and limiters are kept apart; past `capacity` the key nearest its window's end is forgotten, logged once; a backend of your own is handed the limiter's name and the hash of the key, never the key
+// describes: "@skate.ratelimit.sk8"
+// expect: { answered: '429 3 too many attempts; try again in 3 seconds', checked: 'ok refused refused', counted: 'ok ok ok refused refused', evicted: 'a:ok b:refused c:refused', hashed: ['sign-in/pair:2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae'], logged: ['warning: rate limiter `small` holds its 2 keys, so the one nearest the end of its window was forgotten to make room: raise its `capacity` if this happens under ordinary traffic (said once)'], other: 'ok ok', reset: 'ok ok', retry: '429 2 too many attempts; try again in 2 seconds', windows: 'refused ok ok refused' }
+
+import @skate.process [Shared];
+import @skate.ratelimit [RateBackend, RateCount, RateLimited, RateLimiter];
+import @skate.test [advanceTime, createResponse, readLog];
+import @skate.timestamp [Duration];
+
+constant tries = RateLimiter.create('sign-in/address', 3, Duration.fromSeconds(3));
+constant small = RateLimiter.create('small', 1, Duration.fromSeconds(10), capacity = 2);
+
+constant noKeys: string[] = [];
+
+// What a count or check came to.
+constant outcome = (result: Result<void, Error>): string => {
+    if (result is RateLimited) {
+        return 'refused';
+    }
+    if (result is failed: Error) {
+        return failed.message;
+    }
+    return 'ok';
+};
+
+// The status, `Retry-After` and body a refusal is answered with.
+constant answered = (result: Result<void, Error>): string => {
+    if (result is refused: RateLimited) {
+        constant sent = createResponse().answer(refused);
+        return `{sent.status} {sent.headers.get('retry-after') ?? 'none'} {string(sent.body) ?? panic('the body is text')}`;
+    }
+    return 'passed';
+};
+
+// A backend of your own: records the keys it's handed, and counts
+// nothing.
+type Recording extends RateBackend = { keys: Shared<string[]> };
+
+constant count = (self: Recording, key: string, window: Duration): Result<RateCount, Error> => {
+    mutable keys = self.keys.get();
+    keys.push(key);
+    self.keys.set(keys);
+    return ok(RateCount({ count: 1, remaining: window }));
+};
+
+constant read = (self: Recording, key: string): Result<RateCount | null, Error> => ok(null);
+
+constant reset = (self: Recording, key: string): Result<void, Error> => ok();
+
+export constant main = (): {
+    answered: string,
+    checked: string,
+    counted: string,
+    evicted: string,
+    hashed: string[],
+    logged: string[],
+    other: string,
+    reset: string,
+    retry: string,
+    windows: string,
+} => {
+    // The test's clock, stopped: what's left of a window is then exact.
+    advanceTime(Duration.fromSeconds(0));
+
+    // Three pass; the fourth and fifth are refused, and counted.
+    constant counted = [
+        tries.count('198.51.100.7'),
+        tries.count('198.51.100.7'),
+        tries.count('198.51.100.7'),
+        tries.count('198.51.100.7'),
+        tries.count('198.51.100.7'),
+    ].map(outcome).join(' ');
+    // Another key, and the same key in another limiter, are their own.
+    constant elsewhere = RateLimiter.create('elsewhere', 3, Duration.fromSeconds(3));
+    constant other = `{outcome(tries.count('198.51.100.8'))} {outcome(elsewhere.count('198.51.100.7'))}`;
+
+    // `check` after two counts passes, and counts nothing: a third
+    // `count` still passes; then `check` agrees with the next `count`.
+    constant checks = RateLimiter.create('checks', 3, Duration.fromSeconds(3));
+    checks.count('k') ?? panic('first');
+    checks.count('k') ?? panic('second');
+    constant before = outcome(checks.check('k'));
+    checks.count('k') ?? panic('third');
+    constant checked = `{before} {outcome(checks.check('k'))} {outcome(checks.count('k'))}`;
+
+    // Refused at once: the whole window is left, 3 seconds.
+    constant once = RateLimiter.create('once', 1, Duration.fromSeconds(3));
+    once.count('k') ?? panic('first');
+    constant refusal = answered(once.count('k'));
+
+    // A second and a half on, 1.5 seconds are left: written 2.
+    advanceTime(Duration.fromMilliseconds(1_500));
+    constant retry = answered(once.count('k'));
+
+    // A window ends 3 seconds after the key's first count, not its last:
+    // a second before, still refused; at its end, counted afresh, and the
+    // next is refused in the new window.
+    constant window = RateLimiter.create('window', 1, Duration.fromSeconds(3));
+    window.count('k') ?? panic('first');
+    advanceTime(Duration.fromSeconds(2));
+    constant during = outcome(window.count('k'));
+    advanceTime(Duration.fromSeconds(1));
+    constant after = outcome(window.count('k'));
+    constant windows = `{during} {after} {outcome(window.check('j'))} {outcome(window.count('k'))}`;
+
+    // `reset` forgets the key: it's counted afresh.
+    constant resets = RateLimiter.create('resets', 1, Duration.fromSeconds(30));
+    resets.count('k') ?? panic('first');
+    resets.reset('k') ?? panic('reset');
+    constant reset = `{outcome(resets.check('k'))} {outcome(resets.count('k'))}`;
+
+    // Two keys fill `small`; a third forgets `a`, whose window ends
+    // first, and `b` is still counted.
+    small.count('a') ?? panic('a');
+    advanceTime(Duration.fromSeconds(1));
+    small.count('b') ?? panic('b');
+    small.count('c') ?? panic('c');
+    constant evicted = `a:{outcome(small.check('a'))} b:{outcome(small.check('b'))} c:{outcome(small.check('c'))}`;
+
+    constant keys = Shared.create(noKeys);
+    constant recorded = RateLimiter.create(
+        'sign-in/pair',
+        5,
+        Duration.fromMinutes(15),
+        Recording({ keys }),
+    );
+    recorded.count('foo') ?? panic('recorded');
+
+    return {
+        answered: refusal,
+        checked,
+        counted,
+        evicted,
+        hashed: keys.get(),
+        logged: readLog().map((entry) => `{entry.level}: {entry.message}`),
+        other,
+        reset,
+        retry,
+        windows,
+    };
+};

@@ -1,0 +1,221 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `RateLimiter` in this process passes `limit` counts of a key in its window and refuses the next with `RateLimited`, a 429 whose `Retry-After` is what's left of the window, rounded up; `check` fails exactly when the next `count` would and counts nothing; a window starts at the key's first count and a count once it ends starts another; `reset` forgets one key; keys and limiters are kept apart; past `capacity` the key nearest its window's end is forgotten, logged once; a backend of your own is handed the limiter's name and the hash of the key, never the key"
+---
+global g15 tries: RateLimiter = index.tries
+global g16 small: RateLimiter = index.small
+global g17 noKeys: string[] = index.noKeys
+
+dispatch r0 TemporaryError.retryAfter: RateLimited => @skate.ratelimit.RateLimited.retryAfter, SessionBusy => @skate.session.SessionBusy.retryAfter
+dispatch r1 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, RateLimited => @skate.ratelimit.RateLimited.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r2 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, RateLimited => @skate.ratelimit.RateLimited.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r3 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, RateLimited => @skate.ratelimit.RateLimited.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r4 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r5 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r6 RateBackend.count: ProcessBackend => @skate.ratelimit.ProcessBackend.count, RedisBackend => @skate.ratelimit.RedisBackend.count, Recording => index.Recording.count
+dispatch r7 RateBackend.read: ProcessBackend => @skate.ratelimit.ProcessBackend.read, RedisBackend => @skate.ratelimit.RedisBackend.read, Recording => index.Recording.read
+dispatch r8 RateBackend.reset: ProcessBackend => @skate.ratelimit.ProcessBackend.reset, RedisBackend => @skate.ratelimit.RedisBackend.reset, Recording => index.Recording.reset
+dispatch r9 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r10 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.outcome(result%0: Result<void, Error>): string {
+    if {
+        let tested%1: Result<void, Error> = result%0
+        test(tested%1 is RateLimited)
+    } {
+        return "refused"
+    }
+    if {
+        let tested%2: Result<void, Error> = result%0
+        and(test(tested%2 is Error), {
+            let failed%3: Error = downcast(tested%2 to Error)
+            true
+        })
+    } {
+        return call_required r3(failed%3)
+    }
+    return "ok"
+}
+
+fn index.answered(result%0: Result<void, Error>): string {
+    if {
+        let tested%1: Result<void, Error> = result%0
+        and(test(tested%1 is RateLimited), {
+            let refused%2: RateLimited = downcast(tested%1 to RateLimited)
+            true
+        })
+    } {
+        let sent%6: Response = {
+            let arg0%3: Response = call @skate.test.createResponse()
+            let arg1%4: Error = coerce(refused%2 to Error)
+            let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+            call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
+        }
+        return add(add(add(add(to_text(sent%6.status#2), " "), or_else(call @skate.http.Headers.get(sent%6.headers#0, "retry-after"), "none")), " "), {
+            let result%7: Result<string, InvalidUtf8> = text_from_bytes(sent%6.body#1)
+            if(is_failure(result%7), panic("the body is text", cause: result%7), unwrap_ok(result%7))
+        })
+    }
+    return "passed"
+}
+
+fn index.Recording.count(self%0: Recording, key%1: string, window%2: Duration): Result<RateCount, Error> {
+    let mutable keys%3: string[] = call @skate.process.Shared.get(self%0.keys#0)
+    call_mutating @skate.array.$Item[].push(keys%3, key%1) into keys%3
+    call @skate.process.Shared.set(self%0.keys#0, keys%3)
+    return ok(RateCount { 1: integer, window%2 })
+}
+
+fn index.Recording.read(self%0: Recording, key%1: string): Result<RateCount | null, Error> {
+    return ok(coerce(null to RateCount | null))
+}
+
+fn index.Recording.reset(self%0: Recording, key%1: string): Result<void, Error> {
+    return ok(null)
+}
+
+fn index.main(): { answered: string, checked: string, counted: string, evicted: string, hashed: string[], logged: string[], other: string, reset: string, retry: string, windows: string } {
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
+    let counted%0: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7")]: Result<void, Error | RateLimited>[], coerce(index.outcome to (item: Result<void, Error | RateLimited>) => string)), " ")
+    let elsewhere%6: RateLimiter = {
+        let arg0%1: string = "elsewhere"
+        let arg1%2: integer = 3: integer
+        let arg2%3: Duration = call @skate.timestamp.Duration.fromSeconds(3: integer)
+        let arg3%4: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%1, arg1%2, arg2%3)
+        let arg4%5: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%1, arg1%2, arg2%3, arg3%4)
+        call @skate.ratelimit.RateLimiter.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+    }
+    let other%7: string = add(add(call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.8") to Result<void, Error>)), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(elsewhere%6, "198.51.100.7") to Result<void, Error>)))
+    let checks%13: RateLimiter = {
+        let arg0%8: string = "checks"
+        let arg1%9: integer = 3: integer
+        let arg2%10: Duration = call @skate.timestamp.Duration.fromSeconds(3: integer)
+        let arg3%11: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%8, arg1%9, arg2%10)
+        let arg4%12: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%8, arg1%9, arg2%10, arg3%11)
+        call @skate.ratelimit.RateLimiter.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
+    }
+    {
+        let result%14: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        if(is_failure(result%14), panic("first", cause: result%14), unwrap_ok(result%14))
+    }
+    {
+        let result%15: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        if(is_failure(result%15), panic("second", cause: result%15), unwrap_ok(result%15))
+    }
+    let before%16: string = call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(checks%13, "k") to Result<void, Error>))
+    {
+        let result%17: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        if(is_failure(result%17), panic("third", cause: result%17), unwrap_ok(result%17))
+    }
+    let checked%18: string = add(add(add(add(before%16, " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(checks%13, "k") to Result<void, Error>))), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(checks%13, "k") to Result<void, Error>)))
+    let once%24: RateLimiter = {
+        let arg0%19: string = "once"
+        let arg1%20: integer = 1: integer
+        let arg2%21: Duration = call @skate.timestamp.Duration.fromSeconds(3: integer)
+        let arg3%22: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%19, arg1%20, arg2%21)
+        let arg4%23: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%19, arg1%20, arg2%21, arg3%22)
+        call @skate.ratelimit.RateLimiter.create(arg0%19, arg1%20, arg2%21, arg3%22, arg4%23)
+    }
+    {
+        let result%25: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(once%24, "k")
+        if(is_failure(result%25), panic("first", cause: result%25), unwrap_ok(result%25))
+    }
+    let refusal%26: string = call index.answered(coerce(call @skate.ratelimit.RateLimiter.count(once%24, "k") to Result<void, Error>))
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromMilliseconds(1500: integer))
+    let retry%27: string = call index.answered(coerce(call @skate.ratelimit.RateLimiter.count(once%24, "k") to Result<void, Error>))
+    let window%33: RateLimiter = {
+        let arg0%28: string = "window"
+        let arg1%29: integer = 1: integer
+        let arg2%30: Duration = call @skate.timestamp.Duration.fromSeconds(3: integer)
+        let arg3%31: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%28, arg1%29, arg2%30)
+        let arg4%32: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%28, arg1%29, arg2%30, arg3%31)
+        call @skate.ratelimit.RateLimiter.create(arg0%28, arg1%29, arg2%30, arg3%31, arg4%32)
+    }
+    {
+        let result%34: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(window%33, "k")
+        if(is_failure(result%34), panic("first", cause: result%34), unwrap_ok(result%34))
+    }
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(2: integer))
+    let during%35: string = call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(window%33, "k") to Result<void, Error>))
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(1: integer))
+    let after%36: string = call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(window%33, "k") to Result<void, Error>))
+    let windows%37: string = add(add(add(add(add(add(during%35, " "), after%36), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(window%33, "j") to Result<void, Error>))), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(window%33, "k") to Result<void, Error>)))
+    let resets%43: RateLimiter = {
+        let arg0%38: string = "resets"
+        let arg1%39: integer = 1: integer
+        let arg2%40: Duration = call @skate.timestamp.Duration.fromSeconds(30: integer)
+        let arg3%41: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%38, arg1%39, arg2%40)
+        let arg4%42: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%38, arg1%39, arg2%40, arg3%41)
+        call @skate.ratelimit.RateLimiter.create(arg0%38, arg1%39, arg2%40, arg3%41, arg4%42)
+    }
+    {
+        let result%44: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(resets%43, "k")
+        if(is_failure(result%44), panic("first", cause: result%44), unwrap_ok(result%44))
+    }
+    {
+        let result%45: Result<void, Error> = call @skate.ratelimit.RateLimiter.reset(resets%43, "k")
+        if(is_failure(result%45), panic("reset", cause: result%45), unwrap_ok(result%45))
+    }
+    let reset%46: string = add(add(call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(resets%43, "k") to Result<void, Error>)), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(resets%43, "k") to Result<void, Error>)))
+    {
+        let result%47: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "a")
+        if(is_failure(result%47), panic("a", cause: result%47), unwrap_ok(result%47))
+    }
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(1: integer))
+    {
+        let result%48: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "b")
+        if(is_failure(result%48), panic("b", cause: result%48), unwrap_ok(result%48))
+    }
+    {
+        let result%49: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "c")
+        if(is_failure(result%49), panic("c", cause: result%49), unwrap_ok(result%49))
+    }
+    let evicted%50: string = add(add(add(add(add("a:", call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "a") to Result<void, Error>))), " b:"), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "b") to Result<void, Error>))), " c:"), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "c") to Result<void, Error>)))
+    let keys%51: Shared<string[]> = call @skate.process.Shared.create(g17, type string[])
+    let recorded%57: RateLimiter = {
+        let arg0%52: string = "sign-in/pair"
+        let arg1%53: integer = 5: integer
+        let arg2%54: Duration = call @skate.timestamp.Duration.fromMinutes(15: integer)
+        let arg3%55: RateBackend | null = coerce(Recording { keys%51 } to RateBackend | null)
+        let arg4%56: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%52, arg1%53, arg2%54, arg3%55)
+        call @skate.ratelimit.RateLimiter.create(arg0%52, arg1%53, arg2%54, arg3%55, arg4%56)
+    }
+    {
+        let result%58: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(recorded%57, "foo")
+        if(is_failure(result%58), panic("recorded", cause: result%58), unwrap_ok(result%58))
+    }
+    return record { refusal%26, checked%18, counted%0, evicted%50, call @skate.process.Shared.get(keys%51), call @skate.array.$Item[].map(call @skate.test.readLog(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), other%7, reset%46, retry%27, windows%37 }
+}
+
+fn index.tries(): RateLimiter {
+    return {
+        let arg0%0: string = "sign-in/address"
+        let arg1%1: integer = 3: integer
+        let arg2%2: Duration = call @skate.timestamp.Duration.fromSeconds(3: integer)
+        let arg3%3: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%0, arg1%1, arg2%2)
+        let arg4%4: integer = call @skate.ratelimit.RateLimiter.create#default.capacity(arg0%0, arg1%1, arg2%2, arg3%3)
+        call @skate.ratelimit.RateLimiter.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+    }
+}
+
+fn index.small(): RateLimiter {
+    return {
+        let arg0%0: string = "small"
+        let arg1%1: integer = 1: integer
+        let arg2%2: Duration = call @skate.timestamp.Duration.fromSeconds(10: integer)
+        let arg4%3: integer = 2: integer
+        let arg3%4: RateBackend | null = call @skate.ratelimit.RateLimiter.create#default.backend(arg0%0, arg1%1, arg2%2)
+        call @skate.ratelimit.RateLimiter.create(arg0%0, arg1%1, arg2%2, arg3%4, arg4%3)
+    }
+}
+
+fn index.noKeys(): string[] {
+    return []: string[]
+}
+
+fn index.main#1(entry%0: LogEntry): string {
+    return add(add(to_text(entry%0.level#0), ": "), entry%0.message#1)
+}

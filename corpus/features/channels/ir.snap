@@ -8,16 +8,20 @@ global g17 postgresUrl: string = index.postgresUrl
 global g18 pg: Database = index.pg
 global g19 empty: string[] = index.empty
 
-dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
-dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
-dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
-dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
-dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
-dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
-dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
-dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
-dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
-dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+dispatch r0 TemporaryError.retryAfter: RateLimited => @skate.ratelimit.RateLimited.retryAfter, SessionBusy => @skate.session.SessionBusy.retryAfter
+dispatch r1 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, RateLimited => @skate.ratelimit.RateLimited.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r2 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, RateLimited => @skate.ratelimit.RateLimited.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r3 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, RateLimited => @skate.ratelimit.RateLimited.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r4 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r5 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r6 RateBackend.count: ProcessBackend => @skate.ratelimit.ProcessBackend.count, RedisBackend => @skate.ratelimit.RedisBackend.count
+dispatch r7 RateBackend.read: ProcessBackend => @skate.ratelimit.ProcessBackend.read, RedisBackend => @skate.ratelimit.RedisBackend.read
+dispatch r8 RateBackend.reset: ProcessBackend => @skate.ratelimit.ProcessBackend.reset, RedisBackend => @skate.ratelimit.RedisBackend.reset
+dispatch r9 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r10 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.note(into%0: Seen, what%1: string): Result<void, Error> {
     let mutable names%2: string[] = call @skate.process.Shared.get(into%0.table#0)
@@ -45,7 +49,7 @@ fn index.shown(table%0: Shared<string[]>): string {
 fn index.named(name%0: string): Channel {
     return {
         let result%4: Result<Channel, ConfigurationError> = {
-            let arg0%1: Database | Redis = coerce(g15 to Database | Redis)
+            let arg0%1: Redis | Database = coerce(g15 to Redis | Database)
             let arg1%2: string = name%0
             let arg2%3: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%1, arg1%2)
             call @skate.channel.Channel.configure(arg0%1, arg1%2, arg2%3)
@@ -230,7 +234,7 @@ fn index.missedOnly(): string {
 fn index.pattern(): string {
     let table%0: Shared<string[]> = call @skate.process.Shared.create(g19, type string[])
     let orders%2: Channel = {
-        let result%1: Result<Channel, ConfigurationError> = call @skate.channel.Channel.configure(coerce(g15 to Database | Redis), "orders.*", true)
+        let result%1: Result<Channel, ConfigurationError> = call @skate.channel.Channel.configure(coerce(g15 to Redis | Database), "orders.*", true)
         if(is_failure(result%1), panic("configured", cause: result%1), unwrap_ok(result%1))
     }
     call @skate.channel.Channel.subscribe(orders%2, {
@@ -253,7 +257,7 @@ fn index.pattern(): string {
     let result%8: Result<void, PublishError> = call @skate.channel.Channel.publish(orders%2, "4")
     let said%10: string = {
         let matched%9: Result<void, PublishError> = result%8
-        if(test(matched%9 is Error), call_required r2(downcast(result%8 to Error)), if(test(matched%9 is void), "published", unreachable))
+        if(test(matched%9 is Error), call_required r3(downcast(result%8 to Error)), if(test(matched%9 is void), "published", unreachable))
     }
     return add(add(call index.shown(table%0), " "), said%10)
 }
@@ -288,7 +292,7 @@ fn index.same(): string {
     }, coerce(index.text to (message: ChannelMessage, context: Seen) => Result<void, Error>), coerce(index.missed to (channel: string, context: Seen) => Result<void, Error>))
     let elsewhere%7: Channel = {
         let result%6: Result<Channel, ConfigurationError> = {
-            let arg0%3: Database | Redis = coerce(g16 to Database | Redis)
+            let arg0%3: Redis | Database = coerce(g16 to Redis | Database)
             let arg1%4: string = "same"
             let arg2%5: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%3, arg1%4)
             call @skate.channel.Channel.configure(arg0%3, arg1%4, arg2%5)
@@ -301,7 +305,7 @@ fn index.same(): string {
 fn index.reason(made%0: Result<Channel, Error>): string {
     return {
         let matched%1: Result<Channel, Error> = made%0
-        if(test(matched%1 is Error), call_required r2(downcast(made%0 to Error)), if(test(matched%1 is Channel), "made", unreachable))
+        if(test(matched%1 is Error), call_required r3(downcast(made%0 to Error)), if(test(matched%1 is Channel), "made", unreachable))
     }
 }
 
@@ -309,7 +313,7 @@ fn index.postgres(): string {
     let table%0: Shared<string[]> = call @skate.process.Shared.create(g19, type string[])
     let jobs%5: Channel = {
         let result%4: Result<Channel, ConfigurationError> = {
-            let arg0%1: Database | Redis = coerce(g18 to Database | Redis)
+            let arg0%1: Redis | Database = coerce(g18 to Redis | Database)
             let arg1%2: string = "jobs"
             let arg2%3: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%1, arg1%2)
             call @skate.channel.Channel.configure(arg0%1, arg1%2, arg2%3)
@@ -318,7 +322,7 @@ fn index.postgres(): string {
     }
     let capitals%10: Channel = {
         let result%9: Result<Channel, ConfigurationError> = {
-            let arg0%6: Database | Redis = coerce(g18 to Database | Redis)
+            let arg0%6: Redis | Database = coerce(g18 to Redis | Database)
             let arg1%7: string = "Jobs"
             let arg2%8: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%6, arg1%7)
             call @skate.channel.Channel.configure(arg0%6, arg1%7, arg2%8)
@@ -338,7 +342,7 @@ fn index.postgres(): string {
     }
     let alike%18: Channel = {
         let result%17: Result<Channel, ConfigurationError> = {
-            let arg0%14: Database | Redis = coerce(again%13 to Database | Redis)
+            let arg0%14: Redis | Database = coerce(again%13 to Redis | Database)
             let arg1%15: string = "jobs"
             let arg2%16: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%14, arg1%15)
             call @skate.channel.Channel.configure(arg0%14, arg1%15, arg2%16)
@@ -351,7 +355,7 @@ fn index.postgres(): string {
 fn index.outcome(result%0: Result<void, Error>): string {
     return {
         let matched%1: Result<void, Error> = result%0
-        if(test(matched%1 is Error), call_required r2(downcast(result%0 to Error)), if(test(matched%1 is void), "published", unreachable))
+        if(test(matched%1 is Error), call_required r3(downcast(result%0 to Error)), if(test(matched%1 is void), "published", unreachable))
     }
 }
 
@@ -359,7 +363,7 @@ fn index.postgresLimits(): string {
     let longest%0: string = call @skate.string.string.padEnd("", 63: integer, "n")
     let big%5: Channel = {
         let result%4: Result<Channel, ConfigurationError> = {
-            let arg0%1: Database | Redis = coerce(g18 to Database | Redis)
+            let arg0%1: Redis | Database = coerce(g18 to Redis | Database)
             let arg1%2: string = "big"
             let arg2%3: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%1, arg1%2)
             call @skate.channel.Channel.configure(arg0%1, arg1%2, arg2%3)
@@ -367,16 +371,16 @@ fn index.postgresLimits(): string {
         if(is_failure(result%4), panic("configured", cause: result%4), unwrap_ok(result%4))
     }
     return call @skate.array.string[].join([call index.reason(coerce({
-        let arg0%6: Database | Redis = coerce(g18 to Database | Redis)
+        let arg0%6: Redis | Database = coerce(g18 to Redis | Database)
         let arg1%7: string = longest%0
         let arg2%8: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%6, arg1%7)
         call @skate.channel.Channel.configure(arg0%6, arg1%7, arg2%8)
     } to Result<Channel, Error>)), call index.reason(coerce({
-        let arg0%9: Database | Redis = coerce(g18 to Database | Redis)
+        let arg0%9: Redis | Database = coerce(g18 to Redis | Database)
         let arg1%10: string = add(longest%0, "n")
         let arg2%11: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%9, arg1%10)
         call @skate.channel.Channel.configure(arg0%9, arg1%10, arg2%11)
-    } to Result<Channel, Error>)), call index.reason(coerce(call @skate.channel.Channel.configure(coerce(g18 to Database | Redis), "jobs.*", true) to Result<Channel, Error>)), call index.outcome(coerce(call @skate.channel.Channel.publish(big%5, call @skate.string.string.padEnd("", 7898: integer, "x")) to Result<void, Error>))]: string[], " / ")
+    } to Result<Channel, Error>)), call index.reason(coerce(call @skate.channel.Channel.configure(coerce(g18 to Redis | Database), "jobs.*", true) to Result<Channel, Error>)), call index.outcome(coerce(call @skate.channel.Channel.publish(big%5, call @skate.string.string.padEnd("", 7898: integer, "x")) to Result<void, Error>))]: string[], " / ")
 }
 
 fn index.refused(): string {
@@ -386,12 +390,12 @@ fn index.refused(): string {
     }
     let nameless%2: string = call @skate.array.string[].join([""]: string[], "")
     return add(add(call index.reason(coerce({
-        let arg0%3: Database | Redis = coerce(db%1 to Database | Redis)
+        let arg0%3: Redis | Database = coerce(db%1 to Redis | Database)
         let arg1%4: string = "jobs"
         let arg2%5: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%3, arg1%4)
         call @skate.channel.Channel.configure(arg0%3, arg1%4, arg2%5)
     } to Result<Channel, Error>)), " / "), call index.reason(coerce({
-        let arg0%6: Database | Redis = coerce(g15 to Database | Redis)
+        let arg0%6: Redis | Database = coerce(g15 to Redis | Database)
         let arg1%7: string = nameless%2
         let arg2%8: boolean = call @skate.channel.Channel.configure#default.pattern(arg0%6, arg1%7)
         call @skate.channel.Channel.configure(arg0%6, arg1%7, arg2%8)

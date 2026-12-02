@@ -232,6 +232,21 @@ do for you.
 
 ### Other changes
 
+- **Rate limits, in the new `@skate.ratelimit`**:
+  `RateLimiter.create(name, limit, window)` makes a limiter, and
+  `limiter.count(key)` records an attempt, failing with `RateLimited`
+  (a 429 whose `Retry-After` is what's left of the window) once the key
+  has had more than `limit` in its window; `check(key)` fails exactly
+  when the next `count` would, without counting, and `reset(key)`
+  forgets a key. A window starts at a key's first count. The counts are
+  this process's by default, shared by its workers, kept across a
+  reload, at most `capacity` keys (100,000) with the one nearest its
+  window's end forgotten past that; `backend =
+  RateBackend.fromRedis(cache)` counts on a Redis server instead, and a
+  `RateBackend` of your own is a record of `count`, `read` and `reset`.
+  Keys are hashed before they're kept. The file's docs have the
+  recipes for limiting sign-in attempts and for marking an address as
+  bad.
 - **`TemporaryError` in `@skate.http`, an `HttpError` the client may
   send again later**: its `retryAfter` is how long to wait, and
   `response.answer` writes it as `Retry-After`, in whole seconds

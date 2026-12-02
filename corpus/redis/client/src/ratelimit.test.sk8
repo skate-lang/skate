@@ -1,0 +1,139 @@
+// `RateBackend.fromRedis(server)` against a real server, in database
+// 10, which nothing else here uses. Two limiters on two handles to the
+// server play two servers sharing it. The limiter's rules in this
+// process, and its shape at every stage, are
+// `corpus/features/rate_limits`.
+import @skate.ratelimit [RateBackend, RateLimited, RateLimiter];
+import @skate.redis [redis, RedisCommand];
+import @skate.test [describe, test, assert, assertEqual];
+import @skate.timestamp [Duration, Timestamp];
+import index [server];
+
+constant cache = server('/10');
+
+constant count = (command: RedisCommand): integer =>
+    cache.call(integer, command) ?? panic(`{command}`);
+
+type Done = 'OK';
+
+// Empties database 10, so each test starts with no counts.
+constant flush = (): void => {
+    cache.call(Done, redis`FLUSHDB`) ?? panic('FLUSHDB');
+};
+
+constant keys = (pattern: string): string[] =>
+    cache.call(string[], redis`KEYS {pattern}`) ?? panic('KEYS');
+
+// Lets `span` pass.
+constant pause = (span: Duration): void => {
+    constant until = Timestamp.now() + span;
+    while (Timestamp.now() < until) {}
+};
+
+constant outcome = (result: Result<void, Error>): string => {
+    if (result is RateLimited) {
+        return 'refused';
+    }
+    if (result is failed: Error) {
+        return failed.message;
+    }
+    return 'ok';
+};
+
+describe('a rate limit on Redis', () => {
+    test('passes the limit, refuses the next, and agrees with `check`', () => {
+        flush();
+        constant tries = RateLimiter.create(
+            'tries',
+            2,
+            Duration.fromMinutes(1),
+            RateBackend.fromRedis(cache),
+        );
+        assertEqual(outcome(tries.check('198.51.100.7')), 'ok');
+        assertEqual(outcome(tries.count('198.51.100.7')), 'ok');
+        assertEqual(outcome(tries.check('198.51.100.7')), 'ok');
+        assertEqual(outcome(tries.count('198.51.100.7')), 'ok');
+        assertEqual(outcome(tries.check('198.51.100.7')), 'refused');
+        constant refused = tries.count('198.51.100.7');
+        assert(refused is RateLimited);
+        if (refused is limited: RateLimited) {
+            // Most of the minute is left, and no more.
+            assert(limited.retryAfter > Duration.fromSeconds(55));
+            assert(limited.retryAfter <= Duration.fromMinutes(1));
+        }
+        // Another key is its own.
+        assertEqual(outcome(tries.count('198.51.100.8')), 'ok');
+    });
+
+    test('keeps one key per limiter and hashed key, which expires with the window', () => {
+        flush();
+        constant tries = RateLimiter.create(
+            'tries',
+            2,
+            Duration.fromMinutes(1),
+            RateBackend.fromRedis(cache),
+        );
+        tries.count('198.51.100.7') ?? panic('count');
+        // The limiter's name and the SHA-256 of the key: no address.
+        assertEqual(
+            keys('skate:rate:*'),
+            ['skate:rate:tries:e183220b699c10a83ca7be3433d228ed0860a5ecf9480f83e9655f16bad58908'],
+        );
+        constant left = count(
+            redis`PTTL skate:rate:tries:e183220b699c10a83ca7be3433d228ed0860a5ecf9480f83e9655f16bad58908`,
+        );
+        assert(left > 55_000 && left <= 60_000);
+    });
+
+    test('starts a new window once the last one ends', () => {
+        flush();
+        constant brief = RateLimiter.create(
+            'brief',
+            1,
+            Duration.fromMilliseconds(200),
+            RateBackend.fromRedis(cache),
+        );
+        assertEqual(outcome(brief.count('k')), 'ok');
+        assertEqual(outcome(brief.count('k')), 'refused');
+        pause(Duration.fromMilliseconds(250));
+        assertEqual(outcome(brief.check('k')), 'ok');
+        assertEqual(outcome(brief.count('k')), 'ok');
+        assertEqual(outcome(brief.count('k')), 'refused');
+    });
+
+    test('is shared by every server counting on it', () => {
+        flush();
+        constant here = RateLimiter.create(
+            'shared',
+            3,
+            Duration.fromMinutes(1),
+            RateBackend.fromRedis(server('/10')),
+        );
+        constant there = RateLimiter.create(
+            'shared',
+            3,
+            Duration.fromMinutes(1),
+            RateBackend.fromRedis(server('/10')),
+        );
+        assertEqual(outcome(here.count('k')), 'ok');
+        assertEqual(outcome(there.count('k')), 'ok');
+        assertEqual(outcome(here.count('k')), 'ok');
+        assertEqual(outcome(there.count('k')), 'refused');
+        assertEqual(outcome(here.check('k')), 'refused');
+    });
+
+    test('forgets a key on `reset`', () => {
+        flush();
+        constant once = RateLimiter.create(
+            'once',
+            1,
+            Duration.fromMinutes(1),
+            RateBackend.fromRedis(cache),
+        );
+        once.count('k') ?? panic('count');
+        assertEqual(outcome(once.check('k')), 'refused');
+        once.reset('k') ?? panic('reset');
+        assertEqual(keys('skate:rate:*').length, 0);
+        assertEqual(outcome(once.count('k')), 'ok');
+    });
+});

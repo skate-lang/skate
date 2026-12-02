@@ -103,6 +103,7 @@ const VERBS: &[&str] = &[
     "render",
     "replace",
     "require",
+    "reset",
     "resize",
     "reveal",
     "rollback",

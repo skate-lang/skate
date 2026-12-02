@@ -338,6 +338,12 @@ pub const NEEDS_NONE: &[&str] = &[
     // @skate.qr: arithmetic on the text it's given.
     "@skate.qr.QrCode.encode",
     "@skate.qr.QrCode.toSvg",
+    // @skate.ratelimit: counts this process keeps for the program's
+    // own later runs, as a `Shared` value is. They reach nothing outside
+    // the program.
+    "@skate.ratelimit.countInProcess",
+    "@skate.ratelimit.readInProcess",
+    "@skate.ratelimit.resetInProcess",
     // @skate.redis: building a command from a template reaches nothing,
     // and sending one, or taking a lock there, uses a handle the app
     // configured, as a query does.

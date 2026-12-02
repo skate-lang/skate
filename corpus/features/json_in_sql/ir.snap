@@ -88,7 +88,7 @@ fn index.run(): Result<{ notJson: string, number: string, same: boolean, stored:
         let matched%23: Result<Document, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Document, sql("SELECT id, body FROM documents WHERE id = 3"))
         if(test(matched%23 is Error), {
             let failed%24: Error = downcast(matched%23 to Error)
-            call_required r2(failed%24)
+            call_required r3(failed%24)
         }, if(test(matched%23 is Document), "read", unreachable))
     }
     return ok({
