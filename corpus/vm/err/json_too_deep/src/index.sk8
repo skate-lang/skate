@@ -1,0 +1,17 @@
+// A list 100,000 nodes long is 100,000 objects deep as JSON: writing
+// it stops the run, rather than overflowing the worker's stack, which
+// aborted the server. (`corpus/features/deep_values` writes 128.)
+
+import @skate.json [Json];
+
+type Node = { value: integer, next: Node | null };
+
+export constant main = (): integer => {
+    mutable node: Node = { value: 0, next: null };
+    mutable i = 1;
+    while (i < 100000) {
+        node = { value: i, next: node };
+        i = i + 1;
+    }
+    return Json.encode(Node, node).length;
+};

@@ -33,6 +33,8 @@ same here as in every other decoder:
   `Json.decode(Prices, text)`, with the members in the order they
   were written and each value decoded as the `Map`'s value type (an
   issue's path names the member, `/pear`).
+- **Arrays and objects nest at most 128 deep**, and text that nests
+  deeper is an [`InvalidJson`](#InvalidJson).
 
 A value that doesn't fit is a [`DecodeError`](errors.md#DecodeError) listing **every issue**,
 each a JSON Pointer to where it is and a reason (`/lines/0/price`
@@ -48,6 +50,11 @@ and reason; a request's body that isn't JSON is an
 arrays as arrays, and a `decimal` with its places (`1.50`). A `Map`
 is written as an object, in its own order, and only `string` keys
 are accepted (E0416).
+
+**A value is written only as deep as it can be read**: one whose
+arrays, records and maps nest more than 128 deep (a linked list 129
+nodes long) is a panic, from [`Json.encode`](#Json.encode) and [`Json.fromData`](#Json.fromData) alike.
+Write a long chain as an array instead.
 
 #### JSON whose shape isn't known {#any-json}
 

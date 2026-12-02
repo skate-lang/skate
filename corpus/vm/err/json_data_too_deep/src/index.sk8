@@ -1,0 +1,17 @@
+// 129 objects inside each other, one more than JSON nests: `fromData`
+// stops the run, where it once wrote the text and then failed to read
+// it back. (`corpus/features/deep_values` reads 128.)
+
+import @skate.json [Json];
+
+type Node = { value: integer, next: Node | null };
+
+export constant main = (): boolean => {
+    mutable node: Node = { value: 0, next: null };
+    mutable i = 1;
+    while (i < 129) {
+        node = { value: i, next: node };
+        i = i + 1;
+    }
+    return Json.fromData(Node, node).isNull;
+};

@@ -24,8 +24,10 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.json.InvalidJson.message", invalid_json_message),
 ];
 
-/// How deep arrays and objects may nest.
-const DEPTH: usize = 128;
+/// How deep arrays and objects may nest, read or written: as deep as
+/// any walk over a value goes ([`skate_vm::depth`]), so every `Json`
+/// value, whether read or made by `Json.fromData`, can be walked whole.
+const DEPTH: usize = skate_vm::depth::MAX_DEPTH;
 
 /// Why text isn't JSON, and where: the byte offset.
 #[derive(Debug, PartialEq)]
@@ -1522,11 +1524,53 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 /// (`skate_vm::written_fields`), since the type is what the call wrote
 /// to say what leaves the program -- `Json.encode(Public, user)` writes
 /// a `User extends Public` without the fields only `User` has.
+///
+/// Arrays and objects nest at most [`DEPTH`] deep, as [`parse`] reads
+/// them, so what's written can be read back; a value deeper than that
+/// is a trap rather than a stack overflow.
 pub fn encode(
     vm: &Vm<'_>,
     ty: Option<&TypeDesc>,
     value: &Value,
     out: &mut String,
+) -> Result<(), Trap> {
+    write_value(vm, ty, value, out, &Nesting { depth: 0, top: ty })
+}
+
+/// Where [`write_value`] is in the value [`encode`] was given: how many
+/// arrays and objects deep, and the type the whole value was given as,
+/// for the trap past [`DEPTH`].
+#[derive(Clone, Copy)]
+struct Nesting<'t> {
+    depth: usize,
+    top: Option<&'t TypeDesc>,
+}
+
+impl Nesting<'_> {
+    /// One array or object further in, or the trap past [`DEPTH`].
+    fn enter(&self, vm: &Vm<'_>) -> Result<Self, Trap> {
+        if self.depth < DEPTH {
+            return Ok(Nesting {
+                depth: self.depth + 1,
+                top: self.top,
+            });
+        }
+        let what = match self.top {
+            Some(ty) => format!("this `{}`", skate_bytecode::type_text(vm.code(), ty)),
+            None => "this value".to_string(),
+        };
+        Err(panic(format!(
+            "{what} is too deep for JSON: its arrays and objects nest more than {DEPTH} deep, the most Skate reads back; write a chain as an array instead, its items in order"
+        )))
+    }
+}
+
+fn write_value(
+    vm: &Vm<'_>,
+    ty: Option<&TypeDesc>,
+    value: &Value,
+    out: &mut String,
+    nesting: &Nesting<'_>,
 ) -> Result<(), Trap> {
     let held = ty;
     let ty = ty.and_then(|ty| member_of(ty, value));
@@ -1553,12 +1597,13 @@ pub fn encode(
                 Some(TypeDesc::Array(item)) => Some(&**item),
                 _ => None,
             };
+            let inner = nesting.enter(vm)?;
             out.push('[');
             for (i, item) in items.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
-                encode(vm, item_ty, item, out)?;
+                write_value(vm, item_ty, item, out, &inner)?;
             }
             out.push(']');
         }
@@ -1569,6 +1614,7 @@ pub fn encode(
             // a named parent or an anonymous record type in a union too.
             let fields = written_fields(code, ty.or(held), record, Narrowing::Every)
                 .ok_or_else(|| wrong("JSON of a record without a field its type lists"))?;
+            let inner = nesting.enter(vm)?;
             out.push('{');
             for (i, (field, field_ty, item)) in fields.into_iter().enumerate() {
                 if i > 0 {
@@ -1576,7 +1622,7 @@ pub fn encode(
                 }
                 write_string(&code.fields[usize::from(field.0)], out);
                 out.push(':');
-                encode(vm, Some(&field_ty), item, out)?;
+                write_value(vm, Some(&field_ty), item, out, &inner)?;
             }
             out.push('}');
         }
@@ -1587,6 +1633,7 @@ pub fn encode(
                 Some(TypeDesc::Map(_, value)) => Some(&**value),
                 _ => None,
             };
+            let inner = nesting.enter(vm)?;
             out.push('{');
             for (i, (key, item)) in map.iter().enumerate() {
                 let Value::Str(name) = &key.0 else {
@@ -1597,7 +1644,7 @@ pub fn encode(
                 }
                 write_string(name, out);
                 out.push(':');
-                encode(vm, value_ty, item, out)?;
+                write_value(vm, value_ty, item, out, &inner)?;
             }
             out.push('}');
         }
@@ -1607,6 +1654,7 @@ pub fn encode(
             Json::Number(text) => out.push_str(text),
             Json::String(text) => write_string(text, out),
             Json::Array(items) => {
+                let inner = nesting.enter(vm)?;
                 out.push('[');
                 for (i, item) in items.iter().enumerate() {
                     if i > 0 {
@@ -1615,11 +1663,12 @@ pub fn encode(
                     // A `Json` tree came off the wire: every value in it
                     // is a JSON value and nothing in it is opaque, so
                     // there is no type to carry down.
-                    encode(vm, None, item, out)?;
+                    write_value(vm, None, item, out, &inner)?;
                 }
                 out.push(']');
             }
             Json::Object(members) => {
+                let inner = nesting.enter(vm)?;
                 out.push('{');
                 for (i, (name, item)) in members.iter().enumerate() {
                     if i > 0 {
@@ -1627,7 +1676,7 @@ pub fn encode(
                     }
                     write_string(name, out);
                     out.push(':');
-                    encode(vm, None, item, out)?;
+                    write_value(vm, None, item, out, &inner)?;
                 }
                 out.push('}');
             }
