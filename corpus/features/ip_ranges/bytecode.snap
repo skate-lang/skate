@@ -1,0 +1,387 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Cidr.parse` reads a range strictly, refusing bits past the prefix, a bare address, a prefix too long or with a leading zero, and a bad address, each with what to write; `Cidr.fromAddress` gives the range an address is in, /32 and /64 by default; `contains` takes an address of the same family only, at the range's edges; `address` and `prefixLength`; a template writes the canonical text; `==` compares ranges; the ordering puts IPv4 first, then first address, then the wider range"
+---
+fn index.address (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => IpAddress
+    ; r0=text r1=result
+    0  Move r3, r0                          ; 7:65
+    1  Call r3, @skate.network.IpAddress.parse ; 7:59
+    2  Move r1, r3
+    3  IsFailure r4, r1                     ; 7:49
+    4  JumpIfFalse r4, -> 8
+    5  LoadConst r5, "an address"           ; 7:80
+    6  PanicWithCause r5, r1                ; 7:74
+    7  Jump -> 9                            ; 7:49
+    8  UnwrapOk r2, r1
+    9  Return r2
+
+fn index.range (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Cidr
+    ; r0=text r1=result
+    0  Move r3, r0                          ; 8:53
+    1  Call r3, @skate.network.Cidr.parse   ; 8:47
+    2  Move r1, r3
+    3  IsFailure r4, r1                     ; 8:42
+    4  JumpIfFalse r4, -> 8
+    5  LoadConst r5, "a range"              ; 8:68
+    6  PanicWithCause r5, r1                ; 8:62
+    7  Jump -> 9                            ; 8:42
+    8  UnwrapOk r2, r1
+    9  Return r2
+
+fn index.refusal (src/index.sk8) params=1 captures=0 frame=14
+    ; (text: string) => string
+    ; r0=text r1=matched r2=refused
+    0  Copy r4, r0                          ; 10:64
+    1  Call r4, @skate.network.Cidr.parse   ; 10:58
+    2  Move r1, r4
+    3  IsFailure r6, r1                     ; 10:46
+    4  LoadBool r5, false
+    5  JumpIfFalse r6, -> 8
+    6  UnwrapFailure r7, r1
+    7  IsTag r5, r7, InvalidAddress
+    8  JumpIfFalse r5, -> 14
+    9  UnwrapFailure r2, r1
+   10  Move r8, r2                          ; 11:32
+   11  Call r8, @skate.network.InvalidAddress.message ; 11:40
+   12  Move r3, r8
+   13  Jump -> 25                           ; 10:46
+   14  IsFailure r10, r1
+   15  LoadBool r9, false
+   16  JumpIfTrue r10, -> 19
+   17  UnwrapOk r11, r1
+   18  IsNotNull r9, r11
+   19  JumpIfFalse r9, -> 24
+   20  LoadConst r13, " should be refused"  ; 12:19
+   21  ConcatStr r12, r0, r13
+   22  Panic r12                            ; 12:13
+   23  Jump -> 25                           ; 10:46
+   24  Unreachable
+   25  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=226
+    ; () => { contained: string, equal: string, from: string[], ordered: string, parts: string, refused: string[], shown: string[] }
+    ; r0=block r1=arg0 r2=arg1 r3=arg2 r4=arg0 r5=arg1 r6=arg2 r7=arg0 r8=arg1 r9=arg2 r10=arg0 r11=arg2 r12=arg1 r13=arg0 r14=arg1 r15=arg2
+    0  LoadConst r16, "198.51.100.0/24"     ; 24:28
+    1  Call r16, index.range                ; 24:22
+    2  Move r0, r16
+    3  Copy r36, r0                         ; 30:13
+    4  LoadConst r38, "198.51.100.0"        ; 30:36
+    5  Call r38, index.address              ; 30:28
+    6  Move r37, r38
+    7  Call r36, @skate.network.Cidr.contains ; 30:19
+    8  Move r28, r36
+    9  Copy r39, r0                         ; 31:13
+   10  LoadConst r41, "198.51.100.255"      ; 31:36
+   11  Call r41, index.address              ; 31:28
+   12  Move r40, r41
+   13  Call r39, @skate.network.Cidr.contains ; 31:19
+   14  Move r29, r39
+   15  Copy r42, r0                         ; 32:13
+   16  LoadConst r44, "198.51.99.255"       ; 32:36
+   17  Call r44, index.address              ; 32:28
+   18  Move r43, r44
+   19  Call r42, @skate.network.Cidr.contains ; 32:19
+   20  Move r30, r42
+   21  Copy r45, r0                         ; 33:13
+   22  LoadConst r47, "198.51.101.0"        ; 33:36
+   23  Call r47, index.address              ; 33:28
+   24  Move r46, r47
+   25  Call r45, @skate.network.Cidr.contains ; 33:19
+   26  Move r31, r45
+   27  Copy r48, r0                         ; 34:13
+   28  LoadConst r50, "::ffff:198.51.100.1" ; 34:36
+   29  Call r50, index.address              ; 34:28
+   30  Move r49, r50
+   31  Call r48, @skate.network.Cidr.contains ; 34:19
+   32  Move r32, r48
+   33  LoadConst r53, "0.0.0.0/0"           ; 35:19
+   34  Call r53, index.range                ; 35:13
+   35  Move r51, r53
+   36  LoadConst r54, "::1"                 ; 35:49
+   37  Call r54, index.address              ; 35:41
+   38  Move r52, r54
+   39  Call r51, @skate.network.Cidr.contains ; 35:32
+   40  Move r33, r51
+   41  LoadConst r57, "2001:db8::/32"       ; 36:19
+   42  Call r57, index.range                ; 36:13
+   43  Move r55, r57
+   44  LoadConst r58, "2001:db8:ffff::1"    ; 36:53
+   45  Call r58, index.address              ; 36:45
+   46  Move r56, r58
+   47  Call r55, @skate.network.Cidr.contains ; 36:36
+   48  Move r34, r55
+   49  LoadConst r61, "2001:db8::/32"       ; 37:19
+   50  Call r61, index.range                ; 37:13
+   51  Move r59, r61
+   52  LoadConst r62, "2001:db9::"          ; 37:53
+   53  Call r62, index.address              ; 37:45
+   54  Move r60, r62
+   55  Call r59, @skate.network.Cidr.contains ; 37:36
+   56  Move r35, r59
+   57  MakeArray r26, r28, 8                ; 29:20
+   58  MakeClosure r63, index.main#1        ; 38:15
+   59  Move r27, r63
+   60  Call r26, @skate.array.$Item[].map   ; 38:11
+   61  Move r24, r26
+   62  LoadConst r25, " "                   ; 38:42
+   63  Call r24, @skate.array.string[].join ; 38:37
+   64  Move r17, r24
+   65  LoadConst r70, "2001:DB8::/32"       ; 41:24
+   66  Call r70, index.range                ; 41:18
+   67  Move r69, r70
+   68  LoadConst r72, "2001:db8:0::/32"     ; 41:50
+   69  Call r72, index.range                ; 41:44
+   70  Move r71, r72
+   71  Eq r68, r69, r71                     ; 41:18
+   72  ToText r67, r68, s64
+   73  LoadConst r73, " "                   ; 41:16
+   74  ConcatStr r66, r67, r73
+   75  LoadConst r77, "10.0.0.0/8"          ; 41:77
+   76  Call r77, index.range                ; 41:71
+   77  Move r76, r77
+   78  LoadConst r79, "10.0.0.0/16"         ; 41:100
+   79  Call r79, index.range                ; 41:94
+   80  Move r78, r79
+   81  Eq r75, r76, r78                     ; 41:71
+   82  ToText r74, r75, s64
+   83  ConcatStr r65, r66, r74              ; 41:16
+   84  LoadConst r80, " "
+   85  ConcatStr r64, r65, r80
+   86  LoadConst r84, "10.0.0.0/16"         ; 41:123
+   87  Call r84, index.range                ; 41:117
+   88  Move r83, r84
+   89  LoadConst r86, "10.1.0.0/16"         ; 41:147
+   90  Call r86, index.range                ; 41:141
+   91  Move r85, r86
+   92  Eq r82, r83, r85                     ; 41:117
+   93  ToText r81, r82, s64
+   94  ConcatStr r18, r64, r81              ; 41:16
+   95  LoadConst r93, "192.0.2.77"          ; 43:40
+   96  Call r93, index.address              ; 43:32
+   97  Move r1, r93
+   98  Copy r94, r1
+   99  Call r94, @skate.network.Cidr.fromAddress#default.ipv4Bits ; 43:15
+  100  Move r2, r94
+  101  Copy r95, r1                         ; 43:32
+  102  Copy r96, r2                         ; 43:15
+  103  Call r95, @skate.network.Cidr.fromAddress#default.ipv6Bits
+  104  Move r3, r95
+  105  Move r97, r1                         ; 43:32
+  106  Move r98, r2                         ; 43:15
+  107  Move r99, r3
+  108  Call r97, @skate.network.Cidr.fromAddress ; 43:20
+  109  Move r92, r97
+  110  Call r92, @skate.network.@toString~2 ; 43:13
+  111  Move r87, r92
+  112  LoadConst r101, "2001:db8:1:2:3:4:5:6" ; 44:40
+  113  Call r101, index.address             ; 44:32
+  114  Move r4, r101
+  115  Copy r102, r4
+  116  Call r102, @skate.network.Cidr.fromAddress#default.ipv4Bits ; 44:15
+  117  Move r5, r102
+  118  Copy r103, r4                        ; 44:32
+  119  Copy r104, r5                        ; 44:15
+  120  Call r103, @skate.network.Cidr.fromAddress#default.ipv6Bits
+  121  Move r6, r103
+  122  Move r105, r4                        ; 44:32
+  123  Move r106, r5                        ; 44:15
+  124  Move r107, r6
+  125  Call r105, @skate.network.Cidr.fromAddress ; 44:20
+  126  Move r100, r105
+  127  Call r100, @skate.network.@toString~2 ; 44:13
+  128  Move r88, r100
+  129  LoadConst r109, "192.0.2.77"         ; 45:40
+  130  Call r109, index.address             ; 45:32
+  131  Move r7, r109
+  132  LoadInt r8, 24                       ; 45:66
+  133  Copy r110, r7                        ; 45:32
+  134  Copy r111, r8                        ; 45:66
+  135  Call r110, @skate.network.Cidr.fromAddress#default.ipv6Bits ; 45:15
+  136  Move r9, r110
+  137  Move r112, r7                        ; 45:32
+  138  Move r113, r8                        ; 45:66
+  139  Move r114, r9                        ; 45:15
+  140  Call r112, @skate.network.Cidr.fromAddress ; 45:20
+  141  Move r108, r112
+  142  Call r108, @skate.network.@toString~2 ; 45:13
+  143  Move r89, r108
+  144  LoadConst r116, "2001:db8:1:2:3:4:5:6" ; 46:40
+  145  Call r116, index.address             ; 46:32
+  146  Move r10, r116
+  147  LoadInt r11, 32                      ; 46:76
+  148  Copy r117, r10                       ; 46:32
+  149  Call r117, @skate.network.Cidr.fromAddress#default.ipv4Bits ; 46:15
+  150  Move r12, r117
+  151  Move r118, r10                       ; 46:32
+  152  Move r119, r12                       ; 46:15
+  153  Move r120, r11                       ; 46:76
+  154  Call r118, @skate.network.Cidr.fromAddress ; 46:20
+  155  Move r115, r118
+  156  Call r115, @skate.network.@toString~2 ; 46:13
+  157  Move r90, r115
+  158  LoadConst r122, "192.0.2.77"         ; 47:40
+  159  Call r122, index.address             ; 47:32
+  160  Move r13, r122
+  161  LoadInt r14, 0                       ; 47:55
+  162  Copy r123, r13                       ; 47:32
+  163  Copy r124, r14                       ; 47:55
+  164  Call r123, @skate.network.Cidr.fromAddress#default.ipv6Bits ; 47:15
+  165  Move r15, r123
+  166  Move r125, r13                       ; 47:32
+  167  Move r126, r14                       ; 47:55
+  168  Move r127, r15                       ; 47:15
+  169  Call r125, @skate.network.Cidr.fromAddress ; 47:20
+  170  Move r121, r125
+  171  Call r121, @skate.network.@toString~2 ; 47:13
+  172  Move r91, r121
+  173  MakeArray r19, r87, 5                ; 42:15
+  174  LoadConst r140, "10.0.0.0/8"         ; 51:26
+  175  Call r140, index.range               ; 51:20
+  176  Move r138, r140
+  177  LoadConst r141, "10.0.0.0/16"        ; 51:48
+  178  Call r141, index.range               ; 51:42
+  179  Move r139, r141
+  180  Call r138, @skate.network.@compare~2 ; 51:20
+  181  Move r137, r138
+  182  LoadConst r142, "less"
+  183  Eq r136, r137, r142
+  184  ToText r135, r136, s64
+  185  LoadConst r143, " "                  ; 51:18
+  186  ConcatStr r134, r135, r143
+  187  LoadConst r149, "10.0.0.9/32"        ; 51:71
+  188  Call r149, index.range               ; 51:65
+  189  Move r147, r149
+  190  LoadConst r150, "10.0.0.10/32"       ; 51:94
+  191  Call r150, index.range               ; 51:88
+  192  Move r148, r150
+  193  Call r147, @skate.network.@compare~2 ; 51:65
+  194  Move r146, r147
+  195  LoadConst r151, "less"
+  196  Eq r145, r146, r151
+  197  ToText r144, r145, s64
+  198  ConcatStr r133, r134, r144           ; 51:18
+  199  LoadConst r152, " "
+  200  ConcatStr r132, r133, r152
+  201  LoadConst r158, "255.0.0.0/8"        ; 51:118
+  202  Call r158, index.range               ; 51:112
+  203  Move r156, r158
+  204  LoadConst r159, "::/0"               ; 51:141
+  205  Call r159, index.range               ; 51:135
+  206  Move r157, r159
+  207  Call r156, @skate.network.@compare~2 ; 51:112
+  208  Move r155, r156
+  209  LoadConst r160, "less"
+  210  Eq r154, r155, r160
+  211  ToText r153, r154, s64
+  212  ConcatStr r131, r132, r153           ; 51:18
+  213  LoadConst r161, " "
+  214  ConcatStr r130, r131, r161
+  215  LoadConst r167, "10.1.0.0/16"        ; 51:157
+  216  Call r167, index.range               ; 51:151
+  217  Move r165, r167
+  218  LoadConst r168, "10.0.0.0/8"         ; 51:180
+  219  Call r168, index.range               ; 51:174
+  220  Move r166, r168
+  221  Call r165, @skate.network.@compare~2 ; 51:151
+  222  Move r164, r165
+  223  LoadConst r169, "less"
+  224  Eq r163, r164, r169
+  225  ToText r162, r163, s64
+  226  ConcatStr r129, r130, r162           ; 51:18
+  227  LoadConst r170, " "
+  228  ConcatStr r128, r129, r170
+  229  LoadConst r176, "10.0.0.0/8"         ; 51:202
+  230  Call r176, index.range               ; 51:196
+  231  Move r174, r176
+  232  LoadConst r177, "10.0.0.0/8"         ; 51:225
+  233  Call r177, index.range               ; 51:219
+  234  Move r175, r177
+  235  Call r174, @skate.network.@compare~2 ; 51:196
+  236  Move r173, r174
+  237  LoadConst r178, "greater"
+  238  Ne r172, r173, r178
+  239  ToText r171, r172, s64
+  240  ConcatStr r20, r128, r171            ; 51:18
+  241  LoadConst r187, "10.0.0.0/8"         ; 52:24
+  242  Call r187, index.range               ; 52:18
+  243  Move r186, r187
+  244  Call r186, @skate.network.Cidr.address ; 52:38
+  245  Move r185, r186
+  246  Call r185, @skate.network.@toString
+  247  Move r184, r185
+  248  LoadConst r188, " "                  ; 52:16
+  249  ConcatStr r183, r184, r188
+  250  LoadConst r192, "10.0.0.0/8"         ; 52:54
+  251  Call r192, index.range               ; 52:48
+  252  Move r191, r192
+  253  Call r191, @skate.network.Cidr.prefixLength ; 52:68
+  254  Move r190, r191
+  255  ToText r189, r190, s64
+  256  ConcatStr r182, r183, r189           ; 52:16
+  257  LoadConst r193, " "
+  258  ConcatStr r181, r182, r193
+  259  LoadConst r197, "2001:db8::/32"      ; 52:89
+  260  Call r197, index.range               ; 52:83
+  261  Move r196, r197
+  262  Call r196, @skate.network.Cidr.address ; 52:106
+  263  Move r195, r196
+  264  Call r195, @skate.network.@toString
+  265  Move r194, r195
+  266  ConcatStr r180, r181, r194           ; 52:16
+  267  LoadConst r198, " "
+  268  ConcatStr r179, r180, r198
+  269  LoadConst r202, "2001:db8::/32"      ; 52:122
+  270  Call r202, index.range               ; 52:116
+  271  Move r201, r202
+  272  Call r201, @skate.network.Cidr.prefixLength ; 52:139
+  273  Move r200, r201
+  274  ToText r199, r200, s64
+  275  ConcatStr r21, r179, r199            ; 52:16
+  276  LoadConst r209, "198.51.100.7/24"    ; 54:21
+  277  Call r209, index.refusal             ; 54:13
+  278  Move r203, r209
+  279  LoadConst r210, "192.0.2.1"          ; 55:21
+  280  Call r210, index.refusal             ; 55:13
+  281  Move r204, r210
+  282  LoadConst r211, "2001:db8::1"        ; 56:21
+  283  Call r211, index.refusal             ; 56:13
+  284  Move r205, r211
+  285  LoadConst r212, "10.0.0.0/33"        ; 57:21
+  286  Call r212, index.refusal             ; 57:13
+  287  Move r206, r212
+  288  LoadConst r213, "10.0.0.0/08"        ; 58:21
+  289  Call r213, index.refusal             ; 58:13
+  290  Move r207, r213
+  291  LoadConst r214, "010.0.0.0/8"        ; 59:21
+  292  Call r214, index.refusal             ; 59:13
+  293  Move r208, r214
+  294  MakeArray r22, r203, 6               ; 53:18
+  295  Move r219, r0                        ; 61:19
+  296  Call r219, @skate.network.@toString~2 ; 61:17
+  297  Move r215, r219
+  298  LoadConst r221, "2001:0DB8::/32"     ; 61:36
+  299  Call r221, index.range               ; 61:30
+  300  Move r220, r221
+  301  Call r220, @skate.network.@toString~2 ; 61:28
+  302  Move r216, r220
+  303  LoadConst r223, "0.0.0.0/0"          ; 61:65
+  304  Call r223, index.range               ; 61:59
+  305  Move r222, r223
+  306  Call r222, @skate.network.@toString~2 ; 61:57
+  307  Move r217, r222
+  308  LoadConst r225, "::/0"               ; 61:89
+  309  Call r225, index.range               ; 61:83
+  310  Move r224, r225
+  311  Call r224, @skate.network.@toString~2 ; 61:81
+  312  Move r218, r224
+  313  MakeArray r23, r215, 4               ; 61:16
+  314  MakeRecord r16, { contained: string, equal: string, from: string[], ordered: string, parts: string, refused: string[], shown: string[] }, r17 ; 25:12
+  315  Return r16
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (found: boolean) => string
+    ; r0=found
+    0  ToText r1, r0, s64                   ; 38:26
+    1  Return r1

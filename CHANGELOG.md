@@ -219,6 +219,15 @@ do for you.
 
 ### Other changes
 
+- **IP ranges, `Cidr` in `@skate.network`**: `Cidr.parse('198.51.100.0/24')`
+  reads a range strictly (bits past the prefix, a bare address, a
+  prefix too long for the family or with a leading zero are refused,
+  each with what to write), `Cidr.fromAddress(address)` gives the
+  range an address is in (the address alone for IPv4, its `/64` for
+  IPv6), and `range.contains(address)` says whether it's in it.
+  `address`, `prefixLength`, `{range}`, `==` and the orderings work
+  as `IpAddress`'s do. `InvalidAddress` gains `kind`, `'address'` or
+  `'range'`, which its message names.
 - **A log message is cut at 8KB** (8,192 bytes as written), and so is
   each line of a trace, ending `…(cut: N bytes)` with the whole length,
   so a value logged by mistake can't fill the disk. U+2028 and U+2029,

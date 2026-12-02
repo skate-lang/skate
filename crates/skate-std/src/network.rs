@@ -1,4 +1,4 @@
-//! `@skate.network`: IP addresses.
+//! `@skate.network`: IP addresses and ranges.
 //!
 //! An `IpAddress` is `opaque(bytes)`: 4 bytes for IPv4, 16 for IPv6, in
 //! network order, so `==` on two of them compares the bytes and a mapped
@@ -7,18 +7,31 @@
 //! text and strict dotted-decimal IPv4 (no leading zeros, no shortened
 //! forms); the rest of this file is only about saying why something
 //! didn't.
+//!
+//! A `Cidr` is `opaque(bytes)` too: its first address's 4 or 16 bytes
+//! and then its prefix length, one byte. Its first address has no bits
+//! set past the prefix, so `==` on the bytes compares ranges. It's read
+//! by `skate_config::cidr`, the reader `trustedProxies` and
+//! `blockedAddresses` use.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use skate_config::cidr::{Cidr, Refusal};
 use skate_vm::{Args, Trap, Value, Vm};
 
-use crate::{Natives, ordering, wrong};
+use crate::{Natives, ordering, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.network.IpAddress.parse", parse),
     // A hook's native is named for its package, not its type.
     ("@skate.network.@compare", compare),
     ("@skate.network.@toString", to_string),
+    ("@skate.network.Cidr.parse", parse_range),
+    ("@skate.network.Cidr.fromAddress", from_address),
+    ("@skate.network.Cidr.contains", contains),
+    ("@skate.network.Cidr.address", range_address),
+    ("@skate.network.Cidr.prefixLength", prefix_length),
+    ("@skate.network.compareRanges", compare_ranges),
 ];
 
 /// `text` read as an IP address, by the rules `IpAddress.parse` follows.
@@ -55,11 +68,133 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(Value::ok(to_value(address)));
     }
     let reason = reason(&text);
+    Ok(refuse(vm, text, reason, "address"))
+}
+
+/// An `InvalidAddress` failure: `text` isn't an `address` or a `range`.
+fn refuse(vm: &Vm<'_>, text: String, reason: String, kind: &str) -> Value {
     let error = vm.std_record(
         "InvalidAddress",
-        &[("text", Value::str(text)), ("reason", Value::str(reason))],
+        &[
+            ("text", Value::str(text)),
+            ("reason", Value::str(reason)),
+            ("kind", Value::str(kind)),
+        ],
     );
-    Ok(Value::failure(error, Vec::new()))
+    Value::failure(error, Vec::new())
+}
+
+/// A `Cidr` value holding `range`.
+pub fn range_to_value(range: Cidr) -> Value {
+    let mut data = match range.network() {
+        IpAddr::V4(v4) => v4.octets().to_vec(),
+        IpAddr::V6(v6) => v6.octets().to_vec(),
+    };
+    data.push(range.length());
+    Value::bytes(data)
+}
+
+/// The range a `Cidr` value holds.
+fn range(value: &Value) -> Result<Cidr, Trap> {
+    let Value::Bytes(data) = value else {
+        return Err(wrong("a `Cidr` that isn't bytes"));
+    };
+    let Some((&length, address)) = data.split_last() else {
+        return Err(wrong("a `Cidr` with no bytes"));
+    };
+    let address = if let Ok(v4) = <[u8; 4]>::try_from(address) {
+        IpAddr::V4(Ipv4Addr::from(v4))
+    } else if let Ok(v6) = <[u8; 16]>::try_from(address) {
+        IpAddr::V6(Ipv6Addr::from(v6))
+    } else {
+        return Err(wrong("a `Cidr` that is neither 5 nor 17 bytes"));
+    };
+    Ok(Cidr::of(address, length))
+}
+
+/// `Cidr.parse(text)`.
+fn parse_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let text = vm.arg(args, 0).as_str().to_string();
+    match Cidr::parse(&text) {
+        Ok(range) => Ok(Value::ok(range_to_value(range))),
+        Err(refusal) => {
+            let reason = range_reason(&text, refusal);
+            Ok(refuse(vm, text, reason, "range"))
+        }
+    }
+}
+
+/// Why `text` isn't a range, and what to write instead.
+fn range_reason(text: &str, refusal: Refusal) -> String {
+    match refusal {
+        Refusal::Bare(address) => {
+            let whole = if address.is_ipv4() { 32 } else { 128 };
+            format!(
+                "it's one address, and a range has its prefix length after `/`: the range of that address alone is `{address}/{whole}`"
+            )
+        }
+        Refusal::Length { address, length } => {
+            let (family, whole) = if address.is_ipv4() {
+                ("IPv4", 32)
+            } else {
+                ("IPv6", 128)
+            };
+            format!(
+                "`/{length}` isn't a prefix length for {family}, which is a whole number from 0 to {whole} with no leading zeros"
+            )
+        }
+        Refusal::HostBits { length, masked, .. } => format!(
+            "it has bits set past its first {length}, so it's an address in a range rather than the range: the range is `{masked}/{length}`"
+        ),
+        Refusal::Address(address) => {
+            if text.contains('/') {
+                format!("before `/`, {}", reason(&address))
+            } else {
+                reason(&address)
+            }
+        }
+    }
+}
+
+/// `Cidr.fromAddress(address, ipv4Bits, ipv6Bits)`: the range of the
+/// family's number of bits that the address is in.
+fn from_address(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let address = address(vm.arg(args, 0))?;
+    let (name, bits, whole) = match address {
+        IpAddr::V4(_) => ("ipv4Bits", vm.arg(args, 1).as_int(), 32),
+        IpAddr::V6(_) => ("ipv6Bits", vm.arg(args, 2).as_int(), 128),
+    };
+    let Some(length) = u8::try_from(bits).ok().filter(|&b| b <= whole) else {
+        return Err(panic(format!(
+            "`{name}` is {bits}, and an IPv{} address has {whole} bits: give a number from 0 to {whole}",
+            if whole == 32 { 4 } else { 6 }
+        )));
+    };
+    Ok(range_to_value(Cidr::of(address, length)))
+}
+
+/// `cidr.contains(address)`.
+fn contains(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let within = range(vm.arg(args, 0))?;
+    let address = address(vm.arg(args, 1))?;
+    Ok(Value::Bool(within.contains(address)))
+}
+
+/// `cidr.address`: the first address.
+fn range_address(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(to_value(range(vm.arg(args, 0))?.network()))
+}
+
+/// `cidr.prefixLength`.
+fn prefix_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    Ok(Value::Int(i64::from(range(vm.arg(args, 0))?.length())))
+}
+
+/// IPv4 ranges first, then by first address, then the wider first.
+fn compare_ranges(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let left = range(vm.arg(args, 0))?;
+    let right = range(vm.arg(args, 1))?;
+    Ok(ordering(left.cmp(&right)))
 }
 
 /// IPv4 before IPv6, then numeric order within a family, which for

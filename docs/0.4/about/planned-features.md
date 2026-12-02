@@ -141,10 +141,12 @@ language as currently designed; this file lists what comes after it.
   pattern can't answer.
 
 - **More of `@skate.network`.** Built: `IpAddress`
-  ([*IP addresses*](../std/network.md#ip-addresses)). To come: ranges (`10.0.0.0/8`) with a test for
-  whether an address is in one, an address made from its 4 or 16 bytes,
-  and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`), each
-  under its own name rather than folded into `==`.
+  ([*IP addresses*](../std/network.md#ip-addresses)) and `Cidr`
+  ([*IP ranges*](../std/network.md#ip-ranges)). To come: whether a
+  range contains another range, whether two overlap, splitting a range
+  and going through its addresses, an address made from its 4 or 16
+  bytes, and the IPv4 address inside a mapped one (`::ffff:192.0.2.1`),
+  each under its own name rather than folded into `==`.
 
 - **More of `@skate.image`.** Built: `Image.parse`, `resize` with
   `'cover'` and `'inside'`, `toJpeg` and `toPng`. To come, as functions on
