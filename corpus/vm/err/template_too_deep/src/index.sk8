@@ -1,0 +1,19 @@
+// A message given to another before its word is known waits inside
+// it. 100,000 of them, each inside the next, stop the run once 128
+// are, rather than overflowing the worker's stack on the walks over
+// the message. (`corpus/features/deep_values` nests 128.)
+
+import @skate.i18n [Translator];
+
+constant translator = Translator.create('en', ['en']).addMessages('i18n/waiting');
+
+export constant main = (): string => {
+    constant en = translator.matchLocale(preferred = 'en');
+    mutable waiting = en.flip;
+    mutable i = 1;
+    while (i < 100000) {
+        waiting = en.flip.fill({ word: waiting });
+        i = i + 1;
+    }
+    return waiting.fill({ word: 'tails' });
+};

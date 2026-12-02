@@ -5,6 +5,7 @@
 
 use skate_bytecode::{Code, TypeDesc, Width};
 
+use crate::depth::MAX_DEPTH;
 use crate::fields::{Narrowing, written_as, written_fields};
 
 use crate::value::{Json, Value};
@@ -36,7 +37,7 @@ pub fn text(value: &Value, w: Width) -> String {
 
 pub fn render(code: &Code, value: &Value) -> String {
     let mut out = String::new();
-    write(code, None, value, &mut out);
+    write(code, None, value, &mut out, 0);
     out
 }
 
@@ -44,14 +45,23 @@ pub fn render(code: &Code, value: &Value) -> String {
 /// it: a field typed as an anonymous record shows only the fields that
 /// type lists, as JSON writes it, since a log or an error page is
 /// written out as surely as a response is (`written_fields`).
-fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
+///
+/// `depth` is how many values `value` is inside. Past [`MAX_DEPTH`] a
+/// value shows as `…`: a message has no use for a list that long, and
+/// the stack stays shallow however deep the value goes.
+fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String, depth: usize) {
+    if depth > MAX_DEPTH {
+        out.push('…');
+        return;
+    }
+    let depth = depth + 1;
     let list =
         |items: &mut dyn Iterator<Item = &Value>, item_ty: Option<&TypeDesc>, out: &mut String| {
             for (i, item) in items.enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                write(code, item_ty, item, out);
+                write(code, item_ty, item, out, depth);
             }
         };
     match value {
@@ -118,7 +128,7 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
                 }
                 out.push_str(&code.fields[usize::from(field.0)]);
                 out.push_str(": ");
-                write(code, Some(&field_ty), value, out);
+                write(code, Some(&field_ty), value, out, depth);
             }
             out.push_str(" }");
         }
@@ -137,9 +147,9 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
                     out.push_str(", ");
                 }
                 out.push_str("{ key: ");
-                write(code, None, &k.0, out);
+                write(code, None, &k.0, out, depth);
                 out.push_str(", value: ");
-                write(code, value_ty, v, out);
+                write(code, value_ty, v, out, depth);
                 out.push_str(" }");
             }
             out.push_str("])");
@@ -155,12 +165,12 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
         }
         Value::Failure(failure) => {
             out.push_str("failure(");
-            write(code, None, &failure.error, out);
+            write(code, None, &failure.error, out, depth);
             out.push(')');
         }
         Value::Ok(inner) => {
             out.push_str("ok(");
-            write(code, None, inner, out);
+            write(code, None, inner, out, depth);
             out.push(')');
         }
         Value::Iterator(_) => out.push_str("<iterator>"),
@@ -180,7 +190,7 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
         Value::Type(_) => out.push_str("<type>"),
         Value::Json(_) => {
             out.push_str("<json ");
-            json(value, out);
+            json(value, out, depth);
             out.push('>');
         }
         Value::Sql(query) => {
@@ -190,7 +200,7 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String) {
                     crate::value::SqlPiece::Text(text) => out.push_str(text),
                     crate::value::SqlPiece::Bind(value, _) => {
                         out.push('{');
-                        write(code, None, value, out);
+                        write(code, None, value, out, depth);
                         out.push('}');
                     }
                     crate::value::SqlPiece::Placeholder(name) => {
@@ -259,8 +269,14 @@ fn held<'t>(
     }
 }
 
-/// A `Json` value as compact JSON text.
-fn json(value: &Value, out: &mut String) {
+/// A `Json` value as compact JSON text, `…` past [`MAX_DEPTH`] as
+/// [`write`] shows it.
+fn json(value: &Value, out: &mut String, depth: usize) {
+    if depth > MAX_DEPTH {
+        out.push('…');
+        return;
+    }
+    let depth = depth + 1;
     let Value::Json(node) = value else {
         return out.push('?');
     };
@@ -280,7 +296,7 @@ fn json(value: &Value, out: &mut String) {
                 if i > 0 {
                     out.push(',');
                 }
-                json(item, out);
+                json(item, out, depth);
             }
             out.push(']');
         }
@@ -292,7 +308,7 @@ fn json(value: &Value, out: &mut String) {
                 }
                 string(name, out);
                 out.push(':');
-                json(item, out);
+                json(item, out, depth);
             }
             out.push('}');
         }
@@ -352,6 +368,35 @@ fn render_template_names(template: &crate::value::Template) -> String {
 mod tests {
     use super::{redact_url, render, text};
     use crate::Value;
+
+    /// Arrays nested `levels` deep around `7`, rendered on a thread with
+    /// a worker's stack, where rendering 100,000 overflowed it.
+    fn render_nested(levels: usize) -> String {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(move || {
+                let mut value = Value::Int(7);
+                for _ in 0..levels {
+                    value = Value::array(vec![value]);
+                }
+                render(&skate_bytecode::Code::default(), &value)
+            })
+            .expect("a thread")
+            .join()
+            .expect("rendered")
+    }
+
+    /// A log line, an error page or a failed test shows a value's first
+    /// 128 levels inside the outermost, and `…` for what's deeper.
+    #[test]
+    fn a_deep_value_shows_its_first_levels() {
+        let around = |levels: usize, inside: &str| {
+            format!("{}{inside}{}", "[".repeat(levels), "]".repeat(levels))
+        };
+        assert_eq!(render_nested(128), around(128, "7"));
+        assert_eq!(render_nested(129), around(129, "…"));
+        assert_eq!(render_nested(100_000), around(129, "…"));
+    }
 
     #[test]
     fn a_secret_is_never_shown() {

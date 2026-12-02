@@ -18,6 +18,7 @@ use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Origin, Reg, SlotId, TypeD
 use skate_html::Fill;
 
 use crate::conform;
+use crate::depth;
 use crate::frozen::{self, FrozenGlobals, FrozenValue};
 use crate::heap;
 use crate::trap::{FailureReport, Location, Trap, TrapKind};
@@ -396,6 +397,8 @@ impl<'c> Vm<'c> {
 
     #[inline]
     fn check_memory(&self) -> Result<(), Trap> {
+        // After every native, which may have compared values.
+        check_comparison()?;
         if let Some(limit) = self.limits.memory
             && heap::used().wrapping_sub(self.baseline) as isize > limit as isize
         {
@@ -1362,8 +1365,14 @@ impl<'c> Vm<'c> {
                 Op::GeW { d, a, b, w } => {
                     reg!(d) = Value::Bool(compare_sized(&reg!(a), &reg!(b), w, CmpOp::Ge))
                 }
-                Op::Eq { d, a, b } => reg!(d) = Value::Bool(equal(&reg!(a), &reg!(b))),
-                Op::Ne { d, a, b } => reg!(d) = Value::Bool(!equal(&reg!(a), &reg!(b))),
+                Op::Eq { d, a, b } | Op::Ne { d, a, b } => {
+                    let same = equal(&reg!(a), &reg!(b));
+                    // A comparison stopped too deep answers `false`.
+                    if !same {
+                        check_comparison()?;
+                    }
+                    reg!(d) = Value::Bool(same == matches!(op, Op::Eq { .. }));
+                }
                 Op::ConcatStr { d, a, b } => {
                     let joined = format!("{}{}", text(&reg!(a)), text(&reg!(b)));
                     reg!(d) = Value::str(joined);
@@ -1501,6 +1510,9 @@ impl<'c> Vm<'c> {
                             .and_then(|i| data.get(i).map(|&b| Value::Int(b.into()))),
                         _ => None,
                     };
+                    if found.is_none() {
+                        check_comparison()?;
+                    }
                     reg!(d) = match found {
                         Some(value) => Value::ok(value),
                         None => self.absent(&reg!(a), &reg!(k)),
@@ -1510,6 +1522,7 @@ impl<'c> Vm<'c> {
                     let value = std::mem::take(&mut reg!(v));
                     let key = reg!(k).clone();
                     set_index(&mut reg!(a), key, value)?;
+                    check_comparison()?;
                 }
                 Op::IndexTake { d, a, k } => {
                     let key = reg!(k).clone();
@@ -1520,6 +1533,9 @@ impl<'c> Vm<'c> {
                         Value::Map(map) => heap::edit(map).get_mut(&Key(key)).map(std::mem::take),
                         _ => None,
                     };
+                    if value.is_none() {
+                        check_comparison()?;
+                    }
                     reg!(d) = value.ok_or_else(|| {
                         Trap::new(
                             TrapKind::SetFailed,
@@ -1691,7 +1707,7 @@ impl<'c> Vm<'c> {
                     let value = reg!(v).clone();
                     let markup = matches!(op, Op::TemplateFillMarkup { .. });
                     let blocked =
-                        template_fill(self.code, &mut reg!(t), name.as_str(), &value, markup);
+                        template_fill(self.code, &mut reg!(t), name.as_str(), &value, markup)?;
                     for (slot, value) in blocked {
                         self.blocked_url(slot, value);
                     }
@@ -2171,14 +2187,19 @@ fn template_fill(
     name: &str,
     value: &Value,
     markup: bool,
-) -> Vec<(SlotId, String)> {
+) -> Result<Vec<(SlotId, String)>, Trap> {
     let mut blocked = Vec::new();
     if let Value::Template(template) = target {
         // A template of the same language: its parts, placeholders and
-        // all, as a hole puts them in.
+        // all, as a hole puts them in. Put in a selector still waiting
+        // for a value, it nests, and a loop could nest it without end.
         if markup && let Value::Template(other) = value {
-            heap::edit(template).splice(name, other);
-            return blocked;
+            let mut template = heap::edit(template);
+            template.splice(name, other);
+            if template.measure_depth() > depth::MAX_DEPTH {
+                return Err(depth::stop_template());
+            }
+            return Ok(blocked);
         }
         heap::edit(template).fill(name, |slot, shown, out| {
             if markup || slot == SlotId::NONE {
@@ -2194,7 +2215,7 @@ fn template_fill(
             }
         });
     }
-    blocked
+    Ok(blocked)
 }
 
 /// A value written in an HTML template's slot, escaped for it, and the
@@ -2483,6 +2504,16 @@ fn is_kind(value: &Value, kind: Kind) -> bool {
         Kind::Bytes => matches!(value, Value::Bytes(_)),
         Kind::Json => matches!(value, Value::Json(_)),
     }
+}
+
+/// Stops the run if a comparison stopped too deep since the last check
+/// (see [`crate::depth`]): its `false` isn't known to be right.
+#[inline]
+fn check_comparison() -> Result<(), Trap> {
+    if depth::take_stopped_comparison() {
+        return Err(depth::stop_comparison());
+    }
+    Ok(())
 }
 
 fn set_index(target: &mut Value, key: Value, value: Value) -> Result<(), Trap> {

@@ -9,6 +9,7 @@
 
 mod builtins;
 mod conform;
+pub mod depth;
 mod fields;
 mod frozen;
 pub mod heap;

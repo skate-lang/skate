@@ -17,6 +17,7 @@ use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
 use skate_bytecode::{SlotId, TypeDesc};
 
+use crate::depth::{MAX_DEPTH, enter_comparison};
 use crate::heap::{self, Counted};
 
 /// A heap payload: shared, copied when changed while shared, counted.
@@ -592,6 +593,34 @@ impl Template {
         }
     }
 
+    /// How many selections and markups deep the template nests, one
+    /// inside another's selector, variant or content. Only [`splice`]
+    /// nests templates as a program runs (a message's own variants and
+    /// markup are as deep as its text), and the VM refuses a splice that
+    /// goes past [`MAX_DEPTH`], so this and every other walk over a
+    /// template recurses at most that deep.
+    ///
+    /// [`splice`]: Template::splice
+    pub fn measure_depth(&self) -> usize {
+        self.pieces
+            .iter()
+            .map(|piece| match piece {
+                Piece::Select(selection) => {
+                    let selectors = selection.selectors.iter().map(|s| &s.value);
+                    let variants = selection.variants.iter().map(|v| &v.pattern);
+                    1 + selectors
+                        .chain(variants)
+                        .map(Template::measure_depth)
+                        .max()
+                        .unwrap_or(0)
+                }
+                Piece::Wrap(wrap) => 1 + wrap.content.measure_depth(),
+                Piece::Text(_) | Piece::Placeholder(..) | Piece::Format(_) => 0,
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
     /// The bytes of text the template holds, its variants' included: what
     /// its memory is counted by, beside its pieces.
     pub fn measure_text(&self) -> usize {
@@ -861,12 +890,19 @@ impl Eq for Key {}
 
 impl Hash for Key {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        hash_value(&self.0, state);
+        hash_value(&self.0, state, 0);
     }
 }
 
-fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
+/// Hashes `value`, `depth` levels into a key, as `==` compares it: what's
+/// past [`MAX_DEPTH`] isn't hashed, so values that differ only that deep
+/// hash alike, as a hash may, and the stack stays shallow.
+fn hash_value<H: Hasher>(value: &Value, state: &mut H, depth: usize) {
     std::mem::discriminant(value).hash(state);
+    if depth == MAX_DEPTH {
+        return;
+    }
+    let depth = depth + 1;
     match value {
         Value::Null
         | Value::Closure(_)
@@ -878,13 +914,13 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
             Json::Null => {}
             Json::Bool(b) => b.hash(state),
             Json::Number(text) | Json::String(text) => text.hash(state),
-            Json::Array(items) => items.iter().for_each(|item| hash_value(item, state)),
+            Json::Array(items) => items.iter().for_each(|item| hash_value(item, state, depth)),
             Json::Object(members) => {
                 let mut sum: u64 = 0;
                 for (name, v) in members {
                     let mut h = std::collections::hash_map::DefaultHasher::new();
                     name.hash(&mut h);
-                    hash_value(v, &mut h);
+                    hash_value(v, &mut h, depth);
                     sum = sum.wrapping_add(h.finish());
                 }
                 sum.hash(state);
@@ -906,7 +942,7 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
                     | SqlPiece::Invalid(text) => text.hash(state),
                     SqlPiece::Bind(value, ty) => {
                         ty.hash(state);
-                        hash_value(value, state);
+                        hash_value(value, state, depth);
                     }
                 }
             }
@@ -920,13 +956,13 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
         Value::Str(s) => s.hash(state),
         Value::Array(items) => {
             for item in items.iter() {
-                hash_value(item, state);
+                hash_value(item, state, depth);
             }
         }
         Value::Record(record) => {
             record.tag.hash(state);
             for field in &record.fields {
-                hash_value(field, state);
+                hash_value(field, state, depth);
             }
         }
         // Order doesn't count: combine the entries' hashes commutatively.
@@ -934,8 +970,8 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
             let mut sum: u64 = 0;
             for (k, v) in map.iter() {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
-                hash_value(&k.0, &mut h);
-                hash_value(v, &mut h);
+                hash_value(&k.0, &mut h, depth);
+                hash_value(v, &mut h, depth);
                 sum = sum.wrapping_add(h.finish());
             }
             sum.hash(state);
@@ -944,14 +980,14 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
             let mut sum: u64 = 0;
             for k in set.iter() {
                 let mut h = std::collections::hash_map::DefaultHasher::new();
-                hash_value(&k.0, &mut h);
+                hash_value(&k.0, &mut h, depth);
                 sum = sum.wrapping_add(h.finish());
             }
             sum.hash(state);
         }
-        Value::Failure(failure) => hash_value(&failure.error, state),
-        Value::Ok(inner) => hash_value(inner, state),
-        Value::Secret(inner) => hash_value(&inner.0, state),
+        Value::Failure(failure) => hash_value(&failure.error, state, depth),
+        Value::Ok(inner) => hash_value(inner, state, depth),
+        Value::Secret(inner) => hash_value(&inner.0, state, depth),
     }
 }
 
@@ -959,7 +995,92 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H) {
 /// their entries regardless of order; failures their errors, not their
 /// traces. The checker never lets functions, iterators or types be
 /// compared, so those compare as the same value only.
+///
+/// Without recursion, however deep the values nest: the parts still to
+/// compare wait on a worklist. Looking a key up in a map or a set
+/// compares keys, which is a comparison inside this one; past
+/// [`MAX_DEPTH`] of those, it answers `false` and marks the run to stop
+/// ([`crate::depth::take_stopped_comparison`]).
 pub fn equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(x), Value::Bool(y)) => x == y,
+        (Value::Int(x), Value::Int(y)) => x == y,
+        (Value::Float(x), Value::Float(y)) => x == y,
+        (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
+        _ => enter_comparison(|| compare_parts(a, b)).unwrap_or(false),
+    }
+}
+
+/// The parts of two values still to compare, pairwise.
+enum Pending<'a> {
+    Items(std::slice::Iter<'a, Value>, std::slice::Iter<'a, Value>),
+    /// A map's entries, each with the other map to find its key in.
+    Entries(
+        indexmap::map::Iter<'a, Key, Value>,
+        &'a IndexMap<Key, Value>,
+    ),
+    /// A `Json` object's members, each with the other's to find its
+    /// name in.
+    Members(
+        indexmap::map::Iter<'a, String, Value>,
+        &'a IndexMap<String, Value>,
+    ),
+}
+
+impl<'a> Pending<'a> {
+    /// The next two parts to compare, `None` once there are none, or
+    /// `Some(None)` for a key the other value doesn't have.
+    fn take_next(&mut self) -> Option<Option<(&'a Value, &'a Value)>> {
+        match self {
+            Pending::Items(a, b) => Some(Some((a.next()?, b.next()?))),
+            Pending::Entries(entries, other) => {
+                let (k, v) = entries.next()?;
+                Some(other.get(k).map(|w| (v, w)))
+            }
+            Pending::Members(members, other) => {
+                let (k, v) = members.next()?;
+                Some(other.get(k).map(|w| (v, w)))
+            }
+        }
+    }
+}
+
+/// [`equal`] for any two values, over a worklist.
+fn compare_parts(a: &Value, b: &Value) -> bool {
+    let mut pending: Vec<Pending<'_>> = Vec::new();
+    let (mut a, mut b) = (a, b);
+    loop {
+        if !compare_shallow(a, b, &mut pending) {
+            return false;
+        }
+        loop {
+            let Some(top) = pending.last_mut() else {
+                return true;
+            };
+            match top.take_next() {
+                Some(Some(next)) => {
+                    (a, b) = next;
+                    break;
+                }
+                Some(None) => return false,
+                None => {
+                    pending.pop();
+                }
+            }
+        }
+    }
+}
+
+/// Whether `a` and `b` are equal as far as they themselves go, with
+/// their parts left on `pending` to compare next.
+fn compare_shallow<'a>(a: &'a Value, b: &'a Value, pending: &mut Vec<Pending<'a>>) -> bool {
+    let one = |x: &'a Value, y: &'a Value| {
+        Pending::Items(
+            std::slice::from_ref(x).iter(),
+            std::slice::from_ref(y).iter(),
+        )
+    };
     match (a, b) {
         (Value::Null, Value::Null) => true,
         (Value::Bool(x), Value::Bool(y)) => x == y,
@@ -969,24 +1090,45 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
         (Value::Bytes(x), Value::Bytes(y)) => x[..] == y[..],
         (Value::Array(x), Value::Array(y)) => {
-            Rc::ptr_eq(x, y)
-                || (x.len() == y.len() && x.iter().zip(y.iter()).all(|(a, b)| equal(a, b)))
+            if Rc::ptr_eq(x, y) {
+                return true;
+            }
+            if x.len() != y.len() {
+                return false;
+            }
+            pending.push(Pending::Items(x.iter(), y.iter()));
+            true
         }
         (Value::Record(x), Value::Record(y)) => {
-            Rc::ptr_eq(x, y)
-                || (x.tag == y.tag
-                    && x.fields.len() == y.fields.len()
-                    && x.fields.iter().zip(&y.fields).all(|(a, b)| equal(a, b)))
+            if Rc::ptr_eq(x, y) {
+                return true;
+            }
+            if x.tag != y.tag || x.fields.len() != y.fields.len() {
+                return false;
+            }
+            pending.push(Pending::Items(x.fields.iter(), y.fields.iter()));
+            true
         }
         (Value::Map(x), Value::Map(y)) => {
-            x.len() == y.len()
-                && x.iter()
-                    .all(|(k, v)| y.get(k).is_some_and(|other| equal(v, other)))
+            if x.len() != y.len() {
+                return false;
+            }
+            pending.push(Pending::Entries(x.iter(), y));
+            true
         }
         (Value::Set(x), Value::Set(y)) => x.len() == y.len() && x.iter().all(|k| y.contains(k)),
-        (Value::Failure(x), Value::Failure(y)) => equal(&x.error, &y.error),
-        (Value::Ok(x), Value::Ok(y)) => equal(x, y),
-        (Value::Secret(x), Value::Secret(y)) => equal(&x.0, &y.0),
+        (Value::Failure(x), Value::Failure(y)) => {
+            pending.push(one(&x.error, &y.error));
+            true
+        }
+        (Value::Ok(x), Value::Ok(y)) => {
+            pending.push(one(x, y));
+            true
+        }
+        (Value::Secret(x), Value::Secret(y)) => {
+            pending.push(one(&x.0, &y.0));
+            true
+        }
         (Value::Closure(x), Value::Closure(y)) => Rc::ptr_eq(x, y),
         (Value::Iterator(x), Value::Iterator(y)) => Rc::ptr_eq(x, y),
         (Value::Handle(x), Value::Handle(y)) => Rc::ptr_eq(x, y),
@@ -1000,12 +1142,18 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         // order.
         (Value::Json(x), Value::Json(y)) => match (&***x, &***y) {
             (Json::Array(a), Json::Array(b)) => {
-                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| equal(a, b))
+                if a.len() != b.len() {
+                    return false;
+                }
+                pending.push(Pending::Items(a.iter(), b.iter()));
+                true
             }
             (Json::Object(a), Json::Object(b)) => {
-                a.len() == b.len()
-                    && a.iter()
-                        .all(|(k, v)| b.get(k).is_some_and(|other| equal(v, other)))
+                if a.len() != b.len() {
+                    return false;
+                }
+                pending.push(Pending::Members(a.iter(), b));
+                true
             }
             (Json::Null, Json::Null) => true,
             (Json::Bool(a), Json::Bool(b)) => a == b,
@@ -1168,6 +1316,93 @@ mod tests {
         let mut set = IndexSet::new();
         set.insert(a);
         assert!(set.contains(&b));
+    }
+
+    /// Runs `walk` on a thread with a worker's stack, where a walk that
+    /// recursed once a level overflowed on a long list and aborted the
+    /// process. (The walks a program reaches are tested in Skate too:
+    /// `corpus/features/deep_values`, and `corpus/vm/err` for the traps.)
+    fn run_on_a_worker_stack<T: Send + 'static>(walk: impl FnOnce() -> T + Send + 'static) -> T {
+        std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(walk)
+            .expect("a thread")
+            .join()
+            .expect("the walk finished")
+    }
+
+    /// A list of 100,000 records, each holding a number and the rest,
+    /// the last holding `last`.
+    fn build_list(last: i64) -> Value {
+        let mut list = Value::record(0, vec![Value::Int(last), Value::Null]);
+        for i in 0..100_000 {
+            list = Value::record(0, vec![Value::Int(i), list]);
+        }
+        list
+    }
+
+    /// `==` walks two long lists to their ends without recursing: two
+    /// built apart are equal, and two that differ only in their last
+    /// number aren't, which a walk that gave up early would call equal.
+    #[test]
+    fn long_lists_compare_without_deep_recursion() {
+        let (same, different) = run_on_a_worker_stack(|| {
+            let a = build_list(0);
+            (equal(&a, &build_list(0)), equal(&a, &build_list(1)))
+        });
+        assert!(same, "two lists built alike compared unequal");
+        assert!(!different, "lists that differ at their ends compared equal");
+    }
+
+    /// A hash stops at `MAX_DEPTH`, so two long lists that differ only at
+    /// their ends hash alike: they are still two keys, told apart by `==`,
+    /// and an equal list finds its key.
+    #[test]
+    fn long_lists_that_differ_past_the_hashed_depth_are_two_keys() {
+        let (length, found) = run_on_a_worker_stack(|| {
+            let mut set = IndexSet::new();
+            set.insert(Key(build_list(0)));
+            set.insert(Key(build_list(0)));
+            set.insert(Key(build_list(1)));
+            (set.len(), set.contains(&Key(build_list(1))))
+        });
+        assert_eq!(length, 2);
+        assert!(found);
+    }
+
+    /// Sets nested `levels` deep, each holding the next, the innermost
+    /// holding `last`.
+    fn nest_sets(levels: usize, last: i64) -> Value {
+        let mut value = Value::Int(last);
+        for _ in 0..levels {
+            value = Value::set(IndexSet::from([Key(value)]));
+        }
+        value
+    }
+
+    /// Comparing sets of sets looks each key up, a comparison inside the
+    /// comparison: `MAX_DEPTH` of them is the most, and one more answers
+    /// `false` and marks the run to stop, as do 100,000, which overflowed
+    /// the stack. Within the limit, `false` is an honest answer.
+    #[test]
+    fn keys_nested_past_the_limit_stop_the_comparison() {
+        use crate::depth::{MAX_DEPTH, take_stopped_comparison};
+        let results = run_on_a_worker_stack(|| {
+            [
+                (MAX_DEPTH, 0),
+                (MAX_DEPTH, 1),
+                (MAX_DEPTH + 1, 0),
+                (100_000, 0),
+            ]
+            .map(|(levels, last)| {
+                let same = equal(&nest_sets(levels, 0), &nest_sets(levels, last));
+                (same, take_stopped_comparison())
+            })
+        });
+        assert_eq!(
+            results,
+            [(true, false), (false, false), (false, true), (false, true)]
+        );
     }
 
     fn handle(kind: &str, id: u64) -> Value {

@@ -1,0 +1,18 @@
+// Two trees 100,000 sets deep, each set a key of the one outside it:
+// comparing them looks every key up, a comparison inside a comparison,
+// and past 128 of those it stops the run, rather than overflowing the
+// worker's stack. (`corpus/features/deep_values` compares 127 sets.)
+
+type Tree = { value: integer, kids: Set<Tree> };
+
+constant grow = (): Tree => {
+    mutable tree: Tree = { value: 0, kids: Set() };
+    mutable i = 0;
+    while (i < 100000) {
+        tree = { value: i, kids: Set([tree]) };
+        i = i + 1;
+    }
+    return tree;
+};
+
+export constant main = (): boolean => grow() == grow();
