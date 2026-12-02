@@ -19,8 +19,13 @@
 //! to, grouped, retired and closed alike; each [`Kind`] has its own
 //! maximum, and [`event_stream`] writes a stream's messages in its
 //! format.
+//!
+//! [`headers`] holds the rules for the headers a response carries: the
+//! workers refuse one that breaks them when it's set, and the I/O
+//! threads check again before writing it.
 
 pub mod event_stream;
+pub mod headers;
 
 use std::collections::hash_map::RandomState;
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
