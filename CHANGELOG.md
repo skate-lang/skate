@@ -99,6 +99,19 @@ do for you.
 
 ### Other changes
 
+- **A deeply nested value no longer crashes the server.** A linked
+  list built in a loop, 100,000 nodes deep, overflowed the worker's
+  stack when it was compared with `==`, used as a `Map` key or `Set`
+  item, written as JSON or shown in a message, which aborted every
+  worker at once. `==`, keys and freeing a value now work at any depth,
+  and a value shown in a log line, an error page or a failed test
+  shows `…` past 128 levels. Three things stop the run with a panic at
+  128 levels instead: `Json.encode` and `Json.fromData` of a value
+  whose arrays and objects nest deeper (the most `Json.decode` reads;
+  `fromData` used to fail as a compiler bug past it), comparing maps or
+  sets whose keys hold maps or sets more than 128 deep, and a `fill`
+  that nests the 129th translated message inside another's selector.
+
 - **The checker no longer crashes on a captured name passed first to
   a function whose last parameter is `context`**, from inside a lambda
   (`() => show(prefix, 'b')`).

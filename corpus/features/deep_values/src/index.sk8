@@ -1,0 +1,75 @@
+// feature: values nest as deep as a loop makes them: `==`, a `Set`'s keys and dropping work 100,000 levels down, and JSON, keys holding sets and messages waiting inside messages work up to 128 levels
+// describes: "language/collections" "@skate.json.sk8" "@skate.i18n.sk8" "tools/request-lifecycle"
+// expect: { decoded: true, different: false, flipped: 'tails', keys: 2, read: true, same: true, trees: true }
+
+import @skate.i18n [Translator];
+import @skate.json [Json];
+
+type Node = { value: integer, next: Node | null };
+
+// A list `length` nodes long, each holding the rest, the last holding
+// `last`: as deep as it is long.
+constant build = (length: integer, last: integer): Node => {
+    mutable node: Node = { value: last, next: null };
+    mutable i = 1;
+    while (i < length) {
+        node = { value: i, next: node };
+        i = i + 1;
+    }
+    return node;
+};
+
+type Tree = { value: integer, kids: Set<Tree> };
+
+// A tree of `depth` sets, each holding one tree, the innermost `last`.
+constant grow = (depth: integer, last: integer): Tree => {
+    mutable tree: Tree = { value: last, kids: Set() };
+    mutable i = 0;
+    while (i < depth) {
+        tree = { value: i, kids: Set([tree]) };
+        i = i + 1;
+    }
+    return tree;
+};
+
+constant translator = Translator.create('en', ['en']).addMessages('i18n/waiting');
+
+export constant main = (): {
+    same: boolean,
+    different: boolean,
+    keys: integer,
+    decoded: boolean,
+    read: boolean,
+    trees: boolean,
+    flipped: string,
+} => {
+    // Built apart, so `==` walks both to their ends; the third differs
+    // only in its last node.
+    constant long = build(100000, 0);
+    constant twin = build(100000, 0);
+    constant other = build(100000, 1);
+    // 128 objects inside each other, the most JSON nests.
+    constant deepest = build(128, 7);
+    constant text = Json.encode(Node, deepest);
+    // 128 messages, each waiting for the word the one inside it
+    // chooses; the innermost is given `tails`, and each flips it.
+    constant en = translator.matchLocale(preferred = 'en');
+    mutable waiting = en.flip;
+    mutable i = 1;
+    while (i < 128) {
+        waiting = en.flip.fill({ word: waiting });
+        i = i + 1;
+    }
+    return {
+        same: long == twin,
+        different: long == other,
+        keys: Set([long, twin, other]).length,
+        decoded: (Json.decode(Node, text) ?? panic('decoded')) == deepest,
+        read: Json.fromData(Node, deepest).readAs(Node) == deepest,
+        // 127 sets, each a key of the one outside it: comparing the
+        // trees looks each up, 128 comparisons one inside another,
+        // the most there can be.
+        trees: grow(127, 0) == grow(127, 0),
+        flipped: waiting.fill({ word: 'tails' }),
+    };
+};

@@ -1,0 +1,97 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "values nest as deep as a loop makes them: `==`, a `Set`'s keys and dropping work 100,000 levels down, and JSON, keys holding sets and messages waiting inside messages work up to 128 levels"
+---
+global g15 translator: Translator<{ flip: Text<{ word: string }>, locale: string }> = index.translator
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.build(length%0: integer, last%1: integer): Node {
+    let mutable node%2: Node = Node { last%1, coerce(null to Node | null) }
+    let mutable i%3: integer = 1: integer
+    loop {
+        if less(i%3, length%0) {
+        } else {
+            break
+        }
+        node%2 = Node { i%3, coerce(node%2 to Node | null) }
+        i%3 = add(i%3, 1: integer)
+    }
+    return node%2
+}
+
+fn index.grow(depth%0: integer, last%1: integer): Tree {
+    let mutable tree%2: Tree = Tree { last%1, set_from([]: Tree[]) }
+    let mutable i%3: integer = 0: integer
+    loop {
+        if less(i%3, depth%0) {
+        } else {
+            break
+        }
+        tree%2 = Tree { i%3, set_from([tree%2]: Tree[]) }
+        i%3 = add(i%3, 1: integer)
+    }
+    return tree%2
+}
+
+fn index.main(): { decoded: boolean, different: boolean, flipped: string, keys: integer, read: boolean, same: boolean, trees: boolean } {
+    let long%0: Node = call index.build(100000: integer, 0: integer)
+    let twin%1: Node = call index.build(100000: integer, 0: integer)
+    let other%2: Node = call index.build(100000: integer, 1: integer)
+    let deepest%3: Node = call index.build(128: integer, 7: integer)
+    let text%4: string = call @skate.json.Json.encode(type Node, deepest%3)
+    let en%8: { flip: Text<{ word: string }>, locale: string } = {
+        let arg0%5: Translator<{ flip: Text<{ word: string }>, locale: string }> = g15
+        let arg2%6: string | null = coerce("en" to string | null)
+        let arg1%7: string | null = call @skate.i18n.matchLocale#default.header(arg0%5)
+        call @skate.i18n.bindLocale(arg0%5, arg1%7, arg2%6, type { flip: Text<{ word: string }>, locale: string })
+    }
+    let mutable waiting%9: Text<{ word: string }> = en%8.flip#0
+    let mutable i%10: integer = 1: integer
+    loop {
+        if less(i%10, 128: integer) {
+        } else {
+            break
+        }
+        waiting%9 = {
+            let values%11: { word: Text<{ word: string }> } = record { waiting%9 }
+            render(en%8.flip#0, word: markup values%11.word#0)
+        }
+        i%10 = add(i%10, 1: integer)
+    }
+    return {
+        let written%18: boolean = equal(long%0, twin%1)
+        let written%19: boolean = equal(long%0, other%2)
+        let written%20: integer = call @skate.set.Set.length(set_from([long%0, twin%1, other%2]: Node[]))
+        let written%21: boolean = equal({
+            let result%16: Result<Node, DecodeError | InvalidJson> = {
+                let arg0%12: Node = type Node
+                let arg1%13: string = text%4
+                let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
+                let arg3%15: Validator<Node> | null = call @skate.json.Json.decode#default.rules(arg0%12, arg1%13, arg2%14)
+                call @skate.json.Json.decode(type Node, arg1%13, arg2%14, arg3%15)
+            }
+            if(is_failure(result%16), panic("decoded", cause: result%16), unwrap_ok(result%16))
+        }, deepest%3)
+        let written%22: boolean = equal(call @skate.json.Json.readAs(call @skate.json.Json.fromData(type Node, deepest%3), type Node), deepest%3)
+        let written%23: boolean = equal(call index.grow(127: integer, 0: integer), call index.grow(127: integer, 0: integer))
+        let written%24: string = {
+            let values%17: { word: string } = record { "tails" }
+            render(waiting%9, word: values%17.word#0)
+        }
+        record { written%21, written%19, written%24, written%20, written%22, written%18, written%23 }
+    }
+}
+
+fn index.translator(): Translator<{ flip: Text<{ word: string }>, locale: string }> {
+    return call @skate.i18n.addCatalogs(call @skate.i18n.make("en", []: string[], []: string[]), ["en"]: string[], [["flip"]: string[]]: string[][], [[template(select en $word exact("heads": "tails"; "tails": "heads"; *: "neither"))]: Text<{ word: string }>[]]: Text<{ word: string }>[][])
+}

@@ -1,0 +1,191 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "values nest as deep as a loop makes them: `==`, a `Set`'s keys and dropping work 100,000 levels down, and JSON, keys holding sets and messages waiting inside messages work up to 128 levels"
+---
+global g15 translator = index.translator
+
+fn index.build (src/index.sk8) params=2 captures=0 frame=6
+    ; (length: integer, last: integer) => Node
+    ; r0=length r1=last r2=node r3=i
+    0  Move r4, r1                          ; 13:35
+    1  LoadNull r5                          ; 13:47
+    2  MakeRecord r2, Node, r4              ; 13:26
+    3  LoadInt r3, 1                        ; 14:17
+    4  CmpS64 r4, r3, r0, <                 ; 15:12
+    5  JumpIfFalse r4, -> 12
+    6  Copy r4, r3                          ; 16:25
+    7  Move r5, r2                          ; 16:34
+    8  MakeRecord r2, Node, r4              ; 16:16
+    9  LoadInt r4, 1                        ; 17:17
+   10  AddS64 r3, r3, r4                    ; 17:13
+   11  Jump -> 4
+   12  Move r4, r2                          ; 19:12
+   13  Return r4
+
+fn index.grow (src/index.sk8) params=2 captures=0 frame=8
+    ; (depth: integer, last: integer) => Tree
+    ; r0=depth r1=last r2=tree r3=i
+    0  Move r4, r1                          ; 26:35
+    1  MakeArray r6, r7, 0                  ; 26:47
+    2  CallNative r6, native set_from, 1
+    3  Move r5, r6
+    4  MakeRecord r2, Tree, r4              ; 26:26
+    5  LoadInt r3, 0                        ; 27:17
+    6  CmpS64 r4, r3, r0, <                 ; 28:12
+    7  JumpIfFalse r4, -> 17
+    8  Copy r4, r3                          ; 29:25
+    9  Move r7, r2                          ; 29:39
+   10  MakeArray r6, r7, 1                  ; 29:38
+   11  CallNative r6, native set_from, 1    ; 29:34
+   12  Move r5, r6
+   13  MakeRecord r2, Tree, r4              ; 29:16
+   14  LoadInt r4, 1                        ; 30:17
+   15  AddS64 r3, r3, r4                    ; 30:13
+   16  Jump -> 6
+   17  Move r4, r2                          ; 32:12
+   18  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=64
+    ; () => { decoded: boolean, different: boolean, flipped: string, keys: integer, read: boolean, same: boolean, trees: boolean }
+    ; r0=long r1=twin r2=other r3=deepest r4=text r5=arg0 r6=arg2 r7=arg1 r8=en r9=waiting r10=i r11=values r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=values r18=written r19=written r20=written r21=written r22=written r23=written r24=written
+    0  LoadInt r25, 100000                  ; 48:27
+    1  LoadInt r26, 0                       ; 48:35
+    2  Call r25, index.build                ; 48:21
+    3  Move r0, r25
+    4  LoadInt r25, 100000                  ; 49:27
+    5  LoadInt r26, 0                       ; 49:35
+    6  Call r25, index.build                ; 49:21
+    7  Move r1, r25
+    8  LoadInt r25, 100000                  ; 50:28
+    9  LoadInt r26, 1                       ; 50:36
+   10  Call r25, index.build                ; 50:22
+   11  Move r2, r25
+   12  LoadInt r25, 128                     ; 52:30
+   13  LoadInt r26, 7                       ; 52:35
+   14  Call r25, index.build                ; 52:24
+   15  Move r3, r25
+   16  LoadConst r25, type Node             ; 53:33
+   17  Copy r26, r3                         ; 53:39
+   18  Call r25, @skate.json.Json.encode    ; 53:26
+   19  Move r4, r25
+   20  LoadGlobal r5, g15 translator        ; 56:19
+   21  LoadConst r6, "en"                   ; 56:54
+   22  Copy r25, r5                         ; 56:19
+   23  Call r25, @skate.i18n.matchLocale#default.header
+   24  Move r7, r25
+   25  Move r26, r5
+   26  Move r27, r7
+   27  Move r28, r6                         ; 56:54
+   28  LoadConst r29, type { flip: Text<{ word: string }>, locale: string } ; 56:19
+   29  Call r26, @skate.i18n.bindLocale     ; 56:30
+   30  Move r8, r26
+   31  GetField r9, r8, .flip, #0           ; 57:23
+   32  LoadInt r10, 1                       ; 58:17
+   33  LoadInt r26, 128                     ; 59:16
+   34  CmpS64 r25, r10, r26, <              ; 59:12
+   35  JumpIfFalse r25, -> 45
+   36  Move r25, r9                         ; 60:40
+   37  MakeRecord r11, { word: Text<{ word: string }> }, r25 ; 60:32
+   38  GetField r26, r8, .flip, #0          ; 60:19
+   39  GetField r27, r11, .word, #0         ; 60:32
+   40  TemplateFillMarkup r26, "word", r27
+   41  Move r9, r26
+   42  LoadInt r25, 1                       ; 61:17
+   43  AddS64 r10, r10, r25                 ; 61:13
+   44  Jump -> 33
+   45  Eq r18, r0, r1                       ; 64:15
+   46  Eq r19, r0, r2                       ; 65:20
+   47  Move r28, r0                         ; 66:20
+   48  Move r29, r1                         ; 66:26
+   49  Move r30, r2                         ; 66:32
+   50  MakeArray r27, r28, 3                ; 66:19
+   51  CallNative r27, native set_from, 1   ; 66:15
+   52  Move r26, r27
+   53  Call r26, @skate.set.Set.length      ; 66:40
+   54  Move r20, r26
+   55  LoadConst r12, type Node             ; 67:31
+   56  Move r13, r4                         ; 67:37
+   57  Copy r32, r12                        ; 67:31
+   58  Copy r33, r13                        ; 67:37
+   59  Call r32, @skate.json.Json.decode#default.maxIssues ; 67:19
+   60  Move r14, r32
+   61  Move r34, r12                        ; 67:31
+   62  Copy r35, r13                        ; 67:37
+   63  Copy r36, r14                        ; 67:19
+   64  Call r34, @skate.json.Json.decode#default.rules
+   65  Move r15, r34
+   66  LoadConst r37, type Node             ; 67:31
+   67  Move r38, r13                        ; 67:37
+   68  Move r39, r14                        ; 67:19
+   69  Move r40, r15
+   70  Call r37, @skate.json.Json.decode    ; 67:24
+   71  Move r16, r37
+   72  IsFailure r41, r16                   ; 67:19
+   73  JumpIfFalse r41, -> 77
+   74  LoadConst r42, "decoded"             ; 67:52
+   75  PanicWithCause r42, r16              ; 67:46
+   76  Jump -> 78                           ; 67:19
+   77  UnwrapOk r31, r16
+   78  Eq r21, r31, r3                      ; 67:18
+   79  LoadConst r46, type Node             ; 68:29
+   80  Copy r47, r3                         ; 68:35
+   81  Call r46, @skate.json.Json.fromData  ; 68:20
+   82  Move r44, r46
+   83  LoadConst r45, type Node             ; 68:51
+   84  Call r44, @skate.json.Json.readAs    ; 68:44
+   85  Move r43, r44
+   86  Eq r22, r43, r3                      ; 68:15
+   87  LoadInt r49, 127                     ; 72:21
+   88  LoadInt r50, 0                       ; 72:26
+   89  Call r49, index.grow                 ; 72:16
+   90  Move r48, r49
+   91  LoadInt r52, 127                     ; 72:37
+   92  LoadInt r53, 0                       ; 72:42
+   93  Call r52, index.grow                 ; 72:32
+   94  Move r51, r52
+   95  Eq r23, r48, r51                     ; 72:16
+   96  LoadConst r54, "tails"               ; 73:39
+   97  MakeRecord r17, { word: Text<{ word: string }> }, r54 ; 73:31
+   98  Move r55, r9                         ; 73:18
+   99  GetField r56, r17, .word, #0         ; 73:31
+  100  TemplateFill r55, "word", r56
+  101  TemplateFinish r24, r55
+  102  Move r57, r21                        ; 67:18
+  103  Move r58, r19                        ; 65:20
+  104  Move r59, r24                        ; 73:18
+  105  Move r60, r20                        ; 66:15
+  106  Move r61, r22                        ; 68:15
+  107  Move r62, r18                        ; 64:15
+  108  Move r63, r23                        ; 72:16
+  109  MakeRecord r25, { decoded: boolean, different: boolean, flipped: string, keys: integer, read: boolean, same: boolean, trees: boolean }, r57 ; 63:12
+  110  Return r25
+
+fn index.translator (src/index.sk8) params=0 captures=0 frame=19
+    ; () => Result<Translator<{ flip: Text<{ word: string }>, locale: string }>, $Error>
+    ; r0=arg0 r1=arg1 r2=arg2
+    0  LoadConst r8, "en"                   ; 35:23
+    1  MakeArray r9, r11, 0
+    2  MakeArray r10, r12, 0
+    3  Call r8, @skate.i18n.make            ; 35:34
+    4  Move r4, r8
+    5  LoadConst r13, "en"                  ; 35:23
+    6  MakeArray r5, r13, 1
+    7  LoadConst r15, "flip"
+    8  MakeArray r14, r15, 1
+    9  MakeArray r6, r14, 1
+   10  TemplateNew r17
+   11  TemplateSelect r17, select en $word exact
+   12  TemplateNew r18
+   13  TemplateText r18, "tails"
+   14  TemplateVariant r17, keys "heads", r18
+   15  TemplateNew r18
+   16  TemplateText r18, "heads"
+   17  TemplateVariant r17, keys "tails", r18
+   18  TemplateNew r18
+   19  TemplateText r18, "neither"
+   20  TemplateVariant r17, keys *, r18
+   21  MakeArray r16, r17, 1
+   22  MakeArray r7, r16, 1
+   23  Call r4, @skate.i18n.addCatalogs     ; 35:55
+   24  Move r3, r4
+   25  Return r3
