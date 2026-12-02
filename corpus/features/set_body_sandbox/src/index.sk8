@@ -1,0 +1,57 @@
+// feature: `setBody` adds `Content-Security-Policy: sandbox` for a type a browser runs as a page (HTML, XHTML, SVG and every XML type, whatever the capitals and parameters), beside a policy the response already has and only once; other types, `setHtml` and an embedded file sent with `setFile` get none
+// describes: "@skate.http.sk8"
+// expect: { atom: 'sandbox', embeddedSvg: 'none', html: 'sandbox', json: 'none', kept: 'default-src \'self\', sandbox', page: 'none', png: 'none', svg: 'sandbox', twice: 'sandbox', xhtml: 'sandbox', xml: 'sandbox', xmlText: 'sandbox', xmlish: 'none' }
+
+import @skate.embed [embedFile];
+import @skate.html [html];
+import @skate.http [Request, Response];
+import @skate.test [createResponse];
+
+constant logo = embedFile('assets/logo.svg');
+
+// The policies a response carries, joined.
+constant policy = (response: Response): string => {
+    constant policies = response.headers.getAll('content-security-policy');
+    return (policies.length == 0) ? 'none' : policies.join(', ');
+};
+
+constant sent = (contentType: string): string =>
+    policy(createResponse().setBody(bytes('<svg onload="alert(1)"/>'), contentType));
+
+export constant main = (): {
+    atom: string,
+    embeddedSvg: string,
+    html: string,
+    json: string,
+    kept: string,
+    page: string,
+    png: string,
+    svg: string,
+    twice: string,
+    xhtml: string,
+    xml: string,
+    xmlText: string,
+    xmlish: string,
+} => {
+    constant withPolicy = createResponse().setHeader(
+        'content-security-policy',
+        'default-src \'self\'',
+    );
+    constant once = createResponse().setBody(bytes('a'), 'text/html');
+    return {
+        html: sent('Text/HTML; charset=utf-8'),
+        xhtml: sent('application/xhtml+xml'),
+        svg: sent(' image/svg+xml '),
+        xml: sent('application/xml'),
+        xmlText: sent('text/xml; charset=utf-8'),
+        atom: sent('application/atom+xml'),
+        // The nearest types that aren't run as a page.
+        png: sent('image/png'),
+        json: sent('application/json'),
+        xmlish: sent('application/xml-dtd'),
+        kept: policy(withPolicy.setBody(bytes('a'), 'text/html')),
+        twice: policy(once.setBody(bytes('b'), 'text/html')),
+        page: policy(createResponse().setHtml(html`<p>hi</p>`)),
+        embeddedSvg: policy(createResponse().setFile(logo, Request.create('GET', '/logo.svg'))),
+    };
+};

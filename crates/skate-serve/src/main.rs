@@ -1345,6 +1345,10 @@ struct Program {
 /// doesn't say it again.
 static IGNORED_FORWARDING: AtomicBool = AtomicBool::new(false);
 
+/// Whether the development server has said that `setBody` sandboxes
+/// `text/html`: the first time is enough.
+static HTML_BODY_WARNED: AtomicBool = AtomicBool::new(false);
+
 /// The warning for a forwarding `header` ignored from `peer`, with the
 /// lines under `[profiles.<profile>.http]` that would trust it.
 fn ignored_forwarding(
@@ -1601,6 +1605,19 @@ impl Handler for Program {
             let message = format!(
                 "blocked a URL in `{}` at {}:{}:{} (in `{}`): {:?}",
                 blocked.attribute, at.file, at.line, at.column, at.function, blocked.value
+            );
+            self.log
+                .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
+        }
+        // A page sent through `setBody` is sandboxed and runs no script,
+        // which looks like a bug in the page: development says why, once.
+        if let Some(at) = run.take_html_body()
+            && self.dev
+            && !HTML_BODY_WARNED.swap(true, Ordering::Relaxed)
+        {
+            let message = format!(
+                "`setBody` sent `text/html` at {}:{}:{} (in `{}`), so the page carries `Content-Security-Policy: sandbox` and runs no script: send a page the program makes with `response.setHtml(page)`",
+                at.file, at.line, at.column, at.function
             );
             self.log
                 .write(&Entry::new(Level::Warning, &message).reference(&request.reference));

@@ -46,6 +46,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.$M extends Message.setText", message_set_text),
     ("@skate.http.$M extends Message.setForm", message_set_form),
     ("@skate.http.Response.setBody", response_body),
+    ("@skate.http.attachBody", attach_body),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Message.bodyFormat", message_body_format),
@@ -1036,18 +1037,67 @@ fn flatten_form(value: &Value, name: &str, out: &mut Vec<(String, String)>) {
 }
 
 /// `response.setBody(data, contentType)`: binary content with the type
-/// given, status kept, as the other body helpers do.
+/// given, status kept, as the other body helpers do. A type a browser
+/// would open as a document that runs script is sandboxed: the bytes
+/// may be a visitor's upload sent back with the type the visitor
+/// claimed for it.
 fn response_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let content_type = vm.arg(args, 2).as_str().to_string();
+    let response = body_with_type(vm, args, &content_type)?;
+    let media = media_type(&content_type);
+    if media == "text/html" {
+        vm.note_html_body();
+    }
+    if !runs_as_document(&media) {
+        return Ok(response);
+    }
+    let mut pairs = headers_of(vm, &response);
+    let sandbox = (
+        String::from("content-security-policy"),
+        String::from("sandbox"),
+    );
+    // Beside any policy the response already has, which a browser
+    // enforces as well: the sandbox can only make it stricter.
+    if !pairs.contains(&sandbox) {
+        pairs.push(sandbox);
+    }
+    let headers = fields(pairs, Fields::Headers);
+    Ok(vm.with_field(&response, "headers", headers))
+}
+
+/// `attachBody(response, data, contentType)`: `setBody` without the
+/// sandbox, for `setFile`, whose bytes the program embedded itself.
+fn attach_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let content_type = vm.arg(args, 2).as_str().to_string();
+    body_with_type(vm, args, &content_type)
+}
+
+fn body_with_type(vm: &mut Vm<'_>, args: Args, content_type: &str) -> Result<Value, Trap> {
     // The bytes themselves, shared rather than copied: a large file's
     // body costs nothing to set.
     let body = vm.arg(args, 1).clone();
     if !matches!(body, Value::Bytes(_)) {
         return Err(wrong("`setBody` without bytes"));
     }
-    let content_type = vm.arg(args, 2).as_str().to_string();
-    check_value(&content_type).map_err(|fault| refuse_header("content-type", &fault))?;
+    check_value(content_type).map_err(|fault| refuse_header("content-type", &fault))?;
     let status = vm.field(vm.arg(args, 0), "status").as_int();
-    derived(vm, args, status, Some(&content_type), body)
+    derived(vm, args, status, Some(content_type), body)
+}
+
+/// A content type's media type, without its parameters, in lowercase.
+fn media_type(content_type: &str) -> String {
+    let essence = content_type.split(';').next().unwrap_or("");
+    essence.trim().to_ascii_lowercase()
+}
+
+/// Whether a browser shown a body of `media` type opens it as a
+/// document that can run script: HTML, and XML in every form, SVG
+/// among them.
+fn runs_as_document(media: &str) -> bool {
+    matches!(
+        media,
+        "text/html" | "application/xhtml+xml" | "image/svg+xml" | "application/xml" | "text/xml"
+    ) || media.ends_with("+xml")
 }
 
 /// `response.setStatus(code)`: the status alone, body and headers kept.

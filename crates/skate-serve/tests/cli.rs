@@ -661,6 +661,9 @@ constant respond = (request: Request, response: Response, context: {}): Response
         '/link' => {
             return response.setHtml(html`<a href=\"{request.url.query.get('to') ?? ''}\">go</a>`);
         },
+        '/page' => {
+            return response.setBody(bytes('<p>hi</p>'), 'Text/HTML; charset=utf-8');
+        },
         else => {
             return response.setStatus(Status.notFound);
         },
@@ -757,11 +760,14 @@ fn production_errors_show_only_a_reference() {
         "blocked a URL in `href` at src/index.sk8:34:52 (in `respond`): \"javascript:alert(1)\""
     );
     assert_ne!(warning.reference, "-", "{log}");
+    assert_eq!(server.get("/page").0, 200);
     // What isn't written is looked for once the server has written
     // everything.
     let log = server.stop();
     assert!(!log.contains("after its response was sent"), "{log}");
     assert!(!log.contains("the body wasn't read as"), "{log}");
+    // Production doesn't suggest `setHtml`.
+    assert!(!log.contains("`setBody` sent"), "{log}");
 }
 
 #[test]
@@ -836,7 +842,33 @@ fn development_errors_show_the_details() {
         "GET /panic 500 _ms: the handler broke",
         "{log}"
     );
-    server.stop();
+
+    // A page sent through `setBody` is sandboxed, and development says
+    // to use `setHtml`, the first time only.
+    for _ in 0..2 {
+        let reply =
+            server.raw_bytes(b"GET /page HTTP/1.1\r\nHost: test\r\nConnection: close\r\n\r\n");
+        let head = String::from_utf8_lossy(&reply).to_lowercase();
+        assert!(
+            head.contains("content-security-policy: sandbox\r\n"),
+            "{head}"
+        );
+    }
+    let log = server.log_with(&["GET /page 200 ", "`setBody` sent `text/html`"]);
+    let warning = lines(&log)
+        .into_iter()
+        .find(|line| line.level == "warning")
+        .unwrap_or_else(|| panic!("no warning:\n{log}"));
+    assert_eq!(
+        warning.message,
+        "`setBody` sent `text/html` at src/index.sk8:37:29 (in `respond`), so the page carries `Content-Security-Policy: sandbox` and runs no script: send a page the program makes with `response.setHtml(page)`"
+    );
+    let log = server.stop();
+    assert_eq!(
+        log.matches("`setBody` sent `text/html`").count(),
+        1,
+        "{log}"
+    );
 }
 
 /// An app with a check that refuses the program (`refuse`) wherever

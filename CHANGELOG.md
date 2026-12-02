@@ -132,6 +132,15 @@ do for you.
   as `/`, and `''` a path no route matched. `Request.create`'s `params`
   are filled the same way. Check such a value where it's chosen (a
   user name at sign-up) so it never reaches a link.
+- **`setBody` sandboxes a body a browser would run as a page**: with
+  `text/html`, `application/xhtml+xml`, `image/svg+xml`,
+  `application/xml`, `text/xml` or any `…+xml` type, the response
+  carries `Content-Security-Policy: sandbox`, so its script doesn't
+  run. An upload sent back with the type its visitor claimed (an SVG
+  holding a script) ran as the site. A page the program makes goes
+  through `setHtml` instead, and the development server says so the
+  first time `text/html` goes through `setBody`; `setFile` sends an
+  embedded file unsandboxed, as before.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them

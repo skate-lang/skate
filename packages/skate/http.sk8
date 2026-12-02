@@ -990,7 +990,11 @@ export type BodyFormat = 'json' | 'form';
 export type FormFile = {
     /// The file's name, as the visitor's browser said it.
     clientName: string,
-    /// The file's media type, as the visitor's browser said it.
+    /// The file's media type, as the visitor's browser said it. Never
+    /// send the file back with it: a visitor who says `text/html` or
+    /// `image/svg+xml` for a file holding a script has it run as this
+    /// site for whoever opens it ([Response.setBody] sandboxes those
+    /// types, but a type the app chose from the contents is the fix).
     clientType: string,
     /// The file's bytes.
     contents: bytes,
@@ -1106,7 +1110,26 @@ export constant setForm = (
 /// PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 /// A content type holding a control character panics, as a header's
 /// value does in [Message.setHeader].
+///
+/// **A type a browser would run as a page is sandboxed**: with
+/// `text/html`, `application/xhtml+xml`, `image/svg+xml`,
+/// `application/xml`, `text/xml` or any `…+xml` type (compared whatever
+/// its capitals and parameters), the response also carries
+/// `Content-Security-Policy: sandbox`, beside any policy it already
+/// has. The browser shows the body but runs none of its script, and
+/// treats it as from another site, so it can't reach the visitor's
+/// cookies. Bytes given to `setBody` are often a visitor's upload, and a
+/// [FormFile]'s `clientType` is whatever the visitor said: an SVG with a
+/// script in it, sent back as `image/svg+xml`, would otherwise run as
+/// this site. Send a page the program makes with [Response.setHtml],
+/// which isn't sandboxed (the development server warns the first time
+/// `text/html` goes through `setBody`), and an embedded file with
+/// [Response.setFile], which isn't either.
 export constant setBody = (self: Response, body: bytes, contentType: string): Response => native;
+
+// `setBody` without the sandbox, for `setFile`: an embedded file is the
+// program's own.
+constant attachBody = (response: Response, body: bytes, contentType: string): Response => native;
 /// `file`, embedded with `embedFile` or `embedFiles`, as the body, ready
 /// for a browser to keep, or `304 Not Modified` with no body when
 /// `request` says it already holds this version. A route added with
@@ -1145,7 +1168,9 @@ export constant setBody = (self: Response, body: bytes, contentType: string): Re
 /// and no body. A `HEAD` request gets the same headers, and the server
 /// sends it no body. No `Last-Modified` (an embedded file has no honest
 /// date), no ranges: a request for part of the file gets all of it. It's
-/// written in Skate over `setHeader`, `setStatus` and `setBody`.
+/// written in Skate over `setHeader`, `setStatus` and `setBody`'s
+/// unsandboxed twin: an embedded `.html` or `.svg` file is the program's
+/// own, so it runs its script.
 export constant setFile = (
     self: Response,
     file: EmbeddedFile,
@@ -1161,7 +1186,7 @@ export constant setFile = (
     if (namesTag(request.headers.get('if-none-match'), tag)) {
         return headers.setStatus(Status.notModified);
     }
-    return headers.setBody(file.contents, mediaType);
+    return attachBody(headers, file.contents, mediaType);
 };
 
 // Whether an `If-None-Match` list names `tag`, compared as RFC 9110

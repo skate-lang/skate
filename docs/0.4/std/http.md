@@ -1128,6 +1128,21 @@ PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 A content type holding a control character panics, as a header's
 value does in [`Message.setHeader`](#Message.setHeader).
 
+**A type a browser would run as a page is sandboxed**: with
+`text/html`, `application/xhtml+xml`, `image/svg+xml`,
+`application/xml`, `text/xml` or any `…+xml` type (compared whatever
+its capitals and parameters), the response also carries
+`Content-Security-Policy: sandbox`, beside any policy it already
+has. The browser shows the body but runs none of its script, and
+treats it as from another site, so it can't reach the visitor's
+cookies. Bytes given to `setBody` are often a visitor's upload, and a
+[`FormFile`](#FormFile)'s `clientType` is whatever the visitor said: an SVG with a
+script in it, sent back as `image/svg+xml`, would otherwise run as
+this site. Send a page the program makes with [`Response.setHtml`](#Response.setHtml),
+which isn't sandboxed (the development server warns the first time
+`text/html` goes through `setBody`), and an embedded file with
+[`Response.setFile`](#Response.setFile), which isn't either.
+
 #### setFile {#Response.setFile}
 
 ```sk8
@@ -1172,7 +1187,9 @@ guessed from the name). A request whose `If-None-Match` names the tag
 and no body. A `HEAD` request gets the same headers, and the server
 sends it no body. No `Last-Modified` (an embedded file has no honest
 date), no ranges: a request for part of the file gets all of it. It's
-written in Skate over `setHeader`, `setStatus` and `setBody`.
+written in Skate over `setHeader`, `setStatus` and `setBody`'s
+unsandboxed twin: an embedded `.html` or `.svg` file is the program's
+own, so it runs its script.
 
 #### setStatus {#Response.setStatus}
 
@@ -1347,7 +1364,11 @@ and find out what a file is from its `contents` (`Image.parse`). A
 limit on its size is a rule on `contents.length`.
 
 - `clientName: string`: The file's name, as the visitor's browser said it.
-- `clientType: string`: The file's media type, as the visitor's browser said it.
+- `clientType: string`: The file's media type, as the visitor's browser said it. Never
+  send the file back with it: a visitor who says `text/html` or
+  `image/svg+xml` for a file holding a script has it run as this
+  site for whoever opens it ([`Response.setBody`](#Response.setBody) sandboxes those
+  types, but a type the app chose from the contents is the fix).
 - `contents: bytes`: The file's bytes.
 
 ### Route {#Route}
