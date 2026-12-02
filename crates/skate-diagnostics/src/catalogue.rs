@@ -43,6 +43,25 @@ pub fn explain(code: &str) -> Option<Cow<'static, str>> {
         .map(|index| fill_current_minor(CATALOGUE[index].1))
 }
 
+/// Who wrote a library's code, and the name its author gave it:
+/// `@acme.table/duplicateRoute` is the package `@acme.table`'s
+/// `duplicateRoute`, `app/unknownRole` the app's own `unknownRole`.
+/// A check written in Skate refuses with one (`refuse` in
+/// `@skate.diagnostics`), and the runtime puts who refused in front of
+/// the name. `None` for Skate's own codes, which the catalogue explains,
+/// and for anything that isn't a code.
+pub fn split_library_code(code: &str) -> Option<(&str, &str)> {
+    let (owner, name) = code.split_once('/')?;
+    let package = owner
+        .strip_prefix('@')
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(namespace, package)| !namespace.is_empty() && !package.is_empty());
+    let mut chars = name.chars();
+    let named = chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_alphanumeric());
+    ((owner == "app" || package) && named).then_some((owner, name))
+}
+
 /// `page` with the running Skate's `MAJOR.MINOR` in place of each
 /// [`CURRENT_MINOR`], from this crate's version, which is the
 /// workspace's.

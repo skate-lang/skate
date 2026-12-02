@@ -39,6 +39,14 @@
 //! }
 //! ```
 //!
+//! `code` takes one of three forms. Skate's own is a letter and four
+//! digits (`E0001`), which `skate explain` explains. A check written in
+//! Skate that refuses the program (`refuse` in `@skate.diagnostics`)
+//! gives its own name, prefixed with who refused: a package's name
+//! (`@acme.table/duplicateRoute`), or `app` for the app's own code
+//! (`app/unknownRole`). Such a diagnostic is otherwise shaped as the
+//! checker's are, its help with no `edits`.
+//!
 //! Spans give byte offsets (`start` inclusive, `end` exclusive) and
 //! 1-based line/column positions; columns count Unicode scalar values.
 //! `level` is `error`, `warning` or `notice`; `applicability` is

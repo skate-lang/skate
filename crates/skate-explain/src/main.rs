@@ -20,7 +20,8 @@ use skate_diagnostics::catalogue::{self, CATALOGUE};
 )]
 struct Args {
     /// The diagnostic code, e.g. E0101 (case and the leading E are
-    /// optional), or `config` for every `skate.toml` setting
+    /// optional), a package's or the app's own (`@acme.table/duplicateRoute`,
+    /// `app/unknownRole`), or `config` for every `skate.toml` setting
     #[arg(required_unless_present = "list")]
     code: Option<String>,
 
@@ -51,7 +52,13 @@ fn main() -> ExitCode {
         }
         return ExitCode::from(exit::SUCCESS);
     }
-    let code = normalise(args.code.as_deref().unwrap_or(""));
+    // A library's code isn't Skate's: say whose it is, before it's
+    // upper-cased into a code the catalogue might hold.
+    let given = args.code.as_deref().unwrap_or("").trim();
+    if given.contains('/') {
+        return explain_library_code(given, &output);
+    }
+    let code = normalise(given);
     match catalogue::explain(&code) {
         Some(explanation) => {
             match output.format {
@@ -79,6 +86,44 @@ fn main() -> ExitCode {
             ExitCode::from(exit::FAILURE)
         }
     }
+}
+
+/// What `skate explain` says of a code with a `/`: whose code it is, and
+/// where it's explained, for a package's (`@acme.table/duplicateRoute`)
+/// or the app's own (`app/unknownRole`); a refusal for anything else.
+fn explain_library_code(code: &str, output: &Output) -> ExitCode {
+    let Some((owner, name)) = catalogue::split_library_code(code) else {
+        eprintln!(
+            "error: `{code}` isn't a diagnostic code: Skate's are a letter and four digits (`E0101`), a package's are `@namespace.package/name` (`@acme.table/duplicateRoute`), and an app's own are `app/name`"
+        );
+        eprintln!("Run `skate explain --list` to see Skate's codes.");
+        return ExitCode::from(exit::FAILURE);
+    };
+    let (title, explanation) = if owner == "app" {
+        (
+            "a code of the app's own".to_string(),
+            format!(
+                "`{code}` is a code of the app's own, not Skate's: a check in the app's source refused the program with it, calling `refuse` from `@skate.diagnostics`. Its message and help say what's wrong and what to do; search the app's source for `{name}` to read the check.\n"
+            ),
+        )
+    } else {
+        (
+            format!("a code of the package `{owner}`"),
+            format!(
+                "`{code}` is a code of the package `{owner}`, not Skate's: one of the package's checks refused the program with it. The package explains it in its own documentation, in the doc comment of the function that raises `{name}`. Its message and help say what's wrong and what to do.\n"
+            ),
+        )
+    };
+    match output.format {
+        Format::Json => println!(
+            "{{\"code\":{},\"title\":{},\"explanation\":{}}}",
+            json_string(code),
+            json_string(&title),
+            json_string(&explanation)
+        ),
+        Format::Human => print!("{explanation}"),
+    }
+    ExitCode::from(exit::SUCCESS)
 }
 
 /// `e101`, `0101` and `E0101` all mean `E0101`.

@@ -60,6 +60,56 @@ fn every_emitted_code_is_documented() {
     );
 }
 
+/// The standard library refuses with Skate's own codes (`refuse` in
+/// `@skate.diagnostics`), unprefixed where a package's is prefixed with
+/// its name, so each must be one the catalogue explains: every
+/// `code: '…'` written in `packages/skate/`, outside comments, where a
+/// `Diagnostic` is built. E0692, the route table's conflicts, is one.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn every_code_the_standard_library_refuses_with_is_documented() {
+    let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/skate");
+    let mut found = Vec::new();
+    let mut stack = vec![std];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "sk8") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            for line in text
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("//"))
+            {
+                for (at, _) in line.match_indices("code: '") {
+                    let rest = &line[at + "code: '".len()..];
+                    let code = rest.split('\'').next().unwrap_or_default();
+                    found.push((code.to_string(), path.display().to_string()));
+                }
+            }
+        }
+    }
+    assert!(
+        found.iter().any(|(code, _)| code == "E0692"),
+        "E0692 wasn't found in packages/skate: {found:?}"
+    );
+    let missing: Vec<String> = found
+        .iter()
+        .filter(|(code, _)| catalogue::explain(code).is_none())
+        .map(|(code, file)| format!("{code} (in {file})"))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "the standard library refuses with Skate's own codes, so each needs a page in crates/skate-diagnostics/codes/:\n{}",
+        missing.join("\n")
+    );
+}
+
 /// The codes once given and no longer, from `codes/retired.toml`, each
 /// with the date it was retired and why.
 fn retired() -> Vec<(String, String, String)> {
@@ -988,4 +1038,55 @@ fn json_output() {
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(json["code"], "E0101");
     assert_eq!(json["title"], "missing `;` at the end of a statement");
+}
+
+/// A package's code is the package's to explain: `skate explain` says
+/// whose it is and where it's documented, keeping the code as written
+/// (not upper-cased into `@ACME.TABLE/DUPLICATEROUTE`), and succeeds.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_package_s_code_is_said_to_be_the_package_s() {
+    let output = explain(&["@acme.table/duplicateRoute"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        text,
+        "`@acme.table/duplicateRoute` is a code of the package `@acme.table`, not Skate's: one of the package's checks refused the program with it. The package explains it in its own documentation, in the doc comment of the function that raises `duplicateRoute`. Its message and help say what's wrong and what to do.\n"
+    );
+    let output = explain(&["--format=json", "@acme.table/duplicateRoute"]);
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["code"], "@acme.table/duplicateRoute");
+    assert_eq!(json["title"], "a code of the package `@acme.table`");
+}
+
+/// The app's own code is the app's: `skate explain` says so, and where
+/// to look.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn the_app_s_own_code_is_said_to_be_the_app_s() {
+    let output = explain(&["app/unknownRole"]);
+    assert!(output.status.success());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        text,
+        "`app/unknownRole` is a code of the app's own, not Skate's: a check in the app's source refused the program with it, calling `refuse` from `@skate.diagnostics`. Its message and help say what's wrong and what to do; search the app's source for `unknownRole` to read the check.\n"
+    );
+}
+
+/// A code with a `/` that isn't a library's is refused with the three
+/// forms a code takes, not offered a catalogue code like it.
+#[test]
+fn a_malformed_library_code_is_refused_with_the_forms_codes_take() {
+    for code in ["acme/duplicateRoute", "@acme.table/DuplicateRoute", "app/"] {
+        let output = explain(&[code]);
+        assert_eq!(output.status.code(), Some(1), "{code}");
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            text.starts_with(&format!(
+                "error: `{code}` isn't a diagnostic code: Skate's are"
+            )),
+            "{text}"
+        );
+        assert!(!text.contains("Did you mean"), "{text}");
+    }
 }

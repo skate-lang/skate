@@ -137,22 +137,38 @@ pub fn rendered(
 
 /// Where to read more about what was just reported. A message keeps its
 /// reason short so the fix stands out; the catalogue has the full reason.
+/// A package's code is the package's to explain, so for those it names
+/// the package whose documentation does.
 fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String> {
     let codes: std::collections::BTreeSet<&str> = diagnostics
         .iter()
         .map(|diagnostic| diagnostic.code.as_str())
         .filter(|code| skate_diagnostics::catalogue::explain(code).is_some())
         .collect();
-    let first = codes.first()?;
-    Some(if codes.len() == 1 {
-        format!("For more detail on why, run `skate explain {first}`.")
-    } else {
-        let listed: Vec<&str> = codes.iter().copied().collect();
-        format!(
-            "For more detail on why, run `skate explain {first}`, or the same for {}.",
-            listed[1..].join(", ")
-        )
-    })
+    let packages: std::collections::BTreeSet<&str> = diagnostics
+        .iter()
+        .filter_map(|diagnostic| skate_diagnostics::catalogue::split_library_code(&diagnostic.code))
+        .map(|(owner, _)| owner)
+        .filter(|owner| *owner != "app")
+        .collect();
+    let mut hints = Vec::new();
+    if let Some(first) = codes.first() {
+        hints.push(if codes.len() == 1 {
+            format!("For more detail on why, run `skate explain {first}`.")
+        } else {
+            let listed: Vec<&str> = codes.iter().copied().collect();
+            format!(
+                "For more detail on why, run `skate explain {first}`, or the same for {}.",
+                listed[1..].join(", ")
+            )
+        });
+    }
+    for package in packages {
+        hints.push(format!(
+            "`{package}`'s codes are explained in its documentation, beside the functions that raise them."
+        ));
+    }
+    (!hints.is_empty()).then(|| hints.join("\n"))
 }
 
 /// The `.sk8` files named by command-line paths, which belong to one
@@ -268,6 +284,23 @@ mod tests {
                 .find(|(key, _)| *key == name)
                 .map(|(_, value)| OsString::from(value))
         })
+    }
+
+    /// Skate's own codes are sent to `skate explain`; a package's to its
+    /// documentation, once per package; the app's own get neither.
+    #[test]
+    fn the_hint_sends_a_package_s_code_to_its_documentation() {
+        let diagnostics = [
+            skate_diagnostics::Diagnostic::error("E0692", "conflict"),
+            skate_diagnostics::Diagnostic::error("@acme.table/duplicateRoute", "twice"),
+            skate_diagnostics::Diagnostic::error("@acme.table/emptyTable", "empty"),
+            skate_diagnostics::Diagnostic::error("app/unknownRole", "no role"),
+        ];
+        assert_eq!(
+            explain_hint(&diagnostics).unwrap(),
+            "For more detail on why, run `skate explain E0692`.\n`@acme.table`'s codes are explained in its documentation, beside the functions that raise them."
+        );
+        assert_eq!(explain_hint(&diagnostics[3..]), None);
     }
 
     #[test]
