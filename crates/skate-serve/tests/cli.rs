@@ -1282,6 +1282,136 @@ export constant app = Application.create(onRequest = respond, context = {});
     assert_eq!(line.level, "error");
 }
 
+/// Responses read off one connection, each framed by its
+/// `content-length` as a client or a proxy frames it: the status and
+/// the body of each, in order. Bytes left after the last are one more
+/// "response", so a body longer than its length shows.
+fn framed_responses(mut bytes: &[u8]) -> Vec<(u16, String)> {
+    let mut responses = Vec::new();
+    while !bytes.is_empty() {
+        let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") else {
+            responses.push((0, String::from_utf8_lossy(bytes).into_owned()));
+            break;
+        };
+        let head = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
+        let status = head
+            .strip_prefix("http/1.1 ")
+            .and_then(|rest| rest.get(..3))
+            .and_then(|code| code.parse().ok())
+            .unwrap_or(0);
+        let length: usize = head
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .and_then(|length| length.trim().parse().ok())
+            .unwrap_or(0);
+        let body = &bytes[end + 4..];
+        let length = length.min(body.len());
+        responses.push((
+            status,
+            String::from_utf8_lossy(&body[..length]).into_owned(),
+        ));
+        bytes = &body[length..];
+    }
+    responses
+}
+
+/// A header the server writes itself, or one it can't write, never
+/// reaches the client. A `content-length` the app set would frame the
+/// body wrongly: the client reads the rest as the next response on the
+/// connection. Refused, the response is a 500 the server frames, so the
+/// request after it on the same connection gets its own answer; each
+/// refusal is logged, saying which header and why.
+#[test]
+fn a_header_the_server_can_t_send_is_a_logged_500() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        "import @skate.http [Application, Headers, Request, Response];
+
+constant respond = (request: Request, response: Response, context: {}): Response => {
+    match (request.url.path) {
+        '/split' => {
+            return response.setText('HTTP/1.1 200 OK smuggled body here').setHeader('content-length', '5');
+        },
+        '/copied' => {
+            return response.setText('copied').setHeader('x-copied', request.url.query.get('v') ?? '');
+        },
+        '/built' => {
+            // Past `setHeader`: a response written as a record.
+            return Response({
+                status: 200,
+                headers: Headers({ 'transfer-encoding': 'chunked' }),
+                body: bytes('HTTP/1.1 200 OK smuggled'),
+            });
+        },
+        else => {
+            return response.setText('next');
+        },
+    }
+};
+
+export constant app = Application.create(onRequest = respond, context = {});
+",
+    );
+    let server = start(dir.path());
+    let address = server.address.strip_prefix("http://").unwrap().to_string();
+    let pipelined = |first: &str| {
+        let mut stream = std::net::TcpStream::connect(&address).unwrap();
+        let requests = format!(
+            "GET {first} HTTP/1.1\r\nHost: t\r\n\r\nGET /next HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(requests.as_bytes()).unwrap();
+        let mut bytes = Vec::new();
+        let _ = stream.read_to_end(&mut bytes);
+        framed_responses(&bytes)
+    };
+    for first in ["/split", "/copied?v=a%0Ab", "/copied?v=a%00b", "/built"] {
+        let responses = pipelined(first);
+        assert_eq!(responses.len(), 2, "{first}: {responses:?}");
+        assert_eq!(responses[0].0, 500, "{first}: {responses:?}");
+        assert!(
+            responses[0].1.starts_with("Internal Server Error (ref "),
+            "{first}: {responses:?}"
+        );
+        assert_eq!(responses[1], (200, String::from("next")), "{first}");
+    }
+    // A tab, and text beyond ASCII, are what a header can hold.
+    let responses = pipelined("/copied?v=a%09caf%C3%A9");
+    assert_eq!(
+        responses,
+        [(200, String::from("copied")), (200, String::from("next"))]
+    );
+
+    let log = server.log_with(&["GET /split 500 ", "GET /built 500 ", "GET /copied 500 "]);
+    let line = refusal(&log, "GET /split 500 _ms: ");
+    assert_eq!(line.level, "error");
+    assert_eq!(
+        without_duration(&line.message),
+        "GET /split 500 _ms: a response can't set `content-length`: the server writes it from the body it sends, so leave it out"
+    );
+    let copied: Vec<String> = lines(&log)
+        .into_iter()
+        .filter(|line| line.message.starts_with("GET /copied 500 "))
+        .map(|line| without_duration(&line.message))
+        .collect();
+    // The log doubles a backslash, so the escape the message names
+    // reads `\\n` there.
+    assert_eq!(
+        copied,
+        [
+            "GET /copied 500 _ms: the value of `x-copied` holds a line feed (`\\\\n`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
+            "GET /copied 500 _ms: the value of `x-copied` holds a NUL character (`\\\\u{0}`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
+        ]
+    );
+    let line = refusal(&log, "GET /built 500 _ms: ");
+    assert_eq!(line.level, "error");
+    assert_eq!(
+        without_duration(&line.message),
+        "GET /built 500 _ms: the response `onRequest` returned wasn't sent, since a response can't set `transfer-encoding`: the server writes it from the body it sends, so leave it out"
+    );
+}
+
 /// Headers that never finish arriving close the connection with no
 /// answer, and the log says so, also on a connection that was answered
 /// before. A connection that sends nothing (a browser's spare one), or

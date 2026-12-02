@@ -768,7 +768,7 @@ async fn respond(
                     }
                 }
             }
-            _ => reply(response),
+            _ => reply_to(response, settings, &line, &reference, arrived),
         },
         Ok(Err(_)) => reply(Response::text(500, "Internal Server Error\n")),
         Err(_) => {
@@ -849,10 +849,8 @@ fn accept_websocket(
         hold: None,
     };
     head.headers.retain(|(name, _)| {
-        !matches!(
-            name.as_str(),
-            "content-type" | "content-length" | "upgrade" | "connection"
-        )
+        !matches!(name.as_str(), "content-type" | "upgrade")
+            && !skate_hub::headers::SERVER_OWNED.contains(&name.as_str())
     });
     head.headers.extend([
         ("upgrade".to_string(), "websocket".to_string()),
@@ -933,8 +931,9 @@ fn accept_event_stream(
         }
     };
     let mut headers = response.headers;
+    // The stream's own framing, not one the handler wrote.
     headers.retain(|(name, _)| {
-        name != "content-length"
+        !skate_hub::headers::SERVER_OWNED.contains(&name.as_str())
             && !event_stream::HEADERS
                 .iter()
                 .any(|(own, _)| name.as_str() == *own)
@@ -984,19 +983,63 @@ fn accept_event_stream(
 type Body = Either<Full<Bytes>, Feed>;
 
 fn reply(response: Response) -> hyper::Response<Body> {
+    build(response).unwrap_or_else(|_| internal_error())
+}
+
+/// The response a handler answered with, written once more checked:
+/// the handler should have refused a header the server writes itself
+/// or can't write, and this is what happens when it didn't. A header in
+/// [`SERVER_OWNED`](skate_hub::headers::SERVER_OWNED) is left off, so the
+/// server frames the body; one it can't write makes the response a 500,
+/// with a line in the log naming it, since the handler's own line has
+/// the status it meant to send.
+fn reply_to(
+    mut response: Response,
+    settings: &Settings,
+    line: &str,
+    reference: &Reference,
+    arrived: Instant,
+) -> hyper::Response<Body> {
+    use skate_hub::headers::{SERVER_OWNED, check_name, check_value};
+    response
+        .headers
+        .retain(|(name, _)| !SERVER_OWNED.contains(&name.to_ascii_lowercase().as_str()));
+    let fault = response.headers.iter().find_map(|(name, value)| {
+        check_name(&name.to_ascii_lowercase())
+            .and_then(|()| check_value(value))
+            .err()
+            .map(|fault| fault.describe(name))
+    });
+    let built = match fault {
+        Some(why) => Err(why),
+        None => build(response).map_err(|error| error.to_string()),
+    };
+    built.unwrap_or_else(|why| {
+        let message = format!(
+            "{line} 500 {}ms: the handler's response wasn't sent, since {why}",
+            arrived.elapsed().as_millis()
+        );
+        settings
+            .log
+            .write(&Entry::new(Level::Error, &message).reference(reference));
+        internal_error()
+    })
+}
+
+fn build(response: Response) -> Result<hyper::Response<Body>, hyper::http::Error> {
     let mut builder = hyper::Response::builder().status(response.status);
     for (name, value) in &response.headers {
         builder = builder.header(name, value);
     }
-    builder
-        .body(Either::Left(Full::new(response.body)))
-        .unwrap_or_else(|_| {
-            let mut fallback = hyper::Response::new(Either::Left(Full::new(Bytes::from_static(
-                b"Internal Server Error\n",
-            ))));
-            *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
-            fallback
-        })
+    builder.body(Either::Left(Full::new(response.body)))
+}
+
+fn internal_error() -> hyper::Response<Body> {
+    let mut fallback = hyper::Response::new(Either::Left(Full::new(Bytes::from_static(
+        b"Internal Server Error\n",
+    ))));
+    *fallback.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
+    fallback
 }
 
 #[cfg(test)]

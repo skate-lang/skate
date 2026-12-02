@@ -1442,6 +1442,24 @@ impl Program {
     }
 }
 
+/// Why a response's headers can't be sent, or `None` when they can:
+/// the first that the server couldn't write, or that it writes itself
+/// ([`skate_hub::headers::SERVER_OWNED`]). A WebSocket's 101 carries
+/// the `upgrade` and `connection` its handshake needs, which the runtime
+/// writes again; only its names and values are checked.
+fn refused_header(headers: &[(String, String)], hold: Option<&Hold>) -> Option<String> {
+    use skate_hub::headers::{check_name, check_response_header, check_value};
+    let websocket = hold.is_some_and(|hold| matches!(hold.kind, skate_runtime::Kind::WebSocket));
+    headers.iter().find_map(|(name, value)| {
+        let checked = if websocket {
+            check_name(name).and_then(|()| check_value(value))
+        } else {
+            check_response_header(name, value)
+        };
+        checked.err().map(|fault| fault.describe(name))
+    })
+}
+
 impl Handler for Program {
     fn handle(&self, request: Request, mut reply: Reply) {
         // The latest build failed: whatever was asked for, the page
@@ -1557,19 +1575,32 @@ impl Handler for Program {
                 } else {
                     None
                 };
-                // A connection to hold gets its line from the runtime,
-                // once it holds it: it may yet refuse the handshake.
-                let held = hold.is_some();
-                reply.send(Response {
-                    status,
-                    headers: answer.headers,
-                    body: answer.body,
-                    hold,
-                });
-                if !held {
-                    self.answered(&request, status);
+                match refused_header(&answer.headers, hold.as_ref()) {
+                    // A response that got past `setHeader`'s checks, by
+                    // being written as a record, fails as `setHeader`
+                    // would have: a 500 and the reason in the log, never
+                    // a response the server can't frame.
+                    Some(why) => Problem::Stopped(skate_vm::Trap::new(
+                        skate_vm::TrapKind::Panic,
+                        format!("the response `onRequest` returned wasn't sent, since {why}"),
+                    )),
+                    None => {
+                        // A connection to hold gets its line from the
+                        // runtime, once it holds it: it may yet refuse
+                        // the handshake.
+                        let held = hold.is_some();
+                        reply.send(Response {
+                            status,
+                            headers: answer.headers,
+                            body: answer.body,
+                            hold,
+                        });
+                        if !held {
+                            self.answered(&request, status);
+                        }
+                        return;
+                    }
                 }
-                return;
             }
         };
         let response = problem::response(&request, &problem, self.dev, &self.loaded);

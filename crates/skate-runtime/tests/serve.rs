@@ -49,6 +49,39 @@ impl Running {
 }
 
 fn server(address: Address, workers: Workers, queue: QueueSettings, pause: Duration) -> Running {
+    let log = Arc::new(skate_log::Log::stderr(skate_log::Level::Info));
+    server_logging(address, workers, queue, pause, log)
+}
+
+/// What a log writes, kept to be read.
+#[derive(Clone, Default)]
+struct Written(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Written {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Written {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+    }
+}
+
+/// [`server`], logging to `log`.
+fn server_logging(
+    address: Address,
+    workers: Workers,
+    queue: QueueSettings,
+    pause: Duration,
+    log: Arc<skate_log::Log>,
+) -> Running {
     let settings = Settings {
         server: ServerSettings {
             address,
@@ -61,7 +94,7 @@ fn server(address: Address, workers: Workers, queue: QueueSettings, pause: Durat
         websockets: skate_config::Config::default().profiles[0].websockets,
         event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock: skate_runtime::Clock::System,
-        log: Arc::new(skate_log::Log::stderr(skate_log::Level::Info)),
+        log,
     };
     let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
     let (ready, bound) = mpsc::channel();
@@ -567,4 +600,89 @@ fn a_handler_that_never_replies_gives_500() {
     running.current.replace(Box::new(Silent));
     assert_eq!(send(&running.bound, "GET", "/", "").0, 500);
     running.stop();
+}
+
+/// The runtime's own check on what a handler answers, behind the
+/// standard library's: a header the server writes itself is left off,
+/// so a `content-length` shorter than the body can't make the rest of
+/// it the next response on the connection; a header it can't write
+/// is a 500 and a line in the log naming it, not a 500 nobody hears
+/// of.
+#[test]
+fn a_handler_s_headers_are_checked_before_they_are_written() {
+    struct Headed;
+    impl Handler for Headed {
+        fn handle(&self, request: Request, mut reply: Reply) {
+            let mut response = Response::text(200, "HTTP/1.1 200 OK smuggled body here");
+            match request.target.as_str() {
+                "/length" => response
+                    .headers
+                    .push(("content-length".to_string(), "5".to_string())),
+                "/line" => response
+                    .headers
+                    .push(("x-copied".to_string(), "a\nb".to_string())),
+                _ => response = Response::text(200, "next"),
+            }
+            reply.send(response);
+        }
+    }
+    let written = Written::default();
+    let log = skate_log::Log::to(Box::new(written.clone()), skate_log::Level::Info);
+    let running = server_logging(
+        local(),
+        Workers::Fixed(1),
+        queue(4, Duration::from_secs(5)),
+        Duration::ZERO,
+        Arc::new(log),
+    );
+    running.current.replace(Box::new(Headed));
+    let Bound::Tcp(address) = &running.bound else {
+        unreachable!("a TCP server")
+    };
+    let pipelined = |first: &str| {
+        let mut stream = std::net::TcpStream::connect(address).unwrap();
+        let requests = format!(
+            "GET {first} HTTP/1.1\r\nHost: t\r\n\r\nGET /next HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(requests.as_bytes()).unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        response
+    };
+    let length = pipelined("/length");
+    // The whole body, framed by the length the server wrote, then the
+    // second response: nothing between them.
+    let (first, second) = length
+        .split_once("HTTP/1.1 200 OK smuggled body here")
+        .unwrap_or_else(|| panic!("{length}"));
+    assert!(
+        first.to_lowercase().contains("content-length: 34\r\n"),
+        "{length}"
+    );
+    assert!(second.starts_with("HTTP/1.1 200 OK\r\n"), "{length}");
+    assert!(second.ends_with("\r\n\r\nnext"), "{length}");
+
+    let line = pipelined("/line");
+    assert!(line.starts_with("HTTP/1.1 500 "), "{line}");
+    let after = line.split_once("Internal Server Error\n").unwrap().1;
+    assert!(after.starts_with("HTTP/1.1 200 OK\r\n"), "{line}");
+    assert!(after.ends_with("\r\n\r\nnext"), "{line}");
+    running.stop();
+
+    let log = written.text();
+    let refused: Vec<&str> = log
+        .lines()
+        .filter(|line| line.contains("GET /line"))
+        .collect();
+    assert_eq!(refused.len(), 1, "{log}");
+    assert!(refused[0].contains(" error "), "{log}");
+    // After the time, the level and the reference, and with the
+    // duration, which varies, taken out. The log doubles a backslash.
+    let message = refused[0].get(46..).unwrap_or_default();
+    let (head, rest) = message.split_once("ms: ").unwrap();
+    assert!(head.starts_with("GET /line 500 "), "{log}");
+    assert_eq!(
+        rest,
+        "the handler's response wasn't sent, since the value of `x-copied` holds a line feed (`\\\\n`), which a header can't: take it out, or encode the text with `Url.encodeComponent`"
+    );
 }
