@@ -767,9 +767,15 @@ fn fill_parts(
                     if modifier.optional() {
                         continue;
                     }
+                    if modifier.repeated() {
+                        return Err(format!(
+                            "`{name}` is an empty array, and `:{name}+` needs at least one value; {CHECK_FIRST}"
+                        ));
+                    }
                     return Err(format!("`{name}` has no value"));
                 }
                 for v in &values {
+                    refuse_segment(name, v, modifier.repeated())?;
                     out.push_str(prefix);
                     out.push_str(&encode_segment(v));
                 }
@@ -785,6 +791,26 @@ fn fill_parts(
         }
     }
     Ok(())
+}
+
+/// What a refusal to fill says to do.
+const CHECK_FIRST: &str =
+    "check the value where it's chosen (at sign-up, say), so it never reaches a link";
+
+/// A value whose segment wouldn't lead to the route it fills: `''`,
+/// which makes an empty segment, and `.` or `..`, which a browser
+/// resolves away (percent-encoding can't stop it: `%2E%2E` is `..` too).
+fn refuse_segment(name: &str, value: &str, item: bool) -> Result<(), String> {
+    let why = match value {
+        "" => "an empty segment makes a link the route doesn't match",
+        "." => "a browser reads `.` as the folder it's in, so the link would lead elsewhere",
+        ".." => "a browser reads `..` as the folder above, so the link would lead elsewhere",
+        _ => return Ok(()),
+    };
+    let holds = if item { "holds" } else { "is" };
+    Err(format!(
+        "`{name}` {holds} {value:?}, and {why}; {CHECK_FIRST}"
+    ))
 }
 
 fn names_given(parts: &[Part], value: &dyn Fn(&str) -> Vec<String>) -> bool {
@@ -1154,6 +1180,37 @@ mod tests {
             .unwrap();
         assert_eq!(filled, "/entries/a%2Fb/x%20y");
         assert!(p("/files/*").fill(&|_| vec![]).is_err());
+    }
+
+    #[test]
+    fn fill_refuses_a_segment_that_would_not_lead_back() {
+        let one = p("/names/:name");
+        for bad in ["", ".", ".."] {
+            let error = one.fill(&|_| vec![bad.to_string()]).unwrap_err();
+            assert!(
+                error.starts_with(&format!("`name` is {bad:?}, and ")),
+                "{error}"
+            );
+        }
+        // Dots inside a value are a name like any other.
+        assert_eq!(
+            one.fill(&|_| vec!["...".into()]),
+            Ok("/names/...".to_string())
+        );
+        assert_eq!(
+            one.fill(&|_| vec![".a".into()]),
+            Ok("/names/.a".to_string())
+        );
+        let many = p("/tags/:tag+");
+        let error = many.fill(&|_| vec!["a".into(), "..".into()]).unwrap_err();
+        assert!(error.starts_with("`tag` holds \"..\", and "), "{error}");
+        let error = many.fill(&|_| vec![]).unwrap_err();
+        assert!(error.starts_with("`tag` is an empty array"), "{error}");
+        let any = p("/tags/:tag*");
+        assert_eq!(any.fill(&|_| vec![]), Ok("/tags".to_string()));
+        assert!(any.fill(&|_| vec![String::new()]).is_err());
+        // An optional parameter given a value is checked as any other.
+        assert!(p("/posts/:slug?").fill(&|_| vec![".".into()]).is_err());
     }
 
     #[test]

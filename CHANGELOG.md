@@ -110,6 +110,13 @@ do for you.
   request could send visitors anywhere (an open redirect). Add
   `otherSite = true` where another site is meant, and check a URL from
   a request first, as `redirect`'s docs show.
+- **`Route.fill` panics on a value whose link wouldn't lead back to
+  its route**: `''`, `.` or `..` for a parameter or an item of a
+  repeated one, and an empty array for `:name+`, naming the route, the
+  parameter and the value. `..` gave `/names/..`, which a browser reads
+  as `/`, and `''` a path no route matched. `Request.create`'s `params`
+  are filled the same way. Check such a value where it's chosen (a
+  user name at sign-up) so it never reaches a link.
 
 ### Other changes
 

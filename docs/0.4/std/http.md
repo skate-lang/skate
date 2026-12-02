@@ -996,7 +996,8 @@ test to call `onRequest` with. `path` is the path as sent, from `/`,
 and may carry a query (`'/users?page=2'`), taken apart as the server
 takes one apart; `query` adds parameters after it. The path is a URL
 Pattern, as a route's is, filled from `params` with each value escaped
-for its segment: `Request.create('POST', '/v1/payment_intents/:id/capture',
+for its segment as [`Route.fill`](#Route.fill) fills it, refusing the same values:
+`Request.create('POST', '/v1/payment_intents/:id/capture',
 params = { id: intent.id })`; a literal path's names are checked
 against `params` by `skate check` (E0691), and a query after `?`
 passes through. The host is the `host` header's, if
@@ -1380,6 +1381,13 @@ constant fill = (self: Route<$Params>, values: $Params): string
 The path for `values`, each percent-encoded: `entryRoute.fill({ id: 7 })`
 is `'/entries/7'`. Every parameter needs a value, except an optional
 one, which `null` leaves out.
+
+**A value whose link wouldn't lead back to the route panics**, naming
+the route, the parameter and the value: `''` (an empty segment), `.`
+or `..` (which a browser resolves to another folder, encoded or
+not), for a parameter or an item of a repeated one, and an empty
+array for `:name+`. Check such a value where it's chosen, at
+sign-up say, so it never reaches a link.
 
 ### Handler {#Handler}
 

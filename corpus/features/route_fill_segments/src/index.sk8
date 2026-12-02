@@ -1,0 +1,25 @@
+// feature: `fill` writes each value as one segment that leads back to its route: a name with dots in it is a name like any other, and `:tag*` takes no values (while `''`, `.`, `..` and an empty array for `:tag+` panic, in `corpus/vm/err/route_fill_*` and `request_params_empty`)
+// describes: "@skate.http.sk8"
+// expect: { dotted: '/names/...', hidden: '/names/.profile', none: '/tags', request: '/files/a/..b', slashed: '/names/a%2F..' }
+
+import @skate.http [Request, Route];
+
+constant nameRoute = Route.create('/names/:name', type { name: string });
+
+constant tagRoute = Route.create('/tags/:tag*', type { tag: string[] = [] });
+
+export constant main = (): {
+    dotted: string,
+    hidden: string,
+    none: string,
+    request: string,
+    slashed: string,
+} => ({
+    // Only a whole `.` or `..` is resolved by a browser.
+    dotted: nameRoute.fill({ name: '...' }),
+    hidden: nameRoute.fill({ name: '.profile' }),
+    none: tagRoute.fill({ tag: [] }),
+    request: Request.create('GET', '/files/:part+', params = { part: ['a', '..b'] }).url.rawPath,
+    // `/` is encoded, so `..` inside a longer value stays in its segment.
+    slashed: nameRoute.fill({ name: 'a/..' }),
+});
