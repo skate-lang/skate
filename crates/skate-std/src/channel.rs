@@ -507,6 +507,7 @@ fn postgres_failed(
     use crate::postgres::Failed;
     match failed {
         Failed::Timeout => Err(crate::postgres::timeout(vm)),
+        Failed::Stopped(trap) => Err(trap),
         Failed::Connect(reason) => Ok(format!(
             "couldn't connect to {}: {reason}",
             skate_vm::redact_url(url)
