@@ -81,6 +81,11 @@ do for you.
 
 ### Other changes
 
+- **The checker no longer crashes on a name assigned and then
+  declared** in the same block (`total = 1;` before
+  `constant total = 2;`). It reports the assignment (E0206), as it
+  does for any name assigned before it's declared.
+
 - **`@skate.diagnostics` is a new standard-library file, for locating
   mistakes in source.** It holds `SourceLocation`, a file, line and
   column, written `src/index.sk8:15:6`.

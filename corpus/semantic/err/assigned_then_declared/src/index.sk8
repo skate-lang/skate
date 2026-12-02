@@ -1,0 +1,10 @@
+// expect: E0206
+// Assigned before it's declared, then declared: the assignment is the
+// mistake, and the declaration after it isn't a second one (no E0208).
+// This once crashed the checker, which looked for the assignment's name
+// as a declaration.
+export constant main = (): integer => {
+    total = 1;
+    constant total = 2;
+    return total;
+};

@@ -246,16 +246,23 @@ impl Resolver<'_> {
     }
 
     /// A name declared again in the scope that declared it: not
-    /// shadowing, just a second declaration.
+    /// shadowing, just a second declaration. A name assigned before
+    /// it's declared is in the scope too, at the assignment, which
+    /// E0206 has already reported: declaring it after that is no second
+    /// declaration.
     fn declared_twice(&mut self, second: &SyntaxNode, name: &str, first: Range<usize>) {
         let first = second
             .ancestors()
             .last()
             .and_then(|root| {
-                root.descendants()
-                    .find(|node| node.kind() == NAME && name_range(node) == first)
+                root.descendants().find(|node| {
+                    matches!(node.kind(), NAME | NAME_REF) && name_range(node) == first
+                })
             })
             .expect("a local's declaration is in its file");
+        if first.kind() == NAME_REF {
+            return;
+        }
         let in_params = |node: &SyntaxNode| node.ancestors().any(|a| a.kind() == PARAM);
         let first_binding = simple_binding(&first);
         let second_binding = simple_binding(second);

@@ -1,0 +1,16 @@
+---
+source: crates/skate-semantics/tests/semantic.rs
+expression: "render_human(&analysis.diagnostics, &program.files, false)"
+input_file: corpus/semantic/err/assigned_then_declared/src/index.sk8
+---
+error[E0206]: `total` isn't declared: assigning doesn't declare a name in Skate
+  ╭▸ src/index.sk8:7:5
+  │
+7 │     total = 1;
+  │     ━━━━━ assigned before it's declared
+  │
+  ╰ note: Declare a name with `mutable` before assigning to it, or with `constant` if it never changes.
+help: declare it here
+  ╭╴
+7 │     mutable total = 1;
+  ╰╴    +++++++
