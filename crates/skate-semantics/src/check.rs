@@ -36,6 +36,7 @@ mod operators;
 mod patterns;
 mod pipeline;
 mod redis;
+mod refusals;
 mod regex;
 mod results;
 mod routes;
@@ -7532,6 +7533,7 @@ impl Checker<'_> {
             return Expr { ty, ..value };
         }
         if arg.kind() == OBJECT_EXPR {
+            self.check_diagnostic_code(decl, arg);
             return self.check(arg, ty);
         }
         if !self.check_concrete(node, ty) {
