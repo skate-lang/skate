@@ -1,0 +1,41 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`redirect` sends the browser to a path on this site, or to another site's `http:` or `https:` URL only with `otherSite = true`; a `?next=` taken from a request is checked first"
+---
+fn index.locationOf(response%0: Response): string {
+    return or_else(call @skate.http.Headers.get(response%0.headers#0, "location"), "none")
+}
+
+fn index.afterSignIn(next%0: string | null): string {
+    let wanted%1: string = or_else(next%0, "/")
+    let local%2: boolean = and(and(call @skate.string.string.startsWith(wanted%1, "/"), equal(call @skate.string.string.startsWith(wanted%1, "//"), false)), equal(call @skate.string.string.startsWith(wanted%1, "/\\"), false))
+    return call index.locationOf({
+        let arg0%3: Response = call @skate.test.createResponse()
+        let arg1%4: string = if(local%2, wanted%1, "/")
+        let arg2%5: integer = call @skate.http.redirect#default.status(arg0%3, arg1%4)
+        let arg3%6: boolean = call @skate.http.redirect#default.otherSite(arg0%3, arg1%4, arg2%5)
+        call @skate.http.Response.redirect(arg0%3, arg1%4, arg2%5, arg3%6)
+    })
+}
+
+fn index.main(): { checked: string[], elsewhere: string, local: string, relative: string, schemeless: string } {
+    return record { [call index.afterSignIn(coerce("/orders/7" to string | null)), call index.afterSignIn(coerce("//evil.example" to string | null)), call index.afterSignIn(coerce("/\\evil.example" to string | null)), call index.afterSignIn(coerce("https://evil.example" to string | null)), call index.afterSignIn(coerce(null to string | null))]: string[], call index.locationOf({
+        let arg0%0: Response = call @skate.test.createResponse()
+        let arg1%1: string = "https://example.com/a"
+        let arg3%2: boolean = true
+        let arg2%3: integer = call @skate.http.redirect#default.status(arg0%0, arg1%1)
+        call @skate.http.Response.redirect(arg0%0, arg1%1, arg2%3, arg3%2)
+    }), call index.locationOf({
+        let arg0%4: Response = call @skate.test.createResponse()
+        let arg1%5: string = "/a//b?next=//x"
+        let arg2%6: integer = call @skate.http.redirect#default.status(arg0%4, arg1%5)
+        let arg3%7: boolean = call @skate.http.redirect#default.otherSite(arg0%4, arg1%5, arg2%6)
+        call @skate.http.Response.redirect(arg0%4, arg1%5, arg2%6, arg3%7)
+    }), call index.locationOf({
+        let arg0%8: Response = call @skate.test.createResponse()
+        let arg1%9: string = "edit"
+        let arg2%10: integer = call @skate.http.redirect#default.status(arg0%8, arg1%9)
+        let arg3%11: boolean = call @skate.http.redirect#default.otherSite(arg0%8, arg1%9, arg2%10)
+        call @skate.http.Response.redirect(arg0%8, arg1%9, arg2%10, arg3%11)
+    }), call index.locationOf(call @skate.http.Response.redirect(call @skate.test.createResponse(), "//cdn.example/x", g16, true)) }
+}

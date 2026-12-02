@@ -20,16 +20,33 @@ pub fn is_safe_url(value: &str) -> bool {
     scheme(value).is_none_or(|scheme| ALLOWED.contains(&scheme.as_str()))
 }
 
+/// Whether the browser would read `value` as a URL on another site:
+/// one with a scheme, or one starting with two slashes (`//host`), which
+/// a browser also reads from `\` in any mix with `/` (`/\host`).
+pub fn names_other_site(value: &str) -> bool {
+    if scheme(value).is_some() {
+        return true;
+    }
+    let mut chars = preprocess(value);
+    matches!(
+        (chars.next(), chars.next()),
+        (Some('/' | '\\'), Some('/' | '\\'))
+    )
+}
+
+/// The URL parser's own preprocessing: trim C0 controls and spaces,
+/// then drop every tab and newline.
+fn preprocess(value: &str) -> impl Iterator<Item = char> + '_ {
+    value
+        .trim_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+}
+
 /// The scheme the browser would read at the start of `value`, lowercase,
 /// or `None` for a relative URL.
 pub fn scheme(value: &str) -> Option<String> {
-    // The URL parser's own preprocessing: trim C0 controls and spaces,
-    // then drop every tab and newline.
-    let trimmed = value.trim_matches(|c: char| c <= ' ');
-    let mut chars = trimmed
-        .chars()
-        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
-        .peekable();
+    let mut chars = preprocess(value).peekable();
     let mut scheme = String::new();
     match chars.peek() {
         Some(c) if c.is_ascii_alphabetic() => {}
@@ -48,6 +65,35 @@ pub fn scheme(value: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn other_sites() {
+        for other in [
+            "https://evil.example",
+            "//evil.example",
+            "/\\evil.example",
+            "\\/evil.example",
+            "\\\\evil.example",
+            " //evil.example",
+            "/\t/evil.example",
+            "javascript:alert(1)",
+            "mailto:a@b",
+        ] {
+            assert!(names_other_site(other), "{other:?}");
+        }
+        for same in [
+            "/",
+            "/a//b",
+            "/a\\b",
+            "a/b",
+            "?next=//x",
+            "#top",
+            "./a:b",
+            "",
+        ] {
+            assert!(!names_other_site(same), "{same:?}");
+        }
+    }
 
     pub(crate) const ALLOWED_CASES: &[&str] = &[
         "https://example.com",

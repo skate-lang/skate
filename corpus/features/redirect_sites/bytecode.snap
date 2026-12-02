@@ -1,0 +1,152 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`redirect` sends the browser to a path on this site, or to another site's `http:` or `https:` URL only with `otherSite = true`; a `?next=` taken from a request is checked first"
+---
+fn index.locationOf (src/index.sk8) params=1 captures=0 frame=5
+    ; (response: Response) => string
+    ; r0=response
+    0  GetField r2, r0, .headers, #0        ; 9:55
+    1  LoadConst r3, "location"             ; 9:76
+    2  Call r2, @skate.http.Headers.get     ; 9:72
+    3  Move r1, r2
+    4  IsNull r4, r1                        ; 9:55
+    5  JumpIfFalse r4, -> 7
+    6  LoadConst r1, "none"                 ; 9:91
+    7  Return r1
+
+fn index.afterSignIn (src/index.sk8) params=1 captures=0 frame=19
+    ; (next: null | string) => string
+    ; r0=next r1=wanted r2=local r3=arg0 r4=arg1 r5=arg2 r6=arg3
+    0  Move r1, r0                          ; 14:23
+    1  IsNull r7, r1
+    2  JumpIfFalse r7, -> 4
+    3  LoadConst r1, "/"                    ; 14:31
+    4  Copy r7, r1                          ; 15:22
+    5  LoadConst r8, "/"                    ; 15:40
+    6  Call r7, @skate.string.string.startsWith ; 15:29
+    7  Move r2, r7
+    8  JumpIfFalse r2, -> 15                ; 15:22
+    9  Copy r10, r1                         ; 15:48
+   10  LoadConst r11, "//"                  ; 15:66
+   11  Call r10, @skate.string.string.startsWith ; 15:55
+   12  Move r9, r10
+   13  LoadBool r12, false                  ; 15:75
+   14  Eq r2, r9, r12                       ; 15:48
+   15  JumpIfFalse r2, -> 22                ; 15:22
+   16  Copy r14, r1                         ; 16:9
+   17  LoadConst r15, "/\\"                 ; 16:27
+   18  Call r14, @skate.string.string.startsWith ; 16:16
+   19  Move r13, r14
+   20  LoadBool r16, false                  ; 16:37
+   21  Eq r2, r13, r16                      ; 16:9
+   22  Call r9, @skate.test.createResponse  ; 17:23
+   23  Move r3, r9
+   24  JumpIfFalse r2, -> 27                ; 17:49
+   25  Move r4, r1                          ; 17:59
+   26  Jump -> 28                           ; 17:49
+   27  LoadConst r4, "/"                    ; 17:68
+   28  Copy r10, r3                         ; 17:23
+   29  Copy r11, r4                         ; 17:49
+   30  Call r10, @skate.http.redirect#default.status ; 17:23
+   31  Move r5, r10
+   32  Copy r12, r3
+   33  Copy r13, r4                         ; 17:49
+   34  Copy r14, r5                         ; 17:23
+   35  Call r12, @skate.http.redirect#default.otherSite
+   36  Move r6, r12
+   37  Move r15, r3
+   38  Move r16, r4                         ; 17:49
+   39  Move r17, r5                         ; 17:23
+   40  Move r18, r6
+   41  Call r15, @skate.http.Response.redirect ; 17:40
+   42  Move r8, r15
+   43  Call r8, index.locationOf            ; 17:12
+   44  Move r7, r8
+   45  Return r7
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=64
+    ; () => { checked: string[], elsewhere: string, local: string, relative: string, schemeless: string }
+    ; r0=arg0 r1=arg1 r2=arg3 r3=arg2 r4=arg0 r5=arg1 r6=arg2 r7=arg3 r8=arg0 r9=arg1 r10=arg2 r11=arg3
+    0  LoadConst r23, "/orders/7"           ; 28:21
+    1  Call r23, index.afterSignIn          ; 28:9
+    2  Move r18, r23
+    3  LoadConst r24, "//evil.example"      ; 29:21
+    4  Call r24, index.afterSignIn          ; 29:9
+    5  Move r19, r24
+    6  LoadConst r25, "/\\evil.example"     ; 30:21
+    7  Call r25, index.afterSignIn          ; 30:9
+    8  Move r20, r25
+    9  LoadConst r26, "https://evil.example" ; 31:21
+   10  Call r26, index.afterSignIn          ; 31:9
+   11  Move r21, r26
+   12  LoadNull r27                         ; 32:21
+   13  Call r27, index.afterSignIn          ; 32:9
+   14  Move r22, r27
+   15  MakeArray r13, r18, 5                ; 27:14
+   16  Call r29, @skate.test.createResponse ; 34:27
+   17  Move r0, r29
+   18  LoadConst r1, "https://example.com/a" ; 34:53
+   19  LoadBool r2, true                    ; 34:90
+   20  Copy r30, r0                         ; 34:27
+   21  Copy r31, r1                         ; 34:53
+   22  Call r30, @skate.http.redirect#default.status ; 34:27
+   23  Move r3, r30
+   24  Move r32, r0
+   25  Move r33, r1                         ; 34:53
+   26  Move r34, r3                         ; 34:27
+   27  Move r35, r2                         ; 34:90
+   28  Call r32, @skate.http.Response.redirect ; 34:44
+   29  Move r28, r32
+   30  Call r28, index.locationOf           ; 34:16
+   31  Move r14, r28
+   32  Call r37, @skate.test.createResponse ; 37:23
+   33  Move r4, r37
+   34  LoadConst r5, "/a//b?next=//x"       ; 37:49
+   35  Copy r38, r4                         ; 37:23
+   36  Copy r39, r5                         ; 37:49
+   37  Call r38, @skate.http.redirect#default.status ; 37:23
+   38  Move r6, r38
+   39  Copy r40, r4
+   40  Copy r41, r5                         ; 37:49
+   41  Copy r42, r6                         ; 37:23
+   42  Call r40, @skate.http.redirect#default.otherSite
+   43  Move r7, r40
+   44  Move r43, r4
+   45  Move r44, r5                         ; 37:49
+   46  Move r45, r6                         ; 37:23
+   47  Move r46, r7
+   48  Call r43, @skate.http.Response.redirect ; 37:40
+   49  Move r36, r43
+   50  Call r36, index.locationOf           ; 37:12
+   51  Move r15, r36
+   52  Call r48, @skate.test.createResponse ; 38:26
+   53  Move r8, r48
+   54  LoadConst r9, "edit"                 ; 38:52
+   55  Copy r49, r8                         ; 38:26
+   56  Copy r50, r9                         ; 38:52
+   57  Call r49, @skate.http.redirect#default.status ; 38:26
+   58  Move r10, r49
+   59  Copy r51, r8
+   60  Copy r52, r9                         ; 38:52
+   61  Copy r53, r10                        ; 38:26
+   62  Call r51, @skate.http.redirect#default.otherSite
+   63  Move r11, r51
+   64  Move r54, r8
+   65  Move r55, r9                         ; 38:52
+   66  Move r56, r10                        ; 38:26
+   67  Move r57, r11
+   68  Call r54, @skate.http.Response.redirect ; 38:43
+   69  Move r47, r54
+   70  Call r47, index.locationOf           ; 38:15
+   71  Move r16, r47
+   72  Call r63, @skate.test.createResponse ; 41:9
+   73  Move r59, r63
+   74  LoadConst r60, "//cdn.example/x"     ; 41:35
+   75  LoadGlobal r61, g16 Status.temporaryRedirect ; 41:54
+   76  LoadBool r62, true                   ; 41:92
+   77  Call r59, @skate.http.Response.redirect ; 41:26
+   78  Move r58, r59
+   79  Call r58, index.locationOf           ; 40:17
+   80  Move r17, r58
+   81  MakeRecord r12, { checked: string[], elsewhere: string, local: string, relative: string, schemeless: string }, r13 ; 26:7
+   82  Return r12

@@ -1,0 +1,43 @@
+// feature: `redirect` sends the browser to a path on this site, or to another site's `http:` or `https:` URL only with `otherSite = true`; a `?next=` taken from a request is checked first
+// describes: "@skate.http.sk8"
+// expect: { checked: ['/orders/7', '/', '/', '/', '/'], elsewhere: 'https://example.com/a', local: '/a//b?next=//x', relative: 'edit', schemeless: '//cdn.example/x' }
+
+import @skate.http [Response];
+import @skate.http.status [Status];
+import @skate.test [createResponse];
+
+constant locationOf = (response: Response): string => response.headers.get('location') ?? 'none';
+
+// The docs' recipe: where to go after signing in, a path on this site
+// or home. `/\host` is `//host` to a browser.
+constant afterSignIn = (next: string | null): string => {
+    constant wanted = next ?? '/';
+    constant local = wanted.startsWith('/') && wanted.startsWith('//') == false &&
+        wanted.startsWith('/\\') == false;
+    return locationOf(createResponse().redirect((local) ? wanted : '/'));
+};
+
+export constant main = (): {
+    checked: string[],
+    elsewhere: string,
+    local: string,
+    relative: string,
+    schemeless: string,
+} => ({
+    checked: [
+        afterSignIn('/orders/7'),
+        afterSignIn('//evil.example'),
+        afterSignIn('/\\evil.example'),
+        afterSignIn('https://evil.example'),
+        afterSignIn(null),
+    ],
+    elsewhere: locationOf(createResponse().redirect('https://example.com/a', otherSite = true)),
+    // Two slashes after the first segment, or in the query, are a path
+    // on this site.
+    local: locationOf(createResponse().redirect('/a//b?next=//x')),
+    relative: locationOf(createResponse().redirect('edit')),
+    // `//host` keeps the page's own scheme, which is HTTP's.
+    schemeless: locationOf(
+        createResponse().redirect('//cdn.example/x', Status.temporaryRedirect, otherSite = true),
+    ),
+});

@@ -103,6 +103,13 @@ do for you.
   another site, and `href="/users/{name}"` given `../admin` led to
   `/admin`. A URL of several segments goes in a hole that is the
   whole value instead: `href="{path}"`, where its scheme is checked.
+- **`redirect` stays on this site unless `otherSite = true`**: a URL
+  with a scheme, or starting `//` or `/\`, panics without it, naming
+  the URL. Even with it, only `http:` and `https:` URLs are sent:
+  `javascript:`, `data:` and the rest always panic. A `?next=` from a
+  request could send visitors anywhere (an open redirect). Add
+  `otherSite = true` where another site is meant, and check a URL from
+  a request first, as `redirect`'s docs show.
 
 ### Other changes
 

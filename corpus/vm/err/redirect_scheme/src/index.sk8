@@ -1,0 +1,10 @@
+// Even with `otherSite = true`, a redirect goes only to an `http:` or
+// `https:` URL: `javascript:` would run in the site's own pages. Its
+// scheme is read as a browser reads it, case aside.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().redirect('JavaScript:alert(1)', otherSite = true);
+    return response.headers.get('location') ?? '';
+};

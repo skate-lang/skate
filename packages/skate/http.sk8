@@ -1343,10 +1343,31 @@ constant sameCookie = (
 /// So does a `url` that's empty or holds a control character, such as a
 /// line break: text from a request that goes in it is encoded first,
 /// with [Url.encodeComponent], or filled into a route.
+///
+/// **`url` stays on this site unless `otherSite` is `true`:** a URL with
+/// a scheme (`https://…`) or starting with two slashes (`//host`, or
+/// `/\host`, which a browser reads the same) panics without it. Even
+/// with it, only `http:` and `https:` URLs are sent; `javascript:`,
+/// `data:` and every other scheme panic. So a URL taken from a request,
+/// such as where to go after signing in, can't send visitors to another
+/// site (an *open redirect*); check it first, so a bad one gets a page
+/// rather than a 500:
+///
+/// ```sk8
+/// // After signing in, on to `?next=/orders/7`: a path on this site,
+/// // or else home.
+/// constant afterSignIn = (request: Request, response: Response): Response => {
+///     constant next = request.url.query.get('next') ?? '/';
+///     constant local = next.startsWith('/') && next.startsWith('//') == false &&
+///         next.startsWith('/\\') == false;
+///     return response.redirect((local) ? next : '/');
+/// };
+/// ```
 export constant redirect = (
     self: Response,
     url: string,
     status: integer = Status.seeOther,
+    otherSite: boolean = false,
 ): Response => native;
 
 /// Answers a failure. An `HttpError` gets its status, and its message:

@@ -1062,6 +1062,22 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             skate_hub::headers::describe_char(c)
         )));
     }
+    // Another site only when the call says so, and never a scheme but
+    // HTTP's: `?next=https://evil.example` must not make this site send
+    // its visitors there, and `javascript:` is never a place to go.
+    if let Some(scheme) = skate_html::url_scheme(&url)
+        && scheme != "http"
+        && scheme != "https"
+    {
+        return Err(panic(format!(
+            "can't redirect to {url:?}: only `http:` and `https:` URLs are redirected to, even with `otherSite = true`; check a URL from a request before passing it to `redirect`"
+        )));
+    }
+    if skate_html::names_other_site(&url) && !vm.arg(args, 3).as_bool() {
+        return Err(panic(format!(
+            "can't redirect to {url:?}: it's on another site, and `otherSite` is `false`; check a URL from a request is a path on this site (`/…`, not `//…`) before passing it to `redirect`, or pass `otherSite = true` when another site is meant"
+        )));
+    }
     let response = vm.arg(args, 0).clone();
     let mut pairs = headers_of(vm, &response);
     pairs.retain(|(name, _)| name != "location");
