@@ -108,7 +108,12 @@ export constant app = Application.create(onRequest = respond, context = Context(
   **`websockets.message` applies to binary messages as to text** (over
   it: 1009, checked as the pieces arrive), and a message of either kind
   counts against its run's `[limits] memory`, as a value the run made
-  would. A group sends text only
+  would. **Two fixed limits keep a client sending nothing from holding
+  the server's time**: a message's pieces may spend 64KB on their
+  headers beyond its own bytes (about 10,000 empty pieces; past it:
+  1008, `too many pieces`), and a client may send 64 pings and pongs
+  in one `websockets.ping` (past it: 1008, `too many pings`), each
+  logged as a warning. A group sends text only
   ([`@skate.http.groups.ConnectionGroups.sendText`](groups.md#ConnectionGroups.sendText),
   [`@skate.http.groups.ConnectionGroups.sendJson`](groups.md#ConnectionGroups.sendJson)): a binary message
   goes to one socket.

@@ -234,6 +234,11 @@ do for you.
   decoder reads more of the file, where a native ran to its end
   whatever the deadline: a file made slow to decode held a worker past
   `limits.time`.
+- **A WebSocket client sending nothing but empty pieces or pings is
+  closed 1008**: a message's pieces may spend 64KB on their headers
+  beyond its own bytes, and a client may send 64 pings and pongs in
+  one `websockets.ping`, each past it logged as a warning. Either held
+  the connection, and the server's attention, without end.
 - **`x-forwarded-proto` from a trusted proxy is read only when it's one
   value**, and a trusted proxy's `x-forwarded-for` entry may carry a
   port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a

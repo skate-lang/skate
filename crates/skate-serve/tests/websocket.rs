@@ -428,6 +428,63 @@ fn a_binary_message_over_websockets_message_closes_1009() {
     server.wait_for("GET /measure closed 1009 after ");
 }
 
+/// A message may come in many pieces, but not in empty ones without
+/// end: 1,000 pieces arrive as one message, and a message kept open with
+/// empty pieces is closed 1008 once their headers pass 64KB (about
+/// 11,000 of them), before it's ever whole.
+#[test]
+fn a_message_in_endless_empty_pieces_closes_1008() {
+    let (_project, server) = corpus_server();
+    let mut many = server.connect("/measure", "");
+    many.send_frame(BINARY, b"\x01", false);
+    for _ in 0..998 {
+        many.send_frame(CONTINUATION, b"\x02", false);
+    }
+    many.send_frame(CONTINUATION, b"\x03", true);
+    assert_eq!(many.read(), "1000");
+    let mut endless = server.connect("/measure", "");
+    endless.send_frame(BINARY, b"\x01", false);
+    // Sent until the server stops reading; what it does with them is
+    // the close.
+    for _ in 0..12_000 {
+        if endless.try_send_frame(CONTINUATION, b"", false).is_err() {
+            break;
+        }
+    }
+    assert_eq!(endless.closed(), (1008, "too many pieces".to_string()));
+    server.wait_for("GET /measure closed 1008 after ");
+    assert!(
+        server.log().contains(
+            "a message came in more pieces than its bytes need: their headers passed 64KB"
+        ),
+        "{}",
+        server.log()
+    );
+}
+
+/// Each ping is answered with a pong, up to 64 pings and pongs in one
+/// `websockets.ping` (30s by default); the 65th closes 1008.
+#[test]
+fn more_than_64_pings_in_a_ping_period_close_1008() {
+    let (_project, server) = corpus_server();
+    let mut client = server.connect("/measure", "");
+    for n in 0..64 {
+        client.send(PING, format!("{n}").as_bytes());
+        let pong = client.frame();
+        assert_eq!(
+            (pong.opcode, pong.payload),
+            (PONG, format!("{n}").into_bytes())
+        );
+    }
+    client.send(PING, b"one more");
+    assert_eq!(client.closed(), (1008, "too many pings".to_string()));
+    let log = server.wait_for("GET /measure closed 1008 after ");
+    assert!(
+        log.contains("the client sent more than 64 pings and pongs in 30s"),
+        "{log}"
+    );
+}
+
 /// A binary message bigger than 64KB, whose length takes the frame's
 /// eight-byte form both ways, arrives whole and goes back whole.
 #[test]

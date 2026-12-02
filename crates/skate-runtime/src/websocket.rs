@@ -9,7 +9,9 @@
 //! the handler as an [`Event`] and reads nothing more until that event's
 //! run has ended, and writes what's sent to the connection. The server
 //! closes for itself with 1002 (a frame the protocol forbids), 1007 (text
-//! that isn't UTF-8), 1009 (over `websockets.message`), 1011 (a failed
+//! that isn't UTF-8), 1008 (a message in more frames than its bytes need,
+//! past [`FRAMING`], or more than [`CONTROLS`] pings and pongs in one
+//! `websockets.ping`), 1009 (over `websockets.message`), 1011 (a failed
 //! event) and 1013 (past `websockets.buffer`, or no room in the queue),
 //! 1012 once a reload has replaced the version that accepted it (after
 //! its event in flight), and 1001 when it shuts down. `permessage-deflate`
@@ -51,6 +53,19 @@ const READ_BUFFER: usize = 4096;
 /// each keeps waiting is what an idle one costs (measured: 11 KB a
 /// connection with 4 KB for both, 4 KB with this).
 const IDLE_BUFFER: usize = 512;
+
+/// The bytes a client may spend on frames' headers, beyond a message's
+/// own, while sending one: a message may come in any number of pieces,
+/// but empty ones sent forever would hold a worker's I/O and the
+/// connection without ever making a message. 64KB is about 10,000 empty
+/// pieces, far more than any client splits a message into.
+pub const FRAMING: usize = 64 << 10;
+
+/// The pings and pongs a client may send in one `websockets.ping`: a
+/// client keeps a connection alive with a few, and each ping costs the
+/// server a pong, so a client sending nothing else can't make it write
+/// without end.
+pub const CONTROLS: u32 = 64;
 
 /// What an idle connection takes, about, for the startup line's figure:
 /// the socket, its task, its buffers and its place in the hub. Measured
@@ -184,6 +199,14 @@ struct Connection {
     /// client, for the connection's last line.
     received: u64,
     sent: u64,
+    /// The bytes framed since the last message for the handler, pings
+    /// and pongs left out: a message's own bytes and its frames'
+    /// headers, held to its limit and [`FRAMING`].
+    framed: usize,
+    /// When the current `websockets.ping` of counting pings and pongs
+    /// began, and how many have come in it.
+    controls_since: Duration,
+    controls: u32,
 }
 
 /// Holds an accepted connection until it ends, then gives up its place
@@ -223,6 +246,9 @@ pub(crate) async fn hold<S>(
         started: Instant::now(),
         received: 0,
         sent: 0,
+        framed: 0,
+        controls_since: settings.clock.now(),
+        controls: 0,
         settings,
     };
     let (reader, writer) = tokio::io::split(io);
@@ -392,7 +418,33 @@ impl Connection {
     /// nothing more.
     fn frames(&mut self) -> Option<EventKind> {
         loop {
-            match self.ws.read(&mut self.wire) {
+            let before = self.wire.read;
+            let read = self.ws.read(&mut self.wire);
+            let consumed = self.wire.read - before;
+            match &read {
+                Ok(Message::Text(_) | Message::Binary(_)) => self.framed = 0,
+                Ok(Message::Ping(payload) | Message::Pong(payload)) => {
+                    // A control frame's own bytes (a client's is masked)
+                    // aren't the message's; what was read before it is.
+                    let own = payload.len() + if payload.len() < 126 { 6 } else { 8 };
+                    self.framed += consumed.saturating_sub(own);
+                    if self.count_control() {
+                        return None;
+                    }
+                }
+                _ => self.framed += consumed,
+            }
+            let limit = usize::try_from(self.settings.websockets.message).unwrap_or(usize::MAX);
+            if self.phase == Phase::Open && self.framed > limit.saturating_add(FRAMING) {
+                let why = format!(
+                    "a message came in more pieces than its bytes need: their headers passed {}",
+                    skate_config::show_size(FRAMING as u64)
+                );
+                self.log(Level::Warning, 1008, &why);
+                self.close(1008, "too many pieces", true);
+                return None;
+            }
+            match read {
                 Ok(Message::Text(text)) if self.phase == Phase::Open => {
                     self.received += 1;
                     return Some(EventKind::Text(text.as_str().to_string()));
@@ -439,6 +491,28 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// Counts a ping or a pong from the client, in the current
+    /// `websockets.ping`; past [`CONTROLS`] the connection fails 1008.
+    /// Whether it did.
+    fn count_control(&mut self) -> bool {
+        let now = self.settings.clock.now();
+        if now >= self.controls_since + self.settings.websockets.ping {
+            self.controls_since = now;
+            self.controls = 0;
+        }
+        self.controls += 1;
+        if self.controls <= CONTROLS || self.phase != Phase::Open {
+            return false;
+        }
+        let why = format!(
+            "the client sent more than {CONTROLS} pings and pongs in {}",
+            age(self.settings.websockets.ping)
+        );
+        self.log(Level::Warning, 1008, &why);
+        self.close(1008, "too many pings", true);
+        true
     }
 
     /// The client broke the protocol, or a limit: the connection fails,
