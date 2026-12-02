@@ -84,6 +84,29 @@ do for you.
 - **`@skate.diagnostics` is a new standard-library file, for locating
   mistakes in source.** It holds `SourceLocation`, a file, line and
   column, written `src/index.sk8:15:6`.
+- **A library's check can refuse the program as it loads, said as
+  Skate's own errors are**: `refuse(diagnostics)` from
+  `@skate.diagnostics` stops the program with `Diagnostic` records (a
+  code, a headline, a `primary` `Label` on the line to change,
+  `related` labels, notes and a `help`), and
+  `SourceLocation.readCaller()` gives the line that called the
+  library's own function, for each entry to remember. `skate serve`, a
+  reload, `skate test` and `skate run` show them with the lines they
+  point at. The guide *Write a library's startup check* builds one.
+  `finish`'s E0692 is now raised the same way.
+- **A diagnostic's code takes three forms**, in the JSON too: Skate's
+  own (`E0304`); a package's, after its name
+  (`@acme.table/duplicateRoute`); and the app's own, after `app`
+  (`app/unknownRole`). A tool reading the JSON that assumed the first
+  form should take all three. `skate explain` on a package's or the
+  app's code says whose it is and where it's explained, rather than
+  that it isn't a code. A literal code that isn't a name in
+  lowerCamelCase is refused when the program is checked (E0778).
+- **A check that refuses in `onStart` stops the start as one in a
+  top-level constant does**, with the diagnostics shown with the
+  source, rather than as a trap's text. During a request, a refusal is
+  a 500 whose log entry shows the diagnostics and says to keep the
+  check in a top-level constant; the development page shows the same.
 - **`router.routes` lists a finished route table**, one `RouteEntry`
   per route in the order added: its method, its whole pattern (a
   group's prefix joined), its handler's and steps' names (`null` for a
