@@ -904,15 +904,19 @@ fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     ))
 }
 
-/// Whether a value holds a `FormFile` anywhere in it.
+/// Whether a value holds a `FormFile` anywhere in it: over a worklist,
+/// since a value can nest deeper than the stack goes.
 fn holds_file(value: &Value, file_tag: u16) -> bool {
-    match value {
-        Value::Record(record) => {
-            record.tag == file_tag || record.fields.iter().any(|f| holds_file(f, file_tag))
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        match value {
+            Value::Record(record) if record.tag == file_tag => return true,
+            Value::Record(record) => pending.extend(record.fields.iter()),
+            Value::Array(items) => pending.extend(items.iter()),
+            _ => {}
         }
-        Value::Array(items) => items.iter().any(|item| holds_file(item, file_tag)),
-        _ => false,
     }
+    false
 }
 
 /// A record holding a file, as the parts of a multipart form: each
@@ -1552,5 +1556,29 @@ mod tests {
             assert!(!is_multipart(header), "{header:?}");
         }
         assert_eq!(essence("  TEXT/Plain ; q=1 "), "text/plain");
+    }
+
+    /// `setForm` looks for a file anywhere in a field's value, which
+    /// can nest deeper than the stack goes: 100,000 records, each holding
+    /// the next, with a file in the last or not. (Run on a thread with a
+    /// worker's stack, which a walk that recursed overflowed.)
+    #[test]
+    fn a_file_is_found_however_deep_it_is() {
+        const FILE: u16 = 1;
+        let found = std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(|| {
+                [FILE, 0].map(|last| {
+                    let mut value = skate_vm::Value::record(last, Vec::new());
+                    for _ in 0..100_000 {
+                        value = skate_vm::Value::record(0, vec![value]);
+                    }
+                    super::holds_file(&value, FILE)
+                })
+            })
+            .expect("a thread")
+            .join()
+            .expect("the walk finished");
+        assert_eq!(found, [true, false]);
     }
 }

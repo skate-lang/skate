@@ -193,6 +193,33 @@ mod tests {
         }
     }
 
+    /// `build_value` recurses once a level, and the decoder after it,
+    /// which is safe because the parser refuses a document nested as
+    /// deep as any walk over a value goes (`skate_vm::depth`) in each
+    /// way TOML nests: a table header, a dotted key and inline tables.
+    /// 100,000 levels are refused too, without overflowing the stack of
+    /// a worker's thread; 20 are read.
+    #[test]
+    fn a_document_nested_too_deep_is_refused() {
+        let nest = |levels: usize| {
+            [
+                format!("[{}a]\n", "a.".repeat(levels)),
+                format!("{}a = 1\n", "a.".repeat(levels)),
+                format!("x = {}1{}\n", "{a = ".repeat(levels), "}".repeat(levels)),
+            ]
+        };
+        let deep = skate_vm::depth::MAX_DEPTH;
+        let read = std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(move || {
+                [20, deep, 100_000].map(|levels| nest(levels).map(|text| parse(&text).is_ok()))
+            })
+            .expect("a thread")
+            .join()
+            .expect("parsed");
+        assert_eq!(read, [[true; 3], [false; 3], [false; 3]]);
+    }
+
     #[test]
     fn says_where_the_text_stops_being_toml() {
         // The column counts characters, not bytes: `é` is two bytes.
