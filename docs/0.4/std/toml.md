@@ -114,7 +114,10 @@ constant Toml.decode = ($Value: type extends Data, text: string, maxIssues: inte
 The TOML in `text` read as a `$Value`: a record type's fields from
 the keys of the same names, arrays from arrays, and an offset
 date-time into a `Timestamp` (the file's own documentation has every
-rule).
+rule). Tables and arrays nest at most 128 deep, counted across every
+way TOML nests (a table header, a dotted key's parts, an inline
+table, an array), as JSON's do, and text that nests deeper is an
+[`InvalidToml`](#InvalidToml) at the value that goes past.
 
 A value that doesn't fit is a [`DecodeError`](errors.md#DecodeError) with every issue, up to
 `maxIssues` (`null` for every one). Given `rules`, a value that fits

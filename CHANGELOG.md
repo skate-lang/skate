@@ -225,6 +225,11 @@ do for you.
   which some viewers break a line at, and the direction marks U+200E
   and U+200F are written `\u{…}`, as the other characters that could
   break or reorder a line are.
+- **`Toml.decode` refuses text nesting tables and arrays more than 128
+  deep in all** (an `InvalidToml` at the value that goes past), as
+  `Json.decode` does. The parser limits each way TOML nests on its own,
+  but inline tables opened by dotted keys multiplied: 50 tables of 51
+  parts each read as 2,550 levels.
 - **`x-forwarded-proto` from a trusted proxy is read only when it's one
   value**, and a trusted proxy's `x-forwarded-for` entry may carry a
   port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
