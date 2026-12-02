@@ -207,6 +207,10 @@ do for you.
   the limit as they go; `Toml.decode` asks room for the text's trees
   before reading it; and `fetchAll` on SQLite or Postgres stops at the
   row that won't fit, rather than after reading every row.
+- **`Toml.decode` refuses a number whose value can't be read** (an
+  integer past 64 bits, a float past `float`'s range such as `1e400`)
+  as an `InvalidToml` where it starts, as the TOML standard says; it
+  used to pass the text on, to be read or ignored by the type.
 - **A urlencoded form of more than 1,000 fields is an `InvalidForm`**,
   as a multipart one of more than 1,000 parts is.
 - **Compiled regexes and routes are kept for the 256 used most
