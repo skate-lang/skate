@@ -19,7 +19,7 @@ use regex::Regex;
 use skate_bytecode::{TypeDesc, Width};
 use skate_route::{Pattern, Relation};
 use skate_vm::heap::Counted;
-use skate_vm::{Args, Json, Location, Record, Resource, Trap, TrapDiagnostic, Value, Vm};
+use skate_vm::{Args, Json, Location, Record, Resource, Trap, Value, Vm};
 
 use crate::{Natives, panic, wrong};
 
@@ -33,7 +33,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.fill", fill),
     ("@skate.http.Routes.addRoute", add_route),
     ("@skate.http.Routes.joinRoutes", join_routes),
-    ("@skate.http.checkConflicts", check_conflicts),
+    ("@skate.http.findConflicts", find_conflicts),
     ("@skate.http.checkFileRoute", check_file_route),
     ("@skate.http.findContentType", find_content_type),
     ("@skate.http.readFunctionName", read_function_name),
@@ -274,13 +274,21 @@ fn items(value: &Value) -> Vec<Value> {
 /// Where the app added a route, or the group holding it: a
 /// `RouteSite`, for `finish` to point at.
 fn site(vm: &Vm<'_>, at: &Location, prefix: &str) -> Value {
+    let location = source_location(vm, at);
     vm.std_record(
         "RouteSite",
+        &[("location", location), ("prefix", Value::str(prefix))],
+    )
+}
+
+/// `at` as a `SourceLocation`.
+fn source_location(vm: &Vm<'_>, at: &Location) -> Value {
+    vm.std_record(
+        "SourceLocation",
         &[
             ("file", Value::str(at.file.clone())),
             ("line", Value::Int(i64::from(at.line))),
             ("column", Value::Int(i64::from(at.column))),
-            ("prefix", Value::str(prefix)),
         ],
     )
 }
@@ -381,14 +389,7 @@ fn add_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let (source, _) = route_of(&route)?;
     let at = vm.app_caller();
     let added = site(vm, &at, "");
-    let location = vm.std_record(
-        "SourceLocation",
-        &[
-            ("file", Value::str(at.file.clone())),
-            ("line", Value::Int(i64::from(at.line))),
-            ("column", Value::Int(i64::from(at.column))),
-        ],
-    );
+    let location = source_location(vm, &at);
     let steps = items(&vm.field(&routes, "steps"));
     let listed = entry(vm, method.clone(), &source, handler_name, steps, location);
     let mut columns = Columns::of(vm, &routes);
@@ -470,121 +471,34 @@ fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(with_routes(vm, &routes, columns))
 }
 
-/// A route's sites as a trap points at them: where it was added, then
-/// each `addRoutes` that brought it in, with its prefix.
-fn read_sites(vm: &Vm<'_>, sites: Option<&Value>) -> Vec<(Location, String)> {
-    let Some(sites) = sites else {
-        return Vec::new();
-    };
-    items(sites)
-        .iter()
-        .map(|site| {
-            let number = |name| match vm.field(site, name) {
-                Value::Int(n) => u32::try_from(n).unwrap_or(0),
-                _ => 0,
-            };
-            let at = Location {
-                file: vm.field(site, "file").as_str().to_string(),
-                line: number("line"),
-                column: number("column"),
-                function: String::new(),
-            };
-            (at, vm.field(site, "prefix").as_str().to_string())
-        })
-        .collect()
-}
-
-/// `finish`'s `checkConflicts(methods, patterns, sites)`: every pair of
-/// routes for a method compared, and a panic carrying E0692 for each
-/// pair that conflicts, so a table with two mistakes says both at once.
-fn check_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// `finish`'s `findConflicts(methods, routes)`: every pair of routes
+/// for a method compared, and a `RouteConflict` for each pair that
+/// conflicts, by their places in the table, so a table with two mistakes
+/// says both at once. `finish` says them as E0692.
+fn find_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let methods = items(vm.arg(args, 0));
     let routes = items(vm.arg(args, 1));
-    let sites = items(vm.arg(args, 2));
     let mut patterns = Vec::with_capacity(routes.len());
     for route in &routes {
         let (source, _) = route_of(route)?;
-        patterns.push((compiled(&source)?, source));
+        patterns.push(compiled(&source)?);
     }
+    let place = |i: usize| Value::Int(i64::try_from(i).unwrap_or(i64::MAX));
     let mut found = Vec::new();
     for later in 0..routes.len() {
         for earlier in 0..later {
-            let method = methods[later].as_str();
-            let (pattern, source) = &patterns[later];
-            let (other, other_source) = &patterns[earlier];
-            if methods[earlier].as_str() != method
-                || pattern.0.relation(&other.0) != Relation::Conflict
+            if methods[earlier].as_str() != methods[later].as_str()
+                || patterns[later].0.relation(&patterns[earlier].0) != Relation::Conflict
             {
                 continue;
             }
-            found.push(conflict(
-                method,
-                (other_source, &read_sites(vm, sites.get(earlier))),
-                (source, &read_sites(vm, sites.get(later))),
+            found.push(vm.std_record(
+                "RouteConflict",
+                &[("earlier", place(earlier)), ("later", place(later))],
             ));
         }
     }
-    let message = match &found[..] {
-        [] => return Ok(Value::Null),
-        [one] => format!(
-            "{}: a path can match both, and neither is more specific",
-            one.message
-        ),
-        many => format!(
-            "{} pairs of routes conflict: a path can match both of a pair, and neither is more specific",
-            many.len()
-        ),
-    };
-    Err(Trap::refusing(message, found))
-}
-
-/// E0692 for two routes for `method` that conflict, each with its
-/// sites, `earlier` added first: the later one's `add` is where the
-/// problem is, the earlier one's is what it conflicts with, and each
-/// `addRoutes` either came through is labelled too.
-fn conflict(
-    method: &str,
-    earlier: (&str, &[(Location, String)]),
-    later: (&str, &[(Location, String)]),
-) -> TrapDiagnostic {
-    let (earlier_source, earlier_sites) = earlier;
-    let (later_source, later_sites) = later;
-    let groups = |diagnostic: TrapDiagnostic, sites: &[(Location, String)]| {
-        sites
-            .iter()
-            .skip(1)
-            .fold(diagnostic, |diagnostic, (at, prefix)| {
-                let label = if prefix.is_empty() {
-                    "added with its group here".to_string()
-                } else {
-                    format!("added under `{prefix}` here")
-                };
-                diagnostic.secondary(at.clone(), label)
-            })
-    };
-    let mut diagnostic = TrapDiagnostic::error(
-        "E0692",
-        format!("the routes `{method} {earlier_source}` and `{method} {later_source}` conflict"),
-    );
-    if let Some((at, _)) = later_sites.first() {
-        diagnostic = diagnostic.primary(at.clone(), format!("adds `{method} {later_source}`"));
-    }
-    diagnostic = groups(diagnostic, later_sites);
-    if let Some((at, _)) = earlier_sites.first() {
-        diagnostic = diagnostic.secondary(
-            at.clone(),
-            format!("adds `{method} {earlier_source}`, which it conflicts with"),
-        );
-    }
-    diagnostic = groups(diagnostic, earlier_sites);
-    let across_groups = if earlier_sites.len() > 1 || later_sites.len() > 1 {
-        " A group's routes join the table they're added to, so this holds across groups."
-    } else {
-        ""
-    };
-    diagnostic
-        .note(format!("A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.{across_groups}"))
-        .help("make one more specific, with a literal segment, or remove one")
+    Ok(Value::array(found))
 }
 
 /// Why a prefix isn't one, for the panic of a prefix built while the

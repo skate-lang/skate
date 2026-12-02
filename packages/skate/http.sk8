@@ -591,7 +591,7 @@
 //!   a client that isn't intercepted refuses to send.
 
 import @skate.embed [EmbeddedFile];
-import @skate.diagnostics [SourceLocation];
+import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
 import @skate.http.status [Status];
@@ -1476,7 +1476,11 @@ type RouteList<$Given, $Inner> = {
 
 // A line of the app's that added a route: the call to `add` or
 // `addFile` (with no prefix), or an `addRoutes` and its prefix.
-type RouteSite = { file: string, line: integer, column: integer, prefix: string };
+type RouteSite = { location: SourceLocation, prefix: string };
+
+// Two routes of a table that conflict, by their places in it, the one
+// added first `earlier`.
+type RouteConflict = { earlier: integer, later: integer };
 
 /// A finished table of routes, made by [Routes.finish]: the most
 /// specific route takes a request, whatever order they were added in,
@@ -1546,7 +1550,9 @@ export constant Routes.create = (
 /// group added with `addRoutes` is added unfinished; finish the table
 /// that holds it.
 export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
-    checkConflicts(self.methods, self.patterns, self.sites);
+    constant found = findConflicts(self.methods, self.patterns).map((conflict) =>
+        self.describeConflict(conflict));
+    refuse(found) if (found.length > 0);
     return Router({
         methods: self.methods,
         patterns: self.patterns,
@@ -1585,14 +1591,52 @@ export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
 /// `GET    /account            requireUser → handleAccount  src/index.sk8:31:6`.
 export property routes = (self: Router<$Given>): RouteEntry[] => self.entries;
 
-// `finish`'s check: every pair of routes for a method compared, and a
-// panic carrying E0692 for each pair that conflicts, at the lines in
-// `sites`.
-constant checkConflicts = (
-    methods: Method[],
-    routes: Route<{}>[],
-    sites: RouteSite[][],
-): void => native;
+// `finish`'s check: every pair of routes for a method compared, and
+// each pair that conflicts, in the order the later of each was added.
+constant findConflicts = (methods: Method[], routes: Route<{}>[]): RouteConflict[] => native;
+
+// E0692 for two routes that conflict: the later one's `add` is where
+// the problem is, the earlier one's is what it conflicts with, and each
+// `addRoutes` either came through is labelled too.
+constant describeConflict = (self: Routes<$Given, $Inner>, conflict: RouteConflict): Diagnostic => {
+    constant method = self.methods[conflict.later] ?? panic('a route with no method');
+    constant earlier = self.entries[conflict.earlier]?.pattern ?? panic('a route with no entry');
+    constant later = self.entries[conflict.later]?.pattern ?? panic('a route with no entry');
+    constant earlierSites = self.sites[conflict.earlier] ?? [];
+    constant laterSites = self.sites[conflict.later] ?? [];
+    constant added = laterSites[0] ?? panic('a route with no site');
+    constant addedEarlier = earlierSites[0] ?? panic('a route with no site');
+    constant acrossGroups = (earlierSites.length > 1 || laterSites.length > 1)
+        ? ' A group\'s routes join the table they\'re added to, so this holds across groups.'
+        : '';
+    return Diagnostic({
+        code: 'E0692',
+        message: `the routes \`{method} {earlier}\` and \`{method} {later}\` conflict`,
+        primary: Label({ location: added.location, message: `adds \`{method} {later}\`` }),
+        related: [
+            ...describeGroups(laterSites),
+            Label({
+                location: addedEarlier.location,
+                message: `adds \`{method} {earlier}\`, which it conflicts with`,
+            }),
+            ...describeGroups(earlierSites),
+        ],
+        notes: [
+            `A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.{acrossGroups}`,
+        ],
+        help: 'make one more specific, with a literal segment, or remove one',
+    });
+};
+
+// A label for each `addRoutes` a route came through, after the `add`
+// that added it.
+constant describeGroups = (sites: RouteSite[]): Label[] =>
+    sites.slice(1).map((site) => Label({
+        location: site.location,
+        message: (site.prefix == '')
+            ? 'added with its group here'
+            : `added under \`{site.prefix}\` here`,
+    }));
 
 /// A copy with one more route, inside the steps added before it. The
 /// parameters' type is the handler's: `handleEntry`'s
