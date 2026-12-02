@@ -1,5 +1,6 @@
 //! `@skate.string`: the `self` functions of `string`.
 
+use skate_vm::heap::{estimate_array, estimate_text};
 use skate_vm::{Args, Trap, Value, Vm};
 
 use crate::{Natives, panic};
@@ -42,6 +43,7 @@ fn byte_length(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 fn to_code_points(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    vm.room_for(estimate_array(this(vm, args).chars().count()))?;
     let points = this(vm, args)
         .chars()
         .map(|c| Value::Int(i64::from(u32::from(c))));
@@ -150,10 +152,22 @@ pub(crate) fn limit(
 }
 
 /// An empty separator splits into characters. With a limit, the last
-/// part holds the rest of the text.
+/// part holds the rest of the text. The parts are counted first, so a
+/// split too large for the run's memory is refused before it's made.
 fn split(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let limit = limit(vm, args, 2, "split")?.unwrap_or(usize::MAX);
     let (text, separator) = (this(vm, args), other(vm, args, 1));
+    let parts = if separator.is_empty() {
+        text.chars().count()
+    } else {
+        text.matches(separator).count().saturating_add(1)
+    }
+    .min(limit);
+    vm.room_for(
+        estimate_array(parts)
+            .saturating_add(parts.saturating_mul(estimate_text(0)))
+            .saturating_add(text.len()),
+    )?;
     let parts: Vec<Value> = if separator.is_empty() {
         let mut parts: Vec<Value> = Vec::new();
         for (i, (at, c)) in text.char_indices().enumerate() {
@@ -171,13 +185,18 @@ fn split(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// An empty `from` matches nothing: the text comes back unchanged. With
-/// a limit, only that many occurrences change, from the start.
+/// a limit, only that many occurrences change, from the start. The
+/// result's length is worked out first, so text too long for the run's
+/// memory is refused before it's made.
 fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let limit = limit(vm, args, 3, "replace")?;
     let (text, from, to) = (this(vm, args), other(vm, args, 1), other(vm, args, 2));
     if from.is_empty() {
         return Ok(Value::str(text));
     }
+    let count = text.matches(from).take(limit.unwrap_or(usize::MAX)).count();
+    let length = (text.len() - count * from.len()).saturating_add(count.saturating_mul(to.len()));
+    vm.room_for(estimate_text(length))?;
     Ok(Value::str(match limit {
         Some(n) => text.replacen(from, to, n),
         None => text.replace(from, to),
@@ -193,7 +212,8 @@ fn pad_end(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// The text made `length` characters long with `filler`, repeated and
-/// cut to fit; text that long already comes back unchanged.
+/// cut to fit; text that long already comes back unchanged. Padding too
+/// long for the run's memory is refused before it's made.
 fn pad(vm: &Vm<'_>, args: Args, function: &str, start: bool) -> Result<Value, Trap> {
     let (text, length, filler) = (this(vm, args), vm.arg(args, 1).as_int(), other(vm, args, 2));
     if filler.is_empty() {
@@ -204,6 +224,17 @@ fn pad(vm: &Vm<'_>, args: Args, function: &str, start: bool) -> Result<Value, Tr
     let missing = usize::try_from(length)
         .unwrap_or(0)
         .saturating_sub(text.chars().count());
+    // Whole turns of the filler, then the characters of a part turn.
+    let turn = filler.chars().count();
+    let part: usize = filler
+        .chars()
+        .take(missing % turn)
+        .map(char::len_utf8)
+        .sum();
+    let bytes = (missing / turn)
+        .saturating_mul(filler.len())
+        .saturating_add(part);
+    vm.room_for(estimate_text(text.len().saturating_add(bytes)))?;
     let padding: String = filler.chars().cycle().take(missing).collect();
     Ok(Value::str(if start {
         padding + text
