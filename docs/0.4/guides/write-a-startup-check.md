@@ -87,7 +87,7 @@ The reader is the app's developer, who knows their own names and not your librar
 
 ## Name the code and document it {#codes}
 
-The `code` is a name in lowerCamelCase that says what's wrong (`unknownRole`). Skate shows it after your package's name, `@acme.access/unknownRole`, or after `app` while the check is the app's own code, so you never write the prefix; a literal code that isn't such a name is refused when the program is checked (E0778). Say what each code means in the doc comment of the function that refuses with it, as `findUnknownRoles` and `check` do: that's where [`skate explain`](../tools/check.md) sends a reader who looks your code up.
+The `code` is one word that says what's wrong (`unknownRole`): a letter, then letters, digits, `-` and `_`, in lowerCamelCase by convention. Skate shows it after your package's name, `@acme.access/unknownRole`, or after `app` while the check is the app's own code, so you never write the prefix; a literal code that isn't one word is refused when the program is checked (E0778). Say what each code means in the doc comment of the function that refuses with it, as `findUnknownRoles` and `check` do: that's where [`skate explain`](../tools/check.md) sends a reader who looks your code up.
 
 ## Test it {#test-it}
 

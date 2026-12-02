@@ -100,8 +100,9 @@ do for you.
   (`app/unknownRole`). A tool reading the JSON that assumed the first
   form should take all three. `skate explain` on a package's or the
   app's code says whose it is and where it's explained, rather than
-  that it isn't a code. A literal code that isn't a name in
-  lowerCamelCase is refused when the program is checked (E0778).
+  that it isn't a code. The part a library writes is one word (a
+  letter, then letters, digits, `-` and `_`) in any casing; a literal
+  code that isn't is refused when the program is checked (E0778).
 - **A check that refuses in `onStart` stops the start as one in a
   top-level constant does**, with the diagnostics shown with the
   source, rather than as a trap's text. During a request, a refusal is
