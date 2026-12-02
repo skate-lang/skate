@@ -8,7 +8,8 @@
 
 use indexmap::IndexMap;
 use skate_vm::{Args, Json, Trap, Value, Vm};
-use toml::de::{DeTable, DeValue};
+use toml::Spanned;
+use toml::de::{DeString, DeTable, DeValue};
 use toml::value::{Datetime, Offset};
 
 use crate::json::{MomentKind, TomlMoment};
@@ -130,6 +131,25 @@ fn to_moment(datetime: &Datetime) -> TomlMoment {
     }
 }
 
+/// What parsing `text` may take: the `toml` crate's tree, which is
+/// outside the run's count, and the tree built from it, which is in it
+/// once made. Both are many times the size of the text (a node for each
+/// `1,`), so room for them is asked for before parsing: a value, with a
+/// key, at each place one can start (after `=`, `,`, `[` or `{`, or on
+/// a new line), and the text, which both trees copy.
+fn estimate_parse(text: &str) -> usize {
+    let starts = text
+        .bytes()
+        .filter(|byte| matches!(byte, b'=' | b',' | b'[' | b'{' | b'\n'))
+        .count()
+        + 1;
+    let crate_tree = size_of::<Spanned<DeValue<'_>>>() + size_of::<Spanned<DeString<'_>>>();
+    let built = skate_vm::heap::estimate_json(0) + size_of::<Value>();
+    starts
+        .saturating_mul(crate_tree + built)
+        .saturating_add(text.len().saturating_mul(2))
+}
+
 /// `Toml.decode($Value, text, maxIssues, rules)`: as `Json.decode`.
 fn toml_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 0).clone() else {
@@ -138,11 +158,12 @@ fn toml_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let text = vm.arg(args, 1).as_str().to_string();
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
+    vm.room_for(estimate_parse(&text))?;
     let tree = match parse(&text) {
         Ok(tree) => tree,
         Err(invalid) => return Ok(invalid_toml(vm, &text, invalid)),
     };
-    match crate::json::decode_toml(vm, &ty, &tree, max) {
+    match crate::json::decode_toml(vm, &ty, &tree, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
             let value = crate::json::gated(vm, &ty, value)?;
