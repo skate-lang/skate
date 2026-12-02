@@ -198,7 +198,7 @@
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.crypto [hash];
 import @skate.errors [DecodeError];
-import @skate.http [EventStream, EventStreamHandler, HttpError, Request, Response];
+import @skate.http [EventStream, EventStreamHandler, Request, Response, TemporaryError];
 import @skate.http.groups [ConnectionGroups];
 import @skate.http.status [Status];
 import @skate.http.websocket [Closed, CloseCode, WebSocket, WebSocketHandler];
@@ -340,10 +340,12 @@ export type Session<$Data> = {
 type Stored = { created: Timestamp, seen: Timestamp, data: Json };
 
 /// Another request was still changing this session after `lockWait`: the
-/// client is told to try again (429). Only another request holding the
-/// session is `SessionBusy`; a backend that can't be reached fails with
-/// its own error, a 500.
-export type SessionBusy extends HttpError = {
+/// client is told to try again (429), after `retryAfter`, the store's
+/// `lockWait`, which `answer` writes as `Retry-After`. Only another
+/// request holding the session is `SessionBusy`; a backend that can't be
+/// reached fails with its own error, a 500.
+export type SessionBusy extends TemporaryError = {
+    retryAfter: Duration,
     getter message: string = (self) => 'another request is still changing this session; try again',
     getter status: integer = (self) => Status.tooManyRequests,
 };
@@ -488,7 +490,7 @@ constant lockAs = (
         constant fresh = try Lock.acquire(
             `session/new/{bytes.generateRandom(16).toHex()}`,
             Duration.fromSeconds(0),
-        ).catch((error) => failure(SessionBusy({})));
+        ).catch((error) => failure(SessionBusy({ retryAfter: self.lockWait })));
         return ok(Session({ data: null, id: null, lock: fresh, sessions: self }));
     }
     constant held = try self.locked(keyOf(id));
@@ -504,7 +506,7 @@ constant lockAs = (
 // is its own failure, a 500, since trying again won't help.
 constant locked = (self: SessionStore<$Data>, key: string): Result<Lock, Error> =>
     self.backend.lock(key, self.lockWait).catch((error) =>
-        failure((error is LockBusy) ? SessionBusy({}) : error));
+        failure((error is LockBusy) ? SessionBusy({ retryAfter: self.lockWait }) : error));
 
 /// Changes the session in one call: waits until no other request is
 /// changing it, reads it, stores what `change` makes of its data (`null`

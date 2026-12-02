@@ -12,6 +12,7 @@ import @skate.http [
     SameSite,
     Response,
     HttpError,
+    TemporaryError,
     UnsupportedMediaType,
     InvalidForm,
     InvalidBody,
@@ -52,7 +53,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -1306,7 +1307,8 @@ RFC 9457 problem details (`application/problem+json`): `{ "title":
 `InvalidBody` an `errors` array with each issue as `{ "pointer":
 "/name", "detail": "can't be empty" }` (`{ "parameter": "page", … }`
 for an `InvalidQuery`). A 405 carries an `allow` header listing the
-methods the page answers. A 500 never says why: as
+methods the page answers, and a [`TemporaryError`](#TemporaryError) a `retry-after`
+header saying how many seconds to wait. A 500 never says why: as
 text it has no body, and as JSON it's `{ "title": "Internal Server
 Error", "status": 500 }`.
 
@@ -1919,6 +1921,32 @@ An error that maps to an HTTP status, such as 404 for a missing page:
 `type NotFound extends HttpError = { … };`. It's an `Error` too, so it
 has a `message` as well as a `status`, and `response.answer(failed)`
 answers any `HttpError` with both, whatever its type.
+
+### TemporaryError {#TemporaryError}
+
+```sk8
+type TemporaryError extends HttpError = {
+    getter retryAfter: Duration,
+}
+```
+
+An [`HttpError`](#HttpError) the client may send again after a while, such as a
+429 Too Many Requests or a 503 Service Unavailable: `retryAfter` says
+how long to wait, and `answer` writes it as `Retry-After`, in whole
+seconds rounded up, in either format, as it writes `allow` for a
+[`MethodNotAllowed`](#MethodNotAllowed). `RateLimited` (`@skate.ratelimit`) and
+`SessionBusy` (`@skate.session`) are ones; an app's own may be:
+
+```sk8
+import @skate.http.status [Status];
+import @skate.timestamp [Duration];
+
+type Maintenance extends TemporaryError = {
+    getter message: string = (self) => 'down for maintenance; back soon',
+    getter status: integer = (self) => Status.serviceUnavailable,
+    getter retryAfter: Duration = (self) => Duration.fromMinutes(10),
+};
+```
 
 ### UnsupportedMediaType {#UnsupportedMediaType}
 

@@ -1,0 +1,55 @@
+// feature: a `TemporaryError` is an `HttpError` with a `retryAfter`, by a getter or a field, and `response.answer` writes it as `retry-after` in whole seconds rounded up, never below 0, in the text and the JSON format alike; another `HttpError` gets none
+// describes: "@skate.http.sk8"
+// expect: { json: '503 application/problem+json 2', other: '404 none', seconds: ['1', '1', '2', '2', '60', '0', '0'], text: '429 text/plain; charset=utf-8 1 slow down' }
+
+import @skate.http [HttpError, Response, TemporaryError];
+import @skate.http.status [Status];
+import @skate.test [createResponse];
+import @skate.timestamp [Duration];
+
+// Its wait in a field, which the getter it extends is satisfied by.
+type Throttled extends TemporaryError = {
+    retryAfter: Duration,
+    getter message: string = (self) => 'slow down',
+    getter status: integer = (self) => Status.tooManyRequests,
+};
+
+// Its wait in a getter.
+type Maintenance extends TemporaryError = {
+    getter message: string = (self) => 'down for maintenance',
+    getter status: integer = (self) => Status.serviceUnavailable,
+    getter retryAfter: Duration = (self) => Duration.fromMilliseconds(1_001),
+};
+
+type Missing extends HttpError = {
+    getter message: string = (self) => 'no such page',
+    getter status: integer = (self) => Status.notFound,
+};
+
+constant retryAfter = (answered: Response): string => answered.headers.get('retry-after') ?? 'none';
+
+// The header for a wait of `span`.
+constant waitFor = (span: Duration): string =>
+    retryAfter(createResponse().answer(Throttled({ retryAfter: span })));
+
+export constant main = (): { json: string, other: string, seconds: string[], text: string } => {
+    constant text = createResponse().answer(Throttled({ retryAfter: Duration.fromSeconds(1) }));
+    constant json = createResponse().answer(Maintenance({}), 'json');
+    constant other = createResponse().answer(Missing({}));
+    return {
+        text: `{text.status} {text.headers.get('content-type') ?? ''} {retryAfter(text)} {string(text.body) ?? panic('text')}`,
+        json: `{json.status} {json.headers.get('content-type') ?? ''} {retryAfter(json)}`,
+        other: `{other.status} {retryAfter(other)}`,
+        // A whole second stays itself; any part of one more rounds up,
+        // a thousandth as much as a half; nothing to wait, or less, is 0.
+        seconds: [
+            waitFor(Duration.fromSeconds(1)),
+            waitFor(Duration.fromMilliseconds(1)),
+            waitFor(Duration.fromMilliseconds(1_001)),
+            waitFor(Duration.fromMilliseconds(1_500)),
+            waitFor(Duration.fromMinutes(1)),
+            waitFor(Duration.fromSeconds(0)),
+            waitFor(-Duration.fromSeconds(3)),
+        ],
+    };
+};

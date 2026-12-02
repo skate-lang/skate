@@ -1,0 +1,74 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `TemporaryError` is an `HttpError` with a `retryAfter`, by a getter or a field, and `response.answer` writes it as `retry-after` in whole seconds rounded up, never below 0, in the text and the JSON format alike; another `HttpError` gets none"
+---
+fn index.Throttled.message(self%0: Throttled): string {
+    return "slow down"
+}
+
+fn index.Throttled.status(self%0: Throttled): integer {
+    return g12
+}
+
+fn index.Maintenance.message(self%0: Maintenance): string {
+    return "down for maintenance"
+}
+
+fn index.Maintenance.status(self%0: Maintenance): integer {
+    return g15
+}
+
+fn index.Maintenance.retryAfter(self%0: Maintenance): Duration {
+    return call @skate.timestamp.Duration.fromMilliseconds(1001: integer)
+}
+
+fn index.Missing.message(self%0: Missing): string {
+    return "no such page"
+}
+
+fn index.Missing.status(self%0: Missing): integer {
+    return g5
+}
+
+fn index.retryAfter(answered%0: Response): string {
+    return or_else(call @skate.http.Headers.get(answered%0.headers#0, "retry-after"), "none")
+}
+
+fn index.waitFor(span%0: Duration): string {
+    return call index.retryAfter({
+        let arg0%1: Response = call @skate.test.createResponse()
+        let arg1%2: Error = coerce(Throttled { span%0 } to Error)
+        let arg2%3: 'json' | 'text' = call @skate.http.answer#default.format(arg0%1, arg1%2)
+        call @skate.http.Response.answer(arg0%1, arg1%2, arg2%3)
+    })
+}
+
+fn index.main(): { json: string, other: string, seconds: string[], text: string } {
+    let text%3: Response = {
+        let arg0%0: Response = call @skate.test.createResponse()
+        let arg1%1: Error = coerce(Throttled { call @skate.timestamp.Duration.fromSeconds(1: integer) } to Error)
+        let arg2%2: 'json' | 'text' = call @skate.http.answer#default.format(arg0%0, arg1%1)
+        call @skate.http.Response.answer(arg0%0, arg1%1, arg2%2)
+    }
+    let json%4: Response = call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(Maintenance {  } to Error), coerce("json" to 'json' | 'text'))
+    let other%8: Response = {
+        let arg0%5: Response = call @skate.test.createResponse()
+        let arg1%6: Error = coerce(Missing {  } to Error)
+        let arg2%7: 'json' | 'text' = call @skate.http.answer#default.format(arg0%5, arg1%6)
+        call @skate.http.Response.answer(arg0%5, arg1%6, arg2%7)
+    }
+    return {
+        let written%10: string = add(add(add(add(add(add(to_text(text%3.status#2), " "), or_else(call @skate.http.Headers.get(text%3.headers#0, "content-type"), "")), " "), call index.retryAfter(text%3)), " "), {
+            let result%9: Result<string, InvalidUtf8> = text_from_bytes(text%3.body#1)
+            if(is_failure(result%9), panic("text", cause: result%9), unwrap_ok(result%9))
+        })
+        let written%11: string = add(add(add(add(to_text(json%4.status#2), " "), or_else(call @skate.http.Headers.get(json%4.headers#0, "content-type"), "")), " "), call index.retryAfter(json%4))
+        let written%12: string = add(add(to_text(other%8.status#2), " "), call index.retryAfter(other%8))
+        let written%13: string[] = [call index.waitFor(call @skate.timestamp.Duration.fromSeconds(1: integer)), call index.waitFor(call @skate.timestamp.Duration.fromMilliseconds(1: integer)), call index.waitFor(call @skate.timestamp.Duration.fromMilliseconds(1001: integer)), call index.waitFor(call @skate.timestamp.Duration.fromMilliseconds(1500: integer)), call index.waitFor(call @skate.timestamp.Duration.fromMinutes(1: integer)), call index.waitFor(call @skate.timestamp.Duration.fromSeconds(0: integer)), call index.waitFor(call @skate.timestamp.@negate(call @skate.timestamp.Duration.fromSeconds(3: integer)))]: string[]
+        record { written%11, written%12, written%13, written%10 }
+    }
+}
+
+fn index.Throttled.retryAfter(self%0: Throttled): Duration {
+    return self%0.retryAfter#0
+}

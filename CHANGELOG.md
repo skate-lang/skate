@@ -232,6 +232,13 @@ do for you.
 
 ### Other changes
 
+- **`TemporaryError` in `@skate.http`, an `HttpError` the client may
+  send again later**: its `retryAfter` is how long to wait, and
+  `response.answer` writes it as `Retry-After`, in whole seconds
+  rounded up, in the text and the JSON format, as it writes `allow`
+  for a 405. `SessionBusy` is one now, waiting its store's `lockWait`;
+  it gains a `retryAfter` field, so a program that builds one writes
+  `SessionBusy({ retryAfter: … })`.
 - **A hole at the start of an SVG `<script href>` or `<script
   xlink:href>` takes a `ResourceUrl`** (E0659), as `<script src>` does:
   SVG loads the script from either, so a `string` there could run

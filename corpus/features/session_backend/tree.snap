@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429), any other failure being the backend's own (a 500)"
+description: "a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429, with the store's `lockWait` as `Retry-After`), any other failure being the backend's own (a 500)"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429), any other failure being the backend's own (a 500)"
+  COMMENT "// feature: a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429, with the store's `lockWait` as `Retry-After`), any other failure being the backend's own (a 500)"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.session.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { broken: '500 the lock server is down', busy: '429 SessionBusy', keyLength: 128, locked: 'the session\\'s key, 2 times', read: 'Ada', removed: 0, stored: 1 }"
+  COMMENT "// expect: { broken: '500 the lock server is down', busy: '429 retry after 3 SessionBusy', keyLength: 128, locked: 'the session\\'s key, 2 times', read: 'Ada', removed: 0, stored: 1 }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -1497,6 +1497,33 @@ SOURCE_FILE
           BLOCK_EXPR
             L_CURLY "{"
             WHITESPACE "\n        "
+            BINDING_DECL
+              CONSTANT_KW "constant"
+              WHITESPACE " "
+              IDENT_PAT
+                NAME
+                  IDENT "sent"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              CALL_EXPR
+                FIELD_EXPR
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "createResponse"
+                    ARG_LIST
+                      L_PAREN "("
+                      R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "answer"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "busy"
+                  R_PAREN ")"
+              SEMICOLON ";"
+            WHITESPACE "\n        "
             EXPR_STMT
               RETURN_EXPR
                 RETURN_KW "return"
@@ -1506,25 +1533,38 @@ SOURCE_FILE
                   TEMPLATE_HOLE
                     HOLE_START "{"
                     FIELD_EXPR
-                      CALL_EXPR
-                        FIELD_EXPR
-                          CALL_EXPR
-                            NAME_REF
-                              IDENT "createResponse"
-                            ARG_LIST
-                              L_PAREN "("
-                              R_PAREN ")"
-                          DOT "."
-                          NAME_REF
-                            IDENT "answer"
-                        ARG_LIST
-                          L_PAREN "("
-                          NAME_REF
-                            IDENT "busy"
-                          R_PAREN ")"
+                      NAME_REF
+                        IDENT "sent"
                       DOT "."
                       NAME_REF
                         IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " retry after "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "sent"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "get"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'retry-after'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'nothing'"
                     HOLE_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " SessionBusy"
@@ -2396,6 +2436,26 @@ SOURCE_FILE
                   WHITESPACE " "
                   LITERAL
                     TRUE_KW "true"
+                COMMA ","
+                WHITESPACE "\n        "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "lockWait"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "Duration"
+                      DOT "."
+                      NAME_REF
+                        IDENT "fromMilliseconds"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        INT_NUMBER "2_500"
+                      R_PAREN ")"
                 COMMA ","
                 WHITESPACE "\n    "
                 R_PAREN ")"

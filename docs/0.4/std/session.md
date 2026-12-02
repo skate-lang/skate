@@ -598,16 +598,18 @@ server wait for each other.
 ### SessionBusy {#SessionBusy}
 
 ```sk8
-type SessionBusy extends HttpError = {
+type SessionBusy extends TemporaryError = {
+    retryAfter: Duration,
     getter message: string,
     getter status: integer,
 }
 ```
 
 Another request was still changing this session after `lockWait`: the
-client is told to try again (429). Only another request holding the
-session is `SessionBusy`; a backend that can't be reached fails with
-its own error, a 500.
+client is told to try again (429), after `retryAfter`, the store's
+`lockWait`, which `answer` writes as `Retry-After`. Only another
+request holding the session is `SessionBusy`; a backend that can't be
+reached fails with its own error, a 500.
 
 ### SessionTooLarge {#SessionTooLarge}
 

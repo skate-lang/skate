@@ -1,6 +1,6 @@
-// feature: a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429), any other failure being the backend's own (a 500)
+// feature: a `SessionBackend` of your own provides `load`, `save`, `remove`, `removeExpired` and `lock`, and `SessionStore.create` keeps sessions in it: what it's handed is the hash of the identifier, never the identifier; the store takes the session's lock from the backend, and only its `LockBusy` is `SessionBusy` (429, with the store's `lockWait` as `Retry-After`), any other failure being the backend's own (a 500)
 // describes: "@skate.session.sk8"
-// expect: { broken: '500 the lock server is down', busy: '429 SessionBusy', keyLength: 128, locked: 'the session\'s key, 2 times', read: 'Ada', removed: 0, stored: 1 }
+// expect: { broken: '500 the lock server is down', busy: '429 retry after 3 SessionBusy', keyLength: 128, locked: 'the session\'s key, 2 times', read: 'Ada', removed: 0, stored: 1 }
 
 import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock, LockBusy];
@@ -89,7 +89,8 @@ constant lock = (self: FailingBackend, key: string, wait: Duration): Result<Lock
 // the status, and which error it was.
 constant answered = (result: Result<Response, Error>): string => {
     if (result is busy: SessionBusy) {
-        return `{createResponse().answer(busy).status} SessionBusy`;
+        constant sent = createResponse().answer(busy);
+        return `{sent.status} retry after {sent.headers.get('retry-after') ?? 'nothing'} SessionBusy`;
     }
     if (result is failed: Error) {
         return `{createResponse().answer(failed).status} {failed.message}`;
@@ -137,6 +138,7 @@ export constant main = (): {
         Visitor,
         FailingBackend({ inner: backend, busy: true }),
         secure = true,
+        lockWait = Duration.fromMilliseconds(2_500),
     ) ?? panic('create');
     constant busy = answered(
         held.update(again, createResponse(), (current) => Visitor({ name: 'Eve' })),
