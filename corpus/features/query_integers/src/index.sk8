@@ -1,0 +1,44 @@
+// feature: an integer in a URL's query has one spelling, as in a path: `007`, `1e2`, `3.0`, `-0` and `+3` are refused as not integers, while a `float` field takes any number
+// describes: "@skate.http.sk8"
+// expect: { accepted: ['page 7', 'page -7', 'page 0'], exponent: 'should be `integer`, but it\'s the string "1e2"', fraction: 'should be `integer`, but it\'s the string "3.0"', negativeZero: 'should be `integer`, but it\'s the string "-0"', plus: 'should be `integer`, but it\'s the string "+3"', ratio: 'ratio 3', zeros: 'should be `integer`, but it\'s the string "007"' }
+
+import @skate.http [InvalidQuery, Request];
+
+type Listing = { page: integer };
+
+// The issue a query's `page` has, or the page it gives.
+constant read = (
+    target: string,
+): string => match (Request.create('GET', target).url.query.decode(Listing)) {
+    failed: InvalidQuery => failed.issues.map((issue) => issue.reason).join(', '),
+    failed: Error => failed.message,
+    found: Listing => `page {found.page}`,
+};
+
+type Scale = { ratio: float };
+
+constant ratio = (
+    target: string,
+): string => match (Request.create('GET', target).url.query.decode(Scale)) {
+    failed: Error => failed.message,
+    found: Scale => `ratio {found.ratio}`,
+};
+
+export constant main = (): {
+    accepted: string[],
+    exponent: string,
+    fraction: string,
+    negativeZero: string,
+    plus: string,
+    ratio: string,
+    zeros: string,
+} => ({
+    accepted: [read('/list?page=7'), read('/list?page=-7'), read('/list?page=0')],
+    exponent: read('/list?page=1e2'),
+    fraction: read('/list?page=3.0'),
+    negativeZero: read('/list?page=-0'),
+    // `+` in a query is a space, so a plus sign arrives encoded.
+    plus: read('/list?page=%2B3'),
+    ratio: ratio('/scale?ratio=3.0'),
+    zeros: read('/list?page=007'),
+});

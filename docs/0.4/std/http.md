@@ -761,7 +761,9 @@ constant decode = (self: Query, $Params: type extends Data, maxIssues: integer |
 
 The query read into a `$Params`, as a form is: text read as the
 field's type, a name given more than once filling an array field.
-Every parameter that doesn't fit is reported at once, up to
+An `integer` has one spelling, as in a route's path: `?page=2`, not
+`02`, `2.0`, `2e0` or `+2`, which don't fit, so one page has one URL
+(a `float` field takes any number). Every parameter that doesn't fit is reported at once, up to
 `maxIssues`, in an `InvalidQuery` (400) whose issues name the
 parameters: `request.url.query.decode(type { page: integer })`.
 

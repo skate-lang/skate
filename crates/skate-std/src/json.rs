@@ -515,7 +515,7 @@ pub fn decode_query(
     value: &Value,
     max: Option<usize>,
 ) -> Result<Value, Issues> {
-    read(vm, ty, value, Source::Form, Paths::Names, max)
+    read(vm, ty, value, Source::Query, Paths::Names, max)
 }
 
 /// A route's values, read from text into the parameters' type: a
@@ -721,6 +721,9 @@ enum Source {
     Json,
     /// A urlencoded form, all text.
     Form,
+    /// A URL's query: text, read as a form is, except that an integer
+    /// has one spelling, as in a path.
+    Query,
     /// A multipart form: text, and files.
     Multipart,
     Environment,
@@ -736,13 +739,14 @@ impl Source {
     fn is_text(self) -> bool {
         matches!(
             self,
-            Source::Form | Source::Multipart | Source::Environment | Source::Path
+            Source::Form | Source::Query | Source::Multipart | Source::Environment | Source::Path
         )
     }
 
-    /// Whether it's a form, either encoding.
+    /// Whether it's a form, either encoding, or a query, which is read
+    /// as one.
     fn is_form(self) -> bool {
-        matches!(self, Source::Form | Source::Multipart)
+        matches!(self, Source::Form | Source::Query | Source::Multipart)
     }
 }
 
@@ -753,9 +757,10 @@ fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
     match (ty, json) {
         // A path is an identifier: `42` is the entry, and `042` or
         // `+42` would be a second URL for it, so an integer there is
-        // read only in its one spelling.
+        // read only in its one spelling. So is a query's (`?page=2`,
+        // not `02`, `2.0` or `2e0`): one URL per page.
         (TypeDesc::Int(_) | TypeDesc::IntLiteral(_), Json::String(text))
-            if from == Source::Path =>
+            if from == Source::Path || from == Source::Query =>
         {
             canonical_integer(text).then(|| Json::Number(text.clone()))
         }
@@ -863,7 +868,7 @@ impl Decoding<'_, '_> {
     fn text_for_file(&mut self, path: &str, json: &Json) {
         let sent = found(json, self.from);
         let name = path.rsplit('/').next().unwrap_or(path);
-        let fix = if self.from == Source::Form {
+        let fix = if self.from != Source::Multipart {
             "add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs"
                 .to_string()
         } else {

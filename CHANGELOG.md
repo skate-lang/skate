@@ -117,6 +117,10 @@ do for you.
   as `/`, and `''` a path no route matched. `Request.create`'s `params`
   are filled the same way. Check such a value where it's chosen (a
   user name at sign-up) so it never reaches a link.
+- **An `integer` in a query has one spelling, as in a path**:
+  `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
+  an `integer` field (400, naming the parameter), where it read them
+  all as numbers. A link that writes such a number writes it plainly.
 
 ### Other changes
 
