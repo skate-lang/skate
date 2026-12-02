@@ -476,8 +476,9 @@ new EventSource('/imports/7/progress').onmessage = (event) => {
   `buffer = '256KB'` and `ping = '30s'`, each read once as the server
   starts (a reload that changes one is refused). **The open-file check
   at start counts both tables**: `websockets.maximum` and
-  `eventStreams.maximum` together, with the requests and the workers,
-  against the process's limit (E0735, naming each number and the
+  `eventStreams.maximum` together, with `server.connections.maximum`
+  and the workers, against the process's limit (E0735, naming each
+  number and the
   `ulimit -n` or `LimitNOFILE=` line). The startup log gives the worst
   case and the idle figure: `event streams: up to 1024, at most 278MB
   (6MB when idle)`.
@@ -555,8 +556,15 @@ names the proxies**:
   which the connecting proxy wrote) or the client's element's
   `proto=https` with `forwardedHeader = 'forwarded'` make it `'https'`,
   and the port `host` leaves out is then 443. The same header from
-  anyone else changes nothing. A `Secure` cookie or a link in a mail
-  can then rely on `url`.
+  anyone else changes nothing.
+- **So does the host.** `request.url.host` and `port` are the trusted
+  proxy's `x-forwarded-host` (its last value), or the client's
+  element's `host=` with `forwardedHeader = 'forwarded'`, and `Host`
+  when it sends neither, or the peer isn't trusted. Whichever is read,
+  the server answers only a host the profile lists in `[http] hosts`
+  (421 for any other, before `onRequest`), so a `Secure` cookie or a
+  link in a mail can rely on `url`: the client can't choose a host the
+  site doesn't have.
 - **A Unix socket has no address**, so over one `clientAddress` is
   `null` unless `'unix'` is trusted and the proxy names a client; it's
   `null` too when that trusted proxy sends no header. It's never a

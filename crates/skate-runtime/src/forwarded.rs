@@ -8,6 +8,11 @@
 //! that is itself a trusted proxy is skipped, and the first that isn't
 //! is the client. The leftmost entry is whatever the client wrote, so
 //! taking it would let anyone choose their own address.
+//!
+//! The host the client asked for is read the same way: from a trusted
+//! proxy, the last `x-forwarded-host` (beside `x-forwarded-for`), or the
+//! `host=` of the entry that names the client (in `forwarded`); from any
+//! other peer, or when the proxy sends none, it's `Host`.
 
 use std::net::{IpAddr, Ipv6Addr};
 
@@ -39,13 +44,22 @@ pub struct Sender {
     pub client: Option<IpAddr>,
     /// A trusted proxy said the client used HTTPS.
     pub https: bool,
+    /// The host a trusted proxy said the client asked for, as written:
+    /// `None` when there's no trusted proxy or it said none, and the
+    /// request's `Host` is the client's.
+    pub host: Option<String>,
     /// A forwarding header the server didn't read, because the peer
     /// isn't trusted: its name, for the warning that says so.
     pub ignored: Option<&'static str>,
 }
 
-/// The headers a proxy names the client or its scheme in.
-const FORWARDING: [&str; 3] = ["x-forwarded-for", "forwarded", "x-forwarded-proto"];
+/// The headers a proxy names the client, its scheme or its host in.
+const FORWARDING: [&str; 4] = [
+    "x-forwarded-for",
+    "forwarded",
+    "x-forwarded-proto",
+    "x-forwarded-host",
+];
 
 /// Who sent a request that arrived from `peer` with `headers` (names
 /// lowercase), under `proxies`.
@@ -67,6 +81,7 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
             return Sender {
                 client: own,
                 https: false,
+                host: None,
                 ignored,
             };
         }
@@ -78,7 +93,7 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
             .map(|(_, value)| value.as_str())
             .collect()
     };
-    let (hops, https) = match header {
+    let (hops, https, host) = match header {
         ForwardedHeader::XForwardedFor => {
             let hops = values("x-forwarded-for")
                 .into_iter()
@@ -87,6 +102,7 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
                 .map(|address| Hop {
                     address,
                     https: None,
+                    host: None,
                 })
                 .collect::<Vec<_>>();
             // The last value is the one the proxy that connected wrote.
@@ -95,14 +111,19 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
                 .flat_map(|value| value.split(','))
                 .next_back()
                 .map(|proto| proto.trim().eq_ignore_ascii_case("https"));
-            (hops, https)
+            let host = values("x-forwarded-host")
+                .into_iter()
+                .flat_map(|value| value.split(','))
+                .next_back()
+                .map(|host| host.trim().to_string());
+            (hops, https, host)
         }
         ForwardedHeader::Forwarded => {
             let hops = values("forwarded")
                 .into_iter()
                 .flat_map(elements)
                 .collect::<Vec<_>>();
-            (hops, None)
+            (hops, None, None)
         }
     };
     let chosen = choose(&hops, proxies);
@@ -112,24 +133,28 @@ pub fn sender(peer: Peer, headers: &[(String, String)], proxies: &Proxies) -> Se
         Some(hop) => Sender {
             client: hop.address,
             https: hop.https.or(https).unwrap_or(false),
+            host: hop.host.or(host),
             ignored: None,
         },
         // No header, or one that doesn't read: the peer, as if none had
-        // been sent, and the scheme it connected with.
+        // been sent, and the scheme and host it connected with.
         None => Sender {
             client: own,
             https: false,
+            host: None,
             ignored: None,
         },
     }
 }
 
 /// One entry of a forwarding header: the address it names, if it reads
-/// as one, and the scheme it says (`Forwarded`'s `proto=`).
-#[derive(Debug, Clone, Copy)]
+/// as one, and the scheme and host it says (`Forwarded`'s `proto=` and
+/// `host=`).
+#[derive(Debug, Clone)]
 struct Hop {
     address: Option<IpAddr>,
     https: Option<bool>,
+    host: Option<String>,
 }
 
 /// The entry that names the client: from the right, past every trusted
@@ -139,17 +164,16 @@ struct Hop {
 fn choose(hops: &[Hop], proxies: &Proxies) -> Option<Hop> {
     for hop in hops.iter().rev() {
         let address = hop.address?.to_canonical();
-        let hop = Hop {
-            address: Some(address),
-            ..*hop
-        };
         if !proxies.trusts(address) {
-            return Some(hop);
+            return Some(Hop {
+                address: Some(address),
+                ..hop.clone()
+            });
         }
     }
     hops.first().map(|hop| Hop {
         address: hop.address.map(|address| address.to_canonical()),
-        ..*hop
+        ..hop.clone()
     })
 }
 
@@ -162,6 +186,7 @@ fn elements(value: &str) -> Vec<Hop> {
             let mut hop = Hop {
                 address: None,
                 https: None,
+                host: None,
             };
             for pair in split_outside_quotes(element, ';') {
                 let Some((name, raw)) = pair.split_once('=') else {
@@ -175,6 +200,7 @@ fn elements(value: &str) -> Vec<Hop> {
                 match name.trim().to_ascii_lowercase().as_str() {
                     "for" => hop.address = node(text),
                     "proto" => hop.https = Some(text.eq_ignore_ascii_case("https")),
+                    "host" => hop.host = Some(text.to_string()),
                     _ => {}
                 }
             }
@@ -314,6 +340,36 @@ mod tests {
         let sent = headers(&[("x-forwarded-for", "10.0.0.7, 10.0.0.8")]);
         let sender = super::sender(peer("127.0.0.1"), &sent, &both);
         assert_eq!(client(&sender).as_deref(), Some("10.0.0.7"));
+    }
+
+    /// The host a trusted proxy forwards is the client's: the last
+    /// `x-forwarded-host`, which the proxy that connected wrote, or the
+    /// `host=` of the `forwarded` entry naming the client, not one the
+    /// client wrote to its left. From any other peer it's ignored, and
+    /// with none forwarded the request's `Host` stands.
+    // describes: "tools/skate-toml/http#hosts"
+    #[test]
+    fn the_host_is_read_from_a_trusted_peer_only() {
+        let loopback = proxies(&["127.0.0.1"], XForwardedFor);
+        let sent = headers(&[
+            ("x-forwarded-for", "203.0.113.9"),
+            ("x-forwarded-host", "evil.example, shop.example"),
+        ]);
+        let trusted = sender(peer("127.0.0.1"), &sent, &loopback);
+        assert_eq!(trusted.host.as_deref(), Some("shop.example"));
+        let untrusted = sender(peer("198.51.100.4"), &sent, &loopback);
+        assert_eq!(untrusted.host, None);
+        assert_eq!(untrusted.ignored, Some("x-forwarded-for"));
+        let bare = headers(&[("x-forwarded-for", "203.0.113.9")]);
+        assert_eq!(sender(peer("127.0.0.1"), &bare, &loopback).host, None);
+
+        let rfc = proxies(&["127.0.0.1"], Forwarded);
+        let sent = headers(&[(
+            "forwarded",
+            "for=6.6.6.6;host=evil.example, for=203.0.113.9;host=shop.example:8443",
+        )]);
+        let trusted = sender(peer("127.0.0.1"), &sent, &rfc);
+        assert_eq!(trusted.host.as_deref(), Some("shop.example:8443"));
     }
 
     #[test]

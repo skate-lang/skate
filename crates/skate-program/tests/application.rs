@@ -66,7 +66,7 @@ fn on_request_is_called_with_the_apps_context() {
         "GET",
         "/visitors",
         &[],
-        &[],
+        Vec::new(),
         skate_std::http::Arrival::default(),
     );
     let seed = skate_std::http::seed(run.vm());
@@ -98,7 +98,7 @@ export constant app = Application.create(
         "GET",
         "/visitors",
         &[],
-        &[],
+        Vec::new(),
         skate_std::http::Arrival::default(),
     );
     let seed = skate_std::http::seed(run.vm());

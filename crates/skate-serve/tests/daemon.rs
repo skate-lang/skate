@@ -63,7 +63,7 @@ impl Project {
         std::fs::write(
             dir.path().join("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{address}'\n\n{config}",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\n\n[profiles.production.server]\naddress = '{address}'\n\n{config}",
                 skate_config::read_current_minor()
             ),
         )

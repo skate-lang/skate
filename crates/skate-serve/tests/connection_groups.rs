@@ -108,7 +108,7 @@ impl Project {
         std::fs::write(
             project.file("skate.toml"),
             format!(
-                "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{}'\n{config}",
+                "[project]\nskate = '{}'\n\n[http]\nhosts = ['test', 't', 'app.example.com', '127.0.0.1']\n\n[profiles.production.server]\naddress = '{}'\n{config}",
                 skate_config::read_current_minor(),
                 address(&project.socket)
             ),

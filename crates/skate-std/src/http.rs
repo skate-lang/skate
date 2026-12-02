@@ -306,53 +306,71 @@ fn sent_body(body: Shared<Blob>) -> Bytes {
 
 /// Who sent a request, as the server worked it out from the peer and
 /// any trusted proxy's headers.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Arrival {
     /// `request.clientAddress`.
     pub client: Option<IpAddr>,
     /// A trusted proxy said the client used HTTPS: `url.scheme` is
     /// `https`.
     pub https: bool,
+    /// The host a trusted proxy said the client asked for, which
+    /// `url.host` and `url.port` are read from in place of `Host`.
+    pub host: Option<String>,
 }
 
 /// A `Request` value: `target` is the path with its query string, as
 /// it arrived. Header names are lowercased and a repeat keeps both
-/// values, which is what `Headers` is for.
+/// values, which is what `Headers` is for. The body becomes the
+/// request's `bytes` as it is, uncopied.
 pub fn request(
     vm: &Vm<'_>,
     method: &str,
     target: &str,
     headers: &[(String, String)],
-    body: &[u8],
+    body: Vec<u8>,
     arrival: Arrival,
 ) -> Value {
     let client = arrival.client.map_or(Value::Null, crate::network::to_value);
-    request_value(vm, method, target, headers, body, client, arrival.https)
+    request_value(
+        vm,
+        method,
+        target,
+        headers,
+        body,
+        client,
+        arrival.https,
+        arrival.host.as_deref(),
+    )
 }
 
 /// A `Request` whose `clientAddress` is `client`, an `IpAddress` value
-/// or `null`.
+/// or `null`, and whose URL's host is `forwarded`, if a trusted proxy
+/// said one, or its `Host` header's.
+#[allow(clippy::too_many_arguments)]
 fn request_value(
     vm: &Vm<'_>,
     method: &str,
     target: &str,
     headers: &[(String, String)],
-    body: &[u8],
+    body: Vec<u8>,
     client: Value,
     https: bool,
+    forwarded: Option<&str>,
 ) -> Value {
-    let host = headers
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("host"))
-        .map(|(_, value)| value.as_str())
-        .unwrap_or("");
+    let host = forwarded.unwrap_or_else(|| {
+        headers
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case("host"))
+            .map(|(_, value)| value.as_str())
+            .unwrap_or("")
+    });
     vm.std_record(
         "Request",
         &[
             ("method", Value::str(method)),
             ("url", url(vm, target, host, https)),
             ("headers", fields(headers.iter().cloned(), Fields::Headers)),
-            ("body", Value::bytes(body.to_vec())),
+            ("body", Value::bytes(body)),
             // No route has matched it yet.
             ("params", vm.empty_record()),
             ("clientAddress", client),
@@ -360,20 +378,22 @@ fn request_value(
     )
 }
 
-/// A `Url` value from the request target and the `host` header. The
-/// server speaks HTTP without TLS (a proxy terminates it), so the
-/// scheme is `http` unless a trusted proxy said the client used HTTPS,
-/// and the port without one in `host` is that scheme's.
-fn url(vm: &Vm<'_>, target: &str, host_header: &str, https: bool) -> Value {
+/// A `Url` value from the request target and the host the request
+/// names. The server speaks HTTP without TLS (a proxy terminates it),
+/// so the scheme is `http` unless a trusted proxy said the client used
+/// HTTPS, and the port without one in the host is that scheme's. The
+/// server has refused a request whose `Host` isn't a host and a port; a
+/// request the program built (`Request.create`) may name anything, and
+/// one that isn't keeps it whole as the host.
+fn url(vm: &Vm<'_>, target: &str, named: &str, https: bool) -> Value {
     let (raw_path, raw_query) = target.split_once('?').unwrap_or((target, ""));
     let (scheme, default_port) = if https { ("https", 443) } else { ("http", 80) };
-    let (host, port) = match host_header.rsplit_once(':') {
-        // An IPv6 host is bracketed, so a colon inside it isn't a port.
-        Some((host, port)) if !host.ends_with(']') => match port.parse::<i64>() {
-            Ok(port) => (host, port),
-            Err(_) => (host_header, default_port),
-        },
-        _ => (host_header, default_port),
+    let (host, port) = match skate_hub::host::parse_authority(named) {
+        Ok(authority) => (
+            authority.host,
+            authority.port.map_or(default_port, i64::from),
+        ),
+        Err(_) => (named, default_port),
     };
     let parameters = raw_query
         .split('&')
@@ -605,14 +625,17 @@ fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a
-/// query-string rule only). Bytes that aren't UTF-8 stay as written,
-/// since a path is text.
+/// query-string rule only). The server has refused a request whose path
+/// or query doesn't decode to UTF-8 (400); a URL the program parsed or
+/// built may still hold one, whose bytes that aren't UTF-8 become
+/// U+FFFD.
 pub(crate) fn path_decode(text: &str) -> String {
     percent_decode(text, false)
 }
 
 /// A query string part decoded: `+` is a space and `%XX` a byte; a
-/// broken escape stays as written.
+/// broken escape stays as written (the server has refused a request
+/// with one).
 fn query_decode(text: &str) -> String {
     percent_decode(text, true)
 }
@@ -749,7 +772,7 @@ fn request_create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let body = body.to_vec();
     let client = vm.arg(args, 6).clone();
     Ok(request_value(
-        vm, &method, &target, &headers, &body, client, false,
+        vm, &method, &target, &headers, body, client, false, None,
     ))
 }
 

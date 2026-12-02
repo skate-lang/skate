@@ -129,7 +129,7 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
         "GET",
         "/",
         &[],
-        &[],
+        Vec::new(),
         skate_std::http::Arrival::default(),
     );
     let seed = skate_std::http::seed(run.vm());
@@ -147,7 +147,7 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
         "GET",
         "/",
         &[],
-        &[],
+        Vec::new(),
         skate_std::http::Arrival::default(),
     );
     let seed = skate_std::http::seed(run.vm());

@@ -6,8 +6,9 @@
 //! right past every trusted proxy; `x-forwarded-proto` or `proto=` from a
 //! trusted proxy only; a mapped peer read as IPv4; nobody over a Unix
 //! socket unless `'unix'` is trusted; the warning, once, for a header
-//! ignored; a WebSocket's `request`; and a reload that changes the
-//! setting. How a header is read is unit-tested in
+//! ignored; a WebSocket's `request`; a reload that changes the
+//! setting; and the host a trusted proxy forwards, which `[http] hosts`
+//! is checked against. How a header is read is unit-tested in
 //! `skate-runtime/src/forwarded.rs`, the settings in `skate-config`, and
 //! `Request.create(…, clientAddress = …)` in
 //! `corpus/features/client_address`.
@@ -24,7 +25,8 @@ use client::Client;
 
 /// Answers with who sent the request and how, `203.0.113.9 https 443`,
 /// or `none http 80` when there's no address; `/ws` opens a WebSocket
-/// that sends the same of its `request`.
+/// that sends the same of its `request`; `/host` answers with the URL's
+/// host and port, `shop.example 8443`.
 const APP: &str = "import @skate.http [Application, Request, Response];
 import @skate.http.websocket [WebSocket, WebSocketHandler];
 
@@ -48,6 +50,9 @@ constant respond = (request: Request, response: Response, context: {}): Response
             .upgrade(request, WebSocketHandler.create(onOpen = opened), context)
             .catch((error) => ok(response.answer(error)));
     }
+    if (request.url.path == '/host') {
+        return response.setText(`{request.url.host} {request.url.port}`);
+    }
     return response.setText(describe(request));
 };
 
@@ -57,11 +62,12 @@ export constant app = Application.create(onRequest = respond, context = {});
 /// How long to wait for a line the server writes.
 const WAIT: Duration = Duration::from_secs(20);
 
-/// `skate.toml` for a server listening on `address`, with `http` (the
-/// production profile's `[http]` lines) if any.
+/// `skate.toml` for a server listening on `address`, answering for
+/// `app.example.com` and `shop.example`, with `http` (the production
+/// profile's `[http]` lines) if any.
 fn settings(address: &str, http: &str) -> String {
     let mut text = format!(
-        "[project]\nskate = '{}'\n\n[profiles.production.server]\naddress = '{address}'\n",
+        "[project]\nskate = '{}'\n\n[http]\nhosts = ['app.example.com', 'shop.example']\n\n[profiles.production.server]\naddress = '{address}'\n",
         skate_config::read_current_minor()
     );
     if !http.is_empty() {
@@ -135,9 +141,15 @@ impl Server {
     /// The body of a `GET /` with `headers` (each line ending `\r\n`),
     /// sent to `127.0.0.1` on the server's port, or to its socket.
     fn ask(&self, headers: &str) -> String {
-        let request = format!(
-            "GET / HTTP/1.1\r\nHost: app.example.com\r\n{headers}Connection: close\r\n\r\n"
-        );
+        let response = self.send("/", "app.example.com", headers);
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        response.split_once("\r\n\r\n").unwrap().1.to_string()
+    }
+
+    /// The whole response to a `GET target` for `host` with `headers`.
+    fn send(&self, target: &str, host: &str, headers: &str) -> String {
+        let request =
+            format!("GET {target} HTTP/1.1\r\nHost: {host}\r\n{headers}Connection: close\r\n\r\n");
         let mut response = String::new();
         if let Some(path) = self.address.strip_prefix("unix:") {
             let mut stream = std::os::unix::net::UnixStream::connect(path).unwrap();
@@ -150,8 +162,7 @@ impl Server {
             stream.write_all(request.as_bytes()).unwrap();
             stream.read_to_string(&mut response).unwrap();
         }
-        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
-        response.split_once("\r\n\r\n").unwrap().1.to_string()
+        response
     }
 
     /// The log, once it holds `text`.
@@ -382,4 +393,72 @@ fn a_reload_applies_the_trusted_proxies() {
     server.wait_for("changed: http.trustedProxies, http.forwardedHeader");
     assert_eq!(server.ask(forwarded), "203.0.113.9 http 80");
     server.stop();
+}
+
+/// `[http] hosts` (decisions: *Hardening the paths client data takes*,
+/// 5), checked before `onRequest`: a `Host` the profile lists is
+/// answered and one it doesn't is 421, logged. Behind a trusted proxy
+/// the host it forwards is the one checked, and the one `request.url`
+/// is built from; from any other peer the same header is ignored and
+/// `Host` stands.
+// describes: "tools/skate-toml/http#hosts", "tools/request-lifecycle#malformed-requests"
+#[test]
+fn only_the_hosts_the_profile_lists_are_answered() {
+    let server = serve(
+        "127.0.0.1:0",
+        "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\n",
+    );
+    let body = |response: &str| response.split_once("\r\n\r\n").unwrap().1.to_string();
+    let listed = server.send("/host", "app.example.com:8080", "");
+    assert!(listed.starts_with("HTTP/1.1 200"), "{listed}");
+    assert_eq!(body(&listed), "app.example.com 8080");
+    let other = server.send("/host", "evil.example", "");
+    assert!(other.starts_with("HTTP/1.1 421"), "{other}");
+    assert_eq!(body(&other), "Misdirected Request\n");
+
+    // From the trusted proxy, the forwarded host is the client's.
+    let forwarded = server.send(
+        "/host",
+        "internal:8080",
+        "X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Host: shop.example:8443\r\n",
+    );
+    assert!(forwarded.starts_with("HTTP/1.1 200"), "{forwarded}");
+    assert_eq!(body(&forwarded), "shop.example 8443");
+    let forged = server.send(
+        "/host",
+        "app.example.com",
+        "X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Host: evil.example\r\n",
+    );
+    assert!(forged.starts_with("HTTP/1.1 421"), "{forged}");
+    let broken = server.send(
+        "/host",
+        "app.example.com",
+        "X-Forwarded-For: 203.0.113.9\r\nX-Forwarded-Host: shop.example:99999\r\n",
+    );
+    assert!(broken.starts_with("HTTP/1.1 400"), "{broken}");
+    let log = server.stop();
+    assert!(log.contains("GET /host 421 "), "{log}");
+    assert!(
+        log.contains("ms: its `Host`, \"evil.example\", isn't one of the hosts `[http] hosts` lists for profile `production`"),
+        "{log}"
+    );
+    assert!(
+        log.contains("ms: the host its proxy forwarded, \"evil.example\", isn't one of the hosts `[http] hosts` lists for profile `production`"),
+        "{log}"
+    );
+    assert!(
+        log.contains("ms: the host its proxy forwarded, \"shop.example:99999\", isn't a host and port: its port isn't a number from 1 to 65535"),
+        "{log}"
+    );
+
+    // From a peer that isn't trusted, `Host` is checked and read.
+    let untrusted = serve("127.0.0.1:0", "");
+    let ignored = untrusted.send(
+        "/host",
+        "app.example.com",
+        "X-Forwarded-Host: shop.example\r\n",
+    );
+    assert!(ignored.starts_with("HTTP/1.1 200"), "{ignored}");
+    assert_eq!(body(&ignored), "app.example.com 80");
+    untrusted.stop();
 }

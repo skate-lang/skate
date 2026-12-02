@@ -715,6 +715,72 @@ impl Profile {
         self.name == DEVELOPMENT
     }
 
+    /// What stops `skate serve` serving under this profile, from its
+    /// settings alone: no `[http] hosts` outside `development` (E0779),
+    /// and a `limits.body` more than `limits.memory` or than
+    /// `limits.bodies` (E0780), each naming both settings.
+    pub fn check_serving(&self) -> Vec<Diagnostic> {
+        let profile = &self.name;
+        let mut refusals = Vec::new();
+        if self.hosts.is_empty() && !self.is_development() {
+            let heading = if profile == PRODUCTION {
+                "[http]".to_string()
+            } else {
+                format!("[profiles.{profile}.http]")
+            };
+            refusals.push(
+                Diagnostic::error(
+                    "E0779",
+                    format!(
+                        "profile `{profile}` lists no host names in `[http] hosts`, and the server answers only those it lists"
+                    ),
+                )
+                .note("`request.url` is built from the host a request names, which the client chooses: listing the site's names keeps a link built from it on the site.")
+                .help(format!(
+                    "list the names the site is reached by in {FILE_NAME}:\n    {heading}\n    hosts = ['example.com', 'www.example.com']"
+                )),
+            );
+        }
+        let limits = &self.limits;
+        let size = |bytes: u64| format!("'{}'", show_size(bytes));
+        let heading = format!("[profiles.{profile}.limits]");
+        if limits.body > limits.memory {
+            refusals.push(
+                Diagnostic::error(
+                    "E0780",
+                    format!(
+                        "profile `{profile}`'s `limits.body` ({}) is more than its `limits.memory` ({})",
+                        size(limits.body),
+                        size(limits.memory)
+                    ),
+                )
+                .note("A request's body counts under its memory, so a body `limits.body` allows could stop its request before it ran.")
+                .help(format!(
+                    "lower `limits.body` to at most `limits.memory`, or raise `limits.memory`:\n    {heading}\n    body = {}",
+                    size(limits.memory)
+                )),
+            );
+        }
+        if limits.bodies < limits.body {
+            refusals.push(
+                Diagnostic::error(
+                    "E0780",
+                    format!(
+                        "profile `{profile}`'s `limits.bodies` ({}) is less than its `limits.body` ({})",
+                        size(limits.bodies),
+                        size(limits.body)
+                    ),
+                )
+                .note("`limits.bodies` is the space every request's body takes at once, so a body `limits.body` allows could never fit in it.")
+                .help(format!(
+                    "raise `limits.bodies` to at least `limits.body`, or lower `limits.body`:\n    {heading}\n    bodies = {}",
+                    size(limits.body)
+                )),
+            );
+        }
+        refusals
+    }
+
     /// The folder relative paths start from while the program runs:
     /// `workingDirectory` if it's set (relative to `default`, unless it's
     /// absolute), otherwise `default`, the folder holding `skate.toml` or
