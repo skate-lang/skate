@@ -51,7 +51,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Request.decodeJson", message_json),
     ("@skate.http.Request.decodeForm", message_form),
     ("@skate.http.InvalidForm.message", invalid_form_message),
-    ("@skate.http.reasonPhrase", reason_phrase),
+    ("@skate.http.findReasonPhrase", find_reason_phrase),
     (
         "@skate.http.UnsupportedMediaType.message",
         unsupported_media_type_message,
@@ -1025,9 +1025,9 @@ fn test_response(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     Ok(seed(vm))
 }
 
-/// `reasonPhrase(code)`: RFC 9110's name for a status, as the `Status`
-/// constants are named (and 429 from RFC 6585).
-fn reason_phrase(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+/// `findReasonPhrase(code)`: RFC 9110's name for a status, as the
+/// `Status` constants are named (and 429 from RFC 6585).
+fn find_reason_phrase(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let phrase = match vm.arg(args, 0).as_int() {
         100 => "Continue",
         101 => "Switching Protocols",

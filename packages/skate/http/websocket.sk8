@@ -141,7 +141,7 @@
 //!   which a test can call with a context of its own.
 //!
 
-import @skate.http [crossOrigin, Forbidden, isOwnOrigin, Request, Response, UpgradeRequired];
+import @skate.http [Forbidden, isOwnOrigin, refuseCrossOrigin, Request, Response, UpgradeRequired];
 
 // WebSockets (RFC 6455): a connection a `GET` handler accepts with
 // `response.upgrade(…)`, which the server then holds on its own threads,
@@ -387,7 +387,7 @@ export constant upgrade = (
     try checkHandshake(request);
     constant origin = request.headers.get('origin');
     if (origin != null && isOwnOrigin(request, origin) == false) {
-        try crossOrigin(request, 'WebSocket', `origin: {origin}`);
+        try refuseCrossOrigin(request, 'WebSocket', `origin: {origin}`);
     }
     return accept(self, request, handler, context, state, protocols);
 };

@@ -1347,7 +1347,7 @@ constant answerWith = (self: Response, failed: Error, format: 'text' | 'json'): 
         : self;
     if (failed is refused: HttpError) {
         return answering.setText(refused.message).setStatus(refused.status) if (format == 'text');
-        constant title = reasonPhrase(refused.status);
+        constant title = findReasonPhrase(refused.status);
         constant detail = refused.message;
         constant status = refused.status;
         // A query's issues name parameters, which aren't JSON Pointers:
@@ -1395,7 +1395,7 @@ constant asProblem = (self: Response, status: integer): Response =>
 
 // The reason phrase RFC 9110 gives a status (`'Not Found'`), or
 // `'Unknown Status'` for a code it doesn't name.
-constant reasonPhrase = (code: integer): string => native;
+constant findReasonPhrase = (code: integer): string => native;
 
 /// A route: a path pattern in URL Pattern syntax (`/entries/:id`,
 /// `:id(\d+)`, `*`, `{/:slug}?`, `:tag+`), whose values are read into
@@ -1762,7 +1762,7 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
         return ok();
     }
     constant origin = self.headers.get('origin');
-    if (origin != null && trustedOrigins().has(origin.toLowerCase())) {
+    if (origin != null && readTrustedOrigins().has(origin.toLowerCase())) {
         return ok();
     }
     constant site = self.headers.get('sec-fetch-site');
@@ -1770,19 +1770,19 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
         if (site == 'same-origin' || site == 'none') {
             return ok();
         }
-        return crossOrigin(self, 'request', `sec-fetch-site: {site}`);
+        return refuseCrossOrigin(self, 'request', `sec-fetch-site: {site}`);
     }
     if (origin == null || isOwnOrigin(self, origin)) {
         return ok();
     }
-    return crossOrigin(self, 'request', `origin: {origin}`);
+    return refuseCrossOrigin(self, 'request', `origin: {origin}`);
 };
 
 // Whether `origin` is one `request` may come from: listed in `[http]
 // trustedOrigins`, or naming the request's own `host`, compared without
 // case: `https://example.com:8443` against `host: example.com:8443`.
 constant isOwnOrigin = (request: Request<$Params>, origin: string): boolean => {
-    if (trustedOrigins().has(origin.toLowerCase())) {
+    if (readTrustedOrigins().has(origin.toLowerCase())) {
         return true;
     }
     constant host = origin.split('://', limit = 2)[1];
@@ -1793,11 +1793,11 @@ constant isOwnOrigin = (request: Request<$Params>, origin: string): boolean => {
 // `[http] trustedOrigins` for the profile running, each as a browser
 // sends it in `Origin`: `https://admin.example.com`, the port left out
 // when it's the scheme's own.
-constant trustedOrigins = (): string[] => native;
+constant readTrustedOrigins = (): string[] => native;
 
 // Refuses `request`, a `what` another site's page sent, logging the
 // header that said so.
-constant crossOrigin = (
+constant refuseCrossOrigin = (
     request: Request<$Params>,
     what: string,
     header: string,
@@ -1869,7 +1869,7 @@ export type StatusError extends Error = {
     destination: string,
     response: Response,
     getter message: string = (self) =>
-        `{self.destination} answered {self.response.status} {reasonPhrase(self.response.status)}`,
+        `{self.destination} answered {self.response.status} {findReasonPhrase(self.response.status)}`,
 };
 
 /// The reply's body read as JSON into a `$Body`, as `Json.decode` does,

@@ -38,7 +38,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.findContentType", find_content_type),
     ("@skate.http.readMatched", read_matched),
     ("@skate.http.routeRequest", dispatch),
-    ("@skate.http.trustedOrigins", trusted_origins),
+    ("@skate.http.readTrustedOrigins", read_trusted_origins),
 ];
 
 const KIND: &str = "Route";
@@ -764,8 +764,8 @@ pub fn set_trusted_origins(list: &[skate_config::Destination], thread: bool) {
     }
 }
 
-/// `trustedOrigins()`: each as a browser writes it in `Origin`.
-fn trusted_origins(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
+/// `readTrustedOrigins()`: each as a browser writes it in `Origin`.
+fn read_trusted_origins(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     let list = THREAD_TRUSTED_ORIGINS
         .with(|t| t.borrow().clone())
         .unwrap_or_else(|| {

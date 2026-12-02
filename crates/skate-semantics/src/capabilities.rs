@@ -181,7 +181,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Query.get",
     "@skate.http.Query.has",
     "@skate.http.Query.keys",
-    "@skate.http.reasonPhrase",
+    "@skate.http.findReasonPhrase",
     "@skate.http.Request.create",
     "@skate.http.Request.decodeForm",
     "@skate.http.Request.decodeJson",
@@ -200,7 +200,7 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Routes.joinRoutes",
     // The profile's `[http] trustedOrigins`, which `checkOrigin` reads:
     // public settings, not secrets, and nothing outside the program.
-    "@skate.http.trustedOrigins",
+    "@skate.http.readTrustedOrigins",
     "@skate.http.UnsupportedMediaType.message",
     "@skate.http.Url.decodeComponent",
     "@skate.http.Url.destination",
