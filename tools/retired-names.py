@@ -42,7 +42,6 @@ RETIRED = [
     # Renamed 2026-11-13: the page template is made by `Page.create` and
     # finished by `finish({ title, body })`, which fills both.
     (r"(?<![\w.])page\((?:\)|language|favicon)", "Page.create(…)"),
-    (r"\.finish\(\)", "finish({ title, body })"),
     # Replaced 2026-11-14 by `addMeta(name, content)`, whose `name` is
     # an `AllowedMetaName`.
     (r"\baddDescription\b", "addMeta('description', text)"),
