@@ -826,6 +826,126 @@ fn development_errors_show_the_details() {
     server.stop();
 }
 
+/// An app with a check that refuses the program (`refuse`) wherever
+/// it's called: in `respond`, for `/check`, and in `onStart` when
+/// `{start}` calls it. The refusal points at `check`'s call: line 22 in
+/// `respond` when `{start}` is one line, line 18 in `prepare`.
+fn make_refusing_app(start: &str) -> String {
+    format!(
+        "import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
+import @skate.http [Application, Request, Response];
+
+// Refuses `name` where `check` was called.
+constant check = (name: string): never => {{
+    constant location = SourceLocation.readCaller();
+    refuse([
+        Diagnostic({{
+            code: 'unknownRole',
+            message: `there's no role named {{name}}`,
+            primary: Label({{ location, message: 'checked here' }}),
+            help: 'use one of the roles the app declares',
+        }}),
+    ]);
+}};
+
+constant prepare = (context: {{}}): Result<void, Error> => {{
+    {start}
+}};
+
+constant respond = (request: Request, response: Response, context: {{}}): Response => {{
+    check('edtor') if (request.url.path == '/check');
+    return response.setText('ok');
+}};
+
+export constant app = Application.create(onRequest = respond, context = {{}}, onStart = prepare);
+"
+    )
+}
+
+/// A check that refuses during a request is a panic like any other: a
+/// 500, and an entry with what it said, then its diagnostic with the
+/// line it points at, then where the check belongs, so the next one
+/// stops the program loading instead. The development page and JSON say
+/// the same.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_refusal_during_a_request_is_a_500_saying_where_the_check_belongs() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.development.server]\naddress = '127.0.0.1:0'\n",
+        &make_refusing_app("return ok();"),
+    );
+    let server = start_with(dir.path(), &["--profile", "development"]);
+    let (status, body) = server.get("/check");
+    assert_eq!(status, 500);
+    let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(json["problem"]["message"], "there's no role named edtor");
+    let diagnostic = &json["problem"]["diagnostics"][0];
+    assert_eq!(diagnostic["code"], "app/unknownRole", "{body}");
+    assert_eq!(diagnostic["labels"][0]["span"]["startLine"], 22, "{body}");
+    assert_eq!(diagnostic["labels"][0]["span"]["startColumn"], 5, "{body}");
+    assert!(
+        json["problem"]["help"]
+            .as_str()
+            .unwrap()
+            .contains("Kept in a top-level constant"),
+        "{body}"
+    );
+    let (status, page) = server.get_with("/check", "Accept: text/html,*/*\r\n");
+    assert_eq!(status, 500);
+    assert!(page.contains("error[app/unknownRole]: there"), "{page}");
+    assert!(page.contains("check(&#39;edtor&#39;) if"), "{page}");
+    assert!(page.contains("Kept in a top-level constant"), "{page}");
+    let log = server.log_with(&["GET /check 500 ", "Kept in a top-level constant"]);
+    let reference = json["reference"].as_str().unwrap();
+    let story: Vec<String> = request_lines(&log, reference)
+        .into_iter()
+        .map(|line| without_duration(&line.message))
+        .collect();
+    assert_eq!(
+        story[0], "GET /check 500 _ms: there's no role named edtor",
+        "{log}"
+    );
+    let rest = story[1..].join("\n");
+    assert!(
+        rest.contains("error[app/unknownRole]: there's no role named edtor"),
+        "{log}"
+    );
+    assert!(rest.contains("src/index.sk8:22:5"), "{log}");
+    assert!(rest.contains("check('edtor') if"), "{log}");
+    assert!(
+        story.last().unwrap().trim_start().starts_with(
+            "This check ran after the program started. Kept in a top-level constant, it runs once as the program loads"
+        ),
+        "{log}"
+    );
+    server.stop();
+}
+
+/// `onStart` is part of the start: a check that refuses there stops the
+/// server with its diagnostic shown with the source, as one in a
+/// top-level constant does.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_refusal_in_on_start_stops_the_start_with_its_diagnostics() {
+    let stderr = refused(
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n",
+        &make_refusing_app("check('edtor');\n    return ok();"),
+    );
+    assert!(
+        stderr.contains("error[app/unknownRole]: there's no role named edtor"),
+        "{stderr}"
+    );
+    assert!(stderr.contains("src/index.sk8:18:5"), "{stderr}");
+    assert!(stderr.contains("check('edtor');"), "{stderr}");
+    assert!(stderr.contains("━━━━━ checked here"), "{stderr}");
+    assert!(
+        stderr.contains("not starting: the application's `onStart` refused the program"),
+        "{stderr}"
+    );
+}
+
 const LOGGING: &str = "import @skate.http [Application, Request, Response];
 import @skate.log [log];
 

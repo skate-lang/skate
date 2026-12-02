@@ -38,6 +38,37 @@ pub(crate) fn lines(trap: &Trap) -> (String, Vec<String>) {
     (first, detail)
 }
 
+/// What a report adds to a check that refused once the program was
+/// running: where the check belongs.
+pub(crate) const REFUSED_LATE: &str = "This check ran after the program started. Kept in a top-level constant, it runs once as the program loads, and the server doesn't start until it passes.";
+
+/// A trap that stopped a request, an event's or a timer's run, as log
+/// lines: as [`lines`] gives them, except that a check that refused the
+/// program (`refuse`) is said with the source, as the checker's errors
+/// are, and followed by where the check belongs.
+pub(crate) fn report_lines(trap: &Trap, loaded: &Loaded) -> (String, Vec<String>) {
+    if trap.diagnostics.is_empty() {
+        return lines(trap);
+    }
+    let bare = Trap {
+        diagnostics: Vec::new(),
+        ..trap.clone()
+    };
+    let (first, mut detail) = lines(&bare);
+    let rendered = match loaded.diagnose(trap) {
+        Some((diagnostics, files)) => skate_diagnostics::render_human(&diagnostics, files, false),
+        None => trap
+            .diagnostics
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n"),
+    };
+    detail.extend(rendered.trim_end().lines().map(str::to_string));
+    detail.push(REFUSED_LATE.to_string());
+    (first, detail)
+}
+
 /// The response for a problem with a request that hasn't been answered.
 pub(crate) fn response(
     request: &Request,
@@ -57,7 +88,16 @@ pub(crate) fn response(
         );
     }
     let Problem::Stopped(trap) = problem;
-    let details = skate_program::json::trap(trap);
+    let mut details = skate_program::json::trap(trap);
+    // A check that refused: its diagnostics as `skate check --format
+    // json` writes them, and where the check belongs.
+    if let Some((diagnostics, files)) = loaded.diagnose(trap) {
+        let document: serde_json::Value =
+            serde_json::from_str(&skate_diagnostics::render_json(&diagnostics, files))
+                .unwrap_or_else(|_| json!({}));
+        details["diagnostics"] = document["diagnostics"].clone();
+        details["help"] = json!(REFUSED_LATE);
+    }
     let body = json!({
         "error": "Internal Server Error",
         "reference": reference,
@@ -171,8 +211,22 @@ fn page(request: &Request, problem: &Problem, reference: &str, loaded: &Loaded) 
         text(reference)
     ));
     {
-        if let Some(top) = trap.stack.first() {
-            body.push_str(&excerpt(top, loaded));
+        // A check that refused: its diagnostics, as `skate check` shows
+        // them, take the excerpt's place.
+        match loaded.diagnose(trap) {
+            Some((diagnostics, files)) => {
+                let rendered = skate_diagnostics::render_human(&diagnostics, files, false);
+                body.push_str(&format!(
+                    "<pre><code>{}</code></pre>\n<p>{}</p>\n",
+                    text(&rendered),
+                    text(REFUSED_LATE)
+                ));
+            }
+            None => {
+                if let Some(top) = trap.stack.first() {
+                    body.push_str(&excerpt(top, loaded));
+                }
+            }
         }
         body.push_str("<h2>Stack</h2>\n");
         body.push_str(&locations(&trap.stack));
