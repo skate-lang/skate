@@ -346,7 +346,8 @@ pub(crate) fn connected(id: u64) -> bool {
 }
 
 /// What can go wrong in a call: the reason (and SQLSTATE) of a failed
-/// query, the request running out of time, or not reaching the server.
+/// query, the request running out of time, not reaching the server, or
+/// rows that wouldn't fit the run's memory (the trap that stops it).
 pub(crate) enum Failed {
     Query {
         reason: String,
@@ -354,6 +355,7 @@ pub(crate) enum Failed {
     },
     Timeout,
     Connect(String),
+    Stopped(Trap),
 }
 
 /// Runs `f` with the request's connection, opening one if need be.
@@ -374,8 +376,9 @@ fn with<T>(
         f(pg, deadline)
     });
     // A call that ran out of time was cancelled, and its connection may
-    // still be finishing it: never reused.
-    if matches!(result, Err(Failed::Timeout)) {
+    // still be finishing it: never reused. Nor is one whose rows were
+    // left unread when the run ran out of memory.
+    if matches!(result, Err(Failed::Timeout | Failed::Stopped(_))) {
         OPEN.with(|open| open.borrow_mut().remove(&id));
     }
     result
@@ -812,40 +815,78 @@ fn prepare(pg: &mut Pg, deadline: Option<Instant>, text: &str) -> Result<Stateme
 /// columns.
 pub(crate) type Rows = (Vec<String>, Vec<Vec<Column>>);
 
-/// Runs a query that returns rows.
+/// Runs a query that returns rows. The rows are read one at a time, and
+/// `room` is asked, after each, whether the run has room for the rows
+/// read so far: a query returning more than the run's memory holds
+/// stops there ([`Failed::Stopped`]) rather than once every row is in.
 pub(crate) fn query(
     id: u64,
     url: &str,
     deadline: Option<Instant>,
     text: &str,
     values: &[(Value, TypeDesc)],
+    room: &dyn Fn(usize) -> Result<(), Trap>,
 ) -> Result<Rows, Failed> {
     with(id, url, deadline, |pg, deadline| {
         let statement = prepare(pg, deadline, text)?;
         let params = encode_all(&statement, values)?;
         let refs: Vec<&(dyn ToSql + Sync)> =
             params.iter().map(|p| p as &(dyn ToSql + Sync)).collect();
-        let rows = run(pg, deadline, pg.client.query(&statement, &refs))?;
         let names: Vec<String> = statement
             .columns()
             .iter()
             .map(|c| c.name().to_string())
             .collect();
-        let mut out = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let mut columns = Vec::with_capacity(names.len());
-            for (i, column) in statement.columns().iter().enumerate() {
-                let raw: Raw = row.try_get(i).map_err(|e| failed(&e))?;
-                columns.push(read_column(
-                    column.name(),
-                    column.type_(),
-                    raw.0.as_deref(),
-                )?);
+        let reading = async {
+            let stream = pg
+                .client
+                .query_raw(&statement, refs.iter().copied())
+                .await?;
+            let mut stream = std::pin::pin!(stream);
+            let mut out = Vec::new();
+            let mut held = 0usize;
+            while let Some(row) =
+                std::future::poll_fn(|cx| futures_core::Stream::poll_next(stream.as_mut(), cx))
+                    .await
+            {
+                let row = row?;
+                let columns = match read_row(&statement, &row) {
+                    Ok(columns) => columns,
+                    Err(failed) => return Ok(Err(failed)),
+                };
+                held = held.saturating_add(columns.iter().map(measure_read_column).sum::<usize>());
+                out.push(columns);
+                if let Err(trap) = room(held) {
+                    return Ok(Err(Failed::Stopped(trap)));
+                }
             }
-            out.push(columns);
-        }
+            Ok(Ok(out))
+        };
+        let out = run(pg, deadline, reading)??;
         Ok((names, out))
     })
+}
+
+/// A row's columns, read from the bytes Postgres sent.
+fn read_row(statement: &Statement, row: &tokio_postgres::Row) -> Result<Vec<Column>, Failed> {
+    let mut columns = Vec::with_capacity(statement.columns().len());
+    for (i, column) in statement.columns().iter().enumerate() {
+        let raw: Raw = row.try_get(i).map_err(|e| failed(&e))?;
+        columns.push(read_column(
+            column.name(),
+            column.type_(),
+            raw.0.as_deref(),
+        )?);
+    }
+    Ok(columns)
+}
+
+/// What a column read takes, as [`crate::sql::measure_column`] counts it.
+fn measure_read_column(column: &Column) -> usize {
+    match column {
+        Column::One(value) => crate::sql::measure_column(value),
+        Column::Array(items) => items.iter().map(crate::sql::measure_column).sum(),
+    }
 }
 
 /// Runs a query for its effect; the number of rows it touched.

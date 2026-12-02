@@ -3,18 +3,20 @@
 //!
 //! The checker has already parsed every pattern a program writes, so
 //! compiling one here only fails when a hole made it too large. A pattern
-//! is compiled once per distinct text and shared.
+//! is compiled once per distinct text and shared, while it's among the
+//! most recently used ([`crate::recent`]).
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use std::hash::{Hash, Hasher};
 
 use regex::Captures;
 use skate_bytecode::{Tag, TypeDesc};
+use skate_vm::heap::{estimate_array, estimate_text};
 use skate_vm::{Args, Piece, Resource, Template, Trap, Value, Vm};
 
+use crate::recent::Recent;
 use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
@@ -48,14 +50,14 @@ thread_local! {
     /// Patterns by text, compiled once: a literal in a function is
     /// evaluated on every call, and a top-level one is shared without its
     /// compiled form, which can't be frozen.
-    static CACHE: RefCell<HashMap<String, Pair>> = RefCell::new(HashMap::new());
+    static CACHE: RefCell<Recent<Pair>> = RefCell::new(Recent::new());
 }
 
 /// A pattern compiled to search, and to match the whole text.
 type Pair = (Rc<regex::Regex>, Rc<regex::Regex>);
 
 fn compile(source: &str) -> Result<Pair, Trap> {
-    if let Some(found) = CACHE.with(|cache| cache.borrow().get(source).cloned()) {
+    if let Some(found) = CACHE.with(|cache| cache.borrow_mut().find(source)) {
         return Ok(found);
     }
     let build = |text: &str| {
@@ -196,14 +198,12 @@ fn first_match(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 fn all_matches(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let pattern = this(vm, args)?;
-    let text = vm.arg(args, 1).as_str().to_string();
+    let text = vm.arg(args, 1).as_str();
     let limit = crate::string::limit(vm, args, 2, "matchAll")?.unwrap_or(usize::MAX);
-    let all: Vec<Value> = pattern
-        .search
-        .captures_iter(&text)
-        .take(limit)
-        .map(|captures| found(vm, &pattern, &text, &captures))
-        .collect();
+    let mut all = Vec::new();
+    for captures in pattern.search.captures_iter(text).take(limit) {
+        push_item_within(vm, &mut all, found(vm, &pattern, text, &captures))?;
+    }
     Ok(Value::array(all))
 }
 
@@ -219,7 +219,7 @@ fn matches(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// `\` are themselves.
 fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let pattern = this(vm, args)?;
-    let text = vm.arg(args, 1).as_str().to_string();
+    let text = vm.arg(args, 1).as_str();
     let to: Template = match vm.arg(args, 2) {
         Value::Template(template) => (***template).clone(),
         other => Template {
@@ -227,28 +227,61 @@ fn replace(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         },
     };
     let limit = crate::string::limit(vm, args, 3, "replace")?.unwrap_or(usize::MAX);
-    let mut out = String::with_capacity(text.len());
+    let mut out = String::new();
     let mut last = 0;
-    for captures in pattern.search.captures_iter(&text).take(limit) {
+    for captures in pattern.search.captures_iter(text).take(limit) {
         let whole = captures.get(0).expect("a match covers something");
-        out.push_str(&text[last..whole.start()]);
-        out.push_str(
-            &to.render_with(|name| group(&pattern.search, &captures, name).map(|g| g.as_str())),
-        );
+        push_within(vm, &mut out, &text[last..whole.start()])?;
+        let filled =
+            to.render_with(|name| group(&pattern.search, &captures, name).map(|g| g.as_str()));
+        push_within(vm, &mut out, &filled)?;
         last = whole.end();
     }
-    out.push_str(&text[last..]);
+    push_within(vm, &mut out, &text[last..])?;
     Ok(Value::str(out))
+}
+
+/// Adds `piece` to text a native is making, which is outside the run's
+/// count until it's done: when the text must grow, room is asked for
+/// what it grows to beside what it holds now (both are held while it
+/// moves), so it grows no further than the run's memory would hold it.
+fn push_within(vm: &Vm<'_>, out: &mut String, piece: &str) -> Result<(), Trap> {
+    let needed = out.len().saturating_add(piece.len());
+    if needed > out.capacity() {
+        let grown = needed.max(out.capacity().saturating_mul(2));
+        vm.room_for(estimate_text(grown.saturating_add(out.capacity())))?;
+        out.reserve_exact(grown - out.len());
+    }
+    out.push_str(piece);
+    Ok(())
 }
 
 fn split(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let pattern = this(vm, args)?;
-    let text = vm.arg(args, 1).as_str().to_string();
+    let text = vm.arg(args, 1).as_str();
     let limit = crate::string::limit(vm, args, 2, "split")?.unwrap_or(usize::MAX);
-    let parts: Vec<Value> = pattern
-        .search
-        .splitn(&text, limit)
-        .map(Value::str)
-        .collect();
+    let mut parts = Vec::new();
+    for part in pattern.search.splitn(text, limit) {
+        push_item_within(vm, &mut parts, Value::str(part))?;
+    }
     Ok(Value::array(parts))
+}
+
+/// Adds a value to an array a native is making. The values are counted
+/// as they're made, and the run's limits checked every 1,024; the array
+/// isn't counted until it's done, so when it must grow, room is asked
+/// for what it grows to beside what it holds now (both are held while
+/// it moves). A result built from many matches stops near the memory
+/// limit rather than once it's whole.
+fn push_item_within(vm: &Vm<'_>, items: &mut Vec<Value>, item: Value) -> Result<(), Trap> {
+    if items.len() % 1024 == 0 {
+        vm.check_limits()?;
+    }
+    if items.len() == items.capacity() {
+        let grown = items.capacity().saturating_mul(2).max(4);
+        vm.room_for(estimate_array(grown.saturating_add(items.capacity())))?;
+        items.reserve_exact(grown - items.len());
+    }
+    items.push(item);
+    Ok(())
 }

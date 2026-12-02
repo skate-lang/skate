@@ -196,6 +196,34 @@ do for you.
 - **A request's head has fixed limits**, each logged naming it when
   passed: 64KB in all and 100 headers (431), and an 8KB target, 256
   query parameters and 128 path segments (414).
+- **A standard function stops at the memory limit before it makes a
+  result that won't fit**, where it used to make the result and be
+  stopped after: under a 128MB limit, `padStart(500_000_000)` took
+  1.4GB, `split` on 8MB of commas 700MB, and `Json.decode` and
+  `Toml.decode` of 8MB of numbers 750MB and 1.5GB. `padStart`,
+  `padEnd`, `split`, `replace`, `join` and `toCodePoints` work out
+  their result's size first; `Json.decode` and a request's
+  `decodeJson`, and a regex's `split`, `replace` and `matchAll`, check
+  the limit as they go; `Toml.decode` asks room for the text's trees
+  before reading it; and `fetchAll` on SQLite or Postgres stops at the
+  row that won't fit, rather than after reading every row.
+- **`Toml.decode` refuses a number whose value can't be read** (an
+  integer past 64 bits, a float past `float`'s range such as `1e400`)
+  as an `InvalidToml` where it starts, as the TOML standard says; it
+  used to pass the text on, to be read or ignored by the type.
+- **A urlencoded form of more than 1,000 fields is an `InvalidForm`**,
+  as a multipart one of more than 1,000 parts is.
+- **Compiled regexes and routes are kept for the 256 used most
+  recently on each thread**, rather than every one ever compiled:
+  20,000 patterns built from a request's values held hundreds of
+  megabytes, outside any limit.
+- **`https://*` in `[network] destinations` connects to the address it
+  checked**: the host is looked up once, with the exchange's deadline,
+  so a name that answers differently a moment later can't reach a
+  private address. Multicast, reserved, benchmarking (`198.18.0.0/15`)
+  and `192.0.0.0/24` addresses are refused too, and so is an IPv6
+  address carrying a refused IPv4 one (NAT64, 6to4), and any
+  IPv4-compatible `::a.b.c.d`.
 
 - **A deeply nested value no longer crashes the server.** A linked
   list built in a loop, 100,000 nodes deep, overflowed the worker's

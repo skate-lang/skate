@@ -10,7 +10,6 @@
 //! would only see its type variable.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::rc::{Rc, Weak};
 
@@ -21,6 +20,7 @@ use skate_route::{Pattern, Relation};
 use skate_vm::heap::Counted;
 use skate_vm::{Args, Json, Location, Record, Resource, Trap, Value, Vm};
 
+use crate::recent::Recent;
 use crate::{Natives, panic, wrong};
 
 mod tree;
@@ -45,13 +45,14 @@ pub(crate) const NATIVES: Natives = &[
 const KIND: &str = "Route";
 
 thread_local! {
-    /// Patterns parsed and compiled, by their text.
-    static COMPILED: RefCell<HashMap<String, Rc<(Pattern, Regex)>>> = RefCell::new(HashMap::new());
+    /// Patterns parsed and compiled, by their text, while they're among
+    /// the most recently used ([`crate::recent`]).
+    static COMPILED: RefCell<Recent<Rc<(Pattern, Regex)>>> = RefCell::new(Recent::new());
 }
 
 /// The pattern and its regex, parsed once per thread.
 fn compiled(source: &str) -> Result<Rc<(Pattern, Regex)>, Trap> {
-    if let Some(found) = COMPILED.with(|c| c.borrow().get(source).cloned()) {
+    if let Some(found) = COMPILED.with(|c| c.borrow_mut().find(source)) {
         return Ok(found);
     }
     let pattern = skate_route::parse(source).map_err(|error| {
@@ -193,7 +194,7 @@ fn values(pattern: &Pattern, regex: &Regex, raw_path: &str) -> Option<Value> {
 
 /// The values read into the route's type, if they fit it.
 fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Value>, Trap> {
-    let Ok(params) = crate::json::decode_path(vm, ty, values) else {
+    let Ok(params) = crate::json::decode_path(vm, ty, values)? else {
         return Ok(None);
     };
     Ok(Some(crate::json::gated(vm, ty, params)?))

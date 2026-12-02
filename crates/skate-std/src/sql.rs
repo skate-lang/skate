@@ -667,6 +667,7 @@ fn pg_failure(
             Value::failure(error, Vec::new())
         }
         Failed::Timeout => return Err(crate::postgres::timeout(vm)),
+        Failed::Stopped(trap) => return Err(trap),
         Failed::Connect(reason) => {
             let error = vm.std_record(
                 "ConnectError",
@@ -987,6 +988,17 @@ pub(crate) enum Column {
 /// A result row's columns.
 type Row = Vec<Column>;
 
+/// What a column read takes: itself and its text or bytes. The value
+/// decoded from it takes about as much, once the column is dropped.
+pub(crate) fn measure_column(column: &SqlValue) -> usize {
+    let held = match column {
+        SqlValue::Text(text) => text.len(),
+        SqlValue::Blob(bytes) => bytes.len(),
+        _ => 0,
+    };
+    size_of::<Column>() + skate_vm::heap::estimate_text(held)
+}
+
 /// A query's column names, its rows, and its text (for errors).
 type Rows = (Vec<String>, Vec<Row>, String);
 
@@ -1005,6 +1017,7 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
             vm.deadline(),
             &text,
             &values,
+            &|bytes| vm.room_for(bytes),
         ) {
             Ok((names, all)) => Ok(Ok((names, all, text))),
             Err(failed) => pg_failure(vm, &resource, failed, &text).map(Err),
@@ -1014,6 +1027,11 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
         Ok(statement) => statement,
         Err(failure) => return Ok(Err(failure)),
     };
+    // The rows are outside the run's count until they're decoded, which
+    // makes values about their size: room for them is asked for as each
+    // is read, so a query returning more than the run's memory holds
+    // stops there rather than once every row is read.
+    let mut stopped = None;
     let ran = with_connection(vm, &resource, |connection| {
         let mut statement = connection.prepare(&text)?;
         let names: Vec<String> = statement
@@ -1024,15 +1042,25 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
         let count = names.len();
         let mut rows = statement.query(rusqlite::params_from_iter(values.iter()))?;
         let mut all = Vec::new();
+        let mut held = 0usize;
         while let Some(row) = rows.next()? {
             let mut columns = Vec::with_capacity(count);
             for i in 0..count {
-                columns.push(Column::One(SqlValue::from(row.get_ref(i)?)));
+                let column = SqlValue::from(row.get_ref(i)?);
+                held = held.saturating_add(measure_column(&column));
+                columns.push(Column::One(column));
             }
             all.push(columns);
+            if let Err(trap) = vm.room_for(held) {
+                stopped = Some(trap);
+                break;
+            }
         }
         Ok::<_, rusqlite::Error>((names, all))
     });
+    if let Some(trap) = stopped {
+        return Err(trap);
+    }
     match ran {
         Err(failure) => Ok(Err(failure)),
         Ok(Err(error)) => sqlite_failure(vm, error, &text).map(Err),
@@ -1047,8 +1075,11 @@ fn fetch_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let ty = row_type(vm, args)?;
     let mut decoded = Vec::with_capacity(found.len());
-    for row in &found {
-        match decode_row(vm, &ty, &names, row) {
+    // Each row read is dropped once its value is made, so the two
+    // together take about what the rows did when they were read.
+    for row in found {
+        vm.check_limits()?;
+        match decode_row(vm, &ty, &names, &row) {
             Ok(value) => decoded.push(crate::json::gated(vm, &ty, value)?),
             Err(failure) => return Ok(failure),
         }

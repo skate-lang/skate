@@ -183,6 +183,18 @@ fn join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Array(items) = vm.arg(args, 0) else {
         return Err(wrong("joined a value that isn't an array"));
     };
+    // Measured first, so text too long for the run's memory is refused
+    // before it's made.
+    let length = items
+        .iter()
+        .map(|item| item.as_str().len())
+        .fold(0usize, usize::saturating_add)
+        .saturating_add(
+            separator
+                .len()
+                .saturating_mul(items.len().saturating_sub(1)),
+        );
+    vm.room_for(skate_vm::heap::estimate_text(length))?;
     let parts: Vec<&str> = items.iter().map(Value::as_str).collect();
     Ok(Value::str(parts.join(&separator)))
 }

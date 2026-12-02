@@ -254,7 +254,7 @@ fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         })
         .collect();
     let shape = Value::json(Json::Object(object));
-    match crate::json::decode_query(vm, &ty, &shape, max) {
+    match crate::json::decode_query(vm, &ty, &shape, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidQuery", issues)),
         Ok(value) => {
             let value = crate::json::gated(vm, &ty, value)?;
@@ -436,7 +436,7 @@ fn url_parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// An absolute URL's parts, as `Url.parse` reads them.
-pub(crate) struct UrlParts {
+pub struct UrlParts {
     pub scheme: String,
     pub host: String,
     pub port: i64,
@@ -445,7 +445,7 @@ pub(crate) struct UrlParts {
 }
 
 /// Reads `scheme://host[:port][/path][?query]`; `Err((reason, at))`.
-pub(crate) fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
+pub fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Err(("it has no `scheme://`".to_string(), 0));
     };
@@ -629,14 +629,14 @@ fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// or query doesn't decode to UTF-8 (400); a URL the program parsed or
 /// built may still hold one, whose bytes that aren't UTF-8 become
 /// U+FFFD.
-pub(crate) fn path_decode(text: &str) -> String {
+pub fn path_decode(text: &str) -> String {
     percent_decode(text, false)
 }
 
 /// A query string part decoded: `+` is a space and `%XX` a byte; a
 /// broken escape stays as written (the server has refused a request
 /// with one).
-fn query_decode(text: &str) -> String {
+pub fn query_decode(text: &str) -> String {
     percent_decode(text, true)
 }
 
@@ -1241,7 +1241,7 @@ fn message_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let body = body.to_string();
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
-    match crate::json::decode_text(vm, &ty, &body, max) {
+    match crate::json::decode_text(vm, &ty, &body, max)? {
         // Text that isn't JSON, from a request: the client's mistake.
         Err(crate::json::Failed::Invalid(failure)) => Ok(as_json_body(vm, failure)),
         Err(crate::json::Failed::Issues(issues)) => {
@@ -1300,17 +1300,18 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let content_type = header(vm, &message, "content-type").unwrap_or_default();
     let multipart = is_multipart(&content_type);
+    // Either reader copies at most the body's bytes into its fields and
+    // files, outside the run's count until they're made into values.
+    vm.room_for(body.len())?;
     let fields = if multipart {
         multipart_fields(vm, &content_type, &body)
     } else {
-        form_pairs(&body)
-            .map(|pairs| {
-                pairs
-                    .into_iter()
-                    .map(|(name, value)| (name, Value::json(Json::String(value))))
-                    .collect()
-            })
-            .map_err(|(reason, at)| (reason.to_string(), at))
+        form_pairs(&body).map(|pairs| {
+            pairs
+                .into_iter()
+                .map(|(name, value)| (name, Value::json(Json::String(value))))
+                .collect()
+        })
     };
     let fields = match fields {
         Ok(fields) => fields,
@@ -1328,7 +1329,7 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let shape = form_shape(fields);
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
-    match crate::json::decode_form(vm, &ty, &shape, multipart, max) {
+    match crate::json::decode_form(vm, &ty, &shape, multipart, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
         Ok(value) => {
             let value = crate::json::gated(vm, &ty, value)?;
@@ -1337,11 +1338,18 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
+/// The most fields a urlencoded body may have, as a multipart one may
+/// have [`crate::multipart::PARTS`] parts: a field costs little to send
+/// and something to keep, so a body of nothing but `a&a&a` is refused
+/// rather than read.
+pub const FIELDS: usize = 1000;
+
 /// A urlencoded body's name/value pairs, escapes undone. Strict on
 /// purpose: a `%` that isn't followed by two hex digits, or bytes that
 /// aren't UTF-8 once decoded, are refused rather than passed through
-/// mangled, which is what a lenient reader does.
-fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (&'static str, usize)> {
+/// mangled, which is what a lenient reader does; so is a body with more
+/// than [`FIELDS`] fields.
+pub fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (String, usize)> {
     let mut pairs = Vec::new();
     let mut at = 0;
     for part in body.split(|&byte| byte == b'&') {
@@ -1350,12 +1358,16 @@ fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (&'static str, usize
         if part.is_empty() {
             continue;
         }
+        if pairs.len() == FIELDS {
+            return Err((format!("it has more than {FIELDS} fields"), start));
+        }
         let (name, value) = match part.iter().position(|&byte| byte == b'=') {
             Some(i) => (&part[..i], &part[i + 1..]),
             None => (part, &part[part.len()..]),
         };
-        let name = form_decode(name, start)?;
-        let value = form_decode(value, start + part.len() - value.len())?;
+        let refused = |(reason, at): (&str, usize)| (reason.to_string(), at);
+        let name = form_decode(name, start).map_err(refused)?;
+        let value = form_decode(value, start + part.len() - value.len()).map_err(refused)?;
         pairs.push((name, value));
     }
     Ok(pairs)
@@ -1556,7 +1568,26 @@ fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, 
 
 #[cfg(test)]
 mod tests {
-    use super::{essence, is_json, is_multipart, is_urlencoded};
+    use super::{FIELDS, essence, form_pairs, is_json, is_multipart, is_urlencoded};
+
+    /// A urlencoded body is read with up to [`FIELDS`] fields and
+    /// refused with one more, at the byte where the one too many starts.
+    /// Empty fields (`a&&b`) send nothing and aren't counted.
+    #[test]
+    fn a_form_holds_at_most_a_thousand_fields() {
+        let exactly = vec!["a=1"; FIELDS].join("&");
+        assert_eq!(form_pairs(exactly.as_bytes()).map(|p| p.len()), Ok(FIELDS));
+        let with_gaps = vec!["a=1"; FIELDS].join("&&");
+        assert_eq!(
+            form_pairs(with_gaps.as_bytes()).map(|p| p.len()),
+            Ok(FIELDS)
+        );
+        let many = vec!["a=1"; FIELDS + 1].join("&");
+        assert_eq!(
+            form_pairs(many.as_bytes()),
+            Err((format!("it has more than {FIELDS} fields"), 4 * FIELDS))
+        );
+    }
 
     /// The three predicates behind `bodyFormat`, each against the
     /// nearest wrong answer: a prefix of the right type, the right type

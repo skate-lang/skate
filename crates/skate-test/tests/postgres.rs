@@ -17,6 +17,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Counts every allocation, for a run's peak (`rows_past_the_memory_limit_stop_as_they_arrive`).
+#[global_allocator]
+static PEAK: peak_alloc::PeakAlloc = peak_alloc::PeakAlloc;
+
 struct Server {
     tcp: String,
     socket: Option<String>,
@@ -335,6 +339,7 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
             SLEEP.as_secs()
         ),
         Duration::from_millis(300),
+        None,
     );
     let started = Instant::now();
     let reports = skate_program::testing::run_tests(&sleeps.loaded, sleeps.limits);
@@ -361,6 +366,7 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     ) ?? panic('count');
     assertEqual(running, 0);",
         CANCELLED_WITHIN,
+        None,
     );
     let deadline = started + took + CANCELLED_WITHIN;
     loop {
@@ -376,15 +382,71 @@ fn a_query_is_cancelled_when_the_run_runs_out_of_time() {
     }
 }
 
+/// Rows that don't fit the run's memory stop the run as they arrive,
+/// not once every row is in: 200,000 rows of 1,000 bytes are about 200MB,
+/// which the driver once read whole before the run's count saw them.
+/// The process's own peak is read ([`PEAK`]), and the connection whose
+/// rows were left unread isn't given to the next run.
+#[test]
+fn rows_past_the_memory_limit_stop_as_they_arrive() {
+    const LIMIT: usize = 16 << 20;
+    let Some(server) = share_server() else { return };
+    let many = run_one_test(
+        server,
+        "constant rows = db.fetchAll(
+        string,
+        sql`SELECT repeat('x', 1000) FROM generate_series(1, 200000)`,
+    ) ?? panic('rows');
+    assertEqual(rows.length, 200000);",
+        Duration::from_secs(30),
+        Some(LIMIT),
+    );
+    PEAK.reset_peak_usage();
+    let before = PEAK.current_usage();
+    let reports = skate_program::testing::run_tests(&many.loaded, many.limits);
+    let peak = PEAK.peak_usage().saturating_sub(before);
+    let stopped = reports[0].tests[0]
+        .failure
+        .as_ref()
+        .expect("the rows don't fit");
+    assert_eq!(
+        stopped.kind,
+        skate_vm::TrapKind::MemoryLimit,
+        "{}",
+        stopped.message
+    );
+    assert!(
+        peak < 3 * LIMIT,
+        "peaked at {}MB under a {}MB limit",
+        peak >> 20,
+        LIMIT >> 20
+    );
+    // The nearest wrong answer: rows that fit are all read, on the
+    // same server after the stopped query.
+    let few = run_one_test(
+        server,
+        "constant rows = db.fetchAll(
+        string,
+        sql`SELECT repeat('x', 1000) FROM generate_series(1, 1000)`,
+    ) ?? panic('rows');
+    assertEqual(rows.length, 1000);",
+        Duration::from_secs(30),
+        Some(LIMIT),
+    );
+    let reports = skate_program::testing::run_tests(&few.loaded, few.limits);
+    assert_eq!(reports[0].tests[0].failure, None);
+}
+
 /// A project whose one test file has one test, `body`, with `db` a
-/// handle on the server, loaded to run under a `time` limit.
+/// handle on the server, loaded to run under a `time` limit and a
+/// `memory` one.
 struct OneTest {
     _dir: tempfile::TempDir,
     loaded: skate_program::Loaded,
     limits: skate_vm::Limits,
 }
 
-fn run_one_test(server: &Server, body: &str, time: Duration) -> OneTest {
+fn run_one_test(server: &Server, body: &str, time: Duration, memory: Option<usize>) -> OneTest {
     let dir = tempfile::tempdir().expect("a temporary project");
     std::fs::create_dir(dir.path().join("src")).expect("src/");
     std::fs::write(
@@ -419,7 +481,7 @@ test('runs', () => {{
         max_frames: 10_000,
         max_native_depth: 64,
         time: Some(time),
-        memory: None,
+        memory,
         checked: true,
     };
     let loaded = skate_program::load_with(

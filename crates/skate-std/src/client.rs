@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Read;
-use std::net::{IpAddr, ToSocketAddrs};
+use std::net::IpAddr;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 use skate_config::Destination;
 use skate_log::Level;
 use skate_vm::{Args, Resource, Trap, Value, Vm};
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
 use crate::http::{destination_text, parse_absolute};
 use crate::{Natives, panic, wrong};
@@ -463,34 +465,106 @@ fn host_header(client: &Client) -> String {
     }
 }
 
-/// Whether an address is one `https://*` may not reach: loopback, private,
-/// link-local, unspecified, and their IPv6 counterparts.
-fn private(address: IpAddr) -> bool {
+/// Whether an address is one `https://*` may not reach: loopback,
+/// private, shared (carrier-grade NAT), link-local, unspecified,
+/// multicast, reserved and broadcast, benchmarking (`198.18.0.0/15`) and
+/// IETF protocol assignments (`192.0.0.0/24`), and their IPv6
+/// counterparts. An IPv6 address that carries an IPv4 one (mapped
+/// `::ffff:a.b.c.d`, NAT64 `64:ff9b::/96`, 6to4 `2002::/16`) is judged
+/// by the IPv4 address it carries; the deprecated IPv4-compatible
+/// `::a.b.c.d` is refused whole.
+fn is_private(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(v4) => {
+            let [a, b, c, _] = v4.octets();
             v4.is_loopback()
                 || v4.is_private()
                 || v4.is_link_local()
                 || v4.is_unspecified()
-                || v4.is_broadcast()
-                || v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1])
-                || v4.octets()[0] == 0
+                || v4.is_multicast()
+                || a == 0
+                || a >= 240
+                || a == 100 && (64..128).contains(&b)
+                || a == 198 && (b == 18 || b == 19)
+                || a == 192 && b == 0 && c == 0
         }
         IpAddr::V6(v6) => {
+            let segments = v6.segments();
+            let carried = |high: u16, low: u16| {
+                let [a, b] = high.to_be_bytes();
+                let [c, d] = low.to_be_bytes();
+                is_private(IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d)))
+            };
             v6.is_loopback()
                 || v6.is_unspecified()
-                || (v6.segments()[0] & 0xfe00) == 0xfc00
-                || (v6.segments()[0] & 0xffc0) == 0xfe80
+                || v6.is_multicast()
+                || (segments[0] & 0xfe00) == 0xfc00
+                || (segments[0] & 0xffc0) == 0xfe80
                 || v6
                     .to_ipv4_mapped()
-                    .is_some_and(|v4| private(IpAddr::V4(v4)))
+                    .is_some_and(|v4| is_private(IpAddr::V4(v4)))
+                // IPv4-compatible: the first 96 bits are zero.
+                || segments[..6] == [0; 6]
+                || segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] && carried(segments[6], segments[7])
+                || segments[0] == 0x2002 && carried(segments[1], segments[2])
         }
     }
 }
 
-fn agent() -> &'static ureq::Agent {
+/// Finds a host's addresses for a client limited to public ones
+/// (`https://*`), refusing a host with any private address. The
+/// connection is made to the addresses it returns, so the name is looked
+/// up once: a name whose answer changes between a check and a second
+/// lookup (DNS rebinding) can't swap in a private address. The URL is
+/// unchanged, so TLS is checked against the name, and `Host` is the name.
+/// The lookup has the exchange's deadline, as every lookup does.
+#[derive(Debug)]
+struct PublicOnly;
+
+/// Why a host was refused: its name, for the message.
+#[derive(Debug)]
+struct PrivateHost(String);
+
+impl std::fmt::Display for PrivateHost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "`{}` resolves to a private address, which `https://*` doesn't allow: list it in `[network] destinations` by name",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for PrivateHost {}
+
+impl Resolver for PublicOnly {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let found = DefaultResolver::default().resolve(uri, config, timeout)?;
+        refuse_private(uri.host().unwrap_or_default(), &found)?;
+        Ok(found)
+    }
+}
+
+/// The refusal for a host when any of its addresses is private.
+fn refuse_private(host: &str, addresses: &[std::net::SocketAddr]) -> Result<(), ureq::Error> {
+    if addresses.iter().any(|address| is_private(address.ip())) {
+        let host = host.trim_matches(['[', ']']).to_string();
+        return Err(ureq::Error::Other(Box::new(PrivateHost(host))));
+    }
+    Ok(())
+}
+
+/// The agent every client sends with, and the one for clients limited
+/// to public addresses, which differs only in how it finds a host.
+fn agent(public_only: bool) -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| {
+    static PUBLIC: OnceLock<ureq::Agent> = OnceLock::new();
+    let make = || {
         let crypto = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
@@ -504,8 +578,14 @@ fn agent() -> &'static ureq::Agent {
             .http_status_as_error(false)
             .user_agent("skate")
             .build()
-            .new_agent()
-    })
+    };
+    if public_only {
+        PUBLIC.get_or_init(|| {
+            ureq::Agent::with_parts(make(), DefaultConnector::default(), PublicOnly)
+        })
+    } else {
+        AGENT.get_or_init(|| make().new_agent())
+    }
 }
 
 /// Methods a retry may repeat without doing the work twice.
@@ -611,20 +691,6 @@ fn once(
             timed_out: true,
         };
     }
-    if client.public_only {
-        let addresses = (client.host.trim_matches(['[', ']']), client.port).to_socket_addrs();
-        match addresses {
-            Ok(mut addresses) => {
-                if addresses.any(|a| private(a.ip())) {
-                    return Outcome::Connect(format!(
-                        "`{}` resolves to a private address, which `https://*` doesn't allow: list it in `[network] destinations` by name",
-                        client.host
-                    ));
-                }
-            }
-            Err(error) => return Outcome::Connect(format!("couldn't find the host: {error}")),
-        }
-    }
     let url = format!("{}{target}", client.destination);
     let mut builder = ureq::http::Request::builder().method(method).uri(&url);
     for (name, value) in headers {
@@ -639,11 +705,12 @@ fn once(
             };
         }
     };
-    let configured = agent()
+    let agent = agent(client.public_only);
+    let configured = agent
         .configure_request(request)
         .timeout_global(Some(timeout))
         .build();
-    let mut response = match agent().run(configured) {
+    let mut response = match agent.run(configured) {
         Ok(response) => response,
         Err(error) => return failure(error, timeout),
     };
@@ -735,6 +802,9 @@ fn failure(error: ureq::Error, timeout: Duration) -> Outcome {
                 },
             },
         },
+        ureq::Error::Other(error) if error.is::<PrivateHost>() => {
+            Outcome::Connect(error.to_string())
+        }
         ureq::Error::BodyExceedsLimit(_) => Outcome::Transfer {
             reason: "the reply is larger than the client's `maxResponseBytes`".to_string(),
             timed_out: false,
@@ -769,7 +839,7 @@ fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(Value::failure(error, Vec::new()));
     };
     let text = text.to_string();
-    match crate::json::decode_text(vm, &ty, &text, max) {
+    match crate::json::decode_text(vm, &ty, &text, max)? {
         Ok(value) => crate::json::gated(vm, &ty, value),
         Err(crate::json::Failed::Invalid(failure)) => Ok(failure),
         Err(crate::json::Failed::Issues(issues)) => {
@@ -792,4 +862,79 @@ fn intercept(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn read_requests(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
     let all = REQUESTED.with(|r| r.borrow().clone());
     Ok(Value::array(all))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PrivateHost, is_private, refuse_private};
+    use std::net::IpAddr;
+
+    fn check(address: &str) -> bool {
+        is_private(address.parse::<IpAddr>().expect("an address"))
+    }
+
+    /// Each range `https://*` refuses, at an address inside it and at
+    /// the nearest one outside, which is public.
+    #[test]
+    fn each_refused_range_ends_where_it_says() {
+        let ranges = [
+            // (inside, just outside)
+            ("0.255.255.255", "1.0.0.0"),
+            ("10.255.255.255", "11.0.0.0"),
+            ("100.64.0.0", "100.63.255.255"),
+            ("100.127.255.255", "100.128.0.0"),
+            ("127.0.0.1", "128.0.0.0"),
+            ("169.254.0.0", "169.253.255.255"),
+            ("172.16.0.0", "172.15.255.255"),
+            ("172.31.255.255", "172.32.0.0"),
+            ("192.0.0.0", "191.255.255.255"),
+            ("192.0.0.255", "192.0.1.0"),
+            ("192.168.0.0", "192.167.255.255"),
+            ("198.18.0.0", "198.17.255.255"),
+            ("198.19.255.255", "198.20.0.0"),
+            ("224.0.0.0", "223.255.255.255"),
+            ("239.255.255.255", "223.255.255.255"),
+            ("240.0.0.0", "223.255.255.255"),
+            ("255.255.255.255", "223.255.255.255"),
+            ("::1", "::2:0:0"),
+            ("::", "1::"),
+            // IPv4-compatible, refused whole, public IPv4 or not.
+            ("::8.8.8.8", "::1:0:0"),
+            ("::ffff:127.0.0.1", "::ffff:8.8.8.8"),
+            ("fc00::", "fbff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
+            ("fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "fe00::"),
+            ("fe80::", "fe7f:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
+            ("febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", "fec0::"),
+            ("ff00::", "feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
+            // NAT64 and 6to4 carry an IPv4 address: judged by it, and
+            // only inside their prefix.
+            ("64:ff9b::127.0.0.1", "64:ff9b::8.8.8.8"),
+            ("64:ff9b::10.0.0.1", "64:ff9b:0:0:0:1:a00:1"),
+            ("2002:7f00:1::", "2002:808:808::"),
+            ("2002:c0a8:1::", "2003:c0a8:1::"),
+        ];
+        for (inside, outside) in ranges {
+            assert!(check(inside), "{inside} should be refused");
+            assert!(!check(outside), "{outside} should be allowed");
+        }
+    }
+
+    /// One private address among a host's refuses the host, named as
+    /// written without its brackets.
+    #[test]
+    fn a_host_with_any_private_address_is_refused() {
+        let public = "8.8.8.8:443".parse().unwrap();
+        let private = "[::1]:443".parse().unwrap();
+        assert!(refuse_private("example.com", &[public]).is_ok());
+        let refused = refuse_private("[::1]", &[public, private]).unwrap_err();
+        let ureq::Error::Other(error) = refused else {
+            panic!("{refused}");
+        };
+        assert_eq!(
+            error
+                .downcast_ref::<PrivateHost>()
+                .map(|host| host.0.as_str()),
+            Some("::1")
+        );
+    }
 }

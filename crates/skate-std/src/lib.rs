@@ -34,13 +34,14 @@ pub mod json;
 pub mod lock;
 mod log;
 mod markdown;
-mod multipart;
+pub mod multipart;
 pub mod network;
 mod number;
 mod postgres;
 mod process;
 pub use process::set_profile;
 mod qr;
+mod recent;
 mod redis;
 mod regex;
 mod route;
@@ -54,7 +55,7 @@ pub mod testing;
 pub mod timers;
 mod timestamp;
 mod tls;
-mod toml;
+pub mod toml;
 pub mod websocket;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`

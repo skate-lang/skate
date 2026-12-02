@@ -132,44 +132,148 @@ fn index.read (src/index.sk8) params=2 captures=0 frame=53
    78  Unreachable
    79  Return r11
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=28
-    ; () => { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } }
-    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
-    0  LoadConst r8, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 69:24
-    1  LoadGlobal r9, g15 urlencoded        ; 69:82
-    2  Call r8, index.read                  ; 69:19
-    3  Move r0, r8
-    4  LoadConst r10, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 71:23
-    5  LoadGlobal r11, g15 urlencoded       ; 71:71
-    6  Call r10, index.read                 ; 71:18
-    7  Move r1, r10
-    8  LoadConst r12, "name=Ada&message=x&votes=lots&tags=a" ; 75:26
-    9  LoadGlobal r13, g15 urlencoded       ; 75:66
-   10  Call r12, index.read                 ; 75:21
-   11  Move r2, r12
-   12  LoadConst r14, "name=Ada&votes=1&tags=a" ; 76:23
-   13  LoadGlobal r15, g15 urlencoded       ; 76:50
-   14  Call r14, index.read                 ; 76:18
-   15  Move r3, r14
-   16  LoadConst r16, "name=Ada&message=x&votes=1&tags=a" ; 79:25
-   17  LoadConst r17, "multipart/form-data" ; 79:62
-   18  Call r16, index.read                 ; 79:20
-   19  Move r4, r16
-   20  LoadConst r18, "name=Ada&message=%zz&votes=1&tags=a" ; 82:20
-   21  LoadGlobal r19, g15 urlencoded       ; 82:59
-   22  Call r18, index.read                 ; 82:15
-   23  Move r5, r18
-   24  Call r20, uploads.uploads            ; 83:18
-   25  Move r6, r20
-   26  Move r21, r1                         ; 71:18
-   27  Move r22, r3                         ; 76:18
-   28  Move r23, r4                         ; 79:20
-   29  Move r24, r2                         ; 75:21
-   30  Move r25, r0                         ; 69:19
-   31  Move r26, r5                         ; 82:15
-   32  Move r27, r6                         ; 83:18
-   33  MakeRecord r7, { escaped: string, missing: string, multipart: string, notANumber: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } }, r21 ; 66:12
-   34  Return r7
+fn index.makeFields (src/index.sk8) params=1 captures=0 frame=4
+    ; (count: integer) => string
+    ; r0=count r1=body r2=made
+    0  LoadConst r1, "name=Ada&message=x&votes=1" ; 42:20
+    1  LoadInt r2, 3                        ; 43:20
+    2  CmpS64 r3, r2, r0, <                 ; 44:12
+    3  JumpIfFalse r3, -> 9
+    4  LoadConst r3, "&tags=a"              ; 45:23
+    5  ConcatStr r1, r1, r3                 ; 45:16
+    6  LoadInt r3, 1                        ; 46:17
+    7  AddS64 r2, r2, r3                    ; 46:9
+    8  Jump -> 2
+    9  Move r3, r1                          ; 48:12
+   10  Return r3
+
+fn index.countTags (src/index.sk8) params=1 captures=0 frame=45
+    ; (body: string) => string
+    ; r0=body r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=matched r6=e r7=e r8=e r9=signed
+    0  Move r11, r0                         ; 53:28
+    1  LoadGlobal r12, g15 urlencoded       ; 53:34
+    2  Call r11, index.posted               ; 53:21
+    3  Move r1, r11
+    4  LoadConst r2, type Signing           ; 53:57
+    5  Copy r13, r1                         ; 53:21
+    6  Copy r14, r2                         ; 53:57
+    7  Call r13, @skate.http.decodeForm#default.maxIssues ; 53:21
+    8  Move r3, r13
+    9  Copy r15, r1
+   10  Move r16, r2                         ; 53:57
+   11  Copy r17, r3                         ; 53:21
+   12  Call r15, @skate.http.decodeForm#default.rules
+   13  Move r4, r15
+   14  Move r18, r1
+   15  LoadConst r19, type Signing          ; 53:57
+   16  Move r20, r3                         ; 53:21
+   17  Move r21, r4
+   18  Call r18, @skate.http.Request.decodeForm ; 53:46
+   19  Move r5, r18
+   20  IsFailure r23, r5                    ; 53:14
+   21  LoadBool r22, false
+   22  JumpIfFalse r23, -> 25
+   23  UnwrapFailure r24, r5
+   24  IsTag r22, r24, UnsupportedMediaType
+   25  JumpIfFalse r22, -> 31
+   26  UnwrapFailure r6, r5
+   27  Move r25, r6                         ; 54:32
+   28  Call r25, @skate.http.UnsupportedMediaType.message ; 54:34
+   29  Move r10, r25
+   30  Jump -> 72                           ; 53:14
+   31  IsFailure r27, r5
+   32  LoadBool r26, false
+   33  JumpIfFalse r27, -> 36
+   34  UnwrapFailure r28, r5
+   35  IsTag r26, r28, InvalidForm
+   36  JumpIfFalse r26, -> 42
+   37  UnwrapFailure r7, r5
+   38  Move r29, r7                         ; 55:23
+   39  Call r29, @skate.http.InvalidForm.message ; 55:25
+   40  Move r10, r29
+   41  Jump -> 72                           ; 53:14
+   42  IsFailure r31, r5
+   43  LoadBool r30, false
+   44  JumpIfFalse r31, -> 47
+   45  UnwrapFailure r32, r5
+   46  IsTag r30, r32, InvalidBody
+   47  JumpIfFalse r30, -> 53
+   48  UnwrapFailure r8, r5
+   49  Move r33, r8                         ; 56:23
+   50  Call r33, @skate.errors.DecodeError.message ; 56:25
+   51  Move r10, r33
+   52  Jump -> 72                           ; 53:14
+   53  IsFailure r35, r5
+   54  LoadBool r34, false
+   55  JumpIfTrue r35, -> 58
+   56  UnwrapOk r36, r5
+   57  IsTag r34, r36, Signing
+   58  JumpIfFalse r34, -> 71
+   59  UnwrapOk r9, r5
+   60  GetField r39, r9, .name, #0          ; 57:26
+   61  LoadConst r40, "/"                   ; 57:24
+   62  ConcatStr r38, r39, r40
+   63  GetField r43, r9, .tags, #3          ; 57:40
+   64  Call r43, @skate.array.$Item[].length ; 57:52
+   65  Move r42, r43
+   66  ToText r41, r42, s64
+   67  ConcatStr r37, r38, r41              ; 57:24
+   68  LoadConst r44, " tags"
+   69  ConcatStr r10, r37, r44
+   70  Jump -> 72                           ; 53:14
+   71  Unreachable
+   72  Return r10
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=36
+    ; () => { escaped: string, fieldsUpToTheCap: string, missing: string, multipart: string, notANumber: string, oneFieldOver: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } }
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written r8=written
+    0  LoadConst r10, "name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b" ; 91:24
+    1  LoadGlobal r11, g15 urlencoded       ; 91:82
+    2  Call r10, index.read                 ; 91:19
+    3  Move r0, r10
+    4  LoadConst r12, "name=Ada&message=caf%C3%A9&votes=3&tags=solo" ; 93:23
+    5  LoadGlobal r13, g15 urlencoded       ; 93:71
+    6  Call r12, index.read                 ; 93:18
+    7  Move r1, r12
+    8  LoadConst r14, "name=Ada&message=x&votes=lots&tags=a" ; 97:26
+    9  LoadGlobal r15, g15 urlencoded       ; 97:66
+   10  Call r14, index.read                 ; 97:21
+   11  Move r2, r14
+   12  LoadConst r16, "name=Ada&votes=1&tags=a" ; 98:23
+   13  LoadGlobal r17, g15 urlencoded       ; 98:50
+   14  Call r16, index.read                 ; 98:18
+   15  Move r3, r16
+   16  LoadConst r18, "name=Ada&message=x&votes=1&tags=a" ; 101:25
+   17  LoadConst r19, "multipart/form-data" ; 101:62
+   18  Call r18, index.read                 ; 101:20
+   19  Move r4, r18
+   20  LoadConst r20, "name=Ada&message=%zz&votes=1&tags=a" ; 104:20
+   21  LoadGlobal r21, g15 urlencoded       ; 104:59
+   22  Call r20, index.read                 ; 104:15
+   23  Move r5, r20
+   24  LoadInt r23, 1000                    ; 107:48
+   25  Call r23, index.makeFields           ; 107:37
+   26  Move r22, r23
+   27  Call r22, index.countTags            ; 107:27
+   28  Move r6, r22
+   29  LoadInt r25, 1001                    ; 108:44
+   30  Call r25, index.makeFields           ; 108:33
+   31  Move r24, r25
+   32  Call r24, index.countTags            ; 108:23
+   33  Move r7, r24
+   34  Call r26, uploads.uploads            ; 109:18
+   35  Move r8, r26
+   36  Move r27, r1                         ; 93:18
+   37  Move r28, r6                         ; 107:27
+   38  Move r29, r3                         ; 98:18
+   39  Move r30, r4                         ; 101:20
+   40  Move r31, r2                         ; 97:21
+   41  Move r32, r7                         ; 108:23
+   42  Move r33, r0                         ; 91:19
+   43  Move r34, r5                         ; 104:15
+   44  Move r35, r8                         ; 109:18
+   45  MakeRecord r9, { escaped: string, fieldsUpToTheCap: string, missing: string, multipart: string, notANumber: string, oneFieldOver: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } }, r27 ; 88:12
+   46  Return r9
 
 fn uploads.part (src/uploads.sk8) params=2 captures=0 frame=17
     ; (disposition: string, contents: bytes) => bytes

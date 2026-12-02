@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.toml.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { edge: '9999-12-30T22:00:00Z', generic: 'the value should be `Json`, which `Toml.decode` doesn\\'t read: TOML has dates and times that JSON can\\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\\'s the number 65536', '/pages/0/path should be `string`, but it\\'s missing', '/published should be `Timestamp`, but it\\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\\'s missing'], moments: ['/opens should be `string`, but it\\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \\'09:00:00\\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\\'s the local time 17:00:00', '/updated should be `string`, but it\\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \\'2026-11-23T09:30:00Z\\', to read it as a `string`', '/starts should be `Timestamp`, but it\\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\\'s the offset date-time 9999-12-30T22:00:01Z, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z', '/count should be `integer`, but it\\'s the local date 2026-11-23'], name: 'Manual', numbers: { issues: ['/count should be `integer`, but it\\'s the float 3.0: write 3, since TOML reads a number with a `.` or an exponent as a float', '/zero should be `integer`, but it\\'s the float -0.0: write 0, since TOML reads a number with a `.` or an exponent as a float', '/port should be `u16`, but it\\'s the float 1e3: write 1000, since TOML reads a number with a `.` or an exponent as a float', '/half should be `integer`, but it\\'s the float 3.5', '/wide should be `u8`, but it\\'s the float 3e2', '/maybe should be `null | integer`, but it\\'s the float 2.0'], read: Measures { count: 3, ratio: 3.0, scale: 2.5 } }, offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }"
+  COMMENT "// expect: { edge: '9999-12-30T22:00:00Z', generic: 'the value should be `Json`, which `Toml.decode` doesn\\'t read: TOML has dates and times that JSON can\\'t hold, so name the shape with a record, array or `Map` type', invalid: '2:9 invalid TOML at line 2, column 9: string values must be quoted, expected literal string', issues: ['/server/port should be `u16`, but it\\'s the number 65536', '/pages/0/path should be `string`, but it\\'s missing', '/published should be `Timestamp`, but it\\'s the local date 2026-11-23: Skate has no type for a local date yet, so give it a time and an offset, such as 2026-11-23T00:00:00Z', '/prices should be `Map<string, decimal>`, but it\\'s missing'], moments: ['/opens should be `string`, but it\\'s the local time 09:00:00: Skate has no type for a local time yet, so quote it, \\'09:00:00\\', to read it as a `string`', '/closes should be `null | Timestamp`, but it\\'s the local time 17:00:00', '/updated should be `string`, but it\\'s the offset date-time 2026-11-23T09:30:00Z; quote it, \\'2026-11-23T09:30:00Z\\', to read it as a `string`', '/starts should be `Timestamp`, but it\\'s the local date-time 2026-11-23T09:00:00, which has no offset: Skate has no type for a local date-time yet, so add the offset, such as 2026-11-23T09:00:00Z for UTC', '/leap should be `Timestamp`, but it\\'s the offset date-time 2016-12-31T23:59:60Z, a leap second, which a `Timestamp` has none of; write the second before it, :59', '/last should be `Timestamp`, but it\\'s the offset date-time 9999-12-30T22:00:01Z, which is after the last instant a `Timestamp` holds, 9999-12-30T22:00:00.999999Z', '/count should be `integer`, but it\\'s the local date 2026-11-23'], name: 'Manual', numbers: { issues: ['/count should be `integer`, but it\\'s the float 3.0: write 3, since TOML reads a number with a `.` or an exponent as a float', '/zero should be `integer`, but it\\'s the float -0.0: write 0, since TOML reads a number with a `.` or an exponent as a float', '/port should be `u16`, but it\\'s the float 1e3: write 1000, since TOML reads a number with a `.` or an exponent as a float', '/half should be `integer`, but it\\'s the float 3.5', '/wide should be `u8`, but it\\'s the float 3e2', '/maybe should be `null | integer`, but it\\'s the float 2.0'], read: Measures { count: 3, ratio: 3.0, scale: 2.5 } }, offsets: '2026-11-23T09:30:00Z 2026-11-23T08:30:00Z false', outOfRange: ['2:8 invalid TOML at line 2, column 8: the float is out of range', '2:8 invalid TOML at line 2, column 8: the integer is out of range: TOML\\'s integers are 64-bit'], pages: 'Start start true / Templates templates false', prices: 'pear 1.50 / apple 0', published: '2026-11-23T08:30:00Z', server: 'localhost 65535' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -1425,6 +1425,20 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "outOfRange"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "pages"
             TYPE_ANNOTATION
               COLON ":"
@@ -2065,6 +2079,41 @@ SOURCE_FILE
                     LITERAL
                       STRING "'name = \"Manual\"\\ntitle = Manual\\n'"
                     R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Numbers the parser passes, refused as their value is read: a"
+                WHITESPACE "\n        "
+                COMMENT "// float past the largest `float`, an integer past 64 bits."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "outOfRange"
+                COLON ":"
+                WHITESPACE " "
+                ARRAY_EXPR
+                  L_BRACK "["
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "describeInvalid"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'name = \"Manual\"\\nsize = 1e400\\n'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "describeInvalid"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'name = \"Manual\"\\nsize = 9223372036854775808\\n'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  R_BRACK "]"
               COMMA ","
               WHITESPACE "\n    "
               R_CURLY "}"

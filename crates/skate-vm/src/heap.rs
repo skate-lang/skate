@@ -96,7 +96,24 @@ pub trait Footprint {
 /// What a `T` payload counts with `buffers` bytes of buffers: itself,
 /// the strong and weak counts of the `Rc` around it, and the buffers.
 pub(crate) fn payload<T>(buffers: usize) -> usize {
-    size_of::<T>() + 2 * size_of::<usize>() + buffers
+    (size_of::<T>() + 2 * size_of::<usize>()).saturating_add(buffers)
+}
+
+/// What a text value of `bytes` bytes takes in the count: for a native
+/// to ask for room ([`crate::Vm::room_for`]) before it makes one.
+pub fn estimate_text(bytes: usize) -> usize {
+    payload::<String>(bytes)
+}
+
+/// What a `Json` node holding `bytes` bytes of text takes in the count.
+pub fn estimate_json(bytes: usize) -> usize {
+    payload::<Json>(bytes)
+}
+
+/// What an array of `items` values takes in the count, leaving out the
+/// items' own payloads (a text item's is [`estimate_text`]).
+pub fn estimate_array(items: usize) -> usize {
+    payload::<Vec<Value>>(items.saturating_mul(size_of::<Value>()))
 }
 
 impl Footprint for String {
