@@ -40,7 +40,10 @@ constant handleUpload = (request: Request, response: Response): Result<Response,
   written out with [`Image.toJpeg`](#Image.toJpeg) or [`Image.toPng`](#Image.toPng).
 - **A thumbnail takes a worker's time** (tens of milliseconds for a
   phone photo), so make it once, when the picture arrives, and store
-  it (`bytes` binds as a BLOB), rather than for each view.
+  it (`bytes` binds as a BLOB), rather than for each view. Reading a
+  picture stops when the request's time is up (`limits.time`), as a
+  loop would, however the file was made to be slow to decode: the
+  decoder reads the clock each time it reads more of the file.
 - **(later):** WebP output, crop and rotate, `'contain'` with a
   background colour, blur and sharpen, overlays and text, AVIF and
   HEIC, animation, reading at a reduced size, and converting a file's

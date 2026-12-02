@@ -230,6 +230,10 @@ do for you.
   `Json.decode` does. The parser limits each way TOML nests on its own,
   but inline tables opened by dotted keys multiplied: 50 tables of 51
   parts each read as 2,550 levels.
+- **`Image.parse` stops when the request's time is up**, as the
+  decoder reads more of the file, where a native ran to its end
+  whatever the deadline: a file made slow to decode held a worker past
+  `limits.time`.
 - **`x-forwarded-proto` from a trusted proxy is read only when it's one
   value**, and a trusted proxy's `x-forwarded-for` entry may carry a
   port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
