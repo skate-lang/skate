@@ -883,6 +883,25 @@ impl Loaded {
             broken: None,
         }
     }
+
+    /// Why a trap stopped the program starting, said as a load's is: the
+    /// diagnostics it carries, with the source, when a check refused the
+    /// program in `onStart`, which is part of the start as the top-level
+    /// constants are; the trap otherwise.
+    pub fn describe_stop(&self, trap: Trap) -> LoadError {
+        load_stopped(trap, self.program.as_ref())
+    }
+
+    /// The diagnostics a trap carries, with the files they point into,
+    /// when it carries some and the source is at hand: for a server
+    /// reporting a check that refused during a request.
+    pub fn diagnose(&self, trap: &Trap) -> Option<(Vec<Diagnostic>, &Files)> {
+        let program = self.program.as_ref()?;
+        if trap.diagnostics.is_empty() {
+            return None;
+        }
+        Some((diagnose(trap, &program.files), &program.files))
+    }
 }
 
 pub struct Run<'l> {

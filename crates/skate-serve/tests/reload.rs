@@ -848,6 +848,44 @@ fn a_failed_on_start_keeps_the_old_version_serving() {
     );
 }
 
+/// A reload whose `onStart` refuses the program (`refuse`) keeps the
+/// old version serving, and the log shows the diagnostic with the line
+/// it points at, as a reload whose top level refused does: `onStart` is
+/// part of the load.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_reload_whose_on_start_refuses_keeps_the_old_version_serving() {
+    let project = Project::new(STARTS, &make_counting_app(""));
+    let _cleanup = Cleanup::of(&project);
+    let server = project.foreground();
+    assert_eq!(project.get("/"), (200, "1".into()));
+    project.write(
+        &make_counting_app("refuse([Diagnostic({ code: 'notReady', message: 'the table isn\\'t ready', primary: Label({ location: SourceLocation({ file: 'src/index.sk8', line: 2, column: 8 }), message: 'imported here' }), help: 'make it ready' })]);")
+            .replace(
+                "import @skate.http",
+                "import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];\nimport @skate.http",
+            ),
+    );
+    signal("HUP", server.pid());
+    server.wait_for("reload failed");
+    assert_eq!(project.get("/"), (200, "1".into()));
+    let log = server.stop();
+    let errors = select_level(&log, "error");
+    assert_eq!(
+        errors[0],
+        "reload failed, so version 1 keeps serving: the application's `onStart` refused the program",
+        "{log}"
+    );
+    assert!(
+        errors[1].starts_with("  error[app/notReady]: the table isn't ready"),
+        "{log}"
+    );
+    assert!(
+        errors.iter().any(|line| line.contains("src/index.sk8:2:8")),
+        "{log}"
+    );
+}
+
 /// A failed `onStart` stops the server as it starts, saying why and
 /// where, as a top-level value that fails does.
 #[test]

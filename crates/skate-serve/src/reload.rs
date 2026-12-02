@@ -732,10 +732,20 @@ impl Reloader {
             skate_std::retire(&loaded.globals.resources());
             // A failed `onStart` leaves nothing behind.
             forget(number);
-            let (first, detail) = problem::lines(&trap);
-            return Err(Failure {
-                detail,
-                ..Failure::failed(first)
+            return Err(match loaded.describe_stop(trap) {
+                LoadError::Refused { diagnostics, files } => Failure::diagnostics(
+                    "the application's `onStart` refused the program",
+                    diagnostics,
+                    files,
+                ),
+                LoadError::Trap(trap) => {
+                    let (first, detail) = problem::lines(&trap);
+                    Failure {
+                        detail,
+                        ..Failure::failed(first)
+                    }
+                }
+                error => Failure::failed(error.to_string()),
             });
         }
         let mut program = Program::new(

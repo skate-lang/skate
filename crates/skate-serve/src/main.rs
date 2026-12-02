@@ -995,8 +995,20 @@ fn run(
     // says it's ready, so a failure stops it in the terminal.
     if let Err(trap) = start(&loaded, app, &profile, &log) {
         listening.close();
-        let (first, detail) = problem::lines(&trap);
-        return startup.refuse(None, &format!("not starting: {first}"), &detail);
+        // A check that refused the program there is said as one at the
+        // top level is: `onStart` is part of the start.
+        return match loaded.describe_stop(trap) {
+            LoadError::Refused { diagnostics, files } => startup.refuse(
+                Some((&diagnostics, &files)),
+                "not starting: the application's `onStart` refused the program",
+                &[],
+            ),
+            LoadError::Trap(trap) => {
+                let (first, detail) = problem::lines(&trap);
+                startup.refuse(None, &format!("not starting: {first}"), &detail)
+            }
+            error => startup.say(&format!("not starting: {error}")),
+        };
     }
     let mut handler = Program::new(
         loaded,
@@ -1565,7 +1577,7 @@ impl Handler for Program {
         // The request's entry and the failure in one: what stopped it on
         // the first line, then the trace.
         let Problem::Stopped(trap) = &problem;
-        let (first, detail) = problem::lines(trap);
+        let (first, detail) = problem::report_lines(trap, &self.loaded);
         let message = format!(
             "{} 500 {}ms: {first}",
             request.line(),
@@ -1645,7 +1657,7 @@ impl Handler for Program {
                 reply.send(Outcome::Continue(Arc::clone(&event.held)));
             }
             Err(trap) => {
-                let (first, detail) = problem::lines(&trap);
+                let (first, detail) = problem::report_lines(&trap, &self.loaded);
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1708,7 +1720,7 @@ impl Program {
         match ran {
             Ok(kept) => reply.send(Outcome::Continue(Arc::new(kept))),
             Err(trap) => {
-                let (first, detail) = problem::lines(&trap);
+                let (first, detail) = problem::report_lines(&trap, &self.loaded);
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1746,7 +1758,7 @@ impl Program {
         // key's next run finds them free.
         skate_std::timers::finished(&due);
         if let Err(trap) = ran {
-            let (first, detail) = problem::lines(&trap);
+            let (first, detail) = problem::report_lines(&trap, &self.loaded);
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
@@ -1784,7 +1796,7 @@ impl Program {
         // lane's next turn finds them free.
         skate_std::channel::serve::finished(&delivery);
         if let Err(trap) = ran {
-            let (first, detail) = problem::lines(&trap);
+            let (first, detail) = problem::report_lines(&trap, &self.loaded);
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
