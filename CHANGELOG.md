@@ -78,6 +78,24 @@ do for you.
   refused, with that fix. A program over 256 MB once built isn't
   written unless `[project] buildSize` allows more (below), and a file
   that would unpack past what it was built with is refused as damaged.
+- **A response can't set the headers the server writes itself**:
+  `content-length`, `transfer-encoding`, `trailer`, `connection`,
+  `keep-alive`, `proxy-connection` and `te`. `setHeader` and
+  `addHeader` panic naming the header, and the server answers 500 for
+  one set another way, logging why. A `content-length` the app set
+  was sent as it was with the whole body after it, so on a kept-alive
+  connection, or through a proxy, the rest of the body was read as the
+  next response. Remove the call: the server frames every body itself.
+- **A header name or value the server couldn't send panics where it's
+  set**, naming the header and the character: a name that isn't
+  letters, digits and `-` (or HTTP's other token characters), or a
+  value holding a control character other than tab, in `setHeader`,
+  `addHeader`, `Headers({ … })` and `setBody`'s content type. A
+  `redirect` URL refuses every control character, not only a line
+  break, and `setCookie` refuses one in the path or domain. Such a
+  header used to make the response a bare 500 with nothing in the
+  log. Text from a request that goes in a header is encoded first,
+  with `Url.encodeComponent`.
 
 ### Other changes
 
