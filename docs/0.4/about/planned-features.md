@@ -95,7 +95,8 @@ language as currently designed; this file lists what comes after it.
   `@skate.ratelimit`: `RateLimiter.create(name, limit, window)`, then
   `count(key)` to record an attempt (refused with 429 and `Retry-After`
   over the limit), `check(key)` to ask without recording, and
-  `reset(key)`, its counts kept in the process or in Redis. Signing in
+  `reset(key)`, its counts kept in the process or in Redis
+  (`backend = RateBackend.fromRedis(cache)`). Signing in
   is a recipe over it, and so is marking an address as bad for a day: a
   limiter with a limit of 1 and a long window. Beside it, a fixed list
   in `skate.toml`, `[http] blockedAddresses`, of addresses and ranges
@@ -189,7 +190,9 @@ language as currently designed; this file lists what comes after it.
   `blocks.add(request.clientAddress, reason, duration)` from a handler
   or a step, enforced by the server before `onRequest` (403) as
   `blockedAddresses` is, kept in a JSON Lines file read at startup and
-  never watched, or in a database or Redis as sessions are. Not built
+  never watched, or in a database or Redis
+  (`backend = BlockBackend.fromDatabase(db)`, `fromRedis`, `fromFile`),
+  as every store in the standard library takes its backend. Not built
   while a limiter with a long window does the same job: a saved block
   outlives a restart, so a mistake such as a missing
   `trustedProxies`, which blocks the proxy and so everyone, would
