@@ -37,7 +37,7 @@ pub fn set_resource_origins(list: &[skate_config::Destination], thread: bool) {
     }
 }
 
-fn resource_origins() -> Vec<Origin> {
+fn read_resource_origins() -> Vec<Origin> {
     THREAD_RESOURCE_ORIGINS
         .with(|t| t.borrow().clone())
         .unwrap_or_else(|| {
@@ -52,7 +52,7 @@ fn resource_origins() -> Vec<Origin> {
 /// `null` when it can.
 fn find_resource_refusal(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let url = vm.arg(args, 0).as_str();
-    Ok(find_refusal(url, &resource_origins()).map_or(Value::Null, Value::str))
+    Ok(find_refusal(url, &read_resource_origins()).map_or(Value::Null, Value::str))
 }
 
 /// Why `url` can't be a resource URL given `origins`, or `None`.
