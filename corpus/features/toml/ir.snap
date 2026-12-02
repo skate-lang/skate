@@ -74,7 +74,7 @@ fn index.describeFailure($Value%0: type, text%1: string): string {
     }
 }
 
-fn index.main(): { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, pages: string, prices: string, published: string, server: string } {
+fn index.main(): { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, outOfRange: string[], pages: string, prices: string, published: string, server: string } {
     let read%5: Site = {
         let result%4: Result<Site, DecodeError | InvalidToml> = {
             let arg0%0: Site = type Site
@@ -139,7 +139,8 @@ fn index.main(): { edge: string, generic: string, invalid: string, issues: strin
         let written%38: string = call @skate.timestamp.Timestamp.toIso(call index.readMoment("at = 9999-12-30T22:00:00Z"))
         let written%39: string = call index.describeFailure(type Json, "payload = 1")
         let written%40: string = call index.describeInvalid("name = \"Manual\"\ntitle = Manual\n")
-        record { written%38, written%39, written%40, written%35, written%36, written%29, written%37, written%34, written%31, written%33, written%32, written%30 }
+        let written%41: string[] = [call index.describeInvalid("name = \"Manual\"\nsize = 1e400\n"), call index.describeInvalid("name = \"Manual\"\nsize = 9223372036854775808\n")]: string[]
+        record { written%38, written%39, written%40, written%35, written%36, written%29, written%37, written%34, written%41, written%31, written%33, written%32, written%30 }
     }
 }
 

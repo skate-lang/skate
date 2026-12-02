@@ -109,214 +109,222 @@ fn index.listIssues (src/index.sk8) params=1 captures=0 frame=12
    18  Unreachable
    19  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=128
-    ; () => { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, pages: string, prices: string, published: string, server: string }
-    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=read r6=utc r7=plusOne r8=prices r9=iterator r10=name r11=entry r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=written r30=written r31=written r32=written r33=written r34=written r35=written r36=written r37=written r38=written r39=written r40=written
-    0  LoadConst r0, type Site              ; 156:33
-    1  LoadGlobal r1, g15 site              ; 156:39
-    2  Copy r41, r0                         ; 156:33
-    3  Copy r42, r1                         ; 156:39
-    4  Call r41, @skate.toml.Toml.decode#default.maxIssues ; 156:21
-    5  Move r2, r41
-    6  Move r43, r0                         ; 156:33
-    7  Copy r44, r1                         ; 156:39
-    8  Copy r45, r2                         ; 156:21
-    9  Call r43, @skate.toml.Toml.decode#default.rules
-   10  Move r3, r43
-   11  LoadConst r46, type Site             ; 156:33
-   12  Move r47, r1                         ; 156:39
-   13  Move r48, r2                         ; 156:21
-   14  Move r49, r3
-   15  Call r46, @skate.toml.Toml.decode    ; 156:26
-   16  Move r4, r46
-   17  IsFailure r50, r4                    ; 156:21
-   18  JumpIfFalse r50, -> 22
-   19  LoadConst r51, "the site"            ; 156:54
-   20  PanicWithCause r51, r4               ; 156:48
-   21  Jump -> 23                           ; 156:21
+fn index.main (src/index.sk8) params=0 captures=0 frame=134
+    ; () => { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, outOfRange: string[], pages: string, prices: string, published: string, server: string }
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=result r5=read r6=utc r7=plusOne r8=prices r9=iterator r10=name r11=entry r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=arg0 r17=arg1 r18=arg2 r19=arg3 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg0 r25=arg1 r26=arg2 r27=arg3 r28=result r29=written r30=written r31=written r32=written r33=written r34=written r35=written r36=written r37=written r38=written r39=written r40=written r41=written
+    0  LoadConst r0, type Site              ; 157:33
+    1  LoadGlobal r1, g15 site              ; 157:39
+    2  Copy r42, r0                         ; 157:33
+    3  Copy r43, r1                         ; 157:39
+    4  Call r42, @skate.toml.Toml.decode#default.maxIssues ; 157:21
+    5  Move r2, r42
+    6  Move r44, r0                         ; 157:33
+    7  Copy r45, r1                         ; 157:39
+    8  Copy r46, r2                         ; 157:21
+    9  Call r44, @skate.toml.Toml.decode#default.rules
+   10  Move r3, r44
+   11  LoadConst r47, type Site             ; 157:33
+   12  Move r48, r1                         ; 157:39
+   13  Move r49, r2                         ; 157:21
+   14  Move r50, r3
+   15  Call r47, @skate.toml.Toml.decode    ; 157:26
+   16  Move r4, r47
+   17  IsFailure r51, r4                    ; 157:21
+   18  JumpIfFalse r51, -> 22
+   19  LoadConst r52, "the site"            ; 157:54
+   20  PanicWithCause r52, r4               ; 157:48
+   21  Jump -> 23                           ; 157:21
    22  UnwrapOk r5, r4
-   23  LoadConst r41, "at = 2026-11-23T09:30:00Z" ; 157:31
-   24  Call r41, index.readMoment           ; 157:20
-   25  Move r6, r41
-   26  LoadConst r41, "at = 2026-11-23T09:30:00+01:00" ; 158:35
-   27  Call r41, index.readMoment           ; 158:24
-   28  Move r7, r41
-   29  MakeArray r8, r41, 0                 ; 159:32
-   30  GetField r41, r5, .prices, #4        ; 160:27
-   31  Call r41, @skate.map.Map.keys        ; 160:39
-   32  Move r9, r41
-   33  Copy r42, r9                         ; 160:5
-   34  CallNative r42, native iterator_done, 1
-   35  Move r41, r42
-   36  JumpIfTrue r41, -> 60
-   37  Copy r41, r9
-   38  CallNative r41, native iterator_next, 1
-   39  Move r10, r41
-   40  LoadConst r45, " "                   ; 161:21
-   41  ConcatStr r44, r10, r45
-   42  GetField r48, r5, .prices, #4        ; 161:30
-   43  IndexGet r11, r48, r10
-   44  IsFailure r49, r11
-   45  JumpIfFalse r49, -> 48
-   46  LoadNull r47
+   23  LoadConst r42, "at = 2026-11-23T09:30:00Z" ; 158:31
+   24  Call r42, index.readMoment           ; 158:20
+   25  Move r6, r42
+   26  LoadConst r42, "at = 2026-11-23T09:30:00+01:00" ; 159:35
+   27  Call r42, index.readMoment           ; 159:24
+   28  Move r7, r42
+   29  MakeArray r8, r42, 0                 ; 160:32
+   30  GetField r42, r5, .prices, #4        ; 161:27
+   31  Call r42, @skate.map.Map.keys        ; 161:39
+   32  Move r9, r42
+   33  Copy r43, r9                         ; 161:5
+   34  CallNative r43, native iterator_done, 1
+   35  Move r42, r43
+   36  JumpIfTrue r42, -> 60
+   37  Copy r42, r9
+   38  CallNative r42, native iterator_next, 1
+   39  Move r10, r42
+   40  LoadConst r46, " "                   ; 162:21
+   41  ConcatStr r45, r10, r46
+   42  GetField r49, r5, .prices, #4        ; 162:30
+   43  IndexGet r11, r49, r10
+   44  IsFailure r50, r11
+   45  JumpIfFalse r50, -> 48
+   46  LoadNull r48
    47  Jump -> 49
-   48  UnwrapOk r47, r11
-   49  IsNull r50, r47
-   50  JumpIfFalse r50, -> 53
-   51  LoadConst r51, "listed"              ; 161:57
-   52  Panic r51                            ; 161:51
-   53  ToText r46, r47, decimal             ; 161:30
-   54  ConcatStr r43, r44, r46              ; 161:21
-   55  Move r42, r8                         ; 161:9
-   56  Call r42, @skate.array.$Item[].push  ; 161:16
-   57  Move r8, r43
-   58  Move r41, r42
+   48  UnwrapOk r48, r11
+   49  IsNull r51, r48
+   50  JumpIfFalse r51, -> 53
+   51  LoadConst r52, "listed"              ; 162:57
+   52  Panic r52                            ; 162:51
+   53  ToText r47, r48, decimal             ; 162:30
+   54  ConcatStr r44, r45, r47              ; 162:21
+   55  Move r43, r8                         ; 162:9
+   56  Call r43, @skate.array.$Item[].push  ; 162:16
+   57  Move r8, r44
+   58  Move r42, r43
    59  Jump -> 33
-   60  GetField r29, r5, .name, #0          ; 164:15
-   61  GetField r44, r5, .server, #1        ; 165:19
-   62  GetField r43, r44, .host, #0
-   63  LoadConst r45, " "                   ; 165:17
-   64  ConcatStr r42, r43, r45
-   65  GetField r48, r5, .server, #1        ; 165:38
-   66  GetField r47, r48, .port, #1
-   67  ToText r46, r47, u16
-   68  ConcatStr r30, r42, r46              ; 165:17
-   69  GetField r51, r5, .pages, #2         ; 166:16
-   70  MakeClosure r53, index.main#1        ; 166:31
-   71  Move r52, r53
-   72  Call r51, @skate.array.$Item[].map   ; 166:27
-   73  Move r49, r51
-   74  LoadConst r50, " / "                 ; 166:87
-   75  Call r49, @skate.array.string[].join ; 166:82
-   76  Move r31, r49
-   77  GetField r54, r5, .published, #3     ; 167:20
-   78  Call r54, @skate.timestamp.Timestamp.toIso ; 167:35
-   79  Move r32, r54
-   80  Move r55, r8                         ; 168:17
-   81  LoadConst r56, " / "                 ; 168:29
-   82  Call r55, @skate.array.string[].join ; 168:24
-   83  Move r33, r55
-   84  Copy r61, r6                         ; 169:20
-   85  Call r61, @skate.timestamp.Timestamp.toIso ; 169:24
-   86  Move r60, r61
-   87  LoadConst r62, " "                   ; 169:18
-   88  ConcatStr r59, r60, r62
-   89  Copy r64, r7                         ; 169:34
-   90  Call r64, @skate.timestamp.Timestamp.toIso ; 169:42
-   91  Move r63, r64
-   92  ConcatStr r58, r59, r63              ; 169:18
-   93  LoadConst r65, " "
-   94  ConcatStr r57, r58, r65
-   95  Eq r67, r6, r7                       ; 169:52
-   96  ToText r66, r67, s64
-   97  ConcatStr r34, r57, r66              ; 169:18
-   98  LoadConst r12, type Site             ; 170:40
-   99  LoadGlobal r13, g16 broken           ; 170:46
-  100  Copy r69, r12                        ; 170:40
-  101  Copy r70, r13                        ; 170:46
-  102  Call r69, @skate.toml.Toml.decode#default.maxIssues ; 170:28
-  103  Move r14, r69
-  104  Move r71, r12                        ; 170:40
-  105  Copy r72, r13                        ; 170:46
-  106  Copy r73, r14                        ; 170:28
-  107  Call r71, @skate.toml.Toml.decode#default.rules
-  108  Move r15, r71
-  109  LoadConst r74, type Site             ; 170:40
-  110  Move r75, r13                        ; 170:46
-  111  Move r76, r14                        ; 170:28
-  112  Move r77, r15
-  113  Call r74, @skate.toml.Toml.decode    ; 170:33
-  114  Move r68, r74
-  115  Call r68, index.listIssues           ; 170:17
-  116  Move r35, r68
-  117  LoadConst r16, type Moments          ; 171:41
-  118  LoadGlobal r17, g17 moments          ; 171:50
-  119  Copy r79, r16                        ; 171:41
-  120  Copy r80, r17                        ; 171:50
-  121  Call r79, @skate.toml.Toml.decode#default.maxIssues ; 171:29
-  122  Move r18, r79
-  123  Move r81, r16                        ; 171:41
-  124  Copy r82, r17                        ; 171:50
-  125  Copy r83, r18                        ; 171:29
-  126  Call r81, @skate.toml.Toml.decode#default.rules
-  127  Move r19, r81
-  128  LoadConst r84, type Moments          ; 171:41
-  129  Move r85, r17                        ; 171:50
-  130  Move r86, r18                        ; 171:29
-  131  Move r87, r19
-  132  Call r84, @skate.toml.Toml.decode    ; 171:34
-  133  Move r78, r84
-  134  Call r78, index.listIssues           ; 171:18
-  135  Move r36, r78
-  136  LoadConst r20, type Floats           ; 173:44
-  137  LoadGlobal r21, g19 floats           ; 173:52
-  138  Copy r91, r20                        ; 173:44
-  139  Copy r92, r21                        ; 173:52
-  140  Call r91, @skate.toml.Toml.decode#default.maxIssues ; 173:32
-  141  Move r22, r91
-  142  Move r93, r20                        ; 173:44
-  143  Copy r94, r21                        ; 173:52
-  144  Copy r95, r22                        ; 173:32
-  145  Call r93, @skate.toml.Toml.decode#default.rules
-  146  Move r23, r93
-  147  LoadConst r96, type Floats           ; 173:44
-  148  Move r97, r21                        ; 173:52
-  149  Move r98, r22                        ; 173:32
-  150  Move r99, r23
-  151  Call r96, @skate.toml.Toml.decode    ; 173:37
-  152  Move r90, r96
-  153  Call r90, index.listIssues           ; 173:21
-  154  Move r88, r90
-  155  LoadConst r24, type Measures         ; 174:31
-  156  LoadGlobal r25, g18 measures         ; 174:41
-  157  Copy r100, r24                       ; 174:31
-  158  Copy r101, r25                       ; 174:41
-  159  Call r100, @skate.toml.Toml.decode#default.maxIssues ; 174:19
-  160  Move r26, r100
-  161  Move r102, r24                       ; 174:31
-  162  Copy r103, r25                       ; 174:41
-  163  Copy r104, r26                       ; 174:19
-  164  Call r102, @skate.toml.Toml.decode#default.rules
-  165  Move r27, r102
-  166  LoadConst r105, type Measures        ; 174:31
-  167  Move r106, r25                       ; 174:41
-  168  Move r107, r26                       ; 174:19
-  169  Move r108, r27
-  170  Call r105, @skate.toml.Toml.decode   ; 174:24
-  171  Move r28, r105
-  172  IsFailure r109, r28                  ; 174:19
-  173  JumpIfFalse r109, -> 177
-  174  LoadConst r110, "the measures"       ; 174:60
-  175  PanicWithCause r110, r28             ; 174:54
-  176  Jump -> 178                          ; 174:19
-  177  UnwrapOk r89, r28
-  178  MakeRecord r37, { issues: string[], read: Measures }, r88 ; 172:18
-  179  LoadConst r112, "at = 9999-12-30T22:00:00Z" ; 176:26
-  180  Call r112, index.readMoment          ; 176:15
-  181  Move r111, r112
-  182  Call r111, @skate.timestamp.Timestamp.toIso ; 176:55
-  183  Move r38, r111
-  184  LoadConst r113, type Json            ; 177:34
-  185  LoadConst r114, "payload = 1"        ; 177:40
-  186  Call r113, index.describeFailure<Json> ; 177:18
-  187  Move r39, r113
-  188  LoadConst r115, "name = \"Manual\"\ntitle = Manual\n" ; 178:34
-  189  Call r115, index.describeInvalid     ; 178:18
-  190  Move r40, r115
-  191  Move r116, r38                       ; 176:15
-  192  Move r117, r39                       ; 177:18
-  193  Move r118, r40                       ; 178:18
-  194  Move r119, r35                       ; 170:17
-  195  Move r120, r36                       ; 171:18
-  196  Move r121, r29                       ; 164:15
-  197  Move r122, r37                       ; 172:18
-  198  Move r123, r34                       ; 169:18
-  199  Move r124, r31                       ; 166:16
-  200  Move r125, r33                       ; 168:17
-  201  Move r126, r32                       ; 167:20
-  202  Move r127, r30                       ; 165:17
-  203  MakeRecord r41, { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, pages: string, prices: string, published: string, server: string }, r116 ; 163:12
-  204  Return r41
+   60  GetField r29, r5, .name, #0          ; 165:15
+   61  GetField r45, r5, .server, #1        ; 166:19
+   62  GetField r44, r45, .host, #0
+   63  LoadConst r46, " "                   ; 166:17
+   64  ConcatStr r43, r44, r46
+   65  GetField r49, r5, .server, #1        ; 166:38
+   66  GetField r48, r49, .port, #1
+   67  ToText r47, r48, u16
+   68  ConcatStr r30, r43, r47              ; 166:17
+   69  GetField r52, r5, .pages, #2         ; 167:16
+   70  MakeClosure r54, index.main#1        ; 167:31
+   71  Move r53, r54
+   72  Call r52, @skate.array.$Item[].map   ; 167:27
+   73  Move r50, r52
+   74  LoadConst r51, " / "                 ; 167:87
+   75  Call r50, @skate.array.string[].join ; 167:82
+   76  Move r31, r50
+   77  GetField r55, r5, .published, #3     ; 168:20
+   78  Call r55, @skate.timestamp.Timestamp.toIso ; 168:35
+   79  Move r32, r55
+   80  Move r56, r8                         ; 169:17
+   81  LoadConst r57, " / "                 ; 169:29
+   82  Call r56, @skate.array.string[].join ; 169:24
+   83  Move r33, r56
+   84  Copy r62, r6                         ; 170:20
+   85  Call r62, @skate.timestamp.Timestamp.toIso ; 170:24
+   86  Move r61, r62
+   87  LoadConst r63, " "                   ; 170:18
+   88  ConcatStr r60, r61, r63
+   89  Copy r65, r7                         ; 170:34
+   90  Call r65, @skate.timestamp.Timestamp.toIso ; 170:42
+   91  Move r64, r65
+   92  ConcatStr r59, r60, r64              ; 170:18
+   93  LoadConst r66, " "
+   94  ConcatStr r58, r59, r66
+   95  Eq r68, r6, r7                       ; 170:52
+   96  ToText r67, r68, s64
+   97  ConcatStr r34, r58, r67              ; 170:18
+   98  LoadConst r12, type Site             ; 171:40
+   99  LoadGlobal r13, g16 broken           ; 171:46
+  100  Copy r70, r12                        ; 171:40
+  101  Copy r71, r13                        ; 171:46
+  102  Call r70, @skate.toml.Toml.decode#default.maxIssues ; 171:28
+  103  Move r14, r70
+  104  Move r72, r12                        ; 171:40
+  105  Copy r73, r13                        ; 171:46
+  106  Copy r74, r14                        ; 171:28
+  107  Call r72, @skate.toml.Toml.decode#default.rules
+  108  Move r15, r72
+  109  LoadConst r75, type Site             ; 171:40
+  110  Move r76, r13                        ; 171:46
+  111  Move r77, r14                        ; 171:28
+  112  Move r78, r15
+  113  Call r75, @skate.toml.Toml.decode    ; 171:33
+  114  Move r69, r75
+  115  Call r69, index.listIssues           ; 171:17
+  116  Move r35, r69
+  117  LoadConst r16, type Moments          ; 172:41
+  118  LoadGlobal r17, g17 moments          ; 172:50
+  119  Copy r80, r16                        ; 172:41
+  120  Copy r81, r17                        ; 172:50
+  121  Call r80, @skate.toml.Toml.decode#default.maxIssues ; 172:29
+  122  Move r18, r80
+  123  Move r82, r16                        ; 172:41
+  124  Copy r83, r17                        ; 172:50
+  125  Copy r84, r18                        ; 172:29
+  126  Call r82, @skate.toml.Toml.decode#default.rules
+  127  Move r19, r82
+  128  LoadConst r85, type Moments          ; 172:41
+  129  Move r86, r17                        ; 172:50
+  130  Move r87, r18                        ; 172:29
+  131  Move r88, r19
+  132  Call r85, @skate.toml.Toml.decode    ; 172:34
+  133  Move r79, r85
+  134  Call r79, index.listIssues           ; 172:18
+  135  Move r36, r79
+  136  LoadConst r20, type Floats           ; 174:44
+  137  LoadGlobal r21, g19 floats           ; 174:52
+  138  Copy r92, r20                        ; 174:44
+  139  Copy r93, r21                        ; 174:52
+  140  Call r92, @skate.toml.Toml.decode#default.maxIssues ; 174:32
+  141  Move r22, r92
+  142  Move r94, r20                        ; 174:44
+  143  Copy r95, r21                        ; 174:52
+  144  Copy r96, r22                        ; 174:32
+  145  Call r94, @skate.toml.Toml.decode#default.rules
+  146  Move r23, r94
+  147  LoadConst r97, type Floats           ; 174:44
+  148  Move r98, r21                        ; 174:52
+  149  Move r99, r22                        ; 174:32
+  150  Move r100, r23
+  151  Call r97, @skate.toml.Toml.decode    ; 174:37
+  152  Move r91, r97
+  153  Call r91, index.listIssues           ; 174:21
+  154  Move r89, r91
+  155  LoadConst r24, type Measures         ; 175:31
+  156  LoadGlobal r25, g18 measures         ; 175:41
+  157  Copy r101, r24                       ; 175:31
+  158  Copy r102, r25                       ; 175:41
+  159  Call r101, @skate.toml.Toml.decode#default.maxIssues ; 175:19
+  160  Move r26, r101
+  161  Move r103, r24                       ; 175:31
+  162  Copy r104, r25                       ; 175:41
+  163  Copy r105, r26                       ; 175:19
+  164  Call r103, @skate.toml.Toml.decode#default.rules
+  165  Move r27, r103
+  166  LoadConst r106, type Measures        ; 175:31
+  167  Move r107, r25                       ; 175:41
+  168  Move r108, r26                       ; 175:19
+  169  Move r109, r27
+  170  Call r106, @skate.toml.Toml.decode   ; 175:24
+  171  Move r28, r106
+  172  IsFailure r110, r28                  ; 175:19
+  173  JumpIfFalse r110, -> 177
+  174  LoadConst r111, "the measures"       ; 175:60
+  175  PanicWithCause r111, r28             ; 175:54
+  176  Jump -> 178                          ; 175:19
+  177  UnwrapOk r90, r28
+  178  MakeRecord r37, { issues: string[], read: Measures }, r89 ; 173:18
+  179  LoadConst r113, "at = 9999-12-30T22:00:00Z" ; 177:26
+  180  Call r113, index.readMoment          ; 177:15
+  181  Move r112, r113
+  182  Call r112, @skate.timestamp.Timestamp.toIso ; 177:55
+  183  Move r38, r112
+  184  LoadConst r114, type Json            ; 178:34
+  185  LoadConst r115, "payload = 1"        ; 178:40
+  186  Call r114, index.describeFailure<Json> ; 178:18
+  187  Move r39, r114
+  188  LoadConst r116, "name = \"Manual\"\ntitle = Manual\n" ; 179:34
+  189  Call r116, index.describeInvalid     ; 179:18
+  190  Move r40, r116
+  191  LoadConst r119, "name = \"Manual\"\nsize = 1e400\n" ; 183:29
+  192  Call r119, index.describeInvalid     ; 183:13
+  193  Move r117, r119
+  194  LoadConst r120, "name = \"Manual\"\nsize = 9223372036854775808\n" ; 184:29
+  195  Call r120, index.describeInvalid     ; 184:13
+  196  Move r118, r120
+  197  MakeArray r41, r117, 2               ; 182:21
+  198  Move r121, r38                       ; 177:15
+  199  Move r122, r39                       ; 178:18
+  200  Move r123, r40                       ; 179:18
+  201  Move r124, r35                       ; 171:17
+  202  Move r125, r36                       ; 172:18
+  203  Move r126, r29                       ; 165:15
+  204  Move r127, r37                       ; 173:18
+  205  Move r128, r34                       ; 170:18
+  206  Move r129, r41                       ; 182:21
+  207  Move r130, r31                       ; 167:16
+  208  Move r131, r33                       ; 169:17
+  209  Move r132, r32                       ; 168:20
+  210  Move r133, r30                       ; 166:17
+  211  MakeRecord r42, { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, outOfRange: string[], pages: string, prices: string, published: string, server: string }, r121 ; 164:12
+  212  Return r42
 
 fn index.site (src/index.sk8) params=0 captures=0 frame=23
     ; () => Result<string, $Error>
@@ -410,16 +418,16 @@ fn index.listIssues#1 (src/index.sk8) params=1 captures=0 frame=6
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=11
     ; (page: Page) => string
     ; r0=page
-    0  GetField r5, r0, .title, #0          ; 166:43
-    1  LoadConst r6, " "                    ; 166:41
+    0  GetField r5, r0, .title, #0          ; 167:43
+    1  LoadConst r6, " "                    ; 167:41
     2  ConcatStr r4, r5, r6
-    3  GetField r7, r0, .path, #1           ; 166:56
-    4  ConcatStr r3, r4, r7                 ; 166:41
+    3  GetField r7, r0, .path, #1           ; 167:56
+    4  ConcatStr r3, r4, r7                 ; 167:41
     5  LoadConst r8, " "
     6  ConcatStr r2, r3, r8
-    7  GetField r10, r0, .draft, #2         ; 166:68
+    7  GetField r10, r0, .draft, #2         ; 167:68
     8  ToText r9, r10, s64
-    9  ConcatStr r1, r2, r9                 ; 166:41
+    9  ConcatStr r1, r2, r9                 ; 167:41
    10  Return r1
 
 fn index.Page#default.draft (src/index.sk8) params=0 captures=0 frame=1

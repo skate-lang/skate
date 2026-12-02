@@ -22,7 +22,7 @@ pub(crate) const NATIVES: Natives = &[
 
 /// Why text isn't TOML, and where: the byte offset.
 #[derive(Debug, PartialEq)]
-struct Invalid {
+pub struct Invalid {
     at: usize,
     reason: String,
 }
@@ -32,14 +32,54 @@ struct Invalid {
 /// [`TomlMoment`] leaves. An integer's text is decimal digits and a
 /// sign, and a float's keeps its `.` or exponent, which is how the
 /// decoder tells them apart.
-fn parse(text: &str) -> Result<Value, Invalid> {
+pub fn parse(text: &str) -> Result<Value, Invalid> {
     match DeTable::parse(text) {
-        Ok(table) => Ok(build_table(table.get_ref())),
+        Ok(table) => {
+            find_unreadable(table.get_ref())?;
+            Ok(build_table(table.get_ref()))
+        }
         Err(error) => Err(Invalid {
             at: error.span().map_or(0, |span| span.start),
             reason: error.message().trim().to_string(),
         }),
     }
+}
+
+/// The first number the parser passed whose text isn't one: it checks a
+/// number's characters, and leaves its value to whoever reads it, so
+/// `1_000` followed by stray bytes, an integer past 64 bits, or a float
+/// past `f64` (`1e400`) reach here. Each is refused as the `toml`
+/// crate's own reader refuses it, where it starts.
+fn find_unreadable(table: &DeTable<'_>) -> Result<(), Invalid> {
+    let mut pending: Vec<&Spanned<DeValue<'_>>> = table.values().collect();
+    while let Some(value) = pending.pop() {
+        let refused = match value.get_ref() {
+            DeValue::Integer(integer) => i64::from_str_radix(integer.as_str(), integer.radix())
+                .is_err()
+                .then_some("the integer is out of range: TOML's integers are 64-bit"),
+            DeValue::Float(float) => float
+                .as_str()
+                .parse::<f64>()
+                .map_or(true, |f| f.is_infinite() && !float.as_str().contains("inf"))
+                .then_some("the float is out of range"),
+            DeValue::Array(items) => {
+                pending.extend(items.iter());
+                None
+            }
+            DeValue::Table(table) => {
+                pending.extend(table.values());
+                None
+            }
+            _ => None,
+        };
+        if let Some(reason) = refused {
+            return Err(Invalid {
+                at: value.span().start,
+                reason: reason.to_string(),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn build_table(table: &DeTable<'_>) -> Value {
@@ -71,7 +111,8 @@ fn build_value(value: &DeValue<'_>) -> Value {
 }
 
 /// A TOML integer in decimal, as JSON writes a number: `0xff` is `255`.
-/// TOML's integers are 64-bit, so the parser has refused any wider.
+/// TOML's integers are 64-bit, and [`find_unreadable`] has refused any
+/// wider.
 fn to_decimal_digits(digits: &str, radix: u32) -> String {
     let digits = digits.replace('_', "");
     match i128::from_str_radix(&digits, radix) {
@@ -239,6 +280,37 @@ mod tests {
             .join()
             .expect("parsed");
         assert_eq!(read, [[true; 3], [false; 3], [false; 3]]);
+    }
+
+    /// Numbers the parser passes but can't be read, found by the
+    /// `toml_build` fuzz target: stray bytes after an integer's digits,
+    /// and integers and floats past their range, are refused where they
+    /// start, as the `toml` crate's own reader refuses them; the largest
+    /// that fit are read.
+    #[test]
+    fn a_number_that_cant_be_read_is_refused() {
+        for text in [
+            "a = 1_000\0\0872036854775808\n",
+            "a = 9223372036854775808\n",
+            "a = -9223372036854775809\n",
+            "a = 0xffffffffffffffffff\n",
+            "a = 1e400\n",
+            "a = [1, { b = -1e309 }]\n",
+        ] {
+            assert!(text.parse::<toml::Table>().is_err(), "{text:?}");
+            let invalid = parse(text).expect_err(text);
+            assert!(invalid.reason.contains("out of range"), "{text:?}");
+        }
+        for text in [
+            "a = 9223372036854775807\n",
+            "a = -9223372036854775808\n",
+            "a = 0x7fffffffffffffff\n",
+            "a = 1.7976931348623157e308\n",
+            "a = [-inf, nan, 1e-400]\n",
+        ] {
+            assert!(text.parse::<toml::Table>().is_ok(), "{text:?}");
+            assert!(parse(text).is_ok(), "{text:?}");
+        }
     }
 
     #[test]
