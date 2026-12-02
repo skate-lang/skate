@@ -25,6 +25,7 @@ const PROGRAM: &str = "import @skate.json [Json];
 import @skate.toml [Toml];
 import @skate.regex [regex];
 import @skate.sql [sql, Database];
+import @skate.http [Route];
 
 export constant padStart = (length: integer): string => 'x'.padStart(length);
 
@@ -45,7 +46,34 @@ export constant regexSplit = (text: string): integer => regex`,`.split(text).len
 export constant regexReplace = (text: string): integer =>
     regex`,`.replace(text, '0123456789abcdef').length;
 
-export constant decodeJson = (text: string): integer => {
+// A pattern built from a hole, a different one each time round.
+export constant buildPatterns = (count: integer): integer => {
+    mutable made = 0;
+    mutable matched = 0;
+    while (made < count) {
+        constant n = `{made}`;
+        if (regex`a{n}b`.matches(`a{n}b`)) {
+            matched += 1;
+        }
+        made += 1;
+    }
+    return matched;
+};
+
+export constant buildRoutes = (count: integer): integer => {
+    mutable made = 0;
+    mutable matched = 0;
+    while (made < count) {
+        constant route = Route.create(`/a{made}/:id`, type { id: integer });
+        if (route.fill({ id: made }) == `/a{made}/{made}`) {
+            matched += 1;
+        }
+        made += 1;
+    }
+    return matched;
+};
+
+export constant decodeJson =(text: string): integer => {
     constant items = Json.decode(integer[], text) ?? panic('JSON');
     return items.length;
 };
@@ -269,6 +297,26 @@ fn toml_decode_stops_near_the_limit() {
 fn toml_decode_within_the_limit_is_read() {
     let (outcome, _) = measure("decodeToml", numbers(100_000, true));
     assert_eq!(outcome, Ok("100000".to_string()));
+}
+
+/// A thread keeps the patterns it compiles for reuse, outside any run's
+/// count: 20,000 distinct ones, built from a hole, once held about
+/// 690MB, kept after the run. Only the most recently used stay, so the
+/// process holds a few megabytes however many there are; and each one
+/// still matches.
+#[test]
+fn many_distinct_patterns_keep_memory_bounded() {
+    let (outcome, peak) = measure("buildPatterns", Argument::Int(20_000));
+    assert_eq!(outcome, Ok("20000".to_string()));
+    assert!(peak < 32 << 20, "peaked at {}MB", peak >> 20);
+}
+
+/// The same for routes built at run time.
+#[test]
+fn many_distinct_routes_keep_memory_bounded() {
+    let (outcome, peak) = measure("buildRoutes", Argument::Int(20_000));
+    assert_eq!(outcome, Ok("20000".to_string()));
+    assert!(peak < 32 << 20, "peaked at {}MB", peak >> 20);
 }
 
 /// 200,000 rows of 1,000 bytes: about 200MB of text, read a row at a

@@ -41,6 +41,7 @@ mod postgres;
 mod process;
 pub use process::set_profile;
 mod qr;
+mod recent;
 mod redis;
 mod regex;
 mod route;
