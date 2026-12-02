@@ -31,7 +31,7 @@ import @skate.json [Json];
 import @skate.lock [Lock];
 import @skate.process [Shared];
 import @skate.redis [Redis];
-import @skate.session [DatabaseBackend, SessionBackend, SessionBusy, SessionEnded, SessionStore];
+import @skate.session [SessionBackend, SessionBusy, SessionEnded, SessionStore];
 import @skate.sql [sql, Database];
 import @skate.test [
     advanceTime,
@@ -55,7 +55,7 @@ type Racing = { from: string, to: string };
 type Saved = { created: Timestamp, seen: Timestamp, data: Json };
 
 type Recording extends SessionBackend = {
-    inner: DatabaseBackend,
+    inner: SessionBackend,
     down: Shared<boolean>,
     loads: Shared<integer>,
     seen: Shared<Timestamp[]>,
@@ -105,7 +105,7 @@ constant db = Database.configure('sqlite::memory:') ?? panic('configured');
 constant noTimes: Timestamp[] = [];
 constant noRace: Racing | null = null;
 constant backend = Recording({
-    inner: DatabaseBackend({ db }),
+    inner: SessionBackend.fromDatabase(db),
     down: Shared.create(false),
     loads: Shared.create(0),
     seen: Shared.create(noTimes),

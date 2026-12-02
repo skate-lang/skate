@@ -32,7 +32,7 @@ fn index.main(): { held: string, released: string, reread: string, stored: strin
     let sessions%11: SessionStore<Visitor> = {
         let result%10: Result<SessionStore<Visitor>, Error> = {
             let arg0%2: Visitor = type Visitor
-            let arg1%3: Redis | SessionBackend | Database | null = coerce(db%1 to Redis | SessionBackend | Database | null)
+            let arg1%3: SessionBackend | null = coerce(call @skate.session.SessionBackend.fromDatabase(db%1) to SessionBackend | null)
             let arg2%4: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%2, arg1%3)
             let arg3%5: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%2, arg1%3, arg2%4)
             let arg4%6: string = call @skate.session.SessionStore.create#default.cookie(arg0%2, arg1%3, arg2%4, arg3%5)

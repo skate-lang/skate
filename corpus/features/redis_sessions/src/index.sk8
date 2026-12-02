@@ -1,4 +1,4 @@
-// feature: `cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429
+// feature: `cache.lock(key, wait)` takes a `Lock` on a Redis server, and `SessionBackend.fromRedis(server)` keeps sessions there; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429
 // describes: "@skate.redis.sk8" "@skate.session.sk8"
 // expect: { expired: 'nothing to do', locked: 'connect: couldn\'t connect to redis://127.0.0.1:1: nothing is listening at 127.0.0.1:1: check the port, and that the server is running', lockedAgain: 'connect', read: '500 ConnectError', saved: '500 ConnectError', updated: '500 ConnectError' }
 //
@@ -12,7 +12,7 @@ import @skate.errors [ConnectError];
 import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock, LockBusy];
 import @skate.redis [CommandError, Redis, RedisError];
-import @skate.session [RedisBackend, SessionBusy, SessionStore];
+import @skate.session [SessionBackend, SessionBusy, SessionStore];
 import @skate.test [createResponse];
 import @skate.timestamp [Duration, Timestamp];
 
@@ -64,13 +64,12 @@ export constant main = (): {
 
     // Redis removes each session at its own expiry, so this has nothing
     // to do, and doesn't connect.
-    constant backend = RedisBackend({ redis: nowhere });
+    constant backend = SessionBackend.fromRedis(nowhere);
     constant expired = (backend.removeExpired(Timestamp.now()) is Error)
         ? 'failed'
         : 'nothing to do';
 
-    // A `Redis` is a backend by itself.
-    constant sessions = SessionStore.create(Visitor, nowhere, secure = true) ?? panic('create');
+    constant sessions = SessionStore.create(Visitor, backend, secure = true) ?? panic('create');
     constant returning = Request.create(
         'GET',
         '/',

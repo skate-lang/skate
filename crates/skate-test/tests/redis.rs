@@ -1493,7 +1493,7 @@ export constant crash = (): string => {{
 /// The program two processes share one session through, on database
 /// `database`: `bumpShared` reads the count, pauses, and saves it one
 /// higher, under the backend's own lock (the server's), and `bumpLocal`
-/// the same with `RedisBackend`'s lock swapped for this process's own.
+/// the same with the Redis backend's lock swapped for this process's own.
 /// `start` begins the session and gives its identifier; `total` reads
 /// the count.
 fn load_counter_program(server: &Server, database: u32) -> Program {
@@ -1502,7 +1502,7 @@ fn load_counter_program(server: &Server, database: u32) -> Program {
         r#"import @skate.http [Headers, Request, Response];
 import @skate.lock [Lock];
 import @skate.redis [Redis];
-import @skate.session [RedisBackend, SessionBackend, SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.test [createResponse];
 import @skate.timestamp [Duration, Timestamp];
 
@@ -1510,8 +1510,8 @@ constant cache = Redis.configure('redis://{host}/{database}') ?? panic('configur
 
 type Count = {{ n: integer }};
 
-// `RedisBackend` with this process's lock in place of the server's.
-type ProcessOnly extends SessionBackend = {{ inner: RedisBackend }};
+// The Redis backend with this process's lock in place of the server's.
+type ProcessOnly extends SessionBackend = {{ inner: SessionBackend }};
 
 constant load = (self: ProcessOnly, key: string): Result<string | null, Error> =>
     self.inner.load(key);
@@ -1533,10 +1533,10 @@ constant lock = (self: ProcessOnly, key: string, wait: Duration): Result<Lock, E
     return ok(held);
 }};
 
-constant shared = SessionStore.create(Count, cache, secure = true) ?? panic('create');
+constant shared = SessionStore.create(Count, SessionBackend.fromRedis(cache), secure = true) ?? panic('create');
 constant local = SessionStore.create(
     Count,
-    ProcessOnly({{ inner: RedisBackend({{ redis: cache }}) }}),
+    ProcessOnly({{ inner: SessionBackend.fromRedis(cache) }}),
     secure = true,
 ) ??
     panic('create');
@@ -1677,7 +1677,7 @@ fn run_two_processes(server: &Server, program: &Program, function: &str) -> i64 
 /// Two processes, each changing one session fifty times, lose none of
 /// the hundred changes: the server's lock keeps one out while the other
 /// reads and saves. The same backend with only this process's lock, as
-/// `RedisBackend` would be without one of its own, loses some, since
+/// the Redis backend would be without one of its own, loses some, since
 /// each process's lock keeps out only its own requests: without that
 /// second half, the test couldn't tell the lock from its absence.
 #[test]
@@ -1699,7 +1699,7 @@ fn two_processes_sharing_a_session_never_lose_an_update() {
     );
 }
 
-/// The corpus's session cases, run with `RedisBackend` in place of a
+/// The corpus's session cases, run with `SessionBackend.fromRedis` in place of a
 /// database (each on a database of its own, emptied first), give the
 /// results the cases declare, and keep their sessions in Redis.
 #[test]
@@ -1731,10 +1731,10 @@ fn the_session_cases_give_their_results_on_redis() {
             "import @skate.sql [Database];",
             "import @skate.redis [Redis];",
         );
-        if case == "sessions" {
-            swap("[DatabaseBackend, ", "[RedisBackend, ");
-            swap("DatabaseBackend({ db })", "RedisBackend({ redis: db })");
-        }
+        swap(
+            "SessionBackend.fromDatabase(db)",
+            "SessionBackend.fromRedis(db)",
+        );
         assert!(!source.contains("Database"), "{case}: a database is left");
         send_command(server, database, &["FLUSHDB"]);
         let program = Program::new(

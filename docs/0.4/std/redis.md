@@ -13,7 +13,9 @@ Commands for a Redis server, written as templates,
 `` redis`SET page:{path} {body} EX 300` ``, sent one at a time or
 several together, each reply read into the type the call names.
 [`Redis.lock`](#Redis.lock) takes a lock every process using the server sees, and
-sessions can be kept there ([`@skate.session.RedisBackend`](session.md#RedisBackend)).
+sessions and rate limits can be kept there
+([`@skate.session.SessionBackend.fromRedis`](session.md#SessionBackend.fromRedis),
+[`@skate.ratelimit.RateBackend.fromRedis`](ratelimit.md#RateBackend.fromRedis)).
 `import @skate.redis [redis, Redis, RedisCommand, RedisError];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)

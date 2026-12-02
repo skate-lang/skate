@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `RedisBackend({ redis })` keeps sessions there, also chosen by passing a `Redis` as `SessionStore.create`'s `backend`; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
+description: "`cache.lock(key, wait)` takes a `Lock` on a Redis server, and `SessionBackend.fromRedis(server)` keeps sessions there; with no server, the lock is a `ConnectError` and is given back in this process, `removeExpired` does nothing and needs no server, and a session that can't be read or locked is a 500, not `SessionBusy`'s 429"
 ---
 global g15 nowhere: Redis = index.nowhere
 
@@ -108,15 +108,15 @@ fn index.main(): { expired: string, locked: string, lockedAgain: string, read: s
         let arg3%8: integer = call @skate.redis.lock#default.queue(arg0%5, arg1%6, arg2%7)
         call @skate.redis.Redis.lock(arg0%5, arg1%6, arg2%7, arg3%8)
     })
-    let backend%10: RedisBackend = RedisBackend { g15 }
+    let backend%10: SessionBackend = call @skate.session.SessionBackend.fromRedis(g15)
     let expired%12: string = if({
-        let tested%11: Result<void, Error> = call @skate.session.RedisBackend.removeExpired(backend%10, call @skate.timestamp.Timestamp.now())
+        let tested%11: Result<void, Error> = call_required r11(backend%10, call @skate.timestamp.Timestamp.now())
         test(tested%11 is Error)
     }, "failed", "nothing to do")
     let sessions%22: SessionStore<Visitor> = {
         let result%21: Result<SessionStore<Visitor>, Error> = {
             let arg0%13: Visitor = type Visitor
-            let arg1%14: Redis | SessionBackend | Database | null = coerce(g15 to Redis | SessionBackend | Database | null)
+            let arg1%14: SessionBackend | null = coerce(backend%10 to SessionBackend | null)
             let arg5%15: boolean | null = coerce(true to boolean | null)
             let arg2%16: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%13, arg1%14)
             let arg3%17: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%13, arg1%14, arg2%16)
@@ -147,7 +147,7 @@ fn index.main(): { expired: string, locked: string, lockedAgain: string, read: s
     let stored%45: SessionStore<Visitor> = {
         let result%44: Result<SessionStore<Visitor>, Error> = {
             let arg0%36: Visitor = type Visitor
-            let arg1%37: Redis | SessionBackend | Database | null = coerce(backend%10 to Redis | SessionBackend | Database | null)
+            let arg1%37: SessionBackend | null = coerce(backend%10 to SessionBackend | null)
             let arg5%38: boolean | null = coerce(true to boolean | null)
             let arg2%39: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%36, arg1%37)
             let arg3%40: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%36, arg1%37, arg2%39)

@@ -15,7 +15,7 @@ import @skate.http [Application, Forbidden, Handler, Request, Response, Routes];
 import @skate.http.websocket [CloseCode, WebSocket, WebSocketHandler];
 import @skate.process [Environment];
 import @skate.redis [Redis];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 
 // Who a visitor is: what the session holds, read afresh for every line,
 // so a new name shows from the next line on.
@@ -142,7 +142,13 @@ constant respond = (request: Request, response: Response, context: Context): Res
 export constant app = Application.create(
     context = Context({
         members: Broadcast.create(Channel.configure(cache, 'chat-lines') ?? panic('a channel')),
-        sessions: SessionStore.create(Visitor, cache) ?? panic('a session store'),
+        // A session that ends is announced on the same Redis, so its
+        // connections on every server close.
+        sessions: SessionStore.create(
+            Visitor,
+            SessionBackend.fromRedis(cache),
+            endedChannel = Channel.configure(cache, 'skate:session-ended') ?? panic('a channel'),
+        ) ?? panic('a session store'),
     }),
     onRequest = respond,
 );

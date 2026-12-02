@@ -65,7 +65,7 @@ export constant retired: Retired[] = [
     // Renamed 2026-11-14: making a session store does no I/O, so it is
     // created, not opened; the backend's table is made on first use.
     Retired({ name: regex`\bSessionStore\.open\b`, live: 'SessionStore.create(…)' }),
-    Retired({ name: regex`\bDatabaseBackend\.open\b`, live: 'DatabaseBackend({ db })' }),
+    Retired({ name: regex`\bDatabaseBackend\.open\b`, live: 'SessionBackend.fromDatabase(db)' }),
     // The `std.` import era, superseded 2026-10-28 by *Package imports
     // and the standard library*. The files are spelled out rather than
     // `std\.\w+` because other languages' standard libraries are

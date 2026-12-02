@@ -3,7 +3,7 @@ import @skate.embed [embedFile];
 import @skate.errors [Validator];
 import @skate.html [html, Html, Page];
 import @skate.http [Application, Conflict, Forbidden, Handler, Request, Response, Route, Routes];
-import @skate.session [SessionStore];
+import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [sql, Database];
 
 // The database, in `hello.sqlite` beside `skate.toml`. `configure` only
@@ -17,7 +17,7 @@ export type Visitor = { name: string };
 
 // The visitors' sessions, kept in the same database. The browser holds
 // only a random identifier, in a cookie.
-constant sessions = try SessionStore.create(Visitor, db);
+constant sessions = try SessionStore.create(Visitor, SessionBackend.fromDatabase(db));
 
 // What the app gives every function the server calls: the database and
 // the sessions. A handler that needs it takes it, last.

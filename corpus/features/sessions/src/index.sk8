@@ -3,7 +3,7 @@
 // expect: { cookie: '__Host-session Path=/ Max-Age=1209600 Secure HttpOnly SameSite=Lax no-store', expiry: 'absolute: none, idle: none, neither: Ada', insecure: 'session', large: 'refused', read: 'Ada Ada', removed: 'none Max-Age=0', renewed: 'old: none, new: Grace', retyped: 'none', unissued: 'none new' }
 
 import @skate.http [Headers, Request, Response];
-import @skate.session [DatabaseBackend, SessionStore, SessionTooLarge];
+import @skate.session [SessionBackend, SessionStore, SessionTooLarge];
 import @skate.sql [Database];
 import @skate.test [createResponse];
 import @skate.timestamp [Duration];
@@ -31,7 +31,7 @@ export constant main = (): {
     unissued: string,
 } => {
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
-    constant store = DatabaseBackend({ db });
+    constant store = SessionBackend.fromDatabase(db);
     constant sessions = SessionStore.create(Visitor, store, secure = true) ?? panic('create');
 
     // A first visit: no cookie, so no session, until one is saved.

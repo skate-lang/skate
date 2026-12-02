@@ -36,11 +36,11 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("settings", cause: result%0), unwrap_ok(result%0))
     }
-    let store%2: DatabaseBackend = DatabaseBackend { db%1 }
+    let store%2: SessionBackend = call @skate.session.SessionBackend.fromDatabase(db%1)
     let sessions%12: SessionStore<Visitor> = {
         let result%11: Result<SessionStore<Visitor>, Error> = {
             let arg0%3: Visitor = type Visitor
-            let arg1%4: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%4: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg5%5: boolean | null = coerce(true to boolean | null)
             let arg2%6: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%3, arg1%4)
             let arg3%7: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%3, arg1%4, arg2%6)
@@ -157,7 +157,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let absolute%85: SessionStore<Visitor> = {
         let result%84: Result<SessionStore<Visitor>, Error> = {
             let arg0%76: Visitor = type Visitor
-            let arg1%77: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%77: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg2%78: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)
             let arg3%79: Duration | null = coerce(null to Duration | null)
             let arg5%80: boolean | null = coerce(true to boolean | null)
@@ -171,7 +171,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let idle%95: SessionStore<Visitor> = {
         let result%94: Result<SessionStore<Visitor>, Error> = {
             let arg0%86: Visitor = type Visitor
-            let arg1%87: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%87: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg3%88: Duration | null = coerce(call @skate.timestamp.Duration.fromSeconds(0: integer) to Duration | null)
             let arg5%89: boolean | null = coerce(true to boolean | null)
             let arg2%90: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%86, arg1%87)
@@ -185,7 +185,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let lasting%105: SessionStore<Visitor> = {
         let result%104: Result<SessionStore<Visitor>, Error> = {
             let arg0%96: Visitor = type Visitor
-            let arg1%97: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%97: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg3%98: Duration | null = coerce(null to Duration | null)
             let arg5%99: boolean | null = coerce(true to boolean | null)
             let arg2%100: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%96, arg1%97)
@@ -221,7 +221,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let older%129: SessionStore<Older> = {
         let result%128: Result<SessionStore<Older>, Error> = {
             let arg0%120: Older = type Older
-            let arg1%121: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%121: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg5%122: boolean | null = coerce(true to boolean | null)
             let arg2%123: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%120, arg1%121)
             let arg3%124: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%120, arg1%121, arg2%123)
@@ -254,7 +254,7 @@ fn index.main(): { cookie: string, expiry: string, insecure: string, large: stri
     let plainHttp%152: SessionStore<Visitor> = {
         let result%151: Result<SessionStore<Visitor>, Error> = {
             let arg0%143: Visitor = type Visitor
-            let arg1%144: Redis | SessionBackend | Database | null = coerce(store%2 to Redis | SessionBackend | Database | null)
+            let arg1%144: SessionBackend | null = coerce(store%2 to SessionBackend | null)
             let arg2%145: Duration = call @skate.session.SessionStore.create#default.lifetime(arg0%143, arg1%144)
             let arg3%146: Duration | null = call @skate.session.SessionStore.create#default.idle(arg0%143, arg1%144, arg2%145)
             let arg4%147: string = call @skate.session.SessionStore.create#default.cookie(arg0%143, arg1%144, arg2%145, arg3%146)

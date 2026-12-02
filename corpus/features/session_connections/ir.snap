@@ -35,14 +35,14 @@ fn index.Recording.load(self%0: Recording, key%1: string): Result<string | null,
     call @skate.process.Shared.set(self%0.loads#2, add(call @skate.process.Shared.get(self%0.loads#2), 1: integer))
     if call @skate.process.Shared.get(self%0.down#1) {
         {
-            return failure(coerce(SimpleError { "the session store is down" } to Error)) @4397
+            return failure(coerce(SimpleError { "the session store is down" } to Error)) @4379
             null
         }
     }
     let text%3: string | null = {
-        let result%2: Result<string | null, Error> = call @skate.session.DatabaseBackend.load(self%0.inner#0, key%1)
+        let result%2: Result<string | null, Error> = call_required r9(self%0.inner#0, key%1)
         if is_failure(result%2) {
-            return propagate(result%2) @4482
+            return propagate(result%2) @4464
         }
         unwrap_ok(result%2)
     }
@@ -57,9 +57,9 @@ fn index.Recording.load(self%0: Recording, key%1: string): Result<string | null,
             call @skate.string.string.replace(arg0%5, arg1%6, arg2%7, arg3%8)
         }
         {
-            let result%10: Result<void, Error> = call @skate.session.DatabaseBackend.save(self%0.inner#0, key%1, changed%9, call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), call @skate.timestamp.Duration.fromHours(1: integer)))
+            let result%10: Result<void, Error> = call_required r13(self%0.inner#0, key%1, changed%9, call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), call @skate.timestamp.Duration.fromHours(1: integer)))
             if is_failure(result%10) {
-                return propagate(result%10) @4844
+                return propagate(result%10) @4826
             }
             unwrap_ok(result%10)
         }
@@ -81,19 +81,19 @@ fn index.Recording.save(self%0: Recording, key%1: string, text%2: string, expire
     let mutable times%10: Timestamp[] = call @skate.process.Shared.get(self%0.seen#3)
     call_mutating @skate.array.$Item[].push(times%10, saved%9.seen#1) into times%10
     call @skate.process.Shared.set(self%0.seen#3, times%10)
-    return call @skate.session.DatabaseBackend.save(self%0.inner#0, key%1, text%2, expires%3)
+    return call_required r13(self%0.inner#0, key%1, text%2, expires%3)
 }
 
 fn index.Recording.remove(self%0: Recording, key%1: string): Result<void, Error> {
-    return call @skate.session.DatabaseBackend.remove(self%0.inner#0, key%1)
+    return call_required r12(self%0.inner#0, key%1)
 }
 
 fn index.Recording.removeExpired(self%0: Recording, at%1: Timestamp): Result<void, Error> {
-    return call @skate.session.DatabaseBackend.removeExpired(self%0.inner#0, at%1)
+    return call_required r11(self%0.inner#0, at%1)
 }
 
 fn index.Recording.lock(self%0: Recording, key%1: string, wait%2: Duration): Result<Lock, Error> {
-    return call @skate.session.DatabaseBackend.lock(self%0.inner#0, key%1, wait%2)
+    return call_required r10(self%0.inner#0, key%1, wait%2)
 }
 
 fn index.note(context%0: Context, line%1: string): void {
@@ -155,7 +155,7 @@ fn index.said(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
                 call @skate.session.SessionStore.read(arg0%9, arg1%10, arg2%11, type Visitor)
             }
             if is_failure(result%12) {
-                return propagate(result%12) @7816
+                return propagate(result%12) @7806
             }
             unwrap_ok(result%12)
         }
@@ -165,7 +165,7 @@ fn index.said(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
                 if(test(value%14 is null), coerce(null to string | null), coerce(downcast(value%14 to Visitor).name#0 to string | null))
             }, "nobody"))
             if is_failure(result%15) {
-                return propagate(result%15) @7867
+                return propagate(result%15) @7857
             }
             unwrap_ok(result%15)
         }
@@ -175,7 +175,7 @@ fn index.said(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
             {
                 let result%17: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, call index.outcome(result%16))
                 if is_failure(result%17) {
-                    return propagate(result%17) @8153
+                    return propagate(result%17) @8143
                 }
                 unwrap_ok(result%17)
             }
@@ -184,14 +184,14 @@ fn index.said(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
                 {
                     let result%18: Result<void, Error> = call @skate.session.SessionStore.updateExisting(context%3.sessions#0, call @skate.http.websocket.WebSocket.request(socket%0), coerce(closure index.said#2 [name%8] to (current: Visitor) => Visitor), type Visitor)
                     if is_failure(result%18) {
-                        return propagate(result%18) @8234
+                        return propagate(result%18) @8224
                     }
                     unwrap_ok(result%18)
                 }
                 {
                     let result%19: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, "renamed")
                     if is_failure(result%19) {
-                        return propagate(result%19) @8327
+                        return propagate(result%19) @8317
                     }
                     unwrap_ok(result%19)
                 }
@@ -227,7 +227,7 @@ fn index.streamOpened(stream%0: EventStream, state%1: {}, context%2: Context): R
             call @skate.session.SessionStore.read(arg0%3, arg1%4, arg2%5, type Visitor)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @9069
+            return propagate(result%6) @9059
         }
         unwrap_ok(result%6)
     }
@@ -237,7 +237,7 @@ fn index.streamOpened(stream%0: EventStream, state%1: {}, context%2: Context): R
             if(test(value%8 is null), coerce(null to string | null), coerce(downcast(value%8 to Visitor).name#0 to string | null))
         }, "nobody"))
         if is_failure(result%9) {
-            return propagate(result%9) @9116
+            return propagate(result%9) @9106
         }
         unwrap_ok(result%9)
     }
@@ -264,7 +264,7 @@ fn index.signingIn(request%0: Request, response%1: Response, context%2: Context)
     let session%4: Session<Visitor> = {
         let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%2.sessions#0, request%0, type Visitor)
         if is_failure(result%3) {
-            return propagate(result%3) @9870
+            return propagate(result%3) @9860
         }
         unwrap_ok(result%3)
     }
@@ -275,7 +275,7 @@ fn index.signingOut(request%0: Request, response%1: Response, context%2: Context
     let session%4: Session<Visitor> = {
         let result%3: Result<Session<Visitor>, Error> = call @skate.session.SessionStore.lock(context%2.sessions#0, request%0, type Visitor)
         if is_failure(result%3) {
-            return propagate(result%3) @10207
+            return propagate(result%3) @10197
         }
         unwrap_ok(result%3)
     }
@@ -296,7 +296,7 @@ fn index.answering(request%0: Request, response%1: Response, context%2: Context)
             call @skate.session.SessionStore.read(arg0%3, arg1%4, arg2%5, type Visitor)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @10765
+            return propagate(result%6) @10755
         }
         unwrap_ok(result%6)
     }
@@ -726,7 +726,7 @@ fn index.race(): string {
     call @skate.session.Session.release(holder%5)
     let after%7: string = call index.whoIs(mo%2)
     let text%9: string | null = {
-        let result%8: Result<string | null, Error> = call @skate.session.DatabaseBackend.load(g18.inner#0, call index.keyFor(mo%2))
+        let result%8: Result<string | null, Error> = call_required r9(g18.inner#0, call index.keyFor(mo%2))
         if(is_failure(result%8), panic("loaded", cause: result%8), unwrap_ok(result%8))
     }
     let saved%15: Saved = {
@@ -815,7 +815,7 @@ fn index.noRace(): Racing | null {
 }
 
 fn index.backend(): Recording {
-    return Recording { DatabaseBackend { g15 }, call @skate.process.Shared.create(false, type boolean), call @skate.process.Shared.create(0: integer, type integer), call @skate.process.Shared.create(g16, type Timestamp[]), call @skate.process.Shared.create(g17, type Racing | null) }
+    return Recording { call @skate.session.SessionBackend.fromDatabase(g15), call @skate.process.Shared.create(false, type boolean), call @skate.process.Shared.create(0: integer, type integer), call @skate.process.Shared.create(g16, type Timestamp[]), call @skate.process.Shared.create(g17, type Racing | null) }
 }
 
 fn index.cache(): Redis {
@@ -848,7 +848,7 @@ fn index.sessions(): SessionStore<Visitor> {
     return {
         let result%8: Result<SessionStore<Visitor>, Error> = {
             let arg0%0: Visitor = type Visitor
-            let arg1%1: Redis | SessionBackend | Database | null = coerce(g18 to Redis | SessionBackend | Database | null)
+            let arg1%1: SessionBackend | null = coerce(g18 to SessionBackend | null)
             let arg2%2: Duration = call @skate.timestamp.Duration.fromHours(1: integer)
             let arg3%3: Duration | null = coerce(call @skate.timestamp.Duration.fromMinutes(10: integer) to Duration | null)
             let arg6%4: Duration = call @skate.timestamp.Duration.fromSeconds(0: integer)

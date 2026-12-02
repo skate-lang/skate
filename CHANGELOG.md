@@ -11,6 +11,17 @@ do for you.
 
 ### Needs doing by hand
 
+- **`SessionStore.create`'s `backend` is a `SessionBackend` or
+  `null`**: a `Database` or a `Redis` is made one by a call,
+  `SessionBackend.fromDatabase(db)` or `SessionBackend.fromRedis(cache)`,
+  where it used to be passed as it was (E0304 until it is). The
+  `DatabaseBackend` and `RedisBackend` types are no longer exported:
+  write `SessionBackend.fromDatabase(db)` for `DatabaseBackend({ db })`,
+  and type a field holding one as `SessionBackend`. **Sessions on Redis
+  no longer announce ended sessions by themselves**: give the store
+  the channel, as on Postgres, `endedChannel = try
+  Channel.configure(cache, 'skate:session-ended')`, or connections on
+  other servers close only at their next check.
 - **A route table is finished before it dispatches: `routes.finish()`
   makes a `Router`, the only value with `dispatch`.** This breaks
   every 0.4 app that calls `dispatch` on a `Routes`: add `.finish()`
