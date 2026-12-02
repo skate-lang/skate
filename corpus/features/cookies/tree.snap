@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
+description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept, and a first that doesn't decode leaving its name out, as is a name `setCookie` couldn't write; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
+  COMMENT "// feature: `request.cookies` reads a request's cookies, percent-decoded, the first of a name kept, and a first that doesn't decode leaving its name out, as is a name `setCookie` couldn't write; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none', read: '1 | dark blue | none | 2 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'session.id_v-2=x; Path=/; Secure; HttpOnly; SameSite=Lax', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }"
+  COMMENT "// expect: { aged: 'theme=dark%20blue%3B%20x; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax', encoded: 'Url.encodeComponent: caf%C3%A9%20%3B%2F~ back: café ;/~ broken: none signed: none', longest: 4096, read: '1 | dark blue | none | y | 3 cookies', written: ['theme=light; Path=/; Secure; HttpOnly; SameSite=Lax', 'other=x; Path=/a; SameSite=Strict', 'session.id_v-2=x; Path=/; Secure; HttpOnly; SameSite=Lax', 'gone=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax'] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -93,7 +93,7 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "encoded"
@@ -104,7 +104,18 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "longest"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "read"
@@ -115,7 +126,7 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "written"
@@ -129,7 +140,7 @@ SOURCE_FILE
                 L_BRACK "["
                 R_BRACK "]"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "aged"
@@ -139,7 +150,8 @@ SOURCE_FILE
               PATH_TYPE
                 NAME_REF
                   IDENT "string"
-          WHITESPACE " "
+          COMMA ","
+          WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
       FAT_ARROW "=>"
@@ -152,7 +164,11 @@ SOURCE_FILE
           WHITESPACE "\n    "
           COMMENT "// first: that one is kept), an encoded value, and one whose escape is"
           WHITESPACE "\n    "
-          COMMENT "// broken, which is left out rather than half-read."
+          COMMENT "// broken, which is left out rather than half-read, with a later `bad`"
+          WHITESPACE "\n    "
+          COMMENT "// that doesn't take its place; `a b` and `%41` aren't cookie names,"
+          WHITESPACE "\n    "
+          COMMENT "// and `ok.name` is."
           WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -193,15 +209,16 @@ SOURCE_FILE
                     L_PAREN "("
                     OBJECT_EXPR
                       L_CURLY "{"
-                      WHITESPACE " "
+                      WHITESPACE "\n            "
                       OBJECT_FIELD
                         NAME_REF
                           IDENT "cookie"
                         COLON ":"
                         WHITESPACE " "
                         LITERAL
-                          STRING "'a=1; theme=dark%20blue; a=2; bad=%zz'"
-                      WHITESPACE " "
+                          STRING "'a=1; theme=dark%20blue; a=2; bad=%zz; bad=ok; a b=x; ok.name=y; %41=z'"
+                      COMMA ","
+                      WHITESPACE "\n        "
                       R_CURLY "}"
                     R_PAREN ")"
               COMMA ","
@@ -511,7 +528,103 @@ SOURCE_FILE
                       LITERAL
                         STRING "'none'"
                     HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " signed: "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "Url"
+                          DOT "."
+                          NAME_REF
+                            IDENT "decodeComponent"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'%+f'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
                   TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A line of 4096 bytes, as much as a browser keeps, is set."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "longest"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            CALL_EXPR
+                              FIELD_EXPR
+                                CALL_EXPR
+                                  NAME_REF
+                                    IDENT "createResponse"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    R_PAREN ")"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "setCookie"
+                              ARG_LIST
+                                L_PAREN "("
+                                WHITESPACE "\n            "
+                                LITERAL
+                                  STRING "'cart'"
+                                COMMA ","
+                                WHITESPACE "\n            "
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    LITERAL
+                                      STRING "''"
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "padEnd"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      INT_NUMBER "4051"
+                                    COMMA ","
+                                    WHITESPACE " "
+                                    LITERAL
+                                      STRING "'x'"
+                                    R_PAREN ")"
+                                COMMA ","
+                                WHITESPACE "\n        "
+                                R_PAREN ")"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "get"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'set-cookie'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "''"
+                    R_PAREN ")"
+                  DOT "."
+                  NAME_REF
+                    IDENT "byteLength"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
@@ -566,6 +679,24 @@ SOURCE_FILE
                         L_BRACK "["
                         LITERAL
                           STRING "'bad'"
+                        R_BRACK "]"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'none'"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " | "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      INDEX_EXPR
+                        NAME_REF
+                          IDENT "cookies"
+                        L_BRACK "["
+                        LITERAL
+                          STRING "'ok.name'"
                         R_BRACK "]"
                       WHITESPACE " "
                       QUESTION2 "??"

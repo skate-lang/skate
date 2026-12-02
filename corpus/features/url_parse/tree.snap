@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports"
+description: "`Url.parse` reads an absolute `http` or `https` URL, its host held to the grammar a request's `Host` is (a name of letters, digits, `-`, `.` and `_` with no empty part, or an IPv6 address in brackets), and refuses credentials, fragments, other schemes and bad ports"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports"
+  COMMENT "// feature: `Url.parse` reads an absolute `http` or `https` URL, its host held to the grammar a request's `Host` is (a name of letters, digits, `-`, `.` and `_` with no empty part, or an IPv6 address in brackets), and refuses credentials, fragments, other schemes and bad ports"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { destinations: ['https://api.example.com', 'http://localhost:4010', 'https://[::1]:8443'], parts: 'https api.example.com 443 /v1/hooks/a%2Fb id=7&x=1 7', refused: ['it has no `scheme://`', '`ftp` isn\\'t `http` or `https`', 'a user name or password belongs in a header, not the URL', 'a fragment (`#…`) isn\\'t sent to a server', 'the port isn\\'t a number from 1 to 65535', 'the port isn\\'t a number from 1 to 65535', 'it has no host'], root: '/' }"
+  COMMENT "// expect: { destinations: ['https://api.example.com', 'http://localhost:4010', 'https://[::1]:8443', 'https://my_app-1.internal', 'https://example.com.'], parts: 'https api.example.com 443 /v1/hooks/a%2Fb id=7&x=1 7', refused: ['it has no `scheme://`', '`ftp` isn\\'t `http` or `https`', 'a user name or password belongs in a header, not the URL', 'a fragment (`#…`) isn\\'t sent to a server', 'the port isn\\'t a number from 1 to 65535', 'the port isn\\'t a number from 1 to 65535', 'it has no host', 'the port isn\\'t a number from 1 to 65535', 'the host isn\\'t one a URL can name: what\\'s in its brackets isn\\'t an IPv6 address', 'the host isn\\'t one a URL can name: its host has a character a host name can\\'t', 'the host has an empty part between its dots', 'the host has an empty part between its dots', 'the host isn\\'t one a URL can name: something follows its IPv6 address'], root: '/' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -373,6 +373,28 @@ SOURCE_FILE
                         STRING "'https://[::1]:8443/'"
                       R_PAREN ")"
                   COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "destination"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://my_app-1.internal/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  COMMENT "// One dot at the end is the root's, a name like any other."
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "destination"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://example.com./'"
+                      R_PAREN ")"
+                  COMMA ","
                   WHITESPACE "\n        "
                   R_BRACK "]"
               COMMA ","
@@ -544,6 +566,68 @@ SOURCE_FILE
                       L_PAREN "("
                       LITERAL
                         STRING "'https:///path'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  COMMENT "// The nearest of each to a host and port that reads."
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://example.com:+80/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://[::zz]/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://a!b/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://a..b/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://.example.com/'"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "refusal"
+                    ARG_LIST
+                      L_PAREN "("
+                      LITERAL
+                        STRING "'https://[::1]x/'"
                       R_PAREN ")"
                   COMMA ","
                   WHITESPACE "\n        "

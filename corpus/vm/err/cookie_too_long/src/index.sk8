@@ -1,0 +1,11 @@
+// A `Set-Cookie` line over 4096 bytes is more than a browser promises
+// to keep, so it stops the run, naming its size. With the default
+// attributes, a 4052-byte value makes a line of 4097, one past; a
+// value a byte shorter is set, in `corpus/features/cookies`.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setCookie('cart', ''.padEnd(4052, 'x'));
+    return response.headers.get('set-cookie') ?? '';
+};

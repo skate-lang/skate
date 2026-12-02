@@ -555,11 +555,21 @@ names the proxies**:
   sends.
 - **The scheme comes with it.** The server speaks plain HTTP (a proxy
   terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-  proxy says otherwise: `x-forwarded-proto: https` (its last value,
-  which the connecting proxy wrote) or the client's element's
-  `proto=https` with `forwardedHeader = 'forwarded'` make it `'https'`,
-  and the port `host` leaves out is then 443. The same header from
-  anyone else changes nothing.
+  proxy says otherwise: `x-forwarded-proto: https` or the client's
+  element's `proto=https` with `forwardedHeader = 'forwarded'` make
+  it `'https'`, and the port `host` leaves out is then 443. The same
+  header from anyone else changes nothing. **The proxy must set
+  `x-forwarded-proto`, replacing the client's** (nginx:
+  `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
+  header it isn't told to set, so without that line a visitor's own
+  `https` arrives as if nginx said it, which the server can't tell
+  apart. Two values (the client's and an appending proxy's) can't be
+  told apart either, so the scheme is then `'http'`. `proto=` in
+  `forwarded` is in the element the proxy wrote, so it needs no such
+  line.
+- **An address may carry the port the proxy saw**
+  (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
+  some proxies write it: the client is the address.
 - **So does the host.** `request.url.host` and `port` are the trusted
   proxy's `x-forwarded-host` (its last value), or the client's
   element's `host=` with `forwardedHeader = 'forwarded'`, and `Host`
@@ -821,7 +831,11 @@ constant Url.parse = (text: string): Result<Url, InvalidUrl>
 address a customer gave: `try Url.parse(subscription.webhookUrl)`.
 The host is lowercased and the path is `/` when none is given. A user
 name or password in it (`https://user:secret@…`) and a fragment
-(`#…`) are refused, and so is any other scheme.
+(`#…`) are refused, and so is any other scheme. The host is read as
+a request's `Host` is: a name of ASCII letters, digits, `-`, `.` and
+`_` with no empty part between its dots (one dot may end it), or an
+IPv6 address in brackets, then a port of 1 to 65535 written without a
+sign or a leading zero.
 
 #### Url.encodeComponent {#Url.encodeComponent}
 
@@ -979,7 +993,12 @@ plain `Request`, a `Request<{}>`.
 `cookies` are the cookies the request carries, by name, values
 percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
 sends the most specific first, and of a repeated name the first is
-kept. A value that isn't valid percent-encoding is left out.
+kept. A value that isn't valid percent-encoding is left out, and so
+is every later cookie of its name: the one a browser sent first is
+the one the site set, and a later one may be another site's (a
+subdomain can set a cookie for its parent). A name [`Response.setCookie`](#Response.setCookie)
+couldn't write (letters, digits, `-`, `_` and `.`) is left out too.
+They're read once, the first time they're asked for.
 
 `clientAddress` is who sent the request: the address that connected,
 or, when that is a proxy `skate.toml`'s `trustedProxies` lists, the
@@ -1074,7 +1093,9 @@ this site's cookies, so a form elsewhere could act as the visitor
 (cross-site request forgery). An `Origin` listed in `skate.toml`'s
 `[http] trustedOrigins` passes. Otherwise a browser's `Sec-Fetch-Site`
 must say `same-origin` or `none` (the address bar or a bookmark);
-without one, `Origin`'s host and port must be the request's `host`. A
+without one, `Origin` must be the request's own scheme, host and port
+(`request.url.destination`, so behind a trusted proxy the scheme and
+host it forwards): an `http` page can't post to the `https` site. A
 request with neither header isn't from a browser (a webhook, `curl`),
 so it passes. A refusal is logged as a `warning` with the method, path
 and the header that failed: `refused a cross-origin request: POST
@@ -1128,6 +1149,21 @@ PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 A content type holding a control character panics, as a header's
 value does in [`Message.setHeader`](#Message.setHeader).
 
+**A type a browser would run as a page is sandboxed**: with
+`text/html`, `application/xhtml+xml`, `image/svg+xml`,
+`application/xml`, `text/xml` or any `…+xml` type (compared whatever
+its capitals and parameters), the response also carries
+`Content-Security-Policy: sandbox`, beside any policy it already
+has. The browser shows the body but runs none of its script, and
+treats it as from another site, so it can't reach the visitor's
+cookies. Bytes given to `setBody` are often a visitor's upload, and a
+[`FormFile`](#FormFile)'s `clientType` is whatever the visitor said: an SVG with a
+script in it, sent back as `image/svg+xml`, would otherwise run as
+this site. Send a page the program makes with [`Response.setHtml`](#Response.setHtml),
+which isn't sandboxed (the development server warns the first time
+`text/html` goes through `setBody`), and an embedded file with
+[`Response.setFile`](#Response.setFile), which isn't either.
+
 #### setFile {#Response.setFile}
 
 ```sk8
@@ -1172,7 +1208,9 @@ guessed from the name). A request whose `If-None-Match` names the tag
 and no body. A `HEAD` request gets the same headers, and the server
 sends it no body. No `Last-Modified` (an embedded file has no honest
 date), no ranges: a request for part of the file gets all of it. It's
-written in Skate over `setHeader`, `setStatus` and `setBody`.
+written in Skate over `setHeader`, `setStatus` and `setBody`'s
+unsandboxed twin: an embedded `.html` or `.svg` file is the program's
+own, so it runs its script.
 
 #### setStatus {#Response.setStatus}
 
@@ -1203,8 +1241,12 @@ a name that isn't a cookie name (letters, digits, `-`, `_` and `.`
 are), a path not starting with `/`, a path or domain holding `;` or
 a control character (a line break, which no header can hold), a
 `__Host-` name without `secure` and path `/` or with a domain, a
-`__Secure-` name without `secure`, and `sameSite = 'None'` without
-`secure`. It's written in Skate over `headers` and `addHeader`.
+`__Secure-` name without `secure`, either prefix in other capitals
+(`__host-`, which some browsers hold to the rule and others don't),
+`sameSite = 'None'` without `secure`, and a `Set-Cookie` line over
+4096 bytes, name, encoded value and attributes together, which is
+as much as a browser promises to keep. It's written in Skate over
+`headers` and `addHeader`.
 
 #### removeCookie {#Response.removeCookie}
 
@@ -1347,7 +1389,11 @@ and find out what a file is from its `contents` (`Image.parse`). A
 limit on its size is a rule on `contents.length`.
 
 - `clientName: string`: The file's name, as the visitor's browser said it.
-- `clientType: string`: The file's media type, as the visitor's browser said it.
+- `clientType: string`: The file's media type, as the visitor's browser said it. Never
+  send the file back with it: a visitor who says `text/html` or
+  `image/svg+xml` for a file holding a script has it run as this
+  site for whoever opens it ([`Response.setBody`](#Response.setBody) sandboxes those
+  types, but a type the app chose from the contents is the fix).
 - `contents: bytes`: The file's bytes.
 
 ### Route {#Route}

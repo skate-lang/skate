@@ -1,0 +1,197 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`setBody` adds `Content-Security-Policy: sandbox` for a type a browser runs as a page (HTML, XHTML, SVG and every XML type, whatever the capitals and parameters), beside a policy the response already has and only once; other types, `setHtml` and an embedded file sent with `setFile` get none"
+---
+global g15 logo = index.logo
+embedded #0 "assets/logo.svg": 47 bytes, sha256 7b3bba3ed45b3afc89d0fd38e5076b1158d7747369a8517ed2b561eb4c19b077
+
+fn index.policy (src/index.sk8) params=1 captures=0 frame=9
+    ; (response: Response) => string
+    ; r0=response r1=policies
+    0  GetField r2, r0, .headers, #0        ; 14:25
+    1  LoadConst r3, "content-security-policy" ; 14:49
+    2  Call r2, @skate.http.Headers.getAll  ; 14:42
+    3  Move r1, r2
+    4  Copy r5, r1                          ; 15:13
+    5  Call r5, @skate.array.$Item[].length ; 15:22
+    6  Move r4, r5
+    7  LoadInt r6, 0                        ; 15:32
+    8  Eq r3, r4, r6                        ; 15:13
+    9  JumpIfFalse r3, -> 12                ; 15:12
+   10  LoadConst r2, "none"                 ; 15:37
+   11  Jump -> 16                           ; 15:12
+   12  Move r7, r1                          ; 15:46
+   13  LoadConst r8, ", "                   ; 15:60
+   14  Call r7, @skate.array.string[].join  ; 15:55
+   15  Move r2, r7
+   16  Return r2
+
+fn index.sent (src/index.sk8) params=1 captures=0 frame=8
+    ; (contentType: string) => string
+    ; r0=contentType
+    0  Call r6, @skate.test.createResponse  ; 19:12
+    1  Move r3, r6
+    2  LoadConst r7, "<svg onload=\"alert(1)\"/>" ; 19:43
+    3  CallNative r7, native bytes_from_text, 1 ; 19:37
+    4  Move r4, r7
+    5  Move r5, r0                          ; 19:72
+    6  Call r3, @skate.http.Response.setBody ; 19:29
+    7  Move r2, r3
+    8  Call r2, index.policy                ; 19:5
+    9  Move r1, r2
+   10  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=106
+    ; () => { atom: string, embeddedSvg: string, html: string, json: string, kept: string, page: string, png: string, svg: string, twice: string, xhtml: string, xml: string, xmlText: string, xmlish: string }
+    ; r0=withPolicy r1=once r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5 r8=arg6 r9=arg0 r10=arg1 r11=arg2 r12=arg3 r13=arg4 r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written
+    0  Call r30, @skate.test.createResponse ; 36:27
+    1  Move r27, r30
+    2  LoadConst r28, "content-security-policy" ; 37:9
+    3  LoadConst r29, "default-src 'self'"  ; 38:9
+    4  Call r27, @skate.http.$M extends Message.setHeader ; 36:44
+    5  Move r0, r27
+    6  Call r30, @skate.test.createResponse ; 40:21
+    7  Move r27, r30
+    8  LoadConst r31, "a"                   ; 40:52
+    9  CallNative r31, native bytes_from_text, 1 ; 40:46
+   10  Move r28, r31
+   11  LoadConst r29, "text/html"           ; 40:58
+   12  Call r27, @skate.http.Response.setBody ; 40:38
+   13  Move r1, r27
+   14  LoadConst r28, "Text/HTML; charset=utf-8" ; 42:20
+   15  Call r28, index.sent                 ; 42:15
+   16  Move r14, r28
+   17  LoadConst r29, "application/xhtml+xml" ; 43:21
+   18  Call r29, index.sent                 ; 43:16
+   19  Move r15, r29
+   20  LoadConst r30, " image/svg+xml "     ; 44:19
+   21  Call r30, index.sent                 ; 44:14
+   22  Move r16, r30
+   23  LoadConst r31, "application/xml"     ; 45:19
+   24  Call r31, index.sent                 ; 45:14
+   25  Move r17, r31
+   26  LoadConst r32, "text/xml; charset=utf-8" ; 46:23
+   27  Call r32, index.sent                 ; 46:18
+   28  Move r18, r32
+   29  LoadConst r33, "application/atom+xml" ; 47:20
+   30  Call r33, index.sent                 ; 47:15
+   31  Move r19, r33
+   32  LoadConst r34, "image/png"           ; 49:19
+   33  Call r34, index.sent                 ; 49:14
+   34  Move r20, r34
+   35  LoadConst r35, "application/json"    ; 50:20
+   36  Call r35, index.sent                 ; 50:15
+   37  Move r21, r35
+   38  LoadConst r36, "application/xml-dtd" ; 51:22
+   39  Call r36, index.sent                 ; 51:17
+   40  Move r22, r36
+   41  Move r38, r0                         ; 52:22
+   42  LoadConst r41, "a"                   ; 52:47
+   43  CallNative r41, native bytes_from_text, 1 ; 52:41
+   44  Move r39, r41
+   45  LoadConst r40, "text/html"           ; 52:53
+   46  Call r38, @skate.http.Response.setBody ; 52:33
+   47  Move r37, r38
+   48  Call r37, index.policy               ; 52:15
+   49  Move r23, r37
+   50  Move r43, r1                         ; 53:23
+   51  LoadConst r46, "b"                   ; 53:42
+   52  CallNative r46, native bytes_from_text, 1 ; 53:36
+   53  Move r44, r46
+   54  LoadConst r45, "text/html"           ; 53:48
+   55  Call r43, @skate.http.Response.setBody ; 53:28
+   56  Move r42, r43
+   57  Call r42, index.policy               ; 53:16
+   58  Move r24, r42
+   59  Call r50, @skate.test.createResponse ; 54:22
+   60  Move r48, r50
+   61  LoadConst r49, "<p>hi</p>"           ; 54:47
+   62  Call r48, @skate.http.Response.setHtml ; 54:39
+   63  Move r47, r48
+   64  Call r47, index.policy               ; 54:15
+   65  Move r25, r47
+   66  Call r52, @skate.test.createResponse ; 55:29
+   67  Move r9, r52
+   68  LoadGlobal r10, g15 logo             ; 55:54
+   69  LoadConst r2, "GET"                  ; 55:75
+   70  LoadConst r3, "/logo.svg"            ; 55:82
+   71  Copy r53, r2                         ; 55:75
+   72  Copy r54, r3                         ; 55:82
+   73  Call r53, @skate.http.Request.create#default.query ; 55:60
+   74  Move r4, r53
+   75  Copy r55, r2                         ; 55:75
+   76  Copy r56, r3                         ; 55:82
+   77  Copy r57, r4                         ; 55:60
+   78  Call r55, @skate.http.Request.create#default.headers
+   79  Move r5, r55
+   80  Copy r58, r2                         ; 55:75
+   81  Copy r59, r3                         ; 55:82
+   82  Copy r60, r4                         ; 55:60
+   83  Copy r61, r5
+   84  Call r58, @skate.http.Request.create#default.body
+   85  Move r6, r58
+   86  Copy r62, r2                         ; 55:75
+   87  Copy r63, r3                         ; 55:82
+   88  Copy r64, r4                         ; 55:60
+   89  Copy r65, r5
+   90  Copy r66, r6
+   91  Call r62, @skate.http.Request.create#default.params
+   92  Move r7, r62
+   93  Copy r67, r2                         ; 55:75
+   94  Copy r68, r3                         ; 55:82
+   95  Copy r69, r4                         ; 55:60
+   96  Copy r70, r5
+   97  Copy r71, r6
+   98  Copy r72, r7
+   99  Call r67, @skate.http.Request.create#default.clientAddress
+  100  Move r8, r67
+  101  Move r73, r2                         ; 55:75
+  102  Move r74, r3                         ; 55:82
+  103  Move r75, r4                         ; 55:60
+  104  Move r76, r5
+  105  Move r77, r6
+  106  Move r78, r7
+  107  Move r79, r8
+  108  LoadConst r80, type {}
+  109  Call r73, @skate.http.Request.create ; 55:68
+  110  Move r11, r73
+  111  Copy r81, r9                         ; 55:29
+  112  Copy r82, r10                        ; 55:54
+  113  Copy r83, r11                        ; 55:60
+  114  Call r81, @skate.http.setFile#default.contentType ; 55:29
+  115  Move r12, r81
+  116  Copy r84, r9
+  117  Copy r85, r10                        ; 55:54
+  118  Copy r86, r11                        ; 55:60
+  119  Copy r87, r12                        ; 55:29
+  120  Call r84, @skate.http.setFile#default.immutable
+  121  Move r13, r84
+  122  Move r88, r9
+  123  Move r89, r10                        ; 55:54
+  124  Move r90, r11                        ; 55:60
+  125  Move r91, r12                        ; 55:29
+  126  Move r92, r13
+  127  Call r88, @skate.http.Response.setFile ; 55:46
+  128  Move r51, r88
+  129  Call r51, index.policy               ; 55:22
+  130  Move r26, r51
+  131  Move r93, r19                        ; 47:15
+  132  Move r94, r26                        ; 55:22
+  133  Move r95, r14                        ; 42:15
+  134  Move r96, r21                        ; 50:15
+  135  Move r97, r23                        ; 52:15
+  136  Move r98, r25                        ; 54:15
+  137  Move r99, r20                        ; 49:14
+  138  Move r100, r16                       ; 44:14
+  139  Move r101, r24                       ; 53:16
+  140  Move r102, r15                       ; 43:16
+  141  Move r103, r17                       ; 45:14
+  142  Move r104, r18                       ; 46:18
+  143  Move r105, r22                       ; 51:17
+  144  MakeRecord r27, { atom: string, embeddedSvg: string, html: string, json: string, kept: string, page: string, png: string, svg: string, twice: string, xhtml: string, xml: string, xmlText: string, xmlish: string }, r93 ; 41:12
+  145  Return r27
+
+fn index.logo (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<EmbeddedFile, $Error>
+    0  LoadConst r0, embedded #0 "assets/logo.svg" ; 10:17
+    1  Return r0

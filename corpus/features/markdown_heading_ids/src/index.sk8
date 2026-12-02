@@ -1,8 +1,8 @@
-// feature: a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none
+// feature: a heading that ends in a written `{#id}` loses the braces; with `idPrefix` it gets the prefix and that `id`, at its level after `topHeading`, and a link in the text to `#id` gets the prefix too, so two texts with the same id don't clash; with no `idPrefix` it gets none; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none
 // describes: "@skate.markdown.sk8"
-// expect: { moved: ['<h3 id="field-defaults">Field defaults</h3>', ''], written: ['<h2 id="field-defaults">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id="again">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }
+// expect: { moved: ['<h3 id="field-defaults">Field defaults</h3>', ''], noPrefix: ['<h2>Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2>First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''], prefixed: ['<h2 id="post-1-intro">Intro</h2>', '<p>See <a href="#post-1-intro">above</a>.</p>', '<h2 id="post-2-intro">Intro</h2>', '<p>See <a href="#post-2-intro">above</a>.</p>', ''], written: ['<h2 id="field-defaults">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id="again">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }
 
-import @skate.html [Html];
+import @skate.html [Html, html];
 import @skate.markdown [renderMarkdown];
 
 // One heading of each kind: an id, an id with a space in it, a class,
@@ -10,13 +10,27 @@ import @skate.markdown [renderMarkdown];
 // `install-it` id, if ids were generated).
 constant notes = '## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n';
 
+// Two visitors' posts, each with the same id and a link to it.
+constant post = '## Intro {#intro}\n\nSee [above](#intro).\n';
+
 // Markup split into its lines, to compare them one by one.
 constant linesOf = (markup: Html): string[] => `{markup}`.split('\n');
 
-export constant main = (): { moved: string[], written: string[] } => {
+export constant main = (): {
+    moved: string[],
+    noPrefix: string[],
+    prefixed: string[],
+    written: string[],
+} => {
+    constant first = renderMarkdown(post, idPrefix = 'post-1-');
+    constant second = renderMarkdown(post, idPrefix = 'post-2-');
     return {
-        written: linesOf(renderMarkdown(notes)),
+        written: linesOf(renderMarkdown(notes, idPrefix = '')),
         // `#` as `<h2>`, so `##` is `<h3>`, and the id comes along.
-        moved: linesOf(renderMarkdown('## Field defaults {#field-defaults}', topHeading = 2)),
+        moved: linesOf(
+            renderMarkdown('## Field defaults {#field-defaults}', topHeading = 2, idPrefix = ''),
+        ),
+        noPrefix: linesOf(renderMarkdown(notes)),
+        prefixed: linesOf(html`{first}{second}`),
     };
 };

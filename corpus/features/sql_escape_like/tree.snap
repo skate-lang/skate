@@ -1,0 +1,969 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`escapeLike` writes `\\` before each `\\`, `%` and `_`, so a `LIKE` pattern built from a visitor's text with `ESCAPE '\\'` matches that text as written, where the unescaped pattern matches its nearest neighbours too (the same on Postgres in `corpus/test/database_portable`)"
+---
+SOURCE_FILE
+  COMMENT "// feature: `escapeLike` writes `\\` before each `\\`, `%` and `_`, so a `LIKE` pattern built from a visitor's text with `ESCAPE '\\'` matches that text as written, where the unescaped pattern matches its nearest neighbours too (the same on Postgres in `corpus/test/database_portable`)"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.sql.sk8\" \"std/sql#like\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { backslash: '5', escaped: '50\\\\%\\\\_off \\\\\\\\d', percent: '1', underscore: '3', unescapedPercent: '1 2', unescapedUnderscore: '3 4' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "sql"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Database"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "escapeLike"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "sql"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Product"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "id"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "integer"
+      COMMA ","
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "name"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Each name the search is for beside the one a wrong pattern would"
+    WHITESPACE "\n"
+    COMMENT "// also take: `%` for any text, `_` for any one character, and `C:dir`"
+    WHITESPACE "\n"
+    COMMENT "// for `:\\d` when the `\\` isn't escaped and `ESCAPE '\\'` reads `\\d` as"
+    WHITESPACE "\n"
+    COMMENT "// `d`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "opened"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Database"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "db"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Database"
+                DOT "."
+                NAME_REF
+                  IDENT "configure"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'sqlite::memory:'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "db"
+                DOT "."
+                NAME_REF
+                  IDENT "execute"
+              ARG_LIST
+                L_PAREN "("
+                TEMPLATE_LITERAL
+                  NAME_REF
+                    IDENT "sql"
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"
+                  TEMPLATE_END "`"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "db"
+                DOT "."
+                NAME_REF
+                  IDENT "execute"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                TEMPLATE_LITERAL
+                  NAME_REF
+                    IDENT "sql"
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "INSERT INTO products (id, name) VALUES (1, '50% off'), (2, '500 pages'), (3, 'snake_case'), (4, 'snakeXcase'), (5, 'C:\\dir'), (6, 'C:dir')"
+                  TEMPLATE_END "`"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "db"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The ids whose names hold `typed`, as written."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "search"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "db"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Database"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "typed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "pattern"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "%"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              CALL_EXPR
+                NAME_REF
+                  IDENT "escapeLike"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "typed"
+                  R_PAREN ")"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "%"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "db"
+                DOT "."
+                NAME_REF
+                  IDENT "fetchAll"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "Product"
+                COMMA ","
+                WHITESPACE "\n        "
+                TEMPLATE_LITERAL
+                  NAME_REF
+                    IDENT "sql"
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "SELECT id, name FROM products WHERE name LIKE "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "pattern"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " ESCAPE '\\' ORDER BY id"
+                  TEMPLATE_END "`"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "found"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "product"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "product"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "id"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' '"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The same search with the text put in the pattern as it is."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "searchUnescaped"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "db"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Database"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "typed"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "pattern"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "%"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              NAME_REF
+                IDENT "typed"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "%"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "found"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "db"
+                DOT "."
+                NAME_REF
+                  IDENT "fetchAll"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "Product"
+                COMMA ","
+                WHITESPACE "\n        "
+                TEMPLATE_LITERAL
+                  NAME_REF
+                    IDENT "sql"
+                  TEMPLATE_START "`"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT "SELECT id, name FROM products WHERE name LIKE "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    NAME_REF
+                      IDENT "pattern"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " ORDER BY id"
+                  TEMPLATE_END "`"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "found"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "product"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE " "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "product"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "id"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' '"
+                    R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "run"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            WHITESPACE "\n    "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "backslash"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "escaped"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "percent"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "unescapedPercent"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "unescapedUnderscore"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "underscore"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "string"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            COMMA ","
+            WHITESPACE "\n"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "db"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          PREFIX_EXPR
+            TRY_KW "try"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "opened"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "escaped"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "escapeLike"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'50%_off \\\\d'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "percent"
+                    COLON ":"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      TRY_KW "try"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "search"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "db"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'50%'"
+                          R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "underscore"
+                    COLON ":"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      TRY_KW "try"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "search"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "db"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'e_c'"
+                          R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "backslash"
+                    COLON ":"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      TRY_KW "try"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "search"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "db"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "':\\\\d'"
+                          R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "unescapedPercent"
+                    COLON ":"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      TRY_KW "try"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "searchUnescaped"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "db"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'50%'"
+                          R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "unescapedUnderscore"
+                    COLON ":"
+                    WHITESPACE " "
+                    PREFIX_EXPR
+                      TRY_KW "try"
+                      WHITESPACE " "
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "searchUnescaped"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "db"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'e_c'"
+                          R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_CURLY "}"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "backslash"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "escaped"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "percent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unescapedPercent"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "unescapedUnderscore"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "underscore"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BIN_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "run"
+          ARG_LIST
+            L_PAREN "("
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'the database'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

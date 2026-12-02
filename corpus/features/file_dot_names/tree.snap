@@ -1,0 +1,629 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder entry in `[files]` doesn't reach a name in it starting with `.`, for reading, inspecting or listing, and the refusal names the line to add; a name with a dot elsewhere is reached; an entry that names the dotted folder reaches what's in it; `File.list` leaves such names out unless an entry names them"
+---
+SOURCE_FILE
+  COMMENT "// feature: a folder entry in `[files]` doesn't reach a name in it starting with `.`, for reading, inspecting or listing, and the refusal names the line to add; a name with a dot elsewhere is reached; an entry that names the dotted folder reaches what's in it; `File.list` leaves such names out unless an entry names them"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.io.sk8\" \"tools/skate-toml/files\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { aEnv: 'not a secret', env: 'notAllowed: `public/.env` is in `\\'public/\\'`, but a folder in `[files]` doesn\\'t reach a name starting with `.` (`.env`), since `.env`, `.git` and the like are often deployed by accident: if the program should read it, add `\\'public/.env\\'` to `[files] read`', inspected: 'notAllowed', listed: ['.well-known/', '.well-known/security.txt', 'a.env', 'index.html'], svn: 'notAllowed: `public/.svn` is in `\\'public/\\'`, but a folder in `[files]` doesn\\'t reach a name starting with `.` (`.svn`), since `.env`, `.git` and the like are often deployed by accident: if the program should list it, add `\\'public/.svn/\\'` to `[files] read`', wellKnown: 'contact: mailto:security@example.com' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "io"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "File"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "FileError"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ReadError"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The paths `[files]` doesn't reach, held in constants: written in the"
+    WHITESPACE "\n"
+    COMMENT "// call, `skate check` refuses them (E0719), and the case shows what"
+    WHITESPACE "\n"
+    COMMENT "// happens when they're used anyway."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "env"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'public/.env'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "svn"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'public/.svn'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// What a failure was: its `problem` and `reason`, or `'worked'`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "failed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Value"
+                COMMA ","
+                WHITESPACE " "
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "FileError"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "ReadError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "FileError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "problem"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT ": "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "reason"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ReadError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "read: "
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "error"
+                DOT "."
+                NAME_REF
+                  IDENT "reason"
+              HOLE_END "}"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'worked'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "problem"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "result"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Result"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Value"
+                COMMA ","
+                WHITESPACE " "
+                UNION_TYPE
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "FileError"
+                  WHITESPACE " "
+                  PIPE "|"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "ReadError"
+                GT ">"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        NAME_REF
+          IDENT "result"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "error"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "FileError"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "error"
+            DOT "."
+            NAME_REF
+              IDENT "problem"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          ELSE_PAT
+            ELSE_KW "else"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          LITERAL
+            STRING "'worked'"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "readText"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      BIN_EXPR
+        CALL_EXPR
+          NAME_REF
+            IDENT "string"
+          ARG_LIST
+            L_PAREN "("
+            BIN_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "File"
+                  DOT "."
+                  NAME_REF
+                    IDENT "read"
+                ARG_LIST
+                  L_PAREN "("
+                  NAME_REF
+                    IDENT "path"
+                  R_PAREN ")"
+              WHITESPACE " "
+              QUESTION2 "??"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "panic"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'read'"
+                  R_PAREN ")"
+            R_PAREN ")"
+        WHITESPACE " "
+        QUESTION2 "??"
+        WHITESPACE " "
+        CALL_EXPR
+          NAME_REF
+            IDENT "panic"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'UTF-8'"
+            R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "aEnv"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "env"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "inspected"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "svn"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "wellKnown"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      PAREN_EXPR
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "env"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "failed"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "File"
+                    DOT "."
+                    NAME_REF
+                      IDENT "read"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "env"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            COMMENT "// The nearest name that isn't one: the dot doesn't start it."
+            WHITESPACE "\n    "
+            NAME_REF
+              IDENT "aEnv"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "readText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'public/a.env'"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "inspected"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "problem"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "File"
+                    DOT "."
+                    NAME_REF
+                      IDENT "inspect"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "env"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "wellKnown"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "readText"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'public/.well-known/security.txt'"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "listed"
+            COLON ":"
+            WHITESPACE " "
+            BIN_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "File"
+                  DOT "."
+                  NAME_REF
+                    IDENT "list"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'public'"
+                  COMMA ","
+                  WHITESPACE " "
+                  NAMED_ARG
+                    NAME_REF
+                      IDENT "recursive"
+                    WHITESPACE " "
+                    EQ "="
+                    WHITESPACE " "
+                    LITERAL
+                      TRUE_KW "true"
+                  R_PAREN ")"
+              WHITESPACE " "
+              QUESTION2 "??"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "panic"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    STRING "'listed'"
+                  R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "svn"
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "failed"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "File"
+                    DOT "."
+                    NAME_REF
+                      IDENT "list"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "svn"
+                    R_PAREN ")"
+                R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"

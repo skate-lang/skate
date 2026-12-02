@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+description: "a heading that ends in a written `{#id}` loses the braces; with `idPrefix` it gets the prefix and that `id`, at its level after `topHeading`, and a link in the text to `#id` gets the prefix too, so two texts with the same id don't clash; with no `idPrefix` it gets none; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+  COMMENT "// feature: a heading that ends in a written `{#id}` loses the braces; with `idPrefix` it gets the prefix and that `id`, at its level after `topHeading`, and a link in the text to `#id` gets the prefix too, so two texts with the same id don't clash; with no `idPrefix` it gets none; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.markdown.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { moved: ['<h3 id=\"field-defaults\">Field defaults</h3>', ''], written: ['<h2 id=\"field-defaults\">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id=\"again\">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }"
+  COMMENT "// expect: { moved: ['<h3 id=\"field-defaults\">Field defaults</h3>', ''], noPrefix: ['<h2>Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2>First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''], prefixed: ['<h2 id=\"post-1-intro\">Intro</h2>', '<p>See <a href=\"#post-1-intro\">above</a>.</p>', '<h2 id=\"post-2-intro\">Intro</h2>', '<p>See <a href=\"#post-2-intro\">above</a>.</p>', ''], written: ['<h2 id=\"field-defaults\">Field defaults</h2>', '<h2>Two words {#a b}</h2>', '<h2>Classy {.class}</h2>', '<h2 id=\"again\">First</h2>', '<h2>Second</h2>', '<h2>Install it</h2>', ''] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -24,6 +24,11 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -62,6 +67,21 @@ SOURCE_FILE
     WHITESPACE " "
     LITERAL
       STRING "'## Field defaults {#field-defaults}\\n\\n## Two words {#a b}\\n\\n## Classy {.class}\\n\\n## First {#again}\\n\\n## Second {#again}\\n\\n## Install it\\n'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Two visitors' posts, each with the same id and a link to it."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "post"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'## Intro {#intro}\\n\\nSee [above](#intro).\\n'"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
@@ -141,7 +161,7 @@ SOURCE_FILE
         WHITESPACE " "
         RECORD_TYPE
           L_CURLY "{"
-          WHITESPACE " "
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "moved"
@@ -155,7 +175,35 @@ SOURCE_FILE
                 L_BRACK "["
                 R_BRACK "]"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "noPrefix"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "prefixed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              ARRAY_TYPE
+                PATH_TYPE
+                  NAME_REF
+                    IDENT "string"
+                L_BRACK "["
+                R_BRACK "]"
+          COMMA ","
+          WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
               IDENT "written"
@@ -168,13 +216,72 @@ SOURCE_FILE
                     IDENT "string"
                 L_BRACK "["
                 R_BRACK "]"
-          WHITESPACE " "
+          COMMA ","
+          WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
       FAT_ARROW "=>"
       WHITESPACE " "
       BLOCK_EXPR
         L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "first"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "renderMarkdown"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "post"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "idPrefix"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'post-1-'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "second"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "renderMarkdown"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "post"
+              COMMA ","
+              WHITESPACE " "
+              NAMED_ARG
+                NAME_REF
+                  IDENT "idPrefix"
+                WHITESPACE " "
+                EQ "="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'post-2-'"
+              R_PAREN ")"
+          SEMICOLON ";"
         WHITESPACE "\n    "
         EXPR_STMT
           RETURN_EXPR
@@ -200,6 +307,16 @@ SOURCE_FILE
                         L_PAREN "("
                         NAME_REF
                           IDENT "notes"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "idPrefix"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "''"
                         R_PAREN ")"
                     R_PAREN ")"
               COMMA ","
@@ -216,6 +333,7 @@ SOURCE_FILE
                     IDENT "linesOf"
                   ARG_LIST
                     L_PAREN "("
+                    WHITESPACE "\n            "
                     CALL_EXPR
                       NAME_REF
                         IDENT "renderMarkdown"
@@ -233,7 +351,68 @@ SOURCE_FILE
                           WHITESPACE " "
                           LITERAL
                             INT_NUMBER "2"
+                        COMMA ","
+                        WHITESPACE " "
+                        NAMED_ARG
+                          NAME_REF
+                            IDENT "idPrefix"
+                          WHITESPACE " "
+                          EQ "="
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "''"
                         R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "noPrefix"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "linesOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "renderMarkdown"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "notes"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "prefixed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "linesOf"
+                  ARG_LIST
+                    L_PAREN "("
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "html"
+                      TEMPLATE_START "`"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "first"
+                        HOLE_END "}"
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        NAME_REF
+                          IDENT "second"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "

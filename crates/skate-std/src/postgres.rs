@@ -1632,7 +1632,16 @@ mod tests {
     #[test]
     #[allow(clippy::disallowed_methods)] // the test's own folders
     fn a_socket_through_a_link_out_of_its_grant_is_refused() {
-        let dir = granted(&[], &["pg/"]);
+        // A socket's name starts with `.`, which a folder entry doesn't
+        // reach, so each is named.
+        let dir = granted(
+            &[],
+            &[
+                "pg/real/.s.PGSQL.5432",
+                "pg/within/.s.PGSQL.5432",
+                "pg/out/.s.PGSQL.5432",
+            ],
+        );
         let outside = tempfile::tempdir().expect("another folder");
         let pg = dir.path().join("pg");
         std::fs::create_dir(&pg).expect("pg/");

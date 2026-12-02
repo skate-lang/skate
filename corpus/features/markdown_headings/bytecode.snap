@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); an id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, and other braces stay as text; `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, `[` and `]` percent-encoded in its fragment, and leaves one without an id as it was"
+description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); an id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, and other braces stay as text; with no `idPrefix` no heading has an id, and with one each id starts with it; `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, `[` and `]` percent-encoded in its fragment, and leaves one without an id as it was"
 ---
 global g15 notes = index.notes
 
@@ -20,38 +20,75 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    10  Move r4, r7
    11  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=22
-    ; () => { atOne: Heading[], linked: string[], listed: Heading[] }
-    ; r0=arg0 r1=arg1 r2=arg0 r3=arg2 r4=arg1 r5=written r6=written r7=written
-    0  LoadGlobal r9, g15 notes             ; 21:30
-    1  LoadInt r10, 2                       ; 21:50
-    2  Call r9, @skate.markdown.listHeadings ; 21:17
-    3  Move r5, r9
-    4  LoadConst r0, "# A\n\n## B {#b}\n"   ; 23:29
-    5  Copy r11, r0
-    6  Call r11, @skate.markdown.listHeadings#default.topHeading ; 23:16
-    7  Move r1, r11
-    8  Move r12, r0                         ; 23:29
-    9  Move r13, r1                         ; 23:16
-   10  Call r12, @skate.markdown.listHeadings
-   11  Move r6, r12
-   12  LoadGlobal r2, g15 notes             ; 24:40
-   13  LoadBool r3, true                    ; 24:62
-   14  Copy r15, r2                         ; 24:40
-   15  Call r15, @skate.markdown.renderMarkdown#default.topHeading ; 24:25
-   16  Move r4, r15
-   17  Move r16, r2                         ; 24:40
-   18  Move r17, r4                         ; 24:25
-   19  Move r18, r3                         ; 24:62
-   20  Call r16, @skate.markdown.renderMarkdown ; 24:25
-   21  Move r14, r16
-   22  Call r14, index.linesOf              ; 24:17
-   23  Move r7, r14
-   24  Move r19, r6                         ; 23:16
-   25  Move r20, r7                         ; 24:17
-   26  Move r21, r5                         ; 21:17
-   27  MakeRecord r8, { atOne: Heading[], linked: string[], listed: Heading[] }, r19 ; 20:12
-   28  Return r8
+fn index.main (src/index.sk8) params=0 captures=0 frame=53
+    ; () => { atOne: Heading[], linked: string[], listed: Heading[], noPrefix: Heading[], prefixed: Heading[] }
+    ; r0=arg0 r1=arg2 r2=arg1 r3=arg0 r4=arg1 r5=arg2 r6=arg0 r7=arg2 r8=arg1 r9=arg0 r10=arg2 r11=arg3 r12=arg1 r13=arg4 r14=written r15=written r16=written r17=written r18=written
+    0  LoadGlobal r20, g15 notes            ; 27:30
+    1  LoadInt r21, 2                       ; 27:50
+    2  LoadConst r22, ""                    ; 27:64
+    3  Call r20, @skate.markdown.listHeadings ; 27:17
+    4  Move r14, r20
+    5  LoadConst r0, "# A\n\n## B {#b}\n"   ; 29:29
+    6  LoadConst r1, ""                     ; 29:62
+    7  Copy r23, r0                         ; 29:29
+    8  Call r23, @skate.markdown.listHeadings#default.topHeading ; 29:16
+    9  Move r2, r23
+   10  Move r24, r0                         ; 29:29
+   11  Move r25, r2                         ; 29:16
+   12  Move r26, r1                         ; 29:62
+   13  Call r24, @skate.markdown.listHeadings ; 29:16
+   14  Move r15, r24
+   15  LoadConst r3, "# A\n\n## B {#b}\n"   ; 31:32
+   16  Copy r27, r3
+   17  Call r27, @skate.markdown.listHeadings#default.topHeading ; 31:19
+   18  Move r4, r27
+   19  Copy r28, r3                         ; 31:32
+   20  Copy r29, r4                         ; 31:19
+   21  Call r28, @skate.markdown.listHeadings#default.idPrefix
+   22  Move r5, r28
+   23  Move r30, r3                         ; 31:32
+   24  Move r31, r4                         ; 31:19
+   25  Move r32, r5
+   26  Call r30, @skate.markdown.listHeadings
+   27  Move r16, r30
+   28  LoadConst r6, "# A\n\n## B {#b}\n"   ; 32:32
+   29  LoadConst r7, "notes-"               ; 32:65
+   30  Copy r33, r6                         ; 32:32
+   31  Call r33, @skate.markdown.listHeadings#default.topHeading ; 32:19
+   32  Move r8, r33
+   33  Move r34, r6                         ; 32:32
+   34  Move r35, r8                         ; 32:19
+   35  Move r36, r7                         ; 32:65
+   36  Call r34, @skate.markdown.listHeadings ; 32:19
+   37  Move r17, r34
+   38  LoadGlobal r9, g15 notes             ; 33:40
+   39  LoadBool r10, true                   ; 33:62
+   40  LoadConst r11, ""                    ; 33:79
+   41  Copy r38, r9                         ; 33:40
+   42  Call r38, @skate.markdown.renderMarkdown#default.topHeading ; 33:25
+   43  Move r12, r38
+   44  Copy r39, r9                         ; 33:40
+   45  Copy r40, r12                        ; 33:25
+   46  Copy r41, r10                        ; 33:62
+   47  Copy r42, r11                        ; 33:79
+   48  Call r39, @skate.markdown.renderMarkdown#default.linkRel ; 33:25
+   49  Move r13, r39
+   50  Move r43, r9                         ; 33:40
+   51  Move r44, r12                        ; 33:25
+   52  Move r45, r10                        ; 33:62
+   53  Move r46, r11                        ; 33:79
+   54  Move r47, r13                        ; 33:25
+   55  Call r43, @skate.markdown.renderMarkdown
+   56  Move r37, r43
+   57  Call r37, index.linesOf              ; 33:17
+   58  Move r18, r37
+   59  Move r48, r15                        ; 29:16
+   60  Move r49, r18                        ; 33:17
+   61  Move r50, r14                        ; 27:17
+   62  Move r51, r16                        ; 31:19
+   63  Move r52, r17                        ; 32:19
+   64  MakeRecord r19, { atOne: Heading[], linked: string[], listed: Heading[], noPrefix: Heading[], prefixed: Heading[] }, r48 ; 26:12
+   65  Return r19
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=1
     ; () => Result<string, $Error>

@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
+description: "`request.cookies` reads a request's cookies, percent-decoded, the first of a name kept, and a first that doesn't decode leaving its name out, as is a name `setCookie` couldn't write; `setCookie` and `removeCookie` write them with the secure defaults, replacing one with the same name, path and domain"
 ---
-fn index.main(): { aged: string, encoded: string, read: string, written: string[] } {
+fn index.main(): { aged: string, encoded: string, longest: integer, read: string, written: string[] } {
     let request%7: Request = {
         let arg0%0: Method = coerce("GET" to Method)
         let arg1%1: string = "/"
-        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "a=1; theme=dark%20blue; a=2; bad=%zz" }, type { cookie: string }))
+        let arg3%2: Headers = call @skate.http.Headers.from(map_from_record(record { "a=1; theme=dark%20blue; a=2; bad=%zz; bad=ok; a b=x; ok.name=y; %41=z" }, type { cookie: string }))
         let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
         let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%3, arg3%2)
         let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%3, arg3%2, arg4%4)
@@ -79,19 +79,34 @@ fn index.main(): { aged: string, encoded: string, read: string, written: string[
         call @skate.http.Response.setCookie(arg0%51, arg1%52, arg2%53, arg3%54, arg4%55, arg5%56, arg6%57, arg7%58, arg8%59)
     }
     return {
-        let written%64: string = add(add(add(add(add("Url.encodeComponent: ", call @skate.http.Url.encodeComponent("café ;/~")), " back: "), or_else(call @skate.http.Url.decodeComponent("caf%C3%A9%20%3B%2F~"), "-")), " broken: "), or_else(call @skate.http.Url.decodeComponent("%zz"), "none"))
-        let written%65: string = add(add(add(add(add(add(add(or_else({
-            let entry%61: Result<string, MissingKey> = get(cookies%8, "a")
-            if(is_failure(entry%61), coerce(null to string | null), coerce(unwrap_ok(entry%61) to string | null))
+        let written%74: string = add(add(add(add(add(add(add("Url.encodeComponent: ", call @skate.http.Url.encodeComponent("café ;/~")), " back: "), or_else(call @skate.http.Url.decodeComponent("caf%C3%A9%20%3B%2F~"), "-")), " broken: "), or_else(call @skate.http.Url.decodeComponent("%zz"), "none")), " signed: "), or_else(call @skate.http.Url.decodeComponent("%+f"), "none"))
+        let written%75: integer = call @skate.string.string.byteLength(or_else(call @skate.http.Headers.get({
+            let arg0%61: Response = call @skate.test.createResponse()
+            let arg1%62: string = "cart"
+            let arg2%63: string = call @skate.string.string.padEnd("", 4051: integer, "x")
+            let arg3%64: Duration | null = call @skate.http.setCookie#default.maxAge(arg0%61, arg1%62, arg2%63)
+            let arg4%65: string = call @skate.http.setCookie#default.path(arg0%61, arg1%62, arg2%63, arg3%64)
+            let arg5%66: string | null = call @skate.http.setCookie#default.domain(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65)
+            let arg6%67: boolean = call @skate.http.setCookie#default.secure(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66)
+            let arg7%68: boolean = call @skate.http.setCookie#default.httpOnly(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66, arg6%67)
+            let arg8%69: SameSite = call @skate.http.setCookie#default.sameSite(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66, arg6%67, arg7%68)
+            call @skate.http.Response.setCookie(arg0%61, arg1%62, arg2%63, arg3%64, arg4%65, arg5%66, arg6%67, arg7%68, arg8%69)
+        }.headers#0, "set-cookie"), ""))
+        let written%76: string = add(add(add(add(add(add(add(add(add(or_else({
+            let entry%70: Result<string, MissingKey> = get(cookies%8, "a")
+            if(is_failure(entry%70), coerce(null to string | null), coerce(unwrap_ok(entry%70) to string | null))
         }, "-"), " | "), or_else({
-            let entry%62: Result<string, MissingKey> = get(cookies%8, "theme")
-            if(is_failure(entry%62), coerce(null to string | null), coerce(unwrap_ok(entry%62) to string | null))
+            let entry%71: Result<string, MissingKey> = get(cookies%8, "theme")
+            if(is_failure(entry%71), coerce(null to string | null), coerce(unwrap_ok(entry%71) to string | null))
         }, "-")), " | "), or_else({
-            let entry%63: Result<string, MissingKey> = get(cookies%8, "bad")
-            if(is_failure(entry%63), coerce(null to string | null), coerce(unwrap_ok(entry%63) to string | null))
+            let entry%72: Result<string, MissingKey> = get(cookies%8, "bad")
+            if(is_failure(entry%72), coerce(null to string | null), coerce(unwrap_ok(entry%72) to string | null))
+        }, "none")), " | "), or_else({
+            let entry%73: Result<string, MissingKey> = get(cookies%8, "ok.name")
+            if(is_failure(entry%73), coerce(null to string | null), coerce(unwrap_ok(entry%73) to string | null))
         }, "none")), " | "), to_text(call @skate.map.Map.length(cookies%8))), " cookies")
-        let written%66: string[] = call @skate.http.Headers.getAll(response%50.headers#0, "set-cookie")
-        let written%67: string = or_else(call @skate.http.Headers.get(aged%60.headers#0, "set-cookie"), "")
-        record { written%67, written%64, written%65, written%66 }
+        let written%77: string[] = call @skate.http.Headers.getAll(response%50.headers#0, "set-cookie")
+        let written%78: string = or_else(call @skate.http.Headers.get(aged%60.headers#0, "set-cookie"), "")
+        record { written%78, written%74, written%75, written%76, written%77 }
     }
 }

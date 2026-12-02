@@ -274,7 +274,8 @@ impl FileGrants {
     /// the list without the disk: `Some(true)` for writing, `Some(false)`
     /// for reading only, `None` for not at all. Relative entries and a
     /// relative path both start at `directory`; an entry covers its file,
-    /// or what's in its folder, by whole components. `None` for a path
+    /// or what's in its folder, by whole components, but not a name in
+    /// the folder starting with `.` ([`folder_holds`]). `None` for a path
     /// with a `..` part, which is never opened.
     pub fn allows(&self, directory: &Path, path: &str) -> Option<bool> {
         let clean = |text: &str| clean_path(directory, text);
@@ -282,7 +283,7 @@ impl FileGrants {
         let covers = |entry: &FileEntry| {
             clean(&entry.path).is_some_and(|at| {
                 if entry.folder {
-                    asked != at && asked.starts_with(&at)
+                    asked != at && folder_holds(&at, &asked)
                 } else {
                     asked == at
                 }
@@ -307,7 +308,7 @@ impl FileGrants {
         };
         self.read.iter().chain(&self.write).any(|entry| {
             entry.folder
-                && clean_path(directory, &entry.path).is_some_and(|at| asked.starts_with(at))
+                && clean_path(directory, &entry.path).is_some_and(|at| folder_holds(&at, &asked))
         })
     }
 
@@ -320,7 +321,20 @@ impl FileGrants {
         };
         self.write.iter().any(|entry| {
             entry.folder
-                && clean_path(directory, &entry.path).is_some_and(|at| asked.starts_with(at))
+                && clean_path(directory, &entry.path).is_some_and(|at| folder_holds(&at, &asked))
+        })
+    }
+
+    /// The folder entry that would hold `path`, as a program writes it,
+    /// but for a part after it starting with `.` ([`folder_holds`]), as
+    /// written, and that part: `('public/', '.env')` for `public/.env`.
+    pub fn find_hiding(&self, directory: &Path, path: &str) -> Option<(String, String)> {
+        let asked = clean_path(directory, path)?;
+        self.read.iter().chain(&self.write).find_map(|entry| {
+            let at = clean_path(directory, &entry.path).filter(|_| entry.folder)?;
+            let hidden = hidden_part(&at, &asked)?;
+            let part = hidden.file_name()?.to_string_lossy().into_owned();
+            Some((entry.text(), part))
         })
     }
 
@@ -334,6 +348,35 @@ impl FileGrants {
             entry.folder && clean_path(directory, &entry.path).is_some_and(|at| asked == at)
         })
     }
+}
+
+/// Whether a folder entry at `folder` holds `path`: `path` is the folder
+/// or in it, by whole components, and no part of it after the folder
+/// starts with `.`. A name like `.env`, `.git` or `.htpasswd` is often
+/// a secret deployed by accident, so a folder entry doesn't reach it; an
+/// entry that names it does (`'public/.well-known/'`, `'public/.env'`).
+pub fn folder_holds(folder: &Path, path: &Path) -> bool {
+    path.strip_prefix(folder).is_ok_and(|rest| {
+        !rest
+            .components()
+            .any(|part| part.as_os_str().as_encoded_bytes().starts_with(b"."))
+    })
+}
+
+/// The first part of `path` after the folder entry at `folder` that
+/// starts with `.`, the one [`folder_holds`] refuses `path` for, as the
+/// path up to and including it; `None` when `path` isn't in the folder
+/// or has no such part.
+pub fn hidden_part(folder: &Path, path: &Path) -> Option<PathBuf> {
+    let rest = path.strip_prefix(folder).ok()?;
+    let mut upto = folder.to_path_buf();
+    for part in rest.components() {
+        upto.push(part);
+        if part.as_os_str().as_encoded_bytes().starts_with(b".") {
+            return Some(upto);
+        }
+    }
+    None
 }
 
 /// `text` joined onto `directory`, with its `.` parts dropped; `None`

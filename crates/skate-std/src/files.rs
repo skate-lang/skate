@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::path::{Component, Path, PathBuf};
 use std::sync::RwLock;
 
-use skate_config::{FileEntry, FileGrants};
+use skate_config::{FileEntry, FileGrants, folder_holds, hidden_part};
 
 /// What a path is opened for. `Write` includes reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -455,7 +455,7 @@ pub fn path(text: &str, wanted: Access) -> Result<(PathBuf, Access), Refused> {
 pub(crate) fn folder(text: &str) -> Result<PathBuf, String> {
     let asked = check_folder(text)?;
     let files = files();
-    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && path.starts_with(at);
+    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && folder_holds(at, path);
     let resolved = resolve(&asked);
     if !files
         .entries
@@ -488,7 +488,7 @@ pub(crate) fn check_folder(text: &str) -> Result<PathBuf, String> {
         ));
     }
     let asked = clean(&files.directory.join(text));
-    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && path.starts_with(at);
+    let listed = |entry: &Granted, at: &Path, path: &Path| entry.folder && folder_holds(at, path);
     if !files
         .entries
         .iter()
@@ -500,6 +500,16 @@ pub(crate) fn check_folder(text: &str) -> Result<PathBuf, String> {
             &format!("start a program in `{text}`"),
             &entry,
             Access::Read,
+        ) {
+            return Err(refusal);
+        }
+        if let Some(refusal) = refuse_hidden(
+            &files,
+            text,
+            &asked,
+            Access::Read,
+            "start a program in",
+            true,
         ) {
             return Err(refusal);
         }
@@ -984,7 +994,7 @@ pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
     let files = files();
     refuse_dot_dot(text)?;
     let asked = clean(&files.directory.join(text));
-    let holds = |at: &Path, path: &Path| path.starts_with(at);
+    let holds = |at: &Path, path: &Path| folder_holds(at, path);
     let Some(entry) = files
         .entries
         .iter()
@@ -998,6 +1008,9 @@ pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
             &wanted,
             Access::Write,
         ) {
+            return Err(Failure::not_allowed(refusal));
+        }
+        if let Some(refusal) = refuse_hidden(&files, text, &asked, Access::Write, "create", true) {
             return Err(Failure::not_allowed(refusal));
         }
         let read_only = files
@@ -1116,7 +1129,7 @@ pub(crate) fn create_temporary_folder(inside: &str) -> Result<String, Failure> {
     refuse_dot_dot(inside)?;
     let asked = clean(&files.directory.join(inside));
     let holds = |entry: &Granted, at: &Path, path: &Path| {
-        entry.folder && entry.access == Access::Write && path.starts_with(at)
+        entry.folder && entry.access == Access::Write && folder_holds(at, path)
     };
     let Some(entry) = files
         .entries
@@ -1132,10 +1145,20 @@ pub(crate) fn create_temporary_folder(inside: &str) -> Result<String, Failure> {
         ) {
             return Err(Failure::not_allowed(refusal));
         }
+        if let Some(refusal) = refuse_hidden(
+            &files,
+            inside,
+            &asked,
+            Access::Write,
+            "make a temporary folder in",
+            true,
+        ) {
+            return Err(Failure::not_allowed(refusal));
+        }
         let read_only = files
             .entries
             .iter()
-            .any(|entry| entry.folder && asked.starts_with(&entry.lexical));
+            .any(|entry| entry.folder && folder_holds(&entry.lexical, &asked));
         return Err(Failure::not_allowed(if read_only {
             format!(
                 "`{inside}` is in a folder `skate.toml`'s `[files] read` lists, so the program may read there but not make a temporary folder: add `'{wanted}'` to `[files] write`"
@@ -1341,7 +1364,7 @@ fn granted_or_folder(
     let holds = |entry: &Granted, at: &Path, path: &Path| {
         entry.access >= wanted
             && if entry.folder {
-                path.starts_with(at)
+                folder_holds(at, path)
             } else {
                 path == at
             }
@@ -1406,7 +1429,9 @@ pub(crate) enum ListFailure {
 /// `/`; each folder's names are in the order of their bytes, and with
 /// `recursive`, a folder's contents come straight after it. Checked
 /// against the disk as [`path`] checks a file, so a symbolic link on the
-/// way to the folder must stay inside the entry.
+/// way to the folder must stay inside the entry. A name starting with
+/// `.` is left out unless an entry names it, as a folder entry doesn't
+/// reach it ([`folder_holds`]).
 ///
 /// A symbolic link in the folder is never followed: it's listed by its
 /// own name, without a `/` whatever it leads to, and never descended
@@ -1417,7 +1442,16 @@ pub(crate) enum ListFailure {
 pub(crate) fn list(text: &str, recursive: bool) -> Result<Vec<String>, ListFailure> {
     let folder = listed_folder(text).map_err(ListFailure::Open)?;
     let mut names = Vec::new();
-    walk(&folder, "", recursive, &mut names).map_err(ListFailure::Read)?;
+    // A name starting with `.` is listed only when an entry names it, or
+    // something in it, as the gate reaches it only then.
+    let files = files();
+    let named = |path: &Path| {
+        files
+            .entries
+            .iter()
+            .any(|entry| entry.resolved.starts_with(path) || entry.lexical.starts_with(path))
+    };
+    walk(&folder, "", recursive, &named, &mut names).map_err(ListFailure::Read)?;
     Ok(names)
 }
 
@@ -1434,7 +1468,7 @@ fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
         )));
     }
     let asked = clean(&files.directory.join(text));
-    let holds = |at: &Path, path: &Path| path.starts_with(at);
+    let holds = |at: &Path, path: &Path| folder_holds(at, path);
     let by = files
         .entries
         .iter()
@@ -1450,6 +1484,9 @@ fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
         if let Some(refusal) =
             refuse_unclaimed(&files, &format!("list `{text}`"), &entry, Access::Read)
         {
+            return Err(Failure::not_allowed(refusal));
+        }
+        if let Some(refusal) = refuse_hidden(&files, text, &asked, Access::Read, "list", true) {
             return Err(Failure::not_allowed(refusal));
         }
         return Err(Failure::not_allowed(if files.any {
@@ -1500,6 +1537,7 @@ fn walk(
     folder: &Path,
     prefix: &str,
     recursive: bool,
+    named: &dyn Fn(&Path) -> bool,
     names: &mut Vec<String>,
 ) -> Result<(), String> {
     let unreadable = |e: std::io::Error| {
@@ -1518,6 +1556,9 @@ fn walk(
                 name.to_string_lossy()
             )
         })?;
+        if name.starts_with('.') && !named(&folder.join(&name)) {
+            continue;
+        }
         // The entry's own type: a link is a link, not what it leads to.
         let is_folder = entry.file_type().map_err(unreadable)?.is_dir();
         found.push((name, is_folder));
@@ -1528,7 +1569,7 @@ fn walk(
             let inner = format!("{prefix}{name}/");
             names.push(inner.clone());
             if recursive {
-                walk(&folder.join(&name), &inner, true, names)?;
+                walk(&folder.join(&name), &inner, true, named, names)?;
             }
         } else {
             names.push(format!("{prefix}{name}"));
@@ -1652,6 +1693,9 @@ fn not_listed_doing(files: &Files, text: &str, wanted: Access, open: &str) -> Re
         return Refused(refusal);
     }
     let asked = clean(&files.directory.join(text));
+    if let Some(refusal) = refuse_hidden(files, text, &asked, wanted, open, false) {
+        return Refused(refusal);
+    }
     let other = files
         .elsewhere
         .iter()
@@ -1672,6 +1716,39 @@ fn not_listed_doing(files: &Files, text: &str, wanted: Access, open: &str) -> Re
             "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it: add a `[files]` section with `{key} = ['{listed}']`"
         )
     })
+}
+
+/// The refusal for `text` (at `asked`) when a folder entry would allow
+/// it but for a part after the folder starting with `.`: the line to
+/// add, naming that part, under `[files] <wanted>`, for the program to
+/// `open` it. The part is a folder's entry unless it's the last, and
+/// that last part is a file (`as_folder` false). `None` when no folder
+/// entry holds `asked` but for such a part.
+fn refuse_hidden(
+    files: &Files,
+    text: &str,
+    asked: &Path,
+    wanted: Access,
+    open: &str,
+    as_folder: bool,
+) -> Option<String> {
+    let (entry, hidden) = files
+        .entries
+        .iter()
+        .filter(|entry| entry.folder)
+        .find_map(|entry| Some((entry, hidden_part(&entry.lexical, asked)?)))?;
+    let part = hidden.file_name()?.to_string_lossy().into_owned();
+    let written = hidden.strip_prefix(&files.directory).unwrap_or(&hidden);
+    let line = if hidden == asked && !as_folder {
+        written.display().to_string()
+    } else {
+        format!("{}/", written.display())
+    };
+    let key = wanted.key();
+    Some(format!(
+        "`{text}` is in `'{}'`, but a folder in `[files]` doesn't reach a name starting with `.` (`{part}`), since `.env`, `.git` and the like are often deployed by accident: if the program should {open} it, add `'{line}'` to `[files] {key}`",
+        entry.text
+    ))
 }
 
 /// The refusal for a program no project claims, which may open no file:
@@ -1723,7 +1800,7 @@ pub(crate) fn is_unclaimed() -> bool {
 /// covers what's in it, not itself.
 fn covers(entry: &Path, folder: bool, path: &Path) -> bool {
     if folder {
-        path != entry && path.starts_with(entry)
+        path != entry && folder_holds(entry, path)
     } else {
         path == entry
     }
@@ -1875,6 +1952,66 @@ mod tests {
         assert_eq!(
             says(check("other.sqlite", Access::Write)),
             "`other.sqlite` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add `'other.sqlite'` there"
+        );
+    }
+
+    /// A folder entry doesn't reach a name starting with `.` in it, at
+    /// any depth, for any use; an entry naming it does.
+    #[test]
+    fn a_folder_entry_leaves_out_names_starting_with_a_dot() {
+        let dir = granted(
+            &["public/", "public/.well-known/"],
+            &["uploads/", "uploads/.keep"],
+        );
+        assert_eq!(says(check("public/a.env", Access::Read)), "Read");
+        // A dot that doesn't start a part is no matter.
+        assert_eq!(says(check("public/x.y/z.", Access::Read)), "Read");
+        assert_eq!(
+            says(check("public/.env", Access::Read)),
+            "`public/.env` is in `'public/'`, but a folder in `[files]` doesn't reach a name starting with `.` (`.env`), since `.env`, `.git` and the like are often deployed by accident: if the program should read it, add `'public/.env'` to `[files] read`"
+        );
+        assert_eq!(
+            says(check("public/.git/config", Access::Read)),
+            "`public/.git/config` is in `'public/'`, but a folder in `[files]` doesn't reach a name starting with `.` (`.git`), since `.env`, `.git` and the like are often deployed by accident: if the program should read it, add `'public/.git/'` to `[files] read`"
+        );
+        assert!(says(check("public/a/.htpasswd", Access::Read)).contains("`.htpasswd`"));
+        // Named by an entry: the folder, or the file.
+        assert_eq!(says(check("public/.well-known/x", Access::Read)), "Read");
+        assert_eq!(says(check("uploads/.keep", Access::Write)), "Write");
+        assert!(
+            says(check("uploads/.other", Access::Write))
+                .contains("add `'uploads/.other'` to `[files] write`")
+        );
+        // Inspecting and making a folder are gated alike.
+        let refused = inspect("public/.env").expect_err("a dotfile");
+        assert_eq!(refused.problem, Problem::NotAllowed);
+        assert!(refused.reason.contains("`.env`"), "{}", refused.reason);
+        let refused = create_folder("uploads/.cache").expect_err("a dot folder");
+        assert!(
+            refused
+                .reason
+                .contains("add `'uploads/.cache/'` to `[files] write`"),
+            "{}",
+            refused.reason
+        );
+        // A listing leaves the names out, unless an entry names one.
+        std::fs::create_dir_all(dir.path().join("public/.git")).unwrap();
+        std::fs::create_dir_all(dir.path().join("public/.well-known")).unwrap();
+        std::fs::write(dir.path().join("public/.env"), "SECRET=1").unwrap();
+        std::fs::write(dir.path().join("public/a.env"), "").unwrap();
+        std::fs::write(dir.path().join("public/.well-known/x"), "").unwrap();
+        assert_eq!(
+            list("public", true),
+            Ok(vec![
+                String::from(".well-known/"),
+                String::from(".well-known/x"),
+                String::from("a.env"),
+            ])
+        );
+        let refused = list("public/.git", false).expect_err("a dot folder");
+        assert!(
+            matches!(refused, ListFailure::Open(ref failure) if failure.reason.contains("add `'public/.git/'` to `[files] read`")),
+            "{refused:?}"
         );
     }
 

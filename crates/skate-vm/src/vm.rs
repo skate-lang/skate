@@ -200,6 +200,12 @@ pub struct Vm<'c> {
     /// URLs an HTML template blocked, for the host to log.
     blocked: Vec<BlockedUrl>,
     refused: Vec<RefusedBody>,
+    /// Where the run first sent `text/html` through `setBody`, for the
+    /// development server to suggest `setHtml`.
+    html_body: Option<Location>,
+    /// The cookies last read, with the `cookie` headers they were read
+    /// from, so asking again costs a comparison, not a parse.
+    cookies: Option<(Vec<String>, Value)>,
     /// The project's directory (where `skate.toml` is), which relative
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
@@ -310,6 +316,8 @@ impl<'c> Vm<'c> {
             host: None,
             blocked: Vec::new(),
             refused: Vec::new(),
+            html_body: None,
+            cookies: None,
             logging: Logging::Stderr,
             directory: None,
             parameters: None,
@@ -754,6 +762,32 @@ impl<'c> Vm<'c> {
     /// way; this is for the operator, who otherwise sees nothing.
     pub fn take_refused_bodies(&mut self) -> Vec<RefusedBody> {
         std::mem::take(&mut self.refused)
+    }
+
+    /// Where the run first gave `setBody` a `text/html` body since the
+    /// last call, if it did.
+    pub fn take_html_body(&mut self) -> Option<Location> {
+        self.html_body.take()
+    }
+
+    /// Records the caller as having sent HTML through `setBody`; only
+    /// the first is kept.
+    pub fn note_html_body(&mut self) {
+        if self.html_body.is_none() {
+            self.html_body = Some(self.caller());
+        }
+    }
+
+    /// The cookies read from exactly these `cookie` headers, if they're
+    /// the ones last read.
+    pub fn find_cookies(&self, headers: &[String]) -> Option<Value> {
+        let (read, cookies) = self.cookies.as_ref()?;
+        (read.as_slice() == headers).then(|| cookies.clone())
+    }
+
+    /// Keeps the cookies read from `headers`, for [`Vm::find_cookies`].
+    pub fn keep_cookies(&mut self, headers: Vec<String>, cookies: Value) {
+        self.cookies = Some((headers, cookies));
     }
 
     /// Records one, for a native that refused a body over its type.

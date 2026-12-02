@@ -1,8 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+description: "a heading that ends in a written `{#id}` loses the braces; with `idPrefix` it gets the prefix and that `id`, at its level after `topHeading`, and a link in the text to `#id` gets the prefix too, so two texts with the same id don't clash; with no `idPrefix` it gets none; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
 ---
 global g15 notes: string = index.notes
+global g16 post: string = index.post
 
 dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
 dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
@@ -24,24 +25,57 @@ fn index.linesOf(markup%0: Html): string[] {
     }
 }
 
-fn index.main(): { moved: string[], written: string[] } {
+fn index.main(): { moved: string[], noPrefix: string[], prefixed: string[], written: string[] } {
+    let first%5: Html = {
+        let arg0%0: string = g16
+        let arg3%1: string | null = coerce("post-1-" to string | null)
+        let arg1%2: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%0)
+        let arg2%3: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%0, arg1%2)
+        let arg4%4: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%0, arg1%2, arg2%3, arg3%1)
+        call @skate.markdown.renderMarkdown(arg0%0, arg1%2, arg2%3, arg3%1, arg4%4)
+    }
+    let second%11: Html = {
+        let arg0%6: string = g16
+        let arg3%7: string | null = coerce("post-2-" to string | null)
+        let arg1%8: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%6)
+        let arg2%9: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%6, arg1%8)
+        let arg4%10: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%6, arg1%8, arg2%9, arg3%7)
+        call @skate.markdown.renderMarkdown(arg0%6, arg1%8, arg2%9, arg3%7, arg4%10)
+    }
     return {
-        let written%6: string[] = call index.linesOf({
-            let arg0%0: string = g15
-            let arg1%1: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%0)
-            let arg2%2: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%0, arg1%1)
-            call @skate.markdown.renderMarkdown(arg0%0, arg1%1, arg2%2)
+        let written%27: string[] = call index.linesOf({
+            let arg0%12: string = g15
+            let arg3%13: string | null = coerce("" to string | null)
+            let arg1%14: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%12)
+            let arg2%15: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%12, arg1%14)
+            let arg4%16: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%12, arg1%14, arg2%15, arg3%13)
+            call @skate.markdown.renderMarkdown(arg0%12, arg1%14, arg2%15, arg3%13, arg4%16)
         })
-        let written%7: string[] = call index.linesOf({
-            let arg0%3: string = "## Field defaults {#field-defaults}"
-            let arg1%4: integer = 2: integer
-            let arg2%5: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%3, arg1%4)
-            call @skate.markdown.renderMarkdown(arg0%3, arg1%4, arg2%5)
+        let written%28: string[] = call index.linesOf({
+            let arg0%17: string = "## Field defaults {#field-defaults}"
+            let arg1%18: integer = 2: integer
+            let arg3%19: string | null = coerce("" to string | null)
+            let arg2%20: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%17, arg1%18)
+            let arg4%21: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%17, arg1%18, arg2%20, arg3%19)
+            call @skate.markdown.renderMarkdown(arg0%17, arg1%18, arg2%20, arg3%19, arg4%21)
         })
-        record { written%7, written%6 }
+        let written%29: string[] = call index.linesOf({
+            let arg0%22: string = g15
+            let arg1%23: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%22)
+            let arg2%24: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%22, arg1%23)
+            let arg3%25: string | null = call @skate.markdown.renderMarkdown#default.idPrefix(arg0%22, arg1%23, arg2%24)
+            let arg4%26: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%22, arg1%23, arg2%24, arg3%25)
+            call @skate.markdown.renderMarkdown(arg0%22, arg1%23, arg2%24, arg3%25, arg4%26)
+        })
+        let written%30: string[] = call index.linesOf(add(first%5, second%11))
+        record { written%28, written%29, written%30, written%27 }
     }
 }
 
 fn index.notes(): string {
     return "## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n"
+}
+
+fn index.post(): string {
+    return "## Intro {#intro}\n\nSee [above](#intro).\n"
 }

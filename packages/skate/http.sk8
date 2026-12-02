@@ -506,11 +506,21 @@
 //!   sends.
 //! - **The scheme comes with it.** The server speaks plain HTTP (a proxy
 //!   terminates TLS), so `request.url.scheme` is `'http'` unless a trusted
-//!   proxy says otherwise: `x-forwarded-proto: https` (its last value,
-//!   which the connecting proxy wrote) or the client's element's
-//!   `proto=https` with `forwardedHeader = 'forwarded'` make it `'https'`,
-//!   and the port `host` leaves out is then 443. The same header from
-//!   anyone else changes nothing.
+//!   proxy says otherwise: `x-forwarded-proto: https` or the client's
+//!   element's `proto=https` with `forwardedHeader = 'forwarded'` make
+//!   it `'https'`, and the port `host` leaves out is then 443. The same
+//!   header from anyone else changes nothing. **The proxy must set
+//!   `x-forwarded-proto`, replacing the client's** (nginx:
+//!   `proxy_set_header X-Forwarded-Proto $scheme;`): nginx passes on a
+//!   header it isn't told to set, so without that line a visitor's own
+//!   `https` arrives as if nginx said it, which the server can't tell
+//!   apart. Two values (the client's and an appending proxy's) can't be
+//!   told apart either, so the scheme is then `'http'`. `proto=` in
+//!   `forwarded` is in the element the proxy wrote, so it needs no such
+//!   line.
+//! - **An address may carry the port the proxy saw**
+//!   (`x-forwarded-for: 203.0.113.9:4711`, `[2001:db8::17]:4711`), as
+//!   some proxies write it: the client is the address.
 //! - **So does the host.** `request.url.host` and `port` are the trusted
 //!   proxy's `x-forwarded-host` (its last value), or the client's
 //!   element's `host=` with `forwardedHeader = 'forwarded'`, and `Host`
@@ -716,7 +726,11 @@ export type Url = {
 /// address a customer gave: `try Url.parse(subscription.webhookUrl)`.
 /// The host is lowercased and the path is `/` when none is given. A user
 /// name or password in it (`https://user:secret@…`) and a fragment
-/// (`#…`) are refused, and so is any other scheme.
+/// (`#…`) are refused, and so is any other scheme. The host is read as
+/// a request's `Host` is: a name of ASCII letters, digits, `-`, `.` and
+/// `_` with no empty part between its dots (one dot may end it), or an
+/// IPv6 address in brackets, then a port of 1 to 65535 written without a
+/// sign or a leading zero.
 export constant Url.parse = (text: string): Result<Url, InvalidUrl> => native;
 
 /// Text that isn't an absolute `http` or `https` URL: `reason` says why,
@@ -771,7 +785,12 @@ export type Message = {
 /// `cookies` are the cookies the request carries, by name, values
 /// percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
 /// sends the most specific first, and of a repeated name the first is
-/// kept. A value that isn't valid percent-encoding is left out.
+/// kept. A value that isn't valid percent-encoding is left out, and so
+/// is every later cookie of its name: the one a browser sent first is
+/// the one the site set, and a later one may be another site's (a
+/// subdomain can set a cookie for its parent). A name [Response.setCookie]
+/// couldn't write (letters, digits, `-`, `_` and `.`) is left out too.
+/// They're read once, the first time they're asked for.
 ///
 /// `clientAddress` is who sent the request: the address that connected,
 /// or, when that is a proxy `skate.toml`'s `trustedProxies` lists, the
@@ -793,24 +812,9 @@ export type Request<$Params = {}> extends Message = {
     getter cookies: Map<string, string> = (self) => readCookies(self.headers),
 };
 
-// Every `cookie` header's `name=value` pairs, the first of each name.
-constant readCookies = (headers: Headers): Map<string, string> => {
-    mutable found: Map<string, string> = Map();
-    for (constant header in headers.getAll('cookie')) {
-        for (constant pair in header.split(';')) {
-            constant parts = pair.trim().split('=', limit = 2);
-            constant name = parts[0] ?? '';
-            constant raw = parts[1];
-            if (name.length > 0 && raw != null && found.has(name) == false) {
-                constant value = Url.decodeComponent(raw);
-                if (value != null) {
-                    found.set(name, value);
-                }
-            }
-        }
-    }
-    return found;
-};
+// Every `cookie` header's `name=value` pairs, the first of each name,
+// read once for the same headers.
+constant readCookies = (headers: Headers): Map<string, string> => native;
 
 /// The `SameSite` attribute: whether a browser sends a cookie with a
 /// request another site started. `Lax`, the default, sends it on a
@@ -990,7 +994,11 @@ export type BodyFormat = 'json' | 'form';
 export type FormFile = {
     /// The file's name, as the visitor's browser said it.
     clientName: string,
-    /// The file's media type, as the visitor's browser said it.
+    /// The file's media type, as the visitor's browser said it. Never
+    /// send the file back with it: a visitor who says `text/html` or
+    /// `image/svg+xml` for a file holding a script has it run as this
+    /// site for whoever opens it ([Response.setBody] sandboxes those
+    /// types, but a type the app chose from the contents is the fix).
     clientType: string,
     /// The file's bytes.
     contents: bytes,
@@ -1106,7 +1114,26 @@ export constant setForm = (
 /// PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
 /// A content type holding a control character panics, as a header's
 /// value does in [Message.setHeader].
+///
+/// **A type a browser would run as a page is sandboxed**: with
+/// `text/html`, `application/xhtml+xml`, `image/svg+xml`,
+/// `application/xml`, `text/xml` or any `…+xml` type (compared whatever
+/// its capitals and parameters), the response also carries
+/// `Content-Security-Policy: sandbox`, beside any policy it already
+/// has. The browser shows the body but runs none of its script, and
+/// treats it as from another site, so it can't reach the visitor's
+/// cookies. Bytes given to `setBody` are often a visitor's upload, and a
+/// [FormFile]'s `clientType` is whatever the visitor said: an SVG with a
+/// script in it, sent back as `image/svg+xml`, would otherwise run as
+/// this site. Send a page the program makes with [Response.setHtml],
+/// which isn't sandboxed (the development server warns the first time
+/// `text/html` goes through `setBody`), and an embedded file with
+/// [Response.setFile], which isn't either.
 export constant setBody = (self: Response, body: bytes, contentType: string): Response => native;
+
+// `setBody` without the sandbox, for `setFile`: an embedded file is the
+// program's own.
+constant attachBody = (response: Response, body: bytes, contentType: string): Response => native;
 /// `file`, embedded with `embedFile` or `embedFiles`, as the body, ready
 /// for a browser to keep, or `304 Not Modified` with no body when
 /// `request` says it already holds this version. A route added with
@@ -1145,7 +1172,9 @@ export constant setBody = (self: Response, body: bytes, contentType: string): Re
 /// and no body. A `HEAD` request gets the same headers, and the server
 /// sends it no body. No `Last-Modified` (an embedded file has no honest
 /// date), no ranges: a request for part of the file gets all of it. It's
-/// written in Skate over `setHeader`, `setStatus` and `setBody`.
+/// written in Skate over `setHeader`, `setStatus` and `setBody`'s
+/// unsandboxed twin: an embedded `.html` or `.svg` file is the program's
+/// own, so it runs its script.
 export constant setFile = (
     self: Response,
     file: EmbeddedFile,
@@ -1161,7 +1190,7 @@ export constant setFile = (
     if (namesTag(request.headers.get('if-none-match'), tag)) {
         return headers.setStatus(Status.notModified);
     }
-    return headers.setBody(file.contents, mediaType);
+    return attachBody(headers, file.contents, mediaType);
 };
 
 // Whether an `If-None-Match` list names `tag`, compared as RFC 9110
@@ -1201,8 +1230,12 @@ export constant setStatus = (self: Response, code: integer): Response => native;
 /// are), a path not starting with `/`, a path or domain holding `;` or
 /// a control character (a line break, which no header can hold), a
 /// `__Host-` name without `secure` and path `/` or with a domain, a
-/// `__Secure-` name without `secure`, and `sameSite = 'None'` without
-/// `secure`. It's written in Skate over `headers` and `addHeader`.
+/// `__Secure-` name without `secure`, either prefix in other capitals
+/// (`__host-`, which some browsers hold to the rule and others don't),
+/// `sameSite = 'None'` without `secure`, and a `Set-Cookie` line over
+/// 4096 bytes, name, encoded value and attributes together, which is
+/// as much as a browser promises to keep. It's written in Skate over
+/// `headers` and `addHeader`.
 export constant setCookie = (
     self: Response,
     name: string,
@@ -1230,6 +1263,11 @@ export constant setCookie = (
         line = `{line}; HttpOnly`;
     }
     line = `{line}; SameSite={sameSite}`;
+    if (line.byteLength > 4096) {
+        panic(
+            `the cookie \`{name}\` is {line.byteLength} bytes with its attributes, and a browser keeps no more than 4096: keep a short value in the cookie, such as an id, and the rest on the server`,
+        );
+    }
     return withoutCookie(self, name, path, domain).addHeader('set-cookie', line);
 };
 
@@ -1296,6 +1334,17 @@ constant checkCookie = (
     }
     if (domain != null && domain.contains(';')) {
         panic(`a cookie's domain has no \`;\`, and \`{domain}\` does`);
+    }
+    constant lower = name.toLowerCase();
+    if (lower.startsWith('__host-') && name.startsWith('__Host-') == false) {
+        panic(
+            `write \`__Host-{name.slice(7)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Host-\` rules`,
+        );
+    }
+    if (lower.startsWith('__secure-') && name.startsWith('__Secure-') == false) {
+        panic(
+            `write \`__Secure-{name.slice(9)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Secure-\` rules`,
+        );
     }
     if (name.startsWith('__Host-') && (secure == false || domain != null || path != '/')) {
         panic(
@@ -1949,7 +1998,9 @@ constant checkRouted = (request: Request): Result<void, Forbidden> => request.ch
 /// (cross-site request forgery). An `Origin` listed in `skate.toml`'s
 /// `[http] trustedOrigins` passes. Otherwise a browser's `Sec-Fetch-Site`
 /// must say `same-origin` or `none` (the address bar or a bookmark);
-/// without one, `Origin`'s host and port must be the request's `host`. A
+/// without one, `Origin` must be the request's own scheme, host and port
+/// (`request.url.destination`, so behind a trusted proxy the scheme and
+/// host it forwards): an `http` page can't post to the `https` site. A
 /// request with neither header isn't from a browser (a webhook, `curl`),
 /// so it passes. A refusal is logged as a `warning` with the method, path
 /// and the header that failed: `refused a cross-origin request: POST
@@ -1980,15 +2031,13 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
 };
 
 // Whether `origin` is one `request` may come from: listed in `[http]
-// trustedOrigins`, or naming the request's own `host`, compared without
-// case: `https://example.com:8443` against `host: example.com:8443`.
+// trustedOrigins`, or the request's own scheme, host and port, compared
+// without case: `https://example.com:8443` against a request to
+// `https://example.com:8443/…`, not `http://…`, whose page another
+// site's network could have written.
 constant isOwnOrigin = (request: Request<$Params>, origin: string): boolean => {
-    if (readTrustedOrigins().has(origin.toLowerCase())) {
-        return true;
-    }
-    constant host = origin.split('://', limit = 2)[1];
-    constant sent = request.headers.get('host');
-    return host != null && sent != null && host.toLowerCase() == sent.toLowerCase();
+    constant written = origin.toLowerCase();
+    return readTrustedOrigins().has(written) || written == request.url.destination;
 };
 
 // `[http] trustedOrigins` for the profile running, each as a browser

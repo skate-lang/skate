@@ -96,7 +96,12 @@ impl Client {
         self.try_send_frame(opcode, payload, last).unwrap();
     }
 
-    fn try_send_frame(&mut self, opcode: u8, payload: &[u8], last: bool) -> std::io::Result<()> {
+    pub fn try_send_frame(
+        &mut self,
+        opcode: u8,
+        payload: &[u8],
+        last: bool,
+    ) -> std::io::Result<()> {
         let mut out = vec![if last { 0x80 } else { 0 } | opcode];
         match payload.len() {
             n if n < 126 => out.push(0x80 | n as u8),

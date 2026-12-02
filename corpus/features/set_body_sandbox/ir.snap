@@ -1,0 +1,68 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`setBody` adds `Content-Security-Policy: sandbox` for a type a browser runs as a page (HTML, XHTML, SVG and every XML type, whatever the capitals and parameters), beside a policy the response already has and only once; other types, `setHtml` and an embedded file sent with `setFile` get none"
+---
+global g15 logo: EmbeddedFile = index.logo
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+embedded #0 'assets/logo.svg': 47 bytes, sha256 7b3bba3e…
+
+fn index.policy(response%0: Response): string {
+    let policies%1: string[] = call @skate.http.Headers.getAll(response%0.headers#0, "content-security-policy")
+    return if(equal(call @skate.array.$Item[].length(policies%1), 0: integer), "none", call @skate.array.string[].join(policies%1, ", "))
+}
+
+fn index.sent(contentType%0: string): string {
+    return call index.policy(call @skate.http.Response.setBody(call @skate.test.createResponse(), bytes_from_text("<svg onload=\"alert(1)\"/>"), contentType%0))
+}
+
+fn index.main(): { atom: string, embeddedSvg: string, html: string, json: string, kept: string, page: string, png: string, svg: string, twice: string, xhtml: string, xml: string, xmlText: string, xmlish: string } {
+    let withPolicy%0: Response = call @skate.http.$M extends Message.setHeader(call @skate.test.createResponse(), "content-security-policy", "default-src 'self'")
+    let once%1: Response = call @skate.http.Response.setBody(call @skate.test.createResponse(), bytes_from_text("a"), "text/html")
+    return {
+        let written%14: string = call index.sent("Text/HTML; charset=utf-8")
+        let written%15: string = call index.sent("application/xhtml+xml")
+        let written%16: string = call index.sent(" image/svg+xml ")
+        let written%17: string = call index.sent("application/xml")
+        let written%18: string = call index.sent("text/xml; charset=utf-8")
+        let written%19: string = call index.sent("application/atom+xml")
+        let written%20: string = call index.sent("image/png")
+        let written%21: string = call index.sent("application/json")
+        let written%22: string = call index.sent("application/xml-dtd")
+        let written%23: string = call index.policy(call @skate.http.Response.setBody(withPolicy%0, bytes_from_text("a"), "text/html"))
+        let written%24: string = call index.policy(call @skate.http.Response.setBody(once%1, bytes_from_text("b"), "text/html"))
+        let written%25: string = call index.policy(call @skate.http.Response.setHtml(call @skate.test.createResponse(), "<p>hi</p>"))
+        let written%26: string = call index.policy({
+            let arg0%9: Response = call @skate.test.createResponse()
+            let arg1%10: EmbeddedFile = g15
+            let arg2%11: Request = {
+                let arg0%2: Method = coerce("GET" to Method)
+                let arg1%3: string = "/logo.svg"
+                let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+                let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
+                let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+                let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+                let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+                call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
+            }
+            let arg3%12: string | null = call @skate.http.setFile#default.contentType(arg0%9, arg1%10, arg2%11)
+            let arg4%13: boolean = call @skate.http.setFile#default.immutable(arg0%9, arg1%10, arg2%11, arg3%12)
+            call @skate.http.Response.setFile(arg0%9, arg1%10, arg2%11, arg3%12, arg4%13)
+        })
+        record { written%19, written%26, written%14, written%21, written%23, written%25, written%20, written%16, written%24, written%15, written%17, written%18, written%22 }
+    }
+}
+
+fn index.logo(): EmbeddedFile {
+    return embedded #0
+}

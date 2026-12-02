@@ -5,15 +5,18 @@
 //! with nothing else of the file kept. The pixels are an ordinary value,
 //! so the run's memory limit counts them; each native checks the room
 //! it is about to take before taking it, and reads the deadline between
-//! stages, since a native isn't interrupted.
+//! stages, since a native isn't interrupted. A decoder reads the
+//! deadline too, each time it reads more of the file, so a picture made
+//! to be slow to decode stops when the request's time is up.
 //!
 //! Decoders read bytes from strangers. The size is checked from the
 //! header before any pixel buffer exists, and a decoder's panic (the
 //! `image` crate says many decoders may panic on malicious input) is
 //! caught and reported as a damaged picture, not a trap.
 
-use std::io::Cursor;
+use std::io::{BufRead, Cursor, Read, Seek, SeekFrom};
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::time::Instant;
 
 use fast_image_resize::images::Image as FirImage;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
@@ -117,7 +120,11 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         )));
     }
     vm.check_limits()?;
-    let reader = match ImageReader::new(Cursor::new(&data[..])).with_guessed_format() {
+    let source = Deadlined {
+        inner: Cursor::new(&data[..]),
+        deadline: vm.deadline(),
+    };
+    let reader = match ImageReader::new(source).with_guessed_format() {
         Ok(reader) => reader,
         Err(error) => return Ok(invalid(vm, "damaged", error.to_string())),
     };
@@ -151,7 +158,12 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             vm.room_for(bytes)?;
             return Err(wrong("room was refused and then found"));
         }
-        Ok(Err(reason)) => return Ok(invalid(vm, "damaged", reason)),
+        Ok(Err(reason)) => {
+            // A decoder stopped by the deadline says its read failed:
+            // the request's time is up, not the picture broken.
+            vm.check_limits()?;
+            return Ok(invalid(vm, "damaged", reason));
+        }
         Err(_) => {
             return Ok(invalid(
                 vm,
@@ -175,7 +187,7 @@ enum Decoded {
 /// than `max_pixels` of them, or more bytes than `room`, the memory the
 /// run has left.
 fn decode(
-    reader: ImageReader<Cursor<&[u8]>>,
+    reader: ImageReader<Deadlined<'_>>,
     max_pixels: i64,
     room: usize,
 ) -> Result<Decoded, String> {
@@ -217,6 +229,51 @@ fn decode(
         has_alpha,
         rgba,
     }))
+}
+
+/// The bytes a decoder reads, which refuse to be read once `deadline`
+/// has passed: a native isn't interrupted, so a decoder made to work
+/// long on a small file is stopped here, as it asks for more of it.
+pub(crate) struct Deadlined<'a> {
+    inner: Cursor<&'a [u8]>,
+    deadline: Option<Instant>,
+}
+
+impl Deadlined<'_> {
+    fn check(&self) -> std::io::Result<()> {
+        match self.deadline {
+            Some(deadline) if Instant::now() >= deadline => Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "the request's time ran out while the picture was read",
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
+impl Read for Deadlined<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.check()?;
+        self.inner.read(buf)
+    }
+}
+
+impl BufRead for Deadlined<'_> {
+    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+        self.check()?;
+        self.inner.fill_buf()
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.inner.consume(amount);
+    }
+}
+
+impl Seek for Deadlined<'_> {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        self.check()?;
+        self.inner.seek(to)
+    }
 }
 
 fn format_name(format: ImageFormat) -> String {
@@ -383,7 +440,11 @@ fn to_png(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// The `parse` native's work on arbitrary bytes, without a VM: what the
 /// fuzz target calls. Returns the problem, or the decoded size.
 pub fn parse_for_fuzzing(data: &[u8], max_pixels: i64) -> Result<(u32, u32), String> {
-    let reader = ImageReader::new(Cursor::new(data))
+    let source = Deadlined {
+        inner: Cursor::new(data),
+        deadline: None,
+    };
+    let reader = ImageReader::new(source)
         .with_guessed_format()
         .map_err(|e| e.to_string())?;
     match catch_unwind(AssertUnwindSafe(|| decode(reader, max_pixels, usize::MAX))) {
@@ -432,6 +493,38 @@ mod tests {
         assert_eq!(over_white(0, 0), 255);
         assert_eq!(over_white(200, 255), 200);
         assert_eq!(over_white(0, 128), 127);
+    }
+
+    /// A decoder reads the deadline as it reads the file: with the time
+    /// up, a picture that reads in time is refused, saying so.
+    #[test]
+    fn a_decoder_stops_when_the_time_is_up() {
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(&[0u8; 4 * 3 * 3], 3, 3, ExtendedColorType::Rgba8)
+            .unwrap();
+        let read = |deadline: Option<Instant>| {
+            let source = Deadlined {
+                inner: Cursor::new(&png[..]),
+                deadline,
+            };
+            let reader = ImageReader::with_format(source, ImageFormat::Png);
+            match decode(reader, 9, usize::MAX) {
+                Ok(Decoded::Pixels(pixels)) => Ok((pixels.width, pixels.height)),
+                Ok(_) => Err(String::from("refused")),
+                Err(reason) => Err(reason),
+            }
+        };
+        let later = Instant::now() + std::time::Duration::from_secs(60);
+        assert_eq!(read(Some(later)), Ok((3, 3)));
+        let passed = Instant::now() - std::time::Duration::from_millis(1);
+        assert!(
+            read(Some(passed))
+                .unwrap_err()
+                .contains("the request's time ran out"),
+            "{:?}",
+            read(Some(passed))
+        );
     }
 
     /// The header is checked before any pixels are made: a picture that

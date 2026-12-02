@@ -192,6 +192,8 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Response.decodeJson",
     "@skate.http.Response.redirect",
     "@skate.http.Response.setBody",
+    "@skate.http.attachBody",
+    "@skate.http.readCookies",
     "@skate.http.Response.setHtml",
     "@skate.http.Response.setStatus",
     "@skate.http.Route.create",

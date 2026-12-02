@@ -96,7 +96,12 @@
 //!   **`websockets.message` applies to binary messages as to text** (over
 //!   it: 1009, checked as the pieces arrive), and a message of either kind
 //!   counts against its run's `[limits] memory`, as a value the run made
-//!   would. A group sends text only
+//!   would. **Two fixed limits keep a client sending nothing from holding
+//!   the server's time**: a message's pieces may spend 64KB on their
+//!   headers beyond its own bytes (about 10,000 empty pieces; past it:
+//!   1008, `too many pieces`), and a client may send 64 pings and pongs
+//!   in one `websockets.ping` (past it: 1008, `too many pings`), each
+//!   logged as a warning. A group sends text only
 //!   ([@skate.http.groups.ConnectionGroups.sendText],
 //!   [@skate.http.groups.ConnectionGroups.sendJson]): a binary message
 //!   goes to one socket.
@@ -359,11 +364,11 @@ export constant WebSocketHandler.create = (
 /// handshake, and with `Forbidden` (403) when another site's page sent it:
 /// a handshake carries the visitor's cookies, so its `Origin` is always
 /// checked (`checkOrigin` passes every `GET`). An `Origin` in `[http]
-/// trustedOrigins` passes; otherwise its host must be the request's
-/// `host` (without case); a request with no `Origin` isn't from a
-/// browser, and passes. A refusal is logged as a warning: `refused a
-/// cross-origin WebSocket: GET /socket (origin:
-/// https://elsewhere.example)`.
+/// trustedOrigins` passes; otherwise it must be the request's own
+/// scheme, host and port (`request.url.destination`, without case); a
+/// request with no `Origin` isn't from a browser, and passes. A
+/// refusal is logged as a warning: `refused a cross-origin WebSocket:
+/// GET /socket (origin: https://elsewhere.example)`.
 ///
 /// `protocols` are the subprotocols the server speaks, best first: the
 /// first of them the client offered is chosen and named in the 101, and

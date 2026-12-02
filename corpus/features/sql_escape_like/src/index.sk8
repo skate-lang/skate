@@ -1,0 +1,71 @@
+// feature: `escapeLike` writes `\` before each `\`, `%` and `_`, so a `LIKE` pattern built from a visitor's text with `ESCAPE '\'` matches that text as written, where the unescaped pattern matches its nearest neighbours too (the same on Postgres in `corpus/test/database_portable`)
+// describes: "@skate.sql.sk8" "std/sql#like"
+// expect: { backslash: '5', escaped: '50\\%\\_off \\\\d', percent: '1', underscore: '3', unescapedPercent: '1 2', unescapedUnderscore: '3 4' }
+
+import @skate.sql [Database, escapeLike, sql];
+
+type Product = { id: integer, name: string };
+
+// Each name the search is for beside the one a wrong pattern would
+// also take: `%` for any text, `_` for any one character, and `C:dir`
+// for `:\d` when the `\` isn't escaped and `ESCAPE '\'` reads `\d` as
+// `d`.
+constant opened = (): Result<Database, Error> => {
+    constant db = try Database.configure('sqlite::memory:');
+    try db.execute(sql`CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL)`);
+    try db.execute(
+        sql`INSERT INTO products (id, name) VALUES (1, '50% off'), (2, '500 pages'), (3, 'snake_case'), (4, 'snakeXcase'), (5, 'C:\dir'), (6, 'C:dir')`,
+    );
+    return ok(db);
+};
+
+// The ids whose names hold `typed`, as written.
+constant search = (db: Database, typed: string): Result<string, Error> => {
+    constant pattern = `%{escapeLike(typed)}%`;
+    constant found = try db.fetchAll(
+        Product,
+        sql`SELECT id, name FROM products WHERE name LIKE {pattern} ESCAPE '\' ORDER BY id`,
+    );
+    return ok(found.map((product) => `{product.id}`).join(' '));
+};
+
+// The same search with the text put in the pattern as it is.
+constant searchUnescaped = (db: Database, typed: string): Result<string, Error> => {
+    constant pattern = `%{typed}%`;
+    constant found = try db.fetchAll(
+        Product,
+        sql`SELECT id, name FROM products WHERE name LIKE {pattern} ORDER BY id`,
+    );
+    return ok(found.map((product) => `{product.id}`).join(' '));
+};
+
+constant run = (): Result<
+    {
+        backslash: string,
+        escaped: string,
+        percent: string,
+        unescapedPercent: string,
+        unescapedUnderscore: string,
+        underscore: string,
+    },
+    Error,
+> => {
+    constant db = try opened();
+    return ok({
+        escaped: escapeLike('50%_off \\d'),
+        percent: try search(db, '50%'),
+        underscore: try search(db, 'e_c'),
+        backslash: try search(db, ':\\d'),
+        unescapedPercent: try searchUnescaped(db, '50%'),
+        unescapedUnderscore: try searchUnescaped(db, 'e_c'),
+    });
+};
+
+export constant main = (): {
+    backslash: string,
+    escaped: string,
+    percent: string,
+    unescapedPercent: string,
+    unescapedUnderscore: string,
+    underscore: string,
+} => run() ?? panic('the database');

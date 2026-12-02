@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports"
+description: "`Url.parse` reads an absolute `http` or `https` URL, its host held to the grammar a request's `Host` is (a name of letters, digits, `-`, `.` and `_` with no empty part, or an IPv6 address in brackets), and refuses credentials, fragments, other schemes and bad ports"
 ---
 fn index.destination (src/index.sk8) params=1 captures=0 frame=14
     ; (text: string) => string
@@ -59,7 +59,7 @@ fn index.refusal (src/index.sk8) params=1 captures=0 frame=11
    20  Unreachable
    21  Return r3
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=56
+fn index.main (src/index.sk8) params=0 captures=0 frame=72
     ; () => { destinations: string[], parts: string, refused: string[], root: string }
     ; r0=result r1=url r2=result
     0  LoadConst r3, "HTTPS://API.Example.com/v1/hooks/a%2Fb?id=7&x=1" ; 23:30
@@ -71,75 +71,99 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=56
     6  PanicWithCause r5, r0                ; 23:84
     7  Jump -> 9                            ; 23:20
     8  UnwrapOk r1, r0
-    9  LoadConst r11, "https://api.example.com:443/v1" ; 27:25
-   10  Call r11, index.destination          ; 27:13
-   11  Move r8, r11
-   12  LoadConst r12, "http://localhost:4010" ; 28:25
-   13  Call r12, index.destination          ; 28:13
-   14  Move r9, r12
-   15  LoadConst r13, "https://[::1]:8443/" ; 29:25
-   16  Call r13, index.destination          ; 29:13
-   17  Move r10, r13
-   18  MakeArray r4, r8, 3                  ; 26:23
-   19  GetField r23, r1, .scheme, #0        ; 32:18
-   20  LoadConst r24, " "                   ; 32:16
-   21  ConcatStr r22, r23, r24
-   22  GetField r25, r1, .host, #1          ; 32:31
-   23  ConcatStr r21, r22, r25              ; 32:16
-   24  LoadConst r26, " "
-   25  ConcatStr r20, r21, r26
-   26  GetField r28, r1, .port, #2          ; 32:42
-   27  ToText r27, r28, s64
-   28  ConcatStr r19, r20, r27              ; 32:16
-   29  LoadConst r29, " "
-   30  ConcatStr r18, r19, r29
-   31  GetField r30, r1, .rawPath, #4       ; 32:53
-   32  ConcatStr r17, r18, r30              ; 32:16
-   33  LoadConst r31, " "
-   34  ConcatStr r16, r17, r31
-   35  GetField r32, r1, .rawQuery, #6      ; 32:67
-   36  ConcatStr r15, r16, r32              ; 32:16
-   37  LoadConst r33, " "
-   38  ConcatStr r14, r15, r33
-   39  GetField r35, r1, .query, #5         ; 32:82
-   40  LoadConst r36, "id"                  ; 32:96
-   41  Call r35, @skate.http.Query.get      ; 32:92
-   42  Move r34, r35
-   43  IsNull r37, r34                      ; 32:82
-   44  JumpIfFalse r37, -> 46
-   45  LoadConst r34, ""                    ; 32:105
-   46  ConcatStr r5, r14, r34               ; 32:16
-   47  LoadConst r45, "example.com/path"    ; 34:21
-   48  Call r45, index.refusal              ; 34:13
-   49  Move r38, r45
-   50  LoadConst r46, "ftp://example.com/"  ; 35:21
-   51  Call r46, index.refusal              ; 35:13
-   52  Move r39, r46
-   53  LoadConst r47, "https://user:secret@example.com/" ; 36:21
-   54  Call r47, index.refusal              ; 36:13
-   55  Move r40, r47
-   56  LoadConst r48, "https://example.com/#top" ; 37:21
-   57  Call r48, index.refusal              ; 37:13
-   58  Move r41, r48
-   59  LoadConst r49, "https://example.com:0/" ; 38:21
-   60  Call r49, index.refusal              ; 38:13
-   61  Move r42, r49
-   62  LoadConst r50, "https://example.com:080/" ; 39:21
-   63  Call r50, index.refusal              ; 39:13
-   64  Move r43, r50
-   65  LoadConst r51, "https:///path"       ; 40:21
-   66  Call r51, index.refusal              ; 40:13
-   67  Move r44, r51
-   68  MakeArray r6, r38, 7                 ; 33:18
-   69  LoadConst r53, "https://example.com" ; 42:26
-   70  Call r53, @skate.http.Url.parse      ; 42:20
-   71  Move r2, r53
-   72  IsFailure r54, r2                    ; 42:16
-   73  JumpIfFalse r54, -> 77
-   74  LoadConst r55, "parses"              ; 42:58
-   75  PanicWithCause r55, r2               ; 42:52
-   76  Jump -> 78                           ; 42:16
-   77  UnwrapOk r52, r2
-   78  GetField r7, r52, .rawPath, #4       ; 42:15
-   79  MakeRecord r3, { destinations: string[], parts: string, refused: string[], root: string }, r4 ; 24:12
-   80  Return r3
+    9  LoadConst r13, "https://api.example.com:443/v1" ; 27:25
+   10  Call r13, index.destination          ; 27:13
+   11  Move r8, r13
+   12  LoadConst r14, "http://localhost:4010" ; 28:25
+   13  Call r14, index.destination          ; 28:13
+   14  Move r9, r14
+   15  LoadConst r15, "https://[::1]:8443/" ; 29:25
+   16  Call r15, index.destination          ; 29:13
+   17  Move r10, r15
+   18  LoadConst r16, "https://my_app-1.internal/" ; 30:25
+   19  Call r16, index.destination          ; 30:13
+   20  Move r11, r16
+   21  LoadConst r17, "https://example.com./" ; 32:25
+   22  Call r17, index.destination          ; 32:13
+   23  Move r12, r17
+   24  MakeArray r4, r8, 5                  ; 26:23
+   25  GetField r27, r1, .scheme, #0        ; 35:18
+   26  LoadConst r28, " "                   ; 35:16
+   27  ConcatStr r26, r27, r28
+   28  GetField r29, r1, .host, #1          ; 35:31
+   29  ConcatStr r25, r26, r29              ; 35:16
+   30  LoadConst r30, " "
+   31  ConcatStr r24, r25, r30
+   32  GetField r32, r1, .port, #2          ; 35:42
+   33  ToText r31, r32, s64
+   34  ConcatStr r23, r24, r31              ; 35:16
+   35  LoadConst r33, " "
+   36  ConcatStr r22, r23, r33
+   37  GetField r34, r1, .rawPath, #4       ; 35:53
+   38  ConcatStr r21, r22, r34              ; 35:16
+   39  LoadConst r35, " "
+   40  ConcatStr r20, r21, r35
+   41  GetField r36, r1, .rawQuery, #6      ; 35:67
+   42  ConcatStr r19, r20, r36              ; 35:16
+   43  LoadConst r37, " "
+   44  ConcatStr r18, r19, r37
+   45  GetField r39, r1, .query, #5         ; 35:82
+   46  LoadConst r40, "id"                  ; 35:96
+   47  Call r39, @skate.http.Query.get      ; 35:92
+   48  Move r38, r39
+   49  IsNull r41, r38                      ; 35:82
+   50  JumpIfFalse r41, -> 52
+   51  LoadConst r38, ""                    ; 35:105
+   52  ConcatStr r5, r18, r38               ; 35:16
+   53  LoadConst r55, "example.com/path"    ; 37:21
+   54  Call r55, index.refusal              ; 37:13
+   55  Move r42, r55
+   56  LoadConst r56, "ftp://example.com/"  ; 38:21
+   57  Call r56, index.refusal              ; 38:13
+   58  Move r43, r56
+   59  LoadConst r57, "https://user:secret@example.com/" ; 39:21
+   60  Call r57, index.refusal              ; 39:13
+   61  Move r44, r57
+   62  LoadConst r58, "https://example.com/#top" ; 40:21
+   63  Call r58, index.refusal              ; 40:13
+   64  Move r45, r58
+   65  LoadConst r59, "https://example.com:0/" ; 41:21
+   66  Call r59, index.refusal              ; 41:13
+   67  Move r46, r59
+   68  LoadConst r60, "https://example.com:080/" ; 42:21
+   69  Call r60, index.refusal              ; 42:13
+   70  Move r47, r60
+   71  LoadConst r61, "https:///path"       ; 43:21
+   72  Call r61, index.refusal              ; 43:13
+   73  Move r48, r61
+   74  LoadConst r62, "https://example.com:+80/" ; 45:21
+   75  Call r62, index.refusal              ; 45:13
+   76  Move r49, r62
+   77  LoadConst r63, "https://[::zz]/"     ; 46:21
+   78  Call r63, index.refusal              ; 46:13
+   79  Move r50, r63
+   80  LoadConst r64, "https://a!b/"        ; 47:21
+   81  Call r64, index.refusal              ; 47:13
+   82  Move r51, r64
+   83  LoadConst r65, "https://a..b/"       ; 48:21
+   84  Call r65, index.refusal              ; 48:13
+   85  Move r52, r65
+   86  LoadConst r66, "https://.example.com/" ; 49:21
+   87  Call r66, index.refusal              ; 49:13
+   88  Move r53, r66
+   89  LoadConst r67, "https://[::1]x/"     ; 50:21
+   90  Call r67, index.refusal              ; 50:13
+   91  Move r54, r67
+   92  MakeArray r6, r42, 13                ; 36:18
+   93  LoadConst r69, "https://example.com" ; 52:26
+   94  Call r69, @skate.http.Url.parse      ; 52:20
+   95  Move r2, r69
+   96  IsFailure r70, r2                    ; 52:16
+   97  JumpIfFalse r70, -> 101
+   98  LoadConst r71, "parses"              ; 52:58
+   99  PanicWithCause r71, r2               ; 52:52
+  100  Jump -> 102                          ; 52:16
+  101  UnwrapOk r68, r2
+  102  GetField r7, r68, .rawPath, #4       ; 52:15
+  103  MakeRecord r3, { destinations: string[], parts: string, refused: string[], root: string }, r4 ; 24:12
+  104  Return r3

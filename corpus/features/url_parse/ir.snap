@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports"
+description: "`Url.parse` reads an absolute `http` or `https` URL, its host held to the grammar a request's `Host` is (a name of letters, digits, `-`, `.` and `_` with no empty part, or an IPv6 address in brackets), and refuses credentials, fragments, other schemes and bad ports"
 ---
 fn index.destination(text%0: string): string {
     return {
@@ -30,7 +30,7 @@ fn index.main(): { destinations: string[], parts: string, refused: string[], roo
         let result%0: Result<Url, InvalidUrl> = call @skate.http.Url.parse("HTTPS://API.Example.com/v1/hooks/a%2Fb?id=7&x=1")
         if(is_failure(result%0), panic("parses", cause: result%0), unwrap_ok(result%0))
     }
-    return record { [call index.destination("https://api.example.com:443/v1"), call index.destination("http://localhost:4010"), call index.destination("https://[::1]:8443/")]: string[], add(add(add(add(add(add(add(add(add(add(url%1.scheme#0, " "), url%1.host#1), " "), to_text(url%1.port#2)), " "), url%1.rawPath#4), " "), url%1.rawQuery#6), " "), or_else(call @skate.http.Query.get(url%1.query#5, "id"), "")), [call index.refusal("example.com/path"), call index.refusal("ftp://example.com/"), call index.refusal("https://user:secret@example.com/"), call index.refusal("https://example.com/#top"), call index.refusal("https://example.com:0/"), call index.refusal("https://example.com:080/"), call index.refusal("https:///path")]: string[], {
+    return record { [call index.destination("https://api.example.com:443/v1"), call index.destination("http://localhost:4010"), call index.destination("https://[::1]:8443/"), call index.destination("https://my_app-1.internal/"), call index.destination("https://example.com./")]: string[], add(add(add(add(add(add(add(add(add(add(url%1.scheme#0, " "), url%1.host#1), " "), to_text(url%1.port#2)), " "), url%1.rawPath#4), " "), url%1.rawQuery#6), " "), or_else(call @skate.http.Query.get(url%1.query#5, "id"), "")), [call index.refusal("example.com/path"), call index.refusal("ftp://example.com/"), call index.refusal("https://user:secret@example.com/"), call index.refusal("https://example.com/#top"), call index.refusal("https://example.com:0/"), call index.refusal("https://example.com:080/"), call index.refusal("https:///path"), call index.refusal("https://example.com:+80/"), call index.refusal("https://[::zz]/"), call index.refusal("https://a!b/"), call index.refusal("https://a..b/"), call index.refusal("https://.example.com/"), call index.refusal("https://[::1]x/")]: string[], {
         let result%2: Result<Url, InvalidUrl> = call @skate.http.Url.parse("https://example.com")
         if(is_failure(result%2), panic("parses", cause: result%2), unwrap_ok(result%2))
     }.rawPath#4 }

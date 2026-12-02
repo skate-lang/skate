@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+  COMMENT "// feature: `renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.markdown.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inHole: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href=\"https://example.com\">a link</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href=\"https://example.com\">a link</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }"
+  COMMENT "// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inHole: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -56,9 +56,11 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A README: a heading, emphasis, a link, and a heading already at the"
+    COMMENT "// A README: a heading, emphasis, a link to another site and one to"
     WHITESPACE "\n"
-    COMMENT "// deepest level, which moving down a level would take past `<h6>`."
+    COMMENT "// this site, and a heading already at the deepest level, which moving"
+    WHITESPACE "\n"
+    COMMENT "// down a level would take past `<h6>`."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -69,7 +71,7 @@ SOURCE_FILE
     EQ "="
     WHITESPACE " "
     LITERAL
-      STRING "'# Read me\\n\\nSome *words* and [a link](https://example.com).\\n\\n###### Deep\\n'"
+      STRING "'# Read me\\n\\nSome *words* and [a link](https://example.com) and [a page](/docs).\\n\\n###### Deep\\n'"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL

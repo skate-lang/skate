@@ -1,0 +1,116 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`escapeLike` writes `\\` before each `\\`, `%` and `_`, so a `LIKE` pattern built from a visitor's text with `ESCAPE '\\'` matches that text as written, where the unescaped pattern matches its nearest neighbours too (the same on Postgres in `corpus/test/database_portable`)"
+---
+fn index.opened(): Result<Database, Error> {
+    let db%1: Database = {
+        let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
+        if is_failure(result%0) {
+            return propagate(result%0) @856
+        }
+        unwrap_ok(result%0)
+    }
+    {
+        let result%2: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"))
+        if is_failure(result%2) {
+            return propagate(result%2) @903
+        }
+        unwrap_ok(result%2)
+    }
+    {
+        let result%3: Result<Executed, DatabaseError> = call @skate.sql.Database.execute(db%1, sql("INSERT INTO products (id, name) VALUES (1, '50% off'), (2, '500 pages'), (3, 'snake_case'), (4, 'snakeXcase'), (5, 'C:\\dir'), (6, 'C:dir')"))
+        if is_failure(result%3) {
+            return propagate(result%3) @996
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(db%1)
+}
+
+fn index.search(db%0: Database, typed%1: string): Result<string, Error> {
+    let pattern%2: string = add(add("%", call @skate.sql.escapeLike(typed%1)), "%")
+    let found%4: Product[] = {
+        let result%3: Result<Product[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ESCAPE '\\' ORDER BY id"))
+        if is_failure(result%3) {
+            return propagate(result%3) @1389
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(call @skate.array.string[].join(call @skate.array.$Item[].map(found%4, coerce(closure index.search#1 [] to (item: Product) => string)), " "))
+}
+
+fn index.searchUnescaped(db%0: Database, typed%1: string): Result<string, Error> {
+    let pattern%2: string = add(add("%", typed%1), "%")
+    let found%4: Product[] = {
+        let result%3: Result<Product[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ORDER BY id"))
+        if is_failure(result%3) {
+            return propagate(result%3) @1796
+        }
+        unwrap_ok(result%3)
+    }
+    return ok(call @skate.array.string[].join(call @skate.array.$Item[].map(found%4, coerce(closure index.searchUnescaped#1 [] to (item: Product) => string)), " "))
+}
+
+fn index.run(): Result<{ backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string }, Error> {
+    let db%1: Database = {
+        let result%0: Result<Database, Error> = call index.opened()
+        if is_failure(result%0) {
+            return propagate(result%0) @2240
+        }
+        unwrap_ok(result%0)
+    }
+    return ok({
+        let written%7: string = call @skate.sql.escapeLike("50%_off \\d")
+        let written%8: string = {
+            let result%2: Result<string, Error> = call index.search(db%1, "50%")
+            if is_failure(result%2) {
+                return propagate(result%2) @2331
+            }
+            unwrap_ok(result%2)
+        }
+        let written%9: string = {
+            let result%3: Result<string, Error> = call index.search(db%1, "e_c")
+            if is_failure(result%3) {
+                return propagate(result%3) @2374
+            }
+            unwrap_ok(result%3)
+        }
+        let written%10: string = {
+            let result%4: Result<string, Error> = call index.search(db%1, ":\\d")
+            if is_failure(result%4) {
+                return propagate(result%4) @2416
+            }
+            unwrap_ok(result%4)
+        }
+        let written%11: string = {
+            let result%5: Result<string, Error> = call index.searchUnescaped(db%1, "50%")
+            if is_failure(result%5) {
+                return propagate(result%5) @2466
+            }
+            unwrap_ok(result%5)
+        }
+        let written%12: string = {
+            let result%6: Result<string, Error> = call index.searchUnescaped(db%1, "e_c")
+            if is_failure(result%6) {
+                return propagate(result%6) @2527
+            }
+            unwrap_ok(result%6)
+        }
+        record { written%10, written%7, written%8, written%9, written%11, written%12 }
+    })
+}
+
+fn index.main(): { backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string } {
+    return {
+        let result%0: Result<{ backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string }, Error> = call index.run()
+        if(is_failure(result%0), panic("the database", cause: result%0), unwrap_ok(result%0))
+    }
+}
+
+fn index.search#1(product%0: Product): string {
+    return to_text(product%0.id#0)
+}
+
+fn index.searchUnescaped#1(product%0: Product): string {
+    return to_text(product%0.id#0)
+}

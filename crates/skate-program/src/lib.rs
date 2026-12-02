@@ -1114,6 +1114,11 @@ impl<'l> Run<'l> {
         self.vm.take_refused_bodies()
     }
 
+    /// Where the run first sent `text/html` through `setBody`, if it did.
+    pub fn take_html_body(&mut self) -> Option<skate_vm::Location> {
+        self.vm.take_html_body()
+    }
+
     /// The VM, for building values to call with.
     pub fn vm(&self) -> &Vm<'_> {
         &self.vm

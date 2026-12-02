@@ -1,6 +1,6 @@
 // feature: WebSockets: a `GET` handler accepts one with `response.upgrade`, checking the handshake's `Origin` against the site and `[http] trustedOrigins` and choosing a subprotocol; the handler's `onOpen`, `onTextMessage`, `onBinaryMessage` and `onClose` run one at a time as runs of their own, each given the state the last returned; `sendText`, `sendJson` and `sendBytes` arrive in order, bytes exactly as sent (`00 ff 80`, which isn't UTF-8, and none at all), `close` sends its code and reason, a failure or a state over `websockets.state` closes 1011 and is logged, a message of a kind with no function for it closes 1003 while the other kind had worked, a message of exactly `websockets.message` passes and one byte more closes 1009, a send after `close` is a `WebSocketClosed`, and `socket.request` and `socket.id` are each connection's own, all driven by `connectWebSocket` with no server
 // describes: "@skate.http.websocket.sk8"
-// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', echoed: '[00ff80] [] 1003', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\'s `onTextMessage` failed: the disk is full', json: '{"seen":1,"text":"say \\"hi\\""}', late: '4000 41 123 refused: the WebSocket connection is closed | bytes refused', limit: '4096 same 0 | 1009', mixed: 'text a 1 | bytes 01 2 | text b 3 | bytes 0203 4 / [01] [0203]', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', unhandled: 'ready | a 1 open then 1003, naming onBinaryMessage', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1 | [ff80]' }
+// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', echoed: '[00ff80] [] 1003', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\'s `onTextMessage` failed: the disk is full', json: '{"seen":1,"text":"say \\"hi\\""}', late: '4000 41 123 refused: the WebSocket connection is closed | bytes refused', limit: '4096 same 0 | 1009', mixed: 'text a 1 | bytes 01 2 | text b 3 | bytes 0203 4 / [01] [0203]', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', unhandled: 'ready | a 1 open then 1003, naming onBinaryMessage', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1 | [ff80]' }
 
 // Decisions: *WebSockets and pub/sub*, 1 to 5, 11 (binary messages too:
 // `onBinaryMessage` and `sendBytes`), 12, 14 (`websockets.message`) and
@@ -452,10 +452,12 @@ constant status = (headers: Headers): string => `{connect('/count', headers).res
 constant origins = (): string => {
     constant statuses = [
         status(Headers({})),
-        status(Headers({ host: 'app.example.com', origin: 'https://APP.example.com' })),
+        status(Headers({ host: 'app.example.com', origin: 'http://APP.example.com' })),
         status(Headers({ host: 'app.example.com', origin: 'https://evil.example' })),
         status(Headers({ host: 'app.example.com', origin: 'https://chat.example.com' })),
         status(Headers({ host: 'app.example.com', origin: 'http://chat.example.com' })),
+        // The host is the request's, the scheme isn't: it's `http`.
+        status(Headers({ host: 'app.example.com', origin: 'https://app.example.com' })),
     ];
     written();
     return statuses.join(' ');

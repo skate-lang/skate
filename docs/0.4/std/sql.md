@@ -1,7 +1,16 @@
 # @skate.sql
 
 ```sk8
-import @skate.sql [Sql, sql, Database, QueryError, DatabaseError, RowCountError, Executed];
+import @skate.sql [
+    Sql,
+    sql,
+    Database,
+    QueryError,
+    DatabaseError,
+    RowCountError,
+    Executed,
+    escapeLike,
+];
 ```
 
 Needs a SQLite file in [`[files] write`](../tools/grants.md#files)
@@ -17,7 +26,7 @@ beside it. `import @skate.sql [sql, Database];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
 
-**All names:** [`Database`](#Database) · [`Database.configure`](#Database.configure) · [`DatabaseError`](#DatabaseError) · [`Executed`](#Executed) · [`QueryError`](#QueryError) · [`RowCountError`](#RowCountError) · [`Sql`](#Sql) · [`beginTransaction`](#Database.beginTransaction) · [`commit`](#Database.commit) · [`connect`](#Database.connect) · [`connected`](#Database.connected) · [`disconnect`](#Database.disconnect) · [`execute`](#Database.execute) · [`fetchAll`](#Database.fetchAll) · [`fetchOne`](#Database.fetchOne) · [`fetchOneOrNull`](#Database.fetchOneOrNull) · [`preview`](#Database.preview) · [`rollback`](#Database.rollback) · [`sql`](#sql)
+**All names:** [`Database`](#Database) · [`Database.configure`](#Database.configure) · [`DatabaseError`](#DatabaseError) · [`Executed`](#Executed) · [`QueryError`](#QueryError) · [`RowCountError`](#RowCountError) · [`Sql`](#Sql) · [`beginTransaction`](#Database.beginTransaction) · [`commit`](#Database.commit) · [`connect`](#Database.connect) · [`connected`](#Database.connected) · [`disconnect`](#Database.disconnect) · [`escapeLike`](#escapeLike) · [`execute`](#Database.execute) · [`fetchAll`](#Database.fetchAll) · [`fetchOne`](#Database.fetchOne) · [`fetchOneOrNull`](#Database.fetchOneOrNull) · [`preview`](#Database.preview) · [`rollback`](#Database.rollback) · [`sql`](#sql)
 
 ## Recipes {#recipes}
 
@@ -71,6 +80,32 @@ half-filled. A `decimal` is stored as text.
 Generated values come back through `RETURNING`, not a last-insert
 id: `` db.fetchOne(User, sql`INSERT INTO users (name) VALUES ({name}) RETURNING *`) ``
 gives the whole row, defaults included.
+
+#### Searching for text a visitor typed {#like}
+
+In a `LIKE` pattern, `%` stands for any text and `_` for any one
+character, so a visitor searching for `50%` would match `500 pages`.
+[`escapeLike`](#escapeLike) writes `\` before each `%`, `_` and `\` in their text,
+and `ESCAPE '\'` tells the database that `\` is the escape, so the
+pattern matches the text as typed:
+
+```sk8
+type Product = { id: integer, name: string };
+
+constant search = (db: Database, typed: string): Result<Product[], Error> => {
+    constant pattern = `%{escapeLike(typed)}%`;
+    return db.fetchAll(Product, sql`SELECT id, name FROM products WHERE name LIKE {pattern} ESCAPE '\'`);
+};
+```
+
+The `\` in `ESCAPE '\'` is written once: a template keeps a `\`
+before a `'` as it is. PostgreSQL takes `\` as the escape without
+`ESCAPE`, but SQLite has none until it's named, so write it for both.
+Two things the pattern can't change: a pattern that starts with `%`
+can't use an index on the column, so the database reads every row
+(search a few thousand rows this way, not millions); and SQLite's
+`LIKE` ignores the case of ASCII letters (`a` matches `A`, `é`
+doesn't match `É`) where PostgreSQL's doesn't (`ILIKE` does there).
 
 #### Transactions {#transactions}
 
@@ -395,6 +430,17 @@ constant sql
 The `sql` template: `` sql`SELECT * FROM users WHERE id = {id}` `` is
 a [`Sql`](#Sql) whose holes are bound parameters, never part of the SQL text
 ([Templates](../language/templates.md) has the rules).
+
+### escapeLike {#escapeLike}
+
+```sk8
+constant escapeLike = (text: string): string
+```
+
+`text` with a `\` written before each `\`, `%` and `_`, for a `LIKE`
+pattern that matches it as written: `escapeLike('50%_off')` is
+`50\%\_off`. The query names `\` as the escape with `ESCAPE '\'`
+([Searching for text a visitor typed](#like)).
 
 ## Errors {#errors}
 

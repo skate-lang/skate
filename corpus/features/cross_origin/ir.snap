@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin` must be the request's own scheme, host and port, a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
 global g15 pages: Router<{}> = index.pages
 global g16 api: Router<{}> = index.api
@@ -48,7 +48,7 @@ fn index.status(table%0: Router<{}>, request%1: Request): string {
     return to_text(answered%8.status#2)
 }
 
-fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, crossSite: string, getElsewhere: string, hostMatches: string, logged: string, neither: string, none: string, nowhere: string, otherPort: string, profileTrusted: string, sameOrigin: string, sibling: string, trusted: string, unchecked: string } {
+fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, crossSite: string, getElsewhere: string, hostMatches: string, logged: string, neither: string, none: string, nowhere: string, otherPort: string, otherScheme: string, profileTrusted: string, sameOrigin: string, sibling: string, trusted: string, unchecked: string } {
     let evil%0: Map<string, string> = map_from_record(record { "https://evil.example", "cross-site" }, type { origin: string, sec-fetch-site: string })
     let nowhere%1: string = call index.status(g15, call index.sent(coerce("POST" to Method), evil%0, "/nowhere"))
     let allowedElsewhere%2: string = call index.status(g15, call index.sent(coerce("POST" to Method), evil%0, "/about"))
@@ -60,86 +60,92 @@ fn index.main(): { allowedElsewhere: string, answered: string, byHand: string, c
     })
     let otherPort%10: string = call index.status(g15, {
         let arg0%7: Method = coerce("DELETE" to Method)
-        let arg1%8: Map<string, string> = map_from_record(record { "shop.example.com", "https://shop.example.com:8443" }, type { host: string, origin: string })
+        let arg1%8: Map<string, string> = map_from_record(record { "shop.example.com", "http://shop.example.com:8443" }, type { host: string, origin: string })
         let arg2%9: string = call index.sent#default.path(arg0%7, arg1%8)
         call index.sent(arg0%7, arg1%8, arg2%9)
     })
-    let entries%11: LogEntry[] = call @skate.test.readLog()
-    let response%12: Response = call @skate.test.createResponse()
-    let refused%21: Response = {
-        let result%20: Result<Response, Error> = {
-            let arg0%16: Router<{}> = g15
-            let arg1%17: Request = {
-                let arg0%13: Method = coerce("POST" to Method)
-                let arg1%14: Map<string, string> = evil%0
-                let arg2%15: string = call index.sent#default.path(arg0%13, arg1%14)
-                call index.sent(arg0%13, arg1%14, arg2%15)
+    let otherScheme%14: string = call index.status(g15, {
+        let arg0%11: Method = coerce("DELETE" to Method)
+        let arg1%12: Map<string, string> = map_from_record(record { "shop.example.com:8443", "https://shop.example.com:8443" }, type { host: string, origin: string })
+        let arg2%13: string = call index.sent#default.path(arg0%11, arg1%12)
+        call index.sent(arg0%11, arg1%12, arg2%13)
+    })
+    let entries%15: LogEntry[] = call @skate.test.readLog()
+    let response%16: Response = call @skate.test.createResponse()
+    let refused%25: Response = {
+        let result%24: Result<Response, Error> = {
+            let arg0%20: Router<{}> = g15
+            let arg1%21: Request = {
+                let arg0%17: Method = coerce("POST" to Method)
+                let arg1%18: Map<string, string> = evil%0
+                let arg2%19: string = call index.sent#default.path(arg0%17, arg1%18)
+                call index.sent(arg0%17, arg1%18, arg2%19)
             }
-            let arg2%18: Response = response%12
-            let arg3%19: {} = call @skate.http.dispatch#default.context(arg0%16, arg1%17, arg2%18)
-            call @skate.http.Router.dispatch(arg0%16, arg1%17, arg2%18, arg3%19)
+            let arg2%22: Response = response%16
+            let arg3%23: {} = call @skate.http.dispatch#default.context(arg0%20, arg1%21, arg2%22)
+            call @skate.http.Router.dispatch(arg0%20, arg1%21, arg2%22, arg3%23)
         }
-        if(is_failure(result%20), call_value closure index.main#1 [response%12](unwrap_failure(result%20)), unwrap_ok(result%20))
+        if(is_failure(result%24), call_value closure index.main#1 [response%16](unwrap_failure(result%24)), unwrap_ok(result%24))
     }
-    return record { allowedElsewhere%2, add(add(to_text(refused%21.status#2), " "), {
-        let result%22: Result<string, InvalidUtf8> = text_from_bytes(refused%21.body#1)
-        if(is_failure(result%22), panic("text", cause: result%22), unwrap_ok(result%22))
+    return record { allowedElsewhere%2, add(add(to_text(refused%25.status#2), " "), {
+        let result%26: Result<string, InvalidUtf8> = text_from_bytes(refused%25.body#1)
+        if(is_failure(result%26), panic("text", cause: result%26), unwrap_ok(result%26))
     }), {
-        let matched%26: Result<void, Forbidden> = call @skate.http.Request.checkOrigin({
-            let arg0%23: Method = coerce("PUT" to Method)
-            let arg1%24: Map<string, string> = evil%0
-            let arg2%25: string = call index.sent#default.path(arg0%23, arg1%24)
-            call index.sent(arg0%23, arg1%24, arg2%25)
+        let matched%30: Result<void, Forbidden> = call @skate.http.Request.checkOrigin({
+            let arg0%27: Method = coerce("PUT" to Method)
+            let arg1%28: Map<string, string> = evil%0
+            let arg2%29: string = call index.sent#default.path(arg0%27, arg1%28)
+            call index.sent(arg0%27, arg1%28, arg2%29)
         })
-        if(test(matched%26 is Error), {
-            let failed%27: Error = downcast(matched%26 to Error)
-            add("refused: ", call_required r2(failed%27))
-        }, if(test(matched%26 is void), "passed", unreachable))
+        if(test(matched%30 is Error), {
+            let failed%31: Error = downcast(matched%30 to Error)
+            add("refused: ", call_required r2(failed%31))
+        }, if(test(matched%30 is void), "passed", unreachable))
     }, crossSite%6, call index.status(g15, {
-        let arg0%28: Method = coerce("GET" to Method)
-        let arg1%29: Map<string, string> = evil%0
-        let arg2%30: string = call index.sent#default.path(arg0%28, arg1%29)
-        call index.sent(arg0%28, arg1%29, arg2%30)
+        let arg0%32: Method = coerce("GET" to Method)
+        let arg1%33: Map<string, string> = evil%0
+        let arg2%34: string = call index.sent#default.path(arg0%32, arg1%33)
+        call index.sent(arg0%32, arg1%33, arg2%34)
     }), call index.status(g15, {
-        let arg0%31: Method = coerce("POST" to Method)
-        let arg1%32: Map<string, string> = map_from_record(record { "shop.example.com:8443", "https://shop.example.com:8443" }, type { host: string, origin: string })
-        let arg2%33: string = call index.sent#default.path(arg0%31, arg1%32)
-        call index.sent(arg0%31, arg1%32, arg2%33)
-    }), call @skate.array.string[].join(call @skate.array.$Item[].map(entries%11, coerce(closure index.main#2 [] to (item: LogEntry) => string)), "|"), call index.status(g15, {
-        let arg0%34: Method = coerce("POST" to Method)
-        let arg1%35: Map<string, string> = map_from_record(record {  }, type {})
-        let arg2%36: string = call index.sent#default.path(arg0%34, arg1%35)
-        call index.sent(arg0%34, arg1%35, arg2%36)
+        let arg0%35: Method = coerce("POST" to Method)
+        let arg1%36: Map<string, string> = map_from_record(record { "shop.example.com:8443", "http://shop.example.com:8443" }, type { host: string, origin: string })
+        let arg2%37: string = call index.sent#default.path(arg0%35, arg1%36)
+        call index.sent(arg0%35, arg1%36, arg2%37)
+    }), call @skate.array.string[].join(call @skate.array.$Item[].map(entries%15, coerce(closure index.main#2 [] to (item: LogEntry) => string)), "|"), call index.status(g15, {
+        let arg0%38: Method = coerce("POST" to Method)
+        let arg1%39: Map<string, string> = map_from_record(record {  }, type {})
+        let arg2%40: string = call index.sent#default.path(arg0%38, arg1%39)
+        call index.sent(arg0%38, arg1%39, arg2%40)
     }), call index.status(g15, {
-        let arg0%37: Method = coerce("POST" to Method)
-        let arg1%38: Map<string, string> = map_from_record(record { "none" }, type { sec-fetch-site: string })
-        let arg2%39: string = call index.sent#default.path(arg0%37, arg1%38)
-        call index.sent(arg0%37, arg1%38, arg2%39)
-    }), nowhere%1, otherPort%10, call index.status(g15, {
-        let arg0%40: Method = coerce("POST" to Method)
-        let arg1%41: Map<string, string> = map_from_record(record { "http://localhost:5173", "cross-site" }, type { origin: string, sec-fetch-site: string })
-        let arg2%42: string = call index.sent#default.path(arg0%40, arg1%41)
-        call index.sent(arg0%40, arg1%41, arg2%42)
+        let arg0%41: Method = coerce("POST" to Method)
+        let arg1%42: Map<string, string> = map_from_record(record { "none" }, type { sec-fetch-site: string })
+        let arg2%43: string = call index.sent#default.path(arg0%41, arg1%42)
+        call index.sent(arg0%41, arg1%42, arg2%43)
+    }), nowhere%1, otherPort%10, otherScheme%14, call index.status(g15, {
+        let arg0%44: Method = coerce("POST" to Method)
+        let arg1%45: Map<string, string> = map_from_record(record { "http://localhost:5173", "cross-site" }, type { origin: string, sec-fetch-site: string })
+        let arg2%46: string = call index.sent#default.path(arg0%44, arg1%45)
+        call index.sent(arg0%44, arg1%45, arg2%46)
     }), call index.status(g15, {
-        let arg0%43: Method = coerce("POST" to Method)
-        let arg1%44: Map<string, string> = map_from_record(record { "https://shop.example.com", "same-origin" }, type { origin: string, sec-fetch-site: string })
-        let arg2%45: string = call index.sent#default.path(arg0%43, arg1%44)
-        call index.sent(arg0%43, arg1%44, arg2%45)
+        let arg0%47: Method = coerce("POST" to Method)
+        let arg1%48: Map<string, string> = map_from_record(record { "https://shop.example.com", "same-origin" }, type { origin: string, sec-fetch-site: string })
+        let arg2%49: string = call index.sent#default.path(arg0%47, arg1%48)
+        call index.sent(arg0%47, arg1%48, arg2%49)
     }), call index.status(g15, {
-        let arg0%46: Method = coerce("POST" to Method)
-        let arg1%47: Map<string, string> = map_from_record(record { "https://other.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
-        let arg2%48: string = call index.sent#default.path(arg0%46, arg1%47)
-        call index.sent(arg0%46, arg1%47, arg2%48)
+        let arg0%50: Method = coerce("POST" to Method)
+        let arg1%51: Map<string, string> = map_from_record(record { "https://other.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
+        let arg2%52: string = call index.sent#default.path(arg0%50, arg1%51)
+        call index.sent(arg0%50, arg1%51, arg2%52)
     }), call index.status(g15, {
-        let arg0%49: Method = coerce("POST" to Method)
-        let arg1%50: Map<string, string> = map_from_record(record { "https://admin.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
-        let arg2%51: string = call index.sent#default.path(arg0%49, arg1%50)
-        call index.sent(arg0%49, arg1%50, arg2%51)
+        let arg0%53: Method = coerce("POST" to Method)
+        let arg1%54: Map<string, string> = map_from_record(record { "https://admin.example.com", "cross-site" }, type { origin: string, sec-fetch-site: string })
+        let arg2%55: string = call index.sent#default.path(arg0%53, arg1%54)
+        call index.sent(arg0%53, arg1%54, arg2%55)
     }), call index.status(g16, {
-        let arg0%52: Method = coerce("POST" to Method)
-        let arg1%53: Map<string, string> = evil%0
-        let arg2%54: string = call index.sent#default.path(arg0%52, arg1%53)
-        call index.sent(arg0%52, arg1%53, arg2%54)
+        let arg0%56: Method = coerce("POST" to Method)
+        let arg1%57: Map<string, string> = evil%0
+        let arg2%58: string = call index.sent#default.path(arg0%56, arg1%57)
+        call index.sent(arg0%56, arg1%57, arg2%58)
     }) }
 }
 

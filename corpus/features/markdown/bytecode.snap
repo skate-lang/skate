@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 global g15 readme = index.readme
 global g16 untrusted = index.untrusted
@@ -8,127 +8,179 @@ global g16 untrusted = index.untrusted
 fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
     ; (markup: Html) => string[]
     ; r0=markup r1=arg0 r2=arg1 r3=arg2
-    0  ToText r1, r0, s64                   ; 16:48
-    1  LoadConst r2, "\n"                   ; 16:65
-    2  Copy r5, r1                          ; 16:48
-    3  Copy r6, r2                          ; 16:65
-    4  Call r5, @skate.string.split#default.limit ; 16:48
+    0  ToText r1, r0, s64                   ; 17:48
+    1  LoadConst r2, "\n"                   ; 17:65
+    2  Copy r5, r1                          ; 17:48
+    3  Copy r6, r2                          ; 17:65
+    4  Call r5, @skate.string.split#default.limit ; 17:48
     5  Move r3, r5
     6  Move r7, r1
-    7  Move r8, r2                          ; 16:65
-    8  Move r9, r3                          ; 16:48
-    9  Call r7, @skate.string.string.split  ; 16:59
+    7  Move r8, r2                          ; 17:65
+    8  Move r9, r3                          ; 17:48
+    9  Call r7, @skate.string.string.split  ; 17:59
    10  Move r4, r7
    11  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=50
+fn index.main (src/index.sk8) params=0 captures=0 frame=76
     ; () => { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }
-    ; r0=arg0 r1=arg1 r2=arg2 r3=article r4=arg0 r5=arg1 r6=arg0 r7=arg1 r8=arg2 r9=page r10=lines r11=arg0 r12=arg1 r13=arg2 r14=arg0 r15=arg1 r16=arg2 r17=written r18=written r19=written r20=written
-    0  LoadConst r22, "<article>"           ; 25:24
-    1  LoadGlobal r0, g15 readme            ; 25:54
-    2  LoadInt r1, 2                        ; 25:75
-    3  Copy r24, r0                         ; 25:54
-    4  Copy r25, r1                         ; 25:75
-    5  Call r24, @skate.markdown.renderMarkdown#default.linkHeadings ; 25:39
-    6  Move r2, r24
-    7  Move r26, r0                         ; 25:54
-    8  Move r27, r1                         ; 25:75
-    9  Move r28, r2                         ; 25:39
-   10  Call r26, @skate.markdown.renderMarkdown
-   11  Move r23, r26
-   12  ConcatStr r21, r22, r23              ; 25:24
-   13  LoadConst r29, "</article>"
-   14  ConcatStr r3, r21, r29
-   15  Call r23, @skate.html.Page.create#default.language ; 26:21
-   16  Move r4, r23
-   17  Copy r24, r4
-   18  Call r24, @skate.html.Page.create#default.favicon
-   19  Move r5, r24
-   20  Move r25, r4
-   21  Move r26, r5
-   22  Call r25, @skate.html.Page.create    ; 26:26
-   23  Move r21, r25
-   24  LoadGlobal r6, g15 readme            ; 26:83
-   25  Copy r29, r6
-   26  Call r29, @skate.markdown.renderMarkdown#default.topHeading ; 26:68
-   27  Move r7, r29
-   28  Copy r30, r6                         ; 26:83
-   29  Copy r31, r7                         ; 26:68
-   30  Call r30, @skate.markdown.renderMarkdown#default.linkHeadings
-   31  Move r8, r30
-   32  Move r32, r6                         ; 26:83
-   33  Move r33, r7                         ; 26:68
-   34  Move r34, r8
-   35  Call r32, @skate.markdown.renderMarkdown
-   36  Move r27, r32
-   37  LoadConst r28, "Read me"             ; 26:51
-   38  MakeRecord r22, { body: Html, title: string }, r27 ; 26:42
-   39  Call r21, @skate.html.Page.finish    ; 26:35
-   40  Move r9, r21
-   41  Move r21, r9                         ; 27:30
-   42  Call r21, index.linesOf              ; 27:22
-   43  Move r10, r21
-   44  Move r22, r3                         ; 29:25
-   45  Call r22, index.linesOf              ; 29:17
-   46  Move r17, r22
-   47  Copy r23, r10                        ; 30:17
-   48  Copy r26, r10                        ; 30:29
-   49  LoadConst r27, "<body>"              ; 30:43
-   50  Call r26, @skate.array.$Item[].indexOf ; 30:35
-   51  Move r24, r26
-   52  IsNull r28, r24                      ; 30:29
-   53  JumpIfFalse r28, -> 55
-   54  LoadInt r24, 0                       ; 30:56
-   55  Move r30, r10                        ; 30:59
-   56  Call r30, @skate.array.$Item[].length ; 30:65
-   57  Move r29, r30
-   58  LoadInt r31, 1                       ; 30:74
-   59  SubS64 r25, r29, r31                 ; 30:59
-   60  Call r23, @skate.array.$Item[].slice ; 30:23
-   61  Move r18, r23
-   62  LoadConst r11, "Tom & Jerry &amp; co" ; 32:45
-   63  Copy r33, r11
-   64  Call r33, @skate.markdown.renderMarkdown#default.topHeading ; 32:30
-   65  Move r12, r33
-   66  Copy r34, r11                        ; 32:45
-   67  Copy r35, r12                        ; 32:30
-   68  Call r34, @skate.markdown.renderMarkdown#default.linkHeadings
-   69  Move r13, r34
-   70  Move r36, r11                        ; 32:45
-   71  Move r37, r12                        ; 32:30
-   72  Move r38, r13
-   73  Call r36, @skate.markdown.renderMarkdown
-   74  Move r32, r36
-   75  Call r32, index.linesOf              ; 32:22
-   76  Move r19, r32
-   77  LoadGlobal r14, g16 untrusted        ; 33:45
-   78  Copy r40, r14
-   79  Call r40, @skate.markdown.renderMarkdown#default.topHeading ; 33:30
-   80  Move r15, r40
-   81  Copy r41, r14                        ; 33:45
-   82  Copy r42, r15                        ; 33:30
-   83  Call r41, @skate.markdown.renderMarkdown#default.linkHeadings
-   84  Move r16, r41
-   85  Move r43, r14                        ; 33:45
-   86  Move r44, r15                        ; 33:30
-   87  Move r45, r16
-   88  Call r43, @skate.markdown.renderMarkdown
-   89  Move r39, r43
-   90  Call r39, index.linesOf              ; 33:22
-   91  Move r20, r39
-   92  Move r46, r19                        ; 32:22
-   93  Move r47, r17                        ; 29:17
-   94  Move r48, r18                        ; 30:17
-   95  Move r49, r20                        ; 33:22
-   96  MakeRecord r21, { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }, r46 ; 28:12
-   97  Return r21
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=article r6=arg0 r7=arg1 r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=page r14=lines r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg4 r25=written r26=written r27=written r28=written
+    0  LoadConst r30, "<article>"           ; 26:24
+    1  LoadGlobal r0, g15 readme            ; 26:54
+    2  LoadInt r1, 2                        ; 26:75
+    3  Copy r32, r0                         ; 26:54
+    4  Copy r33, r1                         ; 26:75
+    5  Call r32, @skate.markdown.renderMarkdown#default.linkHeadings ; 26:39
+    6  Move r2, r32
+    7  Copy r34, r0                         ; 26:54
+    8  Copy r35, r1                         ; 26:75
+    9  Copy r36, r2                         ; 26:39
+   10  Call r34, @skate.markdown.renderMarkdown#default.idPrefix
+   11  Move r3, r34
+   12  Copy r37, r0                         ; 26:54
+   13  Copy r38, r1                         ; 26:75
+   14  Copy r39, r2                         ; 26:39
+   15  Copy r40, r3
+   16  Call r37, @skate.markdown.renderMarkdown#default.linkRel
+   17  Move r4, r37
+   18  Move r41, r0                         ; 26:54
+   19  Move r42, r1                         ; 26:75
+   20  Move r43, r2                         ; 26:39
+   21  Move r44, r3
+   22  Move r45, r4
+   23  Call r41, @skate.markdown.renderMarkdown
+   24  Move r31, r41
+   25  ConcatStr r29, r30, r31              ; 26:24
+   26  LoadConst r46, "</article>"
+   27  ConcatStr r5, r29, r46
+   28  Call r31, @skate.html.Page.create#default.language ; 27:21
+   29  Move r6, r31
+   30  Copy r32, r6
+   31  Call r32, @skate.html.Page.create#default.favicon
+   32  Move r7, r32
+   33  Move r33, r6
+   34  Move r34, r7
+   35  Call r33, @skate.html.Page.create    ; 27:26
+   36  Move r29, r33
+   37  LoadGlobal r8, g15 readme            ; 27:83
+   38  Copy r37, r8
+   39  Call r37, @skate.markdown.renderMarkdown#default.topHeading ; 27:68
+   40  Move r9, r37
+   41  Copy r38, r8                         ; 27:83
+   42  Copy r39, r9                         ; 27:68
+   43  Call r38, @skate.markdown.renderMarkdown#default.linkHeadings
+   44  Move r10, r38
+   45  Copy r40, r8                         ; 27:83
+   46  Copy r41, r9                         ; 27:68
+   47  Copy r42, r10
+   48  Call r40, @skate.markdown.renderMarkdown#default.idPrefix
+   49  Move r11, r40
+   50  Copy r43, r8                         ; 27:83
+   51  Copy r44, r9                         ; 27:68
+   52  Copy r45, r10
+   53  Copy r46, r11
+   54  Call r43, @skate.markdown.renderMarkdown#default.linkRel
+   55  Move r12, r43
+   56  Move r47, r8                         ; 27:83
+   57  Move r48, r9                         ; 27:68
+   58  Move r49, r10
+   59  Move r50, r11
+   60  Move r51, r12
+   61  Call r47, @skate.markdown.renderMarkdown
+   62  Move r35, r47
+   63  LoadConst r36, "Read me"             ; 27:51
+   64  MakeRecord r30, { body: Html, title: string }, r35 ; 27:42
+   65  Call r29, @skate.html.Page.finish    ; 27:35
+   66  Move r13, r29
+   67  Move r29, r13                        ; 28:30
+   68  Call r29, index.linesOf              ; 28:22
+   69  Move r14, r29
+   70  Move r30, r5                         ; 30:25
+   71  Call r30, index.linesOf              ; 30:17
+   72  Move r25, r30
+   73  Copy r31, r14                        ; 31:17
+   74  Copy r34, r14                        ; 31:29
+   75  LoadConst r35, "<body>"              ; 31:43
+   76  Call r34, @skate.array.$Item[].indexOf ; 31:35
+   77  Move r32, r34
+   78  IsNull r36, r32                      ; 31:29
+   79  JumpIfFalse r36, -> 81
+   80  LoadInt r32, 0                       ; 31:56
+   81  Move r38, r14                        ; 31:59
+   82  Call r38, @skate.array.$Item[].length ; 31:65
+   83  Move r37, r38
+   84  LoadInt r39, 1                       ; 31:74
+   85  SubS64 r33, r37, r39                 ; 31:59
+   86  Call r31, @skate.array.$Item[].slice ; 31:23
+   87  Move r26, r31
+   88  LoadConst r15, "Tom & Jerry &amp; co" ; 33:45
+   89  Copy r41, r15
+   90  Call r41, @skate.markdown.renderMarkdown#default.topHeading ; 33:30
+   91  Move r16, r41
+   92  Copy r42, r15                        ; 33:45
+   93  Copy r43, r16                        ; 33:30
+   94  Call r42, @skate.markdown.renderMarkdown#default.linkHeadings
+   95  Move r17, r42
+   96  Copy r44, r15                        ; 33:45
+   97  Copy r45, r16                        ; 33:30
+   98  Copy r46, r17
+   99  Call r44, @skate.markdown.renderMarkdown#default.idPrefix
+  100  Move r18, r44
+  101  Copy r47, r15                        ; 33:45
+  102  Copy r48, r16                        ; 33:30
+  103  Copy r49, r17
+  104  Copy r50, r18
+  105  Call r47, @skate.markdown.renderMarkdown#default.linkRel
+  106  Move r19, r47
+  107  Move r51, r15                        ; 33:45
+  108  Move r52, r16                        ; 33:30
+  109  Move r53, r17
+  110  Move r54, r18
+  111  Move r55, r19
+  112  Call r51, @skate.markdown.renderMarkdown
+  113  Move r40, r51
+  114  Call r40, index.linesOf              ; 33:22
+  115  Move r27, r40
+  116  LoadGlobal r20, g16 untrusted        ; 34:45
+  117  Copy r57, r20
+  118  Call r57, @skate.markdown.renderMarkdown#default.topHeading ; 34:30
+  119  Move r21, r57
+  120  Copy r58, r20                        ; 34:45
+  121  Copy r59, r21                        ; 34:30
+  122  Call r58, @skate.markdown.renderMarkdown#default.linkHeadings
+  123  Move r22, r58
+  124  Copy r60, r20                        ; 34:45
+  125  Copy r61, r21                        ; 34:30
+  126  Copy r62, r22
+  127  Call r60, @skate.markdown.renderMarkdown#default.idPrefix
+  128  Move r23, r60
+  129  Copy r63, r20                        ; 34:45
+  130  Copy r64, r21                        ; 34:30
+  131  Copy r65, r22
+  132  Copy r66, r23
+  133  Call r63, @skate.markdown.renderMarkdown#default.linkRel
+  134  Move r24, r63
+  135  Move r67, r20                        ; 34:45
+  136  Move r68, r21                        ; 34:30
+  137  Move r69, r22
+  138  Move r70, r23
+  139  Move r71, r24
+  140  Call r67, @skate.markdown.renderMarkdown
+  141  Move r56, r67
+  142  Call r56, index.linesOf              ; 34:22
+  143  Move r28, r56
+  144  Move r72, r27                        ; 33:22
+  145  Move r73, r25                        ; 30:17
+  146  Move r74, r26                        ; 31:17
+  147  Move r75, r28                        ; 34:22
+  148  MakeRecord r29, { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }, r72 ; 29:12
+  149  Return r29
 
 fn index.readme (src/index.sk8) params=0 captures=0 frame=1
     ; () => Result<string, $Error>
-    0  LoadConst r0, "# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n" ; 10:19
+    0  LoadConst r0, "# Read me\n\nSome *words* and [a link](https://example.com) and [a page](/docs).\n\n###### Deep\n" ; 11:19
     1  Return r0
 
 fn index.untrusted (src/index.sk8) params=0 captures=0 frame=1
     ; () => Result<string, $Error>
-    0  LoadConst r0, "<script>alert(1)</script>\n\n[x](javascript:alert(1)) and 1 < 2" ; 13:22
+    0  LoadConst r0, "<script>alert(1)</script>\n\n[x](javascript:alert(1)) and 1 < 2" ; 14:22
     1  Return r0

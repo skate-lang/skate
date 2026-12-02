@@ -132,6 +132,51 @@ do for you.
   as `/`, and `''` a path no route matched. `Request.create`'s `params`
   are filled the same way. Check such a value where it's chosen (a
   user name at sign-up) so it never reaches a link.
+- **`setBody` sandboxes a body a browser would run as a page**: with
+  `text/html`, `application/xhtml+xml`, `image/svg+xml`,
+  `application/xml`, `text/xml` or any `…+xml` type, the response
+  carries `Content-Security-Policy: sandbox`, so its script doesn't
+  run. An upload sent back with the type its visitor claimed (an SVG
+  holding a script) ran as the site. A page the program makes goes
+  through `setHtml` instead, and the development server says so the
+  first time `text/html` goes through `setBody`; `setFile` sends an
+  embedded file unsandboxed, as before.
+- **`renderMarkdown`'s defaults are safe for text a visitor wrote**: a
+  heading's `{#id}` writes no id unless the page gives the text a
+  prefix, `idPrefix = 'post-7-'` (`post-7-install`, a link in the text
+  to `#install` going there too), and a link to another site gets
+  `rel="nofollow ugc"` unless `linkRel` says otherwise.
+  `listHeadings` takes the same `idPrefix`, and `linkHeadings = true`
+  without one panics. A visitor's ids could take the page's own, and
+  a comment's links carried the site's endorsement. For the site's
+  own text, keep its ids and links as they were with `idPrefix = '',
+  linkRel = ''`. An image whose URL starts with two of `/` and `\`
+  (`//host/cat.png`) is now shown as its description, as one from
+  `http:` is; it passed as a relative URL.
+- **A folder in `[files]` doesn't reach a name in it starting with
+  `.`**: `'public/'` no longer lets the program read, write, inspect
+  or list `public/.env` or `public/.git/config`, and `File.list`
+  leaves such names out. A path built from a request (`public/{name}`)
+  could read a secret deployed by accident. Name what the program
+  should reach in an entry of its own, `'public/.well-known/'` or
+  `'public/.env'`: the `FileError`'s reason gives the line, and
+  `skate check` finds a path written in the code (E0719). A Postgres
+  unix socket (`.s.PGSQL.5432`) needs its file listed, not its folder.
+- **`request.cookies` leaves out a name whose first value doesn't
+  decode**, where a later cookie of the same name took its place (a
+  subdomain can set one for its parent), and a name `setCookie`
+  couldn't write (`a b`). `setCookie` panics on a `Set-Cookie` line
+  over 4096 bytes, as much as a browser keeps, and on `__Host-` or
+  `__Secure-` in other capitals (`__host-`), which browsers don't all
+  hold to the prefix's rules. Keep a short value in a cookie, such as
+  an id. `Url.decodeComponent` refuses `%+f`, which it read as a byte.
+- **`checkOrigin`, and a WebSocket's handshake, compare `Origin`'s
+  scheme too** when a browser sends no `Sec-Fetch-Site`: it must be
+  the request's own scheme, host and port (`request.url.destination`),
+  where the host and port were enough, so a page on
+  `http://example.com` could post to `https://example.com`. Behind a
+  proxy that ends TLS, trust the proxy (`trustedProxies`) so the
+  request is `https`.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them
@@ -174,6 +219,44 @@ do for you.
 
 ### Other changes
 
+- **A log message is cut at 8KB** (8,192 bytes as written), and so is
+  each line of a trace, ending `…(cut: N bytes)` with the whole length,
+  so a value logged by mistake can't fill the disk. U+2028 and U+2029,
+  which some viewers break a line at, and the direction marks U+200E
+  and U+200F are written `\u{…}`, as the other characters that could
+  break or reorder a line are.
+- **`Toml.decode` refuses text nesting tables and arrays more than 128
+  deep in all** (an `InvalidToml` at the value that goes past), as
+  `Json.decode` does. The parser limits each way TOML nests on its own,
+  but inline tables opened by dotted keys multiplied: 50 tables of 51
+  parts each read as 2,550 levels.
+- **`Image.parse` stops when the request's time is up**, as the
+  decoder reads more of the file, where a native ran to its end
+  whatever the deadline: a file made slow to decode held a worker past
+  `limits.time`.
+- **A WebSocket client sending nothing but empty pieces or pings is
+  closed 1008**: a message's pieces may spend 64KB on their headers
+  beyond its own bytes, and a client may send 64 pings and pongs in
+  one `websockets.ping`, each past it logged as a warning. Either held
+  the connection, and the server's attention, without end.
+- **`Url.parse` reads a host as a request's `Host` is read**: an IPv6
+  address in brackets must be one (`[::zz]` was taken), a name may hold
+  only letters, digits, `-`, `.` and `_` (`a]b` and `a:b` were taken;
+  `_` was refused) with no empty part (`a..b`, `.a`), and a port has
+  no sign (`:+80` read as 80). `HttpClient.configure` reads its
+  destination the same way.
+- **`x-forwarded-proto` from a trusted proxy is read only when it's one
+  value**, and a trusted proxy's `x-forwarded-for` entry may carry a
+  port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
+  client's beside a proxy's, made the scheme the last one's; now it's
+  `http`. An entry with a port didn't read, so every client was the
+  proxy. Behind nginx, set the header so a visitor's own doesn't pass
+  through: `proxy_set_header X-Forwarded-Proto $scheme;`.
+- **`escapeLike(text)` in `@skate.sql`** writes `\` before each `\`,
+  `%` and `_`, so `` sql`… WHERE name LIKE {pattern} ESCAPE '\'` ``,
+  with `` pattern = `%{escapeLike(search)}%` ``, finds what a visitor
+  typed as written, on SQLite and PostgreSQL alike. A search for `50%`
+  matched `500 pages`.
 - **A route's literal beyond ASCII matches what a browser sends**:
   `/café` is matched, and filled, as `/caf%C3%A9`, UTF-8 in NFC. It
   matched only the raw UTF-8, which no browser sends, so such a route

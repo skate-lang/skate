@@ -1,6 +1,6 @@
-// feature: `Url.parse` reads an absolute `http` or `https` URL, and refuses credentials, fragments, other schemes and bad ports
+// feature: `Url.parse` reads an absolute `http` or `https` URL, its host held to the grammar a request's `Host` is (a name of letters, digits, `-`, `.` and `_` with no empty part, or an IPv6 address in brackets), and refuses credentials, fragments, other schemes and bad ports
 // describes: "@skate.http.sk8"
-// expect: { destinations: ['https://api.example.com', 'http://localhost:4010', 'https://[::1]:8443'], parts: 'https api.example.com 443 /v1/hooks/a%2Fb id=7&x=1 7', refused: ['it has no `scheme://`', '`ftp` isn\'t `http` or `https`', 'a user name or password belongs in a header, not the URL', 'a fragment (`#…`) isn\'t sent to a server', 'the port isn\'t a number from 1 to 65535', 'the port isn\'t a number from 1 to 65535', 'it has no host'], root: '/' }
+// expect: { destinations: ['https://api.example.com', 'http://localhost:4010', 'https://[::1]:8443', 'https://my_app-1.internal', 'https://example.com.'], parts: 'https api.example.com 443 /v1/hooks/a%2Fb id=7&x=1 7', refused: ['it has no `scheme://`', '`ftp` isn\'t `http` or `https`', 'a user name or password belongs in a header, not the URL', 'a fragment (`#…`) isn\'t sent to a server', 'the port isn\'t a number from 1 to 65535', 'the port isn\'t a number from 1 to 65535', 'it has no host', 'the port isn\'t a number from 1 to 65535', 'the host isn\'t one a URL can name: what\'s in its brackets isn\'t an IPv6 address', 'the host isn\'t one a URL can name: its host has a character a host name can\'t', 'the host has an empty part between its dots', 'the host has an empty part between its dots', 'the host isn\'t one a URL can name: something follows its IPv6 address'], root: '/' }
 
 import @skate.http [InvalidUrl, Url];
 
@@ -27,6 +27,9 @@ export constant main = (): {
             destination('https://api.example.com:443/v1'),
             destination('http://localhost:4010'),
             destination('https://[::1]:8443/'),
+            destination('https://my_app-1.internal/'),
+            // One dot at the end is the root's, a name like any other.
+            destination('https://example.com./'),
         ],
         // The scheme and host are lowercased; the path stays as written.
         parts: `{url.scheme} {url.host} {url.port} {url.rawPath} {url.rawQuery} {url.query.get('id') ?? ''}`,
@@ -38,6 +41,13 @@ export constant main = (): {
             refusal('https://example.com:0/'),
             refusal('https://example.com:080/'),
             refusal('https:///path'),
+            // The nearest of each to a host and port that reads.
+            refusal('https://example.com:+80/'),
+            refusal('https://[::zz]/'),
+            refusal('https://a!b/'),
+            refusal('https://a..b/'),
+            refusal('https://.example.com/'),
+            refusal('https://[::1]x/'),
         ],
         root: (Url.parse('https://example.com') ?? panic('parses')).rawPath,
     };

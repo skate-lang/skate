@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+description: "`Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin` must be the request's own scheme, host and port, a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin`'s host must be `host` (port included), a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
+  COMMENT "// feature: `Routes`'s `dispatch` refuses a cross-origin request that changes something with 403, logging a warning, once a route has taken it (a path no route has is 404, and one with no route for the method 405, neither logged): `GET` passes, `Sec-Fetch-Site` must say `same-origin` or `none`, without it `Origin` must be the request's own scheme, host and port, a request with neither header passes, `[http] trustedOrigins` (and a profile's additions) pass; `checkOrigin = false` turns it off and `request.checkOrigin()` checks by hand"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { allowedElsewhere: '405', answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
+  COMMENT "// expect: { allowedElsewhere: '405', answered: '403 {\"title\":\"Forbidden\",\"status\":403,\"detail\":\"this request came from another site\"}', byHand: 'refused: this request came from another site', crossSite: '403', getElsewhere: '200', hostMatches: '200', logged: 'warning refused a cross-origin request: POST /entries (sec-fetch-site: cross-site)|warning refused a cross-origin request: DELETE /entries (origin: http://shop.example.com:8443)|warning refused a cross-origin request: DELETE /entries (origin: https://shop.example.com:8443)', neither: '200', none: '200', nowhere: '404', otherPort: '403', otherScheme: '403', profileTrusted: '200', sameOrigin: '200', sibling: '403', trusted: '200', unchecked: '200' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -724,6 +724,17 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "otherScheme"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "profileTrusted"
             TYPE_ANNOTATION
               COLON ":"
@@ -911,7 +922,7 @@ SOURCE_FILE
           SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
-          COMMENT "// Two refusals, read from the log before anything else runs."
+          COMMENT "// Three refusals, read from the log before anything else runs."
           WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -987,7 +998,7 @@ SOURCE_FILE
                           COLON ":"
                           WHITESPACE " "
                           LITERAL
-                            STRING "'https://shop.example.com:8443'"
+                            STRING "'http://shop.example.com:8443'"
                         COMMA ","
                         WHITESPACE " "
                         OBJECT_FIELD
@@ -1000,6 +1011,72 @@ SOURCE_FILE
                         WHITESPACE " "
                         R_CURLY "}"
                       R_PAREN ")"
+                  R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          COMMENT "// The host and port match, the scheme doesn't: the request is `http`."
+          WHITESPACE "\n    "
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "otherScheme"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "status"
+            ARG_LIST
+              L_PAREN "("
+              WHITESPACE "\n        "
+              NAME_REF
+                IDENT "pages"
+              COMMA ","
+              WHITESPACE "\n        "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "sent"
+                ARG_LIST
+                  L_PAREN "("
+                  WHITESPACE "\n            "
+                  LITERAL
+                    STRING "'DELETE'"
+                  COMMA ","
+                  WHITESPACE "\n            "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Map"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "origin"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'https://shop.example.com:8443'"
+                        COMMA ","
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "host"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'shop.example.com:8443'"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
                   R_PAREN ")"
               COMMA ","
               WHITESPACE "\n    "
@@ -1327,7 +1404,7 @@ SOURCE_FILE
                                 COLON ":"
                                 WHITESPACE " "
                                 LITERAL
-                                  STRING "'https://shop.example.com:8443'"
+                                  STRING "'http://shop.example.com:8443'"
                               COMMA ","
                               WHITESPACE " "
                               OBJECT_FIELD
@@ -1495,6 +1572,11 @@ SOURCE_FILE
               OBJECT_FIELD
                 NAME_REF
                   IDENT "otherPort"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "otherScheme"
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD

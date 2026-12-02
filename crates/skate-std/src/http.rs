@@ -34,6 +34,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.@toString", url_to_string),
     ("@skate.http.Url.encodeComponent", url_encode_component),
     ("@skate.http.Url.decodeComponent", url_decode_component),
+    ("@skate.http.readCookies", read_cookies),
     ("@skate.http.Url.parse", url_parse),
     ("@skate.http.Url.destination", url_destination),
     // Declared once for every message type, so the symbol carries the
@@ -46,6 +47,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.$M extends Message.setText", message_set_text),
     ("@skate.http.$M extends Message.setForm", message_set_form),
     ("@skate.http.Response.setBody", response_body),
+    ("@skate.http.attachBody", attach_body),
     ("@skate.http.Response.setStatus", response_set_status),
     ("@skate.http.Response.redirect", response_redirect),
     ("@skate.http.Message.bodyFormat", message_body_format),
@@ -470,39 +472,37 @@ pub fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
             start + at,
         ));
     }
-    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
-        let Some(close) = inner.find(']') else {
-            return Err(("an IPv6 host has no closing `]`".to_string(), start));
-        };
-        let after = &inner[close + 1..];
-        let port = match after.strip_prefix(':') {
-            Some(port) => Some((port, start + close + 3)),
-            None if after.is_empty() => None,
-            None => return Err(("text after the IPv6 host".to_string(), start + close + 2)),
-        };
-        (format!("[{}]", &inner[..close]), port)
-    } else {
-        match authority.rsplit_once(':') {
-            Some((host, port)) => (host.to_string(), Some((port, start + host.len() + 1))),
-            None => (authority.to_string(), None),
-        }
-    };
-    if host.is_empty() || host == "[]" {
+    if authority.is_empty() {
         return Err(("it has no host".to_string(), start));
     }
-    if let Some((at, c)) = host
-        .char_indices()
-        .find(|&(_, c)| !(c.is_ascii_alphanumeric() || "-.[]:".contains(c)))
+    // The host and port read as a request's `Host` is: a name of
+    // letters, digits, `-`, `.` and `_`, or an IPv6 address in
+    // brackets, and a port of 1 to 65535 with no sign or leading zero.
+    let parsed = skate_hub::host::parse_authority(authority).map_err(|why| {
+        // `why` ends a sentence about the host and port; a port's comes
+        // with where the port starts.
+        if why.contains("port isn't") {
+            let at = start + authority.rfind(':').map_or(0, |colon| colon + 1);
+            return ("the port isn't a number from 1 to 65535".to_string(), at);
+        }
+        let reason = if why.contains("no host") {
+            "it has no host".to_string()
+        } else {
+            format!("the host isn't one a URL can name: {why}")
+        };
+        (reason, start)
+    })?;
+    let host = parsed.host;
+    // A name's labels each hold something: `a..b` and `.a` name nothing.
+    if !host.starts_with('[')
+        && let Some(at) = find_empty_label(host)
     {
-        return Err((format!("`{c}` can't be in a host"), start + at));
+        return Err((
+            "the host has an empty part between its dots".to_string(),
+            start + at,
+        ));
     }
-    let port = match port {
-        None => default_port,
-        Some((digits, at)) => match digits.parse::<u16>() {
-            Ok(port) if port > 0 && !digits.starts_with('0') => i64::from(port),
-            _ => return Err(("the port isn't a number from 1 to 65535".to_string(), at)),
-        },
-    };
+    let port = parsed.port.map_or(default_port, i64::from);
     let tail = &rest[end..];
     let (raw_path, raw_query) = tail.split_once('?').unwrap_or((tail, ""));
     let raw_path = if raw_path.is_empty() { "/" } else { raw_path };
@@ -513,6 +513,16 @@ pub fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
         raw_path: raw_path.to_string(),
         raw_query: raw_query.to_string(),
     })
+}
+
+/// Where `name` has an empty label: at its start, or between two dots.
+/// One dot at the end (`example.com.`, the root's own) is a name.
+fn find_empty_label(name: &str) -> Option<usize> {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    if name.is_empty() || name.starts_with('.') {
+        return Some(0);
+    }
+    name.find("..").map(|at| at + 1)
 }
 
 /// A `Url` value from an absolute URL's parts.
@@ -601,27 +611,72 @@ fn url_encode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// that wasn't encoded by the rules is never half-read.
 fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let text = vm.arg(args, 0).as_str().to_string();
+    Ok(decode_component(&text).map_or(Value::Null, Value::str))
+}
+
+/// `text` with each `%XX` read as the byte it names, or `None` for an
+/// escape that isn't `%` and two hexadecimal digits, or bytes that
+/// aren't UTF-8 once decoded.
+fn decode_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' {
-            let hex = bytes
-                .get(i + 1..i + 3)
-                .and_then(|h| std::str::from_utf8(h).ok());
-            match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                Some(byte) => {
-                    out.push(byte);
-                    i += 3;
-                    continue;
-                }
-                None => return Ok(Value::Null),
+            let hex = bytes.get(i + 1..i + 3)?;
+            if !hex.iter().all(u8::is_ascii_hexdigit) {
+                return None;
             }
+            let hex = std::str::from_utf8(hex).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
     }
-    Ok(String::from_utf8(out).map_or(Value::Null, Value::str))
+    String::from_utf8(out).ok()
+}
+
+/// `readCookies(headers)`: every `cookie` header's `name=value` pairs,
+/// by name, values percent-decoded. The first of a name decides: when
+/// its value doesn't decode, the name is left out, and no later one of
+/// the same name takes its place. A name `setCookie` couldn't write is
+/// left out. Read once for the same headers: a request's `cookies` is a
+/// getter, which a handler may ask for many times.
+fn read_cookies(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let headers: Vec<String> = multi_map_pairs(vm.arg(args, 0))
+        .into_iter()
+        .filter(|(name, _)| name == "cookie")
+        .map(|(_, value)| value)
+        .collect();
+    if let Some(cookies) = vm.find_cookies(&headers) {
+        return Ok(cookies);
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut found: IndexMap<Key, Value> = IndexMap::new();
+    for pair in headers.iter().flat_map(|header| header.split(';')) {
+        let Some((name, raw)) = pair.trim().split_once('=') else {
+            continue;
+        };
+        if !is_cookie_name(name) || !seen.insert(name) {
+            continue;
+        }
+        if let Some(value) = decode_component(raw) {
+            found.insert(Key(Value::str(name)), Value::str(value));
+        }
+    }
+    let cookies = Value::map(found);
+    vm.keep_cookies(headers, cookies.clone());
+    Ok(cookies)
+}
+
+/// A name `setCookie` writes: letters, digits, `-`, `_` and `.`.
+fn is_cookie_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 /// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a
@@ -1036,18 +1091,67 @@ fn flatten_form(value: &Value, name: &str, out: &mut Vec<(String, String)>) {
 }
 
 /// `response.setBody(data, contentType)`: binary content with the type
-/// given, status kept, as the other body helpers do.
+/// given, status kept, as the other body helpers do. A type a browser
+/// would open as a document that runs script is sandboxed: the bytes
+/// may be a visitor's upload sent back with the type the visitor
+/// claimed for it.
 fn response_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let content_type = vm.arg(args, 2).as_str().to_string();
+    let response = body_with_type(vm, args, &content_type)?;
+    let media = media_type(&content_type);
+    if media == "text/html" {
+        vm.note_html_body();
+    }
+    if !runs_as_document(&media) {
+        return Ok(response);
+    }
+    let mut pairs = headers_of(vm, &response);
+    let sandbox = (
+        String::from("content-security-policy"),
+        String::from("sandbox"),
+    );
+    // Beside any policy the response already has, which a browser
+    // enforces as well: the sandbox can only make it stricter.
+    if !pairs.contains(&sandbox) {
+        pairs.push(sandbox);
+    }
+    let headers = fields(pairs, Fields::Headers);
+    Ok(vm.with_field(&response, "headers", headers))
+}
+
+/// `attachBody(response, data, contentType)`: `setBody` without the
+/// sandbox, for `setFile`, whose bytes the program embedded itself.
+fn attach_body(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let content_type = vm.arg(args, 2).as_str().to_string();
+    body_with_type(vm, args, &content_type)
+}
+
+fn body_with_type(vm: &mut Vm<'_>, args: Args, content_type: &str) -> Result<Value, Trap> {
     // The bytes themselves, shared rather than copied: a large file's
     // body costs nothing to set.
     let body = vm.arg(args, 1).clone();
     if !matches!(body, Value::Bytes(_)) {
         return Err(wrong("`setBody` without bytes"));
     }
-    let content_type = vm.arg(args, 2).as_str().to_string();
-    check_value(&content_type).map_err(|fault| refuse_header("content-type", &fault))?;
+    check_value(content_type).map_err(|fault| refuse_header("content-type", &fault))?;
     let status = vm.field(vm.arg(args, 0), "status").as_int();
-    derived(vm, args, status, Some(&content_type), body)
+    derived(vm, args, status, Some(content_type), body)
+}
+
+/// A content type's media type, without its parameters, in lowercase.
+fn media_type(content_type: &str) -> String {
+    let essence = content_type.split(';').next().unwrap_or("");
+    essence.trim().to_ascii_lowercase()
+}
+
+/// Whether a browser shown a body of `media` type opens it as a
+/// document that can run script: HTML, and XML in every form, SVG
+/// among them.
+fn runs_as_document(media: &str) -> bool {
+    matches!(
+        media,
+        "text/html" | "application/xhtml+xml" | "image/svg+xml" | "application/xml" | "text/xml"
+    ) || media.ends_with("+xml")
 }
 
 /// `response.setStatus(code)`: the status alone, body and headers kept.

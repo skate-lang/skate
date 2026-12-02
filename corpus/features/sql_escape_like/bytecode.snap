@@ -1,0 +1,219 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`escapeLike` writes `\\` before each `\\`, `%` and `_`, so a `LIKE` pattern built from a visitor's text with `ESCAPE '\\'` matches that text as written, where the unescaped pattern matches its nearest neighbours too (the same on Postgres in `corpus/test/database_portable`)"
+---
+fn index.opened (src/index.sk8) params=0 captures=0 frame=10
+    ; () => Result<Database, Error>
+    ; r0=result r1=db r2=result r3=result
+    0  LoadConst r4, "sqlite::memory:"      ; 14:42
+    1  Call r4, @skate.sql.Database.configure ; 14:32
+    2  Move r0, r4
+    3  IsFailure r5, r0                     ; 14:19
+    4  JumpIfFalse r5, -> 9
+    5  Move r7, r0
+    6  AppendTrace r7, site 14:19
+    7  Return r7
+    8  Return r6
+    9  UnwrapOk r1, r0
+   10  Copy r5, r1                          ; 15:9
+   11  SqlNew r6                            ; 15:20
+   12  SqlText r6, "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"
+   13  Call r5, @skate.sql.Database.execute ; 15:12
+   14  Move r2, r5
+   15  IsFailure r7, r2                     ; 15:5
+   16  JumpIfFalse r7, -> 21
+   17  Move r9, r2
+   18  AppendTrace r9, site 15:5
+   19  Return r9
+   20  Return r8
+   21  UnwrapOk r4, r2
+   22  Copy r5, r1                          ; 16:9
+   23  SqlNew r6                            ; 17:9
+   24  SqlText r6, "INSERT INTO products (id, name) VALUES (1, '50% off'), (2, '500 pages'), (3, 'snake_case'), (4, 'snakeXcase'), (5, 'C:\\dir'), (6, 'C:dir')"
+   25  Call r5, @skate.sql.Database.execute ; 16:12
+   26  Move r3, r5
+   27  IsFailure r7, r3                     ; 16:5
+   28  JumpIfFalse r7, -> 33
+   29  Move r9, r3
+   30  AppendTrace r9, site 16:5
+   31  Return r9
+   32  Return r8
+   33  UnwrapOk r4, r3
+   34  MakeOk r4, r1                        ; 19:12
+   35  Return r4
+
+fn index.search (src/index.sk8) params=2 captures=0 frame=12
+    ; (db: Database, typed: string) => Result<string, Error>
+    ; r0=db r1=typed r2=pattern r3=result r4=found
+    0  LoadConst r6, "%"                    ; 24:24
+    1  Move r8, r1                          ; 24:38
+    2  Call r8, @skate.sql.escapeLike       ; 24:27
+    3  Move r7, r8
+    4  ConcatStr r5, r6, r7                 ; 24:24
+    5  LoadConst r9, "%"
+    6  ConcatStr r2, r5, r9
+    7  Move r5, r0                          ; 25:26
+    8  LoadConst r6, type Product           ; 26:9
+    9  SqlNew r7                            ; 27:9
+   10  SqlText r7, "SELECT id, name FROM products WHERE name LIKE "
+   11  SqlBind r7, r2, type string
+   12  SqlText r7, " ESCAPE '\\' ORDER BY id"
+   13  Call r5, @skate.sql.Database.fetchAll ; 25:29
+   14  Move r3, r5
+   15  IsFailure r8, r3                     ; 25:22
+   16  JumpIfFalse r8, -> 21
+   17  Move r10, r3
+   18  AppendTrace r10, site 25:22
+   19  Return r10
+   20  Return r9
+   21  UnwrapOk r4, r3
+   22  Move r9, r4                          ; 29:15
+   23  MakeClosure r11, index.search#1      ; 29:25
+   24  Move r10, r11
+   25  Call r9, @skate.array.$Item[].map    ; 29:21
+   26  Move r7, r9
+   27  LoadConst r8, " "                    ; 29:59
+   28  Call r7, @skate.array.string[].join  ; 29:54
+   29  Move r6, r7
+   30  MakeOk r5, r6                        ; 29:12
+   31  Return r5
+
+fn index.searchUnescaped (src/index.sk8) params=2 captures=0 frame=12
+    ; (db: Database, typed: string) => Result<string, Error>
+    ; r0=db r1=typed r2=pattern r3=result r4=found
+    0  LoadConst r6, "%"                    ; 34:24
+    1  ConcatStr r5, r6, r1
+    2  LoadConst r7, "%"
+    3  ConcatStr r2, r5, r7
+    4  Move r5, r0                          ; 35:26
+    5  LoadConst r6, type Product           ; 36:9
+    6  SqlNew r7                            ; 37:9
+    7  SqlText r7, "SELECT id, name FROM products WHERE name LIKE "
+    8  SqlBind r7, r2, type string
+    9  SqlText r7, " ORDER BY id"
+   10  Call r5, @skate.sql.Database.fetchAll ; 35:29
+   11  Move r3, r5
+   12  IsFailure r8, r3                     ; 35:22
+   13  JumpIfFalse r8, -> 18
+   14  Move r10, r3
+   15  AppendTrace r10, site 35:22
+   16  Return r10
+   17  Return r9
+   18  UnwrapOk r4, r3
+   19  Move r9, r4                          ; 39:15
+   20  MakeClosure r11, index.searchUnescaped#1 ; 39:25
+   21  Move r10, r11
+   22  Call r9, @skate.array.$Item[].map    ; 39:21
+   23  Move r7, r9
+   24  LoadConst r8, " "                    ; 39:59
+   25  Call r7, @skate.array.string[].join  ; 39:54
+   26  Move r6, r7
+   27  MakeOk r5, r6                        ; 39:12
+   28  Return r5
+
+fn index.run (src/index.sk8) params=0 captures=0 frame=37
+    ; () => Result<{ backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string }, Error>
+    ; r0=result r1=db r2=result r3=result r4=result r5=result r6=result r7=written r8=written r9=written r10=written r11=written r12=written
+    0  Call r13, index.opened               ; 53:23
+    1  Move r0, r13
+    2  IsFailure r14, r0                    ; 53:19
+    3  JumpIfFalse r14, -> 8
+    4  Move r16, r0
+    5  AppendTrace r16, site 53:19
+    6  Return r16
+    7  Return r15
+    8  UnwrapOk r1, r0
+    9  LoadConst r15, "50%_off \\d"         ; 55:29
+   10  Call r15, @skate.sql.escapeLike      ; 55:18
+   11  Move r7, r15
+   12  Copy r16, r1                         ; 56:29
+   13  LoadConst r17, "50%"                 ; 56:33
+   14  Call r16, index.search               ; 56:22
+   15  Move r2, r16
+   16  IsFailure r18, r2                    ; 56:18
+   17  JumpIfFalse r18, -> 22
+   18  Move r20, r2
+   19  AppendTrace r20, site 56:18
+   20  Return r20
+   21  Return r19
+   22  UnwrapOk r8, r2
+   23  Copy r19, r1                         ; 57:32
+   24  LoadConst r20, "e_c"                 ; 57:36
+   25  Call r19, index.search               ; 57:25
+   26  Move r3, r19
+   27  IsFailure r21, r3                    ; 57:21
+   28  JumpIfFalse r21, -> 33
+   29  Move r23, r3
+   30  AppendTrace r23, site 57:21
+   31  Return r23
+   32  Return r22
+   33  UnwrapOk r9, r3
+   34  Copy r22, r1                         ; 58:31
+   35  LoadConst r23, ":\\d"                ; 58:35
+   36  Call r22, index.search               ; 58:24
+   37  Move r4, r22
+   38  IsFailure r24, r4                    ; 58:20
+   39  JumpIfFalse r24, -> 44
+   40  Move r26, r4
+   41  AppendTrace r26, site 58:20
+   42  Return r26
+   43  Return r25
+   44  UnwrapOk r10, r4
+   45  Copy r25, r1                         ; 59:47
+   46  LoadConst r26, "50%"                 ; 59:51
+   47  Call r25, index.searchUnescaped      ; 59:31
+   48  Move r5, r25
+   49  IsFailure r27, r5                    ; 59:27
+   50  JumpIfFalse r27, -> 55
+   51  Move r29, r5
+   52  AppendTrace r29, site 59:27
+   53  Return r29
+   54  Return r28
+   55  UnwrapOk r11, r5
+   56  Move r28, r1                         ; 60:50
+   57  LoadConst r29, "e_c"                 ; 60:54
+   58  Call r28, index.searchUnescaped      ; 60:34
+   59  Move r6, r28
+   60  IsFailure r30, r6                    ; 60:30
+   61  JumpIfFalse r30, -> 66
+   62  Move r32, r6
+   63  AppendTrace r32, site 60:30
+   64  Return r32
+   65  Return r31
+   66  UnwrapOk r12, r6
+   67  Move r31, r10                        ; 58:20
+   68  Move r32, r7                         ; 55:18
+   69  Move r33, r8                         ; 56:18
+   70  Move r34, r9                         ; 57:21
+   71  Move r35, r11                        ; 59:27
+   72  Move r36, r12                        ; 60:30
+   73  MakeRecord r14, { backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string }, r31 ; 54:15
+   74  MakeOk r13, r14                      ; 54:12
+   75  Return r13
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=5
+    ; () => { backslash: string, escaped: string, percent: string, underscore: string, unescapedPercent: string, unescapedUnderscore: string }
+    ; r0=result
+    0  Call r2, index.run                   ; 71:6
+    1  Move r0, r2
+    2  IsFailure r3, r0
+    3  JumpIfFalse r3, -> 7
+    4  LoadConst r4, "the database"         ; 71:21
+    5  PanicWithCause r4, r0                ; 71:15
+    6  Jump -> 8                            ; 71:6
+    7  UnwrapOk r1, r0
+    8  Return r1
+
+fn index.search#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (product: Product) => string
+    ; r0=product
+    0  GetField r2, r0, .id, #0             ; 29:40
+    1  ToText r1, r2, s64                   ; 29:38
+    2  Return r1
+
+fn index.searchUnescaped#1 (src/index.sk8) params=1 captures=0 frame=3
+    ; (product: Product) => string
+    ; r0=product
+    0  GetField r2, r0, .id, #0             ; 39:40
+    1  ToText r1, r2, s64                   ; 39:38
+    2  Return r1

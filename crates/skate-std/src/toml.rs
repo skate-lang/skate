@@ -35,6 +35,7 @@ pub struct Invalid {
 pub fn parse(text: &str) -> Result<Value, Invalid> {
     match DeTable::parse(text) {
         Ok(table) => {
+            refuse_too_deep(table.get_ref())?;
             find_unreadable(table.get_ref())?;
             Ok(build_table(table.get_ref()))
         }
@@ -78,6 +79,34 @@ fn find_unreadable(table: &DeTable<'_>) -> Result<(), Invalid> {
                 reason: reason.to_string(),
             });
         }
+    }
+    Ok(())
+}
+
+/// Refuses a document whose tables and arrays nest deeper than any walk
+/// over a value goes (`skate_vm::depth::MAX_DEPTH`), at the first value
+/// past it. The parser limits each way of nesting on its own, but not
+/// their product: 50 inline tables, each opened by a key of 51 dotted
+/// parts, parse to 2,550 levels. Walked with a list, not by recursion.
+fn refuse_too_deep(table: &DeTable<'_>) -> Result<(), Invalid> {
+    let deep = skate_vm::depth::MAX_DEPTH;
+    let mut waiting: Vec<(&toml::Spanned<DeValue<'_>>, usize)> =
+        table.values().map(|value| (value, 1)).collect();
+    while let Some((value, depth)) = waiting.pop() {
+        let inner: Vec<&toml::Spanned<DeValue<'_>>> = match value.get_ref() {
+            DeValue::Table(table) => table.values().collect(),
+            DeValue::Array(items) => items.iter().collect(),
+            _ => continue,
+        };
+        if depth >= deep {
+            return Err(Invalid {
+                at: value.span().start,
+                reason: format!(
+                    "tables and arrays nest more than {deep} deep here, more than a value may"
+                ),
+            });
+        }
+        waiting.extend(inner.into_iter().map(|value| (value, depth + 1)));
     }
     Ok(())
 }
@@ -311,6 +340,49 @@ mod tests {
             assert!(text.parse::<toml::Table>().is_ok(), "{text:?}");
             assert!(parse(text).is_ok(), "{text:?}");
         }
+    }
+
+    /// Inline tables opened by dotted keys nest as their product, which
+    /// the parser doesn't limit: refused past 128 levels in all, at the
+    /// value that goes past, and read at 128. An array is a level too.
+    #[test]
+    fn nesting_is_counted_across_inline_tables_and_dotted_keys() {
+        // `x = {a.a.….a = {…}}`, `x` a level and each inline table as
+        // many as its key has parts; or arrays inside the innermost.
+        let nest = |parts: &[usize], arrays: usize| {
+            let opened: String = parts
+                .iter()
+                .map(|&count| format!("{{{} = ", vec!["a"; count].join(".")))
+                .collect();
+            format!(
+                "x = {opened}{}1{}{}\n",
+                "[".repeat(arrays),
+                "]".repeat(arrays),
+                "}".repeat(parts.len())
+            )
+        };
+        let texts = [
+            nest(&[32, 32, 32, 31], 0),
+            nest(&[32, 32, 32, 32], 0),
+            nest(&[51; 50], 0),
+            nest(&[32, 32, 32], 31),
+            nest(&[32, 32, 32], 32),
+        ];
+        let read = std::thread::Builder::new()
+            .stack_size(16 * 1024 * 1024)
+            .spawn(move || {
+                texts.map(|text| parse(&text).map(|_| ()).map_err(|invalid| invalid.reason))
+            })
+            .expect("a thread")
+            .join()
+            .expect("parsed");
+        let too_deep = Err(String::from(
+            "tables and arrays nest more than 128 deep here, more than a value may",
+        ));
+        assert_eq!(
+            read,
+            [Ok(()), too_deep.clone(), too_deep.clone(), Ok(()), too_deep,]
+        );
     }
 
     #[test]

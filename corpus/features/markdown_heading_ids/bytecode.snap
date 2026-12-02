@@ -1,62 +1,163 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a heading that ends in a written `{#id}` gets that `id` and loses the braces, at its level after `topHeading`; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
+description: "a heading that ends in a written `{#id}` loses the braces; with `idPrefix` it gets the prefix and that `id`, at its level after `topHeading`, and a link in the text to `#id` gets the prefix too, so two texts with the same id don't clash; with no `idPrefix` it gets none; braces that aren't `#` and an id (`{#a b}`, `{.class}`) stay as text; a repeated id stays on the first heading only; a heading without one gets none"
 ---
 global g15 notes = index.notes
+global g16 post = index.post
 
 fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
     ; (markup: Html) => string[]
     ; r0=markup r1=arg0 r2=arg1 r3=arg2
-    0  ToText r1, r0, s64                   ; 14:48
-    1  LoadConst r2, "\n"                   ; 14:65
-    2  Copy r5, r1                          ; 14:48
-    3  Copy r6, r2                          ; 14:65
-    4  Call r5, @skate.string.split#default.limit ; 14:48
+    0  ToText r1, r0, s64                   ; 17:48
+    1  LoadConst r2, "\n"                   ; 17:65
+    2  Copy r5, r1                          ; 17:48
+    3  Copy r6, r2                          ; 17:65
+    4  Call r5, @skate.string.split#default.limit ; 17:48
     5  Move r3, r5
     6  Move r7, r1
-    7  Move r8, r2                          ; 14:65
-    8  Move r9, r3                          ; 14:48
-    9  Call r7, @skate.string.string.split  ; 14:59
+    7  Move r8, r2                          ; 17:65
+    8  Move r9, r3                          ; 17:48
+    9  Call r7, @skate.string.string.split  ; 17:59
    10  Move r4, r7
    11  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=24
-    ; () => { moved: string[], written: string[] }
-    ; r0=arg0 r1=arg1 r2=arg2 r3=arg0 r4=arg1 r5=arg2 r6=written r7=written
-    0  LoadGlobal r0, g15 notes             ; 18:41
-    1  Copy r10, r0
-    2  Call r10, @skate.markdown.renderMarkdown#default.topHeading ; 18:26
-    3  Move r1, r10
-    4  Copy r11, r0                         ; 18:41
-    5  Copy r12, r1                         ; 18:26
-    6  Call r11, @skate.markdown.renderMarkdown#default.linkHeadings
-    7  Move r2, r11
-    8  Move r13, r0                         ; 18:41
-    9  Move r14, r1                         ; 18:26
-   10  Move r15, r2
-   11  Call r13, @skate.markdown.renderMarkdown
-   12  Move r9, r13
-   13  Call r9, index.linesOf               ; 18:18
-   14  Move r6, r9
-   15  LoadConst r3, "## Field defaults {#field-defaults}" ; 20:39
-   16  LoadInt r4, 2                        ; 20:91
-   17  Copy r17, r3                         ; 20:39
-   18  Copy r18, r4                         ; 20:91
-   19  Call r17, @skate.markdown.renderMarkdown#default.linkHeadings ; 20:24
-   20  Move r5, r17
-   21  Move r19, r3                         ; 20:39
-   22  Move r20, r4                         ; 20:91
-   23  Move r21, r5                         ; 20:24
-   24  Call r19, @skate.markdown.renderMarkdown
-   25  Move r16, r19
-   26  Call r16, index.linesOf              ; 20:16
-   27  Move r7, r16
-   28  Move r22, r7
-   29  Move r23, r6                         ; 18:18
-   30  MakeRecord r8, { moved: string[], written: string[] }, r22 ; 17:12
-   31  Return r8
+fn index.main (src/index.sk8) params=0 captures=0 frame=78
+    ; () => { moved: string[], noPrefix: string[], prefixed: string[], written: string[] }
+    ; r0=arg0 r1=arg3 r2=arg1 r3=arg2 r4=arg4 r5=first r6=arg0 r7=arg3 r8=arg1 r9=arg2 r10=arg4 r11=second r12=arg0 r13=arg3 r14=arg1 r15=arg2 r16=arg4 r17=arg0 r18=arg1 r19=arg3 r20=arg2 r21=arg4 r22=arg0 r23=arg1 r24=arg2 r25=arg3 r26=arg4 r27=written r28=written r29=written r30=written
+    0  LoadGlobal r0, g16 post              ; 25:37
+    1  LoadConst r1, "post-1-"              ; 25:54
+    2  Copy r31, r0                         ; 25:37
+    3  Call r31, @skate.markdown.renderMarkdown#default.topHeading ; 25:22
+    4  Move r2, r31
+    5  Copy r32, r0                         ; 25:37
+    6  Copy r33, r2                         ; 25:22
+    7  Call r32, @skate.markdown.renderMarkdown#default.linkHeadings
+    8  Move r3, r32
+    9  Copy r34, r0                         ; 25:37
+   10  Copy r35, r2                         ; 25:22
+   11  Copy r36, r3
+   12  Copy r37, r1                         ; 25:54
+   13  Call r34, @skate.markdown.renderMarkdown#default.linkRel ; 25:22
+   14  Move r4, r34
+   15  Move r38, r0                         ; 25:37
+   16  Move r39, r2                         ; 25:22
+   17  Move r40, r3
+   18  Move r41, r1                         ; 25:54
+   19  Move r42, r4                         ; 25:22
+   20  Call r38, @skate.markdown.renderMarkdown
+   21  Move r5, r38
+   22  LoadGlobal r6, g16 post              ; 26:38
+   23  LoadConst r7, "post-2-"              ; 26:55
+   24  Copy r31, r6                         ; 26:38
+   25  Call r31, @skate.markdown.renderMarkdown#default.topHeading ; 26:23
+   26  Move r8, r31
+   27  Copy r32, r6                         ; 26:38
+   28  Copy r33, r8                         ; 26:23
+   29  Call r32, @skate.markdown.renderMarkdown#default.linkHeadings
+   30  Move r9, r32
+   31  Copy r34, r6                         ; 26:38
+   32  Copy r35, r8                         ; 26:23
+   33  Copy r36, r9
+   34  Copy r37, r7                         ; 26:55
+   35  Call r34, @skate.markdown.renderMarkdown#default.linkRel ; 26:23
+   36  Move r10, r34
+   37  Move r38, r6                         ; 26:38
+   38  Move r39, r8                         ; 26:23
+   39  Move r40, r9
+   40  Move r41, r7                         ; 26:55
+   41  Move r42, r10                        ; 26:23
+   42  Call r38, @skate.markdown.renderMarkdown
+   43  Move r11, r38
+   44  LoadGlobal r12, g15 notes            ; 28:41
+   45  LoadConst r13, ""                    ; 28:59
+   46  Copy r33, r12                        ; 28:41
+   47  Call r33, @skate.markdown.renderMarkdown#default.topHeading ; 28:26
+   48  Move r14, r33
+   49  Copy r34, r12                        ; 28:41
+   50  Copy r35, r14                        ; 28:26
+   51  Call r34, @skate.markdown.renderMarkdown#default.linkHeadings
+   52  Move r15, r34
+   53  Copy r36, r12                        ; 28:41
+   54  Copy r37, r14                        ; 28:26
+   55  Copy r38, r15
+   56  Copy r39, r13                        ; 28:59
+   57  Call r36, @skate.markdown.renderMarkdown#default.linkRel ; 28:26
+   58  Move r16, r36
+   59  Move r40, r12                        ; 28:41
+   60  Move r41, r14                        ; 28:26
+   61  Move r42, r15
+   62  Move r43, r13                        ; 28:59
+   63  Move r44, r16                        ; 28:26
+   64  Call r40, @skate.markdown.renderMarkdown
+   65  Move r32, r40
+   66  Call r32, index.linesOf              ; 28:18
+   67  Move r27, r32
+   68  LoadConst r17, "## Field defaults {#field-defaults}" ; 31:28
+   69  LoadInt r18, 2                       ; 31:80
+   70  LoadConst r19, ""                    ; 31:94
+   71  Copy r46, r17                        ; 31:28
+   72  Copy r47, r18                        ; 31:80
+   73  Call r46, @skate.markdown.renderMarkdown#default.linkHeadings ; 31:13
+   74  Move r20, r46
+   75  Copy r48, r17                        ; 31:28
+   76  Copy r49, r18                        ; 31:80
+   77  Copy r50, r20                        ; 31:13
+   78  Copy r51, r19                        ; 31:94
+   79  Call r48, @skate.markdown.renderMarkdown#default.linkRel ; 31:13
+   80  Move r21, r48
+   81  Move r52, r17                        ; 31:28
+   82  Move r53, r18                        ; 31:80
+   83  Move r54, r20                        ; 31:13
+   84  Move r55, r19                        ; 31:94
+   85  Move r56, r21                        ; 31:13
+   86  Call r52, @skate.markdown.renderMarkdown
+   87  Move r45, r52
+   88  Call r45, index.linesOf              ; 30:16
+   89  Move r28, r45
+   90  LoadGlobal r22, g15 notes            ; 33:42
+   91  Copy r58, r22
+   92  Call r58, @skate.markdown.renderMarkdown#default.topHeading ; 33:27
+   93  Move r23, r58
+   94  Copy r59, r22                        ; 33:42
+   95  Copy r60, r23                        ; 33:27
+   96  Call r59, @skate.markdown.renderMarkdown#default.linkHeadings
+   97  Move r24, r59
+   98  Copy r61, r22                        ; 33:42
+   99  Copy r62, r23                        ; 33:27
+  100  Copy r63, r24
+  101  Call r61, @skate.markdown.renderMarkdown#default.idPrefix
+  102  Move r25, r61
+  103  Copy r64, r22                        ; 33:42
+  104  Copy r65, r23                        ; 33:27
+  105  Copy r66, r24
+  106  Copy r67, r25
+  107  Call r64, @skate.markdown.renderMarkdown#default.linkRel
+  108  Move r26, r64
+  109  Move r68, r22                        ; 33:42
+  110  Move r69, r23                        ; 33:27
+  111  Move r70, r24
+  112  Move r71, r25
+  113  Move r72, r26
+  114  Call r68, @skate.markdown.renderMarkdown
+  115  Move r57, r68
+  116  Call r57, index.linesOf              ; 33:19
+  117  Move r29, r57
+  118  ConcatStr r73, r5, r11               ; 34:27
+  119  Call r73, index.linesOf              ; 34:19
+  120  Move r30, r73
+  121  Move r74, r28                        ; 30:16
+  122  Move r75, r29                        ; 33:19
+  123  Move r76, r30                        ; 34:19
+  124  Move r77, r27                        ; 28:18
+  125  MakeRecord r31, { moved: string[], noPrefix: string[], prefixed: string[], written: string[] }, r74 ; 27:12
+  126  Return r31
 
 fn index.notes (src/index.sk8) params=0 captures=0 frame=1
     ; () => Result<string, $Error>
     0  LoadConst r0, "## Field defaults {#field-defaults}\n\n## Two words {#a b}\n\n## Classy {.class}\n\n## First {#again}\n\n## Second {#again}\n\n## Install it\n" ; 11:18
+    1  Return r0
+
+fn index.post (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<string, $Error>
+    0  LoadConst r0, "## Intro {#intro}\n\nSee [above](#intro).\n" ; 14:17
     1  Return r0
