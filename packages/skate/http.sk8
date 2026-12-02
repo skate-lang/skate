@@ -1994,7 +1994,9 @@ constant checkRouted = (request: Request): Result<void, Forbidden> => request.ch
 /// (cross-site request forgery). An `Origin` listed in `skate.toml`'s
 /// `[http] trustedOrigins` passes. Otherwise a browser's `Sec-Fetch-Site`
 /// must say `same-origin` or `none` (the address bar or a bookmark);
-/// without one, `Origin`'s host and port must be the request's `host`. A
+/// without one, `Origin` must be the request's own scheme, host and port
+/// (`request.url.destination`, so behind a trusted proxy the scheme and
+/// host it forwards): an `http` page can't post to the `https` site. A
 /// request with neither header isn't from a browser (a webhook, `curl`),
 /// so it passes. A refusal is logged as a `warning` with the method, path
 /// and the header that failed: `refused a cross-origin request: POST
@@ -2025,15 +2027,13 @@ export constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden> 
 };
 
 // Whether `origin` is one `request` may come from: listed in `[http]
-// trustedOrigins`, or naming the request's own `host`, compared without
-// case: `https://example.com:8443` against `host: example.com:8443`.
+// trustedOrigins`, or the request's own scheme, host and port, compared
+// without case: `https://example.com:8443` against a request to
+// `https://example.com:8443/…`, not `http://…`, whose page another
+// site's network could have written.
 constant isOwnOrigin = (request: Request<$Params>, origin: string): boolean => {
-    if (readTrustedOrigins().has(origin.toLowerCase())) {
-        return true;
-    }
-    constant host = origin.split('://', limit = 2)[1];
-    constant sent = request.headers.get('host');
-    return host != null && sent != null && host.toLowerCase() == sent.toLowerCase();
+    constant written = origin.toLowerCase();
+    return readTrustedOrigins().has(written) || written == request.url.destination;
 };
 
 // `[http] trustedOrigins` for the profile running, each as a browser

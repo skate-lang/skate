@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.websocket.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', echoed: '[00ff80] [] 1003', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\\'s `onTextMessage` failed: the disk is full', json: '{\"seen\":1,\"text\":\"say \\\\\"hi\\\\\"\"}', late: '4000 41 123 refused: the WebSocket connection is closed | bytes refused', limit: '4096 same 0 | 1009', mixed: 'text a 1 | bytes 01 2 | text b 3 | bytes 0203 4 / [01] [0203]', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', unhandled: 'ready | a 1 open then 1003, naming onBinaryMessage', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1 | [ff80]' }"
+  COMMENT "// expect: { away: 'open | close 1001 (away) after 1', big: '1011 close 1011 keeping 5, naming websockets.state', counted: 'ready | a 1 | b 2 | c 3', echoed: '[00ff80] [] 1003', failed: '1011 open | close 1011 () after 1 | error: the WebSocket\\'s `onTextMessage` failed: the disk is full', json: '{\"seen\":1,\"text\":\"say \\\\\"hi\\\\\"\"}', late: '4000 41 123 refused: the WebSocket connection is closed | bytes refused', limit: '4096 same 0 | 1009', mixed: 'text a 1 | bytes 01 2 | text b 3 | bytes 0203 4 / [01] [0203]', normal: 'open | close 1000 () after 3', order: 'a | b', origins: '101 101 403 101 403 403', protocols: 'v2 v2 426 13 none', push: 'welcome 1003', unhandled: 'ready | a 1 open then 1003, naming onBinaryMessage', who: '/who ann Ann | /who bob Bob | same | apart | ann closed | bob closed', wrapped: 'hello | ready | a 1 | [ff80]' }"
   WHITESPACE "\n\n"
   COMMENT "// Decisions: *WebSockets and pub/sub*, 1 to 5, 11 (binary messages too:"
   WHITESPACE "\n"
@@ -6673,7 +6673,7 @@ SOURCE_FILE
                         COLON ":"
                         WHITESPACE " "
                         LITERAL
-                          STRING "'https://APP.example.com'"
+                          STRING "'http://APP.example.com'"
                       WHITESPACE " "
                       R_CURLY "}"
                     R_PAREN ")"
@@ -6779,6 +6779,43 @@ SOURCE_FILE
                         WHITESPACE " "
                         LITERAL
                           STRING "'http://chat.example.com'"
+                      WHITESPACE " "
+                      R_CURLY "}"
+                    R_PAREN ")"
+                R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n        "
+            COMMENT "// The host is the request's, the scheme isn't: it's `http`."
+            WHITESPACE "\n        "
+            CALL_EXPR
+              NAME_REF
+                IDENT "status"
+              ARG_LIST
+                L_PAREN "("
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "Headers"
+                  ARG_LIST
+                    L_PAREN "("
+                    OBJECT_EXPR
+                      L_CURLY "{"
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "host"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'app.example.com'"
+                      COMMA ","
+                      WHITESPACE " "
+                      OBJECT_FIELD
+                        NAME_REF
+                          IDENT "origin"
+                        COLON ":"
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'https://app.example.com'"
                       WHITESPACE " "
                       R_CURLY "}"
                     R_PAREN ")"

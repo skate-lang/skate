@@ -170,6 +170,13 @@ do for you.
   `__Secure-` in other capitals (`__host-`), which browsers don't all
   hold to the prefix's rules. Keep a short value in a cookie, such as
   an id. `Url.decodeComponent` refuses `%+f`, which it read as a byte.
+- **`checkOrigin`, and a WebSocket's handshake, compare `Origin`'s
+  scheme too** when a browser sends no `Sec-Fetch-Site`: it must be
+  the request's own scheme, host and port (`request.url.destination`),
+  where the host and port were enough, so a page on
+  `http://example.com` could post to `https://example.com`. Behind a
+  proxy that ends TLS, trust the proxy (`trustedProxies`) so the
+  request is `https`.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them

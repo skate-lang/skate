@@ -1089,7 +1089,9 @@ this site's cookies, so a form elsewhere could act as the visitor
 (cross-site request forgery). An `Origin` listed in `skate.toml`'s
 `[http] trustedOrigins` passes. Otherwise a browser's `Sec-Fetch-Site`
 must say `same-origin` or `none` (the address bar or a bookmark);
-without one, `Origin`'s host and port must be the request's `host`. A
+without one, `Origin` must be the request's own scheme, host and port
+(`request.url.destination`, so behind a trusted proxy the scheme and
+host it forwards): an `http` page can't post to the `https` site. A
 request with neither header isn't from a browser (a webhook, `curl`),
 so it passes. A refusal is logged as a `warning` with the method, path
 and the header that failed: `refused a cross-origin request: POST

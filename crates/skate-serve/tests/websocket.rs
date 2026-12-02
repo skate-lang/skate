@@ -262,22 +262,23 @@ fn close_sends_its_code_and_reason() {
 }
 
 /// The `Origin` is checked inside `upgrade`, always: none passes, the
-/// site's own host in other capitals passes, another host is refused
-/// 403 and logged, a trusted origin passes, and the same host with
-/// `http://` against a trusted `https://` is refused (decisions:
-/// *WebSockets and pub/sub*, 12).
+/// site's own scheme and host in other capitals passes, another host is
+/// refused 403 and logged, a trusted origin passes, the same host with
+/// `http://` against a trusted `https://` is refused, and so is the
+/// site's own host with `https://`, since this server is `http`.
 #[test]
 fn the_origin_is_checked_against_the_site_and_the_trusted_origins() {
     let (_project, server) = corpus_server();
     let statuses = [
         "",
-        "Origin: https://APP.example.com\r\n",
+        "Origin: http://APP.example.com\r\n",
         "Origin: https://evil.example\r\n",
         "Origin: https://chat.example.com\r\n",
         "Origin: http://chat.example.com\r\n",
+        "Origin: https://app.example.com\r\n",
     ]
     .map(|origin| server.status("/count", origin));
-    assert_eq!(statuses, [101, 101, 403, 101, 403]);
+    assert_eq!(statuses, [101, 101, 403, 101, 403, 403]);
     server.wait_for("refused a cross-origin WebSocket: GET /count (origin: https://evil.example)");
 }
 

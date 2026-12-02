@@ -438,11 +438,11 @@ It fails with `UpgradeRequired` (426) when `request` isn't a WebSocket
 handshake, and with `Forbidden` (403) when another site's page sent it:
 a handshake carries the visitor's cookies, so its `Origin` is always
 checked (`checkOrigin` passes every `GET`). An `Origin` in `[http]
-trustedOrigins` passes; otherwise its host must be the request's
-`host` (without case); a request with no `Origin` isn't from a
-browser, and passes. A refusal is logged as a warning: `refused a
-cross-origin WebSocket: GET /socket (origin:
-https://elsewhere.example)`.
+trustedOrigins` passes; otherwise it must be the request's own
+scheme, host and port (`request.url.destination`, without case); a
+request with no `Origin` isn't from a browser, and passes. A
+refusal is logged as a warning: `refused a cross-origin WebSocket:
+GET /socket (origin: https://elsewhere.example)`.
 
 `protocols` are the subprotocols the server speaks, best first: the
 first of them the client offered is chosen and named in the 101, and
