@@ -11,7 +11,7 @@
 destinations = ['https://api.stripe.com']
 ```
 
-- **`skate.toml` lists every destination** the program may reach, in `[network] destinations`, and a profile may add its own under `[profiles.<name>.network]`. An entry is `scheme://host[:port]`; `*.example.com` allows its subdomains (not `example.com` itself), and `https://*` any public HTTPS host, never a loopback or private address, for webhooks to addresses users give. **With no list, the program sends nothing.** A client for a destination that isn't listed is a `ConfigurationError` that names the line to add. `skate check` reads a destination written in the code against every profile's list and offers the line to add (E0716).
+- **`skate.toml` lists every destination** the program may reach, in `[network] destinations`, and a profile may add its own under `[profiles.<name>.network]`. An entry is `scheme://host[:port]`; `*.example.com` allows its subdomains (not `example.com` itself), and `https://*` any public HTTPS host, for webhooks to addresses users give: never a loopback, private, link-local, multicast or reserved address, nor an IPv6 address carrying one, and the host is looked up once and connected to at the address checked, so a name can't answer differently in between. **With no list, the program sends nothing.** A client for a destination that isn't listed is a `ConfigurationError` that names the line to add. `skate check` reads a destination written in the code against every profile's list and offers the line to add (E0716).
 
 ## Commands {#commands}
 
