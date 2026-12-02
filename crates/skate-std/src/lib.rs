@@ -11,6 +11,7 @@ pub mod channel;
 mod collections;
 mod compression;
 mod crypto;
+mod diagnostics;
 mod embed;
 pub mod event_stream;
 pub use crypto::{new_encryption_key, new_signing_key};
@@ -77,6 +78,7 @@ pub fn natives() -> NativeTable {
         .chain(collections::NATIVES)
         .chain(compression::NATIVES)
         .chain(crypto::NATIVES)
+        .chain(diagnostics::NATIVES)
         .chain(embed::NATIVES)
         .chain(errors::NATIVES)
         .chain(groups::NATIVES)

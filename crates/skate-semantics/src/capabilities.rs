@@ -131,6 +131,10 @@ pub const NEEDS_NONE: &[&str] = &[
     // @skate.compression
     "@skate.compression.compress",
     "@skate.compression.decompress",
+    // @skate.diagnostics: a position the program already holds, and a
+    // panic that says where the caller's source is wrong.
+    "@skate.diagnostics.SourceLocation.readCaller",
+    "@skate.diagnostics.refuse",
     // @skate.embed: read when the program is compiled, not from the
     // host while it runs.
     "@skate.embed.embedFile",

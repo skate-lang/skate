@@ -18,3 +18,26 @@ export type SourceLocation = { file: string, line: integer, column: integer };
 /// `{location}` in a template writes `file:line:column`.
 export constant @toString = (self: SourceLocation): string =>
     `{self.file}:{self.line}:{self.column}`;
+
+/// Where the function that calls this was called from: the line of the
+/// program that called it, at the called name. Call it in the function
+/// the app calls, a library's own `add`, and pass the location down to
+/// any helper.
+export constant SourceLocation.readCaller = (): SourceLocation => native;
+
+/// A line of the program a [Diagnostic] points at, and a few words
+/// shown under it there.
+export type Label = { location: SourceLocation, message: string };
+
+/// One mistake in a program, said as Skate's own errors are.
+export type Diagnostic = {
+    code: string,
+    message: string,
+    primary: Label,
+    related: Label[] = [],
+    notes: string[] = [],
+    help: string,
+};
+
+/// Stops the program with `diagnostics`.
+export constant refuse = (diagnostics: Diagnostic[]): never => native;

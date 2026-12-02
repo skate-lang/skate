@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
-use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Reg, SlotId, TypeDesc, Width};
+use skate_bytecode::{CmpOp, Code, Constant, Kind, Op, Origin, Reg, SlotId, TypeDesc, Width};
 use skate_html::Fill;
 
 use crate::conform;
@@ -792,6 +792,59 @@ impl<'c> Vm<'c> {
             }
         }
         self.caller()
+    }
+
+    /// Where the function the running native was called from was itself
+    /// called: the frame above the native's caller, at its call. `None`
+    /// when Skate itself called that function (a top-level constant's
+    /// computation, `main`, a test), so no line of the program did.
+    pub fn find_outer_caller(&self) -> Option<Location> {
+        let mut frames = self.frames.iter().rev();
+        let inner = frames.next()?;
+        if !matches!(inner.ret, Ret::Window | Ret::Exit) {
+            return None;
+        }
+        let outer = frames.next()?;
+        Some(self.location(outer.function, outer.pc.saturating_sub(1)))
+    }
+
+    /// Who wrote the function the running native was called from: the
+    /// standard library, the app or a package. The standard library
+    /// counts only when it called the native by name: one handed the
+    /// native as a value (a callback a std function calls) speaks for
+    /// whoever handed it over, the innermost caller outside std.
+    pub fn find_caller_origin(&self) -> Origin {
+        let mut frames = self.frames.iter().rev();
+        let Some(frame) = frames.next() else {
+            return Origin::App;
+        };
+        let origin = self.origin_of(frame.function);
+        let function = &self.code.functions[frame.function as usize];
+        let by_name = matches!(
+            function.ops.get(frame.pc.wrapping_sub(1)),
+            Some(Op::Call { .. })
+        );
+        if origin != Origin::Std || by_name {
+            return origin;
+        }
+        frames
+            .map(|frame| self.origin_of(frame.function))
+            .find(|origin| *origin != Origin::Std)
+            .unwrap_or(Origin::App)
+    }
+
+    /// Who wrote `function`. A program compiled without the table (a
+    /// hand-built one) tells the standard library by its files' names,
+    /// `<@skate.http>`.
+    fn origin_of(&self, function: u32) -> Origin {
+        let file = self.code.functions[function as usize].file as usize;
+        if let Some(origin) = self.code.origins.get(file) {
+            return origin.clone();
+        }
+        match self.code.files.get(file) {
+            Some(name) if name.starts_with("<@") => Origin::Std,
+            _ => Origin::App,
+        }
     }
 
     pub fn caller(&self) -> Location {
