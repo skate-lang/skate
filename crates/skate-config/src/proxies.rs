@@ -1,7 +1,7 @@
 //! `[profiles.<name>.http] trustedProxies`, `forwardedHeader` and
 //! `scheme`: which peers may say who the client is, the one header they
 //! say it in, and how clients reach them; and the entries of
-//! `[http] blockedAddresses`, read as the proxies' are.
+//! `[http] blockedCidrs`, read as the proxies' are.
 
 use std::net::IpAddr;
 use std::ops::Range;
@@ -167,8 +167,8 @@ pub(crate) fn entry(text: &str) -> Result<ProxyKind, (String, String)> {
 pub(crate) enum List {
     /// `trustedProxies`: a bare address is one address.
     Proxies,
-    /// `blockedAddresses`: a bare IPv4 address is one address, and a bare
-    /// IPv6 one is refused, since a client usually holds its whole `/64`.
+    /// `blockedCidrs`: every entry is a CIDR, so a bare address is
+    /// refused, an IPv6 one offering the `/64` a client usually holds.
     Blocked,
 }
 
@@ -228,6 +228,12 @@ pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, Strin
                 ),
             ));
         }
+        Err(Refusal::Bare(IpAddr::V4(_))) if list == List::Blocked => {
+            return Err((
+                format!("`'{text}'` is one address, and each entry of `blockedCidrs` is a CIDR"),
+                format!("write the one address as `'{network}/32'`"),
+            ));
+        }
         Err(Refusal::Bare(address)) => Cidr::of(address, full),
         Err(Refusal::Length { length, .. }) => {
             return Err((
@@ -243,7 +249,7 @@ pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, Strin
         }
         Err(Refusal::HostBits { length, masked, .. }) => {
             let one = match list {
-                List::Blocked if network.is_ipv6() => format!("{network}/128"),
+                List::Blocked => format!("{network}/{full}"),
                 _ => network.to_string(),
             };
             return Err((
@@ -265,7 +271,7 @@ pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, Strin
             ),
             List::Blocked => (
                 format!("`'{text}'` is every {} address, so every client would be refused", family(network)),
-                "list only the addresses to refuse, such as `'198.51.100.0/24'`".to_string(),
+                "list only the CIDRs to refuse, such as `'198.51.100.0/24'`".to_string(),
             ),
         });
     }
@@ -303,13 +309,14 @@ fn not_an_address(text: &str, address: &str, list: List) -> (String, String) {
             "write an address, such as `'127.0.0.1'`, a range, such as `'10.0.0.0/8'`, or `'unix'`"
         }
         List::Blocked => {
-            "write an address, such as `'203.0.113.7'`, or a range, such as `'198.51.100.0/24'`"
+            "write a CIDR, such as `'198.51.100.0/24'`, or one address as `'203.0.113.7/32'`"
         }
     };
-    (
-        format!("`'{text}'` isn't an IP address or a range"),
-        help.to_string(),
-    )
+    let what = match list {
+        List::Proxies => "an IP address or a range",
+        List::Blocked => "a CIDR",
+    };
+    (format!("`'{text}'` isn't {what}"), help.to_string())
 }
 
 fn family(address: IpAddr) -> &'static str {

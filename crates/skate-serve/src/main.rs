@@ -1332,7 +1332,7 @@ struct Program {
     /// (`[http] hosts`).
     hosts: Vec<String>,
     /// The clients answered 403 before the program sees them, under
-    /// this version's settings (`[http] blockedAddresses`).
+    /// this version's settings (`[http] blockedCidrs`).
     blocked: Vec<skate_config::cidr::Cidr>,
     /// Set once a reload has replaced this version: dropping it, after
     /// its last request, then lets go of what it kept.
@@ -1420,7 +1420,7 @@ impl Program {
             grants,
             proxies: profile.proxies.clone(),
             hosts: profile.hosts.clone(),
-            blocked: profile.blocked_addresses.clone(),
+            blocked: profile.blocked_cidrs.clone(),
             replaced,
             failing: None,
         }
@@ -1491,7 +1491,7 @@ impl Program {
         ))
     }
 
-    /// The `blockedAddresses` entry holding the request's client, the one
+    /// The `blockedCidrs` entry holding the request's client, the one
     /// the program would see as `request.clientAddress`.
     fn blocked_by(&self, arrival: &skate_std::http::Arrival) -> Option<skate_config::cidr::Cidr> {
         let client = arrival.client?;
@@ -1547,13 +1547,13 @@ impl Handler for Program {
         // the program, the development error page included, is shown
         // to it.
         let arrival = self.arrival(&request);
-        // A client `[http] blockedAddresses` lists: refused before
+        // A client `[http] blockedCidrs` lists: refused before
         // anything else, its host included, is looked at.
         if let Some(range) = self.blocked_by(&arrival) {
             reply.send(Response::text(403, "Forbidden\n"));
             let client = arrival.client.map(|c| c.to_string()).unwrap_or_default();
             let message = format!(
-                "{} 403 {}ms: the client, {client}, is in `{range}`, which `[http] blockedAddresses` lists for profile `{}`",
+                "{} 403 {}ms: the client, {client}, is in `{range}`, which `[http] blockedCidrs` lists for profile `{}`",
                 request.line(),
                 request.arrived.elapsed().as_millis(),
                 self.grants.profile

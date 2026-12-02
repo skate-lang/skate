@@ -276,7 +276,7 @@ reads back as the same range.
 type InvalidAddress extends Error = {
     text: string,
     reason: string,
-    kind: 'address' | 'range' = 'address',
+    kind: 'address' | 'cidr' = 'address',
     getter message: string,
 }
 ```
@@ -285,6 +285,6 @@ Text that isn't an IP address: `reason` says why, and what to write
 instead where there's one thing it could have meant.
 
 `kind` says which was asked for: `'address'` from
-[`IpAddress.parse`](#IpAddress.parse), `'range'` from [`Cidr.parse`](#Cidr.parse).
+[`IpAddress.parse`](#IpAddress.parse), `'cidr'` from [`Cidr.parse`](#Cidr.parse).
 
 Source: `packages/skate/network.sk8`

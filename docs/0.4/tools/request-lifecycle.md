@@ -39,7 +39,7 @@ A request whose `Host` isn't one the profile lists in [`[http] hosts`](skate-tom
 
 ### Blocked clients {#blocked-clients}
 
-A request whose client is in a range [`[http] blockedAddresses`](skate-toml/http.md#blockedAddresses) lists is answered 403 Forbidden, before its host is checked and before `onRequest`, and logged with the client and the entry that holds it. The client is the one the program would see as `request.clientAddress`: behind a [trusted proxy](skate-toml/http.md#trustedProxies), the one the proxy names, so a client can't name itself into or out of a block from anywhere else. A request with no client address, over a Unix socket with no proxy, is never blocked. A reload applies a change to the list.
+A request whose client is in a range [`[http] blockedCidrs`](skate-toml/http.md#blockedCidrs) lists is answered 403 Forbidden, before its host is checked and before `onRequest`, and logged with the client and the entry that holds it. The client is the one the program would see as `request.clientAddress`: behind a [trusted proxy](skate-toml/http.md#trustedProxies), the one the proxy names, so a client can't name itself into or out of a block from anywhere else. A request with no client address, over a Unix socket with no proxy, is never blocked. A reload applies a change to the list.
 
 ### Bodies {#bodies}
 

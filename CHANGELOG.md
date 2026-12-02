@@ -280,15 +280,16 @@ do for you.
   `%1F` or `%7F` decodes to, and in a query name or value, any but tab,
   line feed and carriage return (`%09`, `%0A`, `%0D`), which a form's
   text may hold. Only `%00` was refused.
-- **`[http] blockedAddresses` refuses clients before the program sees
+- **`[http] blockedCidrs` refuses clients before the program sees
   them**: each request whose client, read behind `trustedProxies` as
-  `request.clientAddress` is, is in a listed address or range is
-  answered 403 and logged, before `onRequest`. A profile's list adds
-  to the top-level one, and a reload applies a change. A bare IPv6
-  address is refused (E0703) with its `/64` as the fix, since a client
-  is usually given the whole `/64`; one address is written `/128`.
-  `0.0.0.0/0`, `::/0` and a range holding a trusted proxy or loopback
-  are refused too.
+  `request.clientAddress` is, is in a listed CIDR is answered 403 and
+  logged, before `onRequest`. A profile's list adds to the top-level
+  one, and a reload applies a change. Each entry is a CIDR, read as
+  `Cidr.parse` reads one: a bare address is refused (E0703), one IPv4
+  address being written `/32`, and a bare IPv6 one offered its `/64`,
+  since a client is usually given the whole `/64` (one address is
+  `/128`). `0.0.0.0/0`, `::/0` and a CIDR holding a trusted proxy or
+  loopback are refused too.
 - **IP ranges, `Cidr` in `@skate.network`**: `Cidr.parse('198.51.100.0/24')`
   reads a range strictly (bits past the prefix, a bare address, a
   prefix too long for the family or with a leading zero are refused,
@@ -298,7 +299,7 @@ do for you.
   and `cidr.containsCidr(other)` whether a whole CIDR is.
   `address`, `prefixLength`, `{range}`, `==` and the orderings work
   as `IpAddress`'s do. `InvalidAddress` gains `kind`, `'address'` or
-  `'range'`, which its message names.
+  `'cidr'`, which its message names.
 - **A log message is cut at 8KB** (8,192 bytes as written), and so is
   each line of a trace, ending `…(cut: N bytes)` with the whole length,
   so a value logged by mistake can't fill the disk. U+2028 and U+2029,

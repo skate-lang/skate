@@ -91,14 +91,14 @@ export type IpAddress = opaque(bytes);
 /// instead where there's one thing it could have meant.
 ///
 /// `kind` says which was asked for: `'address'` from
-/// [IpAddress.parse], `'range'` from [Cidr.parse].
+/// [IpAddress.parse], `'cidr'` from [Cidr.parse].
 export type InvalidAddress extends Error = {
     text: string,
     reason: string,
-    kind: 'address' | 'range' = 'address',
+    kind: 'address' | 'cidr' = 'address',
     getter message: string = (self) =>
-        (self.kind == 'range')
-            ? `\`{self.text}\` isn't an IP range: {self.reason}`
+        (self.kind == 'cidr')
+            ? `\`{self.text}\` isn't a CIDR: {self.reason}`
             : `\`{self.text}\` isn't an IP address: {self.reason}`,
 };
 

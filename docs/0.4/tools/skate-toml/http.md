@@ -3,7 +3,7 @@
 - **`[http]`**: The host names the program answers to, and which other sites' pages may send it requests that change something, for every profile.
 - **`[profiles.<name>.http]`**: The host names this profile also answers to and the origins it also trusts, added to the top-level `[http] hosts` and `trustedOrigins`, and the proxies in front of it.
 
-**On this page:** [`hosts`](#hosts) · [`trustedOrigins`](#trustedOrigins) · [`blockedAddresses`](#blockedAddresses) · [`trustedProxies`](#trustedProxies) · [`forwardedHeader`](#forwardedHeader) · [`scheme`](#scheme)
+**On this page:** [`hosts`](#hosts) · [`trustedOrigins`](#trustedOrigins) · [`blockedCidrs`](#blockedCidrs) · [`trustedProxies`](#trustedProxies) · [`forwardedHeader`](#forwardedHeader) · [`scheme`](#scheme)
 
 ## hosts {#hosts}
 
@@ -37,21 +37,21 @@ Other sites whose pages may send this program requests that change something (a 
 trustedOrigins = ['https://admin.example.com']
 ```
 
-## blockedAddresses {#blockedAddresses}
+## blockedCidrs {#blockedCidrs}
 
-Clients answered 403 Forbidden before the program sees them: IPv4 addresses (`'203.0.113.7'`) and ranges (`'198.51.100.0/24'`, `'2001:db8:42::/64'`). Each request's client is read as `request.clientAddress` is, behind `trustedProxies`. A profile's list adds to this one.
+Clients answered 403 Forbidden before the program sees them, each entry a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'`. Each request's client is read as `request.clientAddress` is, behind `trustedProxies`. A profile's list adds to this one.
 
 The refusal is logged, with the client, as the server's other refusals before `onRequest` are ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change. For blocking that ends by itself, after too many failed sign-ins say, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)): this list is for the addresses a person decided to refuse, and a comment beside each can say why and since when.
 
-**Refused** (E0703): **a bare IPv6 address**, since a client is usually given the whole `/64` it's in and can move to the next address at will: the fix offers that `/64`, and one address is written with `/128`. Also refused: anything that isn't an address or a range (with the entry to write instead), bits set past a range's length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.
+Each entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703): **a bare address**, since an entry is a CIDR: one IPv4 address is written with `/32`; for a bare IPv6 address the fix offers its `/64`, since a client is usually given the whole `/64` and can move to the next address at will, and one address is written with `/128`. Also refused: anything that isn't a CIDR (with the entry to write instead), bits set past its length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.
 
-- **Value:** A list of text, each an IPv4 address (`'203.0.113.7'`), an IPv6 address with its length (`'2001:db8::7/128'`), or a range (`'198.51.100.0/24'`, `'2001:db8:42::/64'`).
+- **Value:** A list of text, each a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'` or `'2001:db8::7/128'`.
 - **Default:** `[]`
 - **Where:** `[http]` and `[profiles.<name>.http]`. Optional in a profile you declare.
 
 ```toml
 [http]
-blockedAddresses = ['198.51.100.0/24']
+blockedCidrs = ['198.51.100.0/24']
 ```
 
 ## trustedProxies {#trustedProxies}

@@ -2172,19 +2172,19 @@ fn a_scheme_comes_with_trusted_proxies() {
     );
 }
 
-/// `blockedAddresses` reads IPv4 addresses and ranges, and a profile's
+/// `blockedCidrs` reads IPv4 addresses and ranges, and a profile's
 /// list adds to the top-level one; a bare IPv6 address is refused with
 /// its `/64` as the fix, and so is a range that would refuse everyone, a
 /// trusted proxy or this machine (E0703).
-// describes: "tools/skate-toml/http#blockedAddresses"
+// describes: "tools/skate-toml/http#blockedCidrs"
 #[test]
-fn blocked_addresses_are_read_and_added_to_by_a_profile() {
+fn blocked_cidrs_are_read_and_added_to_by_a_profile() {
     let (config, problems) = check(
-        "[http]\nblockedAddresses = ['203.0.113.7', '198.51.100.0/24']\n\n[profiles.production.http]\nblockedAddresses = ['2001:db8:42::/64', '198.51.100.0/24', '2001:DB8::7/128']\n",
+        "[http]\nblockedCidrs = ['203.0.113.7/32', '198.51.100.0/24']\n\n[profiles.production.http]\nblockedCidrs = ['2001:db8:42::/64', '198.51.100.0/24', '2001:DB8::7/128']\n",
     );
     assert_eq!(problems, "");
     let shown: Vec<String> = production(&config)
-        .blocked_addresses
+        .blocked_cidrs
         .iter()
         .map(ToString::to_string)
         .collect();
@@ -2198,16 +2198,16 @@ fn blocked_addresses_are_read_and_added_to_by_a_profile() {
         ]
     );
     let development = config.profile("development").expect("development");
-    assert_eq!(development.blocked_addresses.len(), 2);
+    assert_eq!(development.blocked_cidrs.len(), 2);
 
-    let (_, problems) = check("[http]\nblockedAddresses = ['2001:db8::7']\n");
+    let (_, problems) = check("[http]\nblockedCidrs = ['2001:db8::7']\n");
     assert_eq!(
         problems,
         "error[E0703]: `'2001:db8::7'` is one IPv6 address, and a client is usually given the whole `/64` it's in, so it could move to the next address
-  ╭▸ skate.toml:2:21
+  ╭▸ skate.toml:2:17
   │
-2 │ blockedAddresses = ['2001:db8::7']
-  │                     ━━━━━━━━━━━━━ the value of `blockedAddresses`
+2 │ blockedCidrs = ['2001:db8::7']
+  │                 ━━━━━━━━━━━━━ the value of `blockedCidrs`
   │
   ╰ help: block the `/64` it's in, `'2001:db8::/64'`, or write the one address as `'2001:db8::7/128'`
 
@@ -2226,9 +2226,10 @@ fn blocked_addresses_are_read_and_added_to_by_a_profile() {
             "::ffff:192.0.2.1",
             "`'::ffff:192.0.2.1'` is an IPv4 address written as IPv6, and the server reads such a client as its IPv4 address",
         ),
+        ("bad.example", "`'bad.example'` isn't a CIDR"),
         (
-            "bad.example",
-            "`'bad.example'` isn't an IP address or a range",
+            "203.0.113.7",
+            "`'203.0.113.7'` is one address, and each entry of `blockedCidrs` is a CIDR",
         ),
         (
             "127.0.0.0/8",
@@ -2239,7 +2240,7 @@ fn blocked_addresses_are_read_and_added_to_by_a_profile() {
             "`'::1/128'` holds this machine's loopback address, `::1`",
         ),
     ] {
-        let (_, problems) = check(&format!("[http]\nblockedAddresses = ['{entry}']\n"));
+        let (_, problems) = check(&format!("[http]\nblockedCidrs = ['{entry}']\n"));
         assert!(
             problems.starts_with(&format!("error[E0703]: {problem}\n")),
             "{entry}: {problems}"
@@ -2247,7 +2248,7 @@ fn blocked_addresses_are_read_and_added_to_by_a_profile() {
     }
     // A trusted proxy, by the top-level list or the profile's own.
     let (_, problems) = check(
-        "[http]\nblockedAddresses = ['10.0.0.0/8']\n\n[profiles.production.http]\ntrustedProxies = ['10.1.2.3']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
+        "[http]\nblockedCidrs = ['10.0.0.0/8']\n\n[profiles.production.http]\ntrustedProxies = ['10.1.2.3']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n",
     );
     assert!(
         problems.starts_with(

@@ -169,8 +169,8 @@ pub struct Profile {
     /// `scheme`: which peers may say who the client is. None by default.
     pub proxies: Proxies,
     /// Clients answered 403 before the program sees them: `[http]
-    /// blockedAddresses`, then this profile's own. Empty by default.
-    pub blocked_addresses: Vec<cidr::Cidr>,
+    /// blockedCidrs`, then this profile's own. Empty by default.
+    pub blocked_cidrs: Vec<cidr::Cidr>,
     /// `workingDirectory` as written, if it is: resolve it with
     /// [`Profile::working_directory`].
     pub working_directory: Option<String>,
@@ -1803,13 +1803,13 @@ impl Reader {
         }
     }
 
-    /// Every `blockedAddresses` entry profile `name` has, the top-level
+    /// Every `blockedCidrs` entry profile `name` has, the top-level
     /// list's first, each once, with where it's written.
     fn blocked(&self, name: &str) -> Vec<(cidr::Cidr, Range<usize>)> {
         let mut all: Vec<(cidr::Cidr, Range<usize>)> = Vec::new();
         for path in [
-            "http.blockedAddresses".to_string(),
-            format!("profiles.{name}.http.blockedAddresses"),
+            "http.blockedCidrs".to_string(),
+            format!("profiles.{name}.http.blockedCidrs"),
         ] {
             if let Some(Value::Blocked(list)) = self.values.get(&path) {
                 for (range, at) in list {
@@ -1822,7 +1822,7 @@ impl Reader {
         all
     }
 
-    /// E0703 for a `blockedAddresses` entry holding one of the profile's
+    /// E0703 for a `blockedCidrs` entry holding one of the profile's
     /// trusted proxies, or this machine's loopback address: every client
     /// behind the proxy, or the proxy itself, would be refused.
     fn blocked_clear_of_proxies(&mut self) {
@@ -1872,7 +1872,7 @@ impl Reader {
                     reported.push(at.clone());
                     self.diagnostics.push(
                         Diagnostic::error("E0703", problem)
-                            .primary(self.span(at), "the value of `blockedAddresses`")
+                            .primary(self.span(at), "the value of `blockedCidrs`")
                             .note(format!("Blocking it means {why}."))
                             .help("list only the clients to refuse, such as `'198.51.100.0/24'`: a proxy and this machine are never blocked"),
                     );
@@ -2434,7 +2434,7 @@ impl Reader {
                         self.wrong_type(
                             at,
                             name,
-                            "an address or range in quotes, such as `'203.0.113.7'` or `'198.51.100.0/24'`",
+                            "a CIDR in quotes, such as `'198.51.100.0/24'` or `'203.0.113.7/32'`",
                             item.get_ref(),
                         );
                         ok = false;
@@ -2518,7 +2518,7 @@ impl Reader {
                     Kind::Hosts => "a list of host names, such as `['example.com']`".to_string(),
                     Kind::Scheme => "a scheme in quotes, `'https'` or `'http'`".to_string(),
                     Kind::Blocked => {
-                        "a list of addresses and ranges, such as `['203.0.113.7', '198.51.100.0/24']`"
+                        "a list of CIDRs, such as `['198.51.100.0/24', '203.0.113.7/32']`"
                             .to_string()
                     }
                     Kind::Table(_) => unreachable!("tables are read by `settings`"),
@@ -3374,7 +3374,7 @@ impl Reader {
                 },
             }
             .checked(),
-            blocked_addresses: self
+            blocked_cidrs: self
                 .blocked(&name)
                 .into_iter()
                 .map(|(range, _)| range)

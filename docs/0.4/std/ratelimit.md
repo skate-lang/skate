@@ -175,7 +175,7 @@ fails until the window ends. In this process a mark lasts until a
 restart; on Redis it reaches every server and survives restarts. To
 lift one, `marked.reset(client)`. An address a person decided to
 refuse for good belongs in
-[`[http] blockedAddresses`](../tools/skate-toml/http.md#blockedAddresses).
+[`[http] blockedCidrs`](../tools/skate-toml/http.md#blockedCidrs).
 
 ## Types {#types}
 

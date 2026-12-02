@@ -54,8 +54,8 @@ pub(crate) enum Kind {
     ForwardedHeader,
     /// `'https'` or `'http'`: how clients reach the proxies.
     Scheme,
-    /// Clients refused before the program sees them: addresses and
-    /// ranges, `['203.0.113.7', '198.51.100.0/24']`.
+    /// Clients refused before the program sees them, each a CIDR:
+    /// `['203.0.113.7/32', '198.51.100.0/24']`.
     Blocked,
     /// The host names a request may be sent to, as a client writes them
     /// in `Host`, without a port: exact names, addresses, and `*.` for
@@ -112,7 +112,7 @@ impl Kind {
             Kind::ForwardedHeader => "Text: `'x-forwarded-for'` or `'forwarded'`.",
             Kind::Scheme => "Text: `'https'` or `'http'`.",
             Kind::Blocked => {
-                "A list of text, each an IPv4 address (`'203.0.113.7'`), an IPv6 address with its length (`'2001:db8::7/128'`), or a range (`'198.51.100.0/24'`, `'2001:db8:42::/64'`)."
+                "A list of text, each a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'` or `'2001:db8::7/128'`."
             }
             Kind::Hosts => {
                 "A list of text, each a host name as a browser sends it in `Host`, without the port: a name (`'example.com'`), `*.` and a name for every subdomain of it (`'*.example.com'`), or an address (`'127.0.0.1'`, `'[::1]'`)."
@@ -337,7 +337,7 @@ pub(crate) const SECTIONS: &[Section] = &[
         name: "http",
         doc: "The host names the program answers to, and which other sites' pages\nmay send it requests that change something, for every profile.",
         details: "",
-        settings: &[HOSTS, TRUSTED_ORIGINS, BLOCKED_ADDRESSES],
+        settings: &[HOSTS, TRUSTED_ORIGINS, BLOCKED_CIDRS],
     },
     Section {
         name: "html",
@@ -508,15 +508,15 @@ pub(crate) const SCHEME: Setting = Setting {
     details: "`x-forwarded-proto` and `forwarded`'s `proto=` are never read: a proxy passes a client's own `x-forwarded-proto` through unless it's told to replace it, and a site whose proxy sent none would look like `http`, breaking its links and the check of a request's origin. The deployment knows what its clients are told, as it does for [`hosts`](#hosts). One proxy serving both `http` and `https` to one app can't be described: have the proxy redirect `http` to `https` instead.",
 };
 
-/// `[http] blockedAddresses`: clients refused before the program sees
+/// `[http] blockedCidrs`: clients refused before the program sees
 /// them. A profile's list adds to the top-level one.
-pub(crate) const BLOCKED_ADDRESSES: Setting = Setting {
-    name: "blockedAddresses",
+pub(crate) const BLOCKED_CIDRS: Setting = Setting {
+    name: "blockedCidrs",
     kind: Kind::Blocked,
     default: Some("[]"),
     development: None,
-    doc: "Clients answered 403 Forbidden before the program sees them: IPv4\naddresses (`'203.0.113.7'`) and ranges (`'198.51.100.0/24'`,\n`'2001:db8:42::/64'`). Each request's client is read as\n`request.clientAddress` is, behind `trustedProxies`. A profile's list\nadds to this one.",
-    details: "The refusal is logged, with the client, as the server's other refusals before `onRequest` are ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change. For blocking that ends by itself, after too many failed sign-ins say, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)): this list is for the addresses a person decided to refuse, and a comment beside each can say why and since when.\n\n**Refused** (E0703): **a bare IPv6 address**, since a client is usually given the whole `/64` it's in and can move to the next address at will: the fix offers that `/64`, and one address is written with `/128`. Also refused: anything that isn't an address or a range (with the entry to write instead), bits set past a range's length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.",
+    doc: "Clients answered 403 Forbidden before the program sees them, each\nentry a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one\naddress as `'203.0.113.7/32'`. Each request's client is read as\n`request.clientAddress` is, behind `trustedProxies`. A profile's list\nadds to this one.",
+    details: "The refusal is logged, with the client, as the server's other refusals before `onRequest` are ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change. For blocking that ends by itself, after too many failed sign-ins say, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)): this list is for the addresses a person decided to refuse, and a comment beside each can say why and since when.\n\nEach entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703): **a bare address**, since an entry is a CIDR: one IPv4 address is written with `/32`; for a bare IPv6 address the fix offers its `/64`, since a client is usually given the whole `/64` and can move to the next address at will, and one address is written with `/128`. Also refused: anything that isn't a CIDR (with the entry to write instead), bits set past its length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.",
 };
 
 /// A profile's settings outside any section: `[profiles.production]
@@ -890,7 +890,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         settings: &[
             PROFILE_HOSTS,
             TRUSTED_ORIGINS,
-            BLOCKED_ADDRESSES,
+            BLOCKED_CIDRS,
             TRUSTED_PROXIES,
             FORWARDED_HEADER,
             SCHEME,

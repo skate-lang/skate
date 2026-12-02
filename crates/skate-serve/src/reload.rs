@@ -230,10 +230,7 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
         old.proxies.header != new.proxies.header,
     );
     check("http.scheme", old.proxies.scheme != new.proxies.scheme);
-    check(
-        "http.blockedAddresses",
-        old.blocked_addresses != new.blocked_addresses,
-    );
+    check("http.blockedCidrs", old.blocked_cidrs != new.blocked_cidrs);
     changed
 }
 

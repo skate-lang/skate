@@ -93,7 +93,7 @@ language as currently designed; this file lists what comes after it.
   listed CDN isn't run.
 - **More for rate limits and blocked addresses.** Built:
   [`@skate.ratelimit`](../std/ratelimit.md) and
-  [`[http] blockedAddresses`](../tools/skate-toml/http.md#blockedAddresses).
+  [`[http] blockedCidrs`](../tools/skate-toml/http.md#blockedCidrs).
   To come: a token bucket for API quotas, a ready-made step for a
   route, `RateBackend.fromDatabase` for several servers with Postgres
   and no Redis, the counts in `skate serve status`, a cap on
@@ -198,7 +198,7 @@ language as currently designed; this file lists what comes after it.
 - **A block list the program adds to**, `@skate.blocklist`:
   `blocks.add(request.clientAddress, reason, duration)` from a handler
   or a step, enforced by the server before `onRequest` (403) as
-  `blockedAddresses` is, kept in a JSON Lines file read at startup and
+  `blockedCidrs` is, kept in a JSON Lines file read at startup and
   never watched, or in a database or Redis
   (`backend = BlockBackend.fromDatabase(db)`, `fromRedis`, `fromFile`),
   as every store in the standard library takes its backend. Not built

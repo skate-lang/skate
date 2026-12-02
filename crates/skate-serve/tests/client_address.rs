@@ -8,7 +8,7 @@
 //! socket unless `'unix'` is trusted; the warning, once, for a header
 //! ignored; a WebSocket's `request`; a reload that changes the
 //! setting; and the host a trusted proxy forwards, which `[http] hosts`
-//! is checked against; and `[http] blockedAddresses`, matched against the
+//! is checked against; and `[http] blockedCidrs`, matched against the
 //! client so read. How a header is read is unit-tested in
 //! `skate-runtime/src/forwarded.rs`, the settings in `skate-config`, and
 //! `Request.create(…, clientAddress = …)` in
@@ -472,20 +472,20 @@ fn only_the_hosts_the_profile_lists_are_answered() {
     untrusted.stop();
 }
 
-/// `[http] blockedAddresses` (decisions: *Rate limits and blocked
+/// `[http] blockedCidrs` (decisions: *Rate limits and blocked
 /// addresses*): the client, read behind the trusted proxies as
 /// `request.clientAddress` is, is answered 403 before `onRequest` when
 /// a listed range holds it, and the refusal is logged. A `/64` covers
 /// two addresses in it and not the next `/64`; a header from a peer
 /// that isn't trusted lands no block; a reload applies a change.
-// describes: "tools/skate-toml/http#blockedAddresses", "tools/request-lifecycle#blocked-clients"
+// describes: "tools/skate-toml/http#blockedCidrs", "tools/request-lifecycle#blocked-clients"
 #[test]
 fn a_blocked_client_is_refused_before_the_program() {
     let proxy =
         "trustedProxies = ['127.0.0.1']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\n";
     let server = serve(
         "127.0.0.1:0",
-        &format!("{proxy}blockedAddresses = ['2001:db8:1::/64', '198.51.100.0/24']\n"),
+        &format!("{proxy}blockedCidrs = ['2001:db8:1::/64', '198.51.100.0/24']\n"),
     );
     let from = |client: &str| {
         server.send(
@@ -520,7 +520,7 @@ fn a_blocked_client_is_refused_before_the_program() {
     }
     let log = server.stop();
     assert!(
-        log.contains("GET / 403 ") && log.contains("ms: the client, 2001:db8:1::5, is in `2001:db8:1::/64`, which `[http] blockedAddresses` lists for profile `production`"),
+        log.contains("GET / 403 ") && log.contains("ms: the client, 2001:db8:1::5, is in `2001:db8:1::/64`, which `[http] blockedCidrs` lists for profile `production`"),
         "{log}"
     );
 
@@ -528,7 +528,7 @@ fn a_blocked_client_is_refused_before_the_program() {
     // client is the peer, which isn't blocked.
     let untrusted = serve(
         "127.0.0.1:0",
-        "trustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\nblockedAddresses = ['198.51.100.0/24']\n",
+        "trustedProxies = ['10.0.0.0/8']\nforwardedHeader = 'x-forwarded-for'\nscheme = 'https'\nblockedCidrs = ['198.51.100.0/24']\n",
     );
     assert_eq!(
         untrusted.ask("X-Forwarded-For: 198.51.100.7\r\n"),
@@ -544,12 +544,12 @@ fn a_blocked_client_is_refused_before_the_program() {
         server.dir.path().join("skate.toml"),
         settings(
             "127.0.0.1:0",
-            &format!("{proxy}blockedAddresses = ['203.0.113.9']\n"),
+            &format!("{proxy}blockedCidrs = ['203.0.113.9/32']\n"),
         ),
     )
     .unwrap();
     server.signal("HUP");
-    server.wait_for("changed: http.blockedAddresses");
+    server.wait_for("changed: http.blockedCidrs");
     let refused = server.send("/", "app.example.com", client);
     assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
     server.stop();

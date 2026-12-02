@@ -1,5 +1,5 @@
 //! IP ranges written as CIDR (`198.51.100.0/24`): the one reader behind
-//! `trustedProxies`, `blockedAddresses`, `@skate.network`'s `Cidr` and
+//! `trustedProxies`, `blockedCidrs`, `@skate.network`'s `Cidr` and
 //! the outbound client's private ranges. It says what's wrong with a
 //! range as a [`Refusal`]; each caller words it for where it was written.
 

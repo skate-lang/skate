@@ -12,7 +12,7 @@
 //! and then its prefix length, one byte. Its first address has no bits
 //! set past the prefix, so `==` on the bytes compares ranges. It's read
 //! by `skate_config::cidr`, the reader `trustedProxies` and
-//! `blockedAddresses` use.
+//! `blockedCidrs` use.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -120,7 +120,7 @@ fn parse_range(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Ok(range) => Ok(Value::ok(range_to_value(range))),
         Err(refusal) => {
             let reason = range_reason(&text, refusal);
-            Ok(refuse(vm, text, reason, "range"))
+            Ok(refuse(vm, text, reason, "cidr"))
         }
     }
 }
