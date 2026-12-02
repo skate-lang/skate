@@ -781,7 +781,12 @@ export type Message = {
 /// `cookies` are the cookies the request carries, by name, values
 /// percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
 /// sends the most specific first, and of a repeated name the first is
-/// kept. A value that isn't valid percent-encoding is left out.
+/// kept. A value that isn't valid percent-encoding is left out, and so
+/// is every later cookie of its name: the one a browser sent first is
+/// the one the site set, and a later one may be another site's (a
+/// subdomain can set a cookie for its parent). A name [Response.setCookie]
+/// couldn't write (letters, digits, `-`, `_` and `.`) is left out too.
+/// They're read once, the first time they're asked for.
 ///
 /// `clientAddress` is who sent the request: the address that connected,
 /// or, when that is a proxy `skate.toml`'s `trustedProxies` lists, the
@@ -803,24 +808,9 @@ export type Request<$Params = {}> extends Message = {
     getter cookies: Map<string, string> = (self) => readCookies(self.headers),
 };
 
-// Every `cookie` header's `name=value` pairs, the first of each name.
-constant readCookies = (headers: Headers): Map<string, string> => {
-    mutable found: Map<string, string> = Map();
-    for (constant header in headers.getAll('cookie')) {
-        for (constant pair in header.split(';')) {
-            constant parts = pair.trim().split('=', limit = 2);
-            constant name = parts[0] ?? '';
-            constant raw = parts[1];
-            if (name.length > 0 && raw != null && found.has(name) == false) {
-                constant value = Url.decodeComponent(raw);
-                if (value != null) {
-                    found.set(name, value);
-                }
-            }
-        }
-    }
-    return found;
-};
+// Every `cookie` header's `name=value` pairs, the first of each name,
+// read once for the same headers.
+constant readCookies = (headers: Headers): Map<string, string> => native;
 
 /// The `SameSite` attribute: whether a browser sends a cookie with a
 /// request another site started. `Lax`, the default, sends it on a
@@ -1236,8 +1226,12 @@ export constant setStatus = (self: Response, code: integer): Response => native;
 /// are), a path not starting with `/`, a path or domain holding `;` or
 /// a control character (a line break, which no header can hold), a
 /// `__Host-` name without `secure` and path `/` or with a domain, a
-/// `__Secure-` name without `secure`, and `sameSite = 'None'` without
-/// `secure`. It's written in Skate over `headers` and `addHeader`.
+/// `__Secure-` name without `secure`, either prefix in other capitals
+/// (`__host-`, which some browsers hold to the rule and others don't),
+/// `sameSite = 'None'` without `secure`, and a `Set-Cookie` line over
+/// 4096 bytes, name, encoded value and attributes together, which is
+/// as much as a browser promises to keep. It's written in Skate over
+/// `headers` and `addHeader`.
 export constant setCookie = (
     self: Response,
     name: string,
@@ -1265,6 +1259,11 @@ export constant setCookie = (
         line = `{line}; HttpOnly`;
     }
     line = `{line}; SameSite={sameSite}`;
+    if (line.byteLength > 4096) {
+        panic(
+            `the cookie \`{name}\` is {line.byteLength} bytes with its attributes, and a browser keeps no more than 4096: keep a short value in the cookie, such as an id, and the rest on the server`,
+        );
+    }
     return withoutCookie(self, name, path, domain).addHeader('set-cookie', line);
 };
 
@@ -1331,6 +1330,17 @@ constant checkCookie = (
     }
     if (domain != null && domain.contains(';')) {
         panic(`a cookie's domain has no \`;\`, and \`{domain}\` does`);
+    }
+    constant lower = name.toLowerCase();
+    if (lower.startsWith('__host-') && name.startsWith('__Host-') == false) {
+        panic(
+            `write \`__Host-{name.slice(7)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Host-\` rules`,
+        );
+    }
+    if (lower.startsWith('__secure-') && name.startsWith('__Secure-') == false) {
+        panic(
+            `write \`__Secure-{name.slice(9)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Secure-\` rules`,
+        );
     }
     if (name.startsWith('__Host-') && (secure == false || domain != null || path != '/')) {
         panic(

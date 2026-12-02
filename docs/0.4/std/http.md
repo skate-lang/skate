@@ -989,7 +989,12 @@ plain `Request`, a `Request<{}>`.
 `cookies` are the cookies the request carries, by name, values
 percent-decoded: `request.cookies['theme'] ?? 'light'`. A browser
 sends the most specific first, and of a repeated name the first is
-kept. A value that isn't valid percent-encoding is left out.
+kept. A value that isn't valid percent-encoding is left out, and so
+is every later cookie of its name: the one a browser sent first is
+the one the site set, and a later one may be another site's (a
+subdomain can set a cookie for its parent). A name [`Response.setCookie`](#Response.setCookie)
+couldn't write (letters, digits, `-`, `_` and `.`) is left out too.
+They're read once, the first time they're asked for.
 
 `clientAddress` is who sent the request: the address that connected,
 or, when that is a proxy `skate.toml`'s `trustedProxies` lists, the
@@ -1230,8 +1235,12 @@ a name that isn't a cookie name (letters, digits, `-`, `_` and `.`
 are), a path not starting with `/`, a path or domain holding `;` or
 a control character (a line break, which no header can hold), a
 `__Host-` name without `secure` and path `/` or with a domain, a
-`__Secure-` name without `secure`, and `sameSite = 'None'` without
-`secure`. It's written in Skate over `headers` and `addHeader`.
+`__Secure-` name without `secure`, either prefix in other capitals
+(`__host-`, which some browsers hold to the rule and others don't),
+`sameSite = 'None'` without `secure`, and a `Set-Cookie` line over
+4096 bytes, name, encoded value and attributes together, which is
+as much as a browser promises to keep. It's written in Skate over
+`headers` and `addHeader`.
 
 #### removeCookie {#Response.removeCookie}
 

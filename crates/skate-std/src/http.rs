@@ -34,6 +34,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.@toString", url_to_string),
     ("@skate.http.Url.encodeComponent", url_encode_component),
     ("@skate.http.Url.decodeComponent", url_decode_component),
+    ("@skate.http.readCookies", read_cookies),
     ("@skate.http.Url.parse", url_parse),
     ("@skate.http.Url.destination", url_destination),
     // Declared once for every message type, so the symbol carries the
@@ -602,27 +603,72 @@ fn url_encode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// that wasn't encoded by the rules is never half-read.
 fn url_decode_component(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let text = vm.arg(args, 0).as_str().to_string();
+    Ok(decode_component(&text).map_or(Value::Null, Value::str))
+}
+
+/// `text` with each `%XX` read as the byte it names, or `None` for an
+/// escape that isn't `%` and two hexadecimal digits, or bytes that
+/// aren't UTF-8 once decoded.
+fn decode_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' {
-            let hex = bytes
-                .get(i + 1..i + 3)
-                .and_then(|h| std::str::from_utf8(h).ok());
-            match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                Some(byte) => {
-                    out.push(byte);
-                    i += 3;
-                    continue;
-                }
-                None => return Ok(Value::Null),
+            let hex = bytes.get(i + 1..i + 3)?;
+            if !hex.iter().all(u8::is_ascii_hexdigit) {
+                return None;
             }
+            let hex = std::str::from_utf8(hex).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+            continue;
         }
         out.push(bytes[i]);
         i += 1;
     }
-    Ok(String::from_utf8(out).map_or(Value::Null, Value::str))
+    String::from_utf8(out).ok()
+}
+
+/// `readCookies(headers)`: every `cookie` header's `name=value` pairs,
+/// by name, values percent-decoded. The first of a name decides: when
+/// its value doesn't decode, the name is left out, and no later one of
+/// the same name takes its place. A name `setCookie` couldn't write is
+/// left out. Read once for the same headers: a request's `cookies` is a
+/// getter, which a handler may ask for many times.
+fn read_cookies(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let headers: Vec<String> = multi_map_pairs(vm.arg(args, 0))
+        .into_iter()
+        .filter(|(name, _)| name == "cookie")
+        .map(|(_, value)| value)
+        .collect();
+    if let Some(cookies) = vm.find_cookies(&headers) {
+        return Ok(cookies);
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut found: IndexMap<Key, Value> = IndexMap::new();
+    for pair in headers.iter().flat_map(|header| header.split(';')) {
+        let Some((name, raw)) = pair.trim().split_once('=') else {
+            continue;
+        };
+        if !is_cookie_name(name) || !seen.insert(name) {
+            continue;
+        }
+        if let Some(value) = decode_component(raw) {
+            found.insert(Key(Value::str(name)), Value::str(value));
+        }
+    }
+    let cookies = Value::map(found);
+    vm.keep_cookies(headers, cookies.clone());
+    Ok(cookies)
+}
+
+/// A name `setCookie` writes: letters, digits, `-`, `_` and `.`.
+fn is_cookie_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 /// A path decoded: `%XX` is a byte, and `+` is *not* a space (that is a

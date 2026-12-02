@@ -162,6 +162,14 @@ do for you.
   `'public/.env'`: the `FileError`'s reason gives the line, and
   `skate check` finds a path written in the code (E0719). A Postgres
   unix socket (`.s.PGSQL.5432`) needs its file listed, not its folder.
+- **`request.cookies` leaves out a name whose first value doesn't
+  decode**, where a later cookie of the same name took its place (a
+  subdomain can set one for its parent), and a name `setCookie`
+  couldn't write (`a b`). `setCookie` panics on a `Set-Cookie` line
+  over 4096 bytes, as much as a browser keeps, and on `__Host-` or
+  `__Secure-` in other capitals (`__host-`), which browsers don't all
+  hold to the prefix's rules. Keep a short value in a cookie, such as
+  an id. `Url.decodeComponent` refuses `%+f`, which it read as a byte.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them

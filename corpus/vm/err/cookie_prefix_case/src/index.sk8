@@ -1,0 +1,10 @@
+// A `__host-` prefix in other capitals is one some browsers hold to the
+// `__Host-` rules and others don't, so it stops the run, saying how to
+// write it. Its siblings are in `corpus/features/cookies`.
+
+import @skate.test [createResponse];
+
+export constant main = (): string => {
+    constant response = createResponse().setCookie('__host-session', 'abc');
+    return response.headers.get('set-cookie') ?? '';
+};
