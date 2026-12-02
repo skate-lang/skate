@@ -141,6 +141,18 @@ do for you.
   through `setHtml` instead, and the development server says so the
   first time `text/html` goes through `setBody`; `setFile` sends an
   embedded file unsandboxed, as before.
+- **`renderMarkdown`'s defaults are safe for text a visitor wrote**: a
+  heading's `{#id}` writes no id unless the page gives the text a
+  prefix, `idPrefix = 'post-7-'` (`post-7-install`, a link in the text
+  to `#install` going there too), and a link to another site gets
+  `rel="nofollow ugc"` unless `linkRel` says otherwise.
+  `listHeadings` takes the same `idPrefix`, and `linkHeadings = true`
+  without one panics. A visitor's ids could take the page's own, and
+  a comment's links carried the site's endorsement. For the site's
+  own text, keep its ids and links as they were with `idPrefix = '',
+  linkRel = ''`. An image whose URL starts with two of `/` and `\`
+  (`//host/cat.png`) is now shown as its description, as one from
+  `http:` is; it passed as a relative URL.
 - **An `integer` in a query has one spelling, as in a path**:
   `query.decode` refuses `?page=007`, `1e2`, `3.0`, `-0` and `+3` for
   an `integer` field (400, naming the parameter), where it read them

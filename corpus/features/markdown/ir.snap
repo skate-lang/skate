@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 global g15 readme: string = index.readme
 global g16 untrusted: string = index.untrusted
@@ -26,44 +26,52 @@ fn index.linesOf(markup%0: Html): string[] {
 }
 
 fn index.main(): { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] } {
-    let article%3: Html = add(add("<article>", {
+    let article%5: Html = add(add("<article>", {
         let arg0%0: string = g15
         let arg1%1: integer = 2: integer
         let arg2%2: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%0, arg1%1)
-        call @skate.markdown.renderMarkdown(arg0%0, arg1%1, arg2%2)
+        let arg3%3: string | null = call @skate.markdown.renderMarkdown#default.idPrefix(arg0%0, arg1%1, arg2%2)
+        let arg4%4: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%0, arg1%1, arg2%2, arg3%3)
+        call @skate.markdown.renderMarkdown(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
     }), "</article>")
-    let page%9: Html = call @skate.html.Page.finish({
-        let arg0%4: string = call @skate.html.Page.create#default.language()
-        let arg1%5: string | null = call @skate.html.Page.create#default.favicon(arg0%4)
-        call @skate.html.Page.create(arg0%4, arg1%5)
+    let page%13: Html = call @skate.html.Page.finish({
+        let arg0%6: string = call @skate.html.Page.create#default.language()
+        let arg1%7: string | null = call @skate.html.Page.create#default.favicon(arg0%6)
+        call @skate.html.Page.create(arg0%6, arg1%7)
     }, record { {
-        let arg0%6: string = g15
-        let arg1%7: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%6)
-        let arg2%8: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%6, arg1%7)
-        call @skate.markdown.renderMarkdown(arg0%6, arg1%7, arg2%8)
+        let arg0%8: string = g15
+        let arg1%9: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%8)
+        let arg2%10: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%8, arg1%9)
+        let arg3%11: string | null = call @skate.markdown.renderMarkdown#default.idPrefix(arg0%8, arg1%9, arg2%10)
+        let arg4%12: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%8, arg1%9, arg2%10, arg3%11)
+        call @skate.markdown.renderMarkdown(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
     }, "Read me" })
-    let lines%10: string[] = call index.linesOf(page%9)
+    let lines%14: string[] = call index.linesOf(page%13)
     return {
-        let written%17: string[] = call index.linesOf(article%3)
-        let written%18: string[] = call @skate.array.$Item[].slice(lines%10, or_else(call @skate.array.$Item[].indexOf(lines%10, "<body>"), 0: integer), subtract(call @skate.array.$Item[].length(lines%10), 1: integer))
-        let written%19: string[] = call index.linesOf({
-            let arg0%11: string = "Tom & Jerry &amp; co"
-            let arg1%12: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%11)
-            let arg2%13: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%11, arg1%12)
-            call @skate.markdown.renderMarkdown(arg0%11, arg1%12, arg2%13)
+        let written%25: string[] = call index.linesOf(article%5)
+        let written%26: string[] = call @skate.array.$Item[].slice(lines%14, or_else(call @skate.array.$Item[].indexOf(lines%14, "<body>"), 0: integer), subtract(call @skate.array.$Item[].length(lines%14), 1: integer))
+        let written%27: string[] = call index.linesOf({
+            let arg0%15: string = "Tom & Jerry &amp; co"
+            let arg1%16: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%15)
+            let arg2%17: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%15, arg1%16)
+            let arg3%18: string | null = call @skate.markdown.renderMarkdown#default.idPrefix(arg0%15, arg1%16, arg2%17)
+            let arg4%19: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%15, arg1%16, arg2%17, arg3%18)
+            call @skate.markdown.renderMarkdown(arg0%15, arg1%16, arg2%17, arg3%18, arg4%19)
         })
-        let written%20: string[] = call index.linesOf({
-            let arg0%14: string = g16
-            let arg1%15: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%14)
-            let arg2%16: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%14, arg1%15)
-            call @skate.markdown.renderMarkdown(arg0%14, arg1%15, arg2%16)
+        let written%28: string[] = call index.linesOf({
+            let arg0%20: string = g16
+            let arg1%21: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%20)
+            let arg2%22: boolean = call @skate.markdown.renderMarkdown#default.linkHeadings(arg0%20, arg1%21)
+            let arg3%23: string | null = call @skate.markdown.renderMarkdown#default.idPrefix(arg0%20, arg1%21, arg2%22)
+            let arg4%24: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%20, arg1%21, arg2%22, arg3%23)
+            call @skate.markdown.renderMarkdown(arg0%20, arg1%21, arg2%22, arg3%23, arg4%24)
         })
-        record { written%19, written%17, written%18, written%20 }
+        record { written%27, written%25, written%26, written%28 }
     }
 }
 
 fn index.readme(): string {
-    return "# Read me\n\nSome *words* and [a link](https://example.com).\n\n###### Deep\n"
+    return "# Read me\n\nSome *words* and [a link](https://example.com) and [a page](/docs).\n\n###### Deep\n"
 }
 
 fn index.untrusted(): string {

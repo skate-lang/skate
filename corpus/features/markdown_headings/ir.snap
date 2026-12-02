@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); an id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, and other braces stay as text; `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, `[` and `]` percent-encoded in its fragment, and leaves one without an id as it was"
+description: "`listHeadings` gives a Markdown text's headings in order, each with its level after `topHeading`, its words without their markup, and the id `renderMarkdown` gives it (`null` without a written `{#id}`, and on a heading that repeats an earlier one's); an id is ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, and other braces stay as text; with no `idPrefix` no heading has an id, and with one each id starts with it; `renderMarkdown(…, linkHeadings = true)` ends each heading that has an id with a link to it, `[` and `]` percent-encoded in its fragment, and leaves one without an id as it was"
 ---
 global g15 notes: string = index.notes
 
@@ -24,21 +24,36 @@ fn index.linesOf(markup%0: Html): string[] {
     }
 }
 
-fn index.main(): { atOne: Heading[], linked: string[], listed: Heading[] } {
+fn index.main(): { atOne: Heading[], linked: string[], listed: Heading[], noPrefix: Heading[], prefixed: Heading[] } {
     return {
-        let written%5: Heading[] = call @skate.markdown.listHeadings(g15, 2: integer)
-        let written%6: Heading[] = {
+        let written%14: Heading[] = call @skate.markdown.listHeadings(g15, 2: integer, coerce("" to string | null))
+        let written%15: Heading[] = {
             let arg0%0: string = "# A\n\n## B {#b}\n"
-            let arg1%1: integer = call @skate.markdown.listHeadings#default.topHeading(arg0%0)
-            call @skate.markdown.listHeadings(arg0%0, arg1%1)
+            let arg2%1: string | null = coerce("" to string | null)
+            let arg1%2: integer = call @skate.markdown.listHeadings#default.topHeading(arg0%0)
+            call @skate.markdown.listHeadings(arg0%0, arg1%2, arg2%1)
         }
-        let written%7: string[] = call index.linesOf({
-            let arg0%2: string = g15
-            let arg2%3: boolean = true
-            let arg1%4: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%2)
-            call @skate.markdown.renderMarkdown(arg0%2, arg1%4, arg2%3)
+        let written%16: Heading[] = {
+            let arg0%3: string = "# A\n\n## B {#b}\n"
+            let arg1%4: integer = call @skate.markdown.listHeadings#default.topHeading(arg0%3)
+            let arg2%5: string | null = call @skate.markdown.listHeadings#default.idPrefix(arg0%3, arg1%4)
+            call @skate.markdown.listHeadings(arg0%3, arg1%4, arg2%5)
+        }
+        let written%17: Heading[] = {
+            let arg0%6: string = "# A\n\n## B {#b}\n"
+            let arg2%7: string | null = coerce("notes-" to string | null)
+            let arg1%8: integer = call @skate.markdown.listHeadings#default.topHeading(arg0%6)
+            call @skate.markdown.listHeadings(arg0%6, arg1%8, arg2%7)
+        }
+        let written%18: string[] = call index.linesOf({
+            let arg0%9: string = g15
+            let arg2%10: boolean = true
+            let arg3%11: string | null = coerce("" to string | null)
+            let arg1%12: integer = call @skate.markdown.renderMarkdown#default.topHeading(arg0%9)
+            let arg4%13: string = call @skate.markdown.renderMarkdown#default.linkRel(arg0%9, arg1%12, arg2%10, arg3%11)
+            call @skate.markdown.renderMarkdown(arg0%9, arg1%12, arg2%10, arg3%11, arg4%13)
         })
-        record { written%6, written%7, written%5 }
+        record { written%15, written%18, written%14, written%16, written%17 }
     }
 }
 

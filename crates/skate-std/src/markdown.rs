@@ -10,18 +10,22 @@
 //!   by `skate-html`, the same functions a URL hole uses. A link whose
 //!   URL fails is its text alone, and an image is its alt text, unless
 //!   its URL is `https` or relative (an `http` image would say who's
-//!   reading in plain text, and the check refuses `data:` anyway);
+//!   reading in plain text, and the check refuses `data:` anyway), and
+//!   not `//host`; a link to another site gets `linkRel`;
 //! - a code block's language is kept only if it's letters, digits, `+`
 //!   and `-`, since it becomes a class;
 //! - a heading's level moves down by `topHeading - 1`, up to `<h6>`;
-//! - a heading that ends in a written `{#id}` gets that `id`, the first
-//!   time the id is used (see [`add_written_ids`]);
+//! - a heading that ends in a written `{#id}` loses the braces, and with
+//!   an `idPrefix` gets the prefix and that `id`, the first time the id
+//!   is used (see [`add_written_ids`]); a link to `#id` gets the prefix
+//!   too;
 //! - with `linkHeadings`, a heading with an id ends in a link to it.
 //!
 //! `listHeadings` walks the same events, so a heading it lists has the
 //! level and id the rendered one has.
 //!
-//! No `id` is generated: one could shadow the page's own.
+//! No `id` is generated, and none is written without a prefix: the page
+//! owns its ids, and one from the text could shadow the page's own.
 
 use std::collections::{HashMap, HashSet};
 
@@ -38,19 +42,45 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.markdown.renderMarkdown", render_markdown),
 ];
 
-/// `renderMarkdown(text, topHeading, linkHeadings)`.
+/// `renderMarkdown(text, topHeading, linkHeadings, idPrefix, linkRel)`.
 fn render_markdown(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let top = top_heading(vm, args, "renderMarkdown")?;
     let link_headings = vm.arg(args, 2).as_bool();
-    let html = render(vm.arg(args, 0).as_str(), top, link_headings);
+    let prefix = id_prefix(vm, args, 3, "renderMarkdown")?;
+    if link_headings && prefix.is_none() {
+        return Err(Trap::new(
+            TrapKind::Panic,
+            "`renderMarkdown` can't link headings without an `idPrefix`: with none, no heading gets an id to link to. Give the text's ids a prefix of their own, such as `idPrefix = 'notes-'`, or `idPrefix = ''` for the site's own text",
+        ));
+    }
+    let rel = vm.arg(args, 4).as_str().to_string();
+    if !is_rel(&rel) {
+        return Err(Trap::new(
+            TrapKind::Panic,
+            format!(
+                "give `renderMarkdown` a `linkRel` of words of ASCII letters, digits and `-`, one space apart, such as 'nofollow ugc', or '' for none: it's {rel:?}"
+            ),
+        ));
+    }
+    let html = render(
+        vm.arg(args, 0).as_str(),
+        &Rendering {
+            top,
+            link_headings,
+            id_prefix: prefix.as_deref(),
+            link_rel: &rel,
+        },
+    );
     vm.check_limits()?;
     Ok(Value::str(html))
 }
 
-/// `listHeadings(text, topHeading)`: a `Heading` for each, in order.
+/// `listHeadings(text, topHeading, idPrefix)`: a `Heading` for each, in
+/// order.
 fn list_headings(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let top = top_heading(vm, args, "listHeadings")?;
-    let headings = find_headings(vm.arg(args, 0).as_str(), top)
+    let prefix = id_prefix(vm, args, 2, "listHeadings")?;
+    let headings = find_headings(vm.arg(args, 0).as_str(), top, prefix.as_deref())
         .into_iter()
         .map(|heading| {
             vm.std_record(
@@ -81,14 +111,66 @@ fn top_heading(vm: &Vm<'_>, args: Args, function: &str) -> Result<usize, Trap> {
     Ok(top as usize)
 }
 
+/// The `idPrefix` argument at `index`: `None`, or text an id may start
+/// with (empty, or what [`is_id`] allows).
+fn id_prefix(
+    vm: &Vm<'_>,
+    args: Args,
+    index: usize,
+    function: &str,
+) -> Result<Option<String>, Trap> {
+    let prefix = match vm.arg(args, index) {
+        Value::Null => return Ok(None),
+        other => other.as_str().to_string(),
+    };
+    if !prefix.is_empty() && !is_id(&prefix) {
+        return Err(Trap::new(
+            TrapKind::Panic,
+            format!(
+                "give `{function}` an `idPrefix` of ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, the characters an id may hold: it's {prefix:?}"
+            ),
+        ));
+    }
+    Ok(Some(prefix))
+}
+
+/// Whether `rel` is a `rel` attribute's value as `linkRel` takes it:
+/// words of ASCII letters, digits and `-`, one space apart, or nothing.
+fn is_rel(rel: &str) -> bool {
+    rel.is_empty()
+        || rel.split(' ').all(|word| {
+            !word.is_empty() && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+}
+
+/// How `render` writes a text: `renderMarkdown`'s arguments after it.
+pub(crate) struct Rendering<'a> {
+    /// The level a `#` becomes.
+    pub(crate) top: usize,
+    /// Whether a heading with an id ends in a link to itself.
+    pub(crate) link_headings: bool,
+    /// What each id the text writes starts with on the page, or `None`
+    /// for the text to write no ids.
+    pub(crate) id_prefix: Option<&'a str>,
+    /// The `rel` on a link to another site, or `""` for none.
+    pub(crate) link_rel: &'a str,
+}
+
 /// The extensions on top of CommonMark: one dialect, no switches.
 fn options() -> Options {
     Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS
 }
 
-/// `text` as HTML, `#` written as `<h{top}>`, and each heading with an
-/// id linked to itself when `link_headings` is set.
-pub(crate) fn render(text: &str, top: usize, link_headings: bool) -> String {
+/// `text` as HTML, `#` written as `<h{top}>`, each id after the prefix,
+/// and each heading with an id linked to itself when `link_headings` is
+/// set.
+pub(crate) fn render(text: &str, how: &Rendering<'_>) -> String {
+    let Rendering {
+        top,
+        link_headings,
+        id_prefix,
+        link_rel,
+    } = *how;
     let mut events = Vec::new();
     let mut parser = add_written_ids(text).into_iter();
     // Whether each open link was written: a refused one leaves out its
@@ -112,6 +194,7 @@ pub(crate) fn render(text: &str, top: usize, link_headings: bool) -> String {
                 Event::End(TagEnd::Paragraph)
             }
             Event::Start(Tag::Heading { level, id, .. }) => {
+                let id = prefixed(id.as_deref(), id_prefix).map(CowStr::from);
                 heading_id.clone_from(&id);
                 Event::Start(Tag::Heading {
                     level: shifted(level, top),
@@ -143,9 +226,16 @@ pub(crate) fn render(text: &str, top: usize, link_headings: bool) -> String {
             }) => {
                 // `<name@example.com>` is a link with the address alone.
                 let tag = if link_type == LinkType::Email {
-                    link(&format!("mailto:{dest_url}"), &title)
+                    link(&format!("mailto:{dest_url}"), &title, link_rel)
                 } else {
-                    link(&dest_url, &title)
+                    match (dest_url.strip_prefix('#'), id_prefix) {
+                        // A link to a heading in the text goes to the id
+                        // the heading has on the page.
+                        (Some(fragment), Some(prefix)) => {
+                            link(&format!("#{}{fragment}", in_fragment(prefix)), &title, "")
+                        }
+                        _ => link(&dest_url, &title, link_rel),
+                    }
                 };
                 links.push(tag.is_some());
                 match tag {
@@ -186,7 +276,7 @@ pub(crate) struct Heading {
 
 /// `text`'s headings in order, from the events `render` writes them
 /// from, so the two agree on each one's level, words and id.
-pub(crate) fn find_headings(text: &str, top: usize) -> Vec<Heading> {
+pub(crate) fn find_headings(text: &str, top: usize, id_prefix: Option<&str>) -> Vec<Heading> {
     let mut headings = Vec::new();
     let mut events = add_written_ids(text).into_iter();
     while let Some(event) = events.next() {
@@ -198,10 +288,16 @@ pub(crate) fn find_headings(text: &str, top: usize) -> Vec<Heading> {
             text: plain_text(&mut events, |event| {
                 matches!(event, Event::End(TagEnd::Heading(_)))
             }),
-            id: id.map(|id| id.to_string()),
+            id: prefixed(id.as_deref(), id_prefix),
         });
     }
     headings
+}
+
+/// The id a heading that writes `id` has on the page: none when there's
+/// no prefix, the text's ids being the page's only when it says so.
+fn prefixed(id: Option<&str>, prefix: Option<&str>) -> Option<String> {
+    Some(format!("{}{}", prefix?, id?))
 }
 
 /// The text of everything up to the event `ends` picks, as a reader
@@ -343,14 +439,33 @@ fn is_language(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-'))
 }
 
-/// The `<a>` for a link, or `None` when its URL is refused.
-fn link(url: &str, title: &str) -> Option<String> {
+/// The `<a>` for a link, or `None` when its URL is refused. A link to
+/// another site gets `rel` when there is one: not one to this site, to
+/// a place on the page, or to `mailto:` or `tel:`.
+fn link(url: &str, title: &str, rel: &str) -> Option<String> {
     let mut tag = String::from("<a href=\"");
     skate_html::escape(Context::UrlWhole, url, &mut tag)?;
     tag.push('"');
     push_title(title, &mut tag);
+    let other_site = skate_html::names_other_site(url)
+        && !matches!(
+            skate_html::url_scheme(url).as_deref(),
+            Some("mailto" | "tel")
+        );
+    if other_site && !rel.is_empty() {
+        // Letters, digits, `-` and spaces (`is_rel`): nothing to escape.
+        tag.push_str(" rel=\"");
+        tag.push_str(rel);
+        tag.push('"');
+    }
     tag.push('>');
     Some(tag)
+}
+
+/// An id's start as a URL's fragment writes it: `[` and `]` encoded, as
+/// [`link_to_heading`] writes them.
+fn in_fragment(id: &str) -> String {
+    id.replace('[', "%5B").replace(']', "%5D")
 }
 
 /// The link a heading with `id` gets to itself, after its words. Its
@@ -361,16 +476,20 @@ fn link(url: &str, title: &str) -> Option<String> {
 /// `]`, so those are percent-encoded; a browser decodes the fragment
 /// before it looks for the id.
 fn link_to_heading(id: &str) -> String {
-    let fragment = id.replace('[', "%5B").replace(']', "%5D");
+    let fragment = in_fragment(id);
     format!(
         " <a class=\"heading-link\" href=\"#{fragment}\" aria-label=\"Link to this section\">#</a>"
     )
 }
 
 /// The `<img>` for an image, or `None` when its URL isn't `https` or
-/// relative.
+/// relative. A URL that starts with two of `/` and `\` (`//host/x.png`,
+/// `/\host`, as a browser reads them) has no scheme but loads from
+/// another host, and in plain `http` from a plain page, so it's
+/// refused too.
 fn image(url: &str, title: &str, alt: &str) -> Option<String> {
-    if skate_html::url_scheme(url).is_some_and(|scheme| scheme != "https") {
+    if skate_html::names_other_site(url) && skate_html::url_scheme(url).as_deref() != Some("https")
+    {
         return None;
     }
     let mut tag = String::from("<img src=\"");
@@ -409,9 +528,141 @@ fn alt_text<'a>(parser: &mut impl Iterator<Item = Event<'a>>) -> String {
 mod tests {
     use super::*;
 
+    /// As the site's own text renders: its ids as written, no `rel`.
+    fn own(markdown: &str, top: usize, link_headings: bool) -> String {
+        render(
+            markdown,
+            &Rendering {
+                top,
+                link_headings,
+                id_prefix: Some(""),
+                link_rel: "",
+            },
+        )
+    }
+
+    /// As a visitor's text renders by default: no ids, `nofollow ugc`.
+    fn visitors(markdown: &str) -> String {
+        render(
+            markdown,
+            &Rendering {
+                top: 1,
+                link_headings: false,
+                id_prefix: None,
+                link_rel: "nofollow ugc",
+            },
+        )
+    }
+
     #[track_caller]
     fn renders(markdown: &str, html: &str) {
-        assert_eq!(render(markdown, 1, false), html, "{markdown:?}");
+        assert_eq!(own(markdown, 1, false), html, "{markdown:?}");
+    }
+
+    #[test]
+    fn without_a_prefix_no_id_is_written_and_the_braces_go() {
+        assert_eq!(
+            visitors("## Field defaults {#field-defaults}\n\n## Braces {#a b}\n"),
+            "<h2>Field defaults</h2>\n<h2>Braces {#a b}</h2>\n"
+        );
+        assert_eq!(
+            find_headings("## Field defaults {#field-defaults}\n", 1, None),
+            [heading(2, "Field defaults", None)]
+        );
+        // A link to a place on the page is left as written.
+        assert_eq!(visitors("[up](#top)\n"), "<p><a href=\"#top\">up</a></p>\n");
+    }
+
+    #[test]
+    fn a_prefix_goes_on_every_id_and_every_link_to_one() {
+        let markdown =
+            "## Install {#install}\n\n## Item {#$Item[].map}\n\nSee [install](#install).\n";
+        let how = Rendering {
+            top: 1,
+            link_headings: true,
+            id_prefix: Some("post-7-"),
+            link_rel: "nofollow ugc",
+        };
+        assert_eq!(
+            render(markdown, &how),
+            "<h2 id=\"post-7-install\">Install <a class=\"heading-link\" href=\"#post-7-install\" aria-label=\"Link to this section\">#</a></h2>\n\
+             <h2 id=\"post-7-$Item[].map\">Item <a class=\"heading-link\" href=\"#post-7-$Item%5B%5D.map\" aria-label=\"Link to this section\">#</a></h2>\n\
+             <p>See <a href=\"#post-7-install\">install</a>.</p>\n"
+        );
+        assert_eq!(
+            find_headings(markdown, 1, Some("post-7-")),
+            [
+                heading(2, "Install", Some("post-7-install")),
+                heading(2, "Item", Some("post-7-$Item[].map")),
+            ]
+        );
+        // `[` and `]` in the prefix are encoded in a link, as in an id.
+        let how = Rendering {
+            id_prefix: Some("a[1]-"),
+            ..how
+        };
+        assert_eq!(
+            render("[x](#y)\n", &how),
+            "<p><a href=\"#a%5B1%5D-y\">x</a></p>\n"
+        );
+    }
+
+    #[test]
+    fn rel_goes_only_on_a_link_to_another_site() {
+        assert_eq!(
+            visitors(
+                "[a](https://example.com) [b](http://example.com) [c](//example.com) [d](/\\example.com) [e](/docs) [f](docs) [g](#top) [h](mailto:a@example.com) [i](tel:+1) <a@example.com>\n"
+            ),
+            "<p><a href=\"https://example.com\" rel=\"nofollow ugc\">a</a> \
+             <a href=\"http://example.com\" rel=\"nofollow ugc\">b</a> \
+             <a href=\"//example.com\" rel=\"nofollow ugc\">c</a> \
+             <a href=\"/%5Cexample.com\" rel=\"nofollow ugc\">d</a> \
+             <a href=\"/docs\">e</a> <a href=\"docs\">f</a> <a href=\"#top\">g</a> \
+             <a href=\"mailto:a@example.com\">h</a> <a href=\"tel:+1\">i</a> \
+             <a href=\"mailto:a@example.com\">a@example.com</a></p>\n"
+        );
+        // `''` writes none.
+        renders(
+            "[a](https://example.com)\n",
+            "<p><a href=\"https://example.com\">a</a></p>\n",
+        );
+    }
+
+    #[test]
+    fn rel_is_words_of_letters_digits_and_dashes() {
+        for rel in ["", "nofollow", "nofollow ugc", "x-1 y"] {
+            assert!(is_rel(rel), "{rel:?}");
+        }
+        for rel in [" ", "a  b", " a", "a ", "a\"b", "a>b", "a_b", "a\tb"] {
+            assert!(!is_rel(rel), "{rel:?}");
+        }
+    }
+
+    /// Every pair of `/` and `\` a browser reads as `//`, before a host.
+    /// (Markdown reads `\/` as `/` and `\\` as `\`, so a URL's `\` before
+    /// either is written twice.)
+    #[test]
+    fn an_image_from_a_host_without_a_scheme_is_its_description() {
+        for url in [
+            "//example.com/x.png",
+            "/\\example.com/x.png",
+            "\\\\/example.com/x.png",
+            "\\\\\\\\example.com/x.png",
+        ] {
+            renders(&format!("![a cat](<{url}>)\n"), "<p>a cat</p>\n");
+        }
+        // After the URL parser's trimming, and its dropping of a tab.
+        renders("![a cat](< //example.com/x.png>)\n", "<p>a cat</p>\n");
+        renders("![a cat](</\t/example.com/x.png>)\n", "<p>a cat</p>\n");
+        // One slash, or one each side of a letter, is this site.
+        renders(
+            "![a cat](/x/y.png)\n",
+            "<p><img src=\"/x/y.png\" alt=\"a cat\" loading=\"lazy\" /></p>\n",
+        );
+        renders(
+            "![a cat](https://example.com/x.png)\n",
+            "<p><img src=\"https://example.com/x.png\" alt=\"a cat\" loading=\"lazy\" /></p>\n",
+        );
     }
 
     /// Every construct the std promises, written out element by element.
@@ -457,19 +708,19 @@ to do</li>
     fn top_heading_moves_every_level_and_stops_at_h6() {
         let markdown = "# a\n\n## b\n\n##### e\n\n###### f\n";
         assert_eq!(
-            render(markdown, 1, false),
+            own(markdown, 1, false),
             "<h1>a</h1>\n<h2>b</h2>\n<h5>e</h5>\n<h6>f</h6>\n"
         );
         assert_eq!(
-            render(markdown, 2, false),
+            own(markdown, 2, false),
             "<h2>a</h2>\n<h3>b</h3>\n<h6>e</h6>\n<h6>f</h6>\n"
         );
-        assert_eq!(render("Title\n=====\n", 6, false), "<h6>Title</h6>\n");
+        assert_eq!(own("Title\n=====\n", 6, false), "<h6>Title</h6>\n");
         // No generated `id`, even where the text would make one.
-        assert_eq!(render("# Install it\n", 2, false), "<h2>Install it</h2>\n");
+        assert_eq!(own("# Install it\n", 2, false), "<h2>Install it</h2>\n");
         // A written one moves with its heading.
         assert_eq!(
-            render("# Install it {#install}\n", 2, false),
+            own("# Install it {#install}\n", 2, false),
             "<h2 id=\"install\">Install it</h2>\n"
         );
     }
@@ -520,7 +771,7 @@ to do</li>
             "<h2 id=\"$a[0].b@c(d,e)-f_G9\">All</h2>\n",
         );
         assert_eq!(
-            find_headings("## All {#$a[0].b@c(d,e)-f_G9}\n", 1),
+            find_headings("## All {#$a[0].b@c(d,e)-f_G9}\n", 1, Some("")),
             [heading(2, "All", Some("$a[0].b@c(d,e)-f_G9"))]
         );
     }
@@ -597,7 +848,7 @@ lines {#two}
 ## Braces {#a b}
 ";
         assert_eq!(
-            find_headings(markdown, 1),
+            find_headings(markdown, 1, Some("")),
             [
                 heading(1, "code, emphasis, strong and a link", Some("Az09-_")),
                 heading(2, "Tom & Jerry", None),
@@ -607,14 +858,14 @@ lines {#two}
                 heading(2, "Braces {#a b}", None),
             ]
         );
-        assert_eq!(find_headings("No headings at all.\n", 1), []);
+        assert_eq!(find_headings("No headings at all.\n", 1, Some("")), []);
     }
 
     #[test]
     fn listed_headings_take_the_ids_render_gives() {
         let markdown = "# One {#same}\n\n## Two {#same}\n\n# Three {#other}\n";
         assert_eq!(
-            find_headings(markdown, 1),
+            find_headings(markdown, 1, Some("")),
             [
                 heading(1, "One", Some("same")),
                 heading(2, "Two", None),
@@ -627,7 +878,7 @@ lines {#two}
     fn listed_headings_move_with_top_heading_and_stop_at_six() {
         let markdown = "# a {#a}\n\n## b\n\n##### e\n\n###### f\n";
         assert_eq!(
-            find_headings(markdown, 2),
+            find_headings(markdown, 2, Some("")),
             [
                 heading(2, "a", Some("a")),
                 heading(3, "b", None),
@@ -642,7 +893,7 @@ lines {#two}
         let markdown =
             "## Install it {#install}\n\n## Plain\n\n## Again {#install}\n\n## Braces {#a b}\n";
         assert_eq!(
-            render(markdown, 2, true),
+            own(markdown, 2, true),
             "<h3 id=\"install\">Install it <a class=\"heading-link\" href=\"#install\" aria-label=\"Link to this section\">#</a></h3>\n\
              <h3>Plain</h3>\n\
              <h3>Again</h3>\n\
@@ -650,19 +901,19 @@ lines {#two}
         );
         // Off by default, so the same text has no link.
         assert_eq!(
-            render("## Install it {#install}\n", 1, false),
+            own("## Install it {#install}\n", 1, false),
             "<h2 id=\"install\">Install it</h2>\n"
         );
         // After inline markup, and in an empty heading.
         assert_eq!(
-            render("# *Snake* `case` {#snake_case-2}\n\n# {#empty}\n", 1, true),
+            own("# *Snake* `case` {#snake_case-2}\n\n# {#empty}\n", 1, true),
             "<h1 id=\"snake_case-2\"><em>Snake</em> <code>case</code> <a class=\"heading-link\" href=\"#snake_case-2\" aria-label=\"Link to this section\">#</a></h1>\n\
              <h1 id=\"empty\"> <a class=\"heading-link\" href=\"#empty\" aria-label=\"Link to this section\">#</a></h1>\n"
         );
         // A fragment can't hold `[` or `]`, so the link encodes them;
         // the rest of an item id's characters it keeps as they are.
         assert_eq!(
-            render("# All {#$a[0].b@c(d,e)-f_G9}\n", 1, true),
+            own("# All {#$a[0].b@c(d,e)-f_G9}\n", 1, true),
             "<h1 id=\"$a[0].b@c(d,e)-f_G9\">All <a class=\"heading-link\" href=\"#$a%5B0%5D.b@c(d,e)-f_G9\" aria-label=\"Link to this section\">#</a></h1>\n"
         );
     }
@@ -824,7 +1075,7 @@ lines {#two}
             let number = case["example"].as_u64().unwrap();
             let section = case["section"].as_str().unwrap();
             let markdown = case["markdown"].as_str().unwrap();
-            let got = render(markdown, 1, false);
+            let got = own(markdown, 1, false);
             assert_only_our_markup(&got, number);
             let same = even(&got) == even(case["html"].as_str().unwrap());
             let listed = RAW_HTML.contains(&number)

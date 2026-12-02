@@ -296,7 +296,7 @@ constant readVersion = (source: Source, live: bytes): Result<Version, Error> => 
             (link) => writeLink(source.minor, contents.introduction, id, link),
         );
         mutable headings: Anchor[] = [];
-        for (constant heading in listHeadings(text)) {
+        for (constant heading in listHeadings(text, idPrefix = '')) {
             constant anchor = heading.id;
             if (anchor != null && (heading.level == 2 || heading.level == 3)) {
                 headings.push(Anchor({ level: heading.level, text: heading.text, id: anchor }));
@@ -307,7 +307,7 @@ constant readVersion = (source: Source, live: bytes): Result<Version, Error> => 
             RenderedPage({
                 id,
                 title: titles[id] ?? id,
-                body: renderMarkdown(rewritten, linkHeadings = true),
+                body: renderMarkdown(rewritten, linkHeadings = true, idPrefix = '', linkRel = ''),
                 headings,
                 previous: refer(neighbours.previous),
                 next: refer(neighbours.next),
