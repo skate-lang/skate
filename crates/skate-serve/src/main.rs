@@ -1072,6 +1072,8 @@ fn run(
         server: profile.server,
         time: profile.limits.time,
         body: profile.limits.body,
+        bodies: profile.limits.bodies,
+        minimum_upload_per_second: profile.limits.minimum_upload_per_second,
         websockets: profile.websockets,
         event_streams: profile.event_streams,
         clock: skate_runtime::Clock::System,

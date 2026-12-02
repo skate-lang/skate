@@ -228,6 +228,8 @@ fn server(event_streams: EventStreamSettings, clock: Clock, shutdown_timeout: Du
         },
         time: Duration::from_secs(15),
         body: 1024,
+        bodies: 1 << 20,
+        minimum_upload_per_second: 8 << 10,
         websockets: skate_config::Config::default().profiles[0].websockets,
         event_streams,
         clock,

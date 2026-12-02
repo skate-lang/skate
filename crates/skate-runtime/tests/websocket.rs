@@ -183,6 +183,8 @@ fn server_with(server: ServerSettings, websockets: WebSocketSettings, clock: Clo
         server,
         time: Duration::from_secs(5),
         body: 1024,
+        bodies: 1 << 20,
+        minimum_upload_per_second: 8 << 10,
         websockets,
         event_streams: skate_config::Config::default().profiles[0].event_streams,
         clock,
