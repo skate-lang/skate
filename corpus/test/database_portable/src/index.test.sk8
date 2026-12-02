@@ -1,4 +1,4 @@
-import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError];
+import @skate.sql [sql, Database, DatabaseError, QueryError, RowCountError, escapeLike];
 import @skate.errors [ConnectError, DecodeError];
 import @skate.test [describe, test, assert, assertEqual];
 import @skate.json [Json];
@@ -134,6 +134,27 @@ constant handWritten = (db: Database): Result<string[], Failure> => {
     return ok(['began']);
 };
 
+// Each name a search is for beside the one a pattern that didn't
+// escape it would also take: `%` any text, `_` any one character, and
+// `C:dir` for `:\d`, the `\` read as an escape.
+constant searched = (db: Database, typed: string[]): Result<string[], Failure> => {
+    try fresh(db, 'like');
+    constant names = ['50% off', '500 pages', 'snake_case', 'snakeXcase', 'C:\\dir', 'C:dir'];
+    for (constant { index, item } in names.enumerate()) {
+        try add(db, 'like', Item({ id: index + 1, name: item, note: null, active: true }));
+    }
+    mutable found: string[] = [];
+    for (constant text in typed) {
+        constant pattern = `%{escapeLike(text)}%`;
+        constant items = try db.fetchAll(
+            Item,
+            sql`SELECT id, name, note, active FROM "like" WHERE name LIKE {pattern} ESCAPE '\' ORDER BY id`,
+        );
+        found.push(items.map((item) => item.name).join(', '));
+    }
+    return ok(found);
+};
+
 describe('rows', () => {
     test('reads what it wrote, in order, with nulls and booleans', () => {
         assertEqual(said(ordered(openDatabase())), ['1 Ada first true', '2 Grace null false']);
@@ -154,6 +175,15 @@ describe('rows', () => {
         assertEqual(
             said(misfit(openDatabase())),
             ['`id` should be `string`, but it\'s the integer 1'],
+        );
+    });
+});
+
+describe('like', () => {
+    test('matches a pattern from escapeLike as the text is written', () => {
+        assertEqual(
+            said(searched(openDatabase(), ['50%', 'e_c', ':\\d'])),
+            ['50% off', 'snake_case', 'C:\\dir'],
         );
     });
 });

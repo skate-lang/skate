@@ -195,6 +195,11 @@ do for you.
 
 ### Other changes
 
+- **`escapeLike(text)` in `@skate.sql`** writes `\` before each `\`,
+  `%` and `_`, so `` sql`… WHERE name LIKE {pattern} ESCAPE '\'` ``,
+  with `` pattern = `%{escapeLike(search)}%` ``, finds what a visitor
+  typed as written, on SQLite and PostgreSQL alike. A search for `50%`
+  matched `500 pages`.
 - **A route's literal beyond ASCII matches what a browser sends**:
   `/café` is matched, and filled, as `/caf%C3%A9`, UTF-8 in NFC. It
   matched only the raw UTF-8, which no browser sends, so such a route
