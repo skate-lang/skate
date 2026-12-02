@@ -323,11 +323,13 @@ impl Response {
     }
 }
 
+/// A `GET` as a browser on this machine sends it: `Host` is the address,
+/// one the development profile answers for.
 fn get(address: &str, path: &str, headers: &str) -> Response {
     let mut stream = std::net::TcpStream::connect(address).unwrap();
     write!(
         stream,
-        "GET {path} HTTP/1.1\r\nHost: test\r\n{headers}Connection: close\r\n\r\n"
+        "GET {path} HTTP/1.1\r\nHost: {address}\r\n{headers}Connection: close\r\n\r\n"
     )
     .unwrap();
     let mut raw = Vec::new();

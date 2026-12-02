@@ -531,9 +531,10 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         }
     }
     // Settings no request could be served under: no host names (E0779),
-    // or a body the other limits can't hold (E0780).
+    // or a body the other limits can't hold (E0780). A library has
+    // nothing to serve, which is said once it's compiled.
     let refusals = profile.check_serving();
-    if !refusals.is_empty() {
+    if !refusals.is_empty() && read.config.package.is_none() {
         return startup.refuse(
             Some((&refusals, &read.files)),
             &format!(
