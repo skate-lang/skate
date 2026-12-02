@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a package's check that refuses the program shows its code after the package's name, `@acme.table/duplicateName`, where the same check in the app's own code shows `app/`, so no package can pass for Skate or for another; its labels point at the app's lines, where the app called the package's `add`"
+---
+error[@acme.table/duplicateName]: the name alpha is added twice
+  ╭▸ src/index.sk8:8:38
+  │
+7 │ constant started = Table.create().add('alpha');
+  │                                   ─── first added here
+8 │ constant names = started.add('beta').add('alpha').check();
+  │                                      ━━━ added again
+  │
+  ╰ help: remove one of the two

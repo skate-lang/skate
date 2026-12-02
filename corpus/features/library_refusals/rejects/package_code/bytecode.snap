@@ -1,0 +1,149 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a package's check that refuses the program shows its code after the package's name, `@acme.table/duplicateName`, where the same check in the app's own code shows `app/`, so no package can pass for Skate or for another; its labels point at the app's lines, where the app called the package's `add`"
+---
+global g15 started = index.started
+global g16 names = index.names
+
+fn @acme.table.index.Table.create (packages/table/index.sk8) params=0 captures=0 frame=3
+    ; () => Table
+    0  MakeArray r1, r2, 0                  ; 12:62
+    1  MakeRecord r0, Table, r1             ; 12:51
+    2  Return r0
+
+fn @acme.table.index.Table.add (packages/table/index.sk8) params=2 captures=0 frame=14
+    ; (self: Table, name: string) => Table
+    ; r0=self r1=name r2=location r3=items r4=spread r5=index
+    0  Call r6, @skate.diagnostics.SourceLocation.readCaller ; 16:40
+    1  Move r2, r6
+    2  MakeArray r3, r8, 0                  ; 17:29
+    3  GetField r4, r0, .entries, #0        ; 17:33
+    4  LoadInt r5, 0                        ; 17:29
+    5  ArrayLen r10, r4
+    6  CmpS64 r9, r5, r10, >=
+    7  JumpIfTrue r9, -> 16
+    8  ArrayElement r11, r4, r5
+    9  Move r10, r3
+   10  Call r10, @skate.array.$Item[].push
+   11  Move r3, r11
+   12  Move r9, r10
+   13  LoadInt r9, 1
+   14  AddS64 r5, r5, r9
+   15  Jump -> 5
+   16  Move r12, r1                         ; 17:55
+   17  Move r13, r2                         ; 17:61
+   18  MakeRecord r11, Entry, r12           ; 17:53
+   19  Move r10, r3                         ; 17:29
+   20  Call r10, @skate.array.$Item[].push
+   21  Move r3, r11
+   22  Move r9, r10
+   23  Move r7, r3
+   24  MakeRecord r6, Table, r7             ; 17:18
+   25  Return r6
+
+fn @acme.table.index.Table.findDuplicates (packages/table/index.sk8) params=1 captures=0 frame=31
+    ; (self: Table) => Diagnostic[]
+    ; r0=self r1=first r2=found r3=items r4=index r5=entry r6=entry r7=earlier r8=written r9=written r10=written r11=default
+    0  MakeRecord r12, {}, r14              ; 23:50
+    1  LoadConst r13, type {}
+    2  CallNative r12, native map_from_record, 2
+    3  Move r1, r12
+    4  MakeArray r2, r12, 0                 ; 24:35
+    5  GetField r3, r0, .entries, #0        ; 25:28
+    6  LoadInt r4, 0                        ; 25:5
+    7  ArrayLen r13, r3
+    8  CmpS64 r12, r4, r13, >=
+    9  JumpIfTrue r12, -> 56
+   10  ArrayElement r5, r3, r4
+   11  LoadInt r12, 1
+   12  AddS64 r4, r4, r12
+   13  GetField r12, r5, .name, #0          ; 26:34
+   14  IndexGet r6, r1, r12                 ; 26:28
+   15  IsFailure r13, r6
+   16  JumpIfFalse r13, -> 19
+   17  LoadNull r7
+   18  Jump -> 20
+   19  UnwrapOk r7, r6
+   20  LoadNull r13                         ; 27:24
+   21  Eq r12, r7, r13                      ; 27:13
+   22  JumpIfFalse r12, -> 30
+   23  GetField r16, r5, .name, #0          ; 28:23
+   24  GetField r17, r5, .location, #1      ; 28:35
+   25  Move r15, r1                         ; 28:13
+   26  Call r15, @skate.map.Map.set         ; 28:19
+   27  Move r1, r16
+   28  Move r14, r15
+   29  Jump -> 7
+   30  LoadConst r16, "the name "           ; 34:26
+   31  GetField r17, r5, .name, #0          ; 34:37
+   32  ConcatStr r15, r16, r17              ; 34:26
+   33  LoadConst r18, " is added twice"
+   34  ConcatStr r8, r15, r18
+   35  GetField r19, r5, .location, #1      ; 35:44
+   36  LoadConst r20, "added again"         ; 35:69
+   37  MakeRecord r9, Label, r19            ; 35:32
+   38  Move r22, r7                         ; 36:45
+   39  LoadConst r23, "first added here"    ; 36:63
+   40  MakeRecord r21, Label, r22           ; 36:33
+   41  MakeArray r10, r21, 1                ; 36:26
+   42  Call r24, @skate.diagnostics.Diagnostic#default.notes ; 32:24
+   43  Move r11, r24
+   44  LoadConst r25, "duplicateName"       ; 33:23
+   45  Move r26, r8                         ; 34:26
+   46  Move r27, r9                         ; 35:32
+   47  Move r28, r10                        ; 36:26
+   48  Move r29, r11                        ; 32:24
+   49  LoadConst r30, "remove one of the two" ; 37:23
+   50  MakeRecord r14, Diagnostic, r25      ; 32:24
+   51  Move r13, r2                         ; 31:9
+   52  Call r13, @skate.array.$Item[].push  ; 31:15
+   53  Move r2, r14
+   54  Move r12, r13
+   55  Jump -> 7
+   56  Move r12, r2                         ; 41:12
+   57  Return r12
+
+fn @acme.table.index.Table.check (packages/table/index.sk8) params=1 captures=0 frame=8
+    ; (self: Table) => Table
+    ; r0=self r1=found
+    0  Copy r2, r0                          ; 47:22
+    1  Call r2, @acme.table.index.Table.findDuplicates ; 47:27
+    2  Move r1, r2
+    3  Copy r4, r1                          ; 48:23
+    4  Call r4, @skate.array.$Item[].length ; 48:29
+    5  Move r3, r4
+    6  LoadInt r5, 0                        ; 48:38
+    7  CmpS64 r2, r3, r5, >                 ; 48:23
+    8  JumpIfFalse r2, -> 12
+    9  Move r7, r1                          ; 48:12
+   10  Call r7, @skate.diagnostics.refuse   ; 48:5
+   11  Move r6, r7
+   12  Move r2, r0                          ; 49:12
+   13  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 10:38
+    1  Return r0
+
+fn index.started (src/index.sk8) params=0 captures=0 frame=4
+    ; () => Result<Table, $Error>
+    0  Call r3, @acme.table.index.Table.create ; 7:26
+    1  Move r1, r3
+    2  LoadConst r2, "alpha"                ; 7:39
+    3  Call r1, @acme.table.index.Table.add ; 7:35
+    4  Move r0, r1
+    5  Return r0
+
+fn index.names (src/index.sk8) params=0 captures=0 frame=6
+    ; () => Result<Table, $Error>
+    0  LoadGlobal r4, g15 started           ; 8:18
+    1  LoadConst r5, "beta"                 ; 8:30
+    2  Call r4, @acme.table.index.Table.add ; 8:26
+    3  Move r2, r4
+    4  LoadConst r3, "alpha"                ; 8:42
+    5  Call r2, @acme.table.index.Table.add ; 8:38
+    6  Move r1, r2
+    7  Call r1, @acme.table.index.Table.check ; 8:51
+    8  Move r0, r1
+    9  Return r0

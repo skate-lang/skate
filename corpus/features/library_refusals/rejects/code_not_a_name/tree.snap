@@ -1,0 +1,352 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Diagnostic`'s code written as a literal must be a name in lowerCamelCase, refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand or a code shaped like Skate's own can't be one"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `Diagnostic`'s code written as a literal must be a name in lowerCamelCase, refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand or a code shaped like Skate's own can't be one"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.diagnostics.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0778"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "diagnostics"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Diagnostic"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Label"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "SourceLocation"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "here"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "SourceLocation"
+      ARG_LIST
+        L_PAREN "("
+        OBJECT_EXPR
+          L_CURLY "{"
+          WHITESPACE " "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "file"
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              STRING "'src/index.sk8'"
+          COMMA ","
+          WHITESPACE " "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "line"
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "1"
+          COMMA ","
+          WHITESPACE " "
+          OBJECT_FIELD
+            NAME_REF
+              IDENT "column"
+            COLON ":"
+            WHITESPACE " "
+            LITERAL
+              INT_NUMBER "1"
+          WHITESPACE " "
+          R_CURLY "}"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "found"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    ARRAY_EXPR
+      L_BRACK "["
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Diagnostic"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "code"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'duplicate_route'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "message"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'the route is added twice'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "primary"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Label"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "location"
+                      COLON ":"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "here"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "message"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'added again'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "help"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'remove one of the two'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          R_PAREN ")"
+      COMMA ","
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Diagnostic"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "code"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'@acme.table/duplicateRoute'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "message"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'the route is added twice'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "primary"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Label"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "location"
+                      COLON ":"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "here"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "message"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'added again'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "help"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'remove one of the two'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          R_PAREN ")"
+      COMMA ","
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "Diagnostic"
+        ARG_LIST
+          L_PAREN "("
+          OBJECT_EXPR
+            L_CURLY "{"
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "code"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'E0304'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "message"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'a type mismatch'"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "primary"
+              COLON ":"
+              WHITESPACE " "
+              CALL_EXPR
+                NAME_REF
+                  IDENT "Label"
+                ARG_LIST
+                  L_PAREN "("
+                  OBJECT_EXPR
+                    L_CURLY "{"
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "location"
+                      COLON ":"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "here"
+                    COMMA ","
+                    WHITESPACE " "
+                    OBJECT_FIELD
+                      NAME_REF
+                        IDENT "message"
+                      COLON ":"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'here'"
+                    WHITESPACE " "
+                    R_CURLY "}"
+                  R_PAREN ")"
+            COMMA ","
+            WHITESPACE "\n        "
+            OBJECT_FIELD
+              NAME_REF
+                IDENT "help"
+              COLON ":"
+              WHITESPACE " "
+              LITERAL
+                STRING "'change the type'"
+            COMMA ","
+            WHITESPACE "\n    "
+            R_CURLY "}"
+          R_PAREN ")"
+      COMMA ","
+      WHITESPACE "\n"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "integer"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      FIELD_EXPR
+        NAME_REF
+          IDENT "found"
+        DOT "."
+        NAME_REF
+          IDENT "length"
+    SEMICOLON ";"
+  WHITESPACE "\n"

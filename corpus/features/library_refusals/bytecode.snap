@@ -1,0 +1,342 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a library's check is a finder that returns `Diagnostic` records, plain data a test compares, with field defaults for `related` and `notes`; `SourceLocation.readCaller()` in a library's own `add` gives the line and column of the call to that `add`, at its name, so each entry knows where it was written; in a function called by another, it gives that other's call, not its own nor the one further out; and in a handler the router runs, it gives the standard library's line"
+---
+global g15 started = index.started
+global g16 table = index.table
+global g17 bare = index.bare
+global g18 pages = index.pages
+
+fn index.Table.add (src/index.sk8) params=2 captures=0 frame=14
+    ; (self: Table, name: string) => Table
+    ; r0=self r1=name r2=location r3=items r4=spread r5=index
+    0  Call r6, @skate.diagnostics.SourceLocation.readCaller ; 14:40
+    1  Move r2, r6
+    2  MakeArray r3, r8, 0                  ; 15:29
+    3  GetField r4, r0, .entries, #0        ; 15:33
+    4  LoadInt r5, 0                        ; 15:29
+    5  ArrayLen r10, r4
+    6  CmpS64 r9, r5, r10, >=
+    7  JumpIfTrue r9, -> 16
+    8  ArrayElement r11, r4, r5
+    9  Move r10, r3
+   10  Call r10, @skate.array.$Item[].push
+   11  Move r3, r11
+   12  Move r9, r10
+   13  LoadInt r9, 1
+   14  AddS64 r5, r5, r9
+   15  Jump -> 5
+   16  Move r12, r1                         ; 15:55
+   17  Move r13, r2                         ; 15:61
+   18  MakeRecord r11, Entry, r12           ; 15:53
+   19  Move r10, r3                         ; 15:29
+   20  Call r10, @skate.array.$Item[].push
+   21  Move r3, r11
+   22  Move r9, r10
+   23  Move r7, r3
+   24  MakeRecord r6, Table, r7             ; 15:18
+   25  Return r6
+
+fn index.Table.findDuplicates (src/index.sk8) params=1 captures=0 frame=31
+    ; (self: Table) => Diagnostic[]
+    ; r0=self r1=first r2=found r3=items r4=index r5=entry r6=entry r7=earlier r8=written r9=written r10=written r11=default
+    0  MakeRecord r12, {}, r14              ; 21:50
+    1  LoadConst r13, type {}
+    2  CallNative r12, native map_from_record, 2
+    3  Move r1, r12
+    4  MakeArray r2, r12, 0                 ; 22:35
+    5  GetField r3, r0, .entries, #0        ; 23:28
+    6  LoadInt r4, 0                        ; 23:5
+    7  ArrayLen r13, r3
+    8  CmpS64 r12, r4, r13, >=
+    9  JumpIfTrue r12, -> 56
+   10  ArrayElement r5, r3, r4
+   11  LoadInt r12, 1
+   12  AddS64 r4, r4, r12
+   13  GetField r12, r5, .name, #0          ; 24:34
+   14  IndexGet r6, r1, r12                 ; 24:28
+   15  IsFailure r13, r6
+   16  JumpIfFalse r13, -> 19
+   17  LoadNull r7
+   18  Jump -> 20
+   19  UnwrapOk r7, r6
+   20  LoadNull r13                         ; 25:24
+   21  Eq r12, r7, r13                      ; 25:13
+   22  JumpIfFalse r12, -> 30
+   23  GetField r16, r5, .name, #0          ; 26:23
+   24  GetField r17, r5, .location, #1      ; 26:35
+   25  Move r15, r1                         ; 26:13
+   26  Call r15, @skate.map.Map.set         ; 26:19
+   27  Move r1, r16
+   28  Move r14, r15
+   29  Jump -> 7
+   30  LoadConst r16, "the name "           ; 32:26
+   31  GetField r17, r5, .name, #0          ; 32:37
+   32  ConcatStr r15, r16, r17              ; 32:26
+   33  LoadConst r18, " is added twice"
+   34  ConcatStr r8, r15, r18
+   35  GetField r19, r5, .location, #1      ; 33:44
+   36  LoadConst r20, "added again"         ; 33:69
+   37  MakeRecord r9, Label, r19            ; 33:32
+   38  Move r22, r7                         ; 34:45
+   39  LoadConst r23, "first added here"    ; 34:63
+   40  MakeRecord r21, Label, r22           ; 34:33
+   41  MakeArray r10, r21, 1                ; 34:26
+   42  Call r24, @skate.diagnostics.Diagnostic#default.notes ; 30:24
+   43  Move r11, r24
+   44  LoadConst r25, "duplicateName"       ; 31:23
+   45  Move r26, r8                         ; 32:26
+   46  Move r27, r9                         ; 33:32
+   47  Move r28, r10                        ; 34:26
+   48  Move r29, r11                        ; 30:24
+   49  LoadConst r30, "remove one of the two" ; 35:23
+   50  MakeRecord r14, Diagnostic, r25      ; 30:24
+   51  Move r13, r2                         ; 29:9
+   52  Call r13, @skate.array.$Item[].push  ; 29:15
+   53  Move r2, r14
+   54  Move r12, r13
+   55  Jump -> 7
+   56  Move r12, r2                         ; 39:12
+   57  Return r12
+
+fn index.readWhereCalled (src/index.sk8) params=0 captures=0 frame=2
+    ; () => SourceLocation
+    0  Call r1, @skate.diagnostics.SourceLocation.readCaller ; 59:65
+    1  Move r0, r1
+    2  Return r0
+
+fn index.callThrough (src/index.sk8) params=0 captures=0 frame=2
+    ; () => SourceLocation
+    0  Call r1, index.readWhereCalled       ; 60:46
+    1  Move r0, r1
+    2  Return r0
+
+fn index.callFromOutside (src/index.sk8) params=0 captures=0 frame=2
+    ; () => SourceLocation
+    0  Call r1, index.callThrough           ; 61:50
+    1  Move r0, r1
+    2  Return r0
+
+fn index.handleWhere (src/index.sk8) params=2 captures=0 frame=8
+    ; (request: Request<{}>, response: Response) => Result<Response, Error>
+    ; r0=request r1=response
+    0  Move r4, r1                          ; 65:8
+    1  Call r7, @skate.diagnostics.SourceLocation.readCaller ; 65:40
+    2  Move r6, r7
+    3  GetField r5, r6, .file, #0           ; 65:25
+    4  Call r4, @skate.http.$M extends Message.setText ; 65:17
+    5  Move r3, r4
+    6  MakeOk r2, r3                        ; 65:5
+    7  Return r2
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=58
+    ; () => { codes: string[], defaults: string, first: string, handled: string, helper: string, related: string }
+    ; r0=found r1=entry r2=one r3=entry r4=earlier r5=arg0 r6=arg1 r7=arg2 r8=arg3 r9=arg4 r10=arg5 r11=arg6 r12=arg0 r13=arg1 r14=arg2 r15=arg3 r16=result r17=sent r18=result
+    0  LoadGlobal r19, g16 table            ; 76:22
+    1  Call r19, index.Table.findDuplicates ; 76:28
+    2  Move r0, r19
+    3  LoadInt r19, 0                       ; 77:26
+    4  IndexGet r1, r0, r19                 ; 77:20
+    5  IsFailure r20, r1
+    6  JumpIfFalse r20, -> 9
+    7  LoadNull r2
+    8  Jump -> 10
+    9  UnwrapOk r2, r1
+   10  IsNull r21, r2
+   11  JumpIfFalse r21, -> 14
+   12  LoadConst r22, "no duplicate found"  ; 77:38
+   13  Panic r22                            ; 77:32
+   14  GetField r19, r2, .related, #3       ; 78:24
+   15  LoadInt r20, 0                       ; 78:36
+   16  IndexGet r3, r19, r20                ; 78:24
+   17  IsFailure r21, r3
+   18  JumpIfFalse r21, -> 21
+   19  LoadNull r4
+   20  Jump -> 22
+   21  UnwrapOk r4, r3
+   22  IsNull r22, r4
+   23  JumpIfFalse r22, -> 26
+   24  LoadConst r23, "no related label"    ; 78:48
+   25  Panic r23                            ; 78:42
+   26  LoadGlobal r12, g18 pages            ; 79:21
+   27  LoadConst r5, "GET"                  ; 79:51
+   28  LoadConst r6, "/"                    ; 79:58
+   29  Copy r19, r5                         ; 79:51
+   30  Copy r20, r6                         ; 79:58
+   31  Call r19, @skate.http.Request.create#default.query ; 79:36
+   32  Move r7, r19
+   33  Copy r21, r5                         ; 79:51
+   34  Copy r22, r6                         ; 79:58
+   35  Copy r23, r7                         ; 79:36
+   36  Call r21, @skate.http.Request.create#default.headers
+   37  Move r8, r21
+   38  Copy r24, r5                         ; 79:51
+   39  Copy r25, r6                         ; 79:58
+   40  Copy r26, r7                         ; 79:36
+   41  Copy r27, r8
+   42  Call r24, @skate.http.Request.create#default.body
+   43  Move r9, r24
+   44  Copy r28, r5                         ; 79:51
+   45  Copy r29, r6                         ; 79:58
+   46  Copy r30, r7                         ; 79:36
+   47  Copy r31, r8
+   48  Copy r32, r9
+   49  Call r28, @skate.http.Request.create#default.params
+   50  Move r10, r28
+   51  Copy r33, r5                         ; 79:51
+   52  Copy r34, r6                         ; 79:58
+   53  Copy r35, r7                         ; 79:36
+   54  Copy r36, r8
+   55  Copy r37, r9
+   56  Copy r38, r10
+   57  Call r33, @skate.http.Request.create#default.clientAddress
+   58  Move r11, r33
+   59  Move r39, r5                         ; 79:51
+   60  Move r40, r6                         ; 79:58
+   61  Move r41, r7                         ; 79:36
+   62  Move r42, r8
+   63  Move r43, r9
+   64  Move r44, r10
+   65  Move r45, r11
+   66  LoadConst r46, type {}
+   67  Call r39, @skate.http.Request.create ; 79:44
+   68  Move r13, r39
+   69  Call r47, @skate.test.createResponse ; 79:64
+   70  Move r14, r47
+   71  Copy r48, r12                        ; 79:21
+   72  Copy r49, r13                        ; 79:36
+   73  Copy r50, r14                        ; 79:64
+   74  Call r48, @skate.http.dispatch#default.context ; 79:21
+   75  Move r15, r48
+   76  Move r51, r12
+   77  Move r52, r13                        ; 79:36
+   78  Move r53, r14                        ; 79:64
+   79  Move r54, r15                        ; 79:21
+   80  Call r51, @skate.http.Router.dispatch ; 79:27
+   81  Move r16, r51
+   82  IsFailure r55, r16                   ; 79:21
+   83  JumpIfFalse r55, -> 87
+   84  LoadConst r56, "not dispatched"      ; 80:15
+   85  PanicWithCause r56, r16              ; 80:9
+   86  Jump -> 88                           ; 79:21
+   87  UnwrapOk r17, r16
+   88  Move r26, r0                         ; 82:16
+   89  MakeClosure r28, index.main#1        ; 82:26
+   90  Move r27, r28
+   91  Call r26, @skate.array.$Item[].map   ; 82:22
+   92  Move r20, r26
+   93  LoadGlobal r34, g17 bare             ; 83:21
+   94  GetField r33, r34, .related, #3
+   95  Call r33, @skate.array.$Item[].length ; 83:34
+   96  Move r32, r33
+   97  ToText r31, r32, s64
+   98  LoadConst r35, " related labels, "   ; 83:19
+   99  ConcatStr r30, r31, r35
+  100  LoadGlobal r39, g17 bare             ; 83:59
+  101  GetField r38, r39, .notes, #4
+  102  Call r38, @skate.array.$Item[].length ; 83:70
+  103  Move r37, r38
+  104  ToText r36, r37, s64
+  105  ConcatStr r29, r30, r36              ; 83:19
+  106  LoadConst r40, " notes"
+  107  ConcatStr r21, r29, r40
+  108  GetField r44, r2, .primary, #2       ; 84:18
+  109  GetField r43, r44, .location, #0
+  110  Call r43, @skate.diagnostics.@toString
+  111  Move r42, r43
+  112  LoadConst r45, " "                   ; 84:16
+  113  ConcatStr r41, r42, r45
+  114  GetField r47, r2, .primary, #2       ; 84:41
+  115  GetField r46, r47, .message, #1
+  116  ConcatStr r22, r41, r46              ; 84:16
+  117  GetField r48, r17, .body, #1         ; 85:25
+  118  CallNative r48, native text_from_bytes, 1 ; 85:18
+  119  Move r18, r48
+  120  IsFailure r49, r18
+  121  JumpIfFalse r49, -> 125
+  122  LoadConst r50, "the body is text"    ; 85:45
+  123  PanicWithCause r50, r18              ; 85:39
+  124  Jump -> 126                          ; 85:18
+  125  UnwrapOk r23, r18
+  126  Call r52, index.callFromOutside      ; 86:19
+  127  Move r51, r52
+  128  Call r51, @skate.diagnostics.@toString ; 86:17
+  129  Move r24, r51
+  130  GetField r55, r4, .location, #0      ; 87:20
+  131  Call r55, @skate.diagnostics.@toString
+  132  Move r54, r55
+  133  LoadConst r56, " "                   ; 87:18
+  134  ConcatStr r53, r54, r56
+  135  GetField r57, r4, .message, #1       ; 87:39
+  136  ConcatStr r25, r53, r57              ; 87:18
+  137  MakeRecord r19, { codes: string[], defaults: string, first: string, handled: string, helper: string, related: string }, r20 ; 81:12
+  138  Return r19
+
+fn index.started (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Table, $Error>
+    0  MakeArray r3, r4, 0                  ; 42:37
+    1  MakeRecord r1, Table, r3             ; 42:26
+    2  LoadConst r2, "alpha"                ; 42:47
+    3  Call r1, index.Table.add             ; 42:43
+    4  Move r0, r1
+    5  Return r0
+
+fn index.table (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<Table, $Error>
+    0  LoadGlobal r3, g15 started           ; 43:18
+    1  LoadConst r4, "beta"                 ; 43:30
+    2  Call r3, index.Table.add             ; 43:26
+    3  Move r1, r3
+    4  LoadConst r2, "alpha"                ; 43:42
+    5  Call r1, index.Table.add             ; 43:38
+    6  Move r0, r1
+    7  Return r0
+
+fn index.bare (src/index.sk8) params=0 captures=0 frame=17
+    ; () => Result<Diagnostic, $Error>
+    ; r0=written r1=default r2=default
+    0  LoadConst r6, "src/index.sk8"        ; 50:42
+    1  LoadInt r7, 1                        ; 50:65
+    2  LoadInt r8, 1                        ; 50:76
+    3  MakeRecord r4, SourceLocation, r6    ; 50:34
+    4  LoadConst r5, "here"                 ; 51:18
+    5  MakeRecord r0, Label, r4             ; 49:20
+    6  Call r9, @skate.diagnostics.Diagnostic#default.related ; 46:28
+    7  Move r1, r9
+    8  Call r10, @skate.diagnostics.Diagnostic#default.notes
+    9  Move r2, r10
+   10  LoadConst r11, "emptyTable"          ; 47:11
+   11  LoadConst r12, "the table has no names" ; 48:14
+   12  Move r13, r0                         ; 49:20
+   13  Move r14, r1                         ; 46:28
+   14  Move r15, r2
+   15  LoadConst r16, "add a name"          ; 53:11
+   16  MakeRecord r3, Diagnostic, r11       ; 46:28
+   17  Return r3
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=12
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1
+    0  LoadConst r0, type {}                ; 66:18
+    1  Move r9, r0
+    2  Call r9, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r9
+    4  LoadConst r10, type {}
+    5  Move r11, r1
+    6  Call r10, @skate.http.Routes.create<{}> ; 66:25
+    7  Move r4, r10
+    8  LoadConst r5, "GET"                  ; 66:38
+    9  LoadConst r6, "/"                    ; 66:45
+   10  MakeClosure r7, index.handleWhere    ; 66:50
+   11  LoadConst r8, type {}                ; 66:18
+   12  Call r4, @skate.http.Routes.add<{}>  ; 66:34
+   13  Move r3, r4
+   14  Call r3, @skate.http.Routes.finish   ; 66:63
+   15  Move r2, r3
+   16  Return r2
+
+fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
+    ; (diagnostic: Diagnostic) => string
+    ; r0=diagnostic
+    0  GetField r1, r0, .code, #0           ; 82:42
+    1  Return r1

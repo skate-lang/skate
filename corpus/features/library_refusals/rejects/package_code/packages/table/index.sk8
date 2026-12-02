@@ -1,0 +1,50 @@
+//! A table of names a program fills in and checks once, as it loads:
+//! the package a refusal's code is prefixed with.
+
+import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
+
+type Entry = { name: string, location: SourceLocation };
+
+/// Names added with `add`, checked by `check`.
+export type Table = { entries: Entry[] };
+
+/// An empty table.
+export constant Table.create = (): Table => Table({ entries: [] });
+
+/// A copy with `name` added, remembering the line that called `add`.
+export constant add = (self: Table, name: string): Table => {
+    constant location = SourceLocation.readCaller();
+    return Table({ entries: [...self.entries, Entry({ name, location })] });
+};
+
+/// Every name added a second time (`duplicateName`): at the line that
+/// added it again, pointing back at the line that added it first.
+export constant findDuplicates = (self: Table): Diagnostic[] => {
+    mutable first: Map<string, SourceLocation> = Map();
+    mutable found: Diagnostic[] = [];
+    for (constant entry in self.entries) {
+        constant earlier = first[entry.name];
+        if (earlier == null) {
+            first.set(entry.name, entry.location);
+            continue;
+        }
+        found.push(
+            Diagnostic({
+                code: 'duplicateName',
+                message: `the name {entry.name} is added twice`,
+                primary: Label({ location: entry.location, message: 'added again' }),
+                related: [Label({ location: earlier, message: 'first added here' })],
+                help: 'remove one of the two',
+            }),
+        );
+    }
+    return found;
+};
+
+/// The table, once no name is in it twice: refuses the program with
+/// `duplicateName` otherwise.
+export constant check = (self: Table): Table => {
+    constant found = self.findDuplicates();
+    refuse(found) if (found.length > 0);
+    return self;
+};

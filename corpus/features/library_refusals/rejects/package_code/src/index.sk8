@@ -1,0 +1,10 @@
+// feature: a package's check that refuses the program shows its code after the package's name, `@acme.table/duplicateName`, where the same check in the app's own code shows `app/`, so no package can pass for Skate or for another; its labels point at the app's lines, where the app called the package's `add`
+// describes: "@skate.diagnostics.sk8"
+// expect: refused @acme.table/duplicateName
+
+import @acme.table [Table];
+
+constant started = Table.create().add('alpha');
+constant names = started.add('beta').add('alpha').check();
+
+export constant main = (): string => 'never called';

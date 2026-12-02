@@ -1,0 +1,89 @@
+// feature: a library's check is a finder that returns `Diagnostic` records, plain data a test compares, with field defaults for `related` and `notes`; `SourceLocation.readCaller()` in a library's own `add` gives the line and column of the call to that `add`, at its name, so each entry knows where it was written; in a function called by another, it gives that other's call, not its own nor the one further out; and in a handler the router runs, it gives the standard library's line
+// describes: "@skate.diagnostics.sk8"
+// expect: { codes: ['duplicateName'], defaults: '0 related labels, 0 notes', first: 'src/index.sk8:43:38 added again', handled: '<@skate.http>', helper: 'src/index.sk8:60:46', related: 'src/index.sk8:42:43 first added here' }
+
+import @skate.diagnostics [Diagnostic, Label, SourceLocation];
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+type Entry = { name: string, location: SourceLocation };
+type Table = { entries: Entry[] };
+
+// Adds `name`, remembering the line that called `add`.
+constant add = (self: Table, name: string): Table => {
+    constant location = SourceLocation.readCaller();
+    return Table({ entries: [...self.entries, Entry({ name, location })] });
+};
+
+// Every name added a second time, at the line that added it again, with
+// the line that added it first.
+constant findDuplicates = (self: Table): Diagnostic[] => {
+    mutable first: Map<string, SourceLocation> = Map();
+    mutable found: Diagnostic[] = [];
+    for (constant entry in self.entries) {
+        constant earlier = first[entry.name];
+        if (earlier == null) {
+            first.set(entry.name, entry.location);
+            continue;
+        }
+        found.push(
+            Diagnostic({
+                code: 'duplicateName',
+                message: `the name {entry.name} is added twice`,
+                primary: Label({ location: entry.location, message: 'added again' }),
+                related: [Label({ location: earlier, message: 'first added here' })],
+                help: 'remove one of the two',
+            }),
+        );
+    }
+    return found;
+};
+
+constant started = Table({ entries: [] }).add('alpha');
+constant table = started.add('beta').add('alpha');
+
+// A diagnostic with only the fields that have no default.
+constant bare = Diagnostic({
+    code: 'emptyTable',
+    message: 'the table has no names',
+    primary: Label({
+        location: SourceLocation({ file: 'src/index.sk8', line: 1, column: 1 }),
+        message: 'here',
+    }),
+    help: 'add a name',
+});
+
+// `readCaller` gives where the function calling it was called: where
+// `callThrough` calls `readWhereCalled`, not the `readCaller` call nor
+// where `callFromOutside` calls `callThrough`.
+constant readWhereCalled = (): SourceLocation => SourceLocation.readCaller();
+constant callThrough = (): SourceLocation => readWhereCalled();
+constant callFromOutside = (): SourceLocation => callThrough();
+
+// The file `readCaller` gives in a handler: the router's lambda called it.
+constant handleWhere = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText(SourceLocation.readCaller().file));
+constant pages = Routes.create().add('GET', '/', handleWhere).finish();
+
+export constant main = (): {
+    codes: string[],
+    defaults: string,
+    first: string,
+    handled: string,
+    helper: string,
+    related: string,
+} => {
+    constant found = table.findDuplicates();
+    constant one = found[0] ?? panic('no duplicate found');
+    constant earlier = one.related[0] ?? panic('no related label');
+    constant sent = pages.dispatch(Request.create('GET', '/'), createResponse()) ??
+        panic('not dispatched');
+    return {
+        codes: found.map((diagnostic) => diagnostic.code),
+        defaults: `{bare.related.length} related labels, {bare.notes.length} notes`,
+        first: `{one.primary.location} {one.primary.message}`,
+        handled: string(sent.body) ?? panic('the body is text'),
+        helper: `{callFromOutside()}`,
+        related: `{earlier.location} {earlier.message}`,
+    };
+};

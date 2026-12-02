@@ -1,0 +1,38 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `Diagnostic`'s code written as a literal must be a name in lowerCamelCase, refused when the program is checked: Skate puts who refused in front of it, so a package's name written by hand or a code shaped like Skate's own can't be one"
+---
+error[E0778]: `duplicate_route` can't be a diagnostic's code
+   ╭▸ src/index.sk8:11:15
+   │
+11 │         code: 'duplicate_route',
+   │               ━━━━━━━━━━━━━━━━━ not a name in lowerCamelCase
+   │
+   ╰ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
+help: write it as `'duplicateRoute'`
+   ╭╴
+11 -         code: 'duplicate_route',
+11 +         code: 'duplicateRoute',
+   ╰╴
+
+error[E0778]: `@acme.table/duplicateRoute` can't be a diagnostic's code
+   ╭▸ src/index.sk8:17:15
+   │
+17 │         code: '@acme.table/duplicateRoute',
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ not a name in lowerCamelCase
+   │
+   ╰ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
+help: write it as `'duplicateRoute'`
+   ╭╴
+17 -         code: '@acme.table/duplicateRoute',
+17 +         code: 'duplicateRoute',
+   ╰╴
+
+error[E0778]: `E0304` can't be a diagnostic's code
+   ╭▸ src/index.sk8:23:15
+   │
+23 │         code: 'E0304',
+   │               ━━━━━━━ not a name in lowerCamelCase
+   │
+   ├ note: A code is a name that starts with a lower-case letter and has only letters and digits (lowerCamelCase), such as `duplicateRoute`. When the program is refused, Skate shows it after your package's name, or `app` for the app's own code (`app/duplicateRoute`), so it can't pass for one of Skate's codes or another package's.
+   ╰ help: write a name that says what's wrong, such as `'duplicateRoute'`

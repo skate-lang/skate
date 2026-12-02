@@ -1,0 +1,25 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a check that refuses in a top-level constant stops the program loading with every diagnostic it was given, in order, each shown as a checker error is: its code after `app/`, the line it's about (the second `add` of a name) and the line it points back to (the first), each at the `add` that `readCaller` found, its note and its help"
+---
+error[app/duplicateName]: the name alpha is added twice
+   ╭▸ src/index.sk8:48:26
+   │
+47 │ constant started = Table({ entries: [] }).add('alpha').add('beta');
+   │                                           ─── first added here
+48 │ constant table = started.add('alpha').add('gamma').add('beta').check();
+   │                          ━━━ added again
+   │
+   ├ note: A name is looked up by its text, so the second could never be found.
+   ╰ help: remove one of the two
+
+error[app/duplicateName]: the name beta is added twice
+   ╭▸ src/index.sk8:48:52
+   │
+47 │ constant started = Table({ entries: [] }).add('alpha').add('beta');
+   │                                                        ─── first added here
+48 │ constant table = started.add('alpha').add('gamma').add('beta').check();
+   │                                                    ━━━ added again
+   │
+   ├ note: A name is looked up by its text, so the second could never be found.
+   ╰ help: remove one of the two

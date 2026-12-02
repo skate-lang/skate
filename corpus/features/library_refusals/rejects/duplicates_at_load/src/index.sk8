@@ -1,0 +1,50 @@
+// feature: a check that refuses in a top-level constant stops the program loading with every diagnostic it was given, in order, each shown as a checker error is: its code after `app/`, the line it's about (the second `add` of a name) and the line it points back to (the first), each at the `add` that `readCaller` found, its note and its help
+// describes: "@skate.diagnostics.sk8"
+// expect: refused app/duplicateName
+
+import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
+
+type Entry = { name: string, location: SourceLocation };
+type Table = { entries: Entry[] };
+
+// Adds `name`, remembering the line that called `add`.
+constant add = (self: Table, name: string): Table => {
+    constant location = SourceLocation.readCaller();
+    return Table({ entries: [...self.entries, Entry({ name, location })] });
+};
+
+// Every name added a second time.
+constant findDuplicates = (self: Table): Diagnostic[] => {
+    mutable first: Map<string, SourceLocation> = Map();
+    mutable found: Diagnostic[] = [];
+    for (constant entry in self.entries) {
+        constant earlier = first[entry.name];
+        if (earlier == null) {
+            first.set(entry.name, entry.location);
+            continue;
+        }
+        found.push(
+            Diagnostic({
+                code: 'duplicateName',
+                message: `the name {entry.name} is added twice`,
+                primary: Label({ location: entry.location, message: 'added again' }),
+                related: [Label({ location: earlier, message: 'first added here' })],
+                notes: ['A name is looked up by its text, so the second could never be found.'],
+                help: 'remove one of the two',
+            }),
+        );
+    }
+    return found;
+};
+
+// The table, once no name is in it twice.
+constant check = (self: Table): Table => {
+    constant found = self.findDuplicates();
+    refuse(found) if (found.length > 0);
+    return self;
+};
+
+constant started = Table({ entries: [] }).add('alpha').add('beta');
+constant table = started.add('alpha').add('gamma').add('beta').check();
+
+export constant main = (): string => 'never called';

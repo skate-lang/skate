@@ -1,0 +1,79 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a check that refuses in a top-level constant stops the program loading with every diagnostic it was given, in order, each shown as a checker error is: its code after `app/`, the line it's about (the second `add` of a name) and the line it points back to (the first), each at the `add` that `readCaller` found, its note and its help"
+---
+global g15 started: Table = index.started
+global g16 table: Table = index.table
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.Table.add(self%0: Table, name%1: string): Table {
+    let location%2: SourceLocation = call @skate.diagnostics.SourceLocation.readCaller()
+    return Table { {
+        let mutable items%3: Entry[] = []: Entry[]
+        let spread%4: Entry[] = self%0.entries#0
+        let mutable index%5: integer = 0: integer
+        loop {
+            if greater_equal(index%5, length(spread%4)) {
+                break
+            }
+            call_mutating @skate.array.$Item[].push(items%3, element(spread%4, index%5)) into items%3
+            index%5 = add(index%5, 1: integer)
+        }
+        call_mutating @skate.array.$Item[].push(items%3, Entry { name%1, location%2 }) into items%3
+        items%3
+    } }
+}
+
+fn index.Table.findDuplicates(self%0: Table): Diagnostic[] {
+    let mutable first%1: Map<string, SourceLocation> = map_from_record(record {  }, type {})
+    let mutable found%2: Diagnostic[] = []: Diagnostic[]
+    let items%3: Entry[] = self%0.entries#0
+    let mutable index%4: integer = 0: integer
+    loop {
+        if greater_equal(index%4, length(items%3)) {
+            break
+        }
+        let entry%5: Entry = element(items%3, index%4)
+        index%4 = add(index%4, 1: integer)
+        let earlier%7: SourceLocation | null = {
+            let entry%6: Result<SourceLocation, MissingKey> = get(first%1, entry%5.name#0)
+            if(is_failure(entry%6), coerce(null to SourceLocation | null), coerce(unwrap_ok(entry%6) to SourceLocation | null))
+        }
+        if equal(earlier%7, null) {
+            call_mutating @skate.map.Map.set(first%1, entry%5.name#0, entry%5.location#1) into first%1
+            continue
+        }
+        call_mutating @skate.array.$Item[].push(found%2, Diagnostic { "duplicateName", add(add("the name ", entry%5.name#0), " is added twice"), Label { entry%5.location#1, "added again" }, [Label { downcast(earlier%7 to SourceLocation), "first added here" }]: Label[], ["A name is looked up by its text, so the second could never be found."]: string[], "remove one of the two" }) into found%2
+    }
+    return found%2
+}
+
+fn index.Table.check(self%0: Table): Table {
+    let found%1: Diagnostic[] = call index.Table.findDuplicates(self%0)
+    if greater(call @skate.array.$Item[].length(found%1), 0: integer) {
+        call @skate.diagnostics.refuse(found%1)
+    }
+    return self%0
+}
+
+fn index.main(): string {
+    return "never called"
+}
+
+fn index.started(): Table {
+    return call index.Table.add(call index.Table.add(Table { []: Entry[] }, "alpha"), "beta")
+}
+
+fn index.table(): Table {
+    return call index.Table.check(call index.Table.add(call index.Table.add(call index.Table.add(g15, "alpha"), "gamma"), "beta"))
+}

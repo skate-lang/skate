@@ -89,18 +89,26 @@ pub fn list_cases() -> Vec<Case> {
 /// `skate.toml` or a `src/index.sk8`. A case leaves `skate.toml` out
 /// unless it's about what the file says, and its harness loads it with
 /// [`Project::load_case`], as if the file named only this Skate's
-/// version; so the folder, not the file, is what marks a case.
+/// version; so the folder, not the file, is what marks a case. A case's
+/// `packages/` folder holds the libraries it depends on by path, each
+/// with a `skate.toml` of its own, which are part of the case and not
+/// cases.
 pub fn list_case_folders(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        if dir.join("skate.toml").is_file() || dir.join("src/index.sk8").is_file() {
+        let case = dir.join("skate.toml").is_file() || dir.join("src/index.sk8").is_file();
+        if case {
             found.push(dir.clone());
         }
         for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             let path = entry.path();
-            // A project's own code holds no other project.
-            if path.is_dir() && path.file_name().is_some_and(|name| name != "src") {
+            // A project's own code holds no other project, nor do the
+            // packages a case depends on.
+            let held = path
+                .file_name()
+                .is_some_and(|name| name == "src" || (case && name == "packages"));
+            if path.is_dir() && !held {
                 stack.push(path);
             }
         }
