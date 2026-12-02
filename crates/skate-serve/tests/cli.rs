@@ -1243,6 +1243,19 @@ fn requests_the_server_refuses_are_logged() {
     assert!(broken.starts_with("HTTP/1.1 400"), "{broken}");
     let garbage = server.raw(b"NOT A REQUEST\r\n\r\n");
     assert!(garbage.starts_with("HTTP/1.1 400"), "{garbage}");
+    // A control character written as itself in the target never reaches
+    // `rawPath`: ESC, DEL, a tab and a lone carriage return.
+    for target in [&b"/a\x1bb"[..], b"/a\x7fb", b"/a\tb", b"/a\rb", b"/?q=\x01"] {
+        let mut request = b"GET ".to_vec();
+        request.extend_from_slice(target);
+        request.extend_from_slice(b" HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+        let reply = server.raw(&request);
+        assert!(
+            reply.starts_with("HTTP/1.1 400"),
+            "{:?}: {reply}",
+            String::from_utf8_lossy(target)
+        );
+    }
     let log = server.log_with(&[
         "POST /upload 413 ",
         "GET /elsewhere 421 ",
