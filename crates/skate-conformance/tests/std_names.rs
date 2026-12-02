@@ -96,6 +96,7 @@ const VERBS: &[&str] = &[
     "read",
     "redirect",
     "reduce",
+    "refuse",
     "release",
     "remove",
     "render",
