@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 use skate_config::Destination;
+use skate_config::cidr::Cidr;
 use skate_log::Level;
 use skate_vm::{Args, Resource, Trap, Value, Vm};
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
@@ -474,42 +475,61 @@ fn host_header(client: &Client) -> String {
 /// by the IPv4 address it carries; the deprecated IPv4-compatible
 /// `::a.b.c.d` is refused whole.
 fn is_private(address: IpAddr) -> bool {
-    match address {
-        IpAddr::V4(v4) => {
-            let [a, b, c, _] = v4.octets();
-            v4.is_loopback()
-                || v4.is_private()
-                || v4.is_link_local()
-                || v4.is_unspecified()
-                || v4.is_multicast()
-                || a == 0
-                || a >= 240
-                || a == 100 && (64..128).contains(&b)
-                || a == 198 && (b == 18 || b == 19)
-                || a == 192 && b == 0 && c == 0
-        }
-        IpAddr::V6(v6) => {
-            let segments = v6.segments();
-            let carried = |high: u16, low: u16| {
-                let [a, b] = high.to_be_bytes();
-                let [c, d] = low.to_be_bytes();
-                is_private(IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d)))
-            };
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (segments[0] & 0xfe00) == 0xfc00
-                || (segments[0] & 0xffc0) == 0xfe80
-                || v6
-                    .to_ipv4_mapped()
-                    .is_some_and(|v4| is_private(IpAddr::V4(v4)))
-                // IPv4-compatible: the first 96 bits are zero.
-                || segments[..6] == [0; 6]
-                || segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] && carried(segments[6], segments[7])
-                || segments[0] == 0x2002 && carried(segments[1], segments[2])
-        }
+    if PRIVATE.iter().any(|range| range.contains(address)) {
+        return true;
     }
+    // An IPv4 address carried in the IPv6 one, judged as itself.
+    let IpAddr::V6(v6) = address else {
+        return false;
+    };
+    let carried = |high: u16, low: u16| {
+        let [a, b] = high.to_be_bytes();
+        let [c, d] = low.to_be_bytes();
+        is_private(IpAddr::V4(std::net::Ipv4Addr::new(a, b, c, d)))
+    };
+    let segments = v6.segments();
+    v6.to_ipv4_mapped()
+        .is_some_and(|v4| is_private(IpAddr::V4(v4)))
+        || CARRYING[0].contains(address) && carried(segments[6], segments[7])
+        || CARRYING[1].contains(address) && carried(segments[1], segments[2])
 }
+
+/// The ranges [`is_private`] refuses whole.
+const PRIVATE: &[Cidr] = &[
+    // "This network", and the unspecified `0.0.0.0`.
+    Cidr::v4([0, 0, 0, 0], 8),
+    Cidr::v4([10, 0, 0, 0], 8),
+    // Shared address space, carrier-grade NAT.
+    Cidr::v4([100, 64, 0, 0], 10),
+    Cidr::v4([127, 0, 0, 0], 8),
+    // Link-local.
+    Cidr::v4([169, 254, 0, 0], 16),
+    Cidr::v4([172, 16, 0, 0], 12),
+    // IETF protocol assignments.
+    Cidr::v4([192, 0, 0, 0], 24),
+    Cidr::v4([192, 168, 0, 0], 16),
+    // Benchmarking.
+    Cidr::v4([198, 18, 0, 0], 15),
+    // Multicast.
+    Cidr::v4([224, 0, 0, 0], 4),
+    // Reserved, and broadcast.
+    Cidr::v4([240, 0, 0, 0], 4),
+    // IPv4-compatible (deprecated), which holds `::` and `::1`.
+    Cidr::v6([0, 0, 0, 0, 0, 0, 0, 0], 96),
+    // Unique local.
+    Cidr::v6([0xfc00, 0, 0, 0, 0, 0, 0, 0], 7),
+    // Link-local.
+    Cidr::v6([0xfe80, 0, 0, 0, 0, 0, 0, 0], 10),
+    // Multicast.
+    Cidr::v6([0xff00, 0, 0, 0, 0, 0, 0, 0], 8),
+];
+
+/// NAT64 (the IPv4 address in its last 32 bits) and 6to4 (in the 32
+/// after its prefix): judged by the IPv4 address they carry.
+const CARRYING: [Cidr; 2] = [
+    Cidr::v6([0x64, 0xff9b, 0, 0, 0, 0, 0, 0], 96),
+    Cidr::v6([0x2002, 0, 0, 0, 0, 0, 0, 0], 16),
+];
 
 /// Finds a host's addresses for a client limited to public ones
 /// (`https://*`), refusing a host with any private address. The

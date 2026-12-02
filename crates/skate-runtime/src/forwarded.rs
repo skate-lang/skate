@@ -268,6 +268,7 @@ fn split_outside_quotes(text: &str, separator: char) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use skate_config::cidr::Cidr;
     use skate_config::{ProxyKind, TrustedProxy};
 
     fn proxies(entries: &[&str], header: ForwardedHeader) -> Proxies {
@@ -280,10 +281,7 @@ mod tests {
                         let (network, length) = entry.split_once('/').unwrap_or((entry, ""));
                         let network: IpAddr = network.parse().unwrap();
                         let full = if network.is_ipv4() { 32 } else { 128 };
-                        ProxyKind::Range {
-                            network,
-                            length: length.parse().unwrap_or(full),
-                        }
+                        ProxyKind::Range(Cidr::of(network, length.parse().unwrap_or(full)))
                     }
                 };
                 TrustedProxy { kind, at: 0..0 }

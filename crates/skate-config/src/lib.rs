@@ -23,6 +23,7 @@
 //! annotated file listing every setting, as `skate explain config`
 //! prints it.
 
+pub mod cidr;
 mod commands;
 #[cfg(test)]
 mod commands_tests;
