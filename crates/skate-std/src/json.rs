@@ -36,14 +36,71 @@ pub(crate) struct Invalid {
     reason: String,
 }
 
-/// JSON text as a `Json` value.
+/// JSON text as a `Json` value, without checking the run's limits: for
+/// text written from values the run already holds (read back from
+/// `Json.encode`), and a database's JSON column, whose text was counted
+/// as its row was read. Text from outside goes through [`parse_within`].
 pub(crate) fn parse(text: &str) -> Result<Value, Invalid> {
+    parse_checked(text, None).map_err(|stop| match stop {
+        Stop::Invalid(invalid) => invalid,
+        Stop::Limit(_) => unreachable!("nothing checks the limits"),
+    })
+}
+
+/// JSON text as a `Json` value, checking the run's limits as the tree
+/// grows: the tree is many times the size of its text (a node for each
+/// `1,`), so a large text stops near the memory limit rather than once
+/// it's parsed whole.
+pub(crate) fn parse_within(vm: &Vm<'_>, text: &str) -> Result<Result<Value, Invalid>, Trap> {
+    let check = |pending: usize| {
+        vm.check_limits()?;
+        vm.room_for(pending)
+    };
+    match parse_checked(text, Some(&check)) {
+        Ok(value) => Ok(Ok(value)),
+        Err(Stop::Invalid(invalid)) => Ok(Err(invalid)),
+        Err(Stop::Limit(trap)) => Err(trap),
+    }
+}
+
+/// Why parsing stopped: the text isn't JSON, or the run reached a limit.
+enum Stop {
+    Invalid(Invalid),
+    Limit(Trap),
+}
+
+/// How many values are made between two checks of the run's limits,
+/// by the parser and by the typed decode after it.
+const CHECK_EVERY: usize = 1024;
+
+/// What an object's member takes, besides its name's text: the name and
+/// value, and its slot in the hash index.
+const MEMBER: usize = size_of::<(String, Value)>() + 2 * size_of::<usize>();
+
+/// Asked, now and then, whether the run has room for the bytes of the
+/// arrays and objects still open: they aren't counted until they close.
+type Check<'t> = &'t dyn Fn(usize) -> Result<(), Trap>;
+
+fn parse_checked(text: &str, check: Option<Check<'_>>) -> Result<Value, Stop> {
     let mut parser = Parser {
         text,
         bytes: text.as_bytes(),
         at: 0,
         depth: 0,
+        check,
+        made: 0,
+        pending: 0,
+        stopped: None,
     };
+    let parsed = parse_with(&mut parser);
+    match parser.stopped {
+        Some(trap) => Err(Stop::Limit(trap)),
+        None => parsed.map_err(Stop::Invalid),
+    }
+}
+
+fn parse_with(parser: &mut Parser<'_>) -> Result<Value, Invalid> {
+    let text = parser.text;
     if text.starts_with('\u{feff}') {
         return Err(
             parser.invalid("the text starts with a byte order mark, which JSON doesn't allow")
@@ -66,6 +123,15 @@ struct Parser<'t> {
     bytes: &'t [u8],
     at: usize,
     depth: usize,
+    /// Checks the run's limits, every [`CHECK_EVERY`] values.
+    check: Option<Check<'t>>,
+    made: usize,
+    /// The bytes of the items and members of the arrays and objects
+    /// still open, which the count doesn't see until each is made.
+    pending: usize,
+    /// The trap a check gave: parsing stops with it, whatever reason
+    /// the parser's own error then gives.
+    stopped: Option<Trap>,
 }
 
 impl Parser<'_> {
@@ -92,6 +158,15 @@ impl Parser<'_> {
     }
 
     fn value(&mut self) -> Result<Value, Invalid> {
+        self.made += 1;
+        if self.made % CHECK_EVERY == 0
+            && let Some(check) = self.check
+            // Twice: a growing buffer may have room for as many again.
+            && let Err(trap) = check(self.pending.saturating_mul(2))
+        {
+            self.stopped = Some(trap);
+            return Err(self.invalid("stopped at the run's limits"));
+        }
         let json = match self.bytes.get(self.at) {
             Some(b'{') => self.nested(Self::object)?,
             Some(b'[') => self.nested(Self::array)?,
@@ -143,11 +218,13 @@ impl Parser<'_> {
                 return Err(self.invalid("expected a value after `,`: JSON has no trailing commas"));
             }
             items.push(self.value()?);
+            self.pending += size_of::<Value>();
             self.space();
             match self.bytes.get(self.at) {
                 Some(b',') => self.at += 1,
                 Some(b']') => {
                     self.at += 1;
+                    self.pending -= items.len() * size_of::<Value>();
                     return Ok(Json::Array(items));
                 }
                 _ => {
@@ -163,6 +240,7 @@ impl Parser<'_> {
     fn object(&mut self) -> Result<Json, Invalid> {
         self.at += 1;
         let mut members = IndexMap::new();
+        let mut held = 0;
         self.space();
         if self.bytes.get(self.at) == Some(&b'}') {
             self.at += 1;
@@ -202,12 +280,16 @@ impl Parser<'_> {
             self.at += 1;
             self.space();
             let value = self.value()?;
+            let member = MEMBER + name.len();
             members.insert(name, value);
+            self.pending += member;
+            held += member;
             self.space();
             match self.bytes.get(self.at) {
                 Some(b',') => self.at += 1,
                 Some(b'}') => {
                     self.at += 1;
+                    self.pending -= held;
                     return Ok(Json::Object(members));
                 }
                 _ => {
@@ -467,16 +549,17 @@ fn issues_record(vm: &Vm<'_>, ty: Option<&TypeDesc>, type_name: &str, issues: Is
 
 /// `text` read as a value of `ty`: the value, or a failed `Result` (an
 /// `InvalidJson`, or a `DecodeError` holding every issue).
+/// A trap when the run reaches a limit while the text is read.
 pub fn decode_text(
     vm: &Vm<'_>,
     ty: &TypeDesc,
     text: &str,
     max: Option<usize>,
-) -> Result<Value, Failed> {
-    match parse(text) {
-        Ok(json) => read(vm, ty, &json, Source::Json, Paths::Pointer, max).map_err(Failed::Issues),
+) -> Result<Result<Value, Failed>, Trap> {
+    Ok(match parse_within(vm, text)? {
+        Ok(json) => read(vm, ty, &json, Source::Json, Paths::Pointer, max)?.map_err(Failed::Issues),
         Err(invalid) => Err(Failed::Invalid(invalid_json(vm, text, invalid))),
-    }
+    })
 }
 
 /// Why a decode of text failed: the text wasn't JSON (the failed
@@ -497,7 +580,7 @@ pub fn decode_form(
     value: &Value,
     multipart: bool,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
     let from = if multipart {
         Source::Multipart
     } else {
@@ -514,14 +597,18 @@ pub fn decode_query(
     ty: &TypeDesc,
     value: &Value,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
     read(vm, ty, value, Source::Query, Paths::Names, max)
 }
 
 /// A route's values, read from text into the parameters' type: a
 /// repeated parameter arrives as an array, an absent optional one as
 /// `null`. Paths in issues are the parameters' names.
-pub fn decode_path(vm: &Vm<'_>, ty: &TypeDesc, value: &Value) -> Result<Value, Issues> {
+pub fn decode_path(
+    vm: &Vm<'_>,
+    ty: &TypeDesc,
+    value: &Value,
+) -> Result<Result<Value, Issues>, Trap> {
     read(vm, ty, value, Source::Path, Paths::Names, Some(100))
 }
 
@@ -533,7 +620,7 @@ pub fn decode_environment(
     ty: &TypeDesc,
     value: &Value,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
     // A variable is named `PORT`: there is no document for a pointer to
     // point into.
     read(vm, ty, value, Source::Environment, Paths::Names, max)
@@ -548,7 +635,7 @@ pub fn decode_parameters(
     ty: &TypeDesc,
     value: &Value,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
     read(vm, ty, value, Source::Json, Paths::Names, max)
 }
 
@@ -564,7 +651,7 @@ pub fn decode_toml(
     ty: &TypeDesc,
     value: &Value,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
     read(vm, ty, value, Source::Toml, Paths::Pointer, max)
 }
 
@@ -624,6 +711,8 @@ enum Paths {
     Names,
 }
 
+/// A tree read as a value of `ty`: the value or its issues, or a trap
+/// when the run reaches a limit while the value is made.
 fn read(
     vm: &Vm<'_>,
     ty: &TypeDesc,
@@ -631,17 +720,31 @@ fn read(
     from: Source,
     paths: Paths,
     max: Option<usize>,
-) -> Result<Value, Issues> {
+) -> Result<Result<Value, Issues>, Trap> {
+    let checks = Checks::default();
     let mut decoding = Decoding {
         vm,
         from,
         paths,
         issues: Issues::new(max),
+        checks: &checks,
     };
-    match decoding.decode(ty, value, "") {
+    let decoded = decoding.decode(ty, value, "");
+    if let Some(trap) = checks.stopped.take() {
+        return Err(trap);
+    }
+    Ok(match decoded {
         Some(value) if decoding.issues.is_empty() => Ok(value),
         _ => Err(decoding.issues),
-    }
+    })
+}
+
+/// The run's limits, checked as a decode makes values: shared by the
+/// trial decodes a union or a secret makes, which can read as much.
+#[derive(Default)]
+struct Checks {
+    made: std::cell::Cell<usize>,
+    stopped: std::cell::Cell<Option<Trap>>,
 }
 
 /// Runs a `Validator`'s rules on a decoded value, adding an issue for
@@ -837,9 +940,26 @@ struct Decoding<'v, 'a> {
     from: Source,
     paths: Paths,
     issues: Issues,
+    checks: &'v Checks,
 }
 
 impl Decoding<'_, '_> {
+    /// Whether the run has reached a limit: checked every
+    /// [`CHECK_EVERY`] values, and once it has, every decode stops.
+    fn is_stopped(&self) -> bool {
+        let made = self.checks.made.get() + 1;
+        self.checks.made.set(made);
+        if made % CHECK_EVERY == 0
+            && let Err(trap) = self.vm.check_limits()
+        {
+            self.checks.stopped.set(Some(trap));
+        }
+        let stopped = self.checks.stopped.take();
+        let is = stopped.is_some();
+        self.checks.stopped.set(stopped);
+        is
+    }
+
     /// `path` and then the member `name`: `/lines` and `price` make
     /// `/lines/price`; `~` and `/` in a name are written `~0` and `~1`.
     fn member(&self, path: &str, name: &str) -> String {
@@ -890,7 +1010,7 @@ impl Decoding<'_, '_> {
     /// what was wrong added to the issues. Every member and item is
     /// read, so one decode reports everything; nothing is half-filled.
     fn decode(&mut self, ty: &TypeDesc, value: &Value, path: &str) -> Option<Value> {
-        if self.issues.truncated {
+        if self.issues.truncated || self.is_stopped() {
             return None;
         }
         // A secret is read as what it holds, then wrapped, from every
@@ -902,6 +1022,7 @@ impl Decoding<'_, '_> {
                 from: self.from,
                 paths: self.paths,
                 issues: Issues::new(Some(1)),
+                checks: self.checks,
             };
             return match trial.decode(inner, value, path) {
                 Some(found) if trial.issues.is_empty() => Some(Value::secret(found)),
@@ -969,6 +1090,7 @@ impl Decoding<'_, '_> {
                         from: self.from,
                         paths: self.paths,
                         issues: Issues::new(Some(1)),
+                        checks: self.checks,
                     };
                     if let Some(found) = trial.decode(member, value, path)
                         && trial.issues.is_empty()
@@ -1763,7 +1885,7 @@ fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let text = vm.arg(args, 1).as_str().to_string();
     let max = max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
-    match decode_text(vm, &ty, &text, max) {
+    match decode_text(vm, &ty, &text, max)? {
         Err(Failed::Invalid(failure)) => Ok(failure),
         Err(Failed::Issues(issues)) => Ok(issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
@@ -1851,7 +1973,7 @@ pub(crate) fn read_as_type(
     ty: &TypeDesc,
     json: &Value,
 ) -> Result<Option<Value>, Trap> {
-    match read(vm, ty, json, Source::Json, Paths::Pointer, Some(1)) {
+    match read(vm, ty, json, Source::Json, Paths::Pointer, Some(1))? {
         Ok(value) => gated(vm, ty, value).map(Some),
         Err(_) => Ok(None),
     }

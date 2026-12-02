@@ -769,7 +769,7 @@ fn response_json(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(Value::failure(error, Vec::new()));
     };
     let text = text.to_string();
-    match crate::json::decode_text(vm, &ty, &text, max) {
+    match crate::json::decode_text(vm, &ty, &text, max)? {
         Ok(value) => crate::json::gated(vm, &ty, value),
         Err(crate::json::Failed::Invalid(failure)) => Ok(failure),
         Err(crate::json::Failed::Issues(issues)) => {

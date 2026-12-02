@@ -193,7 +193,7 @@ fn values(pattern: &Pattern, regex: &Regex, raw_path: &str) -> Option<Value> {
 
 /// The values read into the route's type, if they fit it.
 fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Value>, Trap> {
-    let Ok(params) = crate::json::decode_path(vm, ty, values) else {
+    let Ok(params) = crate::json::decode_path(vm, ty, values)? else {
         return Ok(None);
     };
     Ok(Some(crate::json::gated(vm, ty, params)?))
