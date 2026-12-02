@@ -1425,8 +1425,9 @@ export constant app = Application.create(onRequest = respond, context = {});
         let _ = stream.read_to_end(&mut bytes);
         framed_responses(&bytes)
     };
-    // `%00` never gets this far: the server answers 400 for it.
-    for first in ["/split", "/copied?v=a%0Ab", "/copied?v=a%7Fb", "/built"] {
+    // `%00`, `%7F` and the other controls but tab, line feed and
+    // carriage return never get this far: the server answers 400.
+    for first in ["/split", "/copied?v=a%0Ab", "/copied?v=a%0Db", "/built"] {
         let responses = pipelined(first);
         assert_eq!(responses.len(), 2, "{first}: {responses:?}");
         assert_eq!(responses[0].0, 500, "{first}: {responses:?}");
@@ -1461,7 +1462,7 @@ export constant app = Application.create(onRequest = respond, context = {});
         copied,
         [
             "GET /copied 500 _ms: the value of `x-copied` holds a line feed (`\\\\n`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
-            "GET /copied 500 _ms: the value of `x-copied` holds a delete character (`\\\\u{7f}`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
+            "GET /copied 500 _ms: the value of `x-copied` holds a carriage return (`\\\\r`), which a header can't: take it out, or encode the text with `Url.encodeComponent`",
         ]
     );
     let line = refusal(&log, "GET /built 500 _ms: ");
