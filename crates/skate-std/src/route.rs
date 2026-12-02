@@ -36,6 +36,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.checkConflicts", check_conflicts),
     ("@skate.http.checkFileRoute", check_file_route),
     ("@skate.http.findContentType", find_content_type),
+    ("@skate.http.readFunctionName", read_function_name),
     ("@skate.http.readMatched", read_matched),
     ("@skate.http.routeRequest", dispatch),
     ("@skate.http.readTrustedOrigins", read_trusted_origins),
@@ -287,22 +288,65 @@ fn site(vm: &Vm<'_>, at: &Location, prefix: &str) -> Value {
 /// A table's routes, one entry per route in each.
 struct Columns {
     methods: Vec<Value>,
-    routes: Vec<Value>,
+    patterns: Vec<Value>,
     handlers: Vec<Value>,
     origins: Vec<Value>,
     sites: Vec<Value>,
+    entries: Vec<Value>,
 }
 
 impl Columns {
     fn of(vm: &Vm<'_>, routes: &Value) -> Columns {
         Columns {
             methods: items(&vm.field(routes, "methods")),
-            routes: items(&vm.field(routes, "routes")),
+            patterns: items(&vm.field(routes, "patterns")),
             handlers: items(&vm.field(routes, "handlers")),
             origins: items(&vm.field(routes, "origins")),
             sites: items(&vm.field(routes, "sites")),
+            entries: items(&vm.field(routes, "entries")),
         }
     }
+}
+
+/// A route as `router.routes` lists it: a `RouteEntry`.
+fn entry(
+    vm: &Vm<'_>,
+    method: Value,
+    pattern: &str,
+    handler: Value,
+    steps: Vec<Value>,
+    location: Value,
+) -> Value {
+    vm.std_record(
+        "RouteEntry",
+        &[
+            ("method", method),
+            ("pattern", Value::str(pattern)),
+            ("handler", handler),
+            ("steps", Value::array(steps)),
+            ("location", location),
+        ],
+    )
+}
+
+/// `readFunctionName(value)`: the name a function was defined with, as
+/// a stack trace shows it, or `null` for a lambda, whose compiled name
+/// is the enclosing function's and a number (`main#1`).
+fn read_function_name(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let Value::Closure(closure) = vm.arg(args, 0) else {
+        return Ok(Value::Null);
+    };
+    let name = vm
+        .code()
+        .functions
+        .get(closure.function as usize)
+        .map(|f| f.name.as_str())
+        .unwrap_or_default();
+    Ok(if name.is_empty() || name.contains('#') {
+        Value::Null
+    } else {
+        Value::str(name)
+    })
 }
 
 /// A copy of `routes` with its routes replaced by `columns`, the rest
@@ -313,29 +357,44 @@ fn with_routes(vm: &Vm<'_>, routes: &Value, columns: Columns) -> Value {
         &[
             ("checkOrigin", vm.field(routes, "checkOrigin")),
             ("methods", Value::array(columns.methods)),
-            ("routes", Value::array(columns.routes)),
+            ("patterns", Value::array(columns.patterns)),
             ("handlers", Value::array(columns.handlers)),
             ("origins", Value::array(columns.origins)),
             ("sites", Value::array(columns.sites)),
+            ("entries", Value::array(columns.entries)),
+            ("steps", vm.field(routes, "steps")),
             ("wrap", vm.field(routes, "wrap")),
         ],
     )
 }
 
-/// `add`'s `addRoute(method, route, handler)`: a copy with one more
-/// route, its handler already inside the table's steps, and the app's
-/// line that added it. Conflicts are `finish`'s to find, once the table
-/// is whole.
+/// `add`'s `addRoute(method, route, handler, handlerName)`: a copy with
+/// one more route, its handler already inside the table's steps, the
+/// app's line that added it, and its entry, inside the table's steps so
+/// far. Conflicts are `finish`'s to find, once the table is whole.
 fn add_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let routes = vm.arg(args, 0).clone();
     let method = vm.arg(args, 1).clone();
     let route = vm.arg(args, 2).clone();
     let handler = vm.arg(args, 3).clone();
-    route_of(&route)?;
-    let added = site(vm, &vm.app_caller(), "");
+    let handler_name = vm.arg(args, 4).clone();
+    let (source, _) = route_of(&route)?;
+    let at = vm.app_caller();
+    let added = site(vm, &at, "");
+    let location = vm.std_record(
+        "SourceLocation",
+        &[
+            ("file", Value::str(at.file.clone())),
+            ("line", Value::Int(i64::from(at.line))),
+            ("column", Value::Int(i64::from(at.column))),
+        ],
+    );
+    let steps = items(&vm.field(&routes, "steps"));
+    let listed = entry(vm, method.clone(), &source, handler_name, steps, location);
     let mut columns = Columns::of(vm, &routes);
+    columns.entries.push(listed);
     columns.methods.push(method);
-    columns.routes.push(route);
+    columns.patterns.push(route);
     columns.handlers.push(handler);
     columns.origins.push(vm.field(&routes, "checkOrigin"));
     columns.sites.push(Value::array(vec![added]));
@@ -346,7 +405,8 @@ fn add_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// each of the group's routes at its pattern under `prefix`, its
 /// handler from `handlers` (the group's, inside this table's steps), its
 /// origin setting the group's, and its sites the group's and then the
-/// app's `addRoutes`. A prefix the checker couldn't read is checked
+/// app's `addRoutes`, and its entry's steps this table's so far and then
+/// the group's. A prefix the checker couldn't read is checked
 /// here, as a panic: at load, for a top-level table, so the program
 /// doesn't start.
 fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -362,10 +422,29 @@ fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let joined_here = site(vm, &vm.app_caller(), &prefix);
     let mut columns = Columns::of(vm, &routes);
     let group_columns = Columns::of(vm, &group);
-    let members = group_columns.methods.into_iter().zip(group_columns.routes);
+    let outer_steps = items(&vm.field(&routes, "steps"));
+    let members = group_columns
+        .methods
+        .into_iter()
+        .zip(group_columns.patterns);
     for (i, (method, route)) in members.enumerate() {
         let (source, ty) = route_of(&route)?;
         let joined = skate_route::join_prefix(&prefix, &source);
+        let listed = group_columns
+            .entries
+            .get(i)
+            .ok_or_else(|| wrong("a group without the entry of each route"))?;
+        let mut steps = outer_steps.clone();
+        steps.extend(items(&vm.field(listed, "steps")));
+        let listed = entry(
+            vm,
+            method.clone(),
+            &joined,
+            vm.field(listed, "handler"),
+            steps,
+            vm.field(listed, "location"),
+        );
+        columns.entries.push(listed);
         let route = if joined == source {
             route
         } else {
@@ -383,7 +462,7 @@ fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         sites.push(joined_here.clone());
         let origin = group_columns.origins.get(i).cloned();
         columns.methods.push(method);
-        columns.routes.push(route);
+        columns.patterns.push(route);
         columns.handlers.push(handler);
         columns.origins.push(origin.unwrap_or(Value::Bool(true)));
         columns.sites.push(Value::array(sites));
@@ -415,7 +494,7 @@ fn read_sites(vm: &Vm<'_>, sites: Option<&Value>) -> Vec<(Location, String)> {
         .collect()
 }
 
-/// `finish`'s `checkConflicts(methods, routes, sites)`: every pair of
+/// `finish`'s `checkConflicts(methods, patterns, sites)`: every pair of
 /// routes for a method compared, and a panic carrying E0692 for each
 /// pair that conflicts, so a table with two mistakes says both at once.
 fn check_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
@@ -649,7 +728,7 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
     let methods = items(&vm.field(routes, "methods"));
     let mut entries = Vec::new();
     let mut types = Vec::new();
-    for (method, route) in methods.iter().zip(items(&vm.field(routes, "routes"))) {
+    for (method, route) in methods.iter().zip(items(&vm.field(routes, "patterns"))) {
         let (source, ty) = route_of(&route)?;
         entries.push(tree::Route {
             method: method.as_str().to_string(),

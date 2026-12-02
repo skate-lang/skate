@@ -84,6 +84,12 @@ do for you.
 - **`@skate.diagnostics` is a new standard-library file, for locating
   mistakes in source.** It holds `SourceLocation`, a file, line and
   column, written `src/index.sk8:15:6`.
+- **`router.routes` lists a finished route table**, one `RouteEntry`
+  per route in the order added: its method, its whole pattern (a
+  group's prefix joined), its handler's and steps' names (`null` for a
+  lambda), and the `SourceLocation` of the `add` that added it. It
+  reads the table that dispatches, so a table built in a loop or from
+  groups is listed whole; print it from a script under `skate run`.
 - **`response.setFile(file, request)` sends an embedded file** as
   `addFile` does: its content type from the extension (or
   `contentType`), an `ETag`, `Cache-Control` (`immutable = true` for a

@@ -1,0 +1,1376 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.http.sk8\" \"@skate.diagnostics.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { count: 7, lambdaHandler: true, lambdaStep: true, lines: 'GET / [] handleHome at src/index.sk8:42:6 | GET /site.css [] null at src/index.sk8:43:6 | POST /entries [timed] null at src/index.sk8:45:6 | GET /admin [timed, audited] handleHome at src/index.sk8:37:6 | DELETE /admin/users/:id [timed, audited] handleUser at src/index.sk8:38:6 | GET /admin/reports/daily [timed, audited] handleHome at src/index.sk8:34:43 | GET /users/:id [timed, null] handleUser at src/index.sk8:58:6', location: 'src/index.sk8 42 6' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFile"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "diagnostics"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "SourceLocation"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Handler"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "RouteEntry"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  TYPE_DECL
+    TYPE_KW "type"
+    WHITESPACE " "
+    NAME
+      IDENT "Context"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    RECORD_TYPE
+      L_CURLY "{"
+      WHITESPACE " "
+      RECORD_TYPE_FIELD
+        NAME
+          IDENT "site"
+        TYPE_ANNOTATION
+          COLON ":"
+          WHITESPACE " "
+          PATH_TYPE
+            NAME_REF
+              IDENT "string"
+      WHITESPACE " "
+      R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "handleHome"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE " "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'home'"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "handleUser"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+              GENERIC_ARG_LIST
+                LT "<"
+                RECORD_TYPE
+                  L_CURLY "{"
+                  WHITESPACE " "
+                  RECORD_TYPE_FIELD
+                    NAME
+                      IDENT "id"
+                    TYPE_ANNOTATION
+                      COLON ":"
+                      WHITESPACE " "
+                      PATH_TYPE
+                        NAME_REF
+                          IDENT "integer"
+                  WHITESPACE " "
+                  R_CURLY "}"
+                GT ">"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'user'"
+              R_PAREN ")"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Two steps that keep the context they're given, told apart by name."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "audited"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "next"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Handler"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Context"
+                GT ">"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Context"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "next"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "request"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "response"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "context"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "timed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Request"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "next"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Handler"
+              GENERIC_ARG_LIST
+                LT "<"
+                TYPE_VAR_TYPE
+                  TYPE_VAR "$Context"
+                GT ">"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "context"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            TYPE_VAR_TYPE
+              TYPE_VAR "$Context"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "next"
+        ARG_LIST
+          L_PAREN "("
+          NAME_REF
+            IDENT "request"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "response"
+          COMMA ","
+          WHITESPACE " "
+          NAME_REF
+            IDENT "context"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A group inside a group: the inner one's steps come after the outer"
+    WHITESPACE "\n"
+    COMMENT "// one's, and its prefix after the outer one's."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "reports"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            NAME_REF
+              IDENT "Routes"
+            DOT "."
+            NAME_REF
+              IDENT "create"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "Context"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "add"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'GET'"
+        COMMA ","
+        WHITESPACE " "
+        LITERAL
+          STRING "'/daily'"
+        COMMA ","
+        WHITESPACE " "
+        NAME_REF
+          IDENT "handleHome"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "admin"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "Routes"
+                        DOT "."
+                        NAME_REF
+                          IDENT "create"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "Context"
+                        R_PAREN ")"
+                    WHITESPACE "\n    "
+                    DOT "."
+                    NAME_REF
+                      IDENT "addStep"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "audited"
+                    R_PAREN ")"
+                WHITESPACE "\n    "
+                DOT "."
+                NAME_REF
+                  IDENT "add"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'GET'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'/'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "handleHome"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'DELETE'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/users/:id'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleUser"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "addRoutes"
+      ARG_LIST
+        L_PAREN "("
+        NAME_REF
+          IDENT "reports"
+        COMMA ","
+        WHITESPACE " "
+        NAMED_ARG
+          NAME_REF
+            IDENT "prefix"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'/reports'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        CALL_EXPR
+                          FIELD_EXPR
+                            CALL_EXPR
+                              FIELD_EXPR
+                                CALL_EXPR
+                                  FIELD_EXPR
+                                    CALL_EXPR
+                                      FIELD_EXPR
+                                        NAME_REF
+                                          IDENT "Routes"
+                                        DOT "."
+                                        NAME_REF
+                                          IDENT "create"
+                                      ARG_LIST
+                                        L_PAREN "("
+                                        NAME_REF
+                                          IDENT "Context"
+                                        R_PAREN ")"
+                                    WHITESPACE "\n    "
+                                    DOT "."
+                                    NAME_REF
+                                      IDENT "add"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      STRING "'GET'"
+                                    COMMA ","
+                                    WHITESPACE " "
+                                    LITERAL
+                                      STRING "'/'"
+                                    COMMA ","
+                                    WHITESPACE " "
+                                    NAME_REF
+                                      IDENT "handleHome"
+                                    R_PAREN ")"
+                                WHITESPACE "\n    "
+                                DOT "."
+                                NAME_REF
+                                  IDENT "addFile"
+                              ARG_LIST
+                                L_PAREN "("
+                                LITERAL
+                                  STRING "'/site.css'"
+                                COMMA ","
+                                WHITESPACE " "
+                                CALL_EXPR
+                                  NAME_REF
+                                    IDENT "embedFile"
+                                  ARG_LIST
+                                    L_PAREN "("
+                                    LITERAL
+                                      STRING "'assets/site.css'"
+                                    R_PAREN ")"
+                                R_PAREN ")"
+                            WHITESPACE "\n    "
+                            DOT "."
+                            NAME_REF
+                              IDENT "addStep"
+                          ARG_LIST
+                            L_PAREN "("
+                            NAME_REF
+                              IDENT "timed"
+                            R_PAREN ")"
+                        WHITESPACE "\n    "
+                        DOT "."
+                        NAME_REF
+                          IDENT "add"
+                      ARG_LIST
+                        L_PAREN "("
+                        WHITESPACE "\n        "
+                        LITERAL
+                          STRING "'POST'"
+                        COMMA ","
+                        WHITESPACE "\n        "
+                        LITERAL
+                          STRING "'/entries'"
+                        COMMA ","
+                        WHITESPACE "\n        "
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "request"
+                              TYPE_ANNOTATION
+                                COLON ":"
+                                WHITESPACE " "
+                                PATH_TYPE
+                                  NAME_REF
+                                    IDENT "Request"
+                            COMMA ","
+                            WHITESPACE " "
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "response"
+                              TYPE_ANNOTATION
+                                COLON ":"
+                                WHITESPACE " "
+                                PATH_TYPE
+                                  NAME_REF
+                                    IDENT "Response"
+                            R_PAREN ")"
+                          RET_TYPE
+                            COLON ":"
+                            WHITESPACE " "
+                            PATH_TYPE
+                              NAME_REF
+                                IDENT "Result"
+                              GENERIC_ARG_LIST
+                                LT "<"
+                                PATH_TYPE
+                                  NAME_REF
+                                    IDENT "Response"
+                                COMMA ","
+                                WHITESPACE " "
+                                PATH_TYPE
+                                  NAME_REF
+                                    IDENT "Error"
+                                GT ">"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE "\n            "
+                          CALL_EXPR
+                            NAME_REF
+                              IDENT "ok"
+                            ARG_LIST
+                              L_PAREN "("
+                              CALL_EXPR
+                                FIELD_EXPR
+                                  NAME_REF
+                                    IDENT "response"
+                                  DOT "."
+                                  NAME_REF
+                                    IDENT "setStatus"
+                                ARG_LIST
+                                  L_PAREN "("
+                                  LITERAL
+                                    INT_NUMBER "201"
+                                  R_PAREN ")"
+                              R_PAREN ")"
+                        COMMA ","
+                        WHITESPACE "\n    "
+                        R_PAREN ")"
+                    WHITESPACE "\n    "
+                    DOT "."
+                    NAME_REF
+                      IDENT "addRoutes"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "admin"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAMED_ARG
+                      NAME_REF
+                        IDENT "prefix"
+                      WHITESPACE " "
+                      EQ "="
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'/admin'"
+                    R_PAREN ")"
+                WHITESPACE "\n    "
+                DOT "."
+                NAME_REF
+                  IDENT "addStep"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n        "
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "request"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Request"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "response"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Response"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "next"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Handler"
+                          GENERIC_ARG_LIST
+                            LT "<"
+                            PATH_TYPE
+                              NAME_REF
+                                IDENT "Context"
+                            GT ">"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "context"
+                      TYPE_ANNOTATION
+                        COLON ":"
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Context"
+                    COMMA ","
+                    WHITESPACE "\n    "
+                    R_PAREN ")"
+                  RET_TYPE
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "Result"
+                      GENERIC_ARG_LIST
+                        LT "<"
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Response"
+                        COMMA ","
+                        WHITESPACE " "
+                        PATH_TYPE
+                          NAME_REF
+                            IDENT "Error"
+                        GT ">"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "next"
+                    ARG_LIST
+                      L_PAREN "("
+                      NAME_REF
+                        IDENT "request"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "response"
+                      COMMA ","
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "context"
+                      R_PAREN ")"
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "add"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/users/:id'"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "handleUser"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "finish"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A route as one line: method, pattern, steps and handler, and where it"
+    WHITESPACE "\n"
+    COMMENT "// was added."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describe"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "route"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "RouteEntry"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "route"
+            DOT "."
+            NAME_REF
+              IDENT "method"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "route"
+            DOT "."
+            NAME_REF
+              IDENT "pattern"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " ["
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              CALL_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "route"
+                    DOT "."
+                    NAME_REF
+                      IDENT "steps"
+                  DOT "."
+                  NAME_REF
+                    IDENT "map"
+                ARG_LIST
+                  L_PAREN "("
+                  LAMBDA_EXPR
+                    PARAM_LIST
+                      L_PAREN "("
+                      PARAM
+                        IDENT_PAT
+                          NAME
+                            IDENT "step"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    FAT_ARROW "=>"
+                    WHITESPACE " "
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "step"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'null'"
+                  R_PAREN ")"
+              DOT "."
+              NAME_REF
+                IDENT "join"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "', '"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "] "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "route"
+              DOT "."
+              NAME_REF
+                IDENT "handler"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "'null'"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " at "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "route"
+            DOT "."
+            NAME_REF
+              IDENT "location"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "count"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "integer"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lines"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lambdaHandler"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "lambdaStep"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "boolean"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "location"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "routes"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "pages"
+            DOT "."
+            NAME_REF
+              IDENT "routes"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "location"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "SourceLocation"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          BIN_EXPR
+            FIELD_EXPR
+              INDEX_EXPR
+                NAME_REF
+                  IDENT "routes"
+                L_BRACK "["
+                LITERAL
+                  INT_NUMBER "0"
+                R_BRACK "]"
+              QUESTION_DOT "?."
+              NAME_REF
+                IDENT "location"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "panic"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'no routes'"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "count"
+                COLON ":"
+                WHITESPACE " "
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "routes"
+                  DOT "."
+                  NAME_REF
+                    IDENT "length"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lines"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "routes"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        NAME_REF
+                          IDENT "describe"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "' | '"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lambdaHandler"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  FIELD_EXPR
+                    INDEX_EXPR
+                      NAME_REF
+                        IDENT "routes"
+                      L_BRACK "["
+                      LITERAL
+                        INT_NUMBER "2"
+                      R_BRACK "]"
+                    QUESTION_DOT "?."
+                    NAME_REF
+                      IDENT "handler"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  LITERAL
+                    NULL_KW "null"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "lambdaStep"
+                COLON ":"
+                WHITESPACE " "
+                BIN_EXPR
+                  PAREN_EXPR
+                    L_PAREN "("
+                    BIN_EXPR
+                      FIELD_EXPR
+                        INDEX_EXPR
+                          NAME_REF
+                            IDENT "routes"
+                          L_BRACK "["
+                          LITERAL
+                            INT_NUMBER "6"
+                          R_BRACK "]"
+                        QUESTION_DOT "?."
+                        NAME_REF
+                          IDENT "steps"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      ARRAY_EXPR
+                        L_BRACK "["
+                        R_BRACK "]"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  EQ2 "=="
+                  WHITESPACE " "
+                  ARRAY_EXPR
+                    L_BRACK "["
+                    LITERAL
+                      STRING "'timed'"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      NULL_KW "null"
+                    R_BRACK "]"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "location"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "location"
+                      DOT "."
+                      NAME_REF
+                        IDENT "file"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "location"
+                      DOT "."
+                      NAME_REF
+                        IDENT "line"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "location"
+                      DOT "."
+                      NAME_REF
+                        IDENT "column"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

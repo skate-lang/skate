@@ -29,6 +29,7 @@ import @skate.http [
     Handler,
     Routes,
     Router,
+    RouteEntry,
     HttpClient,
     SendError,
     TransferError,
@@ -51,7 +52,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -266,6 +267,10 @@ its own functions.
   methods, and refuses a cross-origin request that changes something
   once a route has taken it ([Cross-origin requests](#cross-origin)).
   A `GET` route answers `HEAD`, and the server sends `HEAD` no body.
+- **[`Router.routes`](#Router.routes) lists the finished table**, a [`RouteEntry`](#RouteEntry) per
+  route: its method, whole pattern, handler and steps by name, and
+  the line that added it. Print it from a script to see an app's
+  routes.
 - **An embedded file is served by [`Routes.addFile`](#Routes.addFile)** at a fixed path,
   `.addFile('/css/site.css', stylesheet)`: it's `add` with a handler
   that calls [`Response.setFile`](#Response.setFile), which sends the file with its content
@@ -1496,6 +1501,40 @@ inside the steps added above it, or fails with `NotFound`,
 `MethodNotAllowed` or `Forbidden`, for `response.answer` to send; a
 request no route takes runs no step.
 
+#### routes {#Router.routes}
+
+```sk8
+property routes = (self: Router<$Given>): RouteEntry[]
+```
+
+Every route of the table, one [`RouteEntry`](#RouteEntry) each, in the order they
+were added: a group's routes where `addRoutes` added them, and a
+`GET` route once, though it answers `HEAD` too. It reads the table
+that dispatches, so it's complete however the table was built, in a
+loop or by a function. To see an app's routes, print them from a
+script, `skate run src/scripts/routes.sk8`, which imports the app's
+table (`import index [pages];`) where this one declares a small one:
+
+```sk8
+import @skate.io [print];
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+constant pages = Routes.create().add('GET', '/', handleHome).finish();
+
+/// Prints each of the app's routes, and where it was added.
+export constant main = (): void => {
+    for (constant route in pages.routes) {
+        constant chain = [...route.steps, route.handler].map((name) => name ?? 'lambda').join(' → ');
+        print(`{route.method.padEnd(7)}{route.pattern.padEnd(20)}{chain}  {route.location}`);
+    }
+};
+```
+
+which prints a line per route; one inside a step, added on line 31,
+prints as
+`GET    /account            requireUser → handleAccount  src/index.sk8:31:6`.
+
 #### dispatch {#Router.dispatch}
 
 ```sk8
@@ -1516,6 +1555,25 @@ route answers `HEAD`, and the server sends `HEAD` no body.
 routes made with `Routes.create()`, whose context is `{}`:
 `pages.dispatch(request, response)`. Routes made for a context are
 always handed one (E0356 otherwise).
+
+### RouteEntry {#RouteEntry}
+
+```sk8
+type RouteEntry = {
+    method: Method,
+    pattern: string,
+    handler: string | null,
+    steps: (string | null)[],
+    location: SourceLocation,
+}
+```
+
+One route of a [`Router`](#Router), as [`Router.routes`](#Router.routes) lists it: its `method`,
+its whole `pattern` (a group's prefix joined, `/admin/users/:id`),
+the name of its `handler`, the names of the `steps` it runs inside,
+outermost first, and the `location` of the `add` or `addFile` that
+added it. A function with no name, a lambda, is `null`, in `handler`
+or among `steps`; so is the handler `addFile` makes.
 
 ### HttpClient {#HttpClient}
 

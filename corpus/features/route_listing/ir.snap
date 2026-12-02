@@ -1,0 +1,114 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+---
+global g15 reports: Routes<Context, Context> = index.reports
+global g16 admin: Routes<Context, Context> = index.admin
+global g17 pages: Router<Context> = index.pages
+
+dispatch r0 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r1 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r2 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r3 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r4 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r5 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r6 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r7 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r8 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r9 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+embedded #0 'assets/site.css': 20 bytes, sha256 eac0e790…
+
+fn index.handleHome(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "home"))
+}
+
+fn index.handleUser(request%0: Request<{ id: integer }>, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.$M extends Message.setText(response%1, "user"))
+}
+
+fn index.audited(request%0: Request, response%1: Response, next%2: Handler<$Context>, context%3: $Context): Result<Response, Error> {
+    return call_value next%2(request%0, response%1, context%3)
+}
+
+fn index.timed(request%0: Request, response%1: Response, next%2: Handler<$Context>, context%3: $Context): Result<Response, Error> {
+    return call_value next%2(request%0, response%1, context%3)
+}
+
+fn index.describe(route%0: RouteEntry): string {
+    return add(add(add(add(add(add(add(add(to_text(route%0.method#0), " "), route%0.pattern#1), " ["), call @skate.array.string[].join(call @skate.array.$Item[].map(route%0.steps#3, coerce(closure index.describe#1 [] to (item: string | null) => string)), ", ")), "] "), or_else(route%0.handler#2, "null")), " at "), call @skate.diagnostics.@toString(route%0.location#4))
+}
+
+fn index.main(): { count: integer, lambdaHandler: boolean, lambdaStep: boolean, lines: string, location: string } {
+    let routes%0: RouteEntry[] = call @skate.http.Router.routes(g17)
+    let location%3: SourceLocation = or_else({
+        let value%2: RouteEntry | null = {
+            let entry%1: Result<RouteEntry, IndexOutOfRange> = get(routes%0, 0: integer)
+            if(is_failure(entry%1), coerce(null to RouteEntry | null), coerce(unwrap_ok(entry%1) to RouteEntry | null))
+        }
+        if(test(value%2 is null), coerce(null to SourceLocation | null), coerce(downcast(value%2 to RouteEntry).location#4 to SourceLocation | null))
+    }, panic("no routes"))
+    return {
+        let written%8: integer = call @skate.array.$Item[].length(routes%0)
+        let written%9: string = call @skate.array.string[].join(call @skate.array.$Item[].map(routes%0, coerce(index.describe to (item: RouteEntry) => string)), " | ")
+        let written%10: boolean = equal({
+            let value%5: RouteEntry | null = {
+                let entry%4: Result<RouteEntry, IndexOutOfRange> = get(routes%0, 2: integer)
+                if(is_failure(entry%4), coerce(null to RouteEntry | null), coerce(unwrap_ok(entry%4) to RouteEntry | null))
+            }
+            if(test(value%5 is null), coerce(null to string | null), downcast(value%5 to RouteEntry).handler#2)
+        }, null)
+        let written%11: boolean = equal(or_else({
+            let value%7: RouteEntry | null = {
+                let entry%6: Result<RouteEntry, IndexOutOfRange> = get(routes%0, 6: integer)
+                if(is_failure(entry%6), coerce(null to RouteEntry | null), coerce(unwrap_ok(entry%6) to RouteEntry | null))
+            }
+            if(test(value%7 is null), coerce(null to (string | null)[] | null), coerce(downcast(value%7 to RouteEntry).steps#3 to (string | null)[] | null))
+        }, []: (string | null)[]), [coerce("timed" to string | null), coerce(null to string | null)]: (string | null)[])
+        let written%12: string = add(add(add(add(location%3.file#0, " "), to_text(location%3.line#1)), " "), to_text(location%3.column#2))
+        record { written%8, written%10, written%11, written%9, written%12 }
+    }
+}
+
+fn index.reports(): Routes<Context, Context> {
+    return call @skate.http.Routes.add({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(type Context, arg1%1)
+    }, coerce("GET" to Method), "/daily", coerce(index.handleHome to Handler<Context>), type {})
+}
+
+fn index.admin(): Routes<Context, Context> {
+    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%0: Context = type Context
+        let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+        call @skate.http.Routes.create(type Context, arg1%1)
+    }, index.audited), coerce("GET" to Method), "/", coerce(index.handleHome to Handler<Context>), type {}), coerce("DELETE" to Method), "/users/:id", coerce(index.handleUser to (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>), type { id: integer }), g15, "/reports")
+}
+
+fn index.pages#1(request%0: Request, response%1: Response): Result<Response, Error> {
+    return ok(call @skate.http.Response.setStatus(response%1, 201: integer))
+}
+
+fn index.pages#2(request%0: Request, response%1: Response, next%2: Handler<Context>, context%3: Context): Result<Response, Error> {
+    return call_value next%2(request%0, response%1, context%3)
+}
+
+fn index.pages(): Router<Context> {
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+        let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add({
+            let arg0%0: Context = type Context
+            let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+            call @skate.http.Routes.create(type Context, arg1%1)
+        }, coerce("GET" to Method), "/", coerce(index.handleHome to Handler<Context>), type {})
+        let arg1%3: string = "/site.css"
+        let arg2%4: EmbeddedFile = embedded #0
+        let arg3%5: string | null = call @skate.http.addFile#default.contentType(arg0%2, arg1%3, arg2%4)
+        let arg4%6: boolean = call @skate.http.addFile#default.immutable(arg0%2, arg1%3, arg2%4, arg3%5)
+        call @skate.http.Routes.addFile(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+    }, index.timed), coerce("POST" to Method), "/entries", coerce(closure index.pages#1 [] to Handler<Context>), type {}), g16, "/admin"), closure index.pages#2 []), coerce("GET" to Method), "/users/:id", coerce(index.handleUser to (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>), type { id: integer }))
+}
+
+fn index.describe#1(step%0: string | null): string {
+    return or_else(step%0, "null")
+}

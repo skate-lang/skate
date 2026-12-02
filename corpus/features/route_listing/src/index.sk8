@@ -1,0 +1,82 @@
+// feature: a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`
+// describes: "@skate.http.sk8" "@skate.diagnostics.sk8"
+// expect: { count: 7, lambdaHandler: true, lambdaStep: true, lines: 'GET / [] handleHome at src/index.sk8:42:6 | GET /site.css [] null at src/index.sk8:43:6 | POST /entries [timed] null at src/index.sk8:45:6 | GET /admin [timed, audited] handleHome at src/index.sk8:37:6 | DELETE /admin/users/:id [timed, audited] handleUser at src/index.sk8:38:6 | GET /admin/reports/daily [timed, audited] handleHome at src/index.sk8:34:43 | GET /users/:id [timed, null] handleUser at src/index.sk8:58:6', location: 'src/index.sk8 42 6' }
+
+import @skate.embed [embedFile];
+import @skate.diagnostics [SourceLocation];
+import @skate.http [Handler, Request, Response, RouteEntry, Routes];
+
+type Context = { site: string };
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('home'));
+constant handleUser = (
+    request: Request<{ id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response.setText('user'));
+
+// Two steps that keep the context they're given, told apart by name.
+constant audited = (
+    request: Request,
+    response: Response,
+    next: Handler<$Context>,
+    context: $Context,
+): Result<Response, Error> => next(request, response, context);
+constant timed = (
+    request: Request,
+    response: Response,
+    next: Handler<$Context>,
+    context: $Context,
+): Result<Response, Error> => next(request, response, context);
+
+// A group inside a group: the inner one's steps come after the outer
+// one's, and its prefix after the outer one's.
+constant reports = Routes.create(Context).add('GET', '/daily', handleHome);
+constant admin = Routes.create(Context)
+    .addStep(audited)
+    .add('GET', '/', handleHome)
+    .add('DELETE', '/users/:id', handleUser)
+    .addRoutes(reports, prefix = '/reports');
+
+constant pages = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .addFile('/site.css', embedFile('assets/site.css'))
+    .addStep(timed)
+    .add(
+        'POST',
+        '/entries',
+        (request: Request, response: Response): Result<Response, Error> =>
+            ok(response.setStatus(201)),
+    )
+    .addRoutes(admin, prefix = '/admin')
+    .addStep((
+        request: Request,
+        response: Response,
+        next: Handler<Context>,
+        context: Context,
+    ): Result<Response, Error> => next(request, response, context))
+    .add('GET', '/users/:id', handleUser)
+    .finish();
+
+// A route as one line: method, pattern, steps and handler, and where it
+// was added.
+constant describe = (route: RouteEntry): string =>
+    `{route.method} {route.pattern} [{route.steps.map((step) => step ?? 'null').join(', ')}] {route.handler ?? 'null'} at {route.location}`;
+
+export constant main = (): {
+    count: integer,
+    lines: string,
+    lambdaHandler: boolean,
+    lambdaStep: boolean,
+    location: string,
+} => {
+    constant routes = pages.routes;
+    constant location: SourceLocation = routes[0]?.location ?? panic('no routes');
+    return {
+        count: routes.length,
+        lines: routes.map(describe).join(' | '),
+        lambdaHandler: routes[2]?.handler == null,
+        lambdaStep: (routes[6]?.steps ?? []) == ['timed', null],
+        location: `{location.file} {location.line} {location.column}`,
+    };
+};

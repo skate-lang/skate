@@ -218,6 +218,10 @@
 //!   methods, and refuses a cross-origin request that changes something
 //!   once a route has taken it ([Cross-origin requests](#cross-origin)).
 //!   A `GET` route answers `HEAD`, and the server sends `HEAD` no body.
+//! - **[Router.routes] lists the finished table**, a [RouteEntry] per
+//!   route: its method, whole pattern, handler and steps by name, and
+//!   the line that added it. Print it from a script to see an app's
+//!   routes.
 //! - **An embedded file is served by [Routes.addFile]** at a fixed path,
 //!   `.addFile('/css/site.css', stylesheet)`: it's `add` with a handler
 //!   that calls [Response.setFile], which sends the file with its content
@@ -587,6 +591,7 @@
 //!   a client that isn't intercepted refuses to send.
 
 import @skate.embed [EmbeddedFile];
+import @skate.diagnostics [SourceLocation];
 import @skate.errors [ConfigurationError, ConnectError, DecodeError, Validator];
 import @skate.html [Html];
 import @skate.http.status [Status];
@@ -1446,11 +1451,11 @@ export type Handler<$Context> = (
 export type Routes<$Given, $Inner = $Given> = opaque(RouteList<$Given, $Inner>);
 
 // What a `Routes` holds: each route's method, pattern, handler (inside
-// the steps above it), origin setting and sites, side by side.
+// the steps above it), origin setting, sites and entry, side by side.
 type RouteList<$Given, $Inner> = {
     checkOrigin: boolean,
     methods: Method[],
-    routes: Route<{}>[],
+    patterns: Route<{}>[],
     handlers: Handler<$Given>[],
     // Whether `dispatch` checks the origin, for each route: the
     // `checkOrigin` of the table it was added to, which it keeps in a
@@ -1460,6 +1465,11 @@ type RouteList<$Given, $Inner> = {
     // `add` or `addFile`, then each `addRoutes` that brought it here,
     // innermost first.
     sites: RouteSite[][],
+    // Each route as `router.routes` lists it.
+    entries: RouteEntry[],
+    // The names of the steps added so far, outermost first (`null` for
+    // a lambda), for the entry of a route added now.
+    steps: (string | null)[],
     // A handler added now, inside the steps added so far.
     wrap: (handler: Handler<$Inner>) => Handler<$Given>,
 };
@@ -1484,9 +1494,24 @@ export type Router<$Given> = opaque(RouterTable<$Given>);
 // still to come.
 type RouterTable<$Given> = {
     methods: Method[],
-    routes: Route<{}>[],
+    patterns: Route<{}>[],
     handlers: Handler<$Given>[],
     origins: boolean[],
+    entries: RouteEntry[],
+};
+
+/// One route of a [Router], as [Router.routes] lists it: its `method`,
+/// its whole `pattern` (a group's prefix joined, `/admin/users/:id`),
+/// the name of its `handler`, the names of the `steps` it runs inside,
+/// outermost first, and the `location` of the `add` or `addFile` that
+/// added it. A function with no name, a lambda, is `null`, in `handler`
+/// or among `steps`; so is the handler `addFile` makes.
+export type RouteEntry = {
+    method: Method,
+    pattern: string,
+    handler: string | null,
+    steps: (string | null)[],
+    location: SourceLocation,
 };
 
 /// An empty table for handlers given a `Context`: `Routes.create(Context)`.
@@ -1501,10 +1526,12 @@ export constant Routes.create = (
 ): Routes<$Context, $Context> => Routes({
     checkOrigin,
     methods: [],
-    routes: [],
+    patterns: [],
     handlers: [],
     origins: [],
     sites: [],
+    entries: [],
+    steps: [],
     wrap: (handler: Handler<$Context>): Handler<$Context> => handler,
 });
 
@@ -1519,14 +1546,44 @@ export constant Routes.create = (
 /// group added with `addRoutes` is added unfinished; finish the table
 /// that holds it.
 export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
-    checkConflicts(self.methods, self.routes, self.sites);
+    checkConflicts(self.methods, self.patterns, self.sites);
     return Router({
         methods: self.methods,
-        routes: self.routes,
+        patterns: self.patterns,
         handlers: self.handlers,
         origins: self.origins,
+        entries: self.entries,
     });
 };
+
+/// Every route of the table, one [RouteEntry] each, in the order they
+/// were added: a group's routes where `addRoutes` added them, and a
+/// `GET` route once, though it answers `HEAD` too. It reads the table
+/// that dispatches, so it's complete however the table was built, in a
+/// loop or by a function. To see an app's routes, print them from a
+/// script, `skate run src/scripts/routes.sk8`, which imports the app's
+/// table (`import index [pages];`) where this one declares a small one:
+///
+/// ```sk8
+/// import @skate.io [print];
+///
+/// constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+///     ok(response.setText('home'));
+/// constant pages = Routes.create().add('GET', '/', handleHome).finish();
+///
+/// /// Prints each of the app's routes, and where it was added.
+/// export constant main = (): void => {
+///     for (constant route in pages.routes) {
+///         constant chain = [...route.steps, route.handler].map((name) => name ?? 'lambda').join(' → ');
+///         print(`{route.method.padEnd(7)}{route.pattern.padEnd(20)}{chain}  {route.location}`);
+///     }
+/// };
+/// ```
+///
+/// which prints a line per route; one inside a step, added on line 31,
+/// prints as
+/// `GET    /account            requireUser → handleAccount  src/index.sk8:31:6`.
+export property routes = (self: Router<$Given>): RouteEntry[] => self.entries;
 
 // `finish`'s check: every pair of routes for a method compared, and a
 // panic carrying E0692 for each pair that conflicts, at the lines in
@@ -1554,7 +1611,12 @@ export constant add = (
         context: $Inner,
     ) => Result<Response, Error>,
 ): Routes<$Given, $Inner> =>
-    self.addRoute(method, Route.create(pattern, $Params), self.wrap(fillParams(handler)));
+    self.addRoute(
+        method,
+        Route.create(pattern, $Params),
+        self.wrap(fillParams(handler)),
+        readFunctionName(handler),
+    );
 
 /// A copy whose routes added after this run inside `step`, steps in the
 /// order they were added. `step` is a handler with a `next`: it is given
@@ -1578,10 +1640,12 @@ export constant addStep = (
     return Routes({
         checkOrigin: self.checkOrigin,
         methods: self.methods,
-        routes: self.routes,
+        patterns: self.patterns,
         handlers: self.handlers,
         origins: self.origins,
         sites: self.sites,
+        entries: self.entries,
+        steps: [...self.steps, readFunctionName(step)],
         wrap: (handler: Handler<$Next>): Handler<$Given> =>
             outer((
                 request: Request,
@@ -1610,17 +1674,24 @@ export constant addRoutes = (
     self.joinRoutes(group, prefix, group.handlers.map((handler) => self.wrap(handler)));
 
 // `add`'s route, its handler already inside the table's steps: a copy
-// with it, and the app's line that added it.
+// with it, the app's line that added it, and its entry, naming the
+// handler as written (`handlerName`).
 constant addRoute = (
     self: Routes<$Given, $Inner>,
     method: Method,
     route: Route<$Params>,
     handler: Handler<$Given>,
+    handlerName: string | null,
 ): Routes<$Given, $Inner> => native;
+
+// The name the function `value` was defined with, as a stack trace
+// shows it, or `null` for a lambda, which has none.
+constant readFunctionName = (value: $Function): string | null => native;
 
 // `addRoutes`'s routes, `handlers` the group's inside this table's
 // steps: a copy with each at its pattern under `prefix`, its sites the
-// group's and the app's line that added the group.
+// group's and the app's line that added the group, and its entry's
+// steps this table's so far and then the group's.
 constant joinRoutes = (
     self: Routes<$Given, $Inner>,
     group: Routes<$Inner, $Grouped>,
