@@ -1,0 +1,37 @@
+//! Who may do what, written in the app's code and checked against its
+//! roles as the program loads: a library's startup check, found by a
+//! finder its tests call with `assertEqual`.
+
+import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
+
+type Grant = { role: string, action: string, location: SourceLocation };
+
+/// Grants added with `allow`, checked by `check`.
+export type Permissions = { grants: Grant[] };
+
+/// No grants yet.
+export constant Permissions.create = (): Permissions => Permissions({ grants: [] });
+
+/// A copy that allows `action` to `role`, remembering the line that
+/// called `allow`.
+export constant allow = (self: Permissions, role: string, action: string): Permissions => Permissions({
+    grants: [...self.grants, Grant({ role, action, location: SourceLocation.readCaller() })],
+});
+
+/// Each grant to a role that isn't in `roles` (`unknownRole`).
+export constant findUnknownRoles = (self: Permissions, roles: string[]): Diagnostic[] =>
+    self.grants.filter((grant) => roles.has(grant.role) == false).map((grant) => Diagnostic({
+        code: 'unknownRole',
+        message: `{grant.action} is allowed to the role {grant.role}, which isn't a role`,
+        primary: Label({ location: grant.location, message: `no role named {grant.role}` }),
+        notes: [`The roles are {roles.join(', ')}.`],
+        help: `use one of those roles, or add {grant.role} to the roles`,
+    }));
+
+/// The permissions, once every grant names a role in `roles`: refuses
+/// the program with `unknownRole` otherwise.
+export constant check = (self: Permissions, roles: string[]): Permissions => {
+    constant found = self.findUnknownRoles(roles);
+    refuse(found) if (found.length > 0);
+    return self;
+};

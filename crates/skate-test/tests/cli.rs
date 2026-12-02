@@ -849,3 +849,54 @@ fn read_later_skate() -> skate_config::SkateVersion {
         ..running
     }
 }
+
+/// A check that refuses the program as it loads stops `skate test`
+/// before any test runs, its diagnostic shown as a checker error is: the
+/// startup check of `corpus/test/startup_check`, given a grant to a role
+/// that isn't one, says so at the line that granted it, after `app/`.
+// describes: "@skate.diagnostics.sk8"
+#[test]
+fn a_refusal_as_the_program_loads_stops_the_tests() {
+    let dir = tempfile::tempdir().unwrap();
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test/startup_check");
+    for file in [
+        "skate.toml",
+        "src/lib/permissions.sk8",
+        "src/lib/permissions.test.sk8",
+    ] {
+        let at = dir.path().join(file);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::copy(corpus.join(file), at).unwrap();
+    }
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "import lib.permissions [Permissions];
+
+export constant permissions = Permissions.create()
+    .allow('editor', 'posts.write')
+    .allow('edtor', 'posts.delete')
+    .check(['reader', 'editor']);
+",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_skate-test"))
+        .arg(dir.path())
+        .env("NO_COLOR", "1")
+        .output()
+        .expect("skate-test runs");
+    let stdout = String::from_utf8(output.stdout).expect("UTF-8");
+    let stderr = String::from_utf8(output.stderr).expect("UTF-8");
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert_eq!(stdout, "", "no test ran");
+    assert!(
+        stderr.starts_with(
+            "error[app/unknownRole]: posts.delete is allowed to the role edtor, which isn't a role\n  ╭▸ src/index.sk8:5:6\n"
+        ),
+        "{stderr}"
+    );
+    assert!(stderr.contains("no role named edtor"), "{stderr}");
+    assert!(
+        stderr.contains("help: use one of those roles, or add edtor to the roles"),
+        "{stderr}"
+    );
+}

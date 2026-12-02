@@ -1,0 +1,22 @@
+import @skate.test [test, assertEqual];
+import lib.permissions [Permissions];
+
+test('a grant to a role that is not one is found, at the line that granted it', () => {
+    constant found = Permissions.create()
+        .allow('editor', 'posts.write')
+        .allow('edtor', 'posts.delete')
+        .findUnknownRoles(['reader', 'editor']);
+    assertEqual(found.map((diagnostic) => diagnostic.code), ['unknownRole']);
+    assertEqual(
+        found.map((diagnostic) => diagnostic.message),
+        ['posts.delete is allowed to the role edtor, which isn\'t a role'],
+    );
+    assertEqual(found.map((diagnostic) => diagnostic.primary.location.line), [7]);
+});
+
+test('grants to known roles find nothing', () => {
+    constant found = Permissions.create()
+        .allow('editor', 'posts.write')
+        .findUnknownRoles(['editor']);
+    assertEqual(found.length, 0);
+});
