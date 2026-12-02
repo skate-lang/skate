@@ -472,39 +472,37 @@ pub(crate) fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
             start + at,
         ));
     }
-    let (host, port) = if let Some(inner) = authority.strip_prefix('[') {
-        let Some(close) = inner.find(']') else {
-            return Err(("an IPv6 host has no closing `]`".to_string(), start));
-        };
-        let after = &inner[close + 1..];
-        let port = match after.strip_prefix(':') {
-            Some(port) => Some((port, start + close + 3)),
-            None if after.is_empty() => None,
-            None => return Err(("text after the IPv6 host".to_string(), start + close + 2)),
-        };
-        (format!("[{}]", &inner[..close]), port)
-    } else {
-        match authority.rsplit_once(':') {
-            Some((host, port)) => (host.to_string(), Some((port, start + host.len() + 1))),
-            None => (authority.to_string(), None),
-        }
-    };
-    if host.is_empty() || host == "[]" {
+    if authority.is_empty() {
         return Err(("it has no host".to_string(), start));
     }
-    if let Some((at, c)) = host
-        .char_indices()
-        .find(|&(_, c)| !(c.is_ascii_alphanumeric() || "-.[]:".contains(c)))
+    // The host and port read as a request's `Host` is: a name of
+    // letters, digits, `-`, `.` and `_`, or an IPv6 address in
+    // brackets, and a port of 1 to 65535 with no sign or leading zero.
+    let parsed = skate_hub::host::parse_authority(authority).map_err(|why| {
+        // `why` ends a sentence about the host and port; a port's comes
+        // with where the port starts.
+        if why.contains("port isn't") {
+            let at = start + authority.rfind(':').map_or(0, |colon| colon + 1);
+            return ("the port isn't a number from 1 to 65535".to_string(), at);
+        }
+        let reason = if why.contains("no host") {
+            "it has no host".to_string()
+        } else {
+            format!("the host isn't one a URL can name: {why}")
+        };
+        (reason, start)
+    })?;
+    let host = parsed.host;
+    // A name's labels each hold something: `a..b` and `.a` name nothing.
+    if !host.starts_with('[')
+        && let Some(at) = find_empty_label(host)
     {
-        return Err((format!("`{c}` can't be in a host"), start + at));
+        return Err((
+            "the host has an empty part between its dots".to_string(),
+            start + at,
+        ));
     }
-    let port = match port {
-        None => default_port,
-        Some((digits, at)) => match digits.parse::<u16>() {
-            Ok(port) if port > 0 && !digits.starts_with('0') => i64::from(port),
-            _ => return Err(("the port isn't a number from 1 to 65535".to_string(), at)),
-        },
-    };
+    let port = parsed.port.map_or(default_port, i64::from);
     let tail = &rest[end..];
     let (raw_path, raw_query) = tail.split_once('?').unwrap_or((tail, ""));
     let raw_path = if raw_path.is_empty() { "/" } else { raw_path };
@@ -515,6 +513,16 @@ pub(crate) fn parse_absolute(text: &str) -> Result<UrlParts, (String, usize)> {
         raw_path: raw_path.to_string(),
         raw_query: raw_query.to_string(),
     })
+}
+
+/// Where `name` has an empty label: at its start, or between two dots.
+/// One dot at the end (`example.com.`, the root's own) is a name.
+fn find_empty_label(name: &str) -> Option<usize> {
+    let name = name.strip_suffix('.').unwrap_or(name);
+    if name.is_empty() || name.starts_with('.') {
+        return Some(0);
+    }
+    name.find("..").map(|at| at + 1)
 }
 
 /// A `Url` value from an absolute URL's parts.

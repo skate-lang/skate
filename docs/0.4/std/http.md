@@ -831,7 +831,11 @@ constant Url.parse = (text: string): Result<Url, InvalidUrl>
 address a customer gave: `try Url.parse(subscription.webhookUrl)`.
 The host is lowercased and the path is `/` when none is given. A user
 name or password in it (`https://user:secret@…`) and a fragment
-(`#…`) are refused, and so is any other scheme.
+(`#…`) are refused, and so is any other scheme. The host is read as
+a request's `Host` is: a name of ASCII letters, digits, `-`, `.` and
+`_` with no empty part between its dots (one dot may end it), or an
+IPv6 address in brackets, then a port of 1 to 65535 written without a
+sign or a leading zero.
 
 #### Url.encodeComponent {#Url.encodeComponent}
 

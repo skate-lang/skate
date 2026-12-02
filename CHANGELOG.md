@@ -239,6 +239,12 @@ do for you.
   beyond its own bytes, and a client may send 64 pings and pongs in
   one `websockets.ping`, each past it logged as a warning. Either held
   the connection, and the server's attention, without end.
+- **`Url.parse` reads a host as a request's `Host` is read**: an IPv6
+  address in brackets must be one (`[::zz]` was taken), a name may hold
+  only letters, digits, `-`, `.` and `_` (`a]b` and `a:b` were taken;
+  `_` was refused) with no empty part (`a..b`, `.a`), and a port has
+  no sign (`:+80` read as 80). `HttpClient.configure` reads its
+  destination the same way.
 - **`x-forwarded-proto` from a trusted proxy is read only when it's one
   value**, and a trusted proxy's `x-forwarded-for` entry may carry a
   port (`203.0.113.9:4711`, `[2001:db8::17]:4711`). Two values, a
