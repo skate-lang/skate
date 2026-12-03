@@ -106,3 +106,64 @@ fn route_hit(bencher: divan::Bencher, routes: usize) {
 fn route_miss(bencher: divan::Bencher, routes: usize) {
     route(bencher, &format!("miss{routes}"), 404);
 }
+
+/// A request through the table of 1,000 routes and a few more, the
+/// request and response built once, outside the timed call, so only
+/// the routing is timed: `kind` is the program's entry (`hitTyped`,
+/// `missAnswered`), answering `status`.
+#[divan::bench(args = [
+    ("hitStatic", 200),
+    ("hitTyped", 200),
+    ("hitThree", 200),
+    ("hitRest", 200),
+    ("hitConstrained", 200),
+    ("hitLong", 200),
+    ("fallThrough", 200),
+    ("notAllowed", 405),
+    ("missBare", 404),
+    ("missAnswered", 404),
+    ("postChecked", 200),
+    ("stepsNone", 200),
+    ("stepsOne", 200),
+    ("stepsThree", 200),
+    ("hitGrouped", 200),
+])]
+fn dispatch(bencher: divan::Bencher, (entry, status): (&str, i64)) {
+    route(bencher, entry, status);
+}
+
+/// A table's first dispatch on a new thread, which builds its index
+/// there, at 50 and 500 routes: each iteration runs on a thread of its
+/// own, so the thread's start is timed too.
+#[divan::bench(args = [50, 500], sample_count = 20, sample_size = 1)]
+fn first_dispatch(bencher: divan::Bencher, routes: usize) {
+    let loaded = load("routing", true);
+    let function = loaded
+        .entry_function(&format!("first{routes}"))
+        .expect("an entry");
+    bencher.bench_local(|| {
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn_scoped(scope, || {
+                    let answered = loaded.run(LIMITS).call(function, Vec::new());
+                    assert!(matches!(answered, Ok(skate_vm::Value::Int(200))));
+                })
+                .expect("a thread")
+                .join()
+                .expect("the dispatch ran");
+        });
+    });
+}
+
+/// `finish` on a table of 500 or 1,000 routes of mixed kinds, and on
+/// 1,000 routes serving embedded files (`files`).
+#[divan::bench(args = ["finish500", "finish1000", "finishFiles"], sample_count = 10, sample_size = 1)]
+fn finish(bencher: divan::Bencher, entry: &str) {
+    let loaded = load("routing", true);
+    let function = loaded.entry_function(entry).expect("an entry");
+    bencher.bench_local(|| {
+        let mut run = loaded.run(LIMITS);
+        run.call(function, Vec::new()).expect("runs")
+    });
+}
