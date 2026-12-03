@@ -126,7 +126,9 @@ export constant buildNews = (listing: string, files: PostFile[]): Result<Post[],
                 title: entry.title,
                 date: entry.date,
                 summary: entry.summary,
-                body: renderMarkdown(text),
+                // The site's own text: its `{#id}`s are the anchors
+                // links to a post use, and its links are ours.
+                body: renderMarkdown(text, idPrefix = '', linkRel = ''),
             }),
         );
     }
