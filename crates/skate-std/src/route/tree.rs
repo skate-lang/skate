@@ -34,6 +34,10 @@ use std::rc::Rc;
 use regex::Regex;
 use skate_route::{Pattern, Relation, Segment};
 
+/// Whether the route at a place takes a path, given its raw segments:
+/// what taking it gave, or `None`.
+pub(crate) type Takes<'a, T, E> = dyn FnMut(usize, &[&str]) -> Result<Option<T>, E> + 'a;
+
 /// A route as the tree knows it.
 pub(crate) struct Route {
     pub method: String,
@@ -149,12 +153,13 @@ impl Tree {
 
     /// The route for `asked` that takes `raw_path`, most specific first,
     /// or the methods that have one. `takes` says whether a route takes
-    /// the path, and is asked once at most for each route.
+    /// the path, given the path's raw segments, and is asked once at
+    /// most for each route.
     pub(crate) fn find<T, E>(
         &self,
         raw_path: &str,
         asked: &str,
-        takes: &mut dyn FnMut(usize) -> Result<Option<T>, E>,
+        takes: &mut Takes<'_, T, E>,
     ) -> Result<Found<T>, E> {
         // Every pattern starts with `/`, so a path without one has no
         // route.
@@ -162,6 +167,7 @@ impl Tree {
             return Ok(Found::Allowed(Vec::new()));
         };
         let segments: Vec<&str> = rest.split('/').collect();
+        let takes = &mut |i: usize| takes(i, &segments);
         let answering = |i: usize| answers(&self.routes[i].method, asked);
         if !self.ranked {
             if let Some((i, taken)) = self.first(&self.root, &segments, &answering, takes)? {
@@ -325,7 +331,7 @@ mod tests {
     ) -> (String, Vec<String>) {
         let mut asked = Vec::new();
         let found = tree
-            .find::<(), ()>(path, method, &mut |i| {
+            .find::<(), ()>(path, method, &mut |i, _| {
                 let (pattern, regex) = &*tree.routes[i].compiled;
                 asked.push(pattern.source.clone());
                 Ok((regex.is_match(path) && !refuses(&pattern.source, path)).then_some(()))

@@ -622,10 +622,171 @@ fn find_unusable_character(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         .map_or(Value::Null, |c| Value::str(c.to_string())))
 }
 
-/// A finished index's tree, and each route's parameters' type.
+/// How a route's values are read from a path the tree has walked to it.
+enum Reading {
+    /// Straight from the path's segments into the parameters' record,
+    /// with no regex and no tree of text for the decoder: for a route
+    /// whose every segment is a literal or a whole-segment parameter of
+    /// a `string` or an `integer`, into a record with no defaults or
+    /// setters. Each field in the record's order, from the segment at
+    /// its place in the path.
+    Direct {
+        tag: u16,
+        fields: Vec<(usize, Scalar)>,
+    },
+    /// By the route's regex, and its values decoded as text.
+    Matched,
+}
+
+/// A field [`Reading::Direct`] reads.
+#[derive(Clone, Copy)]
+enum Scalar {
+    Text,
+    Integer,
+}
+
+impl Reading {
+    /// How the route with `pattern` reads its values into `ty`.
+    fn plan(code: &skate_bytecode::Code, pattern: &Pattern, ty: &TypeDesc) -> Reading {
+        Reading::plan_direct(code, pattern, ty).unwrap_or(Reading::Matched)
+    }
+
+    fn plan_direct(
+        code: &skate_bytecode::Code,
+        pattern: &Pattern,
+        ty: &TypeDesc,
+    ) -> Option<Reading> {
+        let TypeDesc::Record {
+            tag,
+            args,
+            defaults,
+        } = ty
+        else {
+            return None;
+        };
+        let layout = code.layouts.get(usize::from(tag.0))?;
+        if !defaults.is_empty() || !layout.gates.is_empty() || !layout.defaults.is_empty() {
+            return None;
+        }
+        // One shape: no optional part, so the path's segments are the
+        // shape's, one for one.
+        let shapes = pattern.shapes()?;
+        let [shape] = shapes.as_slice() else {
+            return None;
+        };
+        let mut places = Vec::new();
+        for (at, segment) in shape.iter().enumerate() {
+            match segment {
+                // The tree matched the literal exactly, as a browser
+                // sends it (`caf%C3%A9`), which is what the regex does.
+                skate_route::Segment::Literal(text) if text.is_ascii() => {}
+                skate_route::Segment::Param(None) => places.push(at),
+                _ => return None,
+            }
+        }
+        let params = pattern.params();
+        if params.len() != places.len() || layout.fields.len() != params.len() {
+            return None;
+        }
+        let mut fields = vec![None; params.len()];
+        for (param, &place) in params.iter().zip(&places) {
+            let at = layout
+                .fields
+                .iter()
+                .position(|f| code.fields[usize::from(f.0)] == param.name)?;
+            // A shape's fields are its parameters, given by `args`.
+            let field = match layout.field_types.get(at)? {
+                TypeDesc::Param(k) => args.get(usize::from(*k))?,
+                field => field,
+            };
+            let scalar = match field {
+                TypeDesc::String => Scalar::Text,
+                TypeDesc::Int(Width::S64) => Scalar::Integer,
+                _ => return None,
+            };
+            fields[at] = Some((place, scalar));
+        }
+        Some(Reading::Direct {
+            tag: tag.0,
+            fields: fields.into_iter().collect::<Option<_>>()?,
+        })
+    }
+}
+
+/// A [`Reading::Direct`] route's values, read from the path's raw
+/// segments as the decoder reads a regex's captures: each percent-decoded,
+/// an `integer` only in its one spelling and in range. `None` when one
+/// doesn't fit.
+fn read_directly(tag: u16, fields: &[(usize, Scalar)], segments: &[&str]) -> Option<Value> {
+    let mut values = Vec::with_capacity(fields.len());
+    for &(place, scalar) in fields {
+        let text = crate::http::path_decode(segments.get(place)?);
+        values.push(match scalar {
+            Scalar::Text => Value::str(text),
+            Scalar::Integer if crate::json::canonical_integer(&text) => {
+                Value::Int(text.parse().ok()?)
+            }
+            Scalar::Integer => return None,
+        });
+    }
+    Some(Value::record(tag, values))
+}
+
+/// A route's values for a raw path, read both ways: directly from its
+/// segments, `None` for a route that isn't read so, and by its regex and
+/// the decoder. For the test that holds the two to the same values.
+#[doc(hidden)]
+pub fn read_both_ways(
+    vm: &mut Vm<'_>,
+    route: &Value,
+    raw_path: &str,
+) -> Result<(Option<Option<Value>>, Option<Value>), Trap> {
+    let found = route_of(route)?;
+    let pattern = compiled(&found.settings)?;
+    let ty = found.ty.clone().unwrap_or(TypeDesc::Null);
+    let direct = match Reading::plan(vm.code(), &pattern.0, &ty) {
+        Reading::Direct { tag, fields } => Some(
+            raw_path
+                .strip_prefix('/')
+                .map(|rest| rest.split('/').collect::<Vec<_>>())
+                .filter(|segments| fits_shape(&pattern.0, segments))
+                .and_then(|segments| read_directly(tag, &fields, &segments)),
+        ),
+        Reading::Matched => None,
+    };
+    let matched = match captures(&found.settings, raw_path)? {
+        Some(values) => decoded(vm, &ty, &values)?,
+        None => None,
+    };
+    Ok((direct, matched))
+}
+
+/// Whether a path's segments follow a one-shape pattern's, as the tree
+/// walks them: each literal exactly, a parameter any segment but an
+/// empty one.
+fn fits_shape(pattern: &Pattern, segments: &[&str]) -> bool {
+    let Some(shapes) = pattern.shapes() else {
+        return false;
+    };
+    let [shape] = shapes.as_slice() else {
+        return false;
+    };
+    shape.len() == segments.len()
+        && shape
+            .iter()
+            .zip(segments)
+            .all(|(part, segment)| match part {
+                skate_route::Segment::Literal(text) => text == segment,
+                _ => !segment.is_empty(),
+            })
+}
+
+/// A finished index's tree, and each route's parameters' type and how
+/// its values are read.
 struct Index {
     tree: Tree,
     types: Vec<TypeDesc>,
+    readings: Vec<Reading>,
     /// Where the `RouteMatcher`'s `routes` and `values` are.
     routes: usize,
     values: usize,
@@ -676,17 +837,22 @@ fn index_of(vm: &Vm<'_>, matcher: &Value) -> Result<Rc<Index>, Trap> {
     let methods = items(&record.fields[position_of(vm, record, "methods")?]);
     let mut entries = Vec::new();
     let mut types = Vec::new();
+    let mut readings = Vec::new();
     for (method, route) in methods.iter().zip(items(&record.fields[routes_at])) {
         let found = route_of(&route)?;
+        let pattern = compiled(&found.settings)?;
+        let ty = found.ty.clone().unwrap_or(TypeDesc::Null);
+        readings.push(Reading::plan(vm.code(), &pattern.0, &ty));
         entries.push(tree::Route {
             method: method.as_str().to_string(),
-            compiled: compiled(&found.settings)?,
+            compiled: pattern,
         });
-        types.push(found.ty.clone().unwrap_or(TypeDesc::Null));
+        types.push(ty);
     }
     let index = Rc::new(Index {
         tree: Tree::new(entries),
         types,
+        readings,
         routes: routes_at,
         values: position_of(vm, record, "values")?,
     });
@@ -715,7 +881,10 @@ fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let positions = Positions::of(vm)?;
     let (asked, raw_path) = positions.method_and_raw_path(&request)?;
 
-    let found = index.tree.find(raw_path, asked, &mut |i| {
+    let found = index.tree.find(raw_path, asked, &mut |i, segments| {
+        if let Reading::Direct { tag, fields } = &index.readings[i] {
+            return Ok(read_directly(*tag, fields, segments));
+        }
         let (pattern, regex) = &*index.tree.route(i).compiled;
         match values(pattern, regex, raw_path) {
             Some(values) => decoded(vm, &index.types[i], &values),

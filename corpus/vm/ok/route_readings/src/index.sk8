@@ -1,0 +1,39 @@
+// Routes whose values are read straight from a path's segments, and
+// routes like them that are read by their regex, for
+// `crates/skate-program/tests/route_readings.rs`, which reads each from
+// many paths both ways and holds the two to the same values. How a
+// router picks a route is `corpus/features/routes`.
+import @skate.http [Route];
+
+type Defaulted = { id: integer = 0 };
+
+export constant entry = (): Route<{ id: integer }> =>
+    Route.create('/entries/:id', type { id: integer });
+export constant name = (): Route<{ name: string }> =>
+    Route.create('/users/:name', type { name: string });
+export constant issue = (): Route<{ org: string, repo: string, number: integer }> =>
+    Route.create(
+        '/orgs/:org/repos/:repo/issues/:number',
+        type { org: string, repo: string, number: integer },
+    );
+export constant between = (): Route<{ x: integer }> => Route.create('/a/:x/b', type { x: integer });
+// A literal beyond ASCII, which a browser sends percent-encoded.
+export constant accented = (): Route<{ id: integer }> =>
+    Route.create('/café/:id', type { id: integer });
+export constant fixed = (): Route<{}> => Route.create('/static/page', type {});
+export constant trailing = (): Route<{ slug: string }> =>
+    Route.create('/feed/:slug/', type { slug: string });
+
+// Read by their regex: a constraint, an optional part, a repeat, text
+// beside a parameter, and a field with a default.
+export constant constrained = (): Route<{ id: integer }> =>
+    Route.create('/n/:id(\\d+)', type { id: integer });
+export constant optional = (): Route<{ id: integer, slug: string | null }> =>
+    Route.create('/p/:id{/:slug}?', type { id: integer, slug: string | null = null });
+export constant repeated = (): Route<{ rest: string[] }> =>
+    Route.create('/t/:rest+', type { rest: string[] });
+export constant beside = (): Route<{ id: integer }> =>
+    Route.create('/v/v-:id', type { id: integer });
+export constant defaulted = (): Route<Defaulted> => Route.create('/d/:id', Defaulted);
+
+export constant main = (): string => 'routes';
