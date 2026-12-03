@@ -254,6 +254,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.image.Image.toPng",
     // @skate.iterator
     "@skate.iterator.Iterator.toArray",
+    // The VM's own, which a `for` over an `Iterator` compiles to.
+    "iterator_done",
+    "iterator_next",
     // @skate.io: writing to standard output or error reaches no file,
     // network or secret, so a review of a package's grants learns
     // nothing from it.

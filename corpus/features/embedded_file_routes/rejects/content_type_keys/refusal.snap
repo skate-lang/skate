@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`addFiles` refuses a `contentTypes` key no file's extension can match, since it would never be used: one in capitals (`GLB`) or with its dot (`.css`), each with the key it meant; the files themselves are fine, so this is the only refusal"
+---
+error[E0693]: `contentTypes` has keys no file's extension can match: `.css`, `GLB`
+   ╭▸ src/index.sk8:11:6
+   │
+11 │     .addFiles(
+   │      ━━━━━━━━ gives these types by extension
+   │
+   ├ note: A file's extension is read in lower case and without its `.`, so a key in capitals or with a dot would never be used, and its files would be refused or given the table's type instead.
+   ╰ help: write `css` for `.css`, `glb` for `GLB`

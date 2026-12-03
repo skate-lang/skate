@@ -1,0 +1,23 @@
+// feature: `addFiles` refuses a `contentTypes` key no file's extension can match, since it would never be used: one in capitals (`GLB`) or with its dot (`.css`), each with the key it meant; the files themselves are fine, so this is the only refusal
+// describes: "@skate.http.sk8"
+// expect: refused E0693
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+// `dist/` holds `models/chair.glb` and `site.css`, both of whose
+// extensions are fine as written.
+constant pages = Routes.create()
+    .addFiles(
+        '/',
+        embedFiles('dist/**'),
+        'dist',
+        contentTypes = Map({
+            GLB: 'model/gltf-binary',
+            '.css': 'text/css; charset=utf-8',
+            glb: 'model/gltf-binary',
+        }),
+    )
+    .finish();
+
+export constant main = (): string => 'never called';

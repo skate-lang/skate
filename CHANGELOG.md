@@ -258,7 +258,8 @@ do for you.
   Skate over `addFile`, so `finish` checks its routes for conflicts
   like any other (E0692). `files` is any array of embedded files;
   `contentTypes = Map({ glb: 'model/gltf-binary' })` gives types by
-  extension. A prefix or folder written in quotes is checked by
+  extension, in lower case without the dot (a key that can't be one,
+  `GLB` or `.glb`, is refused). A prefix or folder written in quotes is checked by
   `skate check` (E0765, and the new E0781); the rest as the table is
   built, every problem at once: files outside `folder` (E0781), names
   a route can't hold as written (the new E0782), and extensions with

@@ -1645,8 +1645,9 @@ and `dist/favicon.svg` at `/favicon.svg`.
 - **The content type comes from each file's extension**, as for
   `addFile`, or from `contentTypes`, by extension, in lower case and
   without its `.`: `contentTypes = Map({ glb: 'model/gltf-binary' })`,
-  which also overrides the table. A file whose type neither gives is
-  refused (E0693), never guessed.
+  which also overrides the table. A key that can't be such an
+  extension (`GLB`, `.glb`) is refused, since it would never be used,
+  and so is a file whose type neither gives (E0693): never guessed.
 - **`immutable = true`** sends every file with `Cache-Control: public,
   max-age=31536000, immutable`, for names with a content hash in
   them, so a build's hashed `assets/` and its plain top-level files
