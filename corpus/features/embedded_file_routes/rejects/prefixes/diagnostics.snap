@@ -1,0 +1,48 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a prefix written in quotes is checked when the program is: `addFiles` takes `/` or fixed segments that start with `/` and don't end with one, so an empty prefix, a missing or trailing `/` and a parameter are each refused with what to write"
+---
+error[E0765]: `addFiles`' prefix can't be empty
+   ╭▸ src/index.sk8:11:15
+   │
+11 │     .addFiles('', files, 'dist')
+   │               ━━ it's empty
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write `'/'` to serve the files at the top of the site
+
+error[E0765]: `static` can't be a prefix: it doesn't start with `/`
+   ╭▸ src/index.sk8:12:15
+   │
+12 │     .addFiles('static', files, 'dist')
+   │               ━━━━━━━━ it doesn't start with `/`
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write `'/static'`
+
+error[E0765]: `/static/` can't be a prefix: it ends with `/`
+   ╭▸ src/index.sk8:13:15
+   │
+13 │     .addFiles('/static/', files, 'dist')
+   │               ━━━━━━━━━━ it ends with `/`
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write `'/static'`
+
+error[E0765]: `//` can't be a prefix: it ends with `/`
+   ╭▸ src/index.sk8:14:15
+   │
+14 │     .addFiles('//', files, 'dist')
+   │               ━━━━ it ends with `/`
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write `'/'`
+
+error[E0765]: `/:kind` can't be a prefix: it has `:kind`, which matches more than one segment
+   ╭▸ src/index.sk8:15:17
+   │
+15 │     .addFiles('/:kind', files, 'dist')
+   │                 ━━━━━ it has `:kind`, which matches more than one segment
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write the prefix as fixed segments, such as `'/static'`, or `'/'` for the top of the site

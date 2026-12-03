@@ -1,0 +1,12 @@
+// feature: a folder `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, in the words `skate check` uses for a written one, and its files aren't judged against it
+// describes: "@skate.http.sk8"
+// expect: refused E0781
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+constant folder = ['dist', ''].join('/');
+
+constant pages = Routes.create().addFiles('/', embedFiles('dist/*'), folder).finish();
+
+export constant main = (): string => 'never called';

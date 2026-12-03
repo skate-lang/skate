@@ -1,0 +1,1482 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`routes.addFiles(prefix, files, folder)` adds one exact `GET` route per embedded file, at its path with `folder` cut from the front, under `prefix`: same-named files in two folders stay apart, a filtered set serves only what's left, `contentTypes` gives a type by extension, `immutable` sets `Cache-Control` for the call, and each route answers as `addFile`'s does (`HEAD`, `If-None-Match`, `405`)"
+---
+SOURCE_FILE
+  COMMENT "// feature: `routes.addFiles(prefix, files, folder)` adds one exact `GET` route per embedded file, at its path with `folder` cut from the front, under `prefix`: same-named files in two folders stay apart, a filtered set serves only what's left, `contentTypes` gives a type by extension, `immutable` sets `Cache-Control` for the call, and each route answers as `addFile`'s does (`HEAD`, `If-None-Match`, `405`)"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.http.sk8\" \"@skate.embed.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { a: '200 text/css; charset=utf-8 public, max-age=31536000, immutable \"bb4263d9ed62ec8064343107746123e9\" 617b7d0a', b: '200 text/css; charset=utf-8 public, max-age=31536000, immutable \"c2e78553799004b5b0aa0b2f4393a49c\" 627b7d0a', filteredOut: '404', flattened: '404', folderPath: '404', glb: '200 model/gltf-binary', head: '200 text/css; charset=utf-8', js: '200 text/javascript; charset=utf-8', listed: 'GET /static/a/x.css src/index.sk8:20:6, GET /static/app.3f9a1c.js src/index.sk8:20:6, GET /static/b/x.css src/index.sk8:20:6, GET /static/chair.glb src/index.sk8:20:6, GET /favicon.svg src/index.sk8:27:6, GET /index.html src/index.sk8:27:6', otherTag: '200', page: '200 text/html; charset=utf-8 no-cache', post: '405 GET, HEAD', root: '404', sameTag: '304', withFolder: '404' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFiles"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Request"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Response"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "test"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "createResponse"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `dist/` as a frontend build leaves it: hashed chunks under `assets/`,"
+    WHITESPACE "\n"
+    COMMENT "// two of them named `x.css` in different folders, and plain files at the"
+    WHITESPACE "\n"
+    COMMENT "// top."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "built"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFiles"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'dist/assets/**'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The tags of `a/x.css` and `b/x.css`: the first 16 bytes of each one's"
+    WHITESPACE "\n"
+    COMMENT "// SHA-256, worked out by hand with `shasum -a 256`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "aTag"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'\"bb4263d9ed62ec8064343107746123e9\"'"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "bTag"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LITERAL
+      STRING "'\"c2e78553799004b5b0aa0b2f4393a49c\"'"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "Routes"
+                    DOT "."
+                    NAME_REF
+                      IDENT "create"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+                WHITESPACE "\n    "
+                DOT "."
+                NAME_REF
+                  IDENT "addFiles"
+              ARG_LIST
+                L_PAREN "("
+                WHITESPACE "\n        "
+                LITERAL
+                  STRING "'/static'"
+                COMMA ","
+                WHITESPACE "\n        "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "built"
+                    DOT "."
+                    NAME_REF
+                      IDENT "filter"
+                  ARG_LIST
+                    L_PAREN "("
+                    LAMBDA_EXPR
+                      PARAM_LIST
+                        L_PAREN "("
+                        PARAM
+                          IDENT_PAT
+                            NAME
+                              IDENT "file"
+                        R_PAREN ")"
+                      WHITESPACE " "
+                      FAT_ARROW "=>"
+                      WHITESPACE " "
+                      BIN_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "file"
+                          DOT "."
+                          NAME_REF
+                            IDENT "name"
+                        WHITESPACE " "
+                        NEQ "!="
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'draft.css'"
+                    R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                LITERAL
+                  STRING "'dist/assets'"
+                COMMA ","
+                WHITESPACE "\n        "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "contentTypes"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "Map"
+                    ARG_LIST
+                      L_PAREN "("
+                      OBJECT_EXPR
+                        L_CURLY "{"
+                        WHITESPACE " "
+                        OBJECT_FIELD
+                          NAME_REF
+                            IDENT "glb"
+                          COLON ":"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'model/gltf-binary'"
+                        WHITESPACE " "
+                        R_CURLY "}"
+                      R_PAREN ")"
+                COMMA ","
+                WHITESPACE "\n        "
+                NAMED_ARG
+                  NAME_REF
+                    IDENT "immutable"
+                  WHITESPACE " "
+                  EQ "="
+                  WHITESPACE " "
+                  LITERAL
+                    TRUE_KW "true"
+                COMMA ","
+                WHITESPACE "\n    "
+                R_PAREN ")"
+            WHITESPACE "\n    "
+            DOT "."
+            NAME_REF
+              IDENT "addFiles"
+          ARG_LIST
+            L_PAREN "("
+            LITERAL
+              STRING "'/'"
+            COMMA ","
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "embedFiles"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'dist/*'"
+                R_PAREN ")"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'dist'"
+            R_PAREN ")"
+        WHITESPACE "\n    "
+        DOT "."
+        NAME_REF
+          IDENT "finish"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "send"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "method"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              LITERAL_TYPE
+                LITERAL
+                  STRING "'GET'"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  STRING "'HEAD'"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  STRING "'POST'"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "path"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "holding"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            UNION_TYPE
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+              WHITESPACE " "
+              PIPE "|"
+              WHITESPACE " "
+              LITERAL_TYPE
+                LITERAL
+                  NULL_KW "null"
+          WHITESPACE " "
+          DEFAULT
+            EQ "="
+            WHITESPACE " "
+            LITERAL
+              NULL_KW "null"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Response"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "asked"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            FIELD_EXPR
+              NAME_REF
+                IDENT "Request"
+              DOT "."
+              NAME_REF
+                IDENT "create"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "method"
+              COMMA ","
+              WHITESPACE " "
+              NAME_REF
+                IDENT "path"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "request"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TERNARY_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              BIN_EXPR
+                NAME_REF
+                  IDENT "holding"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  NULL_KW "null"
+              R_PAREN ")"
+            WHITESPACE " "
+            QUESTION "?"
+            WHITESPACE " "
+            NAME_REF
+              IDENT "asked"
+            WHITESPACE " "
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "asked"
+                DOT "."
+                NAME_REF
+                  IDENT "setHeader"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'if-none-match'"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "holding"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "response"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "createResponse"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "pages"
+                    DOT "."
+                    NAME_REF
+                      IDENT "dispatch"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "request"
+                    COMMA ","
+                    WHITESPACE " "
+                    NAME_REF
+                      IDENT "response"
+                    R_PAREN ")"
+                DOT "."
+                NAME_REF
+                  IDENT "catch"
+              ARG_LIST
+                L_PAREN "("
+                LAMBDA_EXPR
+                  PARAM_LIST
+                    L_PAREN "("
+                    PARAM
+                      IDENT_PAT
+                        NAME
+                          IDENT "error"
+                    R_PAREN ")"
+                  WHITESPACE " "
+                  FAT_ARROW "=>"
+                  WHITESPACE " "
+                  CALL_EXPR
+                    NAME_REF
+                      IDENT "ok"
+                    ARG_LIST
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "response"
+                          DOT "."
+                          NAME_REF
+                            IDENT "answer"
+                        ARG_LIST
+                          L_PAREN "("
+                          NAME_REF
+                            IDENT "error"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'text'"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The status and what a cache reads."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "showStatus"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "sent"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          FIELD_EXPR
+            NAME_REF
+              IDENT "sent"
+            DOT "."
+            NAME_REF
+              IDENT "status"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "sent"
+                  DOT "."
+                  NAME_REF
+                    IDENT "headers"
+                DOT "."
+                NAME_REF
+                  IDENT "get"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'content-type'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "'no type'"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The status, type, caching, tag and body."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "describeFile"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "sent"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Response"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            NAME_REF
+              IDENT "showStatus"
+            ARG_LIST
+              L_PAREN "("
+              NAME_REF
+                IDENT "sent"
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "sent"
+                  DOT "."
+                  NAME_REF
+                    IDENT "headers"
+                DOT "."
+                NAME_REF
+                  IDENT "get"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'cache-control'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "'no cache-control'"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          BIN_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "sent"
+                  DOT "."
+                  NAME_REF
+                    IDENT "headers"
+                DOT "."
+                NAME_REF
+                  IDENT "get"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'etag'"
+                R_PAREN ")"
+            WHITESPACE " "
+            QUESTION2 "??"
+            WHITESPACE " "
+            LITERAL
+              STRING "'no etag'"
+          HOLE_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT " "
+        TEMPLATE_HOLE
+          HOLE_START "{"
+          CALL_EXPR
+            FIELD_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "sent"
+                DOT "."
+                NAME_REF
+                  IDENT "body"
+              DOT "."
+              NAME_REF
+                IDENT "toHex"
+            ARG_LIST
+              L_PAREN "("
+              R_PAREN ")"
+          HOLE_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "a"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "b"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "filteredOut"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "flattened"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "folderPath"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "glb"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "head"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "js"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "listed"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "otherTag"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "page"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "post"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "root"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "sameTag"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "withFolder"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "post"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          CALL_EXPR
+            NAME_REF
+              IDENT "send"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'POST'"
+              COMMA ","
+              WHITESPACE " "
+              LITERAL
+                STRING "'/static/a/x.css'"
+              R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "a"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "describeFile"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "send"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'GET'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/static/a/x.css'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "b"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "describeFile"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "send"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'GET'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/static/b/x.css'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Each file is at its path under the folder, not at its name."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "flattened"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/x.css'"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// `folder` is cut from the path, not served under the prefix."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "withFolder"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/dist/assets/a/x.css'"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "filteredOut"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/draft.css'"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A folder's own path has no route, and nor has the top: no"
+                WHITESPACE "\n        "
+                COMMENT "// index files."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "folderPath"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/a'"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "root"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/'"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "glb"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "showStatus"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "send"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'GET'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/static/chair.glb'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "js"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "showStatus"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "send"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'GET'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/static/app.3f9a1c.js'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Not `immutable`: the second call's own setting."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "page"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "showStatus"
+                      ARG_LIST
+                        L_PAREN "("
+                        CALL_EXPR
+                          NAME_REF
+                            IDENT "send"
+                          ARG_LIST
+                            L_PAREN "("
+                            LITERAL
+                              STRING "'GET'"
+                            COMMA ","
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'/index.html'"
+                            R_PAREN ")"
+                        R_PAREN ")"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            CALL_EXPR
+                              NAME_REF
+                                IDENT "send"
+                              ARG_LIST
+                                L_PAREN "("
+                                LITERAL
+                                  STRING "'GET'"
+                                COMMA ","
+                                WHITESPACE " "
+                                LITERAL
+                                  STRING "'/index.html'"
+                                R_PAREN ")"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "get"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'cache-control'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'no cache-control'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "head"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "showStatus"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "send"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'HEAD'"
+                        COMMA ","
+                        WHITESPACE " "
+                        LITERAL
+                          STRING "'/static/a/x.css'"
+                        R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "sameTag"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/a/x.css'"
+                          COMMA ","
+                          WHITESPACE " "
+                          NAME_REF
+                            IDENT "aTag"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "otherTag"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      CALL_EXPR
+                        NAME_REF
+                          IDENT "send"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'GET'"
+                          COMMA ","
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "'/static/a/x.css'"
+                          COMMA ","
+                          WHITESPACE " "
+                          NAME_REF
+                            IDENT "bTag"
+                          R_PAREN ")"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "post"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    FIELD_EXPR
+                      NAME_REF
+                        IDENT "post"
+                      DOT "."
+                      NAME_REF
+                        IDENT "status"
+                    HOLE_END "}"
+                  TEMPLATE_FRAGMENT
+                    TEMPLATE_TEXT " "
+                  TEMPLATE_HOLE
+                    HOLE_START "{"
+                    BIN_EXPR
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "post"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "get"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'allow'"
+                          R_PAREN ")"
+                      WHITESPACE " "
+                      QUESTION2 "??"
+                      WHITESPACE " "
+                      LITERAL
+                        STRING "'no allow'"
+                    HOLE_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "listed"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    CALL_EXPR
+                      FIELD_EXPR
+                        FIELD_EXPR
+                          NAME_REF
+                            IDENT "pages"
+                          DOT "."
+                          NAME_REF
+                            IDENT "routes"
+                        DOT "."
+                        NAME_REF
+                          IDENT "map"
+                      ARG_LIST
+                        L_PAREN "("
+                        LAMBDA_EXPR
+                          PARAM_LIST
+                            L_PAREN "("
+                            PARAM
+                              IDENT_PAT
+                                NAME
+                                  IDENT "route"
+                            R_PAREN ")"
+                          WHITESPACE " "
+                          FAT_ARROW "=>"
+                          WHITESPACE "\n            "
+                          TEMPLATE_LITERAL
+                            TEMPLATE_START "`"
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "route"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "method"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT " "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "route"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "pattern"
+                              HOLE_END "}"
+                            TEMPLATE_FRAGMENT
+                              TEMPLATE_TEXT " "
+                            TEMPLATE_HOLE
+                              HOLE_START "{"
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "route"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "location"
+                              HOLE_END "}"
+                            TEMPLATE_END "`"
+                        R_PAREN ")"
+                    DOT "."
+                    NAME_REF
+                      IDENT "join"
+                  ARG_LIST
+                    L_PAREN "("
+                    LITERAL
+                      STRING "', '"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

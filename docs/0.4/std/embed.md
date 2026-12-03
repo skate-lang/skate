@@ -139,6 +139,10 @@ constant pages = embedFiles('docs/**/*.md');
 - **Under the development profile the server watches the pattern**,
   so a file it matches that is added, edited or removed, in a new
   folder too, is picked up with no restart.
+- **To serve each file at its own path**, a frontend build's output
+  say, give the set to
+  [`routes.addFiles`](http.md#Routes.addFiles), which adds a route
+  per file.
 
 ## Types {#types}
 

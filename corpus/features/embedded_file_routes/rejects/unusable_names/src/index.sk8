@@ -1,0 +1,12 @@
+// feature: a file whose path under `folder` has a character a route can't hold as it's written (a space, `(`) is refused by `addFiles`, listing each such file and its character; `-`, `_` and `~` are usable
+// describes: "@skate.http.sk8"
+// expect: refused E0782
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+// `dist/` holds `read me.txt`, `fonts/Inter(1).woff2` and
+// `fonts/Inter-Bold_v2~x.woff2`.
+constant pages = Routes.create().addFiles('/', embedFiles('dist/**'), 'dist').finish();
+
+export constant main = (): string => 'never called';

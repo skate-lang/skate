@@ -1,0 +1,195 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`routes.addFiles(prefix, files, folder)` adds one exact `GET` route per embedded file, at its path with `folder` cut from the front, under `prefix`: same-named files in two folders stay apart, a filtered set serves only what's left, `contentTypes` gives a type by extension, `immutable` sets `Cache-Control` for the call, and each route answers as `addFile`'s does (`HEAD`, `If-None-Match`, `405`)"
+---
+global g15 built: EmbeddedFile[] = index.built
+global g16 aTag: string = index.aTag
+global g17 bTag: string = index.bTag
+global g18 pages: Router<{}> = index.pages
+
+dispatch r0 TemporaryError.retryAfter: RateLimited => @skate.ratelimit.RateLimited.retryAfter, SessionBusy => @skate.session.SessionBusy.retryAfter
+dispatch r1 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, RateLimited => @skate.ratelimit.RateLimited.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r2 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, RateLimited => @skate.ratelimit.RateLimited.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r3 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, RateLimited => @skate.ratelimit.RateLimited.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r4 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r5 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r6 RateBackend.count: ProcessBackend => @skate.ratelimit.ProcessBackend.count, RedisBackend => @skate.ratelimit.RedisBackend.count
+dispatch r7 RateBackend.read: ProcessBackend => @skate.ratelimit.ProcessBackend.read, RedisBackend => @skate.ratelimit.RedisBackend.read
+dispatch r8 RateBackend.reset: ProcessBackend => @skate.ratelimit.ProcessBackend.reset, RedisBackend => @skate.ratelimit.RedisBackend.reset
+dispatch r9 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r10 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+embedded #0 'dist/assets/a/x.css' (matched by 'dist/assets/**'): 4 bytes, sha256 bb4263d9…
+embedded #1 'dist/assets/app.3f9a1c.js' (matched by 'dist/assets/**'): 6 bytes, sha256 3af47710…
+embedded #2 'dist/assets/b/x.css' (matched by 'dist/assets/**'): 4 bytes, sha256 c2e78553…
+embedded #3 'dist/assets/chair.glb' (matched by 'dist/assets/**'): 5 bytes, sha256 88751790…
+embedded #4 'dist/assets/draft.css' (matched by 'dist/assets/**'): 4 bytes, sha256 225ce83b…
+embedded #5 'dist/favicon.svg' (matched by 'dist/*'): 7 bytes, sha256 cd1fafe3…
+embedded #6 'dist/index.html' (matched by 'dist/*'): 10 bytes, sha256 f50ba8de…
+
+fn index.send(method%0: 'GET' | 'HEAD' | 'POST', path%1: string, holding%2: string | null): Response {
+    let asked%10: Request = {
+        let arg0%3: Method = coerce(method%0 to Method)
+        let arg1%4: string = path%1
+        let arg2%5: Query = call @skate.http.Request.create#default.query(arg0%3, arg1%4)
+        let arg3%6: Headers = call @skate.http.Request.create#default.headers(arg0%3, arg1%4, arg2%5)
+        let arg4%7: bytes = call @skate.http.Request.create#default.body(arg0%3, arg1%4, arg2%5, arg3%6)
+        let arg5%8: {} = call @skate.http.Request.create#default.params(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7)
+        let arg6%9: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8)
+        call @skate.http.Request.create(arg0%3, arg1%4, arg2%5, arg3%6, arg4%7, arg5%8, arg6%9, type {})
+    }
+    let request%11: Request = if(equal(holding%2, null), asked%10, call @skate.http.$M extends Message.setHeader(asked%10, "if-none-match", downcast(holding%2 to string)))
+    let response%12: Response = call @skate.test.createResponse()
+    return {
+        let result%17: Result<Response, Error> = {
+            let arg0%13: Router<{}> = g18
+            let arg1%14: Request = request%11
+            let arg2%15: Response = response%12
+            let arg3%16: {} = call @skate.http.dispatch#default.context(arg0%13, arg1%14, arg2%15)
+            call @skate.http.Router.dispatch(arg0%13, arg1%14, arg2%15, arg3%16)
+        }
+        if(is_failure(result%17), call_value closure index.send#1 [response%12](unwrap_failure(result%17)), unwrap_ok(result%17))
+    }
+}
+
+fn index.showStatus(sent%0: Response): string {
+    return add(add(to_text(sent%0.status#2), " "), or_else(call @skate.http.Headers.get(sent%0.headers#0, "content-type"), "no type"))
+}
+
+fn index.describeFile(sent%0: Response): string {
+    return add(add(add(add(add(add(call index.showStatus(sent%0), " "), or_else(call @skate.http.Headers.get(sent%0.headers#0, "cache-control"), "no cache-control")), " "), or_else(call @skate.http.Headers.get(sent%0.headers#0, "etag"), "no etag")), " "), call @skate.bytes.bytes.toHex(sent%0.body#1))
+}
+
+fn index.main(): { a: string, b: string, filteredOut: string, flattened: string, folderPath: string, glb: string, head: string, js: string, listed: string, otherTag: string, page: string, post: string, root: string, sameTag: string, withFolder: string } {
+    let post%3: Response = {
+        let arg0%0: 'GET' | 'HEAD' | 'POST' = coerce("POST" to 'GET' | 'HEAD' | 'POST')
+        let arg1%1: string = "/static/a/x.css"
+        let arg2%2: string | null = call index.send#default.holding(arg0%0, arg1%1)
+        call index.send(arg0%0, arg1%1, arg2%2)
+    }
+    return {
+        let written%40: string = call index.describeFile({
+            let arg0%4: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%5: string = "/static/a/x.css"
+            let arg2%6: string | null = call index.send#default.holding(arg0%4, arg1%5)
+            call index.send(arg0%4, arg1%5, arg2%6)
+        })
+        let written%41: string = call index.describeFile({
+            let arg0%7: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%8: string = "/static/b/x.css"
+            let arg2%9: string | null = call index.send#default.holding(arg0%7, arg1%8)
+            call index.send(arg0%7, arg1%8, arg2%9)
+        })
+        let written%42: string = to_text({
+            let arg0%10: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%11: string = "/static/x.css"
+            let arg2%12: string | null = call index.send#default.holding(arg0%10, arg1%11)
+            call index.send(arg0%10, arg1%11, arg2%12)
+        }.status#2)
+        let written%43: string = to_text({
+            let arg0%13: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%14: string = "/static/dist/assets/a/x.css"
+            let arg2%15: string | null = call index.send#default.holding(arg0%13, arg1%14)
+            call index.send(arg0%13, arg1%14, arg2%15)
+        }.status#2)
+        let written%44: string = to_text({
+            let arg0%16: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%17: string = "/static/draft.css"
+            let arg2%18: string | null = call index.send#default.holding(arg0%16, arg1%17)
+            call index.send(arg0%16, arg1%17, arg2%18)
+        }.status#2)
+        let written%45: string = to_text({
+            let arg0%19: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%20: string = "/static/a"
+            let arg2%21: string | null = call index.send#default.holding(arg0%19, arg1%20)
+            call index.send(arg0%19, arg1%20, arg2%21)
+        }.status#2)
+        let written%46: string = to_text({
+            let arg0%22: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%23: string = "/"
+            let arg2%24: string | null = call index.send#default.holding(arg0%22, arg1%23)
+            call index.send(arg0%22, arg1%23, arg2%24)
+        }.status#2)
+        let written%47: string = call index.showStatus({
+            let arg0%25: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%26: string = "/static/chair.glb"
+            let arg2%27: string | null = call index.send#default.holding(arg0%25, arg1%26)
+            call index.send(arg0%25, arg1%26, arg2%27)
+        })
+        let written%48: string = call index.showStatus({
+            let arg0%28: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%29: string = "/static/app.3f9a1c.js"
+            let arg2%30: string | null = call index.send#default.holding(arg0%28, arg1%29)
+            call index.send(arg0%28, arg1%29, arg2%30)
+        })
+        let written%49: string = add(add(call index.showStatus({
+            let arg0%31: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%32: string = "/index.html"
+            let arg2%33: string | null = call index.send#default.holding(arg0%31, arg1%32)
+            call index.send(arg0%31, arg1%32, arg2%33)
+        }), " "), or_else(call @skate.http.Headers.get({
+            let arg0%34: 'GET' | 'HEAD' | 'POST' = coerce("GET" to 'GET' | 'HEAD' | 'POST')
+            let arg1%35: string = "/index.html"
+            let arg2%36: string | null = call index.send#default.holding(arg0%34, arg1%35)
+            call index.send(arg0%34, arg1%35, arg2%36)
+        }.headers#0, "cache-control"), "no cache-control"))
+        let written%50: string = call index.showStatus({
+            let arg0%37: 'GET' | 'HEAD' | 'POST' = coerce("HEAD" to 'GET' | 'HEAD' | 'POST')
+            let arg1%38: string = "/static/a/x.css"
+            let arg2%39: string | null = call index.send#default.holding(arg0%37, arg1%38)
+            call index.send(arg0%37, arg1%38, arg2%39)
+        })
+        let written%51: string = to_text(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/static/a/x.css", coerce(g16 to string | null)).status#2)
+        let written%52: string = to_text(call index.send(coerce("GET" to 'GET' | 'HEAD' | 'POST'), "/static/a/x.css", coerce(g17 to string | null)).status#2)
+        let written%53: string = add(add(to_text(post%3.status#2), " "), or_else(call @skate.http.Headers.get(post%3.headers#0, "allow"), "no allow"))
+        let written%54: string = call @skate.array.string[].join(call @skate.array.$Item[].map(call @skate.http.Router.routes(g18), coerce(closure index.main#1 [] to (item: RouteEntry) => string)), ", ")
+        record { written%40, written%41, written%44, written%42, written%45, written%47, written%50, written%48, written%54, written%52, written%49, written%53, written%46, written%51, written%43 }
+    }
+}
+
+fn index.built(): EmbeddedFile[] {
+    return [embedded #0, embedded #1, embedded #2, embedded #3, embedded #4]: EmbeddedFile[]
+}
+
+fn index.aTag(): string {
+    return "\"bb4263d9ed62ec8064343107746123e9\""
+}
+
+fn index.bTag(): string {
+    return "\"c2e78553799004b5b0aa0b2f4393a49c\""
+}
+
+fn index.pages#1(file%0: EmbeddedFile): boolean {
+    return not_equal(call @skate.embed.EmbeddedFile.name(file%0), "draft.css")
+}
+
+fn index.pages(): Router<{}> {
+    return call @skate.http.Routes.finish({
+        let arg0%2: Routes<{}, {}> = call @skate.http.Routes.addFiles({
+            let arg0%0: {} = type {}
+            let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
+            call @skate.http.Routes.create(type {}, arg1%1)
+        }, "/static", call @skate.array.$Item[].filter(g15, coerce(closure index.pages#1 [] to (item: EmbeddedFile) => boolean)), "dist/assets", map_from_record(record { "model/gltf-binary" }, type { glb: string }), true)
+        let arg1%3: string = "/"
+        let arg2%4: EmbeddedFile[] = [embedded #5, embedded #6]: EmbeddedFile[]
+        let arg3%5: string = "dist"
+        let arg4%6: Map<string, string> = call @skate.http.addFiles#default.contentTypes(arg0%2, arg1%3, arg2%4, arg3%5)
+        let arg5%7: boolean = call @skate.http.addFiles#default.immutable(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+        call @skate.http.Routes.addFiles(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+    })
+}
+
+fn index.send#1(error%0: Error): Response captures [response%1: Response] {
+    return call @skate.http.Response.answer(response%1, error%0, coerce("text" to 'json' | 'text'))
+}
+
+fn index.send#default.holding(method%0: 'GET' | 'HEAD' | 'POST', path%1: string): string | null {
+    return coerce(null to string | null)
+}
+
+fn index.main#1(route%0: RouteEntry): string {
+    return add(add(add(add(to_text(route%0.method#0), " "), route%0.pattern#1), " "), call @skate.diagnostics.@toString(route%0.location#4))
+}

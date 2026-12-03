@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every file given to `addFiles` must be in `folder`, since its route is its path with the folder cut from the front: files outside it are refused as the table is built, listed together with a folder that holds them all, never skipped"
+---
+error[E0781]: 2 files aren't in `dist/assets`, so `addFiles` can't tell their routes
+   ╭▸ src/index.sk8:10:6
+   │
+10 │     .addFiles('/assets', [...embedFiles('dist/assets/*'), ...embedFiles('dist/*')], 'dist/assets')
+   │      ━━━━━━━━ cuts `dist/assets` from each file's path
+   │
+   ├ note: `dist/favicon.svg` and `dist/robots.txt` don't start with `dist/assets/`. A file's route is its path with the folder cut from the front.
+   ╰ help: write `folder = 'dist'`, a folder that holds every file, or leave them out of `files` and add them with an `addFiles` call of their own

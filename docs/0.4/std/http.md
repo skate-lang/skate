@@ -53,7 +53,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addFiles`](#Routes.addFiles) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -282,6 +282,15 @@ its own functions.
   browser that holds it. A handler that chooses the file from the
   path, or adds a header, calls `response.setFile(file, request)`
   itself.
+- **A set of embedded files, such as a frontend build's output, is
+  served by [`Routes.addFiles`](#Routes.addFiles)**, one exact `GET` route per file, at
+  its path with a folder cut from the front, under a prefix:
+  `.addFiles('/assets', embedFiles('dist/assets/**'), 'dist/assets')`
+  serves `dist/assets/app.3f9a1c.js` at `/assets/app.3f9a1c.js`. No
+  route looks a file up from the request's path, so nothing outside
+  the set can be reached. The guide
+  [Serve a frontend build](../guides/serve-a-frontend-build.md) puts
+  it together with Vite.
 - **A route on its own** is a [`Route`](#Route), for building links and for an
   app that dispatches by hand. A helper that takes any matched request
   takes a `Message` (headers and body) or is generic,
@@ -1589,6 +1598,65 @@ table, with no `contentType`, is an error, never a guess**: E0693 when
 `skate check` can trace the file to its `embedFile`, a panic when the
 table is built otherwise, so a top-level table stops the program
 starting rather than send the file as a download.
+
+#### addFiles {#Routes.addFiles}
+
+```sk8
+constant addFiles = (self: Routes<$Given, $Inner>, prefix: string, files: EmbeddedFile[], folder: string, contentTypes: Map<string, string> = Map(), immutable: boolean = false): Routes<$Given, $Inner>
+```
+
+A copy with one route per file of `files`, each added with
+[`Routes.addFile`](#Routes.addFile) at its path with `folder` and its `/` cut from the
+front, under `prefix`: for a frontend build's output, whose chunks,
+fonts and source maps the browser asks for by names the app never
+writes. With Vite's build in `dist/`:
+
+```text
+import @skate.embed [embedFiles];
+
+constant site = Routes.create(Context)
+    .add('GET', '/', handleHome)
+    .addFiles('/assets', embedFiles('dist/assets/**'), 'dist/assets', immutable = true)
+    .addFiles('/', embedFiles('dist/*'), 'dist')
+    .finish();
+```
+
+`dist/assets/app.3f9a1c.js` is served at `/assets/app.3f9a1c.js`,
+and `dist/favicon.svg` at `/favicon.svg`.
+
+- **Each file gets one exact `GET` route**, which answers `HEAD` too,
+  with everything `addFile` sends: its content type, an `ETag`,
+  `Cache-Control` and `304 Not Modified`. Nothing is looked up from
+  the request's path, so no request reaches a file that isn't in
+  `files`, and a folder's own path (`/assets/`) has no route: serve a
+  page there with `addFile` or `add`.
+- **`files` is any array of embedded files**: one `embedFiles`
+  pattern, several joined, or some of them, `.filter((file) => …)`.
+- **`prefix` is `/`, or fixed segments** that start with `/` and don't
+  end with one, as a group's prefix is (E0765).
+- **`folder` is the start of every file's path** (E0781): written as
+  the paths are (`'dist/assets'`, with no `/` at either end), and
+  never worked out from the pattern, so the call shows where each
+  route comes from. A file outside it is refused, never skipped.
+- **A file's path must be usable as a route as it's written**: ASCII
+  letters and digits, `-`, `.`, `_`, `~` and `/`, which build tools
+  keep to (E0782). Serve another with `add` and
+  [`Response.setFile`](#Response.setFile).
+- **The content type comes from each file's extension**, as for
+  `addFile`, or from `contentTypes`, by extension, in lower case and
+  without its `.`: `contentTypes = Map({ glb: 'model/gltf-binary' })`,
+  which also overrides the table. A file whose type neither gives is
+  refused (E0693), never guessed.
+- **`immutable = true`** sends every file with `Cache-Control: public,
+  max-age=31536000, immutable`, for names with a content hash in
+  them, so a build's hashed `assets/` and its plain top-level files
+  are two calls.
+
+`prefix` and `folder` written in quotes are checked by `skate check`.
+The rest is checked as the table is built, every problem at once,
+pointing at this call; and `finish` checks each route for conflicts
+as any other (E0692). In a top-level constant, both happen as the
+program loads, so a mistake stops it starting.
 
 ### Router {#Router}
 

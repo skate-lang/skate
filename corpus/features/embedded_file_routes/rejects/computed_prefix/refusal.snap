@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a prefix `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, as a written one is when it's checked"
+---
+error[E0765]: `/static/` can't be a prefix: it ends with `/`
+   ╭▸ src/index.sk8:12:34
+   │
+12 │ constant pages = Routes.create().addFiles(prefix, embedFiles('dist/*'), folder).finish();
+   │                                  ━━━━━━━━ adds the files under `/static/`
+   │
+   ├ note: A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.
+   ╰ help: write `'/static'`

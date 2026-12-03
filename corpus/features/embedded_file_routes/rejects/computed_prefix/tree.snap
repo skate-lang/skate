@@ -1,0 +1,190 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a prefix `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, as a written one is when it's checked"
+---
+SOURCE_FILE
+  COMMENT "// feature: a prefix `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, as a written one is when it's checked"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.http.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: refused E0765"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFiles"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "http"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Routes"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "prefix"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        ARRAY_EXPR
+          L_BRACK "["
+          LITERAL
+            STRING "'/stat'"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'ic/'"
+          R_BRACK "]"
+        DOT "."
+        NAME_REF
+          IDENT "join"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "''"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// A folder made the same way is checked too, and this one is right."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "folder"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        ARRAY_EXPR
+          L_BRACK "["
+          LITERAL
+            STRING "'di'"
+          COMMA ","
+          WHITESPACE " "
+          LITERAL
+            STRING "'st'"
+          R_BRACK "]"
+        DOT "."
+        NAME_REF
+          IDENT "join"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "''"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pages"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "addFiles"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "prefix"
+            COMMA ","
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "embedFiles"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'dist/*'"
+                R_PAREN ")"
+            COMMA ","
+            WHITESPACE " "
+            NAME_REF
+              IDENT "folder"
+            R_PAREN ")"
+        DOT "."
+        NAME_REF
+          IDENT "finish"
+      ARG_LIST
+        L_PAREN "("
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

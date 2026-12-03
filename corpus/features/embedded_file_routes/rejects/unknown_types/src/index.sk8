@@ -1,0 +1,14 @@
+// feature: `addFiles` refuses every file whose type neither `contentTypes` nor `setFile`'s table gives, in one diagnostic, never guessing: `contentTypes` is read by extension whatever its capitals, so `chair.GLB` has its type, and a file with no extension can't be given one
+// describes: "@skate.http.sk8"
+// expect: refused E0693
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+// `dist/` holds `LICENSE`, `data.bin`, `models/chair.GLB` and
+// `site.css`.
+constant pages = Routes.create()
+    .addFiles('/', embedFiles('dist/**'), 'dist', contentTypes = Map({ glb: 'model/gltf-binary' }))
+    .finish();
+
+export constant main = (): string => 'never called';

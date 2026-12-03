@@ -281,6 +281,55 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(diagnostic);
         }
     }
+    /// `routes.addFiles(prefix, files, folder, …)`: the prefix (E0765) and
+    /// the folder (E0781), each when it's a literal, in the words the
+    /// runtime uses for one it's given while the program runs.
+    pub(super) fn check_files_call(&mut self, slots: &[Option<SyntaxNode>]) {
+        let file = self.file();
+        let literal = |at: usize| {
+            slots
+                .get(at)
+                .and_then(Option::as_ref)
+                .and_then(literal_string)
+        };
+        if let Some((prefix, range, inner)) = literal(1)
+            && let Err(problem) = skate_route::files::check_files_prefix(&prefix)
+        {
+            let (reason, help) = skate_route::files::describe_prefix_problem(&prefix, &problem);
+            let at = match (&problem, inner) {
+                (PrefixProblem::Varying(part), Some(start)) => start + part.start..start + part.end,
+                _ => range,
+            };
+            let headline = if prefix.is_empty() {
+                "`addFiles`' prefix can't be empty".to_string()
+            } else {
+                format!("`{prefix}` can't be a prefix: {reason}")
+            };
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0765", headline)
+                    .primary(span(file, at), reason)
+                    .note("A prefix is the fixed start of every file's route: `/`, or fixed segments that start with `/` and don't end with one.")
+                    .help(help),
+            );
+        }
+        if let Some((folder, range, _)) = literal(3)
+            && let Err(problem) = skate_route::files::check_folder(&folder)
+        {
+            let (reason, help) = problem.describe(&folder);
+            let headline = if folder.is_empty() {
+                "`addFiles`' folder can't be empty".to_string()
+            } else {
+                format!("`{folder}` can't be `addFiles`' folder: {reason}")
+            };
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0781", headline)
+                    .primary(span(file, range), reason)
+                    .note("A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.")
+                    .help(help),
+            );
+        }
+    }
+
     /// E0765 for a prefix that isn't fixed segments starting with `/`.
     fn prefix_refusal(
         &self,
