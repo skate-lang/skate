@@ -365,6 +365,48 @@ fn hover_shows_doc_comments() {
     client.notify("exit", Value::Null);
 }
 
+/// Hover on a value of a union type shows the union as the program wrote
+/// it. The nearest wrong answer: the standard library's type first, the
+/// order the types were made in.
+#[test]
+fn hover_shows_a_union_as_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    std::fs::write(
+        root.join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n",
+            skate_config::read_current_minor()
+        ),
+    )
+    .unwrap();
+    let index = root.join("src/index.sk8");
+    let text = "import @skate.errors [SimpleError];\n\ntype NotFound extends Error = {\n    id: integer,\n    getter message: string = (self) => `no {self.id}`,\n};\n\nconstant pick = (missing: boolean): NotFound | SimpleError =>\n    (missing) ? NotFound({ id: 1 }) : SimpleError({ reason: 'broken' });\n\nexport constant main = (): string => {\n    constant picked = pick(true);\n    return picked.message;\n};\n";
+    std::fs::write(&index, text).unwrap();
+    let uri = file_uri(&index);
+
+    let mut client = Client::start();
+    client.request("initialize", json!({ "capabilities": {} }));
+    client.notify("initialized", json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "skate", "version": 1, "text": text } }),
+    );
+    assert!(client.diagnostics_for(&uri).is_empty());
+    let hover = client.request(
+        "textDocument/hover",
+        json!({ "textDocument": { "uri": uri }, "position": { "line": 11, "character": 15 } }),
+    )["contents"]["value"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    assert_eq!(hover, "```skate\nNotFound | SimpleError\n```");
+
+    let _ = client.request("shutdown", Value::Null);
+    client.notify("exit", Value::Null);
+}
+
 /// Hover on a value whose type is an alias shows the alias as the
 /// definition around it wrote it, then what it stands for, and
 /// go-to-definition on the alias's name reaches its declaration. The

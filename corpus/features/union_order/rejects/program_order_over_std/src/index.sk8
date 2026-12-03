@@ -1,0 +1,14 @@
+// feature: a union the program writes is shown in its order, though the standard library wrote it the other way round
+// describes: "language/unions#unions"
+// expect: error E0304
+
+import @skate.errors [DecodeError];
+import @skate.json [InvalidJson, Json];
+
+type Point = { x: integer, y: integer };
+
+// `Json.decode` returns `Result<$Value, InvalidJson | DecodeError>`.
+constant read = (text: string): Result<Point, DecodeError | InvalidJson> =>
+    Json.decode(Point, text);
+
+export constant main = (): Result<Point, InvalidJson> => read('{}');

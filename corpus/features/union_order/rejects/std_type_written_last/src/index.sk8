@@ -1,0 +1,14 @@
+// feature: a message shows a union as it was written, the program's own type before the standard library's
+// describes: "language/unions#unions"
+// expect: error E0304
+
+import @skate.errors [SimpleError];
+
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no {self.id}`,
+};
+
+constant load = (id: integer): Result<string, NotFound | SimpleError> => ok('post');
+
+export constant main = (): Result<string, NotFound> => load(1);

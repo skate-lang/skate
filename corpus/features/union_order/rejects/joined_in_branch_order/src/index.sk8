@@ -1,0 +1,14 @@
+// feature: two branches joined into a union are shown in the order the branches are written
+// describes: "language/unions#unions"
+// expect: error E0304
+
+import @skate.errors [SimpleError];
+
+type Card = { lastFour: string };
+
+constant describe = (card: Card): string => card.lastFour;
+
+export constant main = (paid: boolean): string => {
+    constant payment = (paid) ? Card({ lastFour: '4242' }) : SimpleError({ reason: 'declined' });
+    return describe(payment);
+};

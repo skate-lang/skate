@@ -1,0 +1,82 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a union is the same type whatever order its members are written in
+---
+fn index.NotFound.message (src/index.sk8) params=1 captures=0 frame=5
+    ; (self: NotFound) => string
+    ; r0=self
+    0  LoadConst r2, "no "                  ; 9:40
+    1  GetField r4, r0, .id, #0             ; 9:45
+    2  ToText r3, r4, s64
+    3  ConcatStr r1, r2, r3                 ; 9:40
+    4  Return r1
+
+fn index.load (src/index.sk8) params=1 captures=0 frame=7
+    ; (id: integer) => Result<string, SimpleError | NotFound>
+    ; r0=id
+    0  LoadInt r2, 7                        ; 15:37
+    1  Eq r1, r0, r2                        ; 15:31
+    2  JumpIfFalse r1, -> 8
+    3  Move r6, r0                          ; 15:21
+    4  MakeRecord r5, NotFound, r6          ; 15:19
+    5  MakeFailure r4, r5, site 15:5        ; 15:5
+    6  Return r4
+    7  LoadNull r3
+    8  LoadInt r2, 0                        ; 16:64
+    9  Eq r1, r0, r2                        ; 16:58
+   10  JumpIfFalse r1, -> 16
+   11  LoadConst r6, "the disk is full"     ; 16:32
+   12  MakeRecord r5, SimpleError, r6       ; 16:22
+   13  MakeFailure r4, r5, site 16:5        ; 16:5
+   14  Return r4
+   15  LoadNull r3
+   16  LoadConst r2, "post"                 ; 17:15
+   17  MakeOk r1, r2                        ; 17:12
+   18  Return r1
+
+fn index.check (src/index.sk8) params=1 captures=0 frame=9
+    ; (loaded: Result<string, SimpleError | NotFound>) => string
+    ; r0=loaded r1=matched r2=failed
+    0  Move r1, r0                          ; 20:85
+    1  IsFailure r5, r1                     ; 20:78
+    2  LoadBool r4, false
+    3  JumpIfFalse r5, -> 6
+    4  UnwrapFailure r6, r1
+    5  IsTag r4, r6, Error
+    6  JumpIfFalse r4, -> 12
+    7  UnwrapFailure r2, r1
+    8  Move r7, r2                          ; 21:22
+    9  CallRequired r7, required message, 1 ; 21:29
+   10  Move r3, r7
+   11  Jump -> 17                           ; 20:78
+   12  LoadBool r8, true
+   13  JumpIfFalse r8, -> 16
+   14  LoadConst r3, "ok"                   ; 22:13
+   15  Jump -> 17                           ; 20:78
+   16  Unreachable
+   17  Return r3
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=15
+    ; () => string
+    0  LoadInt r6, 7                        ; 25:51
+    1  Call r6, index.load                  ; 25:46
+    2  Move r5, r6
+    3  Call r5, index.check                 ; 25:40
+    4  Move r4, r5
+    5  LoadConst r7, "/"                    ; 25:38
+    6  ConcatStr r3, r4, r7
+    7  LoadInt r10, 0                       ; 25:68
+    8  Call r10, index.load                 ; 25:63
+    9  Move r9, r10
+   10  Call r9, index.check                 ; 25:57
+   11  Move r8, r9
+   12  ConcatStr r2, r3, r8                 ; 25:38
+   13  LoadConst r11, "/"
+   14  ConcatStr r1, r2, r11
+   15  LoadInt r14, 1                       ; 25:85
+   16  Call r14, index.load                 ; 25:80
+   17  Move r13, r14
+   18  Call r13, index.check                ; 25:74
+   19  Move r12, r13
+   20  ConcatStr r0, r1, r12                ; 25:38
+   21  Return r0

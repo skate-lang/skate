@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a message shows a union as it was written, the program's own type before the standard library's"
+---
+error[E0304]: expected `Result<string, NotFound>`, found `Result<string, NotFound | SimpleError>`
+   ╭▸ src/index.sk8:14:56
+   │
+14 │ export constant main = (): Result<string, NotFound> => load(1);
+   │                            ┬───────────────────────    ━━━━━━━ this is `Result<string, NotFound | SimpleError>`
+   │                            │
+   │                            the return type is `Result<string, NotFound>`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: return a `Result<string, NotFound>` here, or change the return type to `Result<string, NotFound | SimpleError>`

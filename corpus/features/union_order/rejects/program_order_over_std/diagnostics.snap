@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a union the program writes is shown in its order, though the standard library wrote it the other way round"
+---
+error[E0304]: expected `Result<Point, InvalidJson>`, found `Result<Point, DecodeError | InvalidJson>`
+   ╭▸ src/index.sk8:14:58
+   │
+14 │ export constant main = (): Result<Point, InvalidJson> => read('{}');
+   │                            ┬─────────────────────────    ━━━━━━━━━━ this is `Result<Point, DecodeError | InvalidJson>`
+   │                            │
+   │                            the return type is `Result<Point, InvalidJson>`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: return a `Result<Point, InvalidJson>` here, or change the return type to `Result<Point, DecodeError | InvalidJson>`

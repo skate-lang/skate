@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: two branches joined into a union are shown in the order the branches are written
+---
+error[E0304]: expected `Card`, found `Card | SimpleError`
+   ╭▸ src/index.sk8:13:21
+   │
+ 9 │ constant describe = (card: Card): string => card.lastFour;
+   │                      ────────── `describe` takes `card: Card` here
+   ‡
+13 │     return describe(payment);
+   │                     ━━━━━━━ this is `Card | SimpleError`
+   │
+   ├ note: Skate never converts values implicitly: a value is used where its type fits.
+   ╰ help: pass a `Card` here, or change the type of `describe`'s parameter `card` to `Card | SimpleError`
