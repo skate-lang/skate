@@ -5,6 +5,7 @@
 - A union is either literals of one primitive kind (`'pending' | 'paid'`) or **named types** (`Circle | Square`). `null` can join any union. Unions are structural; their members stay nominal. Unions of mixed primitive types aren't allowed (**provisional**).
 - **A member every alternative has can be read through the union:** `payment.holder` on `Card | Transfer` when both have a `holder`, field or property. Its type is the union of what each gives, which must itself be a valid union; otherwise test first with `is` or `match`. A member of a value that can be `null` is read with `?.`. **A `self` function every alternative provides is called the same way**, dispatched on the value's type: its parameters must be identical across the alternatives (an argument has to suit whichever it turns out to be), while the returns need only make a union, as a field's do. A `mutable self` function can't be called through a union — narrowing gives a value, not a place to write the changed `self` back to.
 - **An optional value is `T | null`.** There's no `T?`.
+- **The order of a union's members doesn't change its type:** `NotFound | SimpleError` and `SimpleError | NotFound` are one type. Messages, hover and the docs show a union in the order your code wrote it (the first order your files write, if they write it more than one way). A union the checker works out is shown in the order of the union it came from: what's left after a test keeps its order, and two branches joined show the first branch's members first, with `null` last.
 
 ## Type tests {#type-tests}
 
