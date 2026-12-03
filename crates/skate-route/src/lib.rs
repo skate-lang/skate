@@ -986,6 +986,116 @@ fn compare(a: &[Segment], b: &[Segment]) -> Rel {
     }
 }
 
+/// Every pair of `patterns` that some path could match both of, by
+/// their places, the earlier first, with perhaps a few that none could:
+/// what a conflict check compares, instead of every pair. Patterns are
+/// put in buckets segment by segment, as a tree of routes would hold
+/// them: two whose shapes part at a literal segment are never compared,
+/// so a table of a thousand routes under different first segments makes
+/// few pairs. A pattern whose shapes can't all be listed is paired with
+/// every other.
+pub fn find_overlapping(patterns: &[&Pattern]) -> Vec<(usize, usize)> {
+    let mut found = std::collections::HashSet::new();
+    let mut listed: Vec<Vec<Vec<Segment>>> = Vec::with_capacity(patterns.len());
+    let mut unlisted = Vec::new();
+    for (i, pattern) in patterns.iter().enumerate() {
+        match pattern.shapes() {
+            Some(shapes) => listed.push(shapes),
+            None => {
+                unlisted.push(i);
+                listed.push(Vec::new());
+            }
+        }
+    }
+    for &i in &unlisted {
+        for j in 0..patterns.len() {
+            if i != j {
+                found.insert((i.min(j), i.max(j)));
+            }
+        }
+    }
+    let shapes: Vec<(usize, &[Segment])> = listed
+        .iter()
+        .enumerate()
+        .flat_map(|(i, shapes)| shapes.iter().map(move |shape| (i, shape.as_slice())))
+        .collect();
+    pair_shapes(&shapes, &mut found);
+    let mut found: Vec<(usize, usize)> = found.into_iter().collect();
+    found.sort_unstable();
+    found
+}
+
+/// Adds to `found` every pair of patterns among `shapes` (each a
+/// pattern's place and the rest of one of its shapes, from the same
+/// segment on) whose shapes a path could follow both of from here.
+fn pair_shapes(
+    shapes: &[(usize, &[Segment])],
+    found: &mut std::collections::HashSet<(usize, usize)>,
+) {
+    if shapes.len() < 2 {
+        return;
+    }
+    let mut pair = |a: usize, b: usize| {
+        if a != b {
+            found.insert((a.min(b), a.max(b)));
+        }
+    };
+    let mut ended = Vec::new();
+    let mut params = Vec::new();
+    let mut kinds: Vec<(&Option<String>, Vec<usize>)> = Vec::new();
+    let mut literals: std::collections::HashMap<&str, Vec<(usize, &[Segment])>> =
+        std::collections::HashMap::new();
+    for &(i, shape) in shapes {
+        match shape.split_first() {
+            None => ended.push(i),
+            // The rest of the path, whatever it is: every shape here.
+            Some((Segment::Rest, _)) => {
+                for &(j, _) in shapes {
+                    pair(i, j);
+                }
+            }
+            Some((Segment::Param(kind), after)) => {
+                params.push((i, after));
+                match kinds.iter_mut().find(|(k, _)| *k == kind) {
+                    Some((_, places)) => places.push(i),
+                    None => kinds.push((kind, vec![i])),
+                }
+            }
+            Some((Segment::Literal(text), after)) => {
+                literals.entry(text.as_str()).or_default().push((i, after));
+            }
+        }
+    }
+    for (at, &a) in ended.iter().enumerate() {
+        for &b in &ended[at + 1..] {
+            pair(a, b);
+        }
+    }
+    // Two kinds of parameter at one position conflict whatever follows
+    // (the strict rule), so they're compared here.
+    for (at, (_, some)) in kinds.iter().enumerate() {
+        for (_, others) in &kinds[at + 1..] {
+            for &a in some {
+                for &b in others {
+                    pair(a, b);
+                }
+            }
+        }
+    }
+    // A parameter takes any segment, so it goes on with every literal's
+    // shapes as well as with the other parameters'.
+    pair_shapes(&params, found);
+    for bucket in literals.into_values() {
+        if params.is_empty() {
+            pair_shapes(&bucket, found);
+        } else {
+            let mut both = bucket;
+            both.extend(params.iter().copied());
+            pair_shapes(&both, found);
+        }
+    }
+}
+
 /// Whether some path could take two of these shapes: one pattern's, as
 /// [`Pattern::shapes`] gives them. Most patterns' shapes can't
 /// (`/posts{/:slug}?` is one segment or two); `/docs{/v1}?/*`'s can.
@@ -1251,5 +1361,160 @@ mod tests {
             p("/posts").relation(&p("/posts/:slug?")),
             Relation::MoreSpecific
         );
+    }
+
+    /// Every pair of `patterns` some path could match both of, comparing
+    /// every pair: what [`find_overlapping`] must never miss.
+    fn overlapping_by_every_pair(patterns: &[Pattern]) -> Vec<(usize, usize)> {
+        let mut found = Vec::new();
+        for later in 0..patterns.len() {
+            for earlier in 0..later {
+                if patterns[later].relation(&patterns[earlier]) != Relation::Disjoint {
+                    found.push((earlier, later));
+                }
+            }
+        }
+        found
+    }
+
+    fn conflicts(patterns: &[Pattern], pairs: &[(usize, usize)]) -> Vec<(usize, usize)> {
+        pairs
+            .iter()
+            .copied()
+            .filter(|&(a, b)| patterns[b].relation(&patterns[a]) == Relation::Conflict)
+            .collect()
+    }
+
+    /// The pairs found by segment hold every pair that overlaps, so they
+    /// find the same conflicts as comparing every pair: on tables of
+    /// each kind a router meets, and on patterns built at random from
+    /// pieces that overlap in every way (literals, parameters with and
+    /// without constraints, text beside a parameter, optional parts,
+    /// wildcards, repeats and a repeated group, which can't be listed).
+    #[test]
+    fn pairs_found_by_segment_find_the_conflicts_every_pair_does() {
+        let mut tables: Vec<Vec<String>> = vec![
+            (0..200)
+                .map(|i| match i % 5 {
+                    0 => format!("/section{i}/list"),
+                    1 => format!("/section{i}/items/:id"),
+                    2 => format!("/section{i}/:owner/items/:id"),
+                    3 => format!("/section{i}/by-year/:year(\\d{{4}})"),
+                    _ => format!("/section{i}/files/*"),
+                })
+                .collect(),
+            (0..200).map(|i| format!("/assets/chunk{i}.js")).collect(),
+            (0..200)
+                .map(|i| match i % 4 {
+                    0 => format!("/:tenant/r{i}"),
+                    1 => format!("/:tenant/r{i}/:id"),
+                    2 => format!("/:tenant/r{i}/:id/edit"),
+                    _ => format!("/api/r{i}/:id"),
+                })
+                .chain([
+                    "/:tenant/r1/:id(\\d+)".into(),
+                    "/api/r3/:slug([a-z]+)".into(),
+                ])
+                .collect(),
+            [
+                "/",
+                "/*",
+                "/posts{/:slug}?",
+                "/posts/:slug",
+                "/posts/new",
+                "/docs{/v1}?/*",
+                "/docs/:version/*",
+                "/a{/b}+",
+                "/a/b",
+                "/a/:x",
+                "/files/:rest+",
+                "/files/:id(\\d+)",
+                "/files/v-:id",
+                "/feed{/}?",
+                "/feed",
+            ]
+            .map(String::from)
+            .to_vec(),
+        ];
+        // A small generator, so the tables are the same on every run.
+        let mut seed: u64 = 173;
+        let mut next = |below: usize| {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % below
+        };
+        let pieces = [
+            "/a",
+            "/b",
+            "/:x",
+            "/:y(\\d+)",
+            "/v-:z",
+            "{/:o}?",
+            "{/c}?",
+            "/*",
+            "/:r+",
+            "{/d}+",
+        ];
+        for _ in 0..40 {
+            let table = (0..30)
+                .map(|_| {
+                    let parts = 1 + next(4);
+                    let mut source = String::new();
+                    for part in 0..parts {
+                        // A path starts with `/`, and each parameter
+                        // gets a name of its own.
+                        let piece = pieces[next(if part == 0 { 5 } else { pieces.len() })];
+                        let named = piece
+                            .replace(":x", &format!(":x{part}"))
+                            .replace(":y", &format!(":y{part}"))
+                            .replace(":z", &format!(":z{part}"))
+                            .replace(":o", &format!(":o{part}"))
+                            .replace(":r", &format!(":r{part}"));
+                        source.push_str(&named);
+                    }
+                    source
+                })
+                .filter(|source: &String| parse(source).is_ok())
+                .collect();
+            tables.push(table);
+        }
+        for (at, table) in tables.iter().enumerate() {
+            let patterns: Vec<Pattern> = table.iter().map(|s| p(s)).collect();
+            let shown: Vec<&Pattern> = patterns.iter().collect();
+            let by_segment = find_overlapping(&shown);
+            let every = overlapping_by_every_pair(&patterns);
+            for pair in &every {
+                assert!(
+                    by_segment.contains(pair),
+                    "table {at}: `{}` and `{}` overlap, and weren't paired",
+                    table[pair.0],
+                    table[pair.1]
+                );
+            }
+            let mut all_pairs: Vec<(usize, usize)> = (0..patterns.len())
+                .flat_map(|b| (0..b).map(move |a| (a, b)))
+                .collect();
+            all_pairs.sort_unstable();
+            assert_eq!(
+                conflicts(&patterns, &by_segment),
+                conflicts(&patterns, &all_pairs),
+                "table {at}"
+            );
+        }
+        // The tables of a router's kind pair far fewer than every pair,
+        // and the random ones do find conflicts to agree on.
+        let first: Vec<Pattern> = tables[0].iter().map(|s| p(s)).collect();
+        let shown: Vec<&Pattern> = first.iter().collect();
+        assert!(find_overlapping(&shown).len() < 10);
+        let found: usize = tables[4..]
+            .iter()
+            .map(|table| {
+                let patterns: Vec<Pattern> = table.iter().map(|s| p(s)).collect();
+                let shown: Vec<&Pattern> = patterns.iter().collect();
+                conflicts(&patterns, &find_overlapping(&shown)).len()
+            })
+            .sum();
+        assert!(found > 40, "only {found} conflicts in the random tables");
     }
 }
