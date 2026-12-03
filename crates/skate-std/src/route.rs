@@ -595,20 +595,35 @@ fn find_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
     let place = |i: usize| Value::Int(i64::try_from(i).unwrap_or(i64::MAX));
     let mut found = Vec::new();
-    for later in 0..routes.len() {
-        for earlier in 0..later {
-            if methods[earlier].as_str() != methods[later].as_str()
-                || patterns[later].0.relation(&patterns[earlier].0) != Relation::Conflict
-            {
-                continue;
-            }
-            found.push(vm.std_record(
-                "RouteConflict",
-                &[("earlier", place(earlier)), ("later", place(later))],
-            ));
-        }
+    for (later, earlier) in conflicting(&methods, &patterns) {
+        found.push(vm.std_record(
+            "RouteConflict",
+            &[("earlier", place(earlier)), ("later", place(later))],
+        ));
     }
     Ok(Value::array(found))
+}
+
+/// Every pair of routes for one method that conflict, as `(later,
+/// earlier)` by their places, in the order of the later and then the
+/// earlier: only the pairs some path could match both of are compared.
+fn conflicting(methods: &[Value], patterns: &[Rc<(Pattern, Regex)>]) -> Vec<(usize, usize)> {
+    let mut by_method: IndexMap<&str, Vec<usize>> = IndexMap::new();
+    for (i, method) in methods.iter().enumerate() {
+        by_method.entry(method.as_str()).or_default().push(i);
+    }
+    let mut found = Vec::new();
+    for places in by_method.values() {
+        let shown: Vec<&Pattern> = places.iter().map(|&i| &patterns[i].0).collect();
+        for (a, b) in skate_route::find_overlapping(&shown) {
+            let (earlier, later) = (places[a], places[b]);
+            if patterns[later].0.relation(&patterns[earlier].0) == Relation::Conflict {
+                found.push((later, earlier));
+            }
+        }
+    }
+    found.sort_unstable();
+    found
 }
 
 /// Why a prefix isn't one, for the panic of a prefix built while the
