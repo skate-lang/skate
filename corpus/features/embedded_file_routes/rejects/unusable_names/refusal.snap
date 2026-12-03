@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file whose path under `folder` has a character a route can't hold as it's written (a space, `(`) is refused by `addFiles`, listing each such file and its character; `-`, `_` and `~` are usable"
+---
+error[E0782]: `addFiles` can't serve 2 files at routes as their names are
+   ╭▸ src/index.sk8:10:34
+   │
+10 │ constant pages = Routes.create().addFiles('/', embedFiles('dist/**'), 'dist').finish();
+   │                                  ━━━━━━━━ adds a route for each file
+   │
+   ├ note: `dist/fonts/Inter(1).woff2` has `(` and `dist/read me.txt` has a space. A route holds a file's path as it's written, so the path keeps to ASCII letters and digits, `-`, `.`, `_`, `~` and `/`.
+   ╰ help: rename them with only those characters, or leave them out of `files` and serve each with `add` and `response.setFile`

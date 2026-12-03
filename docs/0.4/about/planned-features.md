@@ -165,6 +165,13 @@ language as currently designed; this file lists what comes after it.
   a response for the client that asked, by `Accept-Encoding`; zstd in
   the HTTP client; and the zlib format and raw deflate, if something
   needs them.
+- **More for serving embedded files.** `addFile` and `addFiles` send a
+  whole file, as stored. To come: precompressed variants (a `.br` or
+  `.gz` beside a file, sent to a client that accepts it, each with its
+  own `ETag`), and range requests, for audio and video. Being
+  considered: an `index` flag on `addFiles` that also serves a folder's
+  `index.html` at the folder's path, and serving a file whose name a
+  URL has to escape (a space, `(`), which `addFiles` refuses today.
 - **More of `@skate.qr`.** Built: `QrCode.encode`, `modules` and
   `toSvg`. To come: PNG output, once an `Image` can be made from
   pixels; then colours, a logo in the middle, Micro QR, kanji mode,

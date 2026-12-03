@@ -1,0 +1,57 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder written in quotes is checked when the program is: `addFiles`' folder is written as a file's path starts, so an empty one, a `/` at either end, a pattern and a part starting with `.` are each refused with what to write"
+---
+error[E0781]: `addFiles`' folder can't be empty
+   ╭▸ src/index.sk8:11:27
+   │
+11 │     .addFiles('/', files, '')
+   │                           ━━ it's empty, and `addFiles` cuts the folder and a `/` from the front of each file's path
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: keep the files in a folder of the project, such as `dist`, and write `folder = 'dist'`
+
+error[E0781]: `/dist` can't be `addFiles`' folder: it starts with `/`, and a file's path doesn't
+   ╭▸ src/index.sk8:12:27
+   │
+12 │     .addFiles('/', files, '/dist')
+   │                           ━━━━━━━ it starts with `/`, and a file's path doesn't
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write `folder = 'dist'`
+
+error[E0781]: `dist/` can't be `addFiles`' folder: it ends with `/`
+   ╭▸ src/index.sk8:13:27
+   │
+13 │     .addFiles('/', files, 'dist/')
+   │                           ━━━━━━━ it ends with `/`
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write `folder = 'dist'`
+
+error[E0781]: `dist/*` can't be `addFiles`' folder: it has `*`, and a folder is written out: the pattern goes in `embedFiles`
+   ╭▸ src/index.sk8:14:27
+   │
+14 │     .addFiles('/', files, 'dist/*')
+   │                           ━━━━━━━━ it has `*`, and a folder is written out: the pattern goes in `embedFiles`
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write the folder the files' paths start with, such as `folder = 'dist'`
+
+error[E0781]: `dist/../dist` can't be `addFiles`' folder: it has `..`, and no part of an embedded file's path starts with `.`
+   ╭▸ src/index.sk8:15:27
+   │
+15 │     .addFiles('/', files, 'dist/../dist')
+   │                           ━━━━━━━━━━━━━━ it has `..`, and no part of an embedded file's path starts with `.`
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write the folder as the files' paths start, without `..`
+
+error[E0781]: `dist//assets` can't be `addFiles`' folder: it has an empty part, `//`
+   ╭▸ src/index.sk8:16:36
+   │
+16 │     .addFiles('/', files, folder = 'dist//assets')
+   │                                    ━━━━━━━━━━━━━━ it has an empty part, `//`
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write `folder = 'dist/assets'`

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`addFiles` refuses every file whose type neither `contentTypes` nor `setFile`'s table gives, in one diagnostic, never guessing: `contentTypes` is read by extension whatever its capitals, so `chair.GLB` has its type, and a file with no extension can't be given one"
+---
+error[E0693]: `addFiles` can't tell the content type of 2 files
+   ╭▸ src/index.sk8:11:6
+   │
+11 │     .addFiles('/', embedFiles('dist/**'), 'dist', contentTypes = Map({ glb: 'model/gltf-binary' }))
+   │      ━━━━━━━━ adds a route for each file
+   │
+   ├ note: `dist/LICENSE` (no extension) and `dist/data.bin` (`.bin`) aren't in `setFile`'s table of extensions or in `contentTypes`, and `addFiles` doesn't guess a type: a browser given the wrong one can treat a file as something it isn't.
+   ╰ help: pass `contentTypes = Map({ bin: 'application/octet-stream' })`, with each one's own type if a page uses it (`application/octet-stream` is sent as a download), and leave `dist/LICENSE` out of `files`, since a type is given by extension

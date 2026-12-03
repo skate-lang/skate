@@ -1,0 +1,62 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, in the words `skate check` uses for a written one, and its files aren't judged against it"
+---
+global g15 folder = index.folder
+global g16 pages = index.pages
+embedded #0 "dist/site.css" (matched by "dist/*"): 4 bytes, sha256 bb4263d9ed62ec8064343107746123e98499b5e2ba5beab54aff959fcc77e372
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 12:38
+    1  Return r0
+
+fn index.folder (src/index.sk8) params=0 captures=0 frame=5
+    ; () => Result<string, $Error>
+    0  LoadConst r3, "dist"                 ; 8:20
+    1  LoadConst r4, ""                     ; 8:28
+    2  MakeArray r1, r3, 2                  ; 8:19
+    3  LoadConst r2, "/"                    ; 8:37
+    4  Call r1, @skate.array.string[].join  ; 8:32
+    5  Move r0, r1
+    6  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=29
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1 r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=arg4 r7=arg5
+    0  LoadConst r0, type {}                ; 10:18
+    1  Move r10, r0
+    2  Call r10, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r10
+    4  LoadConst r11, type {}
+    5  Move r12, r1
+    6  Call r11, @skate.http.Routes.create<{}> ; 10:25
+    7  Move r2, r11
+    8  LoadConst r3, "/"                    ; 10:43
+    9  LoadConst r13, embedded #0 "dist/site.css" ; 10:48
+   10  MakeArray r4, r13, 1
+   11  LoadGlobal r5, g15 folder            ; 10:70
+   12  Copy r14, r2                         ; 10:18
+   13  Copy r15, r3                         ; 10:43
+   14  Copy r16, r4                         ; 10:48
+   15  Copy r17, r5                         ; 10:70
+   16  Call r14, @skate.http.addFiles#default.contentTypes ; 10:18
+   17  Move r6, r14
+   18  Copy r18, r2
+   19  Copy r19, r3                         ; 10:43
+   20  Copy r20, r4                         ; 10:48
+   21  Copy r21, r5                         ; 10:70
+   22  Copy r22, r6                         ; 10:18
+   23  Call r18, @skate.http.addFiles#default.immutable
+   24  Move r7, r18
+   25  Move r23, r2
+   26  Move r24, r3                         ; 10:43
+   27  Move r25, r4                         ; 10:48
+   28  Move r26, r5                         ; 10:70
+   29  Move r27, r6                         ; 10:18
+   30  Move r28, r7
+   31  Call r23, @skate.http.Routes.addFiles ; 10:34
+   32  Move r9, r23
+   33  Call r9, @skate.http.Routes.finish   ; 10:78
+   34  Move r8, r9
+   35  Return r8

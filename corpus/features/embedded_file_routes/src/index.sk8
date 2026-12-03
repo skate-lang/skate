@@ -1,0 +1,90 @@
+// feature: `routes.addFiles(prefix, files, folder)` adds one exact `GET` route per embedded file, at its path with `folder` cut from the front, under `prefix`: same-named files in two folders stay apart, a filtered set serves only what's left, `contentTypes` gives a type by extension, `immutable` sets `Cache-Control` for the call, and each route answers as `addFile`'s does (`HEAD`, `If-None-Match`, `405`)
+// describes: "@skate.http.sk8" "@skate.embed.sk8"
+// expect: { a: '200 text/css; charset=utf-8 public, max-age=31536000, immutable "bb4263d9ed62ec8064343107746123e9" 617b7d0a', b: '200 text/css; charset=utf-8 public, max-age=31536000, immutable "c2e78553799004b5b0aa0b2f4393a49c" 627b7d0a', filteredOut: '404', flattened: '404', folderPath: '404', glb: '200 model/gltf-binary', head: '200 text/css; charset=utf-8', js: '200 text/javascript; charset=utf-8', listed: 'GET /static/a/x.css src/index.sk8:20:6, GET /static/app.3f9a1c.js src/index.sk8:20:6, GET /static/b/x.css src/index.sk8:20:6, GET /static/chair.glb src/index.sk8:20:6, GET /favicon.svg src/index.sk8:27:6, GET /index.html src/index.sk8:27:6', otherTag: '200', page: '200 text/html; charset=utf-8 no-cache', post: '405 GET, HEAD', root: '404', sameTag: '304', withFolder: '404' }
+
+import @skate.embed [embedFiles];
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+// `dist/` as a frontend build leaves it: hashed chunks under `assets/`,
+// two of them named `x.css` in different folders, and plain files at the
+// top.
+constant built = embedFiles('dist/assets/**');
+
+// The tags of `a/x.css` and `b/x.css`: the first 16 bytes of each one's
+// SHA-256, worked out by hand with `shasum -a 256`.
+constant aTag = '"bb4263d9ed62ec8064343107746123e9"';
+constant bTag = '"c2e78553799004b5b0aa0b2f4393a49c"';
+
+constant pages = Routes.create()
+    .addFiles(
+        '/static',
+        built.filter((file) => file.name != 'draft.css'),
+        'dist/assets',
+        contentTypes = Map({ glb: 'model/gltf-binary' }),
+        immutable = true,
+    )
+    .addFiles('/', embedFiles('dist/*'), 'dist')
+    .finish();
+
+constant send = (
+    method: 'GET' | 'HEAD' | 'POST',
+    path: string,
+    holding: string | null = null,
+): Response => {
+    constant asked = Request.create(method, path);
+    constant request = (holding == null) ? asked : asked.setHeader('if-none-match', holding);
+    constant response = createResponse();
+    return pages.dispatch(request, response).catch((error) => ok(response.answer(error, 'text')));
+};
+
+// The status and what a cache reads.
+constant showStatus = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('content-type') ?? 'no type'}`;
+
+// The status, type, caching, tag and body.
+constant describeFile = (sent: Response): string =>
+    `{showStatus(sent)} {sent.headers.get('cache-control') ?? 'no cache-control'} {sent.headers.get('etag') ?? 'no etag'} {sent.body.toHex()}`;
+
+export constant main = (): {
+    a: string,
+    b: string,
+    filteredOut: string,
+    flattened: string,
+    folderPath: string,
+    glb: string,
+    head: string,
+    js: string,
+    listed: string,
+    otherTag: string,
+    page: string,
+    post: string,
+    root: string,
+    sameTag: string,
+    withFolder: string,
+} => {
+    constant post = send('POST', '/static/a/x.css');
+    return {
+        a: describeFile(send('GET', '/static/a/x.css')),
+        b: describeFile(send('GET', '/static/b/x.css')),
+        // Each file is at its path under the folder, not at its name.
+        flattened: `{send('GET', '/static/x.css').status}`,
+        // `folder` is cut from the path, not served under the prefix.
+        withFolder: `{send('GET', '/static/dist/assets/a/x.css').status}`,
+        filteredOut: `{send('GET', '/static/draft.css').status}`,
+        // A folder's own path has no route, and nor has the top: no
+        // index files.
+        folderPath: `{send('GET', '/static/a').status}`,
+        root: `{send('GET', '/').status}`,
+        glb: showStatus(send('GET', '/static/chair.glb')),
+        js: showStatus(send('GET', '/static/app.3f9a1c.js')),
+        // Not `immutable`: the second call's own setting.
+        page: `{showStatus(send('GET', '/index.html'))} {send('GET', '/index.html').headers.get('cache-control') ?? 'no cache-control'}`,
+        head: showStatus(send('HEAD', '/static/a/x.css')),
+        sameTag: `{send('GET', '/static/a/x.css', aTag).status}`,
+        otherTag: `{send('GET', '/static/a/x.css', bTag).status}`,
+        post: `{post.status} {post.headers.get('allow') ?? 'no allow'}`,
+        listed: pages.routes.map((route) =>
+            `{route.method} {route.pattern} {route.location}`).join(', '),
+    };
+};

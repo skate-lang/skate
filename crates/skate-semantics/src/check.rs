@@ -6404,6 +6404,12 @@ impl Checker<'_> {
         {
             self.check_group_call(node, &slots);
         }
+        if routes
+            && name == "addFiles"
+            && self.program.info(callee_def.file).module == "@skate.http"
+        {
+            self.check_files_call(&slots);
+        }
         if pipeline {
             let replies = vars
                 .iter()

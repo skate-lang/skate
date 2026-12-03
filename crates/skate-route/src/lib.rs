@@ -17,6 +17,7 @@
 use std::fmt::Write as _;
 
 pub mod content_type;
+pub mod files;
 
 /// How many times a part may appear.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

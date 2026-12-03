@@ -1,0 +1,19 @@
+// feature: a folder written in quotes is checked when the program is: `addFiles`' folder is written as a file's path starts, so an empty one, a `/` at either end, a pattern and a part starting with `.` are each refused with what to write
+// describes: "@skate.http.sk8"
+// expect: error E0781
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+constant files = embedFiles('dist/*');
+
+constant pages = Routes.create()
+    .addFiles('/', files, '')
+    .addFiles('/', files, '/dist')
+    .addFiles('/', files, 'dist/')
+    .addFiles('/', files, 'dist/*')
+    .addFiles('/', files, 'dist/../dist')
+    .addFiles('/', files, folder = 'dist//assets')
+    .finish();
+
+export constant main = (): string => 'never called';

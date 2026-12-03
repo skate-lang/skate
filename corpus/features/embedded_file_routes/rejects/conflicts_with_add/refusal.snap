@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a route `addFiles` adds is a `GET` route like any other in its table: one at the path of a `GET` handler conflicts with it, and `finish` refuses the table as the program loads, labelling the `addFiles` call and the `add`"
+---
+error[E0692]: the routes `GET /site.css` and `GET /site.css` conflict
+   ╭▸ src/index.sk8:14:6
+   │
+13 │     .add('GET', '/site.css', handleStyles)
+   │      ─── adds `GET /site.css`, which it conflicts with
+14 │     .addFiles('/', embedFiles('dist/*'), 'dist')
+   │      ━━━━━━━━ adds `GET /site.css`
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.
+   ╰ help: make one more specific, with a literal segment, or remove one

@@ -1,0 +1,64 @@
+// feature: a Vite build's `dist/` (made by Vite 6 with `build.manifest: 'manifest.json'`) served as the guide does: the page names the entry by a pattern, the hashed `assets/` are immutable and the top-level files not, a chunk only the entry names is served, and in a single-page app `/assets/*` answers 404 while `/*` answers the page, each file's route winning over both wildcards
+// describes: "guides/serve-a-frontend-build"
+// expect: { chunk: '200 text/javascript; charset=utf-8 public, max-age=31536000, immutable', clientRoute: '200 text/html; charset=utf-8', favicon: '200 image/svg+xml no-cache', home: '<script type="module" src="/assets/main-CZIUkM72.js"></script>', manifest: '200 application/json no-cache', staleChunk: '404 no such file' }
+
+import @skate.embed [embedFile, embedFiles];
+import @skate.html [html];
+import @skate.http [Request, Response, Routes];
+import @skate.http.status [Status];
+import @skate.test [createResponse];
+
+constant entry = embedFile('dist/assets/main-*.js');
+constant page = embedFile('dist/index.html');
+
+constant handleHome = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setHtml(html`<script type="module" src="/assets/{entry.name}"></script>`));
+
+constant handleApp = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setFile(page, request));
+
+constant handleMissingAsset = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('no such file').setStatus(Status.notFound));
+
+constant site = Routes.create()
+    .add('GET', '/', handleHome)
+    .addFiles('/assets', embedFiles('dist/assets/**'), 'dist/assets', immutable = true)
+    .addFiles('/', embedFiles('dist/*'), 'dist')
+    .add('GET', '/assets/*', handleMissingAsset)
+    .add('GET', '/*', handleApp)
+    .finish();
+
+constant send = (path: string): Response => {
+    constant response = createResponse();
+    return site.dispatch(Request.create('GET', path), response).catch((error) =>
+        ok(response.answer(error, 'text')));
+};
+
+// The status, the type and how long it may be kept.
+constant showCaching = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('content-type') ?? 'no type'} {sent.headers.get('cache-control') ?? 'no cache-control'}`;
+
+// The body, as text.
+constant readText = (sent: Response): string =>
+    string(sent.body).catch((error) => ok(error.message));
+
+export constant main = (): {
+    chunk: string,
+    clientRoute: string,
+    favicon: string,
+    home: string,
+    manifest: string,
+    staleChunk: string,
+} => {
+    constant clientRoute = send('/entries/42');
+    constant staleChunk = send('/assets/main-0ld0ld00.js');
+    return {
+        home: readText(send('/')),
+        // Named only inside the entry, never by the app.
+        chunk: showCaching(send('/assets/lazy-BpJdXxdb.js')),
+        favicon: showCaching(send('/favicon.svg')),
+        manifest: showCaching(send('/manifest.json')),
+        clientRoute: `{clientRoute.status} {clientRoute.headers.get('content-type') ?? 'no type'}`,
+        staleChunk: `{staleChunk.status} {readText(staleChunk)}`,
+    };
+};

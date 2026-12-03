@@ -1,0 +1,13 @@
+// feature: every file given to `addFiles` must be in `folder`, since its route is its path with the folder cut from the front: files outside it are refused as the table is built, listed together with a folder that holds them all, never skipped
+// describes: "@skate.http.sk8"
+// expect: refused E0781
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+// `dist/*` holds `favicon.svg` and `robots.txt`, beside `assets/`.
+constant pages = Routes.create()
+    .addFiles('/assets', [...embedFiles('dist/assets/*'), ...embedFiles('dist/*')], 'dist/assets')
+    .finish();
+
+export constant main = (): string => 'never called';

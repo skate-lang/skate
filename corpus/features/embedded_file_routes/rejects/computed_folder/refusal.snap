@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a folder `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, in the words `skate check` uses for a written one, and its files aren't judged against it"
+---
+error[E0781]: `dist/` can't be `addFiles`' folder: it ends with `/`
+   ╭▸ src/index.sk8:10:34
+   │
+10 │ constant pages = Routes.create().addFiles('/', embedFiles('dist/*'), folder).finish();
+   │                                  ━━━━━━━━ cuts `dist/` from each file's path
+   │
+   ├ note: A file's route is its path with the folder and a `/` cut from the front, so the folder is written as the paths start.
+   ╰ help: write `folder = 'dist'`

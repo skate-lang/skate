@@ -36,6 +36,9 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.findConflicts", find_conflicts),
     ("@skate.http.checkFileRoute", check_file_route),
     ("@skate.http.findContentType", find_content_type),
+    ("@skate.http.findPrefixProblem", find_prefix_problem),
+    ("@skate.http.findFolderProblem", find_folder_problem),
+    ("@skate.http.findUnusableCharacter", find_unusable_character),
     ("@skate.http.readFunctionName", read_function_name),
     ("@skate.http.readMatched", read_matched),
     ("@skate.http.routeRequest", dispatch),
@@ -601,6 +604,50 @@ fn check_file_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn find_content_type(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let file = vm.arg(args, 0).as_str();
     Ok(skate_route::content_type::content_type(file).map_or(Value::Null, Value::str))
+}
+
+/// `findPrefixProblem(prefix)`: why `addFiles`' prefix isn't `/` or a
+/// group's prefix, and what to write, as a `PathProblem`; `null` when
+/// it is one. `skate check` says the same of a literal.
+fn find_prefix_problem(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let prefix = vm.arg(args, 0).as_str().to_string();
+    Ok(match skate_route::files::check_files_prefix(&prefix) {
+        Ok(()) => Value::Null,
+        Err(problem) => {
+            let (reason, help) = skate_route::files::describe_prefix_problem(&prefix, &problem);
+            build_path_problem(vm, reason, help)
+        }
+    })
+}
+
+/// `findFolderProblem(folder)`: why `addFiles`' folder isn't written as
+/// a file's path is, and what to write, as a `PathProblem`; `null` when
+/// it is. `skate check` says the same of a literal.
+fn find_folder_problem(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let folder = vm.arg(args, 0).as_str().to_string();
+    Ok(match skate_route::files::check_folder(&folder) {
+        Ok(()) => Value::Null,
+        Err(problem) => {
+            let (reason, help) = problem.describe(&folder);
+            build_path_problem(vm, reason, help)
+        }
+    })
+}
+
+/// A `PathProblem`: why, and what to write instead.
+fn build_path_problem(vm: &Vm<'_>, reason: String, help: String) -> Value {
+    vm.std_record(
+        "PathProblem",
+        &[("reason", Value::str(reason)), ("help", Value::str(help))],
+    )
+}
+
+/// `findUnusableCharacter(path)`: the first character of `path` a route
+/// can't hold as it's written, as text, or `null` when there's none.
+fn find_unusable_character(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let path = vm.arg(args, 0).as_str();
+    Ok(skate_route::files::find_unusable_character(path)
+        .map_or(Value::Null, |c| Value::str(c.to_string())))
 }
 
 /// A finished table's tree, and each route's parameters' type.

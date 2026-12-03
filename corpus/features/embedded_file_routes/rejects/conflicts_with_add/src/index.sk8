@@ -1,0 +1,17 @@
+// feature: a route `addFiles` adds is a `GET` route like any other in its table: one at the path of a `GET` handler conflicts with it, and `finish` refuses the table as the program loads, labelling the `addFiles` call and the `add`
+// describes: "@skate.http.sk8"
+// expect: refused E0692
+
+import @skate.embed [embedFiles];
+import @skate.http [Request, Response, Routes];
+
+constant handleStyles = (request: Request, response: Response): Result<Response, Error> =>
+    ok(response.setText('generated'));
+
+// `dist/` holds `app.js` and `site.css`: the second is at `/site.css`.
+constant pages = Routes.create()
+    .add('GET', '/site.css', handleStyles)
+    .addFiles('/', embedFiles('dist/*'), 'dist')
+    .finish();
+
+export constant main = (): string => 'never called';

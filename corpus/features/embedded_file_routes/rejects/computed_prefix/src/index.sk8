@@ -1,0 +1,14 @@
+// feature: a prefix `addFiles` is given while the program runs, which `skate check` can't read, is checked as the table is built: one ending with `/` is refused as the program loads, as a written one is when it's checked
+// describes: "@skate.http.sk8"
+// expect: refused E0765
+
+import @skate.embed [embedFiles];
+import @skate.http [Routes];
+
+constant prefix = ['/stat', 'ic/'].join('');
+// A folder made the same way is checked too, and this one is right.
+constant folder = ['di', 'st'].join('');
+
+constant pages = Routes.create().addFiles(prefix, embedFiles('dist/*'), folder).finish();
+
+export constant main = (): string => 'never called';

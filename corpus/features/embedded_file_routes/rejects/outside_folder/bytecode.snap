@@ -1,0 +1,82 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "every file given to `addFiles` must be in `folder`, since its route is its path with the folder cut from the front: files outside it are refused as the table is built, listed together with a folder that holds them all, never skipped"
+---
+global g15 pages = index.pages
+embedded #0 "dist/assets/app.js" (matched by "dist/assets/*"): 6 bytes, sha256 3af47710432cf08f57548e7c2e35b12de14be7378809b8c87ab094cfb7ff98eb
+embedded #1 "dist/favicon.svg" (matched by "dist/*"): 7 bytes, sha256 cd1fafe3cc7f06f55ead3f0dce39300aca7a8911793e76fcdd327799c0709ac2
+embedded #2 "dist/robots.txt" (matched by "dist/*"): 14 bytes, sha256 fd89345af6aca5dab85f2aa6a830e270a362b1fa6b5f19607ddd773a081ed651
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 13:38
+    1  Return r0
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=37
+    ; () => Result<Router<{}>, $Error>
+    ; r0=arg0 r1=arg1 r2=items r3=spread r4=index r5=spread r6=index r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
+    0  LoadConst r0, type {}                ; 9:18
+    1  Move r15, r0
+    2  Call r15, @skate.http.Routes.create#default.checkOrigin
+    3  Move r1, r15
+    4  LoadConst r16, type {}
+    5  Move r17, r1
+    6  Call r16, @skate.http.Routes.create<{}> ; 9:25
+    7  Move r7, r16
+    8  LoadConst r8, "/assets"              ; 10:15
+    9  MakeArray r2, r18, 0                 ; 10:26
+   10  LoadConst r19, embedded #0 "dist/assets/app.js" ; 10:30
+   11  MakeArray r3, r19, 1
+   12  LoadInt r4, 0                        ; 10:26
+   13  ArrayLen r21, r3
+   14  CmpS64 r20, r4, r21, >=
+   15  JumpIfTrue r20, -> 24
+   16  ArrayElement r22, r3, r4
+   17  Move r21, r2
+   18  Call r21, @skate.array.$Item[].push
+   19  Move r2, r22
+   20  Move r20, r21
+   21  LoadInt r20, 1
+   22  AddS64 r4, r4, r20
+   23  Jump -> 13
+   24  LoadConst r20, embedded #1 "dist/favicon.svg" ; 10:62
+   25  LoadConst r21, embedded #2 "dist/robots.txt"
+   26  MakeArray r5, r20, 2
+   27  LoadInt r6, 0                        ; 10:26
+   28  ArrayLen r23, r5
+   29  CmpS64 r22, r6, r23, >=
+   30  JumpIfTrue r22, -> 39
+   31  ArrayElement r24, r5, r6
+   32  Move r23, r2
+   33  Call r23, @skate.array.$Item[].push
+   34  Move r2, r24
+   35  Move r22, r23
+   36  LoadInt r22, 1
+   37  AddS64 r6, r6, r22
+   38  Jump -> 28
+   39  Move r9, r2
+   40  LoadConst r10, "dist/assets"         ; 10:85
+   41  Copy r22, r7                         ; 9:18
+   42  Copy r23, r8                         ; 10:15
+   43  Copy r24, r9                         ; 10:26
+   44  Copy r25, r10                        ; 10:85
+   45  Call r22, @skate.http.addFiles#default.contentTypes ; 9:18
+   46  Move r11, r22
+   47  Copy r26, r7
+   48  Copy r27, r8                         ; 10:15
+   49  Copy r28, r9                         ; 10:26
+   50  Copy r29, r10                        ; 10:85
+   51  Copy r30, r11                        ; 9:18
+   52  Call r26, @skate.http.addFiles#default.immutable
+   53  Move r12, r26
+   54  Move r31, r7
+   55  Move r32, r8                         ; 10:15
+   56  Move r33, r9                         ; 10:26
+   57  Move r34, r10                        ; 10:85
+   58  Move r35, r11                        ; 9:18
+   59  Move r36, r12
+   60  Call r31, @skate.http.Routes.addFiles ; 10:6
+   61  Move r14, r31
+   62  Call r14, @skate.http.Routes.finish  ; 11:6
+   63  Move r13, r14
+   64  Return r13

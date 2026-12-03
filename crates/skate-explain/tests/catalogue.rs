@@ -433,11 +433,28 @@ fn served_codes(example: &str) -> Vec<String> {
 /// The diagnostic codes a program whose only file, `src/index.sk8`, has
 /// this text is refused with: its errors, or those a check that runs as
 /// it loads gives (`finish`'s E0692), as every tool that loads it says
-/// them.
+/// them. An example in `// file:` parts gives the project's files
+/// instead, for one that embeds some.
 fn refused_codes(example: &str) -> Vec<String> {
-    let root = project_folder(&[("skate.toml".to_string(), write_project_table())]);
-    std::fs::create_dir_all(root.join("src")).unwrap();
-    std::fs::write(root.join("src/index.sk8"), example).unwrap();
+    let mut files = vec![("skate.toml".to_string(), write_project_table())];
+    for line in example.lines() {
+        if let Some(path) = line.strip_prefix("// file: ") {
+            files.push((path.to_string(), String::new()));
+        } else if files.len() > 1 {
+            let text = &mut files.last_mut().unwrap().1;
+            text.push_str(line);
+            text.push('\n');
+        }
+    }
+    if files.len() == 1 {
+        files.push(("src/index.sk8".to_string(), example.to_string()));
+    }
+    let root = project_folder(&files);
+    for (path, text) in files.iter().filter(|(path, _)| path.ends_with(".sk8")) {
+        let at = root.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, text).unwrap();
+    }
     let project = skate_semantics::Project::from_config(&root.join("skate.toml")).unwrap();
     let codes = match skate_program::load_with(
         &project,
@@ -908,8 +925,9 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // entrypoint's `app`.
         let served = *code == "E0727";
         // Found as the program loads, by a check of the standard
-        // library's that can only run then: `finish`'s.
-        let refused = *code == "E0692";
+        // library's that can only run then: `finish`'s, and `addFiles`'
+        // of the files it's given.
+        let refused = matches!(&code[..], "E0692" | "E0782");
         // A declared script, against its file.
         let scripts = matches!(&code[..], "E0737" | "E0738");
         // `skate init`'s, from what's on disk and what was typed.
