@@ -57,7 +57,7 @@ fn index.refusal(failed%0: UnsupportedMediaType): string {
 fn index.main(): { explicit: string, form: string, identity: string, json: string, jsonMessage: string, status: integer, wrongType: string } {
     let compressed%0: Request = call index.gzipped(call @skate.http.Headers.from(map_from_record(record { "gzip", "application/json" }, type { content-encoding: string, content-type: string })))
     let refused%7: UnsupportedMediaType = {
-        let matched%5: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+        let matched%5: Result<Signing, UnsupportedMediaType | InvalidJsonBody | InvalidBody> = {
             let arg0%1: Request = compressed%0
             let arg1%2: Signing = type Signing
             let arg2%3: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%1, arg1%2)
@@ -80,7 +80,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
         if(is_failure(result%12), panic("gzip", cause: result%12), unwrap_ok(result%12))
     }
     let explicit%20: Signing = {
-        let result%19: Result<Signing, DecodeError | InvalidJson> = {
+        let result%19: Result<Signing, InvalidJson | DecodeError> = {
             let arg0%15: Signing = type Signing
             let arg1%16: string = {
                 let result%14: Result<string, InvalidUtf8> = text_from_bytes(body%13)
@@ -113,7 +113,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
         }
         let written%44: string = explicit%20.name#0
         let written%45: string = {
-            let result%33: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let result%33: Result<Signing, UnsupportedMediaType | InvalidJsonBody | InvalidBody> = {
                 let arg0%29: Request = plain%21
                 let arg1%30: Signing = type Signing
                 let arg2%31: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%29, arg1%30)
@@ -123,7 +123,7 @@ fn index.main(): { explicit: string, form: string, identity: string, json: strin
             if(is_failure(result%33), panic("identity is read", cause: result%33), unwrap_ok(result%33))
         }.name#0
         let written%46: string = {
-            let matched%38: Result<Signing, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+            let matched%38: Result<Signing, UnsupportedMediaType | InvalidJsonBody | InvalidBody> = {
                 let arg0%34: Request = wrongType%22
                 let arg1%35: Signing = type Signing
                 let arg2%36: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%34, arg1%35)

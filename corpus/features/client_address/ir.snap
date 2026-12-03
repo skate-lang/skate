@@ -44,7 +44,7 @@ fn index.opened(socket%0: WebSocket, state%1: {}, context%2: {}): Result<{}, Err
 
 fn index.respond(request%0: Request, response%1: Response, context%2: {}): Response {
     return {
-        let result%13: Result<Response, Forbidden | UpgradeRequired> = {
+        let result%13: Result<Response, UpgradeRequired | Forbidden> = {
             let arg0%7: Response = response%1
             let arg1%8: Request = request%0
             let arg2%9: WebSocketHandler = {
@@ -146,11 +146,11 @@ fn index.pages(): Router<Context> {
     }, coerce("GET" to Method), "/entries/:id", index.showEntry, type { id: integer }))
 }
 
-fn index.respond#1(error%0: Forbidden | UpgradeRequired): Response captures [response%1: Response] {
+fn index.respond#1(error%0: UpgradeRequired | Forbidden): Response captures [response%1: Response] {
     return {
         let arg0%2: Response = response%1
         let arg1%3: Error = coerce(error%0 to Error)
-        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        let arg2%4: 'text' | 'json' = call @skate.http.answer#default.format(arg0%2, arg1%3)
         call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
     }
 }
@@ -168,7 +168,7 @@ fn index.main#1(error%0: Error): Response captures [response%1: Response] {
     return {
         let arg0%2: Response = response%1
         let arg1%3: Error = error%0
-        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        let arg2%4: 'text' | 'json' = call @skate.http.answer#default.format(arg0%2, arg1%3)
         call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
     }
 }

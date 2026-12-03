@@ -40,7 +40,7 @@ fn index.main(): { absent: string, distinct: boolean, kind: string, named: boole
         if(is_failure(result%2), panic("made", cause: result%2), unwrap_ok(result%2))
     }
     {
-        let result%4: Result<void, WriteError | FileError> = call @skate.io.File.write(add(first%1, "/a.txt"), bytes_from_text("scratch"), coerce("create" to WriteMode))
+        let result%4: Result<void, FileError | WriteError> = call @skate.io.File.write(add(first%1, "/a.txt"), bytes_from_text("scratch"), coerce("create" to WriteMode))
         if(is_failure(result%4), panic("written", cause: result%4), unwrap_ok(result%4))
     }
     let name%5: string = call @skate.string.string.slice(first%1, call @skate.string.string.length("work/skate-"), call @skate.string.string.length(first%1))
@@ -55,7 +55,7 @@ fn index.main(): { absent: string, distinct: boolean, kind: string, named: boole
         test(tested%8 is Error)
     }, false)), call index.outcome(g15), call index.outcome(g16), {
         let result%10: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%9: Result<bytes, ReadError | FileError> = call @skate.io.File.read(add(first%1, "/a.txt"))
+            let result%9: Result<bytes, FileError | ReadError> = call @skate.io.File.read(add(first%1, "/a.txt"))
             if(is_failure(result%9), panic("read", cause: result%9), unwrap_ok(result%9))
         })
         if(is_failure(result%10), panic("UTF-8", cause: result%10), unwrap_ok(result%10))

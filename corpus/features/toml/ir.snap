@@ -25,7 +25,7 @@ dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBack
 
 fn index.readMoment(text%0: string): Timestamp {
     return {
-        let result%5: Result<Moment, DecodeError | InvalidToml> = {
+        let result%5: Result<Moment, InvalidToml | DecodeError> = {
             let arg0%1: Moment = type Moment
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
@@ -38,7 +38,7 @@ fn index.readMoment(text%0: string): Timestamp {
 
 fn index.describeInvalid(text%0: string): string {
     return {
-        let matched%5: Result<Site, DecodeError | InvalidToml> = {
+        let matched%5: Result<Site, InvalidToml | DecodeError> = {
             let arg0%1: Site = type Site
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%1, arg1%2)
@@ -64,7 +64,7 @@ fn index.listIssues(result%0: Result<$Value, Error>): string[] {
 
 fn index.describeFailure($Value%0: type, text%1: string): string {
     return {
-        let matched%6: Result<$Value, DecodeError | InvalidToml> = {
+        let matched%6: Result<$Value, InvalidToml | DecodeError> = {
             let arg0%2: $Value = type $Value
             let arg1%3: string = text%1
             let arg2%4: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%2, arg1%3)
@@ -80,7 +80,7 @@ fn index.describeFailure($Value%0: type, text%1: string): string {
 
 fn index.main(): { edge: string, generic: string, invalid: string, issues: string[], moments: string[], name: string, numbers: { issues: string[], read: Measures }, offsets: string, outOfRange: string[], pages: string, prices: string, published: string, server: string } {
     let read%5: Site = {
-        let result%4: Result<Site, DecodeError | InvalidToml> = {
+        let result%4: Result<Site, InvalidToml | DecodeError> = {
             let arg0%0: Site = type Site
             let arg1%1: string = g15
             let arg2%2: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%0, arg1%1)
@@ -131,7 +131,7 @@ fn index.main(): { edge: string, generic: string, invalid: string, issues: strin
             let arg3%23: Validator<Floats> | null = call @skate.toml.Toml.decode#default.rules(arg0%20, arg1%21, arg2%22)
             call @skate.toml.Toml.decode(type Floats, arg1%21, arg2%22, arg3%23)
         } to Result<Floats, Error>)), {
-            let result%28: Result<Measures, DecodeError | InvalidToml> = {
+            let result%28: Result<Measures, InvalidToml | DecodeError> = {
                 let arg0%24: Measures = type Measures
                 let arg1%25: string = g18
                 let arg2%26: integer | null = call @skate.toml.Toml.decode#default.maxIssues(arg0%24, arg1%25)

@@ -101,7 +101,7 @@ fn index.handleAnyGuide(request%0: Request, response%1: Response, context%2: Con
     return ok(call @skate.http.$M extends Message.setText(response%1, "any guide"))
 }
 
-fn index.run(table%0: Router<Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string, format%3: 'json' | 'text'): string {
+fn index.run(table%0: Router<Context>, method%1: 'GET' | 'POST' | 'HEAD' | 'DELETE', path%2: string, format%3: 'text' | 'json'): string {
     let response%4: Response = call @skate.test.createResponse()
     let sent%13: Response = {
         let result%12: Result<Response, Error> = call @skate.http.Router.dispatch(table%0, {
@@ -149,7 +149,7 @@ fn index.listing(target%0: string): string {
         }
         if(test(matched%12 is Error), {
             let failed%13: Error = downcast(matched%12 to Error)
-            call index.answered(call @skate.http.Response.answer(call @skate.test.createResponse(), failed%13, coerce("json" to 'json' | 'text')))
+            call index.answered(call @skate.http.Response.answer(call @skate.test.createResponse(), failed%13, coerce("json" to 'text' | 'json')))
         }, if(test(matched%12 is Listing), {
             let found%14: Listing = downcast(matched%12 to Listing)
             add(add(add("page ", to_text(found%14.page#0)), " tags "), call @skate.array.string[].join(found%14.tag#1, "+"))
@@ -188,160 +188,160 @@ fn index.main(): { backedOut: string, badQuery: string, byHand: string, canonica
     return {
         let written%95: string = {
             let arg0%3: Router<Context> = g15
-            let arg1%4: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%4: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%5: string = "/entries/new"
-            let arg3%6: 'json' | 'text' = call index.run#default.format(arg0%3, arg1%4, arg2%5)
+            let arg3%6: 'text' | 'json' = call index.run#default.format(arg0%3, arg1%4, arg2%5)
             call index.run(arg0%3, arg1%4, arg2%5, arg3%6)
         }
         let written%96: string = {
             let arg0%7: Router<Context> = g16
-            let arg1%8: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%8: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%9: string = "/entries/new"
-            let arg3%10: 'json' | 'text' = call index.run#default.format(arg0%7, arg1%8, arg2%9)
+            let arg3%10: 'text' | 'json' = call index.run#default.format(arg0%7, arg1%8, arg2%9)
             call index.run(arg0%7, arg1%8, arg2%9, arg3%10)
         }
         let written%97: string = {
             let arg0%11: Router<Context> = g17
-            let arg1%12: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%12: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%13: string = "/entries/41"
-            let arg3%14: 'json' | 'text' = call index.run#default.format(arg0%11, arg1%12, arg2%13)
+            let arg3%14: 'text' | 'json' = call index.run#default.format(arg0%11, arg1%12, arg2%13)
             call index.run(arg0%11, arg1%12, arg2%13, arg3%14)
         }
         let written%98: string = {
             let arg0%15: Router<Context> = g17
-            let arg1%16: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%16: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%17: string = "/entries/new/comments"
-            let arg3%18: 'json' | 'text' = call index.run#default.format(arg0%15, arg1%16, arg2%17)
+            let arg3%18: 'text' | 'json' = call index.run#default.format(arg0%15, arg1%16, arg2%17)
             call index.run(arg0%15, arg1%16, arg2%17, arg3%18)
         }
         let written%99: string = {
             let arg0%19: Router<Context> = g17
-            let arg1%20: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%20: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%21: string = "/entries/042"
-            let arg3%22: 'json' | 'text' = call index.run#default.format(arg0%19, arg1%20, arg2%21)
+            let arg3%22: 'text' | 'json' = call index.run#default.format(arg0%19, arg1%20, arg2%21)
             call index.run(arg0%19, arg1%20, arg2%21, arg3%22)
         }
         let written%100: string = {
             let arg0%23: Router<Context> = g17
-            let arg1%24: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%24: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%25: string = "/entries/41/likes"
-            let arg3%26: 'json' | 'text' = call index.run#default.format(arg0%23, arg1%24, arg2%25)
+            let arg3%26: 'text' | 'json' = call index.run#default.format(arg0%23, arg1%24, arg2%25)
             call index.run(arg0%23, arg1%24, arg2%25, arg3%26)
         }
         let written%101: string = {
             let arg0%27: Router<Context> = g17
-            let arg1%28: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%28: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("DELETE" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%29: string = "/entries/41"
-            let arg3%30: 'json' | 'text' = call index.run#default.format(arg0%27, arg1%28, arg2%29)
+            let arg3%30: 'text' | 'json' = call index.run#default.format(arg0%27, arg1%28, arg2%29)
             call index.run(arg0%27, arg1%28, arg2%29, arg3%30)
         }
-        let written%102: string = call index.run(g17, coerce("DELETE" to 'GET' | 'HEAD' | 'POST' | 'DELETE'), "/entries/41", coerce("json" to 'json' | 'text'))
+        let written%102: string = call index.run(g17, coerce("DELETE" to 'GET' | 'POST' | 'HEAD' | 'DELETE'), "/entries/41", coerce("json" to 'text' | 'json'))
         let written%103: string = {
             let arg0%31: Router<Context> = g17
-            let arg1%32: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("HEAD" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%32: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("HEAD" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%33: string = "/"
-            let arg3%34: 'json' | 'text' = call index.run#default.format(arg0%31, arg1%32, arg2%33)
+            let arg3%34: 'text' | 'json' = call index.run#default.format(arg0%31, arg1%32, arg2%33)
             call index.run(arg0%31, arg1%32, arg2%33, arg3%34)
         }
         let written%104: string = {
             let arg0%35: Router<Context> = g17
-            let arg1%36: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%36: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%37: string = "/names/a%2Fb"
-            let arg3%38: 'json' | 'text' = call index.run#default.format(arg0%35, arg1%36, arg2%37)
+            let arg3%38: 'text' | 'json' = call index.run#default.format(arg0%35, arg1%36, arg2%37)
             call index.run(arg0%35, arg1%36, arg2%37, arg3%38)
         }
         let written%105: string = {
             let arg0%39: Router<Context> = g17
-            let arg1%40: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%40: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%41: string = "/tags/a/b"
-            let arg3%42: 'json' | 'text' = call index.run#default.format(arg0%39, arg1%40, arg2%41)
+            let arg3%42: 'text' | 'json' = call index.run#default.format(arg0%39, arg1%40, arg2%41)
             call index.run(arg0%39, arg1%40, arg2%41, arg3%42)
         }
         let written%106: string = {
             let arg0%43: Router<Context> = g17
-            let arg1%44: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%44: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%45: string = "/years/2026"
-            let arg3%46: 'json' | 'text' = call index.run#default.format(arg0%43, arg1%44, arg2%45)
+            let arg3%46: 'text' | 'json' = call index.run#default.format(arg0%43, arg1%44, arg2%45)
             call index.run(arg0%43, arg1%44, arg2%45, arg3%46)
         }
         let written%107: string = {
             let arg0%47: Router<Context> = g17
-            let arg1%48: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%48: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%49: string = "/files/abc"
-            let arg3%50: 'json' | 'text' = call index.run#default.format(arg0%47, arg1%48, arg2%49)
+            let arg3%50: 'text' | 'json' = call index.run#default.format(arg0%47, arg1%48, arg2%49)
             call index.run(arg0%47, arg1%48, arg2%49, arg3%50)
         }
         let written%108: string = {
             let arg0%51: Router<Context> = g18
-            let arg1%52: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%52: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%53: string = "/docs/7"
-            let arg3%54: 'json' | 'text' = call index.run#default.format(arg0%51, arg1%52, arg2%53)
+            let arg3%54: 'text' | 'json' = call index.run#default.format(arg0%51, arg1%52, arg2%53)
             call index.run(arg0%51, arg1%52, arg2%53, arg3%54)
         }
         let written%109: string = {
             let arg0%55: Router<Context> = g18
-            let arg1%56: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%56: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%57: string = "/docs/intro"
-            let arg3%58: 'json' | 'text' = call index.run#default.format(arg0%55, arg1%56, arg2%57)
+            let arg3%58: 'text' | 'json' = call index.run#default.format(arg0%55, arg1%56, arg2%57)
             call index.run(arg0%55, arg1%56, arg2%57, arg3%58)
         }
         let written%110: string = {
             let arg0%59: Router<Context> = g18
-            let arg1%60: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%60: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%61: string = "/shop/books/7"
-            let arg3%62: 'json' | 'text' = call index.run#default.format(arg0%59, arg1%60, arg2%61)
+            let arg3%62: 'text' | 'json' = call index.run#default.format(arg0%59, arg1%60, arg2%61)
             call index.run(arg0%59, arg1%60, arg2%61, arg3%62)
         }
         let written%111: string = {
             let arg0%63: Router<Context> = g18
-            let arg1%64: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%64: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%65: string = "/shop/books/abc"
-            let arg3%66: 'json' | 'text' = call index.run#default.format(arg0%63, arg1%64, arg2%65)
+            let arg3%66: 'text' | 'json' = call index.run#default.format(arg0%63, arg1%64, arg2%65)
             call index.run(arg0%63, arg1%64, arg2%65, arg3%66)
         }
         let written%112: string = add(add({
             let arg0%67: Router<Context> = g18
-            let arg1%68: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%68: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%69: string = "/posts"
-            let arg3%70: 'json' | 'text' = call index.run#default.format(arg0%67, arg1%68, arg2%69)
+            let arg3%70: 'text' | 'json' = call index.run#default.format(arg0%67, arg1%68, arg2%69)
             call index.run(arg0%67, arg1%68, arg2%69, arg3%70)
         }, " / "), {
             let arg0%71: Router<Context> = g18
-            let arg1%72: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%72: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%73: string = "/posts/hi"
-            let arg3%74: 'json' | 'text' = call index.run#default.format(arg0%71, arg1%72, arg2%73)
+            let arg3%74: 'text' | 'json' = call index.run#default.format(arg0%71, arg1%72, arg2%73)
             call index.run(arg0%71, arg1%72, arg2%73, arg3%74)
         })
         let written%113: string = call @skate.array.string[].join([{
             let arg0%75: Router<Context> = g18
-            let arg1%76: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%76: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%77: string = "/feed"
-            let arg3%78: 'json' | 'text' = call index.run#default.format(arg0%75, arg1%76, arg2%77)
+            let arg3%78: 'text' | 'json' = call index.run#default.format(arg0%75, arg1%76, arg2%77)
             call index.run(arg0%75, arg1%76, arg2%77, arg3%78)
         }, {
             let arg0%79: Router<Context> = g18
-            let arg1%80: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%80: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%81: string = "/feed/"
-            let arg3%82: 'json' | 'text' = call index.run#default.format(arg0%79, arg1%80, arg2%81)
+            let arg3%82: 'text' | 'json' = call index.run#default.format(arg0%79, arg1%80, arg2%81)
             call index.run(arg0%79, arg1%80, arg2%81, arg3%82)
         }, {
             let arg0%83: Router<Context> = g18
-            let arg1%84: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%84: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%85: string = "/plain/"
-            let arg3%86: 'json' | 'text' = call index.run#default.format(arg0%83, arg1%84, arg2%85)
+            let arg3%86: 'text' | 'json' = call index.run#default.format(arg0%83, arg1%84, arg2%85)
             call index.run(arg0%83, arg1%84, arg2%85, arg3%86)
         }]: string[], " / ")
         let written%114: string = add(add({
             let arg0%87: Router<Context> = g18
-            let arg1%88: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%88: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%89: string = "/guide/v1/intro"
-            let arg3%90: 'json' | 'text' = call index.run#default.format(arg0%87, arg1%88, arg2%89)
+            let arg3%90: 'text' | 'json' = call index.run#default.format(arg0%87, arg1%88, arg2%89)
             call index.run(arg0%87, arg1%88, arg2%89, arg3%90)
         }, " / "), {
             let arg0%91: Router<Context> = g18
-            let arg1%92: 'GET' | 'HEAD' | 'POST' | 'DELETE' = coerce("GET" to 'GET' | 'HEAD' | 'POST' | 'DELETE')
+            let arg1%92: 'GET' | 'POST' | 'HEAD' | 'DELETE' = coerce("GET" to 'GET' | 'POST' | 'HEAD' | 'DELETE')
             let arg2%93: string = "/guide/intro"
-            let arg3%94: 'json' | 'text' = call index.run#default.format(arg0%91, arg1%92, arg2%93)
+            let arg3%94: 'text' | 'json' = call index.run#default.format(arg0%91, arg1%92, arg2%93)
             call index.run(arg0%91, arg1%92, arg2%93, arg3%94)
         })
         let written%115: string = add(add(call index.byHand("/entries/5/edit"), " / "), call index.byHand("/entries/x/edit"))
@@ -384,7 +384,7 @@ fn index.fallThrough(): Router<Context> {
     }, coerce("GET" to Method), "/docs/:page", index.handleDocPage, type { page: integer }), coerce("GET" to Method), "/docs/:path+", index.handleDocPath, type { path: string[] }), coerce("GET" to Method), "/shop/:category/:id", index.handleShopItem, type { category: string, id: integer }), coerce("GET" to Method), "/shop/*", index.handleShop, type {}), coerce("GET" to Method), "/posts{/:slug}?", index.handlePost, type { slug: string | null }), coerce("GET" to Method), "/feed{/}?", index.handleFeed, type {}), coerce("GET" to Method), "/plain", index.handleFeed, type {}), coerce("GET" to Method), "/guide{/v1}?/*", index.handleAnyGuide, type {}), coerce("GET" to Method), "/guide/:version/*", index.handleGuide, type { version: string }))
 }
 
-fn index.run#1(error%0: Error): Response captures [response%1: Response, format%2: 'json' | 'text'] {
+fn index.run#1(error%0: Error): Response captures [response%1: Response, format%2: 'text' | 'json'] {
     return call @skate.http.Response.answer(response%1, error%0, format%2)
 }
 
@@ -392,8 +392,8 @@ fn index.editRoute(): Route<{ id: integer }> {
     return call @skate.http.Route.create("/entries/:id/edit", type { id: integer })
 }
 
-fn index.run#default.format(table%0: Router<Context>, method%1: 'GET' | 'HEAD' | 'POST' | 'DELETE', path%2: string): 'json' | 'text' {
-    return coerce("text" to 'json' | 'text')
+fn index.run#default.format(table%0: Router<Context>, method%1: 'GET' | 'POST' | 'HEAD' | 'DELETE', path%2: string): 'text' | 'json' {
+    return coerce("text" to 'text' | 'json')
 }
 
 fn index.type#default.slug(): string | null {

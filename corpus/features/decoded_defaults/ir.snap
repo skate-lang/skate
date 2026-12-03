@@ -43,14 +43,14 @@ fn index.stored(): Result<string, Error> {
         unwrap_ok(result%3)
     }
     let plain%5: Person = {
-        let result%4: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name FROM people"))
+        let result%4: Result<Person, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name FROM people"))
         if is_failure(result%4) {
             return propagate(result%4) @3020
         }
         unwrap_ok(result%4)
     }
     let chosen%7: Person = {
-        let result%6: Result<Person, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name, 'admin' AS role FROM people"))
+        let result%6: Result<Person, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type Person, sql("SELECT name, 'admin' AS role FROM people"))
         if is_failure(result%6) {
             return propagate(result%6) @3097
         }
@@ -74,7 +74,7 @@ fn index.posted(body%0: string): Request {
 
 fn index.main(): { environment: string, environmentRequired: string, failed: string, form: string, inline: string, json: string, jsonNull: string, jsonRequired: string, map: string, nested: string, query: string, readAs: string, redeclared: string, route: string, row: string, setter: string } {
     let absent%5: Order = {
-        let result%4: Result<Order, DecodeError | InvalidJson> = {
+        let result%4: Result<Order, InvalidJson | DecodeError> = {
             let arg0%0: Order = type Order
             let arg1%1: string = "{\"id\":1,\"items\":[\"tea\"],\"giftNote\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
@@ -84,7 +84,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         if(is_failure(result%4), panic("absent", cause: result%4), unwrap_ok(result%4))
     }
     let present%11: Order = {
-        let result%10: Result<Order, DecodeError | InvalidJson> = {
+        let result%10: Result<Order, InvalidJson | DecodeError> = {
             let arg0%6: Order = type Order
             let arg1%7: string = "{\"id\":2,\"items\":[],\"giftNote\":\"hi\",\"currency\":\"USD\",\"priority\":5,\"retries\":null}"
             let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
@@ -94,7 +94,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         if(is_failure(result%10), panic("present", cause: result%10), unwrap_ok(result%10))
     }
     let cart%17: Cart = {
-        let result%16: Result<Cart, DecodeError | InvalidJson> = {
+        let result%16: Result<Cart, InvalidJson | DecodeError> = {
             let arg0%12: Cart = type Cart
             let arg1%13: string = "{\"lines\":[{\"sku\":\"a\"},{\"sku\":\"b\",\"quantity\":4}]}"
             let arg2%14: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%12, arg1%13)
@@ -104,7 +104,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         if(is_failure(result%16), panic("a cart", cause: result%16), unwrap_ok(result%16))
     }
     let byName%23: Map<string, Line> = {
-        let result%22: Result<Map<string, Line>, DecodeError | InvalidJson> = {
+        let result%22: Result<Map<string, Line>, InvalidJson | DecodeError> = {
             let arg0%18: Map<string, Line> = type Map<string, Line>
             let arg1%19: string = "{\"x\":{\"sku\":\"a\"},\"y\":{\"sku\":\"b\",\"quantity\":4}}"
             let arg2%20: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%18, arg1%19)
@@ -114,7 +114,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         if(is_failure(result%22), panic("a map", cause: result%22), unwrap_ok(result%22))
     }
     let note%29: { note: string | null, size: integer } = {
-        let result%28: Result<{ note: string | null, size: integer }, DecodeError | InvalidJson> = {
+        let result%28: Result<{ note: string | null, size: integer }, InvalidJson | DecodeError> = {
             let arg0%24: { note: string | null, size: integer } = type { note: string | null, size: integer }
             let arg1%25: string = "{}"
             let arg2%26: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%24, arg1%25)
@@ -124,7 +124,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         if(is_failure(result%28), panic("an inline type", cause: result%28), unwrap_ok(result%28))
     }
     let line%35: Line | null = call @skate.json.Json.readAs({
-        let result%34: Result<Json, DecodeError | InvalidJson> = {
+        let result%34: Result<Json, InvalidJson | DecodeError> = {
             let arg0%30: Json = type Json
             let arg1%31: string = "{\"sku\":\"c\"}"
             let arg2%32: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%30, arg1%31)
@@ -284,7 +284,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         let value%127: Line | null = line%35
         if(test(value%127 is null), coerce(null to integer | null), coerce(downcast(value%127 to Line).quantity#1 to integer | null))
     }, 0: integer)), coerce({
-        let result%132: Result<Admin, DecodeError | InvalidJson> = {
+        let result%132: Result<Admin, InvalidJson | DecodeError> = {
             let arg0%128: Admin = type Admin
             let arg1%129: string = "{\"email\":\"ada@example.test\"}"
             let arg2%130: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%128, arg1%129)
@@ -308,7 +308,7 @@ fn index.main(): { environment: string, environmentRequired: string, failed: str
         let result%137: Result<string, Error> = call index.stored()
         if(is_failure(result%137), panic("the database case failed", cause: result%137), unwrap_ok(result%137))
     }, {
-        let result%142: Result<Product, DecodeError | InvalidJson> = {
+        let result%142: Result<Product, InvalidJson | DecodeError> = {
             let arg0%138: Product = type Product
             let arg1%139: string = "{}"
             let arg2%140: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%138, arg1%139)

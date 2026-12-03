@@ -30,7 +30,7 @@ fn index.opened(): Result<Database, Error> {
 fn index.search(db%0: Database, typed%1: string): Result<string, Error> {
     let pattern%2: string = add(add("%", call @skate.sql.escapeLike(typed%1)), "%")
     let found%4: Product[] = {
-        let result%3: Result<Product[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ESCAPE '\\' ORDER BY id"))
+        let result%3: Result<Product[], ConnectError | QueryError | DecodeError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ESCAPE '\\' ORDER BY id"))
         if is_failure(result%3) {
             return propagate(result%3) @1389
         }
@@ -42,7 +42,7 @@ fn index.search(db%0: Database, typed%1: string): Result<string, Error> {
 fn index.searchUnescaped(db%0: Database, typed%1: string): Result<string, Error> {
     let pattern%2: string = add(add("%", typed%1), "%")
     let found%4: Product[] = {
-        let result%3: Result<Product[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ORDER BY id"))
+        let result%3: Result<Product[], ConnectError | QueryError | DecodeError> = call @skate.sql.Database.fetchAll(db%0, type Product, sql("SELECT id, name FROM products WHERE name LIKE ", bind pattern%2, " ORDER BY id"))
         if is_failure(result%3) {
             return propagate(result%3) @1796
         }

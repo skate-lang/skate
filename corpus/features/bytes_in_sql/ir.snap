@@ -32,22 +32,22 @@ fn index.run(): Result<{ kind: string, roundTrip: string, same: boolean, textCol
         unwrap_ok(result%3)
     }
     let kind%5: string = {
-        let result%4: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type string, sql("SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"))
+        let result%4: Result<string, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type string, sql("SELECT typeof(data) || ' ' || length(data) FROM files WHERE id = 1"))
         if is_failure(result%4) {
             return propagate(result%4) @1025
         }
         unwrap_ok(result%4)
     }
     let stored%7: Stored = {
-        let result%6: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Stored, sql("SELECT id, data FROM files WHERE id = 1"))
+        let result%6: Result<Stored, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type Stored, sql("SELECT id, data FROM files WHERE id = 1"))
         if is_failure(result%6) {
             return propagate(result%6) @1168
         }
         unwrap_ok(result%6)
     }
-    let fromText%8: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Stored, sql("SELECT id, note AS data FROM files WHERE id = 1"))
+    let fromText%8: Result<Stored, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type Stored, sql("SELECT id, note AS data FROM files WHERE id = 1"))
     let textColumn%11: string = {
-        let matched%9: Result<Stored, DecodeError | ConnectError | QueryError | RowCountError> = fromText%8
+        let matched%9: Result<Stored, ConnectError | QueryError | RowCountError | DecodeError> = fromText%8
         if(test(matched%9 is Error), {
             let failed%10: Error = downcast(matched%9 to Error)
             call_required r3(failed%10)

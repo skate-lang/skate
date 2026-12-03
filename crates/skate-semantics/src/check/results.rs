@@ -40,11 +40,11 @@ impl Checker<'_> {
     pub(super) fn testable(&self, scrutinee: TypeId) -> Vec<TypeId> {
         match self.sig.types.kind(scrutinee) {
             TypeKind::Result(value, error) => {
-                let mut members = self.sig.types.members(*value);
-                members.extend(self.sig.types.members(*error));
+                let mut members = self.sig.types.order_members(*value);
+                members.extend(self.sig.types.order_members(*error));
                 members
             }
-            _ => self.sig.types.members(scrutinee),
+            _ => self.sig.types.order_members(scrutinee),
         }
     }
 
@@ -294,7 +294,7 @@ impl Checker<'_> {
                 let missing: Vec<TypeId> = self
                     .sig
                     .types
-                    .members(error)
+                    .order_members(error)
                     .into_iter()
                     .filter(|&m| !self.sig.types.fits(m, declared))
                     .collect();
@@ -384,7 +384,7 @@ impl Checker<'_> {
             let TypeKind::Result(value, error) = *self.sig.types.kind(ret) else {
                 return None;
             };
-            let mut all = self.sig.types.members(error);
+            let mut all = self.sig.types.order_members(error);
             all.extend(missing.iter().copied());
             let error_text: Vec<String> = {
                 let mut seen = Vec::new();
@@ -431,7 +431,7 @@ impl Checker<'_> {
             BREAK_EXPR => Some("break"),
             _ => None,
         };
-        let errors = self.sig.types.members(error_ty);
+        let errors = self.sig.types.order_members(error_ty);
         if let Some(what) = what
             && errors.len() > 1
             && !self.sig.types.involves_error(error_ty)

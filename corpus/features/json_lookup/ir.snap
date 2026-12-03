@@ -4,7 +4,7 @@ description: "a `Json` value looked up with `[ ]`, read with `as(T)`, and its me
 ---
 fn index.document(): Json {
     return {
-        let result%4: Result<Json, DecodeError | InvalidJson> = {
+        let result%4: Result<Json, InvalidJson | DecodeError> = {
             let arg0%0: Json = type Json
             let arg1%1: string = "{\"user\":{\"name\":\"Ada\",\"tags\":[\"a\",\"b\"]},\"price\":1.75,\"note\":null,\"count\":7}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)

@@ -48,7 +48,7 @@ fn index.holds(path%0: string): string {
             let found%2: FileDetails = downcast(matched%1 to FileDetails)
             if(equal(found%2.kind#0, "file"), {
                 let result%4: Result<string, InvalidUtf8> = text_from_bytes({
-                    let result%3: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+                    let result%3: Result<bytes, FileError | ReadError> = call @skate.io.File.read(path%0)
                     if(is_failure(result%3), panic("read", cause: result%3), unwrap_ok(result%3))
                 })
                 if(is_failure(result%4), panic("UTF-8", cause: result%4), unwrap_ok(result%4))
@@ -62,11 +62,11 @@ fn index.holds(path%0: string): string {
 
 fn index.main(): { copied: string, copyAgain: string, copyFolder: string, copyLink: string, copyLinkKind: string, copyOut: string, copyReplaced: string, moveEntry: string, moveFolder: string, moveFolderLeft: string, moveMissing: string, moveOnto: string, moveOntoKept: string, moveReadOnly: string, moveReplace: string, moveReplaceLeft: string } {
     {
-        let result%0: Result<void, WriteError | FileError> = call @skate.io.File.write("work/a.txt", bytes_from_text("first"), coerce("create" to WriteMode))
+        let result%0: Result<void, FileError | WriteError> = call @skate.io.File.write("work/a.txt", bytes_from_text("first"), coerce("create" to WriteMode))
         if(is_failure(result%0), panic("written", cause: result%0), unwrap_ok(result%0))
     }
     {
-        let result%1: Result<void, WriteError | FileError> = call @skate.io.File.write("work/b.txt", bytes_from_text("second"), coerce("create" to WriteMode))
+        let result%1: Result<void, FileError | WriteError> = call @skate.io.File.write("work/b.txt", bytes_from_text("second"), coerce("create" to WriteMode))
         if(is_failure(result%1), panic("written", cause: result%1), unwrap_ok(result%1))
     }
     let moveOnto%5: string = call index.outcome({
@@ -83,7 +83,7 @@ fn index.main(): { copied: string, copyAgain: string, copyFolder: string, copyLi
         if(is_failure(result%9), panic("made", cause: result%9), unwrap_ok(result%9))
     }
     {
-        let result%10: Result<void, WriteError | FileError> = call @skate.io.File.write("work/d/e/f.txt", bytes_from_text("deep"), coerce("create" to WriteMode))
+        let result%10: Result<void, FileError | WriteError> = call @skate.io.File.write("work/d/e/f.txt", bytes_from_text("deep"), coerce("create" to WriteMode))
         if(is_failure(result%10), panic("written", cause: result%10), unwrap_ok(result%10))
     }
     let moveFolder%14: string = call index.outcome({

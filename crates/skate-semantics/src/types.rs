@@ -4,7 +4,9 @@
 //! Types are normalised when they're interned, so equal types have equal
 //! ids: unions are flattened, sorted and deduplicated, `never` disappears
 //! from them and a one-member union is its member; record fields are
-//! sorted by name.
+//! sorted by name. A union's members are *shown* in another order, the
+//! one the reader wrote (see [`Types::order_members`]), which never
+//! affects identity.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -268,6 +270,27 @@ pub struct AliasName {
     pub args: Vec<TypeId>,
 }
 
+/// Where the order a union is shown in came from, weakest first: a
+/// stronger order replaces a weaker one, and the first of equal strength
+/// stays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum OrderSource {
+    /// Made by the checker (what's left after narrowing, the join of two
+    /// branches): the order of the members it was made from, `null` last.
+    Made,
+    /// Written in a standard-library file.
+    WrittenInStd,
+    /// Written in one of the program's own files.
+    Written,
+}
+
+/// The order a union's members are shown in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ShownOrder {
+    members: Vec<TypeId>,
+    source: OrderSource,
+}
+
 /// The interner and the named types' declarations of one analysis.
 #[derive(Debug, Clone)]
 pub struct Types {
@@ -285,6 +308,10 @@ pub struct Types {
     /// innermost last: what the reader wrote in the code in front of
     /// them comes before a name written elsewhere for the same type.
     sites: Vec<HashMap<TypeId, AliasName>>,
+    /// The order each union's members are shown in, beside the sorted
+    /// list its identity uses: the order the reader wrote, which is what
+    /// they'll search their code for.
+    orders: HashMap<TypeId, ShownOrder>,
     /// What each constrained type variable extends: `$N extends { @add }`.
     pub bounds: HashMap<TypeParamId, TypeId>,
     pub error: TypeId,
@@ -357,13 +384,14 @@ impl Types {
             sites.push(sorted(site.iter()));
         }
         format!(
-            "kinds {:?}\nids {}\ndecls {:?}\nparam names {:?}\nparam owners {}\naliases {}\nsites {sites:?}\nbounds {}\nbuilt in {:?}\ntype args {type_args:?}\n",
+            "kinds {:?}\nids {}\ndecls {:?}\nparam names {:?}\nparam owners {}\naliases {}\nsites {sites:?}\norders {}\nbounds {}\nbuilt in {:?}\ntype args {type_args:?}\n",
             self.kinds,
             sorted(self.ids.iter().map(|(kind, id)| (*id, kind))),
             self.decls,
             self.param_names,
             sorted(self.param_owners.iter()),
             sorted(self.aliases.iter()),
+            sorted(self.orders.iter()),
             sorted(self.bounds.iter()),
             (
                 [
@@ -398,6 +426,7 @@ impl Types {
             param_owners: HashMap::new(),
             aliases: HashMap::new(),
             sites: Vec::new(),
+            orders: HashMap::new(),
             bounds: HashMap::new(),
             error: TypeId(0),
             never: TypeId(0),
@@ -458,24 +487,108 @@ impl Types {
 
     /// The union of `members`: flattened, sorted, deduplicated, without
     /// `never`; one member is that member, none is `never`.
+    ///
+    /// A union made for the first time is shown with its members in the
+    /// order given (a nested union's in its own shown order), each at its
+    /// first appearance, with `null` last: so what's left of a union
+    /// keeps its order, and two branches joined show the first branch's
+    /// members first.
     pub fn union(&mut self, members: impl IntoIterator<Item = TypeId>) -> TypeId {
+        let flat = self.flatten_members(members);
+        if flat.contains(&self.error) {
+            return self.error;
+        }
+        let mut sorted = flat.clone();
+        sorted.sort();
+        sorted.dedup();
+        match sorted.len() {
+            0 => self.never,
+            1 => sorted[0],
+            _ => {
+                let ty = self.raw(TypeKind::Union(sorted));
+                let mut shown = Self::dedup_in_order(flat);
+                if let Some(at) = shown.iter().position(|&m| m == self.null) {
+                    let null = shown.remove(at);
+                    shown.push(null);
+                }
+                self.record_order(ty, shown, OrderSource::Made);
+                ty
+            }
+        }
+    }
+
+    /// `members` with nested unions spread out in their shown order and
+    /// `never` left out.
+    fn flatten_members(&self, members: impl IntoIterator<Item = TypeId>) -> Vec<TypeId> {
         let mut flat = Vec::new();
         for member in members {
             match self.kind(member) {
-                TypeKind::Union(inner) => flat.extend(inner.iter().copied()),
+                TypeKind::Union(_) => flat.extend(self.order_members(member)),
                 TypeKind::Never => {}
                 _ => flat.push(member),
             }
         }
-        if flat.contains(&self.error) {
-            return self.error;
+        flat
+    }
+
+    fn dedup_in_order(members: Vec<TypeId>) -> Vec<TypeId> {
+        let mut out: Vec<TypeId> = Vec::with_capacity(members.len());
+        for member in members {
+            if !out.contains(&member) {
+                out.push(member);
+            }
         }
-        flat.sort();
-        flat.dedup();
-        match flat.len() {
-            0 => self.never,
-            1 => flat[0],
-            _ => self.raw(TypeKind::Union(flat)),
+        out
+    }
+
+    fn record_order(&mut self, ty: TypeId, members: Vec<TypeId>, source: OrderSource) {
+        match self.orders.get(&ty) {
+            Some(existing) if existing.source >= source => {}
+            _ => {
+                self.orders.insert(ty, ShownOrder { members, source });
+            }
+        }
+    }
+
+    /// Remembers the order a union was written in, `written` being its
+    /// members as the reader wrote them: the union is shown that way
+    /// everywhere. The first order a program's own file writes wins over
+    /// any other; failing one, the first a standard-library file writes
+    /// (see [`Types::settle_std_orders`]); failing that, the order the
+    /// checker first made it in.
+    pub fn record_written_order(&mut self, ty: TypeId, written: impl IntoIterator<Item = TypeId>) {
+        if !matches!(self.kind(ty), TypeKind::Union(_)) {
+            return;
+        }
+        let flat = self.flatten_members(written);
+        let members = Self::dedup_in_order(flat);
+        self.record_order(ty, members, OrderSource::Written);
+    }
+
+    /// Marks every order written so far as the standard library's, once
+    /// its files are analysed: an order the program's own files write
+    /// for the same union is then shown instead, since the program's are
+    /// the reader's own.
+    pub fn settle_std_orders(&mut self) {
+        for order in self.orders.values_mut() {
+            if order.source == OrderSource::Written {
+                order.source = OrderSource::WrittenInStd;
+            }
+        }
+    }
+
+    /// A union's members in the order they're shown in: as the reader
+    /// wrote the union, or as the checker made it. Any other type is
+    /// its own one member. Identity, equality and subtyping use the
+    /// sorted list in [`TypeKind::Union`]; this is for display and for
+    /// making a union from another, so the new one keeps the order.
+    pub fn order_members(&self, ty: TypeId) -> Vec<TypeId> {
+        match self.kind(ty) {
+            TypeKind::Union(members) => match self.orders.get(&ty) {
+                Some(order) => order.members.clone(),
+                None => members.clone(),
+            },
+            _ => vec![ty],
         }
     }
 
@@ -924,9 +1037,12 @@ impl Types {
             TypeKind::Result(value, error) => {
                 TypeKind::Result(self.plain(value), self.plain(error))
             }
-            TypeKind::Union(items) => {
-                TypeKind::Union(items.iter().map(|&t| self.plain(t)).collect())
-            }
+            TypeKind::Union(_) => TypeKind::Union(
+                self.order_members(ty)
+                    .into_iter()
+                    .map(|t| self.plain(t))
+                    .collect(),
+            ),
             TypeKind::Named(decl, args) => {
                 TypeKind::Named(decl, args.iter().map(|&t| self.plain(t)).collect())
             }
@@ -955,9 +1071,12 @@ impl Types {
             TypeKind::Result(value, error) => {
                 TypeKind::Result(self.substitute(value, map), self.substitute(error, map))
             }
-            TypeKind::Union(items) => {
-                TypeKind::Union(items.iter().map(|&t| self.substitute(t, map)).collect())
-            }
+            TypeKind::Union(_) => TypeKind::Union(
+                self.order_members(ty)
+                    .into_iter()
+                    .map(|t| self.substitute(t, map))
+                    .collect(),
+            ),
             TypeKind::Named(decl, args) => TypeKind::Named(
                 decl,
                 args.iter().map(|&t| self.substitute(t, map)).collect(),
@@ -1180,8 +1299,12 @@ impl Types {
     pub fn widen(&mut self, ty: TypeId) -> TypeId {
         match self.kind(ty).clone() {
             TypeKind::Literal(lit) => self.widen_literal(&lit),
-            TypeKind::Union(members) => {
-                let widened: Vec<TypeId> = members.iter().map(|&m| self.widen(m)).collect();
+            TypeKind::Union(_) => {
+                let widened: Vec<TypeId> = self
+                    .order_members(ty)
+                    .into_iter()
+                    .map(|m| self.widen(m))
+                    .collect();
                 self.union(widened)
             }
             _ => ty,
@@ -1311,15 +1434,22 @@ impl Types {
                 if in_union {
                     out.push('(');
                 }
+                // As the reader wrote it; a union with no order kept has
                 // `null` last, as people write it: `User | null`.
-                let mut ordered: Vec<TypeId> = members
-                    .iter()
-                    .copied()
-                    .filter(|&m| m != self.null)
-                    .collect();
-                if members.contains(&self.null) {
-                    ordered.push(self.null);
-                }
+                let ordered = match self.orders.get(&ty) {
+                    Some(order) => order.members.clone(),
+                    None => {
+                        let mut ordered: Vec<TypeId> = members
+                            .iter()
+                            .copied()
+                            .filter(|&m| m != self.null)
+                            .collect();
+                        if members.contains(&self.null) {
+                            ordered.push(self.null);
+                        }
+                        ordered
+                    }
+                };
                 for (i, member) in ordered.iter().enumerate() {
                     if i > 0 {
                         out.push_str(" | ");
@@ -1469,7 +1599,51 @@ mod tests {
         let never = types.never;
         assert_eq!(types.union([s, never]), s);
         assert_eq!(types.union(Vec::new()), never);
-        assert_eq!(types.display(flat), "integer | string | null");
+        // Made first from `string | null` and `integer`: shown in that
+        // order, `null` last, whatever order the ids sort in.
+        assert_eq!(types.display(flat), "string | integer | null");
+    }
+
+    /// A union is shown in the order it was written, though the order
+    /// never changes which type it is. One the program writes wins over
+    /// one the standard library wrote, and over one the checker made;
+    /// the first the program writes stays.
+    #[test]
+    fn unions_are_shown_as_written() {
+        let mut types = Types::new();
+        let (s, i, b) = (types.string, types.integer, types.boolean);
+        // The ids sort `boolean`, `integer`, `string`: each order below
+        // differs from that and from the others.
+        assert!(b < i && i < s);
+        let made = types.union([s, b, i]);
+        assert_eq!(types.display(made), "string | boolean | integer");
+        let std = types.union([i, s, b]);
+        assert_eq!(std, made);
+        types.record_written_order(std, [i, s, b]);
+        assert_eq!(types.display(made), "integer | string | boolean");
+        types.settle_std_orders();
+        // Made again in another order: the written order stays.
+        types.union([b, s, i]);
+        assert_eq!(types.display(made), "integer | string | boolean");
+        types.record_written_order(made, [s, i, b]);
+        assert_eq!(types.display(made), "string | integer | boolean");
+        types.record_written_order(made, [b, i, s]);
+        assert_eq!(types.display(made), "string | integer | boolean");
+        // `null` stays where the reader wrote it; what's made from the
+        // union keeps its order, with `null` moved last.
+        let n = types.null;
+        let nullable = types.union([s, n, i]);
+        types.record_written_order(nullable, [n, s, i]);
+        assert_eq!(types.display(nullable), "null | string | integer");
+        let rest: Vec<TypeId> = types
+            .order_members(nullable)
+            .into_iter()
+            .filter(|&m| m != s)
+            .collect();
+        let rest = types.union(rest);
+        assert_eq!(types.display(rest), "integer | null");
+        let widened = types.union([b, nullable]);
+        assert_eq!(types.display(widened), "boolean | string | integer | null");
     }
 
     #[test]

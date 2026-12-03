@@ -8,7 +8,7 @@ fn index.encoded(order%0: Order): string {
 
 fn index.decoded(text%0: string): string {
     return {
-        let matched%5: Result<Order, DecodeError | InvalidJson> = {
+        let matched%5: Result<Order, InvalidJson | DecodeError> = {
             let arg0%1: Order = type Order
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)
@@ -24,7 +24,7 @@ fn index.decoded(text%0: string): string {
 
 fn index.walked(text%0: string): string {
     let event%6: Json = {
-        let result%5: Result<Json, DecodeError | InvalidJson> = {
+        let result%5: Result<Json, InvalidJson | DecodeError> = {
             let arg0%1: Json = type Json
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)

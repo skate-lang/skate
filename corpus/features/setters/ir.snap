@@ -41,7 +41,7 @@ fn index.stored(): Result<string, Error> {
         unwrap_ok(result%3)
     }
     let mug%5: Product = {
-        let result%4: Result<Product, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type Product, sql("SELECT title, sku, cents FROM products"))
+        let result%4: Result<Product, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type Product, sql("SELECT title, sku, cents FROM products"))
         if is_failure(result%4) {
             return propagate(result%4) @1873
         }
@@ -59,7 +59,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
     call_mutating index.price(lamp%0, 7: integer) into lamp%0
     call_mutating index.price(lamp%0, add(call index.Product.price(lamp%0), 1: integer)) into lamp%0
     let desk%8: Product = {
-        let result%7: Result<Product, DecodeError | InvalidJson> = {
+        let result%7: Result<Product, InvalidJson | DecodeError> = {
             let arg0%3: Product = type Product
             let arg1%4: string = "{\"title\":\"Desk\",\"sku\":\" d-3 \",\"cents\":1999}"
             let arg2%5: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%3, arg1%4)
@@ -69,7 +69,7 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
         if(is_failure(result%7), panic("a desk", cause: result%7), unwrap_ok(result%7))
     }
     let listed%14: Product[] = {
-        let result%13: Result<Product[], DecodeError | InvalidJson> = {
+        let result%13: Result<Product[], InvalidJson | DecodeError> = {
             let arg0%9: Product[] = type Product[]
             let arg1%10: string = "[{\"title\":\"Rug\",\"sku\":\"a-1\",\"cents\":1}]"
             let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)

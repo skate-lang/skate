@@ -19,16 +19,16 @@ dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Dat
 dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.said(result%0: Result<string, DecodeError | ConnectError | CommandError>): string {
+fn index.said(result%0: Result<string, ConnectError | CommandError | DecodeError>): string {
     return {
-        let result%1: Result<string, DecodeError | ConnectError | CommandError> = result%0
+        let result%1: Result<string, ConnectError | CommandError | DecodeError> = result%0
         if(is_failure(result%1), call_value closure index.said#1 [](unwrap_failure(result%1)), unwrap_ok(result%1))
     }
 }
 
-fn index.counted(cache%0: Redis, visitor%1: string): Result<string, DecodeError | ConnectError | CommandError> {
+fn index.counted(cache%0: Redis, visitor%1: string): Result<string, ConnectError | CommandError | DecodeError> {
     let window%3: Window = {
-        let result%2: Result<Window, DecodeError | ConnectError | CommandError> = call @skate.redis.sendNamedPipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], ["count", "remaining"]: string[], true)
+        let result%2: Result<Window, ConnectError | CommandError | DecodeError> = call @skate.redis.sendNamedPipeline(cache%0, type Window, [call @skate.redis.words(["INCR", add("rate:", visitor%1)]: string[], "INCR rate:?"), call @skate.redis.words(["PTTL", add("rate:", visitor%1)]: string[], "PTTL rate:?")]: RedisCommand[], ["count", "remaining"]: string[], true)
         if is_failure(result%2) {
             return propagate(result%2) @2420
         }
@@ -37,9 +37,9 @@ fn index.counted(cache%0: Redis, visitor%1: string): Result<string, DecodeError 
     return ok(add(add(to_text(window%3.count#0), " "), to_text(window%3.remaining#1)))
 }
 
-fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError | ConnectError | CommandError> {
+fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, ConnectError | CommandError | DecodeError> {
     let all%7: integer[] = {
-        let result%6: Result<integer[], DecodeError | ConnectError | CommandError> = {
+        let result%6: Result<integer[], ConnectError | CommandError | DecodeError> = {
             let arg0%2: Redis = cache%0
             let arg1%3: integer[] = type integer[]
             let arg2%4: RedisCommand[] = call @skate.array.$Item[].map(keys%1, coerce(closure index.lengths#1 [] to (item: string) => RedisCommand))
@@ -54,9 +54,9 @@ fn index.lengths(cache%0: Redis, keys%1: string[]): Result<string, DecodeError |
     return ok(to_text(call @skate.array.$Item[].length(all%7)))
 }
 
-fn index.passedOn(cache%0: Redis, $Replies%1: type, commands%2: RedisCommand[]): Result<string, DecodeError | ConnectError | CommandError> {
+fn index.passedOn(cache%0: Redis, $Replies%1: type, commands%2: RedisCommand[]): Result<string, ConnectError | CommandError | DecodeError> {
     {
-        let result%7: Result<$Replies, DecodeError | ConnectError | CommandError> = {
+        let result%7: Result<$Replies, ConnectError | CommandError | DecodeError> = {
             let arg0%3: Redis = cache%0
             let arg1%4: $Replies = type $Replies
             let arg2%5: RedisCommand[] = commands%2
@@ -89,9 +89,9 @@ fn index.nowhere(): Redis {
     }
 }
 
-fn index.said#1(error%0: DecodeError | ConnectError | CommandError): string {
+fn index.said#1(error%0: ConnectError | CommandError | DecodeError): string {
     return {
-        let matched%1: DecodeError | ConnectError | CommandError = error%0
+        let matched%1: ConnectError | CommandError | DecodeError = error%0
         if(test(matched%1 is ConnectError), {
             let e%2: ConnectError = downcast(matched%1 to ConnectError)
             add("connect: ", call @skate.errors.ConnectError.message(e%2))

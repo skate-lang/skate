@@ -800,6 +800,8 @@ impl Signatures {
                     })
                     .collect();
                 let ty = self.types.union(parts.iter().map(|(_, t)| *t));
+                self.types
+                    .record_written_order(ty, parts.iter().map(|(_, t)| *t));
                 if let Some(problem) = union_problem(&self.types, ty) {
                     analysis.diagnostics.push(invalid_union(
                         &mut self.types,

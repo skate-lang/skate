@@ -43,9 +43,9 @@ fn index.annotated(): string {
 }
 
 fn index.query(): Sql {
-    let base%0: Sql<{ condition: boolean | integer | float | decimal | bytes | string | Timestamp | null, team: boolean | integer | float | decimal | bytes | string | Timestamp | null }> = sql("SELECT name FROM people WHERE ", $condition, " AND team = ", $team)
-    let narrowed%2: Sql<{ age: boolean | integer | float | decimal | bytes | string | Timestamp | null, team: boolean | integer | float | decimal | bytes | string | Timestamp | null }> = {
-        let values%1: { condition: Sql<{ age: boolean | integer | float | decimal | bytes | string | Timestamp | null, team: boolean | integer | float | decimal | bytes | string | Timestamp | null }> } = record { sql("age > ", $age, " AND team != ", $team) }
+    let base%0: Sql<{ condition: string | integer | float | decimal | boolean | bytes | Timestamp | null, team: string | integer | float | decimal | boolean | bytes | Timestamp | null }> = sql("SELECT name FROM people WHERE ", $condition, " AND team = ", $team)
+    let narrowed%2: Sql<{ age: string | integer | float | decimal | boolean | bytes | Timestamp | null, team: string | integer | float | decimal | boolean | bytes | Timestamp | null }> = {
+        let values%1: { condition: Sql<{ age: string | integer | float | decimal | boolean | bytes | Timestamp | null, team: string | integer | float | decimal | boolean | bytes | Timestamp | null }> } = record { sql("age > ", $age, " AND team != ", $team) }
         render(base%0, condition: markup values%1.condition#0)
     }
     return {

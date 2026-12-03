@@ -21,7 +21,7 @@ dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBa
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 dispatch r14 LineReader.readLine: FileReader => @skate.io.FileReader.readLine
 
-fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, WriteError | FileError> {
+fn index.save(path%0: string, mode%1: WriteMode, data%2: bytes): Result<void, FileError | WriteError> {
     let file%4: FileWriter = {
         let result%3: Result<FileWriter, FileError> = call @skate.io.FileWriter.open(path%0, mode%1)
         if is_failure(result%3) {
@@ -130,7 +130,7 @@ fn index.main(): { afterAppend: string, afterReplace: string, badLine: (string |
         if(is_failure(result%0), panic("hex", cause: result%0), unwrap_ok(result%0))
     }
     {
-        let result%2: Result<void, WriteError | FileError> = call index.save("out.bin", coerce("create" to WriteMode), written%1)
+        let result%2: Result<void, FileError | WriteError> = call index.save("out.bin", coerce("create" to WriteMode), written%1)
         if(is_failure(result%2), panic("saved", cause: result%2), unwrap_ok(result%2))
     }
     let reader%4: FileReader = {
@@ -146,11 +146,11 @@ fn index.main(): { afterAppend: string, afterReplace: string, badLine: (string |
     let createAgain%7: string = call index.opening(coerce(call @skate.io.FileWriter.open("out.bin", coerce("create" to WriteMode)) to Result<FileReader | FileWriter, FileError>))
     let exists%8: string = call index.problemOf(call @skate.io.FileWriter.open("out.bin", coerce("create" to WriteMode)))
     {
-        let result%9: Result<void, WriteError | FileError> = call index.save("out.bin", coerce("replace" to WriteMode), bytes_from_text("one;"))
+        let result%9: Result<void, FileError | WriteError> = call index.save("out.bin", coerce("replace" to WriteMode), bytes_from_text("one;"))
         if(is_failure(result%9), panic("saved", cause: result%9), unwrap_ok(result%9))
     }
     {
-        let result%10: Result<void, WriteError | FileError> = call index.save("out.bin", coerce("append" to WriteMode), bytes_from_text("two;"))
+        let result%10: Result<void, FileError | WriteError> = call index.save("out.bin", coerce("append" to WriteMode), bytes_from_text("two;"))
         if(is_failure(result%10), panic("saved", cause: result%10), unwrap_ok(result%10))
     }
     let afterAppend%11: string = call index.text("out.bin")
@@ -180,7 +180,7 @@ fn index.main(): { afterAppend: string, afterReplace: string, badLine: (string |
     call @skate.io.FileWriter.close(replacing%17)
     let afterReplace%21: string = call index.text("out.bin")
     {
-        let result%22: Result<void, WriteError | FileError> = call index.save("lines.txt", coerce("replace" to WriteMode), bytes_from_text("a\r\nb"))
+        let result%22: Result<void, FileError | WriteError> = call index.save("lines.txt", coerce("replace" to WriteMode), bytes_from_text("a\r\nb"))
         if(is_failure(result%22), panic("saved", cause: result%22), unwrap_ok(result%22))
     }
     let lines%24: (string | null)[] = call index.linesOf(coerce({
@@ -192,7 +192,7 @@ fn index.main(): { afterAppend: string, afterReplace: string, badLine: (string |
         if(is_failure(result%25), panic("hex", cause: result%25), unwrap_ok(result%25))
     }), bytes_from_text("\nnext"))
     {
-        let result%27: Result<void, WriteError | FileError> = call index.save("lines.txt", coerce("replace" to WriteMode), bad%26)
+        let result%27: Result<void, FileError | WriteError> = call index.save("lines.txt", coerce("replace" to WriteMode), bad%26)
         if(is_failure(result%27), panic("saved", cause: result%27), unwrap_ok(result%27))
     }
     let badLine%29: (string | null)[] = call index.linesOf(coerce({

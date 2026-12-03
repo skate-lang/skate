@@ -49,7 +49,7 @@ fn index.main(): { aboveEntry: string, again: string, deep: string, emptyRemoved
     let again%2: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c/"))
     let entryAgain%3: string = call index.outcome(call @skate.io.File.createFolder("work"))
     {
-        let result%4: Result<void, WriteError | FileError> = call @skate.io.File.write("work/a/b/c/file.txt", bytes_from_text("x"), coerce("create" to WriteMode))
+        let result%4: Result<void, FileError | WriteError> = call @skate.io.File.write("work/a/b/c/file.txt", bytes_from_text("x"), coerce("create" to WriteMode))
         if(is_failure(result%4), panic("written", cause: result%4), unwrap_ok(result%4))
     }
     let fileInTheWay%5: string = call index.outcome(call @skate.io.File.createFolder("work/a/b/c/file.txt/d"))
