@@ -947,26 +947,102 @@ fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         }
         Found::Allowed(allowed) => allowed,
     };
+    let refusals = Refusals::of(vm)?;
     let error = if allowed.is_empty() {
         let record = positions.request(&request)?;
-        let path = positions.url(record)?.fields[positions.path].clone();
-        vm.std_record(
-            "NotFound",
-            &[(
-                "reason",
-                Value::str(format!("no page at {}", path.as_str())),
-            )],
-        )
+        let path = positions.url(record)?.fields[positions.path].as_str();
+        refusals
+            .not_found
+            .build(Value::str(format!("no page at {path}")))
     } else {
-        vm.std_record(
-            "MethodNotAllowed",
-            &[(
-                "allowed",
-                Value::array(allowed.into_iter().map(Value::str).collect()),
-            )],
-        )
+        let allowed = Value::array(allowed.into_iter().map(Value::str).collect());
+        refusals.method_not_allowed.build(allowed)
     };
     Ok(Value::failure(error, Vec::new()))
+}
+
+/// A record type of one field `find` fails with: its entry in the
+/// program's `std_types`, its tag, how many fields its layout has and
+/// where the one `find` fills is.
+#[derive(Clone, Copy)]
+struct Refusal {
+    entry: usize,
+    tag: u16,
+    fields: usize,
+    at: usize,
+}
+
+impl Refusal {
+    fn find(code: &skate_bytecode::Code, name: &str, field: &str) -> Result<Refusal, Trap> {
+        let missing = || wrong("a program routing without the types `find` fails with");
+        let entry = code
+            .std_types
+            .iter()
+            .position(|(type_name, _)| type_name == name)
+            .ok_or_else(missing)?;
+        let tag = code.std_types[entry].1.0;
+        let layout = &code.layouts[usize::from(tag)];
+        let at = layout
+            .fields
+            .iter()
+            .position(|f| code.fields[usize::from(f.0)] == field)
+            .ok_or_else(missing)?;
+        Ok(Refusal {
+            entry,
+            tag,
+            fields: layout.fields.len(),
+            at,
+        })
+    }
+
+    /// Whether `code` has this type where it was found.
+    fn still_holds(&self, code: &skate_bytecode::Code, name: &str) -> bool {
+        code.std_types
+            .get(self.entry)
+            .is_some_and(|(type_name, tag)| type_name == name && tag.0 == self.tag)
+    }
+
+    /// The record, holding `value` and `null` in any other field.
+    fn build(&self, value: Value) -> Value {
+        let mut fields = vec![Value::Null; self.fields];
+        fields[self.at] = value;
+        Value::record(self.tag, fields)
+    }
+}
+
+/// The types `find` fails with, found by name once per program on each
+/// thread, as [`Positions`] are, so a miss costs no search.
+#[derive(Clone, Copy)]
+struct Refusals {
+    code: *const skate_bytecode::Code,
+    not_found: Refusal,
+    method_not_allowed: Refusal,
+}
+
+thread_local! {
+    static REFUSALS: std::cell::Cell<Option<Refusals>> = const { std::cell::Cell::new(None) };
+}
+
+impl Refusals {
+    fn of(vm: &Vm<'_>) -> Result<Refusals, Trap> {
+        let code = vm.code();
+        if let Some(found) = REFUSALS.with(std::cell::Cell::get)
+            && std::ptr::eq(found.code, code)
+            && found.not_found.still_holds(code, "NotFound")
+            && found
+                .method_not_allowed
+                .still_holds(code, "MethodNotAllowed")
+        {
+            return Ok(found);
+        }
+        let found = Refusals {
+            code,
+            not_found: Refusal::find(code, "NotFound", "reason")?,
+            method_not_allowed: Refusal::find(code, "MethodNotAllowed", "allowed")?,
+        };
+        REFUSALS.with(|r| r.set(Some(found)));
+        Ok(found)
+    }
 }
 
 static TRUSTED_ORIGINS: std::sync::RwLock<Vec<String>> = std::sync::RwLock::new(Vec::new());
