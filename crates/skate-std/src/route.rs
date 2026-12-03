@@ -82,6 +82,127 @@ fn route_of(value: &Value) -> Result<(String, TypeDesc), Trap> {
     }
 }
 
+/// Where a request's fields are, found by name once per program on each
+/// thread rather than on every request: the `Request` and `Url` records'
+/// tags, and the fields routing reads and writes.
+#[derive(Clone, Copy)]
+struct Positions {
+    code: *const skate_bytecode::Code,
+    /// Where `Request` and `Url` are in the program's `std_types`.
+    entries: (usize, usize),
+    request: u16,
+    method: usize,
+    url: usize,
+    params: usize,
+    url_record: u16,
+    raw_path: usize,
+    path: usize,
+}
+
+thread_local! {
+    static POSITIONS: std::cell::Cell<Option<Positions>> = const { std::cell::Cell::new(None) };
+}
+
+impl Positions {
+    /// The positions in the program `vm` runs.
+    fn of(vm: &Vm<'_>) -> Result<Positions, Trap> {
+        let code = vm.code();
+        if let Some(found) = POSITIONS.with(std::cell::Cell::get)
+            && std::ptr::eq(found.code, code)
+            && found.still_holds(code)
+        {
+            return Ok(found);
+        }
+        let tag = |name: &str| {
+            code.std_types
+                .iter()
+                .position(|(type_name, _)| type_name == name)
+                .map(|entry| (entry, code.std_types[entry].1.0))
+                .ok_or_else(|| wrong("a program routing without the `Request` type"))
+        };
+        let at = |tag: u16, name: &str| {
+            code.layouts[usize::from(tag)]
+                .fields
+                .iter()
+                .position(|f| code.fields[usize::from(f.0)] == name)
+                .ok_or_else(|| wrong("a `Request` without the fields routing reads"))
+        };
+        let (request_entry, request) = tag("Request")?;
+        let (url_entry, url_record) = tag("Url")?;
+        let found = Positions {
+            code,
+            entries: (request_entry, url_entry),
+            request,
+            method: at(request, "method")?,
+            url: at(request, "url")?,
+            params: at(request, "params")?,
+            url_record,
+            raw_path: at(url_record, "rawPath")?,
+            path: at(url_record, "path")?,
+        };
+        POSITIONS.with(|p| p.set(Some(found)));
+        Ok(found)
+    }
+
+    /// Whether `code` has these fields where they were found: a program
+    /// loaded where an earlier one was may lay its records out
+    /// differently.
+    fn still_holds(&self, code: &skate_bytecode::Code) -> bool {
+        let named = |tag: u16, at: usize, name: &str| {
+            code.layouts
+                .get(usize::from(tag))
+                .and_then(|layout| layout.fields.get(at))
+                .is_some_and(|f| code.fields[usize::from(f.0)] == name)
+        };
+        let entry = |at: usize, name: &str, tag: u16| {
+            code.std_types
+                .get(at)
+                .is_some_and(|(type_name, found)| type_name == name && found.0 == tag)
+        };
+        entry(self.entries.0, "Request", self.request)
+            && entry(self.entries.1, "Url", self.url_record)
+            && named(self.request, self.method, "method")
+            && named(self.request, self.url, "url")
+            && named(self.request, self.params, "params")
+            && named(self.url_record, self.raw_path, "rawPath")
+            && named(self.url_record, self.path, "path")
+    }
+
+    /// The request's record, checked to be one.
+    fn request<'a>(&self, request: &'a Value) -> Result<&'a Record, Trap> {
+        match request {
+            Value::Record(record) if record.tag == self.request => Ok(record),
+            _ => Err(wrong("a `Request` that isn't one")),
+        }
+    }
+
+    /// The request's URL's record.
+    fn url<'a>(&self, request: &'a Record) -> Result<&'a Record, Trap> {
+        match &request.fields[self.url] {
+            Value::Record(record) if record.tag == self.url_record => Ok(record),
+            _ => Err(wrong("a `Request` without its `Url`")),
+        }
+    }
+
+    /// The request's method and raw path, as it holds them.
+    fn method_and_raw_path<'a>(&self, request: &'a Value) -> Result<(&'a str, &'a str), Trap> {
+        let record = self.request(request)?;
+        let url = self.url(record)?;
+        Ok((
+            record.fields[self.method].as_str(),
+            url.fields[self.raw_path].as_str(),
+        ))
+    }
+
+    /// `request` with `params`, a route's values.
+    fn with_params(&self, request: &Value, params: Value) -> Result<Value, Trap> {
+        let record = self.request(request)?;
+        let mut fields = record.fields.clone();
+        fields[self.params] = params;
+        Ok(Value::record(self.request, fields))
+    }
+}
+
 /// The field names of a record type, in its layout's order.
 fn field_names(vm: &Vm<'_>, ty: &TypeDesc) -> Vec<String> {
     let TypeDesc::Record { tag, .. } = ty else {
@@ -203,36 +324,21 @@ fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Valu
     Ok(Some(crate::json::gated(vm, ty, params)?))
 }
 
-/// `request` with `params`, a route's values.
-fn with_params(vm: &Vm<'_>, request: &Value, url: Value, params: Value) -> Value {
-    vm.std_record(
-        "Request",
-        &[
-            ("method", vm.field(request, "method")),
-            ("url", url),
-            ("headers", vm.field(request, "headers")),
-            ("body", vm.field(request, "body")),
-            ("params", params),
-            ("clientAddress", vm.field(request, "clientAddress")),
-        ],
-    )
-}
-
 /// The request with the route's values in `params`, if the route takes
 /// it: its raw path matches, and every value fits its type
 /// (`/entries/abc` and `/entries/042` don't, for an `integer`). The
 /// values pass through their fields' setters, as every decoder's do.
 fn matched(vm: &mut Vm<'_>, route: &Value, request: &Value) -> Result<Option<Value>, Trap> {
     let (source, ty) = route_of(route)?;
-    let url = vm.field(request, "url");
-    let raw_path = vm.field(&url, "rawPath");
-    let Some(values) = captures(&source, raw_path.as_str())? else {
+    let positions = Positions::of(vm)?;
+    let (_, raw_path) = positions.method_and_raw_path(request)?;
+    let Some(values) = captures(&source, raw_path)? else {
         return Ok(None);
     };
     let Some(params) = decoded(vm, &ty, &values)? else {
         return Ok(None);
     };
-    Ok(Some(with_params(vm, request, url, params)))
+    Ok(Some(positions.with_params(request, params)?))
 }
 
 /// `route.match(request)`.
@@ -566,8 +672,7 @@ fn read_matched(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             "a route's handler ran outside `dispatch`, so nothing matched its values: call a step's `next` only while the step runs",
         ));
     };
-    let url = vm.field(&request, "url");
-    Ok(with_params(vm, &request, url, params))
+    Positions::of(vm)?.with_params(&request, params)
 }
 
 /// `checkFileRoute(path, filePath, contentType)`: `addFile`'s checks
@@ -654,6 +759,9 @@ fn find_unusable_character(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 struct Index {
     tree: Tree,
     types: Vec<TypeDesc>,
+    /// Where the `Router`'s `origins` and `handlers` are.
+    origins: usize,
+    handlers: usize,
 }
 
 thread_local! {
@@ -698,9 +806,19 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
         });
         types.push(ty);
     }
+    let code = vm.code();
+    let at = |name: &str| {
+        code.layouts[usize::from(record.tag)]
+            .fields
+            .iter()
+            .position(|f| code.fields[usize::from(f.0)] == name)
+            .ok_or_else(|| wrong("a `Router` without its routes"))
+    };
     let index = Rc::new(Index {
         tree: Tree::new(entries),
         types,
+        origins: at("origins")?,
+        handlers: at("handlers")?,
     });
     INDEXES.with(|indexes| {
         let mut indexes = indexes.borrow_mut();
@@ -732,20 +850,22 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let context = vm.arg(args, 3).clone();
     let check = vm.arg(args, 4).clone();
     let index = index_of(vm, &routes)?;
-    let asked = vm.field(&request, "method").as_str().to_string();
-    let url = vm.field(&request, "url");
-    let raw_path = vm.field(&url, "rawPath").as_str().to_string();
+    let positions = Positions::of(vm)?;
+    let (asked, raw_path) = positions.method_and_raw_path(&request)?;
 
-    let found = index.tree.find(&raw_path, &asked, &mut |i| {
+    let found = index.tree.find(raw_path, asked, &mut |i| {
         let (pattern, regex) = &*index.tree.route(i).compiled;
-        match values(pattern, regex, &raw_path) {
+        match values(pattern, regex, raw_path) {
             Some(values) => decoded(vm, &index.types[i], &values),
             None => Ok(None),
         }
     })?;
+    let Value::Record(table) = &routes else {
+        return Err(wrong("a `Router` that isn't one"));
+    };
     let allowed = match found {
         Found::Route(i, params) => {
-            let checks = match vm.field(&routes, "origins") {
+            let checks = match &table.fields[index.origins] {
                 Value::Array(origins) => matches!(origins.get(i), Some(Value::Bool(true))),
                 _ => return Err(wrong("a `Router` without its origin settings")),
             };
@@ -755,7 +875,7 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                     return Ok(checked);
                 }
             }
-            let handler = match vm.field(&routes, "handlers") {
+            let handler = match &table.fields[index.handlers] {
                 Value::Array(handlers) => handlers.get(i).cloned(),
                 _ => None,
             }
@@ -766,7 +886,8 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Found::Allowed(allowed) => allowed,
     };
     let error = if allowed.is_empty() {
-        let path = vm.field(&url, "path");
+        let record = positions.request(&request)?;
+        let path = positions.url(record)?.fields[positions.path].clone();
         vm.std_record(
             "NotFound",
             &[(
