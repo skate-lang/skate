@@ -1,0 +1,44 @@
+// A router of an app's own over `RouteIndex`, as a user would write
+// one: each route's value is its handler, which gives the app's handler
+// its typed request with `route.match`. Timed beside `Routes`.
+
+import @skate.diagnostics [SourceLocation];
+import @skate.http [Handler, Method, Request, Response, Route, RouteIndex, RouteMatcher];
+
+type Page = Handler<{}>;
+
+export type Table = { index: RouteIndex<Page> };
+
+export type Served = { matcher: RouteMatcher<Page> };
+
+export constant Table.create = (): Table => Table({ index: RouteIndex.create(Page) });
+
+export constant add = (
+    self: Table,
+    method: Method,
+    pattern: string,
+    handler: (
+        request: Request<$Params extends Data>,
+        response: Response,
+    ) => Result<Response, Error>,
+): Table => {
+    constant route = Route.create(pattern, $Params);
+    constant run = (request: Request, response: Response, context: {}): Result<Response, Error> =>
+        handler(
+            route.match(request) ?? panic(`{pattern} was found for a request it doesn't take`),
+            response,
+        );
+    return Table({ index: self.index.add(method, route, run, SourceLocation.readCaller()) });
+};
+
+export constant finish = (self: Table): Served => Served({ matcher: self.index.finish() });
+
+export constant dispatch = (
+    self: Served,
+    request: Request,
+    response: Response,
+): Result<Response, Error> => {
+    constant page = try self.matcher.find(request);
+    try request.checkOrigin();
+    return page(request, response, {});
+};

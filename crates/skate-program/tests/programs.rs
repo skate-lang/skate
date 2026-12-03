@@ -276,6 +276,8 @@ fn the_routing_benchmark_answers_hits_and_misses() {
                 ("stepsOne", 200),
                 ("stepsThree", 200),
                 ("hitGrouped", 200),
+                ("routesTyped", 200),
+                ("userTyped", 200),
                 ("first50", 200),
                 ("first500", 200),
                 ("finish500", 500),

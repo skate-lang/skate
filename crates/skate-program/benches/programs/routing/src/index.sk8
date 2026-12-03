@@ -8,8 +8,9 @@
 //
 // The rest dispatch a request and response built once, outside the
 // call, so they time the routing: each kind of hit, miss and refusal in
-// a table of 1,000 routes and a few more, steps and groups, a table's
-// first dispatch on a thread, and `finish`.
+// a table of 1,000 routes and a few more, steps and groups, a router of
+// an app's own beside `Routes`, a table's first dispatch on a thread,
+// and `finish`.
 
 import @skate.embed [EmbeddedFile, embedFile];
 import @skate.http [
@@ -23,6 +24,7 @@ import @skate.http [
     Routes,
 ];
 import @skate.test [createResponse];
+import router [Served, Table];
 
 constant handleList = (request: Request, response: Response): Result<Response, Error> =>
     ok(response);
@@ -214,3 +216,26 @@ constant unfinishedFiles = files1000();
 export constant finish500 = (): integer => unfinished500.finish().routes.length;
 export constant finish1000 = (): integer => unfinished1000.finish().routes.length;
 export constant finishFiles = (): integer => unfinishedFiles.finish().routes.length;
+
+// A router of an app's own over `RouteIndex`, with the routes of
+// `thousand`, beside `Routes`' own.
+constant userTable = (): Served => {
+    mutable routes = Table.create();
+    mutable i = 0;
+    while (i < 500) {
+        routes = routes.add(
+            'GET',
+            `/section{i}/items`,
+            handleList,
+        ).add('GET', `/section{i}/items/:id`, handleItem);
+        i += 1;
+    }
+    return routes.finish();
+};
+constant users = userTable();
+
+export constant routesTyped = (): integer => answer(thousand, typedRequest);
+export constant userTyped = (): integer => match (users.dispatch(typedRequest, seedResponse)) {
+    Error => 404,
+    sent: Response => sent.status,
+};

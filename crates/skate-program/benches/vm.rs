@@ -110,7 +110,8 @@ fn route_miss(bencher: divan::Bencher, routes: usize) {
 /// A request through the table of 1,000 routes and a few more, the
 /// request and response built once, outside the timed call, so only
 /// the routing is timed: `kind` is the program's entry (`hitTyped`,
-/// `missAnswered`), answering `status`.
+/// `missAnswered`), answering `status`. `userTyped` is a router of an
+/// app's own over `RouteIndex`, with the routes `routesTyped` has.
 #[divan::bench(args = [
     ("hitStatic", 200),
     ("hitTyped", 200),
@@ -127,6 +128,8 @@ fn route_miss(bencher: divan::Bencher, routes: usize) {
     ("stepsOne", 200),
     ("stepsThree", 200),
     ("hitGrouped", 200),
+    ("routesTyped", 200),
+    ("userTyped", 200),
 ])]
 fn dispatch(bencher: divan::Bencher, (entry, status): (&str, i64)) {
     route(bencher, entry, status);
