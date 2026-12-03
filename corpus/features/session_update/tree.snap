@@ -9,6 +9,14 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// expect: { idle: 'used: Ada Ada, unused: none', updated: 'was none, then Grace' }"
   WHITESPACE "\n\n"
+  COMMENT "// The idle limit is timed on the test's clock, held still from the start"
+  WHITESPACE "\n"
+  COMMENT "// (`advanceTime` of nothing) and moved only by `advanceTime`, so every"
+  WHITESPACE "\n"
+  COMMENT "// time here is exact: on the real clock, a run slowed by other work could"
+  WHITESPACE "\n"
+  COMMENT "// spend the 200 ms between a read and the limit before the next read."
+  WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
     WHITESPACE " "
@@ -92,6 +100,11 @@ SOURCE_FILE
       L_BRACK "["
       IMPORT_ITEM
         NAME_REF
+          IDENT "advanceTime"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
           IDENT "createResponse"
       R_BRACK "]"
     SEMICOLON ";"
@@ -111,11 +124,6 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Duration"
-      COMMA ","
-      WHITESPACE " "
-      IMPORT_ITEM
-        NAME_REF
-          IDENT "Timestamp"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -342,100 +350,6 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Lets `span` pass."
-    WHITESPACE "\n"
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "wait"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    LAMBDA_EXPR
-      PARAM_LIST
-        L_PAREN "("
-        PARAM
-          IDENT_PAT
-            NAME
-              IDENT "span"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "Duration"
-        R_PAREN ")"
-      RET_TYPE
-        COLON ":"
-        WHITESPACE " "
-        PATH_TYPE
-          NAME_REF
-            IDENT "void"
-      WHITESPACE " "
-      FAT_ARROW "=>"
-      WHITESPACE " "
-      BLOCK_EXPR
-        L_CURLY "{"
-        WHITESPACE "\n    "
-        BINDING_DECL
-          CONSTANT_KW "constant"
-          WHITESPACE " "
-          IDENT_PAT
-            NAME
-              IDENT "until"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
-          BIN_EXPR
-            CALL_EXPR
-              FIELD_EXPR
-                NAME_REF
-                  IDENT "Timestamp"
-                DOT "."
-                NAME_REF
-                  IDENT "now"
-              ARG_LIST
-                L_PAREN "("
-                R_PAREN ")"
-            WHITESPACE " "
-            PLUS "+"
-            WHITESPACE " "
-            NAME_REF
-              IDENT "span"
-          SEMICOLON ";"
-        WHITESPACE "\n    "
-        WHILE_STMT
-          WHILE_KW "while"
-          WHITESPACE " "
-          CONDITION
-            L_PAREN "("
-            BIN_EXPR
-              CALL_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "Timestamp"
-                  DOT "."
-                  NAME_REF
-                    IDENT "now"
-                ARG_LIST
-                  L_PAREN "("
-                  R_PAREN ")"
-              WHITESPACE " "
-              LT "<"
-              WHITESPACE " "
-              NAME_REF
-                IDENT "until"
-            R_PAREN ")"
-          WHITESPACE " "
-          BLOCK_EXPR
-            L_CURLY "{"
-            R_CURLY "}"
-        WHITESPACE "\n"
-        R_CURLY "}"
-    SEMICOLON ";"
-  WHITESPACE "\n\n"
-  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -483,6 +397,27 @@ SOURCE_FILE
       WHITESPACE " "
       BLOCK_EXPR
         L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          CALL_EXPR
+            NAME_REF
+              IDENT "advanceTime"
+            ARG_LIST
+              L_PAREN "("
+              CALL_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "Duration"
+                  DOT "."
+                  NAME_REF
+                    IDENT "fromSeconds"
+                ARG_LIST
+                  L_PAREN "("
+                  LITERAL
+                    INT_NUMBER "0"
+                  R_PAREN ")"
+              R_PAREN ")"
+          SEMICOLON ";"
         WHITESPACE "\n    "
         BINDING_DECL
           CONSTANT_KW "constant"
@@ -983,7 +918,7 @@ SOURCE_FILE
         EXPR_STMT
           CALL_EXPR
             NAME_REF
-              IDENT "wait"
+              IDENT "advanceTime"
             ARG_LIST
               L_PAREN "("
               CALL_EXPR
@@ -1051,7 +986,7 @@ SOURCE_FILE
         EXPR_STMT
           CALL_EXPR
             NAME_REF
-              IDENT "wait"
+              IDENT "advanceTime"
             ARG_LIST
               L_PAREN "("
               CALL_EXPR
@@ -1121,7 +1056,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           CALL_EXPR
             NAME_REF
-              IDENT "wait"
+              IDENT "advanceTime"
             ARG_LIST
               L_PAREN "("
               CALL_EXPR
