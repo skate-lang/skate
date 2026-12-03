@@ -206,6 +206,11 @@ pub struct Vm<'c> {
     /// The cookies last read, with the `cookie` headers they were read
     /// from, so asking again costs a comparison, not a parse.
     cookies: Option<(Vec<String>, Value)>,
+    /// What routing last found, most recent last: a route, the raw path
+    /// it took and the values it decoded from it, so a handler matching
+    /// its route against the request costs a comparison, not a second
+    /// match. A few, for a handler that dispatches another table.
+    matched: Vec<(Value, Value, Value)>,
     /// The project's directory (where `skate.toml` is), which relative
     /// paths in the program's settings are relative to.
     directory: Option<std::path::PathBuf>,
@@ -318,6 +323,7 @@ impl<'c> Vm<'c> {
             refused: Vec::new(),
             html_body: None,
             cookies: None,
+            matched: Vec::new(),
             logging: Logging::Stderr,
             directory: None,
             parameters: None,
@@ -788,6 +794,27 @@ impl<'c> Vm<'c> {
     /// Keeps the cookies read from `headers`, for [`Vm::find_cookies`].
     pub fn keep_cookies(&mut self, headers: Vec<String>, cookies: Value) {
         self.cookies = Some((headers, cookies));
+    }
+
+    /// The values kept with [`Vm::keep_matched`] for a route and raw
+    /// path that `same` says are the ones asked about, the most recent
+    /// first.
+    pub fn find_matched(&self, same: impl Fn(&Value, &Value) -> bool) -> Option<Value> {
+        self.matched
+            .iter()
+            .rev()
+            .find(|(route, path, _)| same(route, path))
+            .map(|(_, _, values)| values.clone())
+    }
+
+    /// Keeps the values a route decoded from a raw path, for
+    /// [`Vm::find_matched`], forgetting the oldest beyond a few.
+    pub fn keep_matched(&mut self, route: Value, path: Value, values: Value) {
+        const KEPT: usize = 4;
+        if self.matched.len() == KEPT {
+            self.matched.remove(0);
+        }
+        self.matched.push((route, path, values));
     }
 
     /// Records one, for a native that refused a body over its type.

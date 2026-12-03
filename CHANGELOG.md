@@ -240,9 +240,40 @@ do for you.
   on average. A client that relied on `limits.time` cutting a slow
   upload short now has about 17 minutes for an 8MB body at the
   defaults.
+- **A route's handler gets its values from the request its steps hand
+  on**, matched against its route, where it used to get the values its
+  route matched before any step ran. A step that changes only the
+  headers or the body changes nothing; one that hands on another path
+  its route takes gives the handler that path's values; and one that
+  hands on a path its route doesn't match now panics, naming the route
+  and the path, where the handler used to run with the old values.
+  Answer another path with `response.redirect` instead.
 
 ### Other changes
 
+- **`RouteIndex`, the lookup under `Routes`, for writing a router of
+  your own**: `RouteIndex.create(Value)`, `index.add(method, route,
+  value, location)`, `index.finish()`, which refuses two routes that
+  conflict as the program loads (E0692, pointing at the lines the
+  router's `add` was given), and `matcher.find(request)`, which gives
+  the value of the most specific route that takes the request or fails
+  with `NotFound` or `MethodNotAllowed`. A handler gets its typed
+  values from `route.match(request)`, which reuses what `find` just
+  decoded. `Routes` is now written in Skate over it, so a router of
+  your own follows the same rules at the same speed.
+- **`finish` checks a large route table in milliseconds**: it compares
+  only the routes a path could reach both of, segment by segment, where
+  it compared every pair, and no longer compiles each route's regular
+  expression to do it, so a table of 1,000 routes finishes in about
+  4 ms instead of 0.4 s, and 1,000 embedded files in about 3 ms
+  instead of 0.2 s.
+- **Routing is faster**: a route whose segments are literals and whole
+  `string` or `integer` parameters has its values read straight from
+  the path, with no regular expression, so a typed hit takes about a
+  fifth less time and half the allocations, and a regular expression is
+  compiled only for a route that needs one, so a table's first request
+  on each worker thread builds its index in about 2.5 ms at 500 routes
+  instead of 12 ms.
 - **A union is shown in the order your code wrote it**, in messages,
   hover and the docs: `Result<string, NotFound | SimpleError>` used to
   be shown as `Result<string, SimpleError | NotFound>`, the standard

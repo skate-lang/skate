@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are the route's whatever request a step hands on, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step hands on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are the route's whatever request a step hands on, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+  COMMENT "// feature: a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step hands on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { admin: '200 users for ada in: outer>inner> out: <inner<outer', after: '201  (timed 201)', caught: '200 caught', covered: '200 account of ada in: outer>inner> out: <inner<outer', differentUser: '200 account of grace in: outer>inner> out: <inner<outer', head: '200 trail in: outer> out: <outer', json: '404 {\"title\":\"Not Found\",\"status\":404,\"detail\":\"no order 7\"}', nested: '200 daily report for ada in: outer>inner> out: <inner<outer', noPrefix: '200 settings of ada in: outer> out: <outer', notAdmin: '404 no such page', onlyOuter: '200 trail in: outer> out: <outer', params: '200 order 7 at /elsewhere (timed 200)', rootOfGroup: '200 admin home in: outer>inner> out: <inner<outer / 404 no page at /admin/', sectionBesideGroup: '200 section reports in: outer>inner> out: <inner<outer', stranger: '401 sign in in: outer> out: <outer', text: '404 no order 7', uncheckedGroup: '200 posted / 403 this request came from another site', uncovered: '200 home', unmatched: '404 no page at /nowhere / 405 this page answers GET, HEAD', webSocket: '101 ada: hi / 401' }"
+  COMMENT "// expect: { admin: '200 users for ada in: outer>inner> out: <inner<outer', after: '201  (timed 201)', caught: '200 caught', covered: '200 account of ada in: outer>inner> out: <inner<outer', differentUser: '200 account of grace in: outer>inner> out: <inner<outer', head: '200 trail in: outer> out: <outer', json: '404 {\"title\":\"Not Found\",\"status\":404,\"detail\":\"no order 7\"}', nested: '200 daily report for ada in: outer>inner> out: <inner<outer', noPrefix: '200 settings of ada in: outer> out: <outer', notAdmin: '404 no such page', onlyOuter: '200 trail in: outer> out: <outer', params: '200 order 8 at /orders/8 (timed 200)', paramsKept: '200 order 9 at /orders/9 by rewritten (timed 200)', rootOfGroup: '200 admin home in: outer>inner> out: <inner<outer / 404 no page at /admin/', sectionBesideGroup: '200 section reports in: outer>inner> out: <inner<outer', stranger: '401 sign in in: outer> out: <outer', text: '404 no order 7', uncheckedGroup: '200 posted / 403 this request came from another site', uncovered: '200 home', unmatched: '404 no page at /nowhere / 405 this page answers GET, HEAD', webSocket: '101 ada: hi / 401' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -1737,7 +1737,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Hands on a request of its own, for another path."
+    COMMENT "// Hands on a request of its own: for `/orders/7`, the next order's, and"
+    WHITESPACE "\n"
+    COMMENT "// for any other, the request with a header added."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -1825,36 +1827,81 @@ SOURCE_FILE
             GT ">"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE " "
+      WHITESPACE "\n    "
       CALL_EXPR
         NAME_REF
           IDENT "next"
         ARG_LIST
           L_PAREN "("
-          CALL_EXPR
-            FIELD_EXPR
-              NAME_REF
-                IDENT "Request"
-              DOT "."
-              NAME_REF
-                IDENT "create"
-            ARG_LIST
+          WHITESPACE "\n        "
+          TERNARY_EXPR
+            PAREN_EXPR
               L_PAREN "("
-              LITERAL
-                STRING "'GET'"
-              COMMA ","
-              WHITESPACE " "
-              LITERAL
-                STRING "'/elsewhere'"
+              BIN_EXPR
+                FIELD_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "request"
+                    DOT "."
+                    NAME_REF
+                      IDENT "url"
+                  DOT "."
+                  NAME_REF
+                    IDENT "path"
+                WHITESPACE " "
+                EQ2 "=="
+                WHITESPACE " "
+                LITERAL
+                  STRING "'/orders/7'"
               R_PAREN ")"
+            WHITESPACE "\n            "
+            QUESTION "?"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Request"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'GET'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'/orders/8'"
+                R_PAREN ")"
+            WHITESPACE "\n            "
+            COLON ":"
+            WHITESPACE " "
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "request"
+                DOT "."
+                NAME_REF
+                  IDENT "setHeader"
+              ARG_LIST
+                L_PAREN "("
+                LITERAL
+                  STRING "'x-step'"
+                COMMA ","
+                WHITESPACE " "
+                LITERAL
+                  STRING "'rewritten'"
+                R_PAREN ")"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n        "
           NAME_REF
             IDENT "response"
           COMMA ","
-          WHITESPACE " "
+          WHITESPACE "\n        "
           NAME_REF
             IDENT "context"
+          COMMA ","
+          WHITESPACE "\n    "
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -3040,6 +3087,7 @@ SOURCE_FILE
           IDENT "ok"
         ARG_LIST
           L_PAREN "("
+          WHITESPACE "\n        "
           CALL_EXPR
             FIELD_EXPR
               NAME_REF
@@ -3049,6 +3097,7 @@ SOURCE_FILE
                 IDENT "setText"
             ARG_LIST
               L_PAREN "("
+              WHITESPACE "\n            "
               TEMPLATE_LITERAL
                 TEMPLATE_START "`"
                 TEMPLATE_FRAGMENT
@@ -3081,8 +3130,73 @@ SOURCE_FILE
                     NAME_REF
                       IDENT "path"
                   HOLE_END "}"
+                TEMPLATE_HOLE
+                  HOLE_START "{"
+                  TERNARY_EXPR
+                    PAREN_EXPR
+                      L_PAREN "("
+                      CALL_EXPR
+                        FIELD_EXPR
+                          FIELD_EXPR
+                            NAME_REF
+                              IDENT "request"
+                            DOT "."
+                            NAME_REF
+                              IDENT "headers"
+                          DOT "."
+                          NAME_REF
+                            IDENT "has"
+                        ARG_LIST
+                          L_PAREN "("
+                          LITERAL
+                            STRING "'x-step'"
+                          R_PAREN ")"
+                      R_PAREN ")"
+                    WHITESPACE " "
+                    QUESTION "?"
+                    WHITESPACE " "
+                    TEMPLATE_LITERAL
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT " by "
+                      TEMPLATE_HOLE
+                        HOLE_START "{"
+                        BIN_EXPR
+                          CALL_EXPR
+                            FIELD_EXPR
+                              FIELD_EXPR
+                                NAME_REF
+                                  IDENT "request"
+                                DOT "."
+                                NAME_REF
+                                  IDENT "headers"
+                              DOT "."
+                              NAME_REF
+                                IDENT "get"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'x-step'"
+                              R_PAREN ")"
+                          WHITESPACE " "
+                          QUESTION2 "??"
+                          WHITESPACE " "
+                          LITERAL
+                            STRING "''"
+                        HOLE_END "}"
+                      TEMPLATE_END "`"
+                    WHITESPACE " "
+                    COLON ":"
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "''"
+                  HOLE_END "}"
                 TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n        "
               R_PAREN ")"
+          COMMA ","
+          WHITESPACE "\n    "
           R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -5212,6 +5326,17 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
+              IDENT "paramsKept"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
               IDENT "rootOfGroup"
             TYPE_ANNOTATION
               COLON ":"
@@ -5851,6 +5976,10 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
+                COMMENT "// A step's request for another order is matched again; one with"
+                WHITESPACE "\n        "
+                COMMENT "// a header added keeps the order its route matched."
+                WHITESPACE "\n        "
                 NAME_REF
                   IDENT "params"
                 COLON ":"
@@ -5866,6 +5995,25 @@ SOURCE_FILE
                     WHITESPACE " "
                     LITERAL
                       STRING "'/orders/7'"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "paramsKept"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "run"
+                  ARG_LIST
+                    L_PAREN "("
+                    NAME_REF
+                      IDENT "api"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      STRING "'/orders/9'"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n        "

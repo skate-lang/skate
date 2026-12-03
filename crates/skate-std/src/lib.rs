@@ -46,6 +46,8 @@ mod recent;
 mod redis;
 mod regex;
 mod route;
+#[doc(hidden)]
+pub use route::read_both_ways;
 pub use route::set_trusted_origins;
 mod secret;
 mod shapes;

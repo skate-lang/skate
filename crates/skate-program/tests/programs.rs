@@ -231,7 +231,9 @@ fn a_bug_in_a_native_stops_only_its_run() {
 
 /// The routing benchmark's tables answer what it measures: the last
 /// route of a table of 10, 100 or 1,000, with a typed `:id`, is a hit
-/// (200), and a path no route has is a miss (404). The benchmarks
+/// (200), and a path no route has is a miss (404); each kind of hit,
+/// the 405, the steps and the group answer 200 or the refusal it
+/// times, and `finish` keeps every route. The benchmarks
 /// (`make bench-vm`) aren't run with the tests, so this is what keeps
 /// the program they time a program that routes; how a table picks a
 /// route is `corpus/features/routes`.
@@ -259,6 +261,28 @@ fn the_routing_benchmark_answers_hits_and_misses() {
                 ("miss10", 404),
                 ("miss100", 404),
                 ("miss1000", 404),
+                ("hitStatic", 200),
+                ("hitTyped", 200),
+                ("hitThree", 200),
+                ("hitRest", 200),
+                ("hitConstrained", 200),
+                ("hitLong", 200),
+                ("fallThrough", 200),
+                ("notAllowed", 405),
+                ("missBare", 404),
+                ("missAnswered", 404),
+                ("postChecked", 200),
+                ("stepsNone", 200),
+                ("stepsOne", 200),
+                ("stepsThree", 200),
+                ("hitGrouped", 200),
+                ("routesTyped", 200),
+                ("userTyped", 200),
+                ("first50", 200),
+                ("first500", 200),
+                ("finish500", 500),
+                ("finish1000", 1000),
+                ("finishFiles", 1000),
             ] {
                 let function = loaded.entry_function(entry).expect("an entry");
                 let answered = loaded

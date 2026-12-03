@@ -1,0 +1,25 @@
+// A step that hands on a request for a path its route doesn't match
+// panics, naming the route and the path: the handler's values are its
+// route's match of the request it's given, and there is none. A step
+// that changes the headers, or the path to another the route takes, is
+// in the request-pipeline feature case.
+import @skate.http [Handler, Request, Response, Routes];
+import @skate.test [createResponse];
+
+constant moved = (
+    request: Request,
+    response: Response,
+    next: Handler<{}>,
+    context: {},
+): Result<Response, Error> => next(Request.create('GET', '/elsewhere'), response, context);
+
+constant handleOrder = (
+    request: Request<{ id: integer }>,
+    response: Response,
+    context: {},
+): Result<Response, Error> => ok(response.setText(`order {request.params.id}`));
+
+constant pages = Routes.create().addStep(moved).add('GET', '/orders/:id', handleOrder).finish();
+
+export constant main = (): integer =>
+    (pages.dispatch(Request.create('GET', '/orders/7'), createResponse()) ?? panic('no')).status;

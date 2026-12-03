@@ -1,0 +1,67 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a router of an app's own over `RouteIndex` is refused as the program loads for two routes that conflict, as `Routes` is: the index's `finish` raises E0692, pointing at the app's lines its router's `add` was given, and at each related line beside them, a line both routes share once"
+---
+global g15 matcher = index.matcher
+
+fn index.Table.create (src/index.sk8) params=0 captures=0 frame=7
+    ; () => Table
+    0  LoadConst r3, type integer           ; 16:30
+    1  Call r3, @skate.http.RouteIndex.create<s64> ; 16:23
+    2  Move r1, r3
+    3  Call r6, @skate.diagnostics.SourceLocation.readCaller ; 17:44
+    4  Move r4, r6
+    5  LoadConst r5, "added with its group here" ; 17:67
+    6  MakeRecord r2, Label, r4             ; 17:17
+    7  MakeRecord r0, Table, r1             ; 15:44
+    8  Return r0
+
+fn index.Table.add (src/index.sk8) params=2 captures=0 frame=14
+    ; (self: Table, route: Route<$Params>) => Table
+    ; r0=self r1=route
+    0  GetField r5, r0, .index, #0          ; 21:12
+    1  LoadConst r6, "GET"                  ; 21:27
+    2  Move r7, r1                          ; 21:34
+    3  LoadInt r8, 0                        ; 21:41
+    4  Call r12, @skate.diagnostics.SourceLocation.readCaller ; 21:59
+    5  Move r9, r12
+    6  GetField r13, r0, .made, #1          ; 21:84
+    7  MakeArray r10, r13, 1                ; 21:83
+    8  LoadConst r11, type $Params          ; 21:12
+    9  Call r5, @skate.http.RouteIndex.add  ; 21:23
+   10  Move r3, r5
+   11  GetField r4, r0, .made, #1           ; 22:11
+   12  MakeRecord r2, Table, r3             ; 20:82
+   13  Return r2
+
+fn index.makeRouter (src/index.sk8) params=0 captures=0 frame=12
+    ; () => RouteMatcher<integer>
+    0  Call r7, index.Table.create          ; 26:11
+    1  Move r5, r7
+    2  LoadConst r8, "/entries/:id"         ; 27:27
+    3  LoadConst r9, type Entry             ; 27:43
+    4  Call r8, @skate.http.Route.create    ; 27:20
+    5  Move r6, r8
+    6  Call r5, index.Table.add             ; 27:10
+    7  Move r3, r5
+    8  LoadConst r10, "/entries/:slug"      ; 28:27
+    9  LoadConst r11, type Post             ; 28:45
+   10  Call r10, @skate.http.Route.create   ; 28:20
+   11  Move r4, r10
+   12  Call r3, index.Table.add             ; 28:10
+   13  Move r2, r3
+   14  GetField r1, r2, .index, #0          ; 26:5
+   15  Call r1, @skate.http.RouteIndex.finish ; 28:58
+   16  Move r0, r1
+   17  Return r0
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=1
+    ; () => string
+    0  LoadConst r0, "never called"         ; 32:38
+    1  Return r0
+
+fn index.matcher (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<RouteMatcher<integer>, $Error>
+    0  Call r1, index.makeRouter            ; 30:20
+    1  Move r0, r1
+    2  Return r0

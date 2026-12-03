@@ -31,6 +31,8 @@ import @skate.http [
     Routes,
     Router,
     RouteEntry,
+    RouteIndex,
+    RouteMatcher,
     HttpClient,
     SendError,
     TransferError,
@@ -53,7 +55,7 @@ the request that opened them, and requests to other services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add`](#Routes.add) · [`addFile`](#Routes.addFile) · [`addFiles`](#Routes.addFiles) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`finish`](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`RouteIndex`](#RouteIndex) · [`RouteIndex.create`](#RouteIndex.create) · [`RouteMatcher`](#RouteMatcher) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add` (RouteIndex)](#RouteIndex.add) · [`add` (Routes)](#Routes.add) · [`addFile`](#Routes.addFile) · [`addFiles`](#Routes.addFiles) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`find`](#RouteMatcher.find) · [`finish` (RouteIndex)](#RouteIndex.finish) · [`finish` (Routes)](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md), the groups that send one message
@@ -291,10 +293,11 @@ its own functions.
   the set can be reached. The guide
   [Serve a frontend build](../guides/serve-a-frontend-build.md) puts
   it together with Vite.
-- **A route on its own** is a [`Route`](#Route), for building links and for an
-  app that dispatches by hand. A helper that takes any matched request
-  takes a `Message` (headers and body) or is generic,
-  `Request<$Params>`. [`Handler`](#Handler) names a handler's type.
+- **A route on its own** is a [`Route`](#Route), for building links and for a
+  router of an app's own ([A router of your own](#route-index)). A
+  helper that takes any matched request takes a `Message` (headers
+  and body) or is generic, `Request<$Params>`. [`Handler`](#Handler) names a
+  handler's type.
 
 #### Steps {#steps}
 
@@ -338,8 +341,11 @@ library exports no type for it.
   A step generic in its context, `(…, next: Handler<$Context>,
   context: $Context)`, hands on whatever it's given; one written for a
   `Context` hands on a `Context`, and E0728 says so below it.
-- **The handler's `params` are its route's**, matched before any step
-  ran, whatever request a step hands on.
+- **The handler's `params` are its route's match of the request a
+  step hands on**: a step may change the headers or the body, or the
+  path to another its route takes, whose values the handler gets. A
+  step that hands on a path its route doesn't match panics, naming
+  the route and the path: answer another path with a redirect.
 - **A request no route takes runs no step**: it goes straight to
   `NotFound` or `MethodNotAllowed`, so a 404 costs no session read.
   Code for every request, matched or not (security headers on a 404,
@@ -371,6 +377,30 @@ prefix: `routes.addRoutes(group, prefix = '/admin')`.
 - **A group's routes keep its `checkOrigin`**, so `Routes.create(Context,
   checkOrigin = false)` for webhooks stays unchecked inside a table that
   checks.
+
+#### A router of your own {#route-index}
+
+`Routes` is written in Skate over [`RouteIndex`](#RouteIndex), the lookup under it,
+and a router of an app's own is built the same way, with the same
+rules and speed: the most specific route wins, two that conflict are
+refused as the program loads (E0692), and `GET` answers `HEAD`.
+
+- **[`RouteIndex.add`](#RouteIndex.add) takes a method, a [`Route`](#Route) and a value of the
+  router's own**, a handler or a place in the router's arrays, and
+  the line that added the route, which the router's own `add` reads
+  with `SourceLocation.readCaller()` so a conflict points at the
+  app's code.
+- **[`RouteIndex.finish`](#RouteIndex.finish) checks the routes and makes a [`RouteMatcher`](#RouteMatcher)**,
+  whose [`RouteMatcher.find`](#RouteMatcher.find) gives the value of the route that takes
+  a request, or fails with [`NotFound`](#NotFound) or [`MethodNotAllowed`](#MethodNotAllowed). It
+  doesn't check the origin: call `request.checkOrigin()` once a
+  route is found, as `dispatch` does.
+- **A handler gets its typed values from `route.match(request)`**,
+  called in a closure made in the router's generic `add`, where the
+  parameters' type is known. `match` reuses what `find` decoded from
+  the same path, so a route is matched once a request.
+
+[`RouteIndex`](#RouteIndex) has a whole router for one app.
 
 #### Cookies {#cookies}
 
@@ -1474,12 +1504,14 @@ type Routes<$Given, $Inner = $Given> = opaque(RouteList<$Given, $Inner>)
 ```
 
 The routes of an app as they're added, each a method, a pattern and
-a handler. Build one with `Routes.create`, `add`, `addFile`,
-`addStep` and `addRoutes`, then **`finish` it into the [`Router`](#Router) that
-dispatches**: `$Given` is the context `dispatch` is given, and
-`$Inner` the one a handler added now receives, once the steps above
-it have run. Nothing outside this file reads or builds one but
-through these functions.
+a handler: `Routes` is the router, and [`RouteIndex`](#RouteIndex) is the lookup
+under it, for writing another. Build one with `Routes.create`, `add`,
+`addFile`, `addStep` and `addRoutes`, then **`finish` it into the
+[`Router`](#Router) that dispatches**: `$Given` is the context `dispatch` is
+given, and `$Inner` the one a handler added now receives, once the
+steps above it have run. Nothing outside this file reads or builds
+one but through these functions. It's written in Skate over a
+`RouteIndex`, as a router of an app's own would be.
 
 #### Routes.create {#Routes.create}
 
@@ -1487,7 +1519,7 @@ through these functions.
 constant Routes.create = ($Context: type = type {}, checkOrigin: boolean = true): Routes<$Context, $Context>
 ```
 
-An empty table for handlers given a `Context`: `Routes.create(Context)`.
+An empty router for handlers given a `Context`: `Routes.create(Context)`.
 Left out, the context is `{}`, nothing: `Routes.create()` is a table
 for handlers that take no context, whose `dispatch` is given none. Its
 `dispatch` refuses a request another site's page sent
@@ -1500,8 +1532,8 @@ table's routes, for an API no browser calls with its cookies.
 constant finish = (self: Routes<$Given, $Inner>): Router<$Given>
 ```
 
-The [`Router`](#Router) for these routes, the only value with `dispatch`, once
-every pair of routes for a method has been checked: two that a path
+The [`Router`](#Router) that dispatches these routes, the only value with
+`dispatch`, once every pair of routes for a method has been checked: two that a path
 could match with neither more specific **conflict**, and `finish`
 refuses the table with a panic naming each conflict and the two lines
 that added it (E0692), every one of them at once. In a top-level
@@ -1509,7 +1541,8 @@ constant, `constant pages = Routes.create(Context).add(…).finish();`,
 that happens as the program loads, so the server doesn't start, a
 reload keeps the version serving, and `skate test` runs no test. A
 group added with `addRoutes` is added unfinished; finish the table
-that holds it.
+that holds it. The check is [`RouteIndex.finish`](#RouteIndex.finish)'s: each route is
+added to a `RouteIndex<integer>` at its place in the table.
 
 #### add {#Routes.add}
 
@@ -1517,13 +1550,18 @@ that holds it.
 constant add = (self: Routes<$Given, $Inner>, method: Method, pattern: string, handler: (request: Request<$Params extends Data>, response: Response, context: $Inner) => Result<Response, Error>): Routes<$Given, $Inner>
 ```
 
-A copy with one more route, inside the steps added before it. The
-parameters' type is the handler's: `handleEntry`'s
+A copy of the router with one more route, inside the steps added
+before it. The parameters' type is the handler's: `handleEntry`'s
 `request: Request<{ id: integer }>` makes `/entries/:id`'s `:id` an
 `integer`, and the pattern's names must be its fields (E0690, E0691,
 when the program is checked). Conflicts between routes are `finish`'s
 to find. A handler that takes a context the steps above it don't make
 is E0728, which names the steps that make it.
+
+The handler is given the request its steps hand on, with its route's
+values in `params`: a step may change the request's headers or body,
+but a step that hands on a request for a path the route doesn't
+match panics, naming the route and the path.
 
 #### addStep {#Routes.addStep}
 
@@ -1749,6 +1787,128 @@ the name of its `handler`, the names of the `steps` it runs inside,
 outermost first, and the `location` of the `add` or `addFile` that
 added it. A function with no name, a lambda, is `null`, in `handler`
 or among `steps`; so is the handler `addFile` makes.
+
+### RouteIndex {#RouteIndex}
+
+```sk8
+type RouteIndex<$Value> = opaque(IndexList<$Value>)
+```
+
+The lookup under a router, for writing another: [`Routes`](#Routes) is the
+router, and `RouteIndex` is what it finds its routes in. Each route
+is a method, a [`Route`](#Route) and a value of the router's own, `$Value`: a
+handler, or a place in the router's own arrays. `finish` checks the
+routes for conflicts and makes the [`RouteMatcher`](#RouteMatcher) whose `find` gives
+the value of the most specific route that takes a request, by the
+rules `Routes` follows ([Routing](#routing)).
+
+A router of an app's own wraps its own `add`, which gives the index
+the line it was called from, so a conflict points at the app's code:
+
+```sk8
+import @skate.diagnostics [SourceLocation];
+
+type Context = { site: string };
+type Page = Handler<Context>;
+
+export type Table = { index: RouteIndex<Page> };
+
+export constant Table.create = (): Table => Table({ index: RouteIndex.create(Page) });
+
+export constant add = (
+    self: Table,
+    method: Method,
+    pattern: string,
+    handler: (
+        request: Request<$Params extends Data>,
+        response: Response,
+        context: Context,
+    ) => Result<Response, Error>,
+): Table => {
+    constant route = Route.create(pattern, $Params);
+    constant run = (request: Request, response: Response, context: Context): Result<Response, Error> =>
+        handler(route.match(request) ?? panic(`{pattern} was found for a request it doesn't take`), response, context);
+    return Table({ index: self.index.add(method, route, run, SourceLocation.readCaller()) });
+};
+
+export constant serve = (
+    matcher: RouteMatcher<Page>,
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    constant page = try matcher.find(request);
+    try request.checkOrigin();
+    return page(request, response, context);
+};
+```
+
+A handler's typed values come from `route.match(request)`, which
+reuses what `find` decoded from the same path, so a route is
+matched once a request.
+
+#### RouteIndex.create {#RouteIndex.create}
+
+```sk8
+constant RouteIndex.create = ($Value: type): RouteIndex<$Value>
+```
+
+An empty lookup for a router of an app's own, each route with a
+`Value`: `RouteIndex.create(integer)`, for routes found by their
+places in the router's own arrays, or `RouteIndex.create(Page)`, for
+a handler type the router names.
+
+#### add {#RouteIndex.add}
+
+```sk8
+constant add = (self: RouteIndex<$Value>, method: Method, route: Route<$Params extends Data>, value: $Value, location: SourceLocation, related: Label[] = []): RouteIndex<$Value>
+```
+
+A copy of the lookup with one more route, for a router's own `add` to
+call: `method` and `route` find `value`. A `GET` route answers `HEAD`
+too. `location` is the line that added the
+route, which E0692 points at: a router's own `add` passes
+`SourceLocation.readCaller()`, so it's the app's call. `related`
+labels more lines beside it, as `Routes` labels the `addRoutes` a
+route came through. Conflicts are `finish`'s to find.
+
+#### finish {#RouteIndex.finish}
+
+```sk8
+constant finish = (self: RouteIndex<$Value>): RouteMatcher<$Value>
+```
+
+The [`RouteMatcher`](#RouteMatcher) for this lookup's routes, once every pair for a
+method has been checked: two that a path could match with neither more
+specific **conflict**, and `finish` refuses the index with a panic
+naming each conflict and the two lines that added it (E0692), every
+one of them at once, for any router over it. In a top-level constant
+that happens as the program loads, so the server doesn't start.
+
+### RouteMatcher {#RouteMatcher}
+
+```sk8
+type RouteMatcher<$Value> = opaque(MatcherTable<$Value>)
+```
+
+A finished [`RouteIndex`](#RouteIndex), the lookup under a router, made by its
+`finish`: `find` gives the value of the most specific route that
+takes a request. [`Router`](#Router) is the finished `Routes`, the router.
+
+#### find {#RouteMatcher.find}
+
+```sk8
+constant find = (self: RouteMatcher<$Value>, request: Request): Result<$Value, NotFound | MethodNotAllowed>
+```
+
+The value of the most specific route that takes `request`, found as a
+router finds it before running anything: its method answers the request's (a `GET` route answers `HEAD`), its
+pattern matches the raw path, and its values fit their types, so a
+route whose values don't fit is passed over and a less specific one
+may take the request. Otherwise a `NotFound`, or a
+`MethodNotAllowed` when a route takes the path for other methods.
+The values decoded are kept for `route.match(request)`, which reuses
+them for the same route and path.
 
 ### HttpClient {#HttpClient}
 

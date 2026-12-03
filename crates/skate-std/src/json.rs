@@ -892,7 +892,7 @@ fn as_form_value(ty: &TypeDesc, json: &Json, from: Source) -> Option<Json> {
 }
 
 /// `0`, `42`, `-7`: no sign but a minus, no leading zeros, no `-0`.
-fn canonical_integer(text: &str) -> bool {
+pub(crate) fn canonical_integer(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     !digits.is_empty()
         && digits.bytes().all(|b| b.is_ascii_digit())

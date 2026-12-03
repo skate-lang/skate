@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a router of an app's own over `RouteIndex` is refused as the program loads for two routes that conflict, as `Routes` is: the index's `finish` raises E0692, pointing at the app's lines its router's `add` was given, and at each related line beside them, a line both routes share once"
+---
+error[E0692]: the routes `GET /entries/:id` and `GET /entries/:slug` conflict
+   ╭▸ src/index.sk8:28:10
+   │
+26 │     Table.create()
+   │           ────── added with its group here
+27 │         .add(Route.create('/entries/:id', Entry))
+   │          ─── adds `GET /entries/:id`, which it conflicts with
+28 │         .add(Route.create('/entries/:slug', Post)).index.finish();
+   │          ━━━ adds `GET /entries/:slug`
+   │
+   ├ note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict. A group's routes join the table they're added to, so this holds across groups.
+   ╰ help: make one more specific, with a literal segment, or remove one

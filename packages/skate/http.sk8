@@ -241,10 +241,11 @@
 //!   the set can be reached. The guide
 //!   [Serve a frontend build](../guides/serve-a-frontend-build.md) puts
 //!   it together with Vite.
-//! - **A route on its own** is a [Route], for building links and for an
-//!   app that dispatches by hand. A helper that takes any matched request
-//!   takes a `Message` (headers and body) or is generic,
-//!   `Request<$Params>`. [Handler] names a handler's type.
+//! - **A route on its own** is a [Route], for building links and for a
+//!   router of an app's own ([A router of your own](#route-index)). A
+//!   helper that takes any matched request takes a `Message` (headers
+//!   and body) or is generic, `Request<$Params>`. [Handler] names a
+//!   handler's type.
 //!
 //! ## Steps {#steps}
 //!
@@ -288,8 +289,11 @@
 //!   A step generic in its context, `(…, next: Handler<$Context>,
 //!   context: $Context)`, hands on whatever it's given; one written for a
 //!   `Context` hands on a `Context`, and E0728 says so below it.
-//! - **The handler's `params` are its route's**, matched before any step
-//!   ran, whatever request a step hands on.
+//! - **The handler's `params` are its route's match of the request a
+//!   step hands on**: a step may change the headers or the body, or the
+//!   path to another its route takes, whose values the handler gets. A
+//!   step that hands on a path its route doesn't match panics, naming
+//!   the route and the path: answer another path with a redirect.
 //! - **A request no route takes runs no step**: it goes straight to
 //!   `NotFound` or `MethodNotAllowed`, so a 404 costs no session read.
 //!   Code for every request, matched or not (security headers on a 404,
@@ -321,6 +325,30 @@
 //! - **A group's routes keep its `checkOrigin`**, so `Routes.create(Context,
 //!   checkOrigin = false)` for webhooks stays unchecked inside a table that
 //!   checks.
+//!
+//! ## A router of your own {#route-index}
+//!
+//! `Routes` is written in Skate over [RouteIndex], the lookup under it,
+//! and a router of an app's own is built the same way, with the same
+//! rules and speed: the most specific route wins, two that conflict are
+//! refused as the program loads (E0692), and `GET` answers `HEAD`.
+//!
+//! - **[RouteIndex.add] takes a method, a [Route] and a value of the
+//!   router's own**, a handler or a place in the router's arrays, and
+//!   the line that added the route, which the router's own `add` reads
+//!   with `SourceLocation.readCaller()` so a conflict points at the
+//!   app's code.
+//! - **[RouteIndex.finish] checks the routes and makes a [RouteMatcher]**,
+//!   whose [RouteMatcher.find] gives the value of the route that takes
+//!   a request, or fails with [NotFound] or [MethodNotAllowed]. It
+//!   doesn't check the origin: call `request.checkOrigin()` once a
+//!   route is found, as `dispatch` does.
+//! - **A handler gets its typed values from `route.match(request)`**,
+//!   called in a closure made in the router's generic `add`, where the
+//!   parameters' type is known. `match` reuses what `find` decoded from
+//!   the same path, so a route is matched once a request.
+//!
+//! [RouteIndex] has a whole router for one app.
 //!
 //! ## Cookies {#cookies}
 //!
@@ -1616,31 +1644,21 @@ export type Handler<$Context> = (
 ) => Result<Response, Error>;
 
 /// The routes of an app as they're added, each a method, a pattern and
-/// a handler. Build one with `Routes.create`, `add`, `addFile`,
-/// `addStep` and `addRoutes`, then **`finish` it into the [Router] that
-/// dispatches**: `$Given` is the context `dispatch` is given, and
-/// `$Inner` the one a handler added now receives, once the steps above
-/// it have run. Nothing outside this file reads or builds one but
-/// through these functions.
+/// a handler: `Routes` is the router, and [RouteIndex] is the lookup
+/// under it, for writing another. Build one with `Routes.create`, `add`,
+/// `addFile`, `addStep` and `addRoutes`, then **`finish` it into the
+/// [Router] that dispatches**: `$Given` is the context `dispatch` is
+/// given, and `$Inner` the one a handler added now receives, once the
+/// steps above it have run. Nothing outside this file reads or builds
+/// one but through these functions. It's written in Skate over a
+/// `RouteIndex`, as a router of an app's own would be.
 export type Routes<$Given, $Inner = $Given> = opaque(RouteList<$Given, $Inner>);
 
-// What a `Routes` holds: each route's method, pattern, handler (inside
-// the steps above it), origin setting, sites and entry, side by side.
+// What a `Routes` holds: each route as it waits for `finish`, and the
+// steps added so far.
 type RouteList<$Given, $Inner> = {
     checkOrigin: boolean,
-    methods: Method[],
-    patterns: Route<{}>[],
-    handlers: Handler<$Given>[],
-    // Whether `dispatch` checks the origin, for each route: the
-    // `checkOrigin` of the table it was added to, which it keeps in a
-    // group.
-    origins: boolean[],
-    // Where each route was added, for `finish` to point at: the app's
-    // `add` or `addFile`, then each `addRoutes` that brought it here,
-    // innermost first.
-    sites: RouteSite[][],
-    // Each route as `router.routes` lists it.
-    entries: RouteEntry[],
+    routes: PendingRoute<$Given>[],
     // The names of the steps added so far, outermost first (`null` for
     // a lambda), for the entry of a route added now.
     steps: (string | null)[],
@@ -1648,13 +1666,26 @@ type RouteList<$Given, $Inner> = {
     wrap: (handler: Handler<$Inner>) => Handler<$Given>,
 };
 
-// A line of the app's that added a route: the call to `add` or
-// `addFile` (with no prefix), or an `addRoutes` and its prefix.
-type RouteSite = { location: SourceLocation, prefix: string };
-
-// Two routes of a table that conflict, by their places in it, the one
-// added first `earlier`.
-type RouteConflict = { earlier: integer, later: integer };
+// A route of a `Routes`, waiting for `finish` to give it its place: its
+// method; whether `dispatch` checks its origin (the `checkOrigin` of
+// the table it was added to, which it keeps in a group); its entry, its
+// pattern under the prefixes of the groups it has come through; and,
+// given the prefixes of the groups above those, once its whole pattern
+// is known, `addToIndex`, which adds it to `finish`'s index at its
+// place in the table, with a label for each group, and `makeHandler`,
+// which composes its handler inside the steps above it.
+type PendingRoute<$Given> = {
+    method: Method,
+    origin: boolean,
+    entry: RouteEntry,
+    addToIndex: (
+        index: RouteIndex<integer>,
+        prefix: string,
+        place: integer,
+        related: Label[],
+    ) => RouteIndex<integer>,
+    makeHandler: (prefix: string) => Handler<$Given>,
+};
 
 /// A finished table of routes, made by [Routes.finish]: the most
 /// specific route takes a request, whatever order they were added in,
@@ -1668,11 +1699,10 @@ type RouteConflict = { earlier: integer, later: integer };
 /// request no route takes runs no step.
 export type Router<$Given> = opaque(RouterTable<$Given>);
 
-// What a `Router` holds: a finished `Routes`' routes, without the steps
-// still to come.
+// What a `Router` holds: the matcher finding each route's place, and
+// the routes' handlers, origin settings and entries by their places.
 type RouterTable<$Given> = {
-    methods: Method[],
-    patterns: Route<{}>[],
+    matcher: RouteMatcher<integer>,
     handlers: Handler<$Given>[],
     origins: boolean[],
     entries: RouteEntry[],
@@ -1692,7 +1722,7 @@ export type RouteEntry = {
     location: SourceLocation,
 };
 
-/// An empty table for handlers given a `Context`: `Routes.create(Context)`.
+/// An empty router for handlers given a `Context`: `Routes.create(Context)`.
 /// Left out, the context is `{}`, nothing: `Routes.create()` is a table
 /// for handlers that take no context, whose `dispatch` is given none. Its
 /// `dispatch` refuses a request another site's page sent
@@ -1703,18 +1733,13 @@ export constant Routes.create = (
     checkOrigin: boolean = true,
 ): Routes<$Context, $Context> => Routes({
     checkOrigin,
-    methods: [],
-    patterns: [],
-    handlers: [],
-    origins: [],
-    sites: [],
-    entries: [],
+    routes: [],
     steps: [],
     wrap: (handler: Handler<$Context>): Handler<$Context> => handler,
 });
 
-/// The [Router] for these routes, the only value with `dispatch`, once
-/// every pair of routes for a method has been checked: two that a path
+/// The [Router] that dispatches these routes, the only value with
+/// `dispatch`, once every pair of routes for a method has been checked: two that a path
 /// could match with neither more specific **conflict**, and `finish`
 /// refuses the table with a panic naming each conflict and the two lines
 /// that added it (E0692), every one of them at once. In a top-level
@@ -1722,17 +1747,23 @@ export constant Routes.create = (
 /// that happens as the program loads, so the server doesn't start, a
 /// reload keeps the version serving, and `skate test` runs no test. A
 /// group added with `addRoutes` is added unfinished; finish the table
-/// that holds it.
+/// that holds it. The check is [RouteIndex.finish]'s: each route is
+/// added to a `RouteIndex<integer>` at its place in the table.
 export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
-    constant found = findConflicts(self.methods, self.patterns).map((conflict) =>
-        self.describeConflict(conflict));
-    refuse(found) if (found.length > 0);
+    mutable index = RouteIndex.create(integer);
+    mutable handlers: Handler<$Given>[] = [];
+    mutable place = 0;
+    for (constant route in self.routes) {
+        // The index is handed on, not copied, so it grows in place.
+        index = route.addToIndex(index, '', place, []);
+        handlers.push(route.makeHandler(''));
+        place += 1;
+    }
     return Router({
-        methods: self.methods,
-        patterns: self.patterns,
-        handlers: self.handlers,
-        origins: self.origins,
-        entries: self.entries,
+        matcher: index.finish(),
+        handlers,
+        origins: self.routes.map((route) => route.origin),
+        entries: self.routes.map((route) => route.entry),
     });
 };
 
@@ -1765,60 +1796,18 @@ export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
 /// `GET    /account            requireUser → handleAccount  src/index.sk8:31:6`.
 export property routes = (self: Router<$Given>): RouteEntry[] => self.entries;
 
-// `finish`'s check: every pair of routes for a method compared, and
-// each pair that conflicts, in the order the later of each was added.
-constant findConflicts = (methods: Method[], routes: Route<{}>[]): RouteConflict[] => native;
-
-// E0692 for two routes that conflict: the later one's `add` is where
-// the problem is, the earlier one's is what it conflicts with, and each
-// `addRoutes` either came through is labelled too.
-constant describeConflict = (self: Routes<$Given, $Inner>, conflict: RouteConflict): Diagnostic => {
-    constant method = self.methods[conflict.later] ?? panic('a route with no method');
-    constant earlier = self.entries[conflict.earlier]?.pattern ?? panic('a route with no entry');
-    constant later = self.entries[conflict.later]?.pattern ?? panic('a route with no entry');
-    constant earlierSites = self.sites[conflict.earlier] ?? [];
-    constant laterSites = self.sites[conflict.later] ?? [];
-    constant added = laterSites[0] ?? panic('a route with no site');
-    constant addedEarlier = earlierSites[0] ?? panic('a route with no site');
-    constant acrossGroups = (earlierSites.length > 1 || laterSites.length > 1)
-        ? ' A group\'s routes join the table they\'re added to, so this holds across groups.'
-        : '';
-    return Diagnostic({
-        code: 'E0692',
-        message: `the routes \`{method} {earlier}\` and \`{method} {later}\` conflict`,
-        primary: Label({ location: added.location, message: `adds \`{method} {later}\`` }),
-        related: [
-            ...describeGroups(laterSites),
-            Label({
-                location: addedEarlier.location,
-                message: `adds \`{method} {earlier}\`, which it conflicts with`,
-            }),
-            ...describeGroups(earlierSites),
-        ],
-        notes: [
-            `A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.{acrossGroups}`,
-        ],
-        help: 'make one more specific, with a literal segment, or remove one',
-    });
-};
-
-// A label for each `addRoutes` a route came through, after the `add`
-// that added it.
-constant describeGroups = (sites: RouteSite[]): Label[] =>
-    sites.slice(1).map((site) => Label({
-        location: site.location,
-        message: (site.prefix == '')
-            ? 'added with its group here'
-            : `added under \`{site.prefix}\` here`,
-    }));
-
-/// A copy with one more route, inside the steps added before it. The
-/// parameters' type is the handler's: `handleEntry`'s
+/// A copy of the router with one more route, inside the steps added
+/// before it. The parameters' type is the handler's: `handleEntry`'s
 /// `request: Request<{ id: integer }>` makes `/entries/:id`'s `:id` an
 /// `integer`, and the pattern's names must be its fields (E0690, E0691,
 /// when the program is checked). Conflicts between routes are `finish`'s
 /// to find. A handler that takes a context the steps above it don't make
 /// is E0728, which names the steps that make it.
+///
+/// The handler is given the request its steps hand on, with its route's
+/// values in `params`: a step may change the request's headers or body,
+/// but a step that hands on a request for a path the route doesn't
+/// match panics, naming the route and the path.
 export constant add = (
     self: Routes<$Given, $Inner>,
     method: Method,
@@ -1829,12 +1818,84 @@ export constant add = (
         context: $Inner,
     ) => Result<Response, Error>,
 ): Routes<$Given, $Inner> =>
-    self.addRoute(
-        method,
-        Route.create(pattern, $Params),
-        self.wrap(fillParams(handler)),
-        readFunctionName(handler),
-    );
+    self.addAt(method, pattern, $Params, handler, SourceLocation.readCaller());
+
+// `add`, the route added at `location`: the line that called `add`, or
+// `addFile` or `addFiles`, which pass theirs down.
+constant addAt = (
+    self: Routes<$Given, $Inner>,
+    method: Method,
+    pattern: string,
+    $Params: type extends Data,
+    handler: (
+        request: Request<$Params>,
+        response: Response,
+        context: $Inner,
+    ) => Result<Response, Error>,
+    location: SourceLocation,
+): Routes<$Given, $Inner> => {
+    // Made now, so a pattern built while the program runs is checked
+    // where it was added.
+    constant route = Route.create(pattern, $Params);
+    constant wrap = self.wrap;
+    constant addToIndex = (
+        index: RouteIndex<integer>,
+        prefix: string,
+        place: integer,
+        related: Label[],
+    ): RouteIndex<integer> =>
+        index.add(
+            method,
+            (prefix == '') ? route : Route.create(joinPrefix(prefix, pattern), $Params),
+            place,
+            location,
+            related,
+        );
+    constant makeHandler = (prefix: string): Handler<$Given> => {
+        constant joined = joinPrefix(prefix, pattern);
+        constant placed = (prefix == '') ? route : Route.create(joined, $Params);
+        return wrap((
+            request: Request,
+            response: Response,
+            context: $Inner,
+        ): Result<Response, Error> =>
+            handler(
+                placed.match(request) ??
+                    panic(
+                        `a step handed \`{method} {joined}\`'s handler a request for \`{request.url.path}\`, which the route doesn't match: a step can change a request's headers and body, but not its path, so answer another path with \`response.redirect\``,
+                    ),
+                response,
+                context,
+            ));
+    };
+    return Routes({
+        checkOrigin: self.checkOrigin,
+        routes: [
+            ...self.routes,
+            PendingRoute({
+                method,
+                origin: self.checkOrigin,
+                entry: RouteEntry({
+                    method,
+                    pattern,
+                    handler: readFunctionName(handler),
+                    steps: self.steps,
+                    location,
+                }),
+                addToIndex,
+                makeHandler,
+            }),
+        ],
+        steps: self.steps,
+        wrap,
+    });
+};
+
+// `pattern` under a group's `prefix`, already checked: `/users` under
+// `/admin` is `/admin/users`, and `/` is `/admin` itself. No prefix,
+// `''`, leaves the pattern as it is.
+constant joinPrefix = (prefix: string, pattern: string): string =>
+    (pattern == '/' && prefix != '') ? prefix : `{prefix}{pattern}`;
 
 /// A copy whose routes added after this run inside `step`, steps in the
 /// order they were added. `step` is a handler with a `next`: it is given
@@ -1857,12 +1918,7 @@ export constant addStep = (
     constant outer = self.wrap;
     return Routes({
         checkOrigin: self.checkOrigin,
-        methods: self.methods,
-        patterns: self.patterns,
-        handlers: self.handlers,
-        origins: self.origins,
-        sites: self.sites,
-        entries: self.entries,
+        routes: self.routes,
         steps: [...self.steps, readFunctionName(step)],
         wrap: (handler: Handler<$Next>): Handler<$Given> =>
             outer((
@@ -1888,55 +1944,234 @@ export constant addRoutes = (
     self: Routes<$Given, $Inner>,
     group: Routes<$Inner, $Grouped>,
     prefix: string = '',
-): Routes<$Given, $Inner> =>
-    self.joinRoutes(group, prefix, group.handlers.map((handler) => self.wrap(handler)));
+): Routes<$Given, $Inner> => {
+    checkPrefix(prefix);
+    constant site = Label({
+        location: SourceLocation.readCaller(),
+        message: (prefix == '') ? 'added with its group here' : `added under \`{prefix}\` here`,
+    });
+    constant wrap = self.wrap;
+    constant steps = self.steps;
+    return Routes({
+        checkOrigin: self.checkOrigin,
+        routes: [
+            ...self.routes,
+            ...group.routes.map((route) => joinRoute(route, prefix, site, steps, wrap)),
+        ],
+        steps: self.steps,
+        wrap: self.wrap,
+    });
+};
 
-// `add`'s route, its handler already inside the table's steps: a copy
-// with it, the app's line that added it, and its entry, naming the
-// handler as written (`handlerName`).
-constant addRoute = (
-    self: Routes<$Given, $Inner>,
-    method: Method,
-    route: Route<$Params>,
-    handler: Handler<$Given>,
-    handlerName: string | null,
-): Routes<$Given, $Inner> => native;
+// A group's `route` as `addRoutes` adds it: its entry's pattern under
+// `prefix` and its steps after this table's `steps`; added to the
+// index under `prefix`, with `site` before the labels of the groups
+// above, and its handler inside this table's steps (`wrap`).
+constant joinRoute = (
+    route: PendingRoute<$Inner>,
+    prefix: string,
+    site: Label,
+    steps: (string | null)[],
+    wrap: (handler: Handler<$Inner>) => Handler<$Given>,
+): PendingRoute<$Given> => {
+    constant innerIndex = route.addToIndex;
+    constant innerHandler = route.makeHandler;
+    return PendingRoute({
+        method: route.method,
+        origin: route.origin,
+        entry: RouteEntry({
+            ...route.entry,
+            pattern: joinPrefix(prefix, route.entry.pattern),
+            steps: [...steps, ...route.entry.steps],
+        }),
+        addToIndex: (
+            index: RouteIndex<integer>,
+            outer: string,
+            place: integer,
+            related: Label[],
+        ): RouteIndex<integer> => innerIndex(index, `{outer}{prefix}`, place, [site, ...related]),
+        makeHandler: (outer: string): Handler<$Given> => wrap(innerHandler(`{outer}{prefix}`)),
+    });
+};
+
+// `addRoutes`' prefix checked, for one `skate check` couldn't read: a
+// panic when it isn't fixed segments that start with `/` and don't end
+// with one. `''` is no prefix.
+constant checkPrefix = (prefix: string): void => native;
 
 // The name the function `value` was defined with, as a stack trace
 // shows it, or `null` for a lambda, which has none.
 constant readFunctionName = (value: $Function): string | null => native;
 
-// `addRoutes`'s routes, `handlers` the group's inside this table's
-// steps: a copy with each at its pattern under `prefix`, its sites the
-// group's and the app's line that added the group, and its entry's
-// steps this table's so far and then the group's.
-constant joinRoutes = (
-    self: Routes<$Given, $Inner>,
-    group: Routes<$Inner, $Grouped>,
-    prefix: string,
-    handlers: Handler<$Given>[],
-): Routes<$Given, $Inner> => native;
+/// The lookup under a router, for writing another: [Routes] is the
+/// router, and `RouteIndex` is what it finds its routes in. Each route
+/// is a method, a [Route] and a value of the router's own, `$Value`: a
+/// handler, or a place in the router's own arrays. `finish` checks the
+/// routes for conflicts and makes the [RouteMatcher] whose `find` gives
+/// the value of the most specific route that takes a request, by the
+/// rules `Routes` follows ([Routing](#routing)).
+///
+/// A router of an app's own wraps its own `add`, which gives the index
+/// the line it was called from, so a conflict points at the app's code:
+///
+/// ```sk8
+/// import @skate.diagnostics [SourceLocation];
+///
+/// type Context = { site: string };
+/// type Page = Handler<Context>;
+///
+/// export type Table = { index: RouteIndex<Page> };
+///
+/// export constant Table.create = (): Table => Table({ index: RouteIndex.create(Page) });
+///
+/// export constant add = (
+///     self: Table,
+///     method: Method,
+///     pattern: string,
+///     handler: (
+///         request: Request<$Params extends Data>,
+///         response: Response,
+///         context: Context,
+///     ) => Result<Response, Error>,
+/// ): Table => {
+///     constant route = Route.create(pattern, $Params);
+///     constant run = (request: Request, response: Response, context: Context): Result<Response, Error> =>
+///         handler(route.match(request) ?? panic(`{pattern} was found for a request it doesn't take`), response, context);
+///     return Table({ index: self.index.add(method, route, run, SourceLocation.readCaller()) });
+/// };
+///
+/// export constant serve = (
+///     matcher: RouteMatcher<Page>,
+///     request: Request,
+///     response: Response,
+///     context: Context,
+/// ): Result<Response, Error> => {
+///     constant page = try matcher.find(request);
+///     try request.checkOrigin();
+///     return page(request, response, context);
+/// };
+/// ```
+///
+/// A handler's typed values come from `route.match(request)`, which
+/// reuses what `find` decoded from the same path, so a route is
+/// matched once a request.
+export type RouteIndex<$Value> = opaque(IndexList<$Value>);
 
-// `handler` as its route's innermost step: given the request the steps
-// handed on, with the values the route matched in `params`, so they are
-// the route's whatever request a step made.
-constant fillParams = (
-    handler: (
-        request: Request<$Params extends Data>,
-        response: Response,
-        context: $Context,
-    ) => Result<Response, Error>,
-): Handler<$Context> => {
-    constant filled = (
-        request: Request,
-        response: Response,
-        context: $Context,
-    ): Result<Response, Error> => handler(readMatched(request, $Params), response, context);
-    return filled;
+// What a `RouteIndex` holds: each route's method, route and value, the
+// line that added it, and the labels to show beside that line's.
+type IndexList<$Value> = {
+    methods: Method[],
+    routes: Route<{}>[],
+    values: $Value[],
+    locations: SourceLocation[],
+    related: Label[][],
 };
 
-// `request` with the values matched by the route `dispatch` is running.
-constant readMatched = (request: Request, $Params: type extends Data): Request<$Params> => native;
+/// A finished [RouteIndex], the lookup under a router, made by its
+/// `finish`: `find` gives the value of the most specific route that
+/// takes a request. [Router] is the finished `Routes`, the router.
+export type RouteMatcher<$Value> = opaque(MatcherTable<$Value>);
+
+// What a `RouteMatcher` holds: a finished index's routes and values.
+type MatcherTable<$Value> = { methods: Method[], routes: Route<{}>[], values: $Value[] };
+
+// Two routes of an index that conflict, by their places in it, the one
+// added first `earlier`, and their patterns.
+type RouteConflict = {
+    earlier: integer,
+    later: integer,
+    earlierPattern: string,
+    laterPattern: string,
+};
+
+/// An empty lookup for a router of an app's own, each route with a
+/// `Value`: `RouteIndex.create(integer)`, for routes found by their
+/// places in the router's own arrays, or `RouteIndex.create(Page)`, for
+/// a handler type the router names.
+export constant RouteIndex.create = ($Value: type): RouteIndex<$Value> =>
+    RouteIndex({ methods: [], routes: [], values: [], locations: [], related: [] });
+
+/// A copy of the lookup with one more route, for a router's own `add` to
+/// call: `method` and `route` find `value`. A `GET` route answers `HEAD`
+/// too. `location` is the line that added the
+/// route, which E0692 points at: a router's own `add` passes
+/// `SourceLocation.readCaller()`, so it's the app's call. `related`
+/// labels more lines beside it, as `Routes` labels the `addRoutes` a
+/// route came through. Conflicts are `finish`'s to find.
+export constant add = (
+    self: RouteIndex<$Value>,
+    method: Method,
+    route: Route<$Params extends Data>,
+    value: $Value,
+    location: SourceLocation,
+    related: Label[] = [],
+): RouteIndex<$Value> => native;
+
+/// The [RouteMatcher] for this lookup's routes, once every pair for a
+/// method has been checked: two that a path could match with neither more
+/// specific **conflict**, and `finish` refuses the index with a panic
+/// naming each conflict and the two lines that added it (E0692), every
+/// one of them at once, for any router over it. In a top-level constant
+/// that happens as the program loads, so the server doesn't start.
+export constant finish = (self: RouteIndex<$Value>): RouteMatcher<$Value> => {
+    constant found = findConflicts(self.methods, self.routes).map((conflict) =>
+        self.describeConflict(conflict));
+    refuse(found) if (found.length > 0);
+    return RouteMatcher({ methods: self.methods, routes: self.routes, values: self.values });
+};
+
+/// The value of the most specific route that takes `request`, found as a
+/// router finds it before running anything: its method answers the request's (a `GET` route answers `HEAD`), its
+/// pattern matches the raw path, and its values fit their types, so a
+/// route whose values don't fit is passed over and a less specific one
+/// may take the request. Otherwise a `NotFound`, or a
+/// `MethodNotAllowed` when a route takes the path for other methods.
+/// The values decoded are kept for `route.match(request)`, which reuses
+/// them for the same route and path.
+export constant find = (
+    self: RouteMatcher<$Value>,
+    request: Request,
+): Result<$Value, NotFound | MethodNotAllowed> => native;
+
+// `finish`'s check: the pairs of routes for a method a path could match
+// both of compared, and each pair that conflicts, in the order the
+// later of each was added.
+constant findConflicts = (methods: Method[], routes: Route<{}>[]): RouteConflict[] => native;
+
+// E0692 for two routes that conflict: the later one's line is where the
+// problem is, the earlier one's is what it conflicts with, and each
+// route's related labels (for `Routes`, each `addRoutes` it came
+// through) follow its own.
+constant describeConflict = (self: RouteIndex<$Value>, conflict: RouteConflict): Diagnostic => {
+    constant method = self.methods[conflict.later] ?? panic('a route with no method');
+    constant earlier = conflict.earlierPattern;
+    constant later = conflict.laterPattern;
+    constant earlierRelated = self.related[conflict.earlier] ?? [];
+    constant laterRelated = self.related[conflict.later] ?? [];
+    constant added = self.locations[conflict.later] ?? panic('a route with no location');
+    constant addedEarlier = self.locations[conflict.earlier] ?? panic('a route with no location');
+    constant acrossGroups = (earlierRelated.length > 0 || laterRelated.length > 0)
+        ? ' A group\'s routes join the table they\'re added to, so this holds across groups.'
+        : '';
+    return Diagnostic({
+        code: 'E0692',
+        message: `the routes \`{method} {earlier}\` and \`{method} {later}\` conflict`,
+        primary: Label({ location: added, message: `adds \`{method} {later}\`` }),
+        related: [
+            ...laterRelated,
+            Label({
+                location: addedEarlier,
+                message: `adds \`{method} {earlier}\`, which it conflicts with`,
+            }),
+            // A line both routes came through, such as one group's, once.
+            ...earlierRelated.filter((label) => laterRelated.has(label) == false),
+        ],
+        notes: [
+            `A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.{acrossGroups}`,
+        ],
+        help: 'make one more specific, with a literal segment, or remove one',
+    });
+};
 
 /// A copy with one more route, serving `file`, embedded with `embedFile`:
 /// `Routes.create(Context).addFile('/css/site.css', stylesheet)`. It's
@@ -1978,13 +2213,27 @@ export constant addFile = (
     file: EmbeddedFile,
     contentType: string | null = null,
     immutable: boolean = false,
+): Routes<$Given, $Inner> =>
+    self.addFileAt(path, file, contentType, immutable, SourceLocation.readCaller());
+
+// `addFile`, the route added at `location`: the line that called
+// `addFile`, or `addFiles`, which passes its own down.
+constant addFileAt = (
+    self: Routes<$Given, $Inner>,
+    path: string,
+    file: EmbeddedFile,
+    contentType: string | null,
+    immutable: boolean,
+    location: SourceLocation,
 ): Routes<$Given, $Inner> => {
     checkFileRoute(path, file.path, contentType);
-    return self.add(
+    return self.addAt(
         'GET',
         path,
+        type {},
         (request: Request, response: Response): Result<Response, Error> =>
             ok(response.setFile(file, request, contentType, immutable)),
+        location,
     );
 };
 
@@ -2065,7 +2314,7 @@ export constant addFiles = (
     for (constant file in files) {
         constant rest = file.path.slice(folder.length + 1);
         constant path = (prefix == '/') ? `/{rest}` : `{prefix}/{rest}`;
-        routes = routes.addFile(path, file, findGivenType(file, contentTypes), immutable);
+        routes = routes.addFileAt(path, file, findGivenType(file, contentTypes), immutable, at);
     }
     return routes;
 };
@@ -2318,20 +2567,14 @@ export constant dispatch = (
     request: Request,
     response: Response,
     context: $Given = {},
-): Result<Response, Error> => routeRequest(self, request, response, context, checkRouted);
-
-// `dispatch`, given the origin check to make once a route has taken the
-// request and before its handler runs.
-constant routeRequest = (
-    routes: Router<$Given>,
-    request: Request,
-    response: Response,
-    context: $Given,
-    check: (request: Request) => Result<void, Forbidden>,
-): Result<Response, Error> => native;
-
-// `request.checkOrigin()`, for `routeRequest`.
-constant checkRouted = (request: Request): Result<void, Forbidden> => request.checkOrigin();
+): Result<Response, Error> => {
+    constant place = try self.matcher.find(request);
+    if (self.origins[place] ?? true) {
+        try request.checkOrigin();
+    }
+    constant handler = self.handlers[place] ?? panic('a route with no handler');
+    return handler(request, response, context);
+};
 
 /// Refuses a request that changes something (any method but `GET`, `HEAD`
 /// and `OPTIONS`) sent by another site's page: the browser would attach

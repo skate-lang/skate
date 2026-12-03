@@ -1,0 +1,32 @@
+// feature: a router of an app's own over `RouteIndex` is refused as the program loads for two routes that conflict, as `Routes` is: the index's `finish` raises E0692, pointing at the app's lines its router's `add` was given, and at each related line beside them, a line both routes share once
+// describes: "@skate.http.sk8"
+// expect: refused E0692
+
+import @skate.diagnostics [Label, SourceLocation];
+import @skate.http [Route, RouteIndex, RouteMatcher];
+
+type Entry = { id: integer };
+type Post = { slug: string };
+
+// A router that is one group of routes, numbered, which labels the line
+// that made the group beside each route's own.
+type Table = { index: RouteIndex<integer>, made: Label };
+
+constant Table.create = (): Table => Table({
+    index: RouteIndex.create(integer),
+    made: Label({ location: SourceLocation.readCaller(), message: 'added with its group here' }),
+});
+
+constant add = (self: Table, route: Route<$Params extends Data>): Table => Table({
+    index: self.index.add('GET', route, 0, SourceLocation.readCaller(), related = [self.made]),
+    made: self.made,
+});
+
+constant makeRouter = (): RouteMatcher<integer> =>
+    Table.create()
+        .add(Route.create('/entries/:id', Entry))
+        .add(Route.create('/entries/:slug', Post)).index.finish();
+
+constant matcher = makeRouter();
+
+export constant main = (): string => 'never called';

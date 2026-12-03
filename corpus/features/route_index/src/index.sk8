@@ -1,0 +1,76 @@
+// feature: a router of an app's own over `RouteIndex`: `find` gives the value of the most specific route that takes a request, whatever order they were added in, so a handler runs with its typed values from `route.match`, which reuses what `find` decoded (an `integer`, an array for `:rest+`); a value that doesn't fit is `NotFound`, and a path with routes for other methods only is `MethodNotAllowed`; another route with the same pattern and another type matches the path for itself
+// describes: "@skate.http.sk8"
+// expect: { entry: '200 entry 42', files: '200 3 files: a, b, c', literal: '200 new entry', miss: '404 no page at /entries/abc', retyped: 'an id of 2 characters', wrongMethod: '405 GET, HEAD' }
+
+import @skate.http [Request, Response, Route];
+import @skate.test [createResponse];
+import router [Context, Served, Table];
+
+constant handleEntry = (
+    request: Request<{ id: integer }>,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText(`entry {request.params.id + 1}`));
+
+constant handleFiles = (
+    request: Request<{ rest: string[] }>,
+    response: Response,
+    context: Context,
+): Result<Response, Error> =>
+    ok(response.setText(`{request.params.rest.length} files: {request.params.rest.join(', ')}`));
+
+constant handleNew = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => ok(response.setText('new entry'));
+
+// The literal is added after the parameter, and still wins.
+constant pages = Table.create()
+    .add('GET', '/entries/:id', handleEntry)
+    .add('GET', '/files/:rest+', handleFiles)
+    .add('GET', '/entries/new', handleNew)
+    .finish();
+
+constant run = (method: 'GET' | 'POST', path: string): string => {
+    constant response = createResponse();
+    constant answered = pages.dispatch(
+        Request.create(method, path),
+        response,
+        Context({ site: 'test' }),
+    ).catch((error) => ok(response.answer(error)));
+    constant allowed = answered.headers.get('allow');
+    constant body = (allowed == null)
+        ? string(answered.body) ?? panic('the body is text')
+        : allowed;
+    return `{answered.status} {body}`;
+};
+
+// The same pattern read as a `string`: after `find` decoded `41` as an
+// `integer` for its own route, this route's match is its own.
+constant retype = (): string => {
+    constant request = Request.create('GET', '/entries/41');
+    constant route = Route.create('/entries/:id', type { id: string });
+    pages.matcher.find(request) ?? panic('a route takes the path');
+    constant matched = route.match(request) ?? panic('the route takes the path');
+    return `an id of {matched.params.id.length} characters`;
+};
+
+export constant main = (): {
+    entry: string,
+    files: string,
+    literal: string,
+    miss: string,
+    retyped: string,
+    wrongMethod: string,
+} => {
+    return {
+        entry: run('GET', '/entries/41'),
+        files: run('GET', '/files/a/b/c'),
+        literal: run('GET', '/entries/new'),
+        // `abc` isn't an `integer`, and no other route takes it.
+        miss: run('GET', '/entries/abc'),
+        retyped: retype(),
+        wrongMethod: run('POST', '/entries/41'),
+    };
+};

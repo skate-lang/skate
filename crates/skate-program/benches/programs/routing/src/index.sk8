@@ -1,10 +1,30 @@
-// Routing: one request dispatched through a table of 10, 100 or 1,000
-// routes, half of them fixed paths and half with a typed `:id`. A hit
-// takes the last route added, with an `:id`; a miss is a path no route
-// has, which differs from every route at its first segment.
+// Routing: one request dispatched through a route table.
+//
+// `hit…` and `miss…` build their request and response as they go, as
+// a server's request does: a table of 10, 100 or 1,000 routes, half of
+// them fixed paths and half with a typed `:id`. A hit takes the last
+// route added, with an `:id`; a miss is a path no route has, which
+// differs from every route at its first segment.
+//
+// The rest dispatch a request and response built once, outside the
+// call, so they time the routing: each kind of hit, miss and refusal in
+// a table of 1,000 routes and a few more, steps and groups, a router of
+// an app's own beside `Routes`, a table's first dispatch on a thread,
+// and `finish`.
 
-import @skate.http [Request, Response, Router, Routes];
+import @skate.embed [EmbeddedFile, embedFile];
+import @skate.http [
+    Handler,
+    Headers,
+    MethodNotAllowed,
+    NotFound,
+    Request,
+    Response,
+    Router,
+    Routes,
+];
 import @skate.test [createResponse];
+import router [Served, Table];
 
 constant handleList = (request: Request, response: Response): Result<Response, Error> =>
     ok(response);
@@ -12,16 +32,68 @@ constant handleItem = (
     request: Request<{ id: integer }>,
     response: Response,
 ): Result<Response, Error> => ok(response);
+constant handleDeep = (
+    request: Request<{ org: string, repo: string, number: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleRest = (
+    request: Request<{ rest: string[] }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleYear = (
+    request: Request<{ year: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
+constant handleOwned = (
+    request: Request<{ owner: string, id: integer }>,
+    response: Response,
+): Result<Response, Error> => ok(response);
 
-constant table = (count: integer): Routes<{}> => {
-    mutable routes = Routes.create();
+// A step that hands every request on as it came.
+constant passOn = (
+    request: Request,
+    response: Response,
+    next: Handler<{}>,
+    context: {},
+): Result<Response, Error> => next(request, response, context);
+
+// `routes` with `count` more: a list and a typed item under each of
+// `count / 2` first segments.
+constant addSections = (routes: Routes<{}>, count: integer): Routes<{}> => {
+    mutable added = routes;
     mutable i = 0;
     while (i * 2 < count) {
-        routes = routes.add(
+        added = added.add(
             'GET',
             `/section{i}/items`,
             handleList,
         ).add('GET', `/section{i}/items/:id`, handleItem);
+        i += 1;
+    }
+    return added;
+};
+
+constant table = (count: integer): Routes<{}> => addSections(Routes.create(), count);
+
+// `count` routes of five kinds in turn: fixed, a typed `:id`, two
+// parameters, a constraint and a wildcard, under one first segment
+// each.
+constant mixedTable = (count: integer): Routes<{}> => {
+    mutable routes = Routes.create();
+    mutable i = 0;
+    while (i < count) {
+        constant kind = i % 5;
+        if (kind == 0) {
+            routes = routes.add('GET', `/section{i}/list`, handleList);
+        } else if (kind == 1) {
+            routes = routes.add('GET', `/section{i}/items/:id`, handleItem);
+        } else if (kind == 2) {
+            routes = routes.add('GET', `/section{i}/:owner/items/:id`, handleOwned);
+        } else if (kind == 3) {
+            routes = routes.add('GET', `/section{i}/by-year/:year(\\d\\d\\d\\d)`, handleYear);
+        } else {
+            routes = routes.add('GET', `/section{i}/files/*`, handleList);
+        }
         i += 1;
     }
     return routes;
@@ -46,3 +118,124 @@ export constant hit1000 = (): integer => status(thousand, '/section499/items/42'
 export constant miss10 = (): integer => status(ten, '/nothing/here');
 export constant miss100 = (): integer => status(hundred, '/nothing/here');
 export constant miss1000 = (): integer => status(thousand, '/nothing/here');
+
+// 1,000 routes, and one of each other kind.
+constant mixed = table(1000)
+    .add('POST', '/section1/items', handleList)
+    .add('GET', '/files/:id', handleItem)
+    .add('GET', '/files/*', handleList)
+    .add('GET', '/tree/:rest+', handleRest)
+    .add('GET', '/orgs/:org/repos/:repo/issues/:number', handleDeep)
+    .add('GET', '/years/:year(\\d+)', handleYear)
+    .add('GET', '/a/b/c/d/e/f/g/h', handleList)
+    .finish();
+constant stepped1 = addSections(Routes.create().addStep(passOn), 100).finish();
+constant stepped3 = addSections(
+    Routes.create().addStep(passOn).addStep(passOn).addStep(passOn),
+    100,
+).finish();
+constant grouped = Routes.create().addRoutes(table(100), prefix = '/admin').finish();
+
+constant seedResponse = createResponse();
+
+// The status `routes` answers `request` with: a miss's own, unless
+// `answered`, when `answer` writes the response for it.
+constant answer = (
+    routes: Router<{}>,
+    request: Request,
+    answered: boolean = false,
+): integer => match (routes.dispatch(request, seedResponse)) {
+    failed: NotFound => (answered) ? seedResponse.answer(failed).status : 404,
+    failed: MethodNotAllowed => 405,
+    failed: Error => seedResponse.answer(failed).status,
+    sent: Response => sent.status,
+};
+
+constant typedRequest = Request.create('GET', '/section499/items/42');
+constant staticRequest = Request.create('GET', '/section499/items');
+constant deepRequest = Request.create('GET', '/orgs/acme/repos/skate/issues/173');
+constant restRequest = Request.create('GET', '/tree/a/b/c/d');
+constant constrainedRequest = Request.create('GET', '/years/2026');
+constant longRequest = Request.create('GET', '/a/b/c/d/e/f/g/h');
+// `:id` turns down `abc`, and `/files/*` takes it.
+constant fallRequest = Request.create('GET', '/files/abc');
+constant deleteRequest = Request.create('DELETE', '/section1/items');
+constant missRequest = Request.create('GET', '/nothing/here');
+// A browser's form posted from the site's own page.
+constant postRequest = Request.create(
+    'POST',
+    '/section1/items',
+    headers = Headers(
+        Map({ host: 'localhost', origin: 'http://localhost', 'sec-fetch-site': 'same-origin' }),
+    ),
+);
+constant hundredRequest = Request.create('GET', '/section49/items/42');
+constant groupedRequest = Request.create('GET', '/admin/section49/items/42');
+
+export constant hitStatic = (): integer => answer(mixed, staticRequest);
+export constant hitTyped = (): integer => answer(mixed, typedRequest);
+export constant hitThree = (): integer => answer(mixed, deepRequest);
+export constant hitRest = (): integer => answer(mixed, restRequest);
+export constant hitConstrained = (): integer => answer(mixed, constrainedRequest);
+export constant hitLong = (): integer => answer(mixed, longRequest);
+export constant fallThrough = (): integer => answer(mixed, fallRequest);
+export constant notAllowed = (): integer => answer(mixed, deleteRequest);
+export constant missBare = (): integer => answer(mixed, missRequest);
+export constant missAnswered = (): integer => answer(mixed, missRequest, answered = true);
+export constant postChecked = (): integer => answer(mixed, postRequest);
+export constant stepsNone = (): integer => answer(hundred, hundredRequest);
+export constant stepsOne = (): integer => answer(stepped1, hundredRequest);
+export constant stepsThree = (): integer => answer(stepped3, hundredRequest);
+export constant hitGrouped = (): integer => answer(grouped, groupedRequest);
+
+// A table's first dispatch on a thread builds its index there.
+constant fifty = mixedTable(50).finish();
+constant fiveHundred = mixedTable(500).finish();
+constant firstRequest50 = Request.create('GET', '/section46/items/42');
+constant firstRequest500 = Request.create('GET', '/section496/items/42');
+
+export constant first50 = (): integer => answer(fifty, firstRequest50);
+export constant first500 = (): integer => answer(fiveHundred, firstRequest500);
+
+// Tables to finish, and 1,000 routes serving embedded files, as
+// `addFiles` adds them.
+constant unfinished500 = mixedTable(500);
+constant unfinished1000 = mixedTable(1000);
+constant script: EmbeddedFile = embedFile('assets/app.js');
+constant files1000 = (): Routes<{}> => {
+    mutable routes = Routes.create();
+    mutable i = 0;
+    while (i < 1000) {
+        routes = routes.addFile(`/assets/chunk{i}.js`, script);
+        i += 1;
+    }
+    return routes;
+};
+constant unfinishedFiles = files1000();
+
+export constant finish500 = (): integer => unfinished500.finish().routes.length;
+export constant finish1000 = (): integer => unfinished1000.finish().routes.length;
+export constant finishFiles = (): integer => unfinishedFiles.finish().routes.length;
+
+// A router of an app's own over `RouteIndex`, with the routes of
+// `thousand`, beside `Routes`' own.
+constant userTable = (): Served => {
+    mutable routes = Table.create();
+    mutable i = 0;
+    while (i < 500) {
+        routes = routes.add(
+            'GET',
+            `/section{i}/items`,
+            handleList,
+        ).add('GET', `/section{i}/items/:id`, handleItem);
+        i += 1;
+    }
+    return routes.finish();
+};
+constant users = userTable();
+
+export constant routesTyped = (): integer => answer(thousand, typedRequest);
+export constant userTyped = (): integer => match (users.dispatch(typedRequest, seedResponse)) {
+    Error => 404,
+    sent: Response => sent.status,
+};
