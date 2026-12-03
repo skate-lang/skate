@@ -263,9 +263,17 @@ do for you.
   your own follows the same rules at the same speed.
 - **`finish` checks a large route table in milliseconds**: it compares
   only the routes a path could reach both of, segment by segment, where
-  it compared every pair, so a table of 1,000 routes finishes in about
-  20 ms instead of 0.4 s, and 1,000 embedded files in about 8 ms
+  it compared every pair, and no longer compiles each route's regular
+  expression to do it, so a table of 1,000 routes finishes in about
+  4 ms instead of 0.4 s, and 1,000 embedded files in about 3 ms
   instead of 0.2 s.
+- **Routing is faster**: a route whose segments are literals and whole
+  `string` or `integer` parameters has its values read straight from
+  the path, with no regular expression, so a typed hit takes about a
+  fifth less time and half the allocations, and a regular expression is
+  compiled only for a route that needs one, so a table's first request
+  on each worker thread builds its index in about 2.5 ms at 500 routes
+  instead of 12 ms.
 - **A union is shown in the order your code wrote it**, in messages,
   hover and the docs: `Result<string, NotFound | SimpleError>` used to
   be shown as `Result<string, SimpleError | NotFound>`, the standard
