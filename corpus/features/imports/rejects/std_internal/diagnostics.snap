@@ -1,17 +1,17 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a program imports only what a standard-library file exports: `routeRequest`, which `Routes.dispatch` calls with the cross-origin check to make, isn't one, so the check can't be skipped by calling it directly"
+description: "a program imports only what a standard-library file exports: `readTrustedOrigins`, which `checkOrigin` reads the profile's trusted origins with, isn't one, so it's no part of what the file offers"
 ---
-error[E0201]: `routeRequest` isn't exported from `@skate.http`
+error[E0201]: `readTrustedOrigins` isn't exported from `@skate.http`
      ╭▸ src/index.sk8:5:21
      │
-   5 │ import @skate.http [routeRequest];
-     │                     ━━━━━━━━━━━━ not exported
+   5 │ import @skate.http [readTrustedOrigins];
+     │                     ━━━━━━━━━━━━━━━━━━ not exported
      │
-     ⸬  <@skate.http>:2325:10
+     ⸬  <@skate.http>:2630:10
      │
-2325 │ constant routeRequest = (
-     │          ──────────── declared here without `export`
+2630 │ constant readTrustedOrigins = (): string[] => native;
+     │          ────────────────── declared here without `export`
      │
      ├ note: Only declarations marked `export` can be imported; everything else is private to its file.
-     ╰ help: remove `routeRequest` from the import list: it's part of how `@skate.http` works inside, not something it offers
+     ╰ help: remove `readTrustedOrigins` from the import list: it's part of how `@skate.http` works inside, not something it offers

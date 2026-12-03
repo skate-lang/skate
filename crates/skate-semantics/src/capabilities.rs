@@ -204,10 +204,9 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.http.Route.match",
     "@skate.http.findConflicts",
     "@skate.http.readFunctionName",
-    "@skate.http.readMatched",
-    "@skate.http.routeRequest",
-    "@skate.http.Routes.addRoute",
-    "@skate.http.Routes.joinRoutes",
+    "@skate.http.checkPrefix",
+    "@skate.http.RouteIndex.add",
+    "@skate.http.RouteMatcher.find",
     // The profile's `[http] trustedOrigins`, which `checkOrigin` reads:
     // public settings, not secrets, and nothing outside the program.
     "@skate.http.readTrustedOrigins",

@@ -1,0 +1,538 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a router of an app's own over `RouteIndex`: `find` gives the value of the most specific route that takes a request, whatever order they were added in, so a handler runs with its typed values from `route.match`, which reuses what `find` decoded (an `integer`, an array for `:rest+`); a value that doesn't fit is `NotFound`, and a path with routes for other methods only is `MethodNotAllowed`; another route with the same pattern and another type matches the path for itself"
+---
+global g15 pages = index.pages
+
+fn index.handleEntry (src/index.sk8) params=3 captures=0 frame=13
+    ; (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 13:34
+    1  LoadConst r7, "entry "               ; 13:51
+    2  GetField r11, r0, .params, #4        ; 13:59
+    3  GetField r10, r11, .id, #0
+    4  LoadInt r12, 1                       ; 13:79
+    5  AddS64 r9, r10, r12                  ; 13:59
+    6  ToText r8, r9, s64
+    7  ConcatStr r6, r7, r8                 ; 13:51
+    8  Call r5, @skate.http.$M extends Message.setText ; 13:43
+    9  Move r4, r5
+   10  MakeOk r3, r4                        ; 13:31
+   11  Return r3
+
+fn index.handleFiles (src/index.sk8) params=3 captures=0 frame=17
+    ; (request: Request<{ rest: string[] }>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 20:8
+    1  GetField r11, r0, .params, #4        ; 20:27
+    2  GetField r10, r11, .rest, #0
+    3  Call r10, @skate.array.$Item[].length ; 20:47
+    4  Move r9, r10
+    5  ToText r8, r9, s64
+    6  LoadConst r12, " files: "            ; 20:25
+    7  ConcatStr r7, r8, r12
+    8  GetField r16, r0, .params, #4        ; 20:63
+    9  GetField r14, r16, .rest, #0
+   10  LoadConst r15, ", "                  ; 20:88
+   11  Call r14, @skate.array.string[].join ; 20:83
+   12  Move r13, r14
+   13  ConcatStr r6, r7, r13                ; 20:25
+   14  Call r5, @skate.http.$M extends Message.setText ; 20:17
+   15  Move r4, r5
+   16  MakeOk r3, r4                        ; 20:5
+   17  Return r3
+
+fn index.handleNew (src/index.sk8) params=3 captures=0 frame=7
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=request r1=response r2=context
+    0  Move r5, r1                          ; 26:34
+    1  LoadConst r6, "new entry"            ; 26:51
+    2  Call r5, @skate.http.$M extends Message.setText ; 26:43
+    3  Move r4, r5
+    4  MakeOk r3, r4                        ; 26:31
+    5  Return r3
+
+fn index.run (src/index.sk8) params=2 captures=0 frame=53
+    ; (method: 'GET' | 'POST', path: string) => string
+    ; r0=method r1=path r2=response r3=arg0 r4=arg1 r5=arg2 r6=arg3 r7=arg4 r8=arg5 r9=arg6 r10=result r11=answered r12=allowed r13=result r14=body
+    0  Call r15, @skate.test.createResponse ; 36:25
+    1  Move r2, r15
+    2  LoadGlobal r15, g15 pages            ; 37:25
+    3  Move r3, r0                          ; 38:24
+    4  Move r4, r1                          ; 38:32
+    5  Copy r19, r3                         ; 38:24
+    6  Copy r20, r4                         ; 38:32
+    7  Call r19, @skate.http.Request.create#default.query ; 38:9
+    8  Move r5, r19
+    9  Copy r21, r3                         ; 38:24
+   10  Copy r22, r4                         ; 38:32
+   11  Copy r23, r5                         ; 38:9
+   12  Call r21, @skate.http.Request.create#default.headers
+   13  Move r6, r21
+   14  Copy r24, r3                         ; 38:24
+   15  Copy r25, r4                         ; 38:32
+   16  Copy r26, r5                         ; 38:9
+   17  Copy r27, r6
+   18  Call r24, @skate.http.Request.create#default.body
+   19  Move r7, r24
+   20  Copy r28, r3                         ; 38:24
+   21  Copy r29, r4                         ; 38:32
+   22  Copy r30, r5                         ; 38:9
+   23  Copy r31, r6
+   24  Copy r32, r7
+   25  Call r28, @skate.http.Request.create#default.params
+   26  Move r8, r28
+   27  Copy r33, r3                         ; 38:24
+   28  Copy r34, r4                         ; 38:32
+   29  Copy r35, r5                         ; 38:9
+   30  Copy r36, r6
+   31  Copy r37, r7
+   32  Copy r38, r8
+   33  Call r33, @skate.http.Request.create#default.clientAddress
+   34  Move r9, r33
+   35  Move r39, r3                         ; 38:24
+   36  Move r40, r4                         ; 38:32
+   37  Move r41, r5                         ; 38:9
+   38  Move r42, r6
+   39  Move r43, r7
+   40  Move r44, r8
+   41  Move r45, r9
+   42  LoadConst r46, type {}
+   43  Call r39, @skate.http.Request.create ; 38:17
+   44  Move r16, r39
+   45  Copy r17, r2                         ; 39:9
+   46  LoadConst r47, "test"                ; 40:25
+   47  MakeRecord r18, Context, r47         ; 40:17
+   48  Call r15, router.Served.dispatch     ; 37:31
+   49  Move r10, r15
+   50  IsFailure r48, r10                   ; 37:25
+   51  JumpIfFalse r48, -> 59
+   52  Move r51, r2                         ; 41:13
+   53  MakeClosure r50, index.run#1
+   54  Move r49, r50
+   55  UnwrapFailure r52, r10               ; 37:25
+   56  CallClosure r49, r52, 1
+   57  Move r11, r52
+   58  Jump -> 60
+   59  UnwrapOk r11, r10
+   60  GetField r15, r11, .headers, #0      ; 42:24
+   61  LoadConst r16, "allow"               ; 42:45
+   62  Call r15, @skate.http.Headers.get    ; 42:41
+   63  Move r12, r15
+   64  LoadNull r16                         ; 43:33
+   65  Eq r15, r12, r16                     ; 43:22
+   66  JumpIfFalse r15, -> 77               ; 43:21
+   67  GetField r17, r11, .body, #1         ; 44:18
+   68  CallNative r17, native text_from_bytes, 1 ; 44:11
+   69  Move r13, r17
+   70  IsFailure r18, r13
+   71  JumpIfFalse r18, -> 75
+   72  LoadConst r19, "the body is text"    ; 44:42
+   73  PanicWithCause r19, r13              ; 44:36
+   74  Jump -> 76                           ; 44:11
+   75  UnwrapOk r14, r13
+   76  Jump -> 78                           ; 43:21
+   77  Move r14, r12                        ; 45:11
+   78  GetField r18, r11, .status, #2       ; 46:14
+   79  ToText r17, r18, s64
+   80  LoadConst r19, " "                   ; 46:12
+   81  ConcatStr r16, r17, r19
+   82  ConcatStr r15, r16, r14
+   83  Return r15
+
+fn index.retype (src/index.sk8) params=0 captures=0 frame=39
+    ; () => string
+    ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=arg5 r6=arg6 r7=request r8=route r9=result r10=matched
+    0  LoadConst r0, "GET"                  ; 52:39
+    1  LoadConst r1, "/entries/41"          ; 52:46
+    2  Copy r11, r0                         ; 52:39
+    3  Copy r12, r1                         ; 52:46
+    4  Call r11, @skate.http.Request.create#default.query ; 52:24
+    5  Move r2, r11
+    6  Copy r13, r0                         ; 52:39
+    7  Copy r14, r1                         ; 52:46
+    8  Copy r15, r2                         ; 52:24
+    9  Call r13, @skate.http.Request.create#default.headers
+   10  Move r3, r13
+   11  Copy r16, r0                         ; 52:39
+   12  Copy r17, r1                         ; 52:46
+   13  Copy r18, r2                         ; 52:24
+   14  Copy r19, r3
+   15  Call r16, @skate.http.Request.create#default.body
+   16  Move r4, r16
+   17  Copy r20, r0                         ; 52:39
+   18  Copy r21, r1                         ; 52:46
+   19  Copy r22, r2                         ; 52:24
+   20  Copy r23, r3
+   21  Copy r24, r4
+   22  Call r20, @skate.http.Request.create#default.params
+   23  Move r5, r20
+   24  Copy r25, r0                         ; 52:39
+   25  Copy r26, r1                         ; 52:46
+   26  Copy r27, r2                         ; 52:24
+   27  Copy r28, r3
+   28  Copy r29, r4
+   29  Copy r30, r5
+   30  Call r25, @skate.http.Request.create#default.clientAddress
+   31  Move r6, r25
+   32  Move r31, r0                         ; 52:39
+   33  Move r32, r1                         ; 52:46
+   34  Move r33, r2                         ; 52:24
+   35  Move r34, r3
+   36  Move r35, r4
+   37  Move r36, r5
+   38  Move r37, r6
+   39  LoadConst r38, type {}
+   40  Call r31, @skate.http.Request.create ; 52:32
+   41  Move r7, r31
+   42  LoadConst r11, "/entries/:id"        ; 53:35
+   43  LoadConst r12, type { id: string }   ; 53:51
+   44  Call r11, @skate.http.Route.create   ; 53:28
+   45  Move r8, r11
+   46  LoadGlobal r14, g15 pages            ; 54:5
+   47  GetField r12, r14, .matcher, #0
+   48  Copy r13, r7                         ; 54:24
+   49  Call r12, @skate.http.RouteMatcher.find ; 54:19
+   50  Move r9, r12
+   51  IsFailure r15, r9                    ; 54:5
+   52  JumpIfFalse r15, -> 56
+   53  LoadConst r16, "a route takes the path" ; 54:42
+   54  PanicWithCause r16, r9               ; 54:36
+   55  Jump -> 57                           ; 54:5
+   56  UnwrapOk r11, r9
+   57  Move r11, r8                         ; 55:24
+   58  Move r12, r7                         ; 55:36
+   59  Call r11, @skate.http.Route.match    ; 55:30
+   60  Move r10, r11
+   61  IsNull r13, r10                      ; 55:24
+   62  JumpIfFalse r13, -> 65
+   63  LoadConst r14, "the route takes the path" ; 55:54
+   64  Panic r14                            ; 55:48
+   65  LoadConst r13, "an id of "           ; 56:12
+   66  GetField r17, r10, .params, #4       ; 56:23
+   67  GetField r16, r17, .id, #0
+   68  Call r16, @skate.string.string.length ; 56:41
+   69  Move r15, r16
+   70  ToText r14, r15, s64
+   71  ConcatStr r12, r13, r14              ; 56:12
+   72  LoadConst r18, " characters"
+   73  ConcatStr r11, r12, r18
+   74  Return r11
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=18
+    ; () => { entry: string, files: string, literal: string, miss: string, retyped: string, wrongMethod: string }
+    0  LoadConst r7, "GET"                  ; 68:20
+    1  LoadConst r8, "/entries/41"          ; 68:27
+    2  Call r7, index.run                   ; 68:16
+    3  Move r1, r7
+    4  LoadConst r9, "GET"                  ; 69:20
+    5  LoadConst r10, "/files/a/b/c"        ; 69:27
+    6  Call r9, index.run                   ; 69:16
+    7  Move r2, r9
+    8  LoadConst r11, "GET"                 ; 70:22
+    9  LoadConst r12, "/entries/new"        ; 70:29
+   10  Call r11, index.run                  ; 70:18
+   11  Move r3, r11
+   12  LoadConst r13, "GET"                 ; 72:19
+   13  LoadConst r14, "/entries/abc"        ; 72:26
+   14  Call r13, index.run                  ; 72:15
+   15  Move r4, r13
+   16  Call r15, index.retype               ; 73:18
+   17  Move r5, r15
+   18  LoadConst r16, "POST"                ; 74:26
+   19  LoadConst r17, "/entries/41"         ; 74:34
+   20  Call r16, index.run                  ; 74:22
+   21  Move r6, r16
+   22  MakeRecord r0, { entry: string, files: string, literal: string, miss: string, retyped: string, wrongMethod: string }, r1 ; 67:12
+   23  Return r0
+
+fn router.Table.create (src/router.sk8) params=0 captures=0 frame=3
+    ; () => Table
+    0  LoadConst r2, type (Request<{}>, Response, Context) => Result<Response, Error> ; 16:78
+    1  Call r2, @skate.http.RouteIndex.create<Function([Record { tag: Tag(59), args: [Record { tag: Tag(171), args: [], defaults: [] }], defaults: [] }, Record { tag: Tag(61), args: [], defaults: [] }, Record { tag: Tag(168), args: [], defaults: [] }], Result(Record { tag: Tag(61), args: [], defaults: [] }, Record { tag: Tag(0), args: [], defaults: [] }))> ; 16:71
+    2  Move r1, r2
+    3  MakeRecord r0, Table, r1             ; 16:51
+    4  Return r0
+
+fn router.Table.finish (src/router.sk8) params=1 captures=0 frame=4
+    ; (self: Table) => Served
+    ; r0=self
+    0  GetField r3, r0, .index, #0          ; 42:69
+    1  Call r3, @skate.http.RouteIndex.finish ; 42:80
+    2  Move r2, r3
+    3  MakeRecord r1, Served, r2            ; 42:58
+    4  Return r1
+
+fn router.Served.dispatch (src/router.sk8) params=4 captures=0 frame=12
+    ; (self: Served, request: Request<{}>, response: Response, context: Context) => Result<Response, Error>
+    ; r0=self r1=request r2=response r3=context r4=result r5=page r6=result
+    0  GetField r7, r0, .matcher, #0        ; 50:25
+    1  Copy r8, r1                          ; 50:43
+    2  Call r7, @skate.http.RouteMatcher.find ; 50:38
+    3  Move r4, r7
+    4  IsFailure r9, r4                     ; 50:21
+    5  JumpIfFalse r9, -> 10
+    6  Move r11, r4
+    7  AppendTrace r11, site 50:21
+    8  Return r11
+    9  Return r10
+   10  UnwrapOk r5, r4
+   11  Copy r8, r1                          ; 51:9
+   12  Call r8, @skate.http.Request.checkOrigin ; 51:17
+   13  Move r6, r8
+   14  IsFailure r9, r6                     ; 51:5
+   15  JumpIfFalse r9, -> 20
+   16  Move r11, r6
+   17  AppendTrace r11, site 51:5
+   18  Return r11
+   19  Return r10
+   20  UnwrapOk r7, r6
+   21  Move r8, r5                          ; 52:12
+   22  Move r9, r1                          ; 52:17
+   23  Move r10, r2                         ; 52:26
+   24  Move r11, r3                         ; 52:36
+   25  CallClosure r8, r9, 3                ; 52:12
+   26  Move r7, r9
+   27  Return r7
+
+fn index.pages (src/index.sk8) params=0 captures=0 frame=18
+    ; () => Result<Served, $Error>
+    0  Call r17, router.Table.create        ; 29:24
+    1  Move r12, r17
+    2  LoadConst r13, "GET"                 ; 30:10
+    3  LoadConst r14, "/entries/:id"        ; 30:17
+    4  MakeClosure r15, index.handleEntry   ; 30:33
+    5  LoadConst r16, type { id: integer }  ; 29:18
+    6  Call r12, router.Table.add<{ id: integer }> ; 30:6
+    7  Move r7, r12
+    8  LoadConst r8, "GET"                  ; 31:10
+    9  LoadConst r9, "/files/:rest+"        ; 31:17
+   10  MakeClosure r10, index.handleFiles   ; 31:34
+   11  LoadConst r11, type { rest: string[] } ; 29:18
+   12  Call r7, router.Table.add<{ rest: string[] }> ; 31:6
+   13  Move r2, r7
+   14  LoadConst r3, "GET"                  ; 32:10
+   15  LoadConst r4, "/entries/new"         ; 32:17
+   16  MakeClosure r5, index.handleNew      ; 32:33
+   17  LoadConst r6, type {}                ; 29:18
+   18  Call r2, router.Table.add<{}>        ; 32:6
+   19  Move r1, r2
+   20  Call r1, router.Table.finish         ; 33:6
+   21  Move r0, r1
+   22  Return r0
+
+fn index.run#1 (src/index.sk8) params=1 captures=1 frame=11
+    ; (error: Error) => Response; captures (response: Response)
+    ; r0=error r1=response r2=arg0 r3=arg1 r4=arg2
+    0  GetCapture r1, capture 0
+    1  Move r2, r1                          ; 41:27
+    2  Move r3, r0                          ; 41:43
+    3  Copy r6, r2                          ; 41:27
+    4  Copy r7, r3                          ; 41:43
+    5  Call r6, @skate.http.answer#default.format ; 41:27
+    6  Move r4, r6
+    7  Move r8, r2
+    8  Move r9, r3                          ; 41:43
+    9  Move r10, r4                         ; 41:27
+   10  Call r8, @skate.http.Response.answer ; 41:36
+   11  Move r5, r8
+   12  Return r5
+
+fn router.add#1 (src/router.sk8) params=3 captures=3 frame=16
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (handler: (Request<$Params>, Response, Context) => Result<Response, Error>, route: Route<$Params>, pattern: string)
+    ; r0=request r1=response r2=context r3=handler r4=route r5=pattern
+    0  GetCapture r3, capture 0
+    1  GetCapture r4, capture 1
+    2  GetCapture r5, capture 2
+    3  Move r7, r3                          ; 34:9
+    4  Move r11, r4                         ; 35:13
+    5  Move r12, r0                         ; 35:25
+    6  Call r11, @skate.http.Route.match    ; 35:19
+    7  Move r8, r11
+    8  IsNull r13, r8                       ; 35:13
+    9  JumpIfFalse r13, -> 13
+   10  LoadConst r15, " was found for a request it doesn't take" ; 35:43
+   11  ConcatStr r14, r5, r15
+   12  Panic r14                            ; 35:37
+   13  Move r9, r1                          ; 36:13
+   14  Move r10, r2                         ; 37:13
+   15  CallClosure r7, r8, 3                ; 34:9
+   16  Move r6, r8
+   17  Return r6
+
+fn router.Table.add<{}> (src/router.sk8) params=5 captures=0 frame=28
+    ; (self: Table, method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY', pattern: string, handler: (Request<{}>, Response, Context) => Result<Response, Error>, $Params: type {}) => Table
+    ; r0=self r1=method r2=pattern r3=handler r4=$Params r5=route r6=run r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
+    0  Copy r13, r2                         ; 28:35
+    1  LoadConst r14, type {}               ; 28:44
+    2  Call r13, @skate.http.Route.create   ; 28:28
+    3  Move r5, r13
+    4  Move r14, r3                         ; 29:20
+    5  Copy r15, r5
+    6  Move r16, r2
+    7  MakeClosure r13, router.add#1<{}>
+    8  Move r6, r13
+    9  GetField r7, r0, .index, #0          ; 39:27
+   10  Move r8, r1                          ; 39:42
+   11  Move r9, r5                          ; 39:50
+   12  Move r10, r6                         ; 39:57
+   13  Call r15, @skate.diagnostics.SourceLocation.readCaller ; 39:77
+   14  Move r11, r15
+   15  Copy r16, r7                         ; 39:27
+   16  Copy r17, r8                         ; 39:42
+   17  Copy r18, r9                         ; 39:50
+   18  Copy r19, r10                        ; 39:57
+   19  Copy r20, r11                        ; 39:62
+   20  Call r16, @skate.http.add#default.related ; 39:27
+   21  Move r12, r16
+   22  Move r21, r7
+   23  Move r22, r8                         ; 39:42
+   24  Move r23, r9                         ; 39:50
+   25  Move r24, r10                        ; 39:57
+   26  Move r25, r11                        ; 39:62
+   27  Move r26, r12                        ; 39:27
+   28  LoadConst r27, type {}
+   29  Call r21, @skate.http.RouteIndex.add ; 39:38
+   30  Move r14, r21
+   31  MakeRecord r13, Table, r14           ; 39:18
+   32  Return r13
+
+fn router.Table.add<{ rest: string[] }> (src/router.sk8) params=5 captures=0 frame=28
+    ; (self: Table, method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY', pattern: string, handler: (Request<{ rest: string[] }>, Response, Context) => Result<Response, Error>, $Params: type { rest: string[] }) => Table
+    ; r0=self r1=method r2=pattern r3=handler r4=$Params r5=route r6=run r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
+    0  Copy r13, r2                         ; 28:35
+    1  LoadConst r14, type { rest: string[] } ; 28:44
+    2  Call r13, @skate.http.Route.create   ; 28:28
+    3  Move r5, r13
+    4  Move r14, r3                         ; 29:20
+    5  Copy r15, r5
+    6  Move r16, r2
+    7  MakeClosure r13, router.add#1<{ rest: string[] }>
+    8  Move r6, r13
+    9  GetField r7, r0, .index, #0          ; 39:27
+   10  Move r8, r1                          ; 39:42
+   11  Move r9, r5                          ; 39:50
+   12  Move r10, r6                         ; 39:57
+   13  Call r15, @skate.diagnostics.SourceLocation.readCaller ; 39:77
+   14  Move r11, r15
+   15  Copy r16, r7                         ; 39:27
+   16  Copy r17, r8                         ; 39:42
+   17  Copy r18, r9                         ; 39:50
+   18  Copy r19, r10                        ; 39:57
+   19  Copy r20, r11                        ; 39:62
+   20  Call r16, @skate.http.add#default.related ; 39:27
+   21  Move r12, r16
+   22  Move r21, r7
+   23  Move r22, r8                         ; 39:42
+   24  Move r23, r9                         ; 39:50
+   25  Move r24, r10                        ; 39:57
+   26  Move r25, r11                        ; 39:62
+   27  Move r26, r12                        ; 39:27
+   28  LoadConst r27, type { rest: string[] }
+   29  Call r21, @skate.http.RouteIndex.add ; 39:38
+   30  Move r14, r21
+   31  MakeRecord r13, Table, r14           ; 39:18
+   32  Return r13
+
+fn router.Table.add<{ id: integer }> (src/router.sk8) params=5 captures=0 frame=28
+    ; (self: Table, method: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS' | 'QUERY', pattern: string, handler: (Request<{ id: integer }>, Response, Context) => Result<Response, Error>, $Params: type { id: integer }) => Table
+    ; r0=self r1=method r2=pattern r3=handler r4=$Params r5=route r6=run r7=arg0 r8=arg1 r9=arg2 r10=arg3 r11=arg4 r12=arg5
+    0  Copy r13, r2                         ; 28:35
+    1  LoadConst r14, type { id: integer }  ; 28:44
+    2  Call r13, @skate.http.Route.create   ; 28:28
+    3  Move r5, r13
+    4  Move r14, r3                         ; 29:20
+    5  Copy r15, r5
+    6  Move r16, r2
+    7  MakeClosure r13, router.add#1<{ id: integer }>
+    8  Move r6, r13
+    9  GetField r7, r0, .index, #0          ; 39:27
+   10  Move r8, r1                          ; 39:42
+   11  Move r9, r5                          ; 39:50
+   12  Move r10, r6                         ; 39:57
+   13  Call r15, @skate.diagnostics.SourceLocation.readCaller ; 39:77
+   14  Move r11, r15
+   15  Copy r16, r7                         ; 39:27
+   16  Copy r17, r8                         ; 39:42
+   17  Copy r18, r9                         ; 39:50
+   18  Copy r19, r10                        ; 39:57
+   19  Copy r20, r11                        ; 39:62
+   20  Call r16, @skate.http.add#default.related ; 39:27
+   21  Move r12, r16
+   22  Move r21, r7
+   23  Move r22, r8                         ; 39:42
+   24  Move r23, r9                         ; 39:50
+   25  Move r24, r10                        ; 39:57
+   26  Move r25, r11                        ; 39:62
+   27  Move r26, r12                        ; 39:27
+   28  LoadConst r27, type { id: integer }
+   29  Call r21, @skate.http.RouteIndex.add ; 39:38
+   30  Move r14, r21
+   31  MakeRecord r13, Table, r14           ; 39:18
+   32  Return r13
+
+fn router.add#1<{ id: integer }> (src/router.sk8) params=3 captures=3 frame=16
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (handler: (Request<{ id: integer }>, Response, Context) => Result<Response, Error>, route: Route<$Params>, pattern: string)
+    ; r0=request r1=response r2=context r3=handler r4=route r5=pattern
+    0  GetCapture r3, capture 0
+    1  GetCapture r4, capture 1
+    2  GetCapture r5, capture 2
+    3  Move r7, r3                          ; 34:9
+    4  Move r11, r4                         ; 35:13
+    5  Move r12, r0                         ; 35:25
+    6  Call r11, @skate.http.Route.match    ; 35:19
+    7  Move r8, r11
+    8  IsNull r13, r8                       ; 35:13
+    9  JumpIfFalse r13, -> 13
+   10  LoadConst r15, " was found for a request it doesn't take" ; 35:43
+   11  ConcatStr r14, r5, r15
+   12  Panic r14                            ; 35:37
+   13  Move r9, r1                          ; 36:13
+   14  Move r10, r2                         ; 37:13
+   15  CallClosure r7, r8, 3                ; 34:9
+   16  Move r6, r8
+   17  Return r6
+
+fn router.add#1<{ rest: string[] }> (src/router.sk8) params=3 captures=3 frame=16
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (handler: (Request<{ rest: string[] }>, Response, Context) => Result<Response, Error>, route: Route<$Params>, pattern: string)
+    ; r0=request r1=response r2=context r3=handler r4=route r5=pattern
+    0  GetCapture r3, capture 0
+    1  GetCapture r4, capture 1
+    2  GetCapture r5, capture 2
+    3  Move r7, r3                          ; 34:9
+    4  Move r11, r4                         ; 35:13
+    5  Move r12, r0                         ; 35:25
+    6  Call r11, @skate.http.Route.match    ; 35:19
+    7  Move r8, r11
+    8  IsNull r13, r8                       ; 35:13
+    9  JumpIfFalse r13, -> 13
+   10  LoadConst r15, " was found for a request it doesn't take" ; 35:43
+   11  ConcatStr r14, r5, r15
+   12  Panic r14                            ; 35:37
+   13  Move r9, r1                          ; 36:13
+   14  Move r10, r2                         ; 37:13
+   15  CallClosure r7, r8, 3                ; 34:9
+   16  Move r6, r8
+   17  Return r6
+
+fn router.add#1<{}> (src/router.sk8) params=3 captures=3 frame=16
+    ; (request: Request<{}>, response: Response, context: Context) => Result<Response, Error>; captures (handler: (Request<{}>, Response, Context) => Result<Response, Error>, route: Route<$Params>, pattern: string)
+    ; r0=request r1=response r2=context r3=handler r4=route r5=pattern
+    0  GetCapture r3, capture 0
+    1  GetCapture r4, capture 1
+    2  GetCapture r5, capture 2
+    3  Move r7, r3                          ; 34:9
+    4  Move r11, r4                         ; 35:13
+    5  Move r12, r0                         ; 35:25
+    6  Call r11, @skate.http.Route.match    ; 35:19
+    7  Move r8, r11
+    8  IsNull r13, r8                       ; 35:13
+    9  JumpIfFalse r13, -> 13
+   10  LoadConst r15, " was found for a request it doesn't take" ; 35:43
+   11  ConcatStr r14, r5, r15
+   12  Panic r14                            ; 35:37
+   13  Move r9, r1                          ; 36:13
+   14  Move r10, r2                         ; 37:13
+   15  CallClosure r7, r8, 3                ; 34:9
+   16  Move r6, r8
+   17  Return r6

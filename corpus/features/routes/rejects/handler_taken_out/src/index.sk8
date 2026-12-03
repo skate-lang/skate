@@ -1,9 +1,8 @@
-// feature: a route table's handlers can't be read out of it, so none runs outside `dispatch`: calling one taken out of the table, which used to type-check and panic on the first request, is refused when the program is checked
+// feature: a route table's routes can't be read out of it, so no handler runs outside `dispatch`: reading them, to call a handler taken out of the table, is refused when the program is checked
 // describes: "@skate.http.sk8"
 // expect: error E0325
 
 import @skate.http [Request, Response, Routes];
-import @skate.test [createResponse];
 
 constant handleEntry = (
     request: Request<{ id: integer }>,
@@ -12,6 +11,4 @@ constant handleEntry = (
 
 constant pages = Routes.create().add('GET', '/entries/:id', handleEntry);
 
-export constant main = (): integer =>
-    (pages.handlers[0](Request.create('GET', '/entries/1'), createResponse(), {}) ??
-        panic('no')).status;
+export constant main = (): integer => pages.routes.length;

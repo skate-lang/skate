@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a route table's handlers can't be read out of it, so none runs outside `dispatch`: calling one taken out of the table, which used to type-check and panic on the first request, is refused when the program is checked"
+description: "a route table's routes can't be read out of it, so no handler runs outside `dispatch`: reading them, to call a handler taken out of the table, is refused when the program is checked"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a route table's handlers can't be read out of it, so none runs outside `dispatch`: calling one taken out of the table, which used to type-check and panic on the first request, is refused when the program is checked"
+  COMMENT "// feature: a route table's routes can't be read out of it, so no handler runs outside `dispatch`: reading them, to call a handler taken out of the table, is refused when the program is checked"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -34,24 +34,6 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Routes"
-      R_BRACK "]"
-    SEMICOLON ";"
-  WHITESPACE "\n"
-  IMPORT_DECL
-    IMPORT_KW "import"
-    WHITESPACE " "
-    IMPORT_PATH
-      NAME
-        HOOK_NAME "@skate"
-      DOT "."
-      NAME
-        IDENT "test"
-    WHITESPACE " "
-    IMPORT_LIST
-      L_BRACK "["
-      IMPORT_ITEM
-        NAME_REF
-          IDENT "createResponse"
       R_BRACK "]"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -226,69 +208,16 @@ SOURCE_FILE
             IDENT "integer"
       WHITESPACE " "
       FAT_ARROW "=>"
-      WHITESPACE "\n    "
+      WHITESPACE " "
       FIELD_EXPR
-        PAREN_EXPR
-          L_PAREN "("
-          BIN_EXPR
-            CALL_EXPR
-              INDEX_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "pages"
-                  DOT "."
-                  NAME_REF
-                    IDENT "handlers"
-                L_BRACK "["
-                LITERAL
-                  INT_NUMBER "0"
-                R_BRACK "]"
-              ARG_LIST
-                L_PAREN "("
-                CALL_EXPR
-                  FIELD_EXPR
-                    NAME_REF
-                      IDENT "Request"
-                    DOT "."
-                    NAME_REF
-                      IDENT "create"
-                  ARG_LIST
-                    L_PAREN "("
-                    LITERAL
-                      STRING "'GET'"
-                    COMMA ","
-                    WHITESPACE " "
-                    LITERAL
-                      STRING "'/entries/1'"
-                    R_PAREN ")"
-                COMMA ","
-                WHITESPACE " "
-                CALL_EXPR
-                  NAME_REF
-                    IDENT "createResponse"
-                  ARG_LIST
-                    L_PAREN "("
-                    R_PAREN ")"
-                COMMA ","
-                WHITESPACE " "
-                OBJECT_EXPR
-                  L_CURLY "{"
-                  R_CURLY "}"
-                R_PAREN ")"
-            WHITESPACE " "
-            QUESTION2 "??"
-            WHITESPACE "\n        "
-            CALL_EXPR
-              NAME_REF
-                IDENT "panic"
-              ARG_LIST
-                L_PAREN "("
-                LITERAL
-                  STRING "'no'"
-                R_PAREN ")"
-          R_PAREN ")"
+        FIELD_EXPR
+          NAME_REF
+            IDENT "pages"
+          DOT "."
+          NAME_REF
+            IDENT "routes"
         DOT "."
         NAME_REF
-          IDENT "status"
+          IDENT "length"
     SEMICOLON ";"
   WHITESPACE "\n"

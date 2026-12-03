@@ -1,13 +1,14 @@
 //! `@skate.http`'s routes: a pattern in URL Pattern syntax, matched
-//! against a request's raw path, its values read into a type; the table
+//! against a request's raw path, its values read into a type; the index
 //! they're added to, which `finish` checks for conflicts; and the
-//! finished table that picks the most specific route for a request.
+//! finished matcher that finds the most specific route for a request.
+//! `Routes`, the router, is written in Skate over the index.
 //!
 //! A `Route` is a resource holding its pattern and its parameters' type,
 //! so it can be a top-level constant and match without being told the
-//! type again. `add` is native for the same reason: it is called with the
-//! handler's concrete parameters' type, where a generic Skate function
-//! would only see its type variable.
+//! type again. The index's `add` is native for the same reason: it is
+//! called with the route's concrete parameters' type, which it keeps,
+//! where a generic Skate function would only see its type variable.
 
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
@@ -18,7 +19,7 @@ use regex::Regex;
 use skate_bytecode::{TypeDesc, Width};
 use skate_route::{Pattern, Relation};
 use skate_vm::heap::Counted;
-use skate_vm::{Args, Json, Location, Record, Resource, Trap, Value, Vm};
+use skate_vm::{Args, Json, Record, Resource, Trap, Value, Vm};
 
 use crate::recent::Recent;
 use crate::{Natives, panic, wrong};
@@ -31,17 +32,16 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.http.Route.create", create),
     ("@skate.http.Route.match", match_route),
     ("@skate.http.Route.fill", fill),
-    ("@skate.http.Routes.addRoute", add_route),
-    ("@skate.http.Routes.joinRoutes", join_routes),
+    ("@skate.http.RouteIndex.add", index_add),
+    ("@skate.http.RouteMatcher.find", find),
     ("@skate.http.findConflicts", find_conflicts),
+    ("@skate.http.checkPrefix", check_prefix),
     ("@skate.http.checkFileRoute", check_file_route),
     ("@skate.http.findContentType", find_content_type),
     ("@skate.http.findPrefixProblem", find_prefix_problem),
     ("@skate.http.findFolderProblem", find_folder_problem),
     ("@skate.http.findUnusableCharacter", find_unusable_character),
     ("@skate.http.readFunctionName", read_function_name),
-    ("@skate.http.readMatched", read_matched),
-    ("@skate.http.routeRequest", dispatch),
     ("@skate.http.readTrustedOrigins", read_trusted_origins),
 ];
 
@@ -71,14 +71,28 @@ fn compiled(source: &str) -> Result<Rc<(Pattern, Regex)>, Trap> {
     Ok(pair)
 }
 
-/// A route's pattern and parameters' type.
-fn route_of(value: &Value) -> Result<(String, TypeDesc), Trap> {
+/// A route: its pattern is its `settings`, its parameters' type its
+/// `ty`.
+fn route_of(value: &Value) -> Result<&Resource, Trap> {
     match value {
-        Value::Resource(resource) if resource.kind == KIND => Ok((
-            resource.settings.clone(),
-            resource.ty.clone().unwrap_or(TypeDesc::Null),
-        )),
+        Value::Resource(resource) if resource.kind == KIND => Ok(resource),
         _ => Err(wrong("a `Route` that isn't one")),
+    }
+}
+
+/// Whether two values are the same route: the same pattern read into
+/// the same type.
+fn same_route(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Resource(a), Value::Resource(b)) => {
+            Rc::ptr_eq(a, b)
+                || (a.kind == KIND
+                    && b.kind == KIND
+                    && a.id == b.id
+                    && a.settings == b.settings
+                    && a.ty == b.ty)
+        }
+        _ => false,
     }
 }
 
@@ -144,16 +158,11 @@ impl Positions {
         Ok(found)
     }
 
-    /// Whether `code` has these fields where they were found: a program
-    /// loaded where an earlier one was may lay its records out
-    /// differently.
+    /// Whether `code` is a program these were found in: one loaded
+    /// where an earlier one was may number its types differently. Where
+    /// the fields are within `Request` and `Url` is the standard
+    /// library's, the same for every program this Skate runs.
     fn still_holds(&self, code: &skate_bytecode::Code) -> bool {
-        let named = |tag: u16, at: usize, name: &str| {
-            code.layouts
-                .get(usize::from(tag))
-                .and_then(|layout| layout.fields.get(at))
-                .is_some_and(|f| code.fields[usize::from(f.0)] == name)
-        };
         let entry = |at: usize, name: &str, tag: u16| {
             code.std_types
                 .get(at)
@@ -161,11 +170,6 @@ impl Positions {
         };
         entry(self.entries.0, "Request", self.request)
             && entry(self.entries.1, "Url", self.url_record)
-            && named(self.request, self.method, "method")
-            && named(self.request, self.url, "url")
-            && named(self.request, self.params, "params")
-            && named(self.url_record, self.raw_path, "rawPath")
-            && named(self.url_record, self.path, "path")
     }
 
     /// The request's record, checked to be one.
@@ -328,13 +332,21 @@ fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Valu
 /// it: its raw path matches, and every value fits its type
 /// (`/entries/abc` and `/entries/042` don't, for an `integer`). The
 /// values pass through their fields' setters, as every decoder's do.
+/// When a matcher's `find` has just taken this path with this route,
+/// the values it decoded are reused rather than matched again.
 fn matched(vm: &mut Vm<'_>, route: &Value, request: &Value) -> Result<Option<Value>, Trap> {
-    let (source, ty) = route_of(route)?;
+    let found = route_of(route)?;
     let positions = Positions::of(vm)?;
     let (_, raw_path) = positions.method_and_raw_path(request)?;
-    let Some(values) = captures(&source, raw_path)? else {
+    if let Some(params) =
+        vm.find_matched(|kept, path| path.as_str() == raw_path && same_route(kept, route))
+    {
+        return Ok(Some(positions.with_params(request, params)?));
+    }
+    let Some(values) = captures(&found.settings, raw_path)? else {
         return Ok(None);
     };
+    let ty = found.ty.clone().unwrap_or(TypeDesc::Null);
     let Some(params) = decoded(vm, &ty, &values)? else {
         return Ok(None);
     };
@@ -350,7 +362,7 @@ fn match_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 /// `route.fill(values)`: the path, each value percent-encoded.
 fn fill(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let (source, _) = route_of(vm.arg(args, 0))?;
+    let source = route_of(vm.arg(args, 0))?.settings.clone();
     let values = vm.arg(args, 1).clone();
     Ok(Value::str(fill_pattern(vm, &source, &values)?))
 }
@@ -381,72 +393,6 @@ fn items(value: &Value) -> Vec<Value> {
     }
 }
 
-/// Where the app added a route, or the group holding it: a
-/// `RouteSite`, for `finish` to point at.
-fn site(vm: &Vm<'_>, at: &Location, prefix: &str) -> Value {
-    let location = source_location(vm, at);
-    vm.std_record(
-        "RouteSite",
-        &[("location", location), ("prefix", Value::str(prefix))],
-    )
-}
-
-/// `at` as a `SourceLocation`.
-fn source_location(vm: &Vm<'_>, at: &Location) -> Value {
-    vm.std_record(
-        "SourceLocation",
-        &[
-            ("file", Value::str(at.file.clone())),
-            ("line", Value::Int(i64::from(at.line))),
-            ("column", Value::Int(i64::from(at.column))),
-        ],
-    )
-}
-
-/// A table's routes, one entry per route in each.
-struct Columns {
-    methods: Vec<Value>,
-    patterns: Vec<Value>,
-    handlers: Vec<Value>,
-    origins: Vec<Value>,
-    sites: Vec<Value>,
-    entries: Vec<Value>,
-}
-
-impl Columns {
-    fn of(vm: &Vm<'_>, routes: &Value) -> Columns {
-        Columns {
-            methods: items(&vm.field(routes, "methods")),
-            patterns: items(&vm.field(routes, "patterns")),
-            handlers: items(&vm.field(routes, "handlers")),
-            origins: items(&vm.field(routes, "origins")),
-            sites: items(&vm.field(routes, "sites")),
-            entries: items(&vm.field(routes, "entries")),
-        }
-    }
-}
-
-/// A route as `router.routes` lists it: a `RouteEntry`.
-fn entry(
-    vm: &Vm<'_>,
-    method: Value,
-    pattern: &str,
-    handler: Value,
-    steps: Vec<Value>,
-    location: Value,
-) -> Value {
-    vm.std_record(
-        "RouteEntry",
-        &[
-            ("method", method),
-            ("pattern", Value::str(pattern)),
-            ("handler", handler),
-            ("steps", Value::array(steps)),
-            ("location", location),
-        ],
-    )
-}
-
 /// `readFunctionName(value)`: the name a function was defined with, as
 /// a stack trace shows it, or `null` for a lambda, whose compiled name
 /// is the enclosing function's and a number (`main#1`).
@@ -467,138 +413,69 @@ fn read_function_name(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// A copy of `routes` with its routes replaced by `columns`, the rest
-/// kept.
-fn with_routes(vm: &Vm<'_>, routes: &Value, columns: Columns) -> Value {
-    vm.std_record(
-        "RouteList",
-        &[
-            ("checkOrigin", vm.field(routes, "checkOrigin")),
-            ("methods", Value::array(columns.methods)),
-            ("patterns", Value::array(columns.patterns)),
-            ("handlers", Value::array(columns.handlers)),
-            ("origins", Value::array(columns.origins)),
-            ("sites", Value::array(columns.sites)),
-            ("entries", Value::array(columns.entries)),
-            ("steps", vm.field(routes, "steps")),
-            ("wrap", vm.field(routes, "wrap")),
-        ],
-    )
-}
-
-/// `add`'s `addRoute(method, route, handler, handlerName)`: a copy with
-/// one more route, its handler already inside the table's steps, the
-/// app's line that added it, and its entry, inside the table's steps so
-/// far. Conflicts are `finish`'s to find, once the table is whole.
-fn add_route(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let routes = vm.arg(args, 0).clone();
-    let method = vm.arg(args, 1).clone();
+/// `index.add(method, route, value, location, related)`: a copy with one
+/// more route, the place of each of the index's columns found by name.
+/// The index is changed in place when nothing else holds it, as when a
+/// router adds its routes one after another, so building one is linear.
+/// Conflicts are `finish`'s to find, once the index is whole.
+fn index_add(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let route = vm.arg(args, 2).clone();
-    let handler = vm.arg(args, 3).clone();
-    let handler_name = vm.arg(args, 4).clone();
-    let (source, _) = route_of(&route)?;
-    let at = vm.app_caller();
-    let added = site(vm, &at, "");
-    let location = source_location(vm, &at);
-    let steps = items(&vm.field(&routes, "steps"));
-    let listed = entry(vm, method.clone(), &source, handler_name, steps, location);
-    let mut columns = Columns::of(vm, &routes);
-    columns.entries.push(listed);
-    columns.methods.push(method);
-    columns.patterns.push(route);
-    columns.handlers.push(handler);
-    columns.origins.push(vm.field(&routes, "checkOrigin"));
-    columns.sites.push(Value::array(vec![added]));
-    Ok(with_routes(vm, &routes, columns))
-}
-
-/// `addRoutes`'s `joinRoutes(group, prefix, handlers)`: a copy with
-/// each of the group's routes at its pattern under `prefix`, its
-/// handler from `handlers` (the group's, inside this table's steps), its
-/// origin setting the group's, and its sites the group's and then the
-/// app's `addRoutes`, and its entry's steps this table's so far and then
-/// the group's. A prefix the checker couldn't read is checked
-/// here, as a panic: at load, for a top-level table, so the program
-/// doesn't start.
-fn join_routes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let routes = vm.arg(args, 0).clone();
-    let group = vm.arg(args, 1).clone();
-    let prefix = vm.arg(args, 2).as_str().to_string();
-    let grouped = items(vm.arg(args, 3));
-    if let Err(problem) = skate_route::check_prefix(&prefix)
-        && problem != skate_route::PrefixProblem::Empty
-    {
-        return Err(panic(prefix_refusal(&prefix, &problem)));
-    }
-    let joined_here = site(vm, &vm.app_caller(), &prefix);
-    let mut columns = Columns::of(vm, &routes);
-    let group_columns = Columns::of(vm, &group);
-    let outer_steps = items(&vm.field(&routes, "steps"));
-    let members = group_columns
-        .methods
-        .into_iter()
-        .zip(group_columns.patterns);
-    for (i, (method, route)) in members.enumerate() {
-        let (source, ty) = route_of(&route)?;
-        let joined = skate_route::join_prefix(&prefix, &source);
-        let listed = group_columns
-            .entries
-            .get(i)
-            .ok_or_else(|| wrong("a group without the entry of each route"))?;
-        let mut steps = outer_steps.clone();
-        steps.extend(items(&vm.field(listed, "steps")));
-        let listed = entry(
-            vm,
-            method.clone(),
-            &joined,
-            vm.field(listed, "handler"),
-            steps,
-            vm.field(listed, "location"),
-        );
-        columns.entries.push(listed);
-        let route = if joined == source {
-            route
-        } else {
-            new_route(vm, joined, ty)?
+    route_of(&route)?;
+    let added = [
+        ("methods", vm.take_arg(args, 1)),
+        ("routes", route),
+        ("values", vm.take_arg(args, 3)),
+        ("locations", vm.take_arg(args, 4)),
+        ("related", vm.take_arg(args, 5)),
+    ];
+    let code = vm.code();
+    let mut index = vm.take_arg(args, 0);
+    let Value::Record(record) = &mut index else {
+        return Err(wrong("a `RouteIndex` that isn't one"));
+    };
+    let layout = &code.layouts[usize::from(record.tag)];
+    let mut edited = skate_vm::heap::edit(record);
+    for (name, value) in added {
+        let at = layout
+            .fields
+            .iter()
+            .position(|f| code.fields[usize::from(f.0)] == name)
+            .ok_or_else(|| wrong("a `RouteIndex` without its columns"))?;
+        let Value::Array(column) = &mut edited.fields[at] else {
+            return Err(wrong("a `RouteIndex` whose columns aren't arrays"));
         };
-        let handler = grouped
-            .get(i)
-            .cloned()
-            .ok_or_else(|| wrong("a group without a handler for each route"))?;
-        let mut sites = group_columns
-            .sites
-            .get(i)
-            .map(items)
-            .ok_or_else(|| wrong("a group without the sites of each route"))?;
-        sites.push(joined_here.clone());
-        let origin = group_columns.origins.get(i).cloned();
-        columns.methods.push(method);
-        columns.patterns.push(route);
-        columns.handlers.push(handler);
-        columns.origins.push(origin.unwrap_or(Value::Bool(true)));
-        columns.sites.push(Value::array(sites));
+        skate_vm::heap::edit(column).push(value);
     }
-    Ok(with_routes(vm, &routes, columns))
+    drop(edited);
+    Ok(index)
 }
 
-/// `finish`'s `findConflicts(methods, routes)`: every pair of routes
-/// for a method compared, and a `RouteConflict` for each pair that
-/// conflicts, by their places in the table, so a table with two mistakes
-/// says both at once. `finish` says them as E0692.
+/// `finish`'s `findConflicts(methods, routes)`: the pairs of routes for
+/// a method that some path could match both of compared, and a
+/// `RouteConflict` for each pair that conflicts, by their places in the
+/// index and with their patterns, so an index with two mistakes says
+/// both at once. `finish` says them as E0692.
 fn find_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let methods = items(vm.arg(args, 0));
     let routes = items(vm.arg(args, 1));
     let mut patterns = Vec::with_capacity(routes.len());
     for route in &routes {
-        let (source, _) = route_of(route)?;
-        patterns.push(compiled(&source)?);
+        patterns.push(compiled(&route_of(route)?.settings)?);
     }
     let place = |i: usize| Value::Int(i64::try_from(i).unwrap_or(i64::MAX));
     let mut found = Vec::new();
     for (later, earlier) in conflicting(&methods, &patterns) {
         found.push(vm.std_record(
             "RouteConflict",
-            &[("earlier", place(earlier)), ("later", place(later))],
+            &[
+                ("earlier", place(earlier)),
+                ("later", place(later)),
+                (
+                    "earlierPattern",
+                    Value::str(patterns[earlier].0.source.clone()),
+                ),
+                ("laterPattern", Value::str(patterns[later].0.source.clone())),
+            ],
         ));
     }
     Ok(Value::array(found))
@@ -626,6 +503,20 @@ fn conflicting(methods: &[Value], patterns: &[Rc<(Pattern, Regex)>]) -> Vec<(usi
     found
 }
 
+/// `checkPrefix(prefix)`: `addRoutes`' prefix checked, for one `skate
+/// check` couldn't read: a panic when it isn't fixed segments starting
+/// with `/` and not ending with one, at load for a top-level table, so
+/// the program doesn't start. No prefix, `''`, is none.
+fn check_prefix(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let prefix = vm.arg(args, 0).as_str();
+    match skate_route::check_prefix(prefix) {
+        Err(problem) if problem != skate_route::PrefixProblem::Empty => {
+            Err(panic(prefix_refusal(prefix, &problem)))
+        }
+        _ => Ok(Value::Null),
+    }
+}
+
 /// Why a prefix isn't one, for the panic of a prefix built while the
 /// program runs.
 fn prefix_refusal(prefix: &str, problem: &skate_route::PrefixProblem) -> String {
@@ -649,45 +540,6 @@ fn prefix_refusal(prefix: &str, problem: &skate_route::PrefixProblem) -> String 
             format!("`{prefix}` can't be a prefix: {}", error.message)
         }
     }
-}
-
-thread_local! {
-    /// The values matched by each route `dispatch` is running on this
-    /// thread, innermost last: set around a route's chain of steps, for
-    /// its innermost step (`readMatched`) to give the handler, so no
-    /// closure is made per request to carry them. A run doesn't pause,
-    /// so a thread runs one chain at a time, and a handler that
-    /// dispatches another table nests.
-    static MATCHED: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
-}
-
-/// A route's matched values, there while its chain runs, and taken off
-/// again however the chain ends.
-struct Running;
-
-impl Running {
-    fn start(params: Value) -> Running {
-        MATCHED.with(|matched| matched.borrow_mut().push(params));
-        Running
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        MATCHED.with(|matched| matched.borrow_mut().pop());
-    }
-}
-
-/// `readMatched(request, Params)`: the request a route's last step
-/// handed on, with the values its route matched in `params`.
-fn read_matched(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let request = vm.arg(args, 0).clone();
-    let Some(params) = MATCHED.with(|matched| matched.borrow().last().cloned()) else {
-        return Err(panic(
-            "a route's handler ran outside `dispatch`, so nothing matched its values: call a step's `next` only while the step runs",
-        ));
-    };
-    Positions::of(vm)?.with_params(&request, params)
 }
 
 /// `checkFileRoute(path, filePath, contentType)`: `addFile`'s checks
@@ -770,35 +622,45 @@ fn find_unusable_character(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         .map_or(Value::Null, |c| Value::str(c.to_string())))
 }
 
-/// A finished table's tree, and each route's parameters' type.
+/// A finished index's tree, and each route's parameters' type.
 struct Index {
     tree: Tree,
     types: Vec<TypeDesc>,
-    /// Where the `Router`'s `origins` and `handlers` are.
-    origins: usize,
-    handlers: usize,
+    /// Where the `RouteMatcher`'s `routes` and `values` are.
+    routes: usize,
+    values: usize,
 }
 
 thread_local! {
-    /// Each finished table's index, built the first time the table is
-    /// dispatched on this thread and kept while the table lives: for a
-    /// top-level table, which each thread keeps once thawed, as long as
-    /// the program is loaded. (`finish` has checked the table already;
-    /// the tree is built per thread because its compiled patterns can't
-    /// be shared between threads.) Keyed by the table's record, held weakly,
-    /// so its address can't be reused while the entry is here; a record
-    /// changed in place moves out of that allocation, so its entry no
-    /// longer matches.
+    /// Each finished index's tree, built the first time the matcher
+    /// finds a route on this thread and kept while the matcher lives:
+    /// for a top-level one, which each thread keeps once thawed, as long
+    /// as the program is loaded. (`finish` has checked the routes
+    /// already; the tree is built per thread because its compiled
+    /// patterns can't be shared between threads.) Keyed by the matcher's
+    /// record, held weakly, so its address can't be reused while the
+    /// entry is here; a record changed in place moves out of that
+    /// allocation, so its entry no longer matches.
     static INDEXES: RefCell<Vec<Cached>> = const { RefCell::new(Vec::new()) };
 }
 
-/// A table's record, held weakly, and its index.
+/// A matcher's record, held weakly, and its index.
 type Cached = (Weak<Counted<Record>>, Rc<Index>);
 
-/// `routes`'s index, from this thread's cache or built now.
-fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
-    let Value::Record(record) = routes else {
-        return Err(wrong("a `Router` that isn't one"));
+/// The position of the field `name` in `record`.
+fn position_of(vm: &Vm<'_>, record: &Record, name: &str) -> Result<usize, Trap> {
+    let code = vm.code();
+    code.layouts[usize::from(record.tag)]
+        .fields
+        .iter()
+        .position(|f| code.fields[usize::from(f.0)] == name)
+        .ok_or_else(|| wrong("a `RouteMatcher` without its routes"))
+}
+
+/// `matcher`'s index, from this thread's cache or built now.
+fn index_of(vm: &Vm<'_>, matcher: &Value) -> Result<Rc<Index>, Trap> {
+    let Value::Record(record) = matcher else {
+        return Err(wrong("a `RouteMatcher` that isn't one"));
     };
     let cached = INDEXES.with(|indexes| {
         indexes
@@ -810,30 +672,23 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
     if let Some(index) = cached {
         return Ok(index);
     }
-    let methods = items(&vm.field(routes, "methods"));
+    let routes_at = position_of(vm, record, "routes")?;
+    let methods = items(&record.fields[position_of(vm, record, "methods")?]);
     let mut entries = Vec::new();
     let mut types = Vec::new();
-    for (method, route) in methods.iter().zip(items(&vm.field(routes, "patterns"))) {
-        let (source, ty) = route_of(&route)?;
+    for (method, route) in methods.iter().zip(items(&record.fields[routes_at])) {
+        let found = route_of(&route)?;
         entries.push(tree::Route {
             method: method.as_str().to_string(),
-            compiled: compiled(&source)?,
+            compiled: compiled(&found.settings)?,
         });
-        types.push(ty);
+        types.push(found.ty.clone().unwrap_or(TypeDesc::Null));
     }
-    let code = vm.code();
-    let at = |name: &str| {
-        code.layouts[usize::from(record.tag)]
-            .fields
-            .iter()
-            .position(|f| code.fields[usize::from(f.0)] == name)
-            .ok_or_else(|| wrong("a `Router` without its routes"))
-    };
     let index = Rc::new(Index {
         tree: Tree::new(entries),
         types,
-        origins: at("origins")?,
-        handlers: at("handlers")?,
+        routes: routes_at,
+        values: position_of(vm, record, "values")?,
     });
     INDEXES.with(|indexes| {
         let mut indexes = indexes.borrow_mut();
@@ -843,28 +698,20 @@ fn index_of(vm: &Vm<'_>, routes: &Value) -> Result<Rc<Index>, Trap> {
     Ok(index)
 }
 
-/// `router.dispatch(request, response, context)` (`routeRequest`): the
-/// handler of the most specific route that takes the request, found in
-/// the table's tree, which `finish` made sure has no two routes it
-/// can't order; one whose values don't fit is passed over, so a
-/// less specific route may take the path. Once a route has, the
-/// request's origin is checked with `check` (`request.checkOrigin()`),
-/// if the route's table checked it (`origins`, which a group's routes
-/// keep): after the match, so the route decides. Otherwise a failed
-/// `MethodNotAllowed` when a route has the path for other methods, or a
-/// failed `NotFound`, with no step run.
+/// `matcher.find(request)`: the value of the most specific route that
+/// takes the request, found in the index's tree, which `finish` made
+/// sure has no two routes it can't order; one whose values don't fit is
+/// passed over, so a less specific route may take the path. Otherwise a
+/// failed `MethodNotAllowed` when a route has the path for other
+/// methods, or a failed `NotFound`.
 ///
-/// A route's handler is its chain of steps, composed at load, and is
-/// given the request as it came. The matched values never go in a
-/// closure: they're in [`MATCHED`] while the chain runs, for its
-/// innermost step (`readMatched`) to give the handler.
-fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
-    let routes = vm.arg(args, 0).clone();
+/// The values the route decoded are kept for the run
+/// ([`Vm::keep_matched`]), so its `match` of the same path, which the
+/// router's code calls to give a handler its typed request, reuses them.
+fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let matcher = vm.arg(args, 0).clone();
     let request = vm.arg(args, 1).clone();
-    let response = vm.arg(args, 2).clone();
-    let context = vm.arg(args, 3).clone();
-    let check = vm.arg(args, 4).clone();
-    let index = index_of(vm, &routes)?;
+    let index = index_of(vm, &matcher)?;
     let positions = Positions::of(vm)?;
     let (asked, raw_path) = positions.method_and_raw_path(&request)?;
 
@@ -875,28 +722,23 @@ fn dispatch(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             None => Ok(None),
         }
     })?;
-    let Value::Record(table) = &routes else {
-        return Err(wrong("a `Router` that isn't one"));
+    let Value::Record(table) = &matcher else {
+        return Err(wrong("a `RouteMatcher` that isn't one"));
     };
     let allowed = match found {
         Found::Route(i, params) => {
-            let checks = match &table.fields[index.origins] {
-                Value::Array(origins) => matches!(origins.get(i), Some(Value::Bool(true))),
-                _ => return Err(wrong("a `Router` without its origin settings")),
+            let (Value::Array(routes), Value::Array(values)) =
+                (&table.fields[index.routes], &table.fields[index.values])
+            else {
+                return Err(wrong("a `RouteMatcher` without its routes"));
             };
-            if checks {
-                let checked = vm.call_value(&check, vec![request.clone()])?;
-                if let Value::Failure(_) = checked {
-                    return Ok(checked);
-                }
-            }
-            let handler = match &table.fields[index.handlers] {
-                Value::Array(handlers) => handlers.get(i).cloned(),
-                _ => None,
-            }
-            .ok_or_else(|| wrong("a `Router` without a handler for each route"))?;
-            let _running = Running::start(params);
-            return vm.call_value(&handler, vec![request, response, context]);
+            let (Some(route), Some(value)) = (routes.get(i), values.get(i)) else {
+                return Err(wrong("a `RouteMatcher` without a value for each route"));
+            };
+            let record = positions.request(&request)?;
+            let path = positions.url(record)?.fields[positions.raw_path].clone();
+            vm.keep_matched(route.clone(), path, params);
+            return Ok(value.clone());
         }
         Found::Allowed(allowed) => allowed,
     };
