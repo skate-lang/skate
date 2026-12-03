@@ -243,6 +243,21 @@ do for you.
 
 ### Other changes
 
+- **`routes.addFiles(prefix, files, folder)` serves a set of embedded
+  files, one exact `GET` route per file**, for a frontend build's
+  output: `.addFiles('/assets', embedFiles('dist/assets/**'),
+  'dist/assets', immutable = true)` serves `dist/assets/app.3f9a1c.js`
+  at `/assets/app.3f9a1c.js`, as `addFile` would. It's written in
+  Skate over `addFile`, so `finish` checks its routes for conflicts
+  like any other (E0692). `files` is any array of embedded files;
+  `contentTypes = Map({ glb: 'model/gltf-binary' })` gives types by
+  extension. A prefix or folder written in quotes is checked by
+  `skate check` (E0765, and the new E0781); the rest as the table is
+  built, every problem at once: files outside `folder` (E0781), names
+  a route can't hold as written (the new E0782), and extensions with
+  no type (E0693). The new guide *Serve a frontend build* puts it
+  together with Vite, whose manifest has to be written outside
+  `dist/.vite/` to be embedded.
 - **A database's JSON column is parsed checking the request's memory
   limit as it grows**, as a request's body is: 8MB of `[1,1,…]`, whose
   tree is many times its text, held about 516MB under a 128MB limit
