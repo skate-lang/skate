@@ -28,7 +28,7 @@ fn index.find(id%0: integer): Result<string, Error> {
 
 fn index.parse(text%0: string): Result<string, Error> {
     return ok(call @skate.json.Json.encode(type Json, {
-        let result%5: Result<Json, DecodeError | InvalidJson> = {
+        let result%5: Result<Json, InvalidJson | DecodeError> = {
             let arg0%1: Json = type Json
             let arg1%2: string = text%0
             let arg2%3: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%1, arg1%2)

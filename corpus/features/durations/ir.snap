@@ -44,7 +44,7 @@ fn index.main(): { arithmetic: string, backward: integer[], counts: integer[], e
         if(is_failure(result%8), panic("the parameters fit", cause: result%8), unwrap_ok(result%8))
     }
     let wait%15: Wait = {
-        let result%14: Result<Wait, DecodeError | InvalidJson> = {
+        let result%14: Result<Wait, InvalidJson | DecodeError> = {
             let arg0%10: Wait = type Wait
             let arg1%11: string = "{\"wait\": \"PT0.25S\"}"
             let arg2%12: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%10, arg1%11)

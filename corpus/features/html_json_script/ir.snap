@@ -35,7 +35,7 @@ fn index.main(): { ids: Html, lines: string[], noIds: Html, readBack: boolean } 
     let recipe%0: Recipe = Recipe { "</script><script>alert(1)</script>", "<!-- & \"quoted\" 'single' \\ line\u{2028}para\u{2029}end", 4: integer, ["a&b", ">"]: string[] }
     let page%1: Html = call index.schema(recipe%0)
     let decoded%7: Recipe = {
-        let result%6: Result<Recipe, DecodeError | InvalidJson> = {
+        let result%6: Result<Recipe, InvalidJson | DecodeError> = {
             let arg0%2: Recipe = type Recipe
             let arg1%3: string = call index.body(page%1)
             let arg2%4: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%2, arg1%3)

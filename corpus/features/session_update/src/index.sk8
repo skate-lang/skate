@@ -2,11 +2,16 @@
 // describes: "@skate.session.sk8"
 // expect: { idle: 'used: Ada Ada, unused: none', updated: 'was none, then Grace' }
 
+// The idle limit is timed on the test's clock, held still from the start
+// (`advanceTime` of nothing) and moved only by `advanceTime`, so every
+// time here is exact: on the real clock, a run slowed by other work could
+// spend the 200 ms between a read and the limit before the next read.
+
 import @skate.http [Headers, Request, Response];
 import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [Database];
-import @skate.test [createResponse];
-import @skate.timestamp [Duration, Timestamp];
+import @skate.test [advanceTime, createResponse];
+import @skate.timestamp [Duration];
 
 type Visitor = { name: string };
 
@@ -18,13 +23,8 @@ constant carrying = (response: Response): Request => {
 
 constant nameOf = (visitor: Visitor | null): string => visitor?.name ?? 'none';
 
-// Lets `span` pass.
-constant wait = (span: Duration): void => {
-    constant until = Timestamp.now() + span;
-    while (Timestamp.now() < until) {}
-};
-
 export constant main = (): { idle: string, updated: string } => {
+    advanceTime(Duration.fromSeconds(0));
     constant db = Database.configure('sqlite::memory:') ?? panic('settings');
     constant sessions = SessionStore.create(Visitor, SessionBackend.fromDatabase(db)) ??
         panic('create');
@@ -55,12 +55,12 @@ export constant main = (): { idle: string, updated: string } => {
         createResponse(),
         (current) => Visitor({ name: 'Ada' }),
     ) ?? panic('update');
-    wait(Duration.fromMilliseconds(400));
+    advanceTime(Duration.fromMilliseconds(400));
     constant first = nameOf(brief.read(carrying(kept)) ?? panic('read'));
-    wait(Duration.fromMilliseconds(400));
+    advanceTime(Duration.fromMilliseconds(400));
     constant second = nameOf(brief.read(carrying(kept)) ?? panic('read'));
     // Then left unread for longer than 600 ms: gone.
-    wait(Duration.fromMilliseconds(700));
+    advanceTime(Duration.fromMilliseconds(700));
     constant third = nameOf(brief.read(carrying(kept)) ?? panic('read'));
 
     return { idle: `used: {first} {second}, unused: {third}`, updated: after };

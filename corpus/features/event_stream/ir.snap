@@ -34,7 +34,7 @@ fn index.note(context%0: Context, line%1: string): void {
 fn index.join(stream%0: EventStream, state%1: {}, context%2: Context): Result<{}, Error> {
     let group%3: string | null = call @skate.http.Query.get(call @skate.http.EventStream.request(stream%0).url#3.query#5, "group")
     if not_equal(group%3, null) {
-        call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to EventStream | WebSocket), downcast(group%3 to string))
+        call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to WebSocket | EventStream), downcast(group%3 to string))
     }
     return ok(state%1)
 }
@@ -77,7 +77,7 @@ fn index.snapshot(stream%0: EventStream, state%1: {}, context%2: Context): Resul
         }
         unwrap_ok(result%3)
     }
-    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to EventStream | WebSocket), "feed")
+    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to WebSocket | EventStream), "feed")
     return ok(state%1)
 }
 
@@ -86,7 +86,7 @@ fn index.countOpen(stream%0: EventStream, state%1: Count, context%2: Context): R
 }
 
 fn index.joinCounting(stream%0: EventStream, state%1: Count, context%2: Context): Result<Count, Error> {
-    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to EventStream | WebSocket), "mixed")
+    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(stream%0 to WebSocket | EventStream), "mixed")
     return ok(state%1)
 }
 
@@ -160,7 +160,7 @@ fn index.streamed(handler%0: EventStreamHandler<Context, $State>, state%1: $Stat
 }
 
 fn index.joinSocket(socket%0: WebSocket, state%1: {}, context%2: Context): Result<{}, Error> {
-    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(socket%0 to EventStream | WebSocket), or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%0).url#3.query#5, "group"), ""))
+    call @skate.http.groups.ConnectionGroups.add(context%2.groups#0, coerce(socket%0 to WebSocket | EventStream), or_else(call @skate.http.Query.get(call @skate.http.websocket.WebSocket.request(socket%0).url#3.query#5, "group"), ""))
     return ok(state%1)
 }
 
@@ -473,7 +473,7 @@ fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
     return {
         let arg0%2: Response = response%1
         let arg1%3: Error = error%0
-        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        let arg2%4: 'text' | 'json' = call @skate.http.answer#default.format(arg0%2, arg1%3)
         call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
     }
 }

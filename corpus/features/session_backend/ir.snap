@@ -4,7 +4,7 @@ description: "a `SessionBackend` of your own provides `load`, `save`, `remove`, 
 ---
 fn index.VisitsBackend.load(self%0: VisitsBackend, key%1: string): Result<string | null, Error> {
     let row%3: { data: string } | null = {
-        let result%2: Result<{ data: string } | null, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOneOrNull(self%0.db#0, type { data: string }, sql("SELECT data FROM visits WHERE key = ", bind key%1))
+        let result%2: Result<{ data: string } | null, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOneOrNull(self%0.db#0, type { data: string }, sql("SELECT data FROM visits WHERE key = ", bind key%1))
         if is_failure(result%2) {
             return propagate(result%2) @1295
         }
@@ -113,7 +113,7 @@ fn index.answered(result%0: Result<Response, Error>): string {
         let sent%6: Response = {
             let arg0%3: Response = call @skate.test.createResponse()
             let arg1%4: Error = coerce(busy%2 to Error)
-            let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+            let arg2%5: 'text' | 'json' = call @skate.http.answer#default.format(arg0%3, arg1%4)
             call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
         }
         return add(add(add(to_text(sent%6.status#2), " retry after "), or_else(call @skate.http.Headers.get(sent%6.headers#0, "retry-after"), "nothing")), " SessionBusy")
@@ -128,7 +128,7 @@ fn index.answered(result%0: Result<Response, Error>): string {
         return add(add(to_text({
             let arg0%9: Response = call @skate.test.createResponse()
             let arg1%10: Error = failed%8
-            let arg2%11: 'json' | 'text' = call @skate.http.answer#default.format(arg0%9, arg1%10)
+            let arg2%11: 'text' | 'json' = call @skate.http.answer#default.format(arg0%9, arg1%10)
             call @skate.http.Response.answer(arg0%9, arg1%10, arg2%11)
         }.status#2), " "), call_required r3(failed%8))
     }
@@ -159,7 +159,7 @@ fn index.carrying(response%0: Response): Request {
 
 fn index.count(db%0: Database): integer {
     return {
-        let result%1: Result<integer, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%0, type integer, sql("SELECT COUNT(*) FROM visits"))
+        let result%1: Result<integer, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%0, type integer, sql("SELECT COUNT(*) FROM visits"))
         if(is_failure(result%1), panic("count", cause: result%1), unwrap_ok(result%1))
     }
 }
@@ -227,7 +227,7 @@ fn index.main(): { broken: string, busy: string, keyLength: integer, locked: str
     }
     let stored%36: integer = call index.count(db%1)
     let key%38: string = {
-        let result%37: Result<string, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type string, sql("SELECT key FROM visits"))
+        let result%37: Result<string, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type string, sql("SELECT key FROM visits"))
         if(is_failure(result%37), panic("key", cause: result%37), unwrap_ok(result%37))
     }
     let held%48: SessionStore<Visitor> = {
@@ -273,7 +273,7 @@ fn index.main(): { broken: string, busy: string, keyLength: integer, locked: str
         if(is_failure(result%64), panic("remove", cause: result%64), unwrap_ok(result%64))
     }
     let locks%66: { count: integer, key: string } = {
-        let result%65: Result<{ count: integer, key: string }, DecodeError | ConnectError | QueryError | RowCountError> = call @skate.sql.Database.fetchOne(db%1, type { count: integer, key: string }, sql("SELECT key, count FROM locks"))
+        let result%65: Result<{ count: integer, key: string }, ConnectError | QueryError | RowCountError | DecodeError> = call @skate.sql.Database.fetchOne(db%1, type { count: integer, key: string }, sql("SELECT key, count FROM locks"))
         if(is_failure(result%65), panic("locks", cause: result%65), unwrap_ok(result%65))
     }
     let whose%67: string = if(equal(locks%66.key#1, key%38), "the session's key", "another key")

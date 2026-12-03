@@ -1,0 +1,15 @@
+// feature: what's left of a union after a test is shown in the order the union was written
+// describes: "language/unions#unions"
+// expect: error E0304
+
+import @skate.errors [SimpleError];
+
+type Voucher = { code: string };
+type Card = { lastFour: string };
+
+constant describe = (card: Card): string => card.lastFour;
+
+export constant main = (payment: Voucher | Card | SimpleError): string => {
+    return 'voucher' if (payment is Voucher);
+    return describe(payment);
+};

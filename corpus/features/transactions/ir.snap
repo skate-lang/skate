@@ -29,7 +29,7 @@ fn index.opened(): Result<Database, Error> {
 
 fn index.balances(db%0: Database): Result<string, Error> {
     let rows%2: Balance[] = {
-        let result%1: Result<Balance[], DecodeError | ConnectError | QueryError> = call @skate.sql.Database.fetchAll(db%0, type Balance, sql("SELECT name, amount FROM accounts ORDER BY name"))
+        let result%1: Result<Balance[], ConnectError | QueryError | DecodeError> = call @skate.sql.Database.fetchAll(db%0, type Balance, sql("SELECT name, amount FROM accounts ORDER BY name"))
         if is_failure(result%1) {
             return propagate(result%1) @917
         }

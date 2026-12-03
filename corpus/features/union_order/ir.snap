@@ -1,0 +1,37 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: a union is the same type whatever order its members are written in
+---
+fn index.NotFound.message(self%0: NotFound): string {
+    return add("no ", to_text(self%0.id#0))
+}
+
+fn index.load(id%0: integer): Result<string, NotFound | SimpleError> {
+    if equal(id%0, 7: integer) {
+        {
+            return failure(coerce(NotFound { id%0 } to NotFound | SimpleError)) @519
+            null
+        }
+    }
+    if equal(id%0, 0: integer) {
+        {
+            return failure(coerce(SimpleError { "the disk is full" } to NotFound | SimpleError)) @559
+            null
+        }
+    }
+    return ok("post")
+}
+
+fn index.check(loaded%0: Result<string, NotFound | SimpleError>): string {
+    return {
+        let matched%1: Result<string, NotFound | SimpleError> = loaded%0
+        if(test(matched%1 is Error), {
+            let failed%2: Error = downcast(matched%1 to Error)
+            call_required r3(failed%2)
+        }, if(true, "ok", unreachable))
+    }
+}
+
+fn index.main(): string {
+    return add(add(add(add(call index.check(call index.load(7: integer)), "/"), call index.check(call index.load(0: integer))), "/"), call index.check(call index.load(1: integer)))
+}

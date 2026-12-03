@@ -51,7 +51,7 @@ fn index.answered(result%0: Result<void, Error>): string {
         let sent%6: Response = {
             let arg0%3: Response = call @skate.test.createResponse()
             let arg1%4: Error = coerce(refused%2 to Error)
-            let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+            let arg2%5: 'text' | 'json' = call @skate.http.answer#default.format(arg0%3, arg1%4)
             call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
         }
         return add(add(add(add(to_text(sent%6.status#2), " "), or_else(call @skate.http.Headers.get(sent%6.headers#0, "retry-after"), "none")), " "), {
@@ -79,7 +79,7 @@ fn index.Recording.reset(self%0: Recording, key%1: string): Result<void, Error> 
 
 fn index.main(): { answered: string, checked: string, counted: string, evicted: string, hashed: string[], logged: string[], other: string, reset: string, retry: string, windows: string } {
     call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
-    let counted%0: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7")]: Result<void, Error | RateLimited>[], coerce(index.outcome to (item: Result<void, Error | RateLimited>) => string)), " ")
+    let counted%0: string = call @skate.array.string[].join(call @skate.array.$Item[].map([call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7"), call @skate.ratelimit.RateLimiter.count(g15, "198.51.100.7")]: Result<void, RateLimited | Error>[], coerce(index.outcome to (item: Result<void, RateLimited | Error>) => string)), " ")
     let elsewhere%6: RateLimiter = {
         let arg0%1: string = "elsewhere"
         let arg1%2: integer = 3: integer
@@ -98,16 +98,16 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
         call @skate.ratelimit.RateLimiter.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12)
     }
     {
-        let result%14: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        let result%14: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
         if(is_failure(result%14), panic("first", cause: result%14), unwrap_ok(result%14))
     }
     {
-        let result%15: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        let result%15: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
         if(is_failure(result%15), panic("second", cause: result%15), unwrap_ok(result%15))
     }
     let before%16: string = call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(checks%13, "k") to Result<void, Error>))
     {
-        let result%17: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
+        let result%17: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(checks%13, "k")
         if(is_failure(result%17), panic("third", cause: result%17), unwrap_ok(result%17))
     }
     let checked%18: string = add(add(add(add(before%16, " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(checks%13, "k") to Result<void, Error>))), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(checks%13, "k") to Result<void, Error>)))
@@ -120,7 +120,7 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
         call @skate.ratelimit.RateLimiter.create(arg0%19, arg1%20, arg2%21, arg3%22, arg4%23)
     }
     {
-        let result%25: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(once%24, "k")
+        let result%25: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(once%24, "k")
         if(is_failure(result%25), panic("first", cause: result%25), unwrap_ok(result%25))
     }
     let refusal%26: string = call index.answered(coerce(call @skate.ratelimit.RateLimiter.count(once%24, "k") to Result<void, Error>))
@@ -135,7 +135,7 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
         call @skate.ratelimit.RateLimiter.create(arg0%28, arg1%29, arg2%30, arg3%31, arg4%32)
     }
     {
-        let result%34: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(window%33, "k")
+        let result%34: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(window%33, "k")
         if(is_failure(result%34), panic("first", cause: result%34), unwrap_ok(result%34))
     }
     call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(2: integer))
@@ -152,7 +152,7 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
         call @skate.ratelimit.RateLimiter.create(arg0%38, arg1%39, arg2%40, arg3%41, arg4%42)
     }
     {
-        let result%44: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(resets%43, "k")
+        let result%44: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(resets%43, "k")
         if(is_failure(result%44), panic("first", cause: result%44), unwrap_ok(result%44))
     }
     {
@@ -161,16 +161,16 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
     }
     let reset%46: string = add(add(call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(resets%43, "k") to Result<void, Error>)), " "), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.count(resets%43, "k") to Result<void, Error>)))
     {
-        let result%47: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "a")
+        let result%47: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(g16, "a")
         if(is_failure(result%47), panic("a", cause: result%47), unwrap_ok(result%47))
     }
     call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(1: integer))
     {
-        let result%48: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "b")
+        let result%48: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(g16, "b")
         if(is_failure(result%48), panic("b", cause: result%48), unwrap_ok(result%48))
     }
     {
-        let result%49: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(g16, "c")
+        let result%49: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(g16, "c")
         if(is_failure(result%49), panic("c", cause: result%49), unwrap_ok(result%49))
     }
     let evicted%50: string = add(add(add(add(add("a:", call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "a") to Result<void, Error>))), " b:"), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "b") to Result<void, Error>))), " c:"), call index.outcome(coerce(call @skate.ratelimit.RateLimiter.check(g16, "c") to Result<void, Error>)))
@@ -184,7 +184,7 @@ fn index.main(): { answered: string, checked: string, counted: string, evicted: 
         call @skate.ratelimit.RateLimiter.create(arg0%52, arg1%53, arg2%54, arg3%55, arg4%56)
     }
     {
-        let result%58: Result<void, Error | RateLimited> = call @skate.ratelimit.RateLimiter.count(recorded%57, "foo")
+        let result%58: Result<void, RateLimited | Error> = call @skate.ratelimit.RateLimiter.count(recorded%57, "foo")
         if(is_failure(result%58), panic("recorded", cause: result%58), unwrap_ok(result%58))
     }
     return record { refusal%26, checked%18, counted%0, evicted%50, call @skate.process.Shared.get(keys%51), call @skate.array.$Item[].map(call @skate.test.readLog(), coerce(closure index.main#1 [] to (item: LogEntry) => string)), other%7, reset%46, retry%27, windows%37 }

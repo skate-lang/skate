@@ -1,0 +1,25 @@
+// feature: a union is the same type whatever order its members are written in
+// describes: "language/unions#unions"
+// expect: 'no 7/the disk is full/ok'
+
+import @skate.errors [SimpleError];
+
+type NotFound extends Error = {
+    id: integer,
+    getter message: string = (self) => `no {self.id}`,
+};
+
+// Written with the program's type first; `check` below writes the
+// standard library's first, and takes this one's results as they are.
+constant load = (id: integer): Result<string, NotFound | SimpleError> => {
+    fail NotFound({ id }) if (id == 7);
+    fail SimpleError({ reason: 'the disk is full' }) if (id == 0);
+    return ok('post');
+};
+
+constant check = (loaded: Result<string, SimpleError | NotFound>): string => match (loaded) {
+    failed: Error => failed.message,
+    else => 'ok',
+};
+
+export constant main = (): string => `{check(load(7))}/{check(load(0))}/{check(load(1))}`;

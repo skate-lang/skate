@@ -72,7 +72,7 @@ fn index.parameters(): Parameters {
 
 fn index.productionLike(): Json {
     return {
-        let result%4: Result<Json, DecodeError | InvalidJson> = {
+        let result%4: Result<Json, InvalidJson | DecodeError> = {
             let arg0%0: Json = type Json
             let arg1%1: string = "{ \"payments\": \"live\", \"page_size\": 50, \"ratio\": 1.5, \"admins\": [], \"banner\": \"Live\", \"mail\": { \"from\": \"x\", \"retries\": 3 } }"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
@@ -88,7 +88,7 @@ fn index.productionLike(): Json {
 
 fn index.notAPayment(): Json {
     return {
-        let result%4: Result<Json, DecodeError | InvalidJson> = {
+        let result%4: Result<Json, InvalidJson | DecodeError> = {
             let arg0%0: Json = type Json
             let arg1%1: string = "{ \"payments\": \"test\", \"page_size\": 1, \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
@@ -104,7 +104,7 @@ fn index.notAPayment(): Json {
 
 fn index.noPageSize(): Json {
     return {
-        let result%4: Result<Json, DecodeError | InvalidJson> = {
+        let result%4: Result<Json, InvalidJson | DecodeError> = {
             let arg0%0: Json = type Json
             let arg1%1: string = "{ \"payments\": \"live\", \"ratio\": 1, \"admins\": [], \"mail\": { \"from\": \"x\" } }"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)

@@ -42,10 +42,10 @@ fn index.obey(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
         if(is_failure(entry%7), coerce(null to string | null), coerce(unwrap_ok(entry%7) to string | null))
     }, "")
     if equal(verb%6, "join") {
-        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), group%8)
+        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to WebSocket | EventStream), group%8)
     } else {
         if equal(verb%6, "leave") {
-            call @skate.http.groups.ConnectionGroups.remove(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), group%8)
+            call @skate.http.groups.ConnectionGroups.remove(context%3.groups#0, coerce(socket%0 to WebSocket | EventStream), group%8)
         } else {
             if equal(verb%6, "say") {
                 call @skate.http.groups.ConnectionGroups.sendText(context%3.groups#0, group%8, or_else({
@@ -54,10 +54,10 @@ fn index.obey(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Conte
                 }, ""))
             } else {
                 if equal(verb%6, "elsewhere") {
-                    call @skate.http.groups.ConnectionGroups.add(context%3.others#1, coerce(socket%0 to EventStream | WebSocket), group%8)
+                    call @skate.http.groups.ConnectionGroups.add(context%3.others#1, coerce(socket%0 to WebSocket | EventStream), group%8)
                 } else {
                     if equal(verb%6, "lobby") {
-                        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to EventStream | WebSocket), "lobby")
+                        call @skate.http.groups.ConnectionGroups.add(context%3.groups#0, coerce(socket%0 to WebSocket | EventStream), "lobby")
                     }
                 }
             }
@@ -343,7 +343,7 @@ fn index.respond#1(error%0: Error): Response captures [response%1: Response] {
     return {
         let arg0%2: Response = response%1
         let arg1%3: Error = error%0
-        let arg2%4: 'json' | 'text' = call @skate.http.answer#default.format(arg0%2, arg1%3)
+        let arg2%4: 'text' | 'json' = call @skate.http.answer#default.format(arg0%2, arg1%3)
         call @skate.http.Response.answer(arg0%2, arg1%3, arg2%4)
     }
 }

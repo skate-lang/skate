@@ -20,9 +20,9 @@ dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Dat
 dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
+fn index.failed(result%0: Result<$Value, FileError | ReadError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        let matched%1: Result<$Value, FileError | ReadError> = result%0
         if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             add(add(to_text(error%2.problem#1), ": "), error%2.reason#2)
@@ -33,9 +33,9 @@ fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
     }
 }
 
-fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
+fn index.problem(result%0: Result<$Value, FileError | ReadError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        let matched%1: Result<$Value, FileError | ReadError> = result%0
         if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             coerce(error%2.problem#1 to string)
@@ -46,7 +46,7 @@ fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
 fn index.readText(path%0: string): string {
     return {
         let result%2: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%1: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+            let result%1: Result<bytes, FileError | ReadError> = call @skate.io.File.read(path%0)
             if(is_failure(result%1), panic("read", cause: result%1), unwrap_ok(result%1))
         })
         if(is_failure(result%2), panic("UTF-8", cause: result%2), unwrap_ok(result%2))
@@ -57,10 +57,10 @@ fn index.main(): { aEnv: string, env: string, inspected: string, listed: string[
     return {
         let written%3: string = call index.failed(call @skate.io.File.read(g15))
         let written%4: string = call index.readText("public/a.env")
-        let written%5: string = call index.problem(coerce(call @skate.io.File.inspect(g15) to Result<FileDetails | null, ReadError | FileError>))
+        let written%5: string = call index.problem(coerce(call @skate.io.File.inspect(g15) to Result<FileDetails | null, FileError | ReadError>))
         let written%6: string = call index.readText("public/.well-known/security.txt")
         let written%7: string[] = {
-            let result%0: Result<string[], ReadError | FileError> = call @skate.io.File.list("public", true)
+            let result%0: Result<string[], FileError | ReadError> = call @skate.io.File.list("public", true)
             if(is_failure(result%0), panic("listed", cause: result%0), unwrap_ok(result%0))
         }
         let written%8: string = call index.failed({

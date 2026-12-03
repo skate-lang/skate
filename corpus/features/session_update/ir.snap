@@ -31,17 +31,8 @@ fn index.nameOf(visitor%0: Visitor | null): string {
     }, "none")
 }
 
-fn index.wait(span%0: Duration): void {
-    let until%1: Timestamp = call @skate.timestamp.@add(call @skate.timestamp.Timestamp.now(), span%0)
-    loop {
-        if equal(call @skate.timestamp.@compare(call @skate.timestamp.Timestamp.now(), until%1), "less") {
-        } else {
-            break
-        }
-    }
-}
-
 fn index.main(): { idle: string, updated: string } {
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
     let db%1: Database = {
         let result%0: Result<Database, ConfigurationError> = call @skate.sql.Database.configure("sqlite::memory:")
         if(is_failure(result%0), panic("settings", cause: result%0), unwrap_ok(result%0))
@@ -113,7 +104,7 @@ fn index.main(): { idle: string, updated: string } {
         }, call @skate.test.createResponse(), closure index.main#3 [], type Visitor)
         if(is_failure(result%44), panic("update", cause: result%44), unwrap_ok(result%44))
     }
-    call index.wait(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
     let first%50: string = call index.nameOf({
         let result%49: Result<Visitor | null, Error> = {
             let arg0%46: SessionStore<Visitor> = brief%36
@@ -123,7 +114,7 @@ fn index.main(): { idle: string, updated: string } {
         }
         if(is_failure(result%49), panic("read", cause: result%49), unwrap_ok(result%49))
     })
-    call index.wait(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromMilliseconds(400: integer))
     let second%55: string = call index.nameOf({
         let result%54: Result<Visitor | null, Error> = {
             let arg0%51: SessionStore<Visitor> = brief%36
@@ -133,7 +124,7 @@ fn index.main(): { idle: string, updated: string } {
         }
         if(is_failure(result%54), panic("read", cause: result%54), unwrap_ok(result%54))
     })
-    call index.wait(call @skate.timestamp.Duration.fromMilliseconds(700: integer))
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromMilliseconds(700: integer))
     let third%60: string = call index.nameOf({
         let result%59: Result<Visitor | null, Error> = {
             let arg0%56: SessionStore<Visitor> = brief%36

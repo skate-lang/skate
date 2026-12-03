@@ -22,15 +22,15 @@ dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBa
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
 fn index.readIfThere(path%0: string): Result<string | null, Error> {
-    let read%1: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+    let read%1: Result<bytes, FileError | ReadError> = call @skate.io.File.read(path%0)
     if and({
-        let tested%2: Result<bytes, ReadError | FileError> = read%1
+        let tested%2: Result<bytes, FileError | ReadError> = read%1
         test(tested%2 is FileError)
     }, equal(downcast(read%1 to FileError).problem#1, "missing")) {
         return ok(coerce(null to string | null))
     }
     return coerce(text_from_bytes({
-        let result%3: Result<bytes, ReadError | FileError> = read%1
+        let result%3: Result<bytes, FileError | ReadError> = read%1
         if is_failure(result%3) {
             return propagate(result%3) @1694
         }
@@ -38,9 +38,9 @@ fn index.readIfThere(path%0: string): Result<string | null, Error> {
     }) to Result<string | null, Error>)
 }
 
-fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
+fn index.failed(result%0: Result<$Value, FileError | ReadError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        let matched%1: Result<$Value, FileError | ReadError> = result%0
         if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             add(add(to_text(error%2.problem#1), ": "), error%2.reason#2)
@@ -51,9 +51,9 @@ fn index.failed(result%0: Result<$Value, ReadError | FileError>): string {
     }
 }
 
-fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
+fn index.problem(result%0: Result<$Value, FileError | ReadError>): string {
     return {
-        let matched%1: Result<$Value, ReadError | FileError> = result%0
+        let matched%1: Result<$Value, FileError | ReadError> = result%0
         if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             coerce(error%2.problem#1 to string)
@@ -63,7 +63,7 @@ fn index.problem(result%0: Result<$Value, ReadError | FileError>): string {
 
 fn index.main(): { climbing: string, everything: string[], folderRead: string, inner: string[], innerSlash: string[], listFile: string, listMissing: string, listMissingMessage: string, listParent: string, listUnlisted: string, listed: string[], missing: string, missingMessage: string, outRead: string, skipped: (string | null)[], text: string, throughLink: string } {
     let missingMessage%2: string = {
-        let matched%0: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/none.txt")
+        let matched%0: Result<bytes, FileError | ReadError> = call @skate.io.File.read("shelf/none.txt")
         if(test(matched%0 is FileError), {
             let error%1: FileError = downcast(matched%0 to FileError)
             call @skate.io.FileError.message(error%1)
@@ -74,17 +74,17 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         let arg1%4: boolean = call @skate.io.File.list#default.recursive(arg0%3)
         call @skate.io.File.list(arg0%3, arg1%4)
     }), {
-        let result%5: Result<string[], ReadError | FileError> = call @skate.io.File.list("shelf", true)
+        let result%5: Result<string[], FileError | ReadError> = call @skate.io.File.list("shelf", true)
         if(is_failure(result%5), panic("listed", cause: result%5), unwrap_ok(result%5))
     }, call index.failed(call @skate.io.File.read("shelf/a")), {
-        let result%8: Result<string[], ReadError | FileError> = {
+        let result%8: Result<string[], FileError | ReadError> = {
             let arg0%6: string = "shelf/a"
             let arg1%7: boolean = call @skate.io.File.list#default.recursive(arg0%6)
             call @skate.io.File.list(arg0%6, arg1%7)
         }
         if(is_failure(result%8), panic("listed", cause: result%8), unwrap_ok(result%8))
     }, {
-        let result%11: Result<string[], ReadError | FileError> = {
+        let result%11: Result<string[], FileError | ReadError> = {
             let arg0%9: string = "shelf/a/"
             let arg1%10: boolean = call @skate.io.File.list#default.recursive(arg0%9)
             call @skate.io.File.list(arg0%9, arg1%10)
@@ -99,7 +99,7 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         let arg1%15: boolean = call @skate.io.File.list#default.recursive(arg0%14)
         call @skate.io.File.list(arg0%14, arg1%15)
     }), {
-        let matched%18: Result<string[], ReadError | FileError> = {
+        let matched%18: Result<string[], FileError | ReadError> = {
             let arg0%16: string = "shelf/none"
             let arg1%17: boolean = call @skate.io.File.list#default.recursive(arg0%16)
             call @skate.io.File.list(arg0%16, arg1%17)
@@ -117,7 +117,7 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         let arg1%23: boolean = call @skate.io.File.list#default.recursive(arg0%22)
         call @skate.io.File.list(arg0%22, arg1%23)
     }), {
-        let result%26: Result<string[], ReadError | FileError> = {
+        let result%26: Result<string[], FileError | ReadError> = {
             let arg0%24: string = "shelf/"
             let arg1%25: boolean = call @skate.io.File.list#default.recursive(arg0%24)
             call @skate.io.File.list(arg0%24, arg1%25)
@@ -131,13 +131,13 @@ fn index.main(): { climbing: string, everything: string[], folderRead: string, i
         if(is_failure(result%28), panic("read", cause: result%28), unwrap_ok(result%28))
     }]: (string | null)[], {
         let result%30: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%29: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/a.txt")
+            let result%29: Result<bytes, FileError | ReadError> = call @skate.io.File.read("shelf/a.txt")
             if(is_failure(result%29), panic("read", cause: result%29), unwrap_ok(result%29))
         })
         if(is_failure(result%30), panic("UTF-8", cause: result%30), unwrap_ok(result%30))
     }, {
         let result%32: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%31: Result<bytes, ReadError | FileError> = call @skate.io.File.read("shelf/link/z.txt")
+            let result%31: Result<bytes, FileError | ReadError> = call @skate.io.File.read("shelf/link/z.txt")
             if(is_failure(result%31), panic("read", cause: result%31), unwrap_ok(result%31))
         })
         if(is_failure(result%32), panic("UTF-8", cause: result%32), unwrap_ok(result%32))

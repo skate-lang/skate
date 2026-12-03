@@ -2,14 +2,14 @@
 source: crates/skate-conformance/tests/features.rs
 description: "ruling out one error of a `Result` leaves its type as it was"
 ---
-error[E0304]: expected `Result<string, SimpleError>`, found `Result<string, SimpleError | NotFound>`
+error[E0304]: expected `Result<string, SimpleError>`, found `Result<string, NotFound | SimpleError>`
    ╭▸ src/index.sk8:17:12
    │
 14 │ export constant main = (): Result<string, SimpleError> => {
    │                            ─────────────────────────── the return type is `Result<string, SimpleError>`
    ‡
 17 │     return loaded;
-   │            ━━━━━━ this is `Result<string, SimpleError | NotFound>`
+   │            ━━━━━━ this is `Result<string, NotFound | SimpleError>`
    │
    ├ note: Skate never converts values implicitly: a value is used where its type fits.
-   ╰ help: return a `Result<string, SimpleError>` here, or change the return type to `Result<string, SimpleError | NotFound>`
+   ╰ help: return a `Result<string, SimpleError>` here, or change the return type to `Result<string, NotFound | SimpleError>`

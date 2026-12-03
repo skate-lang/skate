@@ -78,7 +78,7 @@ fn index.shownOptional(): string {
 
 fn index.decoded(): string {
     let zulu%5: Reading = {
-        let result%4: Result<Reading, DecodeError | InvalidJson> = {
+        let result%4: Result<Reading, InvalidJson | DecodeError> = {
             let arg0%0: Reading = type Reading
             let arg1%1: string = "{\"at\":\"2026-01-01T12:00:00Z\",\"ended\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)
@@ -88,7 +88,7 @@ fn index.decoded(): string {
         if(is_failure(result%4), panic("decode", cause: result%4), unwrap_ok(result%4))
     }
     let local%11: Reading = {
-        let result%10: Result<Reading, DecodeError | InvalidJson> = {
+        let result%10: Result<Reading, InvalidJson | DecodeError> = {
             let arg0%6: Reading = type Reading
             let arg1%7: string = "{\"at\":\"2026-01-01 12:00:00\",\"ended\":\"2026-01-01T14:30:00+01:00\"}"
             let arg2%8: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%6, arg1%7)
@@ -105,7 +105,7 @@ fn index.decoded(): string {
 
 fn index.refusedJson(): string {
     return {
-        let matched%4: Result<Reading, DecodeError | InvalidJson> = {
+        let matched%4: Result<Reading, InvalidJson | DecodeError> = {
             let arg0%0: Reading = type Reading
             let arg1%1: string = "{\"at\":\"tuesday\",\"ended\":null}"
             let arg2%2: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%0, arg1%1)

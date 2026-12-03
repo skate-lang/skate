@@ -36,9 +36,9 @@ fn index.described(path%0: string): string {
     }
 }
 
-fn index.problemOf(result%0: Result<$Value, WriteError | FileError>): string {
+fn index.problemOf(result%0: Result<$Value, FileError | WriteError>): string {
     return {
-        let matched%1: Result<$Value, WriteError | FileError> = result%0
+        let matched%1: Result<$Value, FileError | WriteError> = result%0
         if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             coerce(error%2.problem#1 to string)
@@ -46,9 +46,9 @@ fn index.problemOf(result%0: Result<$Value, WriteError | FileError>): string {
     }
 }
 
-fn index.writing(written%0: Result<void, WriteError | FileError>): string {
+fn index.writing(written%0: Result<void, FileError | WriteError>): string {
     return {
-        let matched%1: Result<void, WriteError | FileError> = written%0
+        let matched%1: Result<void, FileError | WriteError> = written%0
         if(test(matched%1 is void), "written", if(test(matched%1 is FileError), {
             let error%2: FileError = downcast(matched%1 to FileError)
             call @skate.io.FileError.message(error%2)
@@ -62,7 +62,7 @@ fn index.writing(written%0: Result<void, WriteError | FileError>): string {
 fn index.textOf(path%0: string): string {
     return {
         let result%2: Result<string, InvalidUtf8> = text_from_bytes({
-            let result%1: Result<bytes, ReadError | FileError> = call @skate.io.File.read(path%0)
+            let result%1: Result<bytes, FileError | ReadError> = call @skate.io.File.read(path%0)
             if(is_failure(result%1), panic("read", cause: result%1), unwrap_ok(result%1))
         })
         if(is_failure(result%2), panic("UTF-8", cause: result%2), unwrap_ok(result%2))
@@ -72,7 +72,7 @@ fn index.textOf(path%0: string): string {
 fn index.main(): { afterAppend: string, afterReplace: string, climbing: string, createAgain: string, dangling: string, entryFolder: string, file: string, folder: string, fresh: boolean, keptAfterCreate: string, listedFile: string, made: string, middleFile: string, missing: string, noFolder: string, notes: string, notesMessage: string, nowhere: string, readOnly: string, removed: string, secret: string, shelf: string, shelfSlash: string, throughLink: string, throughLinkOut: string } {
     let before%0: Timestamp = call @skate.timestamp.Timestamp.now()
     {
-        let result%1: Result<void, WriteError | FileError> = call @skate.io.File.write("out/a.txt", bytes_from_text("first"), coerce("create" to WriteMode))
+        let result%1: Result<void, FileError | WriteError> = call @skate.io.File.write("out/a.txt", bytes_from_text("first"), coerce("create" to WriteMode))
         if(is_failure(result%1), panic("written", cause: result%1), unwrap_ok(result%1))
     }
     let after%2: Timestamp = call @skate.timestamp.Timestamp.now()
@@ -85,12 +85,12 @@ fn index.main(): { afterAppend: string, afterReplace: string, climbing: string, 
     let createAgain%7: string = call index.writing(call @skate.io.File.write("out/a.txt", bytes_from_text("second"), coerce("create" to WriteMode)))
     let keptAfterCreate%8: string = call index.textOf("out/a.txt")
     {
-        let result%9: Result<void, WriteError | FileError> = call @skate.io.File.write("out/a.txt", bytes_from_text("ab"), coerce("replace" to WriteMode))
+        let result%9: Result<void, FileError | WriteError> = call @skate.io.File.write("out/a.txt", bytes_from_text("ab"), coerce("replace" to WriteMode))
         if(is_failure(result%9), panic("written", cause: result%9), unwrap_ok(result%9))
     }
     let afterReplace%10: string = call index.textOf("out/a.txt")
     {
-        let result%11: Result<void, WriteError | FileError> = call @skate.io.File.write("out/a.txt", bytes_from_text("cd"), coerce("append" to WriteMode))
+        let result%11: Result<void, FileError | WriteError> = call @skate.io.File.write("out/a.txt", bytes_from_text("cd"), coerce("append" to WriteMode))
         if(is_failure(result%11), panic("written", cause: result%11), unwrap_ok(result%11))
     }
     let afterAppend%12: string = call index.textOf("out/a.txt")
@@ -103,13 +103,13 @@ fn index.main(): { afterAppend: string, afterReplace: string, climbing: string, 
         }
         if(is_failure(result%16), panic("removed", cause: result%16), unwrap_ok(result%16))
     }
-    return record { afterAppend%12, afterReplace%10, call index.described(g18), createAgain%7, call index.described("shelf/dangling"), call index.described("out"), call index.described("shelf/a.txt"), call index.described("shelf/inner"), fresh%6, keptAfterCreate%8, call index.described("notes/today.txt"), madeAll%13, call index.described("shelf/a.txt/z"), call index.described("shelf/none.txt"), call index.writing(call @skate.io.File.write("out/none/a.txt", bytes_from_text("x"), coerce("create" to WriteMode))), call index.problemOf(coerce(call @skate.io.File.inspect(g17) to Result<FileDetails | null, WriteError | FileError>)), {
+    return record { afterAppend%12, afterReplace%10, call index.described(g18), createAgain%7, call index.described("shelf/dangling"), call index.described("out"), call index.described("shelf/a.txt"), call index.described("shelf/inner"), fresh%6, keptAfterCreate%8, call index.described("notes/today.txt"), madeAll%13, call index.described("shelf/a.txt/z"), call index.described("shelf/none.txt"), call index.writing(call @skate.io.File.write("out/none/a.txt", bytes_from_text("x"), coerce("create" to WriteMode))), call index.problemOf(coerce(call @skate.io.File.inspect(g17) to Result<FileDetails | null, FileError | WriteError>)), {
         let matched%17: Result<FileDetails | null, FileError> = call @skate.io.File.inspect(g17)
         if(test(matched%17 is FileError), {
             let error%18: FileError = downcast(matched%17 to FileError)
             call @skate.io.FileError.message(error%18)
         }, if(true, "inspected", unreachable))
-    }, call index.described(g16), call index.problemOf(call @skate.io.File.write(g19, bytes_from_text("x"), coerce("replace" to WriteMode))), call index.described("out/a.txt"), call index.described(g15), call index.described("shelf"), call index.described("shelf/"), call index.described("shelf/link"), call index.problemOf(coerce(call @skate.io.File.inspect("shelf/out") to Result<FileDetails | null, WriteError | FileError>)) }
+    }, call index.described(g16), call index.problemOf(call @skate.io.File.write(g19, bytes_from_text("x"), coerce("replace" to WriteMode))), call index.described("out/a.txt"), call index.described(g15), call index.described("shelf"), call index.described("shelf/"), call index.described("shelf/link"), call index.problemOf(coerce(call @skate.io.File.inspect("shelf/out") to Result<FileDetails | null, FileError | WriteError>)) }
 }
 
 fn index.secret(): string {

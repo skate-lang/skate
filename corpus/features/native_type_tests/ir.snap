@@ -19,9 +19,9 @@ dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Dat
 dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.named(value%0: Lock | EncryptionKey | SigningKey | VerifyingKey): string {
+fn index.named(value%0: EncryptionKey | SigningKey | VerifyingKey | Lock): string {
     return {
-        let matched%1: Lock | EncryptionKey | SigningKey | VerifyingKey = value%0
+        let matched%1: EncryptionKey | SigningKey | VerifyingKey | Lock = value%0
         if(test(matched%1 is EncryptionKey), "EncryptionKey", if(test(matched%1 is SigningKey), "SigningKey", if(test(matched%1 is VerifyingKey), "VerifyingKey", if(test(matched%1 is Lock), "Lock", unreachable))))
     }
 }
@@ -49,10 +49,10 @@ fn index.main(): { encryption: string, lock: string, signing: string, verifying:
         if(is_failure(result%9), panic("a free lock", cause: result%9), unwrap_ok(result%9))
     }
     return {
-        let written%11: string = call index.named(coerce(encryption%5 to Lock | EncryptionKey | SigningKey | VerifyingKey))
-        let written%12: string = call index.named(coerce(signing%1 to Lock | EncryptionKey | SigningKey | VerifyingKey))
-        let written%13: string = call index.named(coerce(call @skate.crypto.SigningKey.verifyingKey(signing%1) to Lock | EncryptionKey | SigningKey | VerifyingKey))
-        let written%14: string = call index.named(coerce(held%10 to Lock | EncryptionKey | SigningKey | VerifyingKey))
+        let written%11: string = call index.named(coerce(encryption%5 to EncryptionKey | SigningKey | VerifyingKey | Lock))
+        let written%12: string = call index.named(coerce(signing%1 to EncryptionKey | SigningKey | VerifyingKey | Lock))
+        let written%13: string = call index.named(coerce(call @skate.crypto.SigningKey.verifyingKey(signing%1) to EncryptionKey | SigningKey | VerifyingKey | Lock))
+        let written%14: string = call index.named(coerce(held%10 to EncryptionKey | SigningKey | VerifyingKey | Lock))
         record { written%11, written%14, written%12, written%13 }
     }
 }

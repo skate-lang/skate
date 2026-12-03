@@ -90,7 +90,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
     }
     let header%23: Header = {
         let result%22: Result<Header, Forbidden> = {
-            let result%21: Result<Header, DecodeError | InvalidJson> = {
+            let result%21: Result<Header, InvalidJson | DecodeError> = {
                 let arg0%17: Header = type Header
                 let arg1%18: string = headerText%16
                 let arg2%19: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%17, arg1%18)
@@ -127,7 +127,7 @@ fn index.verify(key%0: Secret<bytes>, token%1: string): Result<Claims, Forbidden
         }, unwrap_ok(result%26))
     }
     return {
-        let result%32: Result<Claims, DecodeError | InvalidJson> = {
+        let result%32: Result<Claims, InvalidJson | DecodeError> = {
             let arg0%28: Claims = type Claims
             let arg1%29: string = claimsText%27
             let arg2%30: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%28, arg1%29)
@@ -180,11 +180,11 @@ fn index.decoded#1(error%0: InvalidBase64): Result<never, Forbidden> {
     return failure(Forbidden { "not a valid token" }) @872
 }
 
-fn index.verify#1(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
+fn index.verify#1(error%0: InvalidJson | DecodeError): Result<never, Forbidden> captures [refused%1: Forbidden] {
     return failure(refused%1) @2025
 }
 
-fn index.verify#2(error%0: DecodeError | InvalidJson): Result<never, Forbidden> captures [refused%1: Forbidden] {
+fn index.verify#2(error%0: InvalidJson | DecodeError): Result<never, Forbidden> captures [refused%1: Forbidden] {
     return failure(refused%1) @2228
 }
 

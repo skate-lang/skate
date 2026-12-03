@@ -19,15 +19,15 @@ dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.Dat
 dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
 dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
 
-fn index.took(result%0: Result<Lock, ConnectError | CommandError | LockBusy>): string {
+fn index.took(result%0: Result<Lock, LockBusy | ConnectError | CommandError>): string {
     if {
-        let tested%1: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        let tested%1: Result<Lock, LockBusy | ConnectError | CommandError> = result%0
         test(tested%1 is LockBusy)
     } {
         return "busy"
     }
     if {
-        let tested%2: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        let tested%2: Result<Lock, LockBusy | ConnectError | CommandError> = result%0
         and(test(tested%2 is ConnectError), {
             let failed%3: ConnectError = downcast(tested%2 to ConnectError)
             true
@@ -36,7 +36,7 @@ fn index.took(result%0: Result<Lock, ConnectError | CommandError | LockBusy>): s
         return add("connect: ", call @skate.errors.ConnectError.message(failed%3))
     }
     if {
-        let tested%4: Result<Lock, ConnectError | CommandError | LockBusy> = result%0
+        let tested%4: Result<Lock, LockBusy | ConnectError | CommandError> = result%0
         and(test(tested%4 is CommandError), {
             let failed%5: CommandError = downcast(tested%4 to CommandError)
             true
@@ -58,7 +58,7 @@ fn index.answered(result%0: Result<Response | Visitor | null, Error>): string {
         return add(to_text({
             let arg0%3: Response = call @skate.test.createResponse()
             let arg1%4: Error = coerce(busy%2 to Error)
-            let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+            let arg2%5: 'text' | 'json' = call @skate.http.answer#default.format(arg0%3, arg1%4)
             call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
         }.status#2), " SessionBusy")
     }
@@ -72,7 +72,7 @@ fn index.answered(result%0: Result<Response | Visitor | null, Error>): string {
         return add(to_text({
             let arg0%8: Response = call @skate.test.createResponse()
             let arg1%9: Error = coerce(failed%7 to Error)
-            let arg2%10: 'json' | 'text' = call @skate.http.answer#default.format(arg0%8, arg1%9)
+            let arg2%10: 'text' | 'json' = call @skate.http.answer#default.format(arg0%8, arg1%9)
             call @skate.http.Response.answer(arg0%8, arg1%9, arg2%10)
         }.status#2), " ConnectError")
     }
@@ -86,7 +86,7 @@ fn index.answered(result%0: Result<Response | Visitor | null, Error>): string {
         return add(add(to_text({
             let arg0%13: Response = call @skate.test.createResponse()
             let arg1%14: Error = failed%12
-            let arg2%15: 'json' | 'text' = call @skate.http.answer#default.format(arg0%13, arg1%14)
+            let arg2%15: 'text' | 'json' = call @skate.http.answer#default.format(arg0%13, arg1%14)
             call @skate.http.Response.answer(arg0%13, arg1%14, arg2%15)
         }.status#2), " "), call_required r3(failed%12))
     }

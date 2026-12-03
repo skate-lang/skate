@@ -10,7 +10,7 @@ fn index.answered(result%0: Result<Order, Error>): string {
             {
                 let arg0%3: Response = call @skate.test.createResponse()
                 let arg1%4: Error = failed%2
-                let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+                let arg2%5: 'text' | 'json' = call @skate.http.answer#default.format(arg0%3, arg1%4)
                 call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
             }
         }, if(test(matched%1 is Order), {
@@ -33,7 +33,7 @@ fn index.main(): { body: string, own: string, ownIsHttp: string } {
         let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4, arg5%6)
         call @skate.http.Request.create(arg0%1, arg1%2, arg2%5, arg3%3, arg4%4, arg5%6, arg6%7, type {})
     }
-    let own%13: Result<Order, DecodeError | InvalidJson> = {
+    let own%13: Result<Order, InvalidJson | DecodeError> = {
         let arg0%9: Order = type Order
         let arg1%10: string = broken%0
         let arg2%11: integer | null = call @skate.json.Json.decode#default.maxIssues(arg0%9, arg1%10)
@@ -47,7 +47,7 @@ fn index.main(): { body: string, own: string, ownIsHttp: string } {
         let arg3%17: Validator<Order> | null = call @skate.http.decodeJson#default.rules(arg0%14, arg1%15, arg2%16)
         call @skate.http.Request.decodeJson(arg0%14, type Order, arg2%16, arg3%17)
     } to Result<Order, Error>)), call index.answered(coerce(own%13 to Result<Order, Error>)), {
-        let matched%18: Result<Order, DecodeError | InvalidJson> = own%13
+        let matched%18: Result<Order, InvalidJson | DecodeError> = own%13
         if(test(matched%18 is HttpError), "yes", if(test(matched%18 is Error), "no", if(test(matched%18 is Order), "decoded", unreachable)))
     } }
 }

@@ -628,6 +628,7 @@ fn analyze_rest(
     cycles::report(program, &tables, &needs, &mut analysis);
     resolve::report_unreachable(program, &tables, &mut analysis);
     let mut signatures = signatures::Signatures::restore(signatures, parsed);
+    signatures.types.settle_std_orders();
     let decls = signatures.types.decls().count();
     let top_level = signatures::declare(rest, &analysis, &mut signatures, defs);
     signatures::lower(rest, &mut analysis, &mut signatures, top_level, defs);

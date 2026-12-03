@@ -549,6 +549,12 @@ unicode_names/rejects/hangul_filler: a Hangul filler, a letter that shows as not
 unicode_names/rejects/joiner_in_a_name: a zero-width joiner inside a name is refused, though Unicode counts it as part of a word -> error E0018
 unicode_names/rejects/ligature: a ligature in a name is refused, and the fix writes its letters -> error E0019
 unicode_names/rejects/mark_first: a name can't start with an accent on its own -> error E0011
+union_order: a union is the same type whatever order its members are written in -> 'no 7/the disk is full/ok'
+union_order/rejects/joined_in_branch_order: two branches joined into a union are shown in the order the branches are written -> error E0304
+union_order/rejects/program_order_over_std: a union the program writes is shown in its order, though the standard library wrote it the other way round -> error E0304
+union_order/rejects/std_type_written_first: a message shows a union as it was written, the standard library's type before the program's own -> error E0304
+union_order/rejects/std_type_written_last: a message shows a union as it was written, the program's own type before the standard library's -> error E0304
+union_order/rejects/whats_left_keeps_its_order: what's left of a union after a test is shown in the order the union was written -> error E0304
 unions: unions of named types and of literals, with `null` joining one, and fields, properties and `self` functions read or called through the union -> { described: 'paid by card 4242/paid by Deutsche', dispatched: 'paid by card 4242/unpaid', generic: '7', greeted: 'hello Ada', holder: 'Ada/Bo', inherited: 'Ada/Bo', initial: 'ADA/DEUTSCHE', matched: '4242/Deutsche', nickname: 'Amazing/n/a', status: 'green/amber' }
 unions/rejects/call_on_a_nullable: calling a `self` function on a value that might be `null` is refused the same way, not as a missing function -> error E0338
 unions/rejects/differing_parameters: a `self` function called through a union needs the same parameters on every alternative -> error E0348

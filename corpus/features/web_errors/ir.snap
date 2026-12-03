@@ -42,7 +42,7 @@ fn index.invalid(): string {
         call @skate.http.Request.create(arg0%0, arg1%1, arg2%4, arg3%2, arg4%3, arg5%5, arg6%6, type {})
     }
     let answered%14: Response = {
-        let matched%12: Result<NewEntry, UnsupportedMediaType | InvalidBody | InvalidJsonBody> = {
+        let matched%12: Result<NewEntry, UnsupportedMediaType | InvalidJsonBody | InvalidBody> = {
             let arg0%8: Request = request%7
             let arg1%9: NewEntry = type NewEntry
             let arg3%10: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
@@ -51,7 +51,7 @@ fn index.invalid(): string {
         }
         if(test(matched%12 is Error), {
             let failed%13: Error = downcast(matched%12 to Error)
-            call @skate.http.Response.answer(call @skate.test.createResponse(), failed%13, coerce("json" to 'json' | 'text'))
+            call @skate.http.Response.answer(call @skate.test.createResponse(), failed%13, coerce("json" to 'text' | 'json'))
         }, if(true, call @skate.test.createResponse(), unreachable))
     }
     return call index.sent(answered%14)
@@ -64,20 +64,20 @@ fn index.main(): { extended: string, invalid: string, json: string, logged: stri
     let serverText%6: string = call index.sent({
         let arg0%3: Response = call @skate.test.createResponse()
         let arg1%4: Error = coerce(full%1 to Error)
-        let arg2%5: 'json' | 'text' = call @skate.http.answer#default.format(arg0%3, arg1%4)
+        let arg2%5: 'text' | 'json' = call @skate.http.answer#default.format(arg0%3, arg1%4)
         call @skate.http.Response.answer(arg0%3, arg1%4, arg2%5)
     })
-    let serverJson%7: string = call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(full%1 to Error), coerce("json" to 'json' | 'text')))
+    let serverJson%7: string = call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(full%1 to Error), coerce("json" to 'text' | 'json')))
     return {
         let written%11: string = call @skate.array.string[].join(statuses%2, "/")
         let written%12: string = call index.statusOf(coerce(MissingEntry { "no entry 7", 7: integer } to HttpError))
         let written%13: string = call index.sent({
             let arg0%8: Response = call @skate.test.createResponse()
             let arg1%9: Error = coerce(missing%0 to Error)
-            let arg2%10: 'json' | 'text' = call @skate.http.answer#default.format(arg0%8, arg1%9)
+            let arg2%10: 'text' | 'json' = call @skate.http.answer#default.format(arg0%8, arg1%9)
             call @skate.http.Response.answer(arg0%8, arg1%9, arg2%10)
         })
-        let written%14: string = call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(missing%0 to Error), coerce("json" to 'json' | 'text')))
+        let written%14: string = call index.sent(call @skate.http.Response.answer(call @skate.test.createResponse(), coerce(missing%0 to Error), coerce("json" to 'text' | 'json')))
         let written%15: string = call index.invalid()
         let written%16: string = serverText%6
         let written%17: string = serverJson%7

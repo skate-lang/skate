@@ -1835,7 +1835,7 @@ impl Checker<'_> {
         // An element read gives `T | null`, which is about the absent
         // element, not about `/=`.
         let null = self.sig.types.null;
-        let members = self.sig.types.members(ty);
+        let members = self.sig.types.order_members(ty);
         let element = members.contains(&null);
         let ty = self
             .sig
@@ -3015,7 +3015,7 @@ impl Checker<'_> {
         let narrows = self.narrowable(node).is_some();
         let types = &mut self.sig.types;
         let null = types.null;
-        let members = types.members(found);
+        let members = types.order_members(found);
         if members.contains(&null) {
             let rest: Vec<TypeId> = members.iter().copied().filter(|&m| m != null).collect();
             let only_null = rest.is_empty();
@@ -4252,7 +4252,7 @@ impl Checker<'_> {
             let _ = self.infer(right);
             return self.error_expr(node);
         }
-        let members = types.members(value.ty);
+        let members = types.order_members(value.ty);
         if !members.contains(&types.null) {
             let found = types.display(value.ty);
             self.analysis
@@ -4458,7 +4458,7 @@ impl Checker<'_> {
         }
         let mut nullable = false;
         if null_safe {
-            let members = types.members(base_ty);
+            let members = types.order_members(base_ty);
             if members.contains(&types.null) {
                 nullable = true;
                 let null = types.null;
@@ -7371,7 +7371,7 @@ impl Checker<'_> {
             (TypeKind::Union(ps), _) => {
                 // `$Item | null` against `User | null`: bind the variable
                 // to what's left once the other members are removed.
-                let actual_members = self.sig.types.members(actual);
+                let actual_members = self.sig.types.order_members(actual);
                 let fixed: Vec<TypeId> = ps
                     .iter()
                     .copied()

@@ -219,6 +219,29 @@ fn a_file_that_exports_nothing_says_so() {
     );
 }
 
+/// A constant's type, worked out rather than written beside it, shows a
+/// union in the order the file wrote it: the program's own type first
+/// here, where the standard library's would sort first.
+#[test]
+fn a_union_is_shown_as_written() {
+    let folder = copy_shelf("union-order");
+    write(
+        &folder,
+        "src/lib/lookups.sk8",
+        "import @skate.errors [SimpleError];\n\n\
+         export type NotFound extends Error = {\n    id: integer,\n    \
+         getter message: string = (self) => `no {self.id}`,\n};\n\n\
+         export constant pick = (missing: boolean): NotFound | SimpleError =>\n    \
+         (missing) ? NotFound({ id: 1 }) : SimpleError({ reason: 'broken' });\n\n\
+         export constant fallback = pick(true);\n",
+    );
+    let page = render(&folder.join("src/lib/lookups.sk8"));
+    assert!(
+        page.contains("```sk8\nconstant fallback: NotFound | SimpleError\n```"),
+        "{page}"
+    );
+}
+
 /// A library's file is named as a dependent imports it: its `index` by
 /// the package's name, another exported file by the name and its path,
 /// and a file it doesn't export by the same, with its import inside the

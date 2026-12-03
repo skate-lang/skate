@@ -243,6 +243,13 @@ do for you.
 
 ### Other changes
 
+- **A union is shown in the order your code wrote it**, in messages,
+  hover and the docs: `Result<string, NotFound | SimpleError>` used to
+  be shown as `Result<string, SimpleError | NotFound>`, the standard
+  library's types always first. A union the checker works out keeps the
+  order of the one it came from, and two branches joined show the
+  first branch's members first. The order still doesn't change the
+  type.
 - **A database's JSON column is parsed checking the request's memory
   limit as it grows**, as a request's body is: 8MB of `[1,1,…]`, whose
   tree is many times its text, held about 516MB under a 128MB limit
