@@ -31,8 +31,9 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use regex::Regex;
-use skate_route::{Pattern, Relation, Segment};
+use skate_route::{Relation, Segment};
+
+use super::Compiled;
 
 /// Whether the route at a place takes a path, given its raw segments:
 /// what taking it gave, or `None`.
@@ -41,7 +42,7 @@ pub(crate) type Takes<'a, T, E> = dyn FnMut(usize, &[&str]) -> Result<Option<T>,
 /// A route as the tree knows it.
 pub(crate) struct Route {
     pub method: String,
-    pub compiled: Rc<(Pattern, Regex)>,
+    pub compiled: Rc<Compiled>,
 }
 
 /// What a path finds.
@@ -308,10 +309,9 @@ mod tests {
 
     fn route(method: &str, source: &str) -> Route {
         let pattern = skate_route::parse(source).unwrap_or_else(|e| panic!("{source}: {e:?}"));
-        let regex = Regex::new(&pattern.regex()).expect("a regex");
         Route {
             method: method.to_string(),
-            compiled: Rc::new((pattern, regex)),
+            compiled: Rc::new(Compiled::new(pattern)),
         }
     }
 
@@ -332,7 +332,8 @@ mod tests {
         let mut asked = Vec::new();
         let found = tree
             .find::<(), ()>(path, method, &mut |i, _| {
-                let (pattern, regex) = &*tree.routes[i].compiled;
+                let pattern = &tree.routes[i].compiled.0;
+                let regex = regex::Regex::new(&pattern.regex()).expect("a regex");
                 asked.push(pattern.source.clone());
                 Ok((regex.is_match(path) && !refuses(&pattern.source, path)).then_some(()))
             })

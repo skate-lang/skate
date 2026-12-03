@@ -48,13 +48,36 @@ pub(crate) const NATIVES: Natives = &[
 const KIND: &str = "Route";
 
 thread_local! {
-    /// Patterns parsed and compiled, by their text, while they're among
-    /// the most recently used ([`crate::recent`]).
-    static COMPILED: RefCell<Recent<Rc<(Pattern, Regex)>>> = RefCell::new(Recent::new());
+    /// Patterns parsed, by their text, while they're among the most
+    /// recently used ([`crate::recent`]).
+    static COMPILED: RefCell<Recent<Rc<Compiled>>> = RefCell::new(Recent::new());
 }
 
-/// The pattern and its regex, parsed once per thread.
-fn compiled(source: &str) -> Result<Rc<(Pattern, Regex)>, Trap> {
+/// A parsed pattern, and its regex once something has needed it: most
+/// routes a tree finds never do, since their values are read straight
+/// from the path, so a worker's first dispatch compiles only the regexes
+/// of routes that need one.
+pub(crate) struct Compiled(pub Pattern, std::cell::OnceCell<Regex>);
+
+impl Compiled {
+    pub(crate) fn new(pattern: Pattern) -> Compiled {
+        Compiled(pattern, std::cell::OnceCell::new())
+    }
+
+    /// The pattern's regex, compiled the first time it's asked for.
+    fn regex(&self) -> Result<&Regex, Trap> {
+        if let Some(regex) = self.1.get() {
+            return Ok(regex);
+        }
+        let source = &self.0.source;
+        let regex = Regex::new(&self.0.regex())
+            .map_err(|error| panic(format!("`{source}` couldn't be compiled: {error}")))?;
+        Ok(self.1.get_or_init(|| regex))
+    }
+}
+
+/// The pattern, parsed once per thread.
+fn compiled(source: &str) -> Result<Rc<Compiled>, Trap> {
     if let Some(found) = COMPILED.with(|c| c.borrow_mut().find(source)) {
         return Ok(found);
     }
@@ -64,11 +87,9 @@ fn compiled(source: &str) -> Result<Rc<(Pattern, Regex)>, Trap> {
             error.message
         ))
     })?;
-    let regex = Regex::new(&pattern.regex())
-        .map_err(|error| panic(format!("`{source}` couldn't be compiled: {error}")))?;
-    let pair = Rc::new((pattern, regex));
-    COMPILED.with(|c| c.borrow_mut().insert(source.to_string(), pair.clone()));
-    Ok(pair)
+    let parsed = Rc::new(Compiled::new(pattern));
+    COMPILED.with(|c| c.borrow_mut().insert(source.to_string(), parsed.clone()));
+    Ok(parsed)
 }
 
 /// A route: its pattern is its `settings`, its parameters' type its
@@ -207,6 +228,15 @@ impl Positions {
     }
 }
 
+/// Whether a pattern's parts hold a regex of the author's: `:id(\d+)`.
+fn has_constraint(parts: &[skate_route::Part]) -> bool {
+    parts.iter().any(|part| match part {
+        skate_route::Part::Capture { regex, .. } => regex.is_some(),
+        skate_route::Part::Group { parts, .. } => has_constraint(parts),
+        skate_route::Part::Text(_) => false,
+    })
+}
+
 /// The field names of a record type, in its layout's order.
 fn field_names(vm: &Vm<'_>, ty: &TypeDesc) -> Vec<String> {
     let TypeDesc::Record { tag, .. } = ty else {
@@ -239,6 +269,12 @@ fn has_default(vm: &Vm<'_>, ty: &TypeDesc, at: usize) -> bool {
 /// built at run time.
 fn new_route(vm: &Vm<'_>, source: String, ty: TypeDesc) -> Result<Value, Trap> {
     let pair = compiled(&source)?;
+    // A constraint is the only part whose regex may be too large to
+    // compile, so a route with one compiles it now, where it's made,
+    // rather than when a request first needs it.
+    if has_constraint(&pair.0.parts) {
+        pair.regex()?;
+    }
     let names: Vec<String> = pair.0.params().into_iter().map(|p| p.name).collect();
     let fields = field_names(vm, &ty);
     for name in &names {
@@ -291,8 +327,8 @@ fn create(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// parameter as an array, an absent optional one left out. `None` when the
 /// path doesn't match.
 fn captures(source: &str, raw_path: &str) -> Result<Option<Value>, Trap> {
-    let pair = compiled(source)?;
-    Ok(values(&pair.0, &pair.1, raw_path))
+    let pattern = compiled(source)?;
+    Ok(values(&pattern.0, pattern.regex()?, raw_path))
 }
 
 /// [`captures`] for a pattern already compiled.
@@ -484,7 +520,7 @@ fn find_conflicts(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// Every pair of routes for one method that conflict, as `(later,
 /// earlier)` by their places, in the order of the later and then the
 /// earlier: only the pairs some path could match both of are compared.
-fn conflicting(methods: &[Value], patterns: &[Rc<(Pattern, Regex)>]) -> Vec<(usize, usize)> {
+fn conflicting(methods: &[Value], patterns: &[Rc<Compiled>]) -> Vec<(usize, usize)> {
     let mut by_method: IndexMap<&str, Vec<usize>> = IndexMap::new();
     for (i, method) in methods.iter().enumerate() {
         by_method.entry(method.as_str()).or_default().push(i);
@@ -885,8 +921,8 @@ fn find(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         if let Reading::Direct { tag, fields } = &index.readings[i] {
             return Ok(read_directly(*tag, fields, segments));
         }
-        let (pattern, regex) = &*index.tree.route(i).compiled;
-        match values(pattern, regex, raw_path) {
+        let pattern = &index.tree.route(i).compiled;
+        match values(&pattern.0, pattern.regex()?, raw_path) {
             Some(values) => decoded(vm, &index.types[i], &values),
             None => Ok(None),
         }
