@@ -1,8 +1,9 @@
 //! `url_parse` reads strangers' text as an absolute URL, as `Url.parse`
 //! and an HTTP client's redirects do. A URL it reads has a scheme of
 //! `http` or `https`, a host in lower case with only the characters a
-//! host may have, a port from 1 to 65535 and a path starting `/`; and
-//! written back from its parts, it reads again as the same parts.
+//! host may have (`_` among them, as a `Host` header allows), a port
+//! from 1 to 65535 and a path starting `/`; and written back from its
+//! parts, it reads again as the same parts.
 
 #![no_main]
 
@@ -26,7 +27,7 @@ fuzz_target!(|data: &[u8]| {
         parts
             .host
             .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-.[]:".contains(c)),
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "-._[]:".contains(c)),
         "{text:?}: host {:?}",
         parts.host
     );
