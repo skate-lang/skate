@@ -11,6 +11,7 @@ import @skate.http [Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.toml [Toml];
+import assets [codeFont, drawing, headingFont];
 import index [respond, site];
 import site [Links, Site];
 
@@ -307,6 +308,13 @@ describe('the homepage', () => {
                 `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
             );
             assertEqual(sent.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+        }
+    });
+    test('names the fonts and the drawing in site.css where they are served', () => {
+        constant css = readText(get('/site.css'));
+        for (constant asset in [headingFont, codeFont, drawing]) {
+            assert(css.contains(`url({asset.path})`));
+            assertEqual(get(asset.path).status, 200);
         }
     });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
