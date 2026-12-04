@@ -150,7 +150,10 @@ on is written down as it lands. A release follows these steps in order.
     writes `docs/docs.sk8r`, and `skate build homepage/skate.toml` with
     the tag's programs writes the homepage's. Where they're deployed is
     kept outside this repository; the production domains are still
-    placeholders (`DOC_DOMAIN`, `PARK_DOMAIN`).
+    placeholders (`DOC_DOMAIN`, `HOME_DOMAIN`, `PARK_DOMAIN`), and
+    each site's `[profiles.production.http]` lists its domain in
+    `hosts` and, behind a proxy, needs `trustedProxies`,
+    `forwardedHeader` and `scheme` (commented there).
 
 ### After
 

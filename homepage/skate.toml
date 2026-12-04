@@ -36,3 +36,18 @@ packages = 'https://PARK_DOMAIN'
 # Park 8902 and the status page 8903.
 [profiles.development.server]
 address = '127.0.0.1:8900'
+
+# The host names the homepage answers to: `skate serve` refuses to
+# start `production` with none, and answers any other `Host` with 421.
+# Like the docs and Park above, its domain is a placeholder until it's
+# decided.
+[profiles.production.http]
+hosts = ['HOME_DOMAIN']
+# Behind a proxy such as nginx, the deployment also names the proxy,
+# the header it names the client in, and how visitors reach it, the
+# scheme `request.url` and the page's links are built with (no header
+# is read for it):
+#
+#   trustedProxies = ['127.0.0.1']
+#   forwardedHeader = 'x-forwarded-for'
+#   scheme = 'https'

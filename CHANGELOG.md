@@ -641,6 +641,11 @@ do for you.
   `[dependencies]` line that uses a library there. `skate run <name>` and `skate package` still mean the nearest
   `skate.toml` above the folder they're run in.
 
+- **`skate init`'s web app README says what production needs**: the
+  host names under `[http] hosts`, and behind a proxy the profile's
+  `trustedProxies`, `forwardedHeader` and `scheme`, so a new app's
+  first production start isn't refused.
+
 - **A project's source folder can't be another project's folder.**
   `skate init` refuses one (E0777), suggesting a folder inside it or
   beside it, and a `skate.toml` already in another's source folder

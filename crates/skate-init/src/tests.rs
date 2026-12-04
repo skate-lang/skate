@@ -78,6 +78,49 @@ fn each_starter_names_the_running_skate() {
     }
 }
 
+/// The web starter's README gives the settings production needs: its
+/// TOML, added to the starter's `skate.toml`, is read without a word,
+/// lists the host names the bare starter is refused for (E0779), and
+/// trusts a proxy with the scheme its clients reach it by.
+#[test]
+fn the_web_readme_gives_what_production_needs() {
+    let written = files(&Kind::Web, "app");
+    let text = |path: &str| {
+        written
+            .iter()
+            .find(|file| file.path == path)
+            .unwrap()
+            .text
+            .clone()
+    };
+    let production = |toml: &str| {
+        let read = skate_config::read_text(toml);
+        assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+        read.config.profile("production").unwrap().clone()
+    };
+    let bare = production(&text("skate.toml"));
+    assert_eq!(
+        bare.check_serving()
+            .iter()
+            .map(|refusal| refusal.code.as_str())
+            .collect::<Vec<_>>(),
+        ["E0779"]
+    );
+    let readme = text("README.md");
+    let blocks: Vec<&str> = readme
+        .split("```toml\n")
+        .skip(1)
+        .map(|block| block.split("```").next().unwrap())
+        .collect();
+    assert_eq!(blocks.len(), 2, "{readme}");
+    let served = production(&format!("{}\n{}", text("skate.toml"), blocks.join("\n")));
+    assert!(served.check_serving().is_empty());
+    assert_eq!(served.hosts, ["example.com", "www.example.com"]);
+    assert_eq!(served.proxies.trusted.len(), 1);
+    assert!(served.proxies.header.is_some());
+    assert!(served.proxies.scheme.is_some());
+}
+
 /// The library's name is filled in everywhere the starter spells
 /// `@scope.name`, and the README's title is the directory's name.
 #[test]
