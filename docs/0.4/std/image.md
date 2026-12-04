@@ -73,10 +73,14 @@ camera's orientation tag, and everything else in the file is
 dropped. Colours are kept as the file has them; converting a file's
 own colour profile to sRGB is **(later)**.
 
-A picture with more than `maxPixels` pixels, or wider or taller than
-32,767, is refused from its header before any memory is taken for
-it, and one that would pass the request's memory limit stops the
-request as any other value would.
+A picture with more than `maxPixels` pixels is refused from its
+header, as `'tooLarge'`, before any memory is taken for it: raise
+`maxPixels` to read a larger one, such as a long panorama
+(`maxPixels = 40_000_000` reads one 20,000 by 2,000). A side longer
+than 65,535 is refused the same way, whatever `maxPixels` says: it's
+the most a JPEG can hold, so every `Image` can be written as one. A
+picture that would pass the request's memory limit stops the request
+as any other value would.
 
 #### width {#Image.width}
 
@@ -112,9 +116,10 @@ constant resize = (self: Image, width: integer, height: integer, fit: Fit, enlar
 The picture fitted to a box of `width` by `height`, resampled with
 Lanczos3. Its shape is never distorted. A picture smaller than the
 box isn't enlarged unless `enlarge` says so: under `'cover'` it's
-cropped to the box's shape at its own size instead. A size below 1
-panics. To fix only the width, give the picture's own height with
-`'inside'`: `resize(1600, photo.height, 'inside')`.
+cropped to the box's shape at its own size instead. A size below 1,
+or a side above 65,535 (the longest an `Image` has), panics. To fix
+only the width, give the picture's own height with `'inside'`:
+`resize(1600, photo.height, 'inside')`.
 
 #### toJpeg {#Image.toJpeg}
 

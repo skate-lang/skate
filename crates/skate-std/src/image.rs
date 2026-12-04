@@ -34,9 +34,15 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.image.Image.toPng", to_png),
 ];
 
-/// The widest or tallest picture read: a panorama past it is refused by
-/// Skate's rule and message, not a decoder's.
-const MAX_SIDE: u32 = 32_767;
+/// The widest or tallest picture read or made: the most a JPEG's header
+/// can hold (its frame header keeps each side in 16 bits, as GIF's
+/// does). A PNG's sides take 31 bits and an animated WebP's canvas 24,
+/// so what this refuses is a PNG or WebP no JPEG could hold. Holding
+/// every `Image` to it keeps [`to_jpeg`] from failing: an upload can't
+/// make a picture that can be read but not written. The number of
+/// pixels, `maxPixels`, is the limit that counts; this one is checked
+/// by Skate, with its own message, before a decoder sees the pixels.
+const MAX_SIDE: u32 = 65_535;
 
 /// Pixels as `parse` holds them: RGBA, four bytes each.
 const CHANNELS: usize = 4;
@@ -198,7 +204,7 @@ fn decode(
     }
     if width > MAX_SIDE || height > MAX_SIDE {
         return Ok(Decoded::TooLarge(format!(
-            "the picture is {width}×{height}: neither side may be more than {MAX_SIDE}"
+            "the picture is {width}×{height}: a side may be at most {MAX_SIDE} pixels, the most a JPEG can hold; send a smaller picture"
         )));
     }
     let count = u64::from(width) * u64::from(height);
@@ -322,23 +328,29 @@ fn plan(source: (u32, u32), target: (u32, u32), cover: bool, enlarge: bool) -> P
     }
 }
 
+/// The box `resize` is asked for, as sides it can make: each from 1 to
+/// [`MAX_SIDE`], or the reason it panics.
+fn check_box(width: i64, height: i64) -> Result<(u32, u32), String> {
+    if width < 1 || height < 1 {
+        return Err(format!(
+            "can't resize to {width}×{height}: both sides have to be at least 1"
+        ));
+    }
+    let side = |n: i64| u32::try_from(n).ok().filter(|n| *n <= MAX_SIDE);
+    match (side(width), side(height)) {
+        (Some(width), Some(height)) => Ok((width, height)),
+        _ => Err(format!(
+            "can't resize to {width}×{height}: a side may be at most {MAX_SIDE} pixels, the most a JPEG can hold; pick a smaller box"
+        )),
+    }
+}
+
 /// `image.resize(width, height, fit, enlarge)`.
 fn resize(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let source = read_pixels(vm, vm.arg(args, 0))?;
     let target_width = vm.arg(args, 1).as_int();
     let target_height = vm.arg(args, 2).as_int();
-    if target_width < 1 || target_height < 1 {
-        return Err(panic(format!(
-            "can't resize to {target_width}×{target_height}: both sides have to be at least 1"
-        )));
-    }
-    let side = |n: i64| u32::try_from(n).ok().filter(|n| *n <= MAX_SIDE);
-    let (Some(target_width), Some(target_height)) = (side(target_width), side(target_height))
-    else {
-        return Err(panic(format!(
-            "can't resize to {target_width}×{target_height}: neither side may be more than {MAX_SIDE}"
-        )));
-    };
+    let (target_width, target_height) = check_box(target_width, target_height).map_err(panic)?;
     let cover = vm.arg(args, 3).as_str() == "cover";
     let enlarge = matches!(vm.arg(args, 4), Value::Bool(true));
     let plan = plan(
@@ -540,6 +552,56 @@ mod tests {
             parse_for_fuzzing(&png, 8)
                 .unwrap_err()
                 .contains("more than `maxPixels` (8)")
+        );
+    }
+
+    /// A PNG `width` pixels wide and one tall, all black.
+    fn png_row(width: u32) -> Vec<u8> {
+        let mut png = Vec::new();
+        image::codecs::png::PngEncoder::new(&mut png)
+            .write_image(
+                &vec![0u8; width as usize * 3],
+                width,
+                1,
+                ExtendedColorType::Rgb8,
+            )
+            .unwrap();
+        png
+    }
+
+    /// A side may be as long as a JPEG's: 65,535 is read and 65,536 is
+    /// refused from the header, whatever `maxPixels` allows. 32,768, one
+    /// past the side once allowed, is read.
+    #[test]
+    fn a_side_may_be_as_long_as_a_jpegs() {
+        assert_eq!(parse_for_fuzzing(&png_row(32_768), 32_768), Ok((32_768, 1)));
+        assert_eq!(parse_for_fuzzing(&png_row(65_535), 65_535), Ok((65_535, 1)));
+        assert_eq!(
+            parse_for_fuzzing(&png_row(65_536), 25_000_000),
+            Err(String::from(
+                "the picture is 65536×1: a side may be at most 65535 pixels, the most a JPEG can hold; send a smaller picture"
+            ))
+        );
+    }
+
+    /// `resize` makes a side up to 65,535 long, and panics one past it,
+    /// for either side.
+    #[test]
+    fn a_box_may_be_as_long_as_a_jpeg() {
+        assert_eq!(check_box(65_535, 1), Ok((65_535, 1)));
+        assert_eq!(check_box(1, 65_535), Ok((1, 65_535)));
+        let refused = |width, height| {
+            format!(
+                "can't resize to {width}×{height}: a side may be at most 65535 pixels, the most a JPEG can hold; pick a smaller box"
+            )
+        };
+        assert_eq!(check_box(65_536, 1), Err(refused(65_536, 1)));
+        assert_eq!(check_box(1, 65_536), Err(refused(1, 65_536)));
+        assert_eq!(
+            check_box(0, 1),
+            Err(String::from(
+                "can't resize to 0×1: both sides have to be at least 1"
+            ))
         );
     }
 }
