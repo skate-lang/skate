@@ -161,9 +161,16 @@ constant handleSignIn = (
 ): Result<Response, Error> => {
     // snippet: sign-in
     constant form = try request.decodeForm(SignIn);
+
+    // An unknown email gives null, and the hash check runs anyway, so the
+    // time taken doesn't say whether the account exists.
     constant stored = try findPasswordHash(context.db, form.email);
     constant checked = try verifyPassword(form.password, stored);
+    // 'correct', 'outdated' (right, but due a fresh hash) or 'incorrect'.
     fail Forbidden({ reason: 'wrong email or password' }) if (checked == 'incorrect');
+
+    // The lock keeps two requests from changing one session at once, and
+    // renew gives it a new id, so one from before sign-in can't follow.
     constant session = try context.sessions.lock(request);
     constant saved = try session.save(response, Visitor({ email: form.email }), renew = true);
     return ok(saved.redirect('/'));
