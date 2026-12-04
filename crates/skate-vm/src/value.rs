@@ -904,9 +904,10 @@ const LONG_TEXT: usize = 64;
 /// address and how deep it was met. A value can hold one part many times
 /// over: `a = [a, a]` forty times is 41 arrays with 2^40 paths through
 /// them, and hashing a part once per path to it took as long as those
-/// paths, not the parts.
+/// paths, not the parts. Made only when a key holds a shared part, so
+/// a key of plain text or a number costs no table.
 #[derive(Default)]
-struct KnownHashes(HashMap<(usize, usize), u64>);
+struct KnownHashes(Option<HashMap<(usize, usize), u64>>);
 
 /// A hasher for one part of a key, keyed once per process, so the
 /// hashes of what a client sends can't be chosen to collide.
@@ -959,12 +960,12 @@ fn hash_part(value: &Value, depth: usize, known: &mut KnownHashes) -> u64 {
         .find_shared()
         .filter(|_| depth > 0)
         .map(|at| (at, depth));
-    if let Some(hash) = place.and_then(|place| known.0.get(&place)) {
+    if let Some(hash) = place.and_then(|place| known.0.as_ref()?.get(&place)) {
         return *hash;
     }
     let hash = hash_contents(value, depth + 1, known);
     if let Some(place) = place {
-        known.0.insert(place, hash);
+        known.0.get_or_insert_with(HashMap::new).insert(place, hash);
     }
     hash
 }
