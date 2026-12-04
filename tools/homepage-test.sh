@@ -57,27 +57,28 @@ skate test homepage/skate.toml
 skate check homepage/examples/skate.toml
 skate test homepage/examples/skate.toml
 
-# The witness: the search handler returning the term, a string,
-# where an `Html` page belongs. The copy passes before it's broken, so
-# the refusal is the snippet's.
+# The witness: the total's match losing its `AmountOff` arm, which a
+# match over a `Coupon` can't do without. The copy passes before it's
+# broken, so the refusal is the snippet's.
 copy="$root/target/homepage-test/examples"
 rm -rf "$copy"
 mkdir -p "$(dirname "$copy")"
 cp -R homepage/examples "$copy"
 skate check "$copy/skate.toml" >/dev/null || fail "the examples app's copy in $copy doesn't pass before it's broken"
-good='return ok(response.setHtml(page));'
-bad='return ok(response.setHtml(term));'
-grep -qF "$good" "$copy/src/index.sk8" ||
-    fail "homepage/examples/src/index.sk8 no longer has \`$good\`: point this witness at another snippet line"
-sed "s/setHtml(page)/setHtml(term)/" "$copy/src/index.sk8" >"$copy/src/index.sk8.new"
+arm='        AmountOff => total - coupon.amount,'
+grep -qxF "$arm" "$copy/src/index.sk8" ||
+    fail "homepage/examples/src/index.sk8 no longer has \`$arm\`: point this witness at another snippet line"
+grep -vxF "$arm" "$copy/src/index.sk8" >"$copy/src/index.sk8.new"
 mv "$copy/src/index.sk8.new" "$copy/src/index.sk8"
-grep -qF "$bad" "$copy/src/index.sk8" || fail "the witness didn't break the snippet"
+if grep -qxF "$arm" "$copy/src/index.sk8"; then
+    fail "the witness didn't break the snippet"
+fi
 if report=$(skate check "$copy/skate.toml" 2>&1); then
     fail "a broken snippet passed \`skate check\`: the homepage could show code that doesn't compile"
 fi
 case "$report" in
-    *src/index.sk8*) ;;
-    *) fail "the broken snippet's refusal doesn't name its file:
+    *E0506*src/index.sk8*) ;;
+    *) fail "the broken snippet's refusal isn't the missing arm's, E0506, in its file:
 $report" ;;
 esac
 rm -rf "$copy"
