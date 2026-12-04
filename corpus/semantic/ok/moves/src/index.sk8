@@ -23,3 +23,17 @@ export constant repeated = (word: string, times: integer): string[] => {
     }
     return out;
 };
+
+// `items` is read by `[ ]` after the index is worked out, so passing it
+// to `length` isn't its last use: it's copied there, and never moves.
+export constant readLast = (items: string[]): string => items[items.length - 1] ?? 'none';
+
+export constant label = (n: integer): string => `#{n}`;
+
+// `i` is read by the store after the value is worked out, so passing it
+// to `label` isn't its last use either.
+export constant writeAt = (i: integer): string[] => {
+    mutable cells = ['', ''];
+    cells[i] = label(i);
+    return cells;
+};

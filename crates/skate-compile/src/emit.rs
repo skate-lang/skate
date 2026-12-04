@@ -1114,53 +1114,31 @@ impl Emitter<'_, '_> {
     }
 
     fn prim_op(&mut self, op: PrimOp, args: &[Expr], ty: TypeId, d: Reg) {
-        match op {
-            PrimOp::And | PrimOp::Or => {
-                self.expr_into(&args[0], d);
-                let jump = if op == PrimOp::And {
-                    Op::JumpIfFalse { r: d, off: Off(0) }
-                } else {
-                    Op::JumpIfTrue { r: d, off: Off(0) }
-                };
-                let to_end = self.jump(jump);
-                self.expr_into(&args[1], d);
-                self.patch(to_end);
-                return;
-            }
-            PrimOp::Iterate
-            | PrimOp::IteratorDone
-            | PrimOp::IteratorNext
-            | PrimOp::MapFromRecord
-            | PrimOp::MapEntries
-            | PrimOp::BytesFromText
-            | PrimOp::TextFromBytes
-            | PrimOp::SetFrom
-            | PrimOp::TemplateJoin
-            | PrimOp::SqlJoin => {
-                let name = match op {
-                    PrimOp::Iterate => "iterate",
-                    PrimOp::IteratorDone => "iterator_done",
-                    PrimOp::IteratorNext => "iterator_next",
-                    PrimOp::MapFromRecord => "map_from_record",
-                    PrimOp::BytesFromText => "bytes_from_text",
-                    PrimOp::TextFromBytes => "text_from_bytes",
-                    PrimOp::MapEntries => "map_entries",
-                    PrimOp::TemplateJoin => "template_join",
-                    PrimOp::SqlJoin => "sql_join",
-                    _ => "set_from",
-                };
-                let n = skate_bytecode::NativeId(self.c.builtin_native(name));
-                let base = self.window(args, 1);
-                self.push(Op::CallNative {
-                    base,
-                    n,
-                    count: Count(args.len() as u16),
-                });
-                self.result(base, d);
-                return;
-            }
-            _ => {}
+        if matches!(op, PrimOp::And | PrimOp::Or) {
+            self.expr_into(&args[0], d);
+            let jump = if op == PrimOp::And {
+                Op::JumpIfFalse { r: d, off: Off(0) }
+            } else {
+                Op::JumpIfTrue { r: d, off: Off(0) }
+            };
+            let to_end = self.jump(jump);
+            self.expr_into(&args[1], d);
+            self.patch(to_end);
+            return;
         }
+        if let Some(name) = find_builtin_native(op) {
+            let n = skate_bytecode::NativeId(self.c.builtin_native(name));
+            let base = self.window(args, 1);
+            self.push(Op::CallNative {
+                base,
+                n,
+                count: Count(args.len() as u16),
+            });
+            self.result(base, d);
+            return;
+        }
+        // Read in place by one instruction, after every operand is
+        // evaluated, the order the last-use analysis follows.
         let operands: Vec<Reg> = args.iter().map(|a| self.operand(a)).collect();
         let num = args.first().map_or(Num::Other, |a| self.num(a.ty));
         let (a, b) = (operands[0], operands.get(1).copied().unwrap_or(operands[0]));
@@ -1318,6 +1296,25 @@ impl Emitter<'_, '_> {
 enum Step {
     Field(FieldRef),
     Index(Reg),
+}
+
+/// The built-in native a primitive operation calls, if it's one that
+/// does: its operands go in a window, in order, rather than being read
+/// in place by one instruction.
+pub(crate) fn find_builtin_native(op: PrimOp) -> Option<&'static str> {
+    Some(match op {
+        PrimOp::Iterate => "iterate",
+        PrimOp::IteratorDone => "iterator_done",
+        PrimOp::IteratorNext => "iterator_next",
+        PrimOp::MapFromRecord => "map_from_record",
+        PrimOp::BytesFromText => "bytes_from_text",
+        PrimOp::TextFromBytes => "text_from_bytes",
+        PrimOp::MapEntries => "map_entries",
+        PrimOp::TemplateJoin => "template_join",
+        PrimOp::SqlJoin => "sql_join",
+        PrimOp::SetFrom => "set_from",
+        _ => return None,
+    })
 }
 
 fn hint(field: &FieldRef) -> Hint {

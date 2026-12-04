@@ -52,6 +52,7 @@ constant searching = (): {
     removed: integer,
     left: integer[],
     nulls: (string | null)[],
+    found: integer | null,
 } => {
     constant numbers = [3, 1, 4, 1, 5];
     mutable queue = [1, 2, 3, 4, 5];
@@ -75,6 +76,11 @@ constant searching = (): {
         removed,
         left: queue,
         nulls: [nulls[nulls.findIndex((item) => item == null) ?? 1]],
+        // `numbers` is read by `[ ]` after `findIndex` is given it, so
+        // that call is not its last use. (`nulls` above is the same
+        // shape, but its right answer is `null`, which a moved-out
+        // `nulls` would read as too.)
+        found: numbers[numbers.findIndex((n) => n > 4) ?? 0],
     };
 };
 

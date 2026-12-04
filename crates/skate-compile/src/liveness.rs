@@ -12,6 +12,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use crate::emit::find_builtin_native;
+
 use skate_semantics::ir::{
     Block, Expr, ExprKind, Function, LocalId, Place, PrimOp, SqlPart, Stmt, TemplatePart,
 };
@@ -76,12 +78,15 @@ impl Pass {
                 self.expr(value, live)
             }
             Stmt::Assign(place, value) => {
-                // The root stays live: its other parts are kept.
+                // The keys are evaluated, then the value, then the store
+                // reads the keys and the root. The root stays live: its
+                // other parts are kept.
                 let mut live = after;
                 live.insert(root(place));
-                let live = self.expr(value, live);
                 let keys = keys(place);
-                self.exprs_rev(&keys, live)
+                let live = self.read_in_place(&keys, live);
+                let live = self.expr(value, live);
+                self.evaluate_operands(&keys, live)
             }
             Stmt::Expr(value) => self.expr(value, after),
             Stmt::If(cond, then, otherwise) => {
@@ -143,6 +148,28 @@ impl Pass {
         self.expr(left, live)
     }
 
+    /// Operands the emitter gives one instruction (`Emitter::operand`):
+    /// each evaluated in order, except that a local is read in place, by
+    /// the instruction, after every other operand is evaluated. A read
+    /// there is never moved, but it keeps a read evaluated before it, in
+    /// `xs[f(xs)]`, from being taken for the last.
+    fn operands(&mut self, exprs: &[&Expr], after: Live) -> Live {
+        let live = self.read_in_place(exprs, after);
+        self.evaluate_operands(exprs, live)
+    }
+
+    /// The locals among `exprs`, read by the instruction they're given to.
+    fn read_in_place(&mut self, exprs: &[&Expr], after: Live) -> Live {
+        let locals: Vec<&Expr> = exprs.iter().copied().filter(|e| is_local(e)).collect();
+        self.exprs_rev(&locals, after)
+    }
+
+    /// The operands among `exprs` that aren't locals, evaluated in order.
+    fn evaluate_operands(&mut self, exprs: &[&Expr], after: Live) -> Live {
+        let others: Vec<&Expr> = exprs.iter().copied().filter(|e| !is_local(e)).collect();
+        self.exprs_rev(&others, after)
+    }
+
     fn exprs_rev(&mut self, exprs: &[&Expr], after: Live) -> Live {
         let mut live = after;
         for expr in exprs.iter().rev() {
@@ -181,8 +208,7 @@ impl Pass {
                 self.expr(value, Live::new())
             }
             ExprKind::Panic(message, Some(cause)) => {
-                let live = self.expr(cause, Live::new());
-                self.expr(message, live)
+                self.operands(&[&**message, &**cause], Live::new())
             }
             ExprKind::CallMutating { place, args, .. }
             | ExprKind::CallRequired {
@@ -190,13 +216,19 @@ impl Pass {
                 args,
                 ..
             } => {
-                // The final `self` is written back to the place.
+                // The final `self` is written back to the place, after
+                // the call: its keys are evaluated then, and read with
+                // the root by the store.
                 let mut live = after;
                 live.insert(root(place));
-                let args: Vec<&Expr> = args.iter().collect();
-                let live = self.exprs_rev(&args, live);
                 let keys = keys(place);
-                self.exprs_rev(&keys, live)
+                let live = self.operands(&keys, live);
+                let args: Vec<&Expr> = args.iter().collect();
+                self.exprs_rev(&args, live)
+            }
+            ExprKind::PrimOp(op, args) if find_builtin_native(*op).is_none() => {
+                let args: Vec<&Expr> = args.iter().collect();
+                self.operands(&args, after)
             }
             _ => {
                 let children = children(expr);
@@ -204,6 +236,11 @@ impl Pass {
             }
         }
     }
+}
+
+/// Whether `expr` reads a local, which `Emitter::operand` reads in place.
+fn is_local(expr: &Expr) -> bool {
+    matches!(expr.kind, ExprKind::Local(_))
 }
 
 /// The local a place writes into.

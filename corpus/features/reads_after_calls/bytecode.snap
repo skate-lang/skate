@@ -1,0 +1,273 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a variable an operator, an index or an assignment's key reads keeps its value when the same expression first passes it to a function: `xs[xs.length - 1]`, `s + shout(s)`, `slots[i] = label(i)`"
+---
+fn index.shout (src/index.sk8) params=1 captures=0 frame=3
+    ; (text: string) => string
+    ; r0=text
+    0  LoadConst r2, "!"                    ; 12:44
+    1  ConcatStr r1, r0, r2
+    2  Return r1
+
+fn index.count (src/index.sk8) params=1 captures=0 frame=3
+    ; (items: string[]) => integer
+    ; r0=items
+    0  Move r2, r0                          ; 14:48
+    1  Call r2, @skate.array.$Item[].length ; 14:54
+    2  Move r1, r2
+    3  Return r1
+
+fn index.echo (src/index.sk8) params=1 captures=0 frame=2
+    ; (n: integer) => integer
+    ; r0=n
+    0  Move r1, r0                          ; 16:42
+    1  Return r1
+
+fn index.label (src/index.sk8) params=1 captures=0 frame=4
+    ; (n: integer) => string
+    ; r0=n
+    0  LoadConst r2, "#"                    ; 18:42
+    1  ToText r3, r0, s64                   ; 18:45
+    2  ConcatStr r1, r2, r3                 ; 18:42
+    3  Return r1
+
+fn index.keep (src/index.sk8) params=1 captures=0 frame=2
+    ; (items: string[]) => string[]
+    ; r0=items
+    0  Move r1, r0                          ; 20:48
+    1  Return r1
+
+fn index.measure (src/index.sk8) params=1 captures=0 frame=3
+    ; (key: string) => integer
+    ; r0=key
+    0  Move r2, r0                          ; 22:46
+    1  Call r2, @skate.string.string.length ; 22:50
+    2  Move r1, r2
+    3  Return r1
+
+fn index.readLast (src/index.sk8) params=2 captures=0 frame=21
+    ; (items: string[], others: string[]) => string
+    ; r0=items r1=others r2=entry r3=entry
+    0  Copy r9, r0                          ; 26:13
+    1  Call r9, @skate.array.$Item[].length ; 26:19
+    2  Move r8, r9
+    3  LoadInt r10, 1                       ; 26:28
+    4  SubS64 r7, r8, r10                   ; 26:13
+    5  IndexGet r2, r0, r7                  ; 26:7
+    6  IsFailure r11, r2
+    7  JumpIfFalse r11, -> 10
+    8  LoadNull r6
+    9  Jump -> 11
+   10  UnwrapOk r6, r2
+   11  IsNull r12, r6
+   12  JumpIfFalse r12, -> 14
+   13  LoadConst r6, "none"                 ; 26:34
+   14  LoadConst r13, "/"                   ; 26:5
+   15  ConcatStr r5, r6, r13
+   16  Copy r17, r1                         ; 26:56
+   17  Call r17, index.count                ; 26:50
+   18  Move r16, r17
+   19  LoadInt r18, 1                       ; 26:66
+   20  SubS64 r15, r16, r18                 ; 26:50
+   21  IndexGet r3, r1, r15                 ; 26:43
+   22  IsFailure r19, r3
+   23  JumpIfFalse r19, -> 26
+   24  LoadNull r14
+   25  Jump -> 27
+   26  UnwrapOk r14, r3
+   27  IsNull r20, r14
+   28  JumpIfFalse r20, -> 30
+   29  LoadConst r14, "none"                ; 26:72
+   30  ConcatStr r4, r5, r14                ; 26:5
+   31  Return r4
+
+fn index.appendShout (src/index.sk8) params=1 captures=0 frame=4
+    ; (text: string) => string
+    ; r0=text
+    0  Copy r3, r0                          ; 29:63
+    1  Call r3, index.shout                 ; 29:57
+    2  Move r2, r3
+    3  ConcatStr r1, r0, r2                 ; 29:50
+    4  Return r1
+
+fn index.compareWithCopies (src/index.sk8) params=2 captures=0 frame=13
+    ; (n: integer, items: string[]) => string
+    ; r0=n r1=items
+    0  Copy r7, r0                          ; 32:17
+    1  Call r7, index.echo                  ; 32:12
+    2  Move r6, r7
+    3  Eq r5, r0, r6                        ; 32:7
+    4  ToText r4, r5, s64
+    5  LoadConst r8, "/"                    ; 32:5
+    6  ConcatStr r3, r4, r8
+    7  Copy r12, r1                         ; 32:36
+    8  Call r12, index.keep                 ; 32:31
+    9  Move r11, r12
+   10  Eq r10, r1, r11                      ; 32:22
+   11  ToText r9, r10, s64
+   12  ConcatStr r2, r3, r9                 ; 32:5
+   13  Return r2
+
+fn index.appendTwice (src/index.sk8) params=1 captures=0 frame=5
+    ; (text: string) => string
+    ; r0=text
+    0  Copy r4, r0                          ; 34:71
+    1  Call r4, index.shout                 ; 34:65
+    2  Move r3, r4
+    3  ConcatStr r2, r0, r3                 ; 34:58
+    4  ConcatStr r1, r0, r2                 ; 34:50
+    5  Return r1
+
+fn index.doubleThreeTimes (src/index.sk8) params=1 captures=0 frame=8
+    ; (start: integer) => integer
+    ; r0=start r1=total r2=items r3=index r4=_
+    0  Move r1, r0                          ; 38:21
+    1  LoadInt r5, 1                        ; 39:25
+    2  LoadInt r6, 2                        ; 39:28
+    3  LoadInt r7, 3                        ; 39:31
+    4  MakeArray r2, r5, 3                  ; 39:24
+    5  LoadInt r3, 0                        ; 39:5
+    6  ArrayLen r6, r2
+    7  CmpS64 r5, r3, r6, >=
+    8  JumpIfTrue r5, -> 17
+    9  ArrayElement r4, r2, r3
+   10  LoadInt r5, 1
+   11  AddS64 r3, r3, r5
+   12  Copy r6, r1                          ; 40:30
+   13  Call r6, index.echo                  ; 40:25
+   14  Move r5, r6
+   15  AddS64 r1, r1, r5                    ; 40:17
+   16  Jump -> 6
+   17  Move r5, r1                          ; 42:12
+   18  Return r5
+
+fn index.writeSlot (src/index.sk8) params=1 captures=0 frame=5
+    ; (i: integer) => string
+    ; r0=i r1=cells
+    0  LoadConst r2, ""                     ; 48:22
+    1  LoadConst r3, ""                     ; 48:26
+    2  MakeArray r1, r2, 2                  ; 48:21
+    3  Copy r3, r0                          ; 49:22
+    4  Call r3, index.label                 ; 49:16
+    5  Move r2, r3
+    6  IndexSet r1, r0, r2
+    7  Move r3, r1                          ; 50:12
+    8  LoadConst r4, ","                    ; 50:23
+    9  Call r3, @skate.array.string[].join  ; 50:18
+   10  Move r2, r3
+   11  Return r2
+
+fn index.addLength (src/index.sk8) params=1 captures=0 frame=10
+    ; (key: string) => integer
+    ; r0=key r1=counts r2=entry r3=entry
+    0  LoadInt r6, 1                        ; 54:32
+    1  MakeRecord r4, { ab: integer }, r6   ; 54:26
+    2  LoadConst r5, type { ab: integer }
+    3  CallNative r4, native map_from_record, 2 ; 54:22
+    4  Move r1, r4
+    5  IndexGet r2, r1, r0                  ; 55:5
+    6  IsFailure r6, r2
+    7  JumpIfFalse r6, -> 11
+    8  LoadConst r7, "no entry to update at this key"
+    9  Panic r7
+   10  Jump -> 12
+   11  UnwrapOk r5, r2
+   12  Copy r9, r0                          ; 55:28
+   13  Call r9, index.measure               ; 55:20
+   14  Move r8, r9
+   15  AddS64 r4, r5, r8                    ; 55:5
+   16  IndexSet r1, r0, r4
+   17  LoadConst r5, "ab"                   ; 56:19
+   18  IndexGet r3, r1, r5                  ; 56:12
+   19  IsFailure r6, r3
+   20  JumpIfFalse r6, -> 23
+   21  LoadNull r4
+   22  Jump -> 24
+   23  UnwrapOk r4, r3
+   24  IsNull r7, r4
+   25  JumpIfFalse r7, -> 27
+   26  LoadInt r4, 0                        ; 56:28
+   27  Return r4
+
+fn index.writeCell (src/index.sk8) params=2 captures=0 frame=12
+    ; (row: integer, column: integer) => string
+    ; r0=row r1=column r2=rows r3=entry r4=value
+    0  LoadConst r7, ""                     ; 60:22
+    1  LoadConst r8, ""                     ; 60:26
+    2  MakeArray r5, r7, 2                  ; 60:21
+    3  LoadConst r9, ""                     ; 60:32
+    4  LoadConst r10, ""                    ; 60:36
+    5  MakeArray r6, r9, 2                  ; 60:31
+    6  MakeArray r2, r5, 2                  ; 60:20
+    7  Copy r6, r1                          ; 61:31
+    8  Call r6, index.label                 ; 61:25
+    9  Move r5, r6
+   10  IndexTake r7, r2, r0
+   11  IndexSet r7, r1, r5
+   12  IndexSet r2, r0, r7
+   13  LoadInt r6, 1                        ; 62:17
+   14  IndexGet r3, r2, r6                  ; 62:12
+   15  IsFailure r7, r3
+   16  JumpIfFalse r7, -> 19
+   17  LoadNull r4
+   18  Jump -> 20
+   19  UnwrapOk r4, r3
+   20  IsNull r8, r4
+   21  JumpIfFalse r8, -> 24
+   22  LoadNull r5
+   23  Jump -> 28
+   24  Move r9, r4
+   25  LoadConst r10, ","                   ; 62:26
+   26  Call r9, @skate.array.string[].join  ; 62:21
+   27  Move r5, r9
+   28  IsNull r11, r5                       ; 62:12
+   29  JumpIfFalse r11, -> 31
+   30  LoadConst r5, "?"                    ; 62:34
+   31  Return r5
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=34
+    ; () => { accumulated: integer, appended: string, compared: string, compound: integer, grid: string, indexed: string, nested: string, slots: string }
+    ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written
+    0  LoadConst r11, "a"                   ; 75:24
+    1  LoadConst r12, "b"                   ; 75:29
+    2  MakeArray r9, r11, 2                 ; 75:23
+    3  LoadConst r13, "a"                   ; 75:36
+    4  LoadConst r14, "b"                   ; 75:41
+    5  MakeArray r10, r13, 2                ; 75:35
+    6  Call r9, index.readLast              ; 75:14
+    7  Move r0, r9
+    8  LoadConst r15, "hi"                  ; 76:27
+    9  Call r15, index.appendShout          ; 76:15
+   10  Move r1, r15
+   11  LoadInt r16, 3                       ; 77:33
+   12  LoadConst r18, "x"                   ; 77:37
+   13  LoadConst r19, "y"                   ; 77:42
+   14  MakeArray r17, r18, 2                ; 77:36
+   15  Call r16, index.compareWithCopies    ; 77:15
+   16  Move r2, r16
+   17  LoadConst r20, "x"                   ; 78:25
+   18  Call r20, index.appendTwice          ; 78:13
+   19  Move r3, r20
+   20  LoadInt r21, 1                       ; 79:35
+   21  Call r21, index.doubleThreeTimes     ; 79:18
+   22  Move r4, r21
+   23  LoadInt r22, 1                       ; 80:22
+   24  Call r22, index.writeSlot            ; 80:12
+   25  Move r5, r22
+   26  LoadConst r23, "ab"                  ; 81:25
+   27  Call r23, index.addLength            ; 81:15
+   28  Move r6, r23
+   29  LoadInt r24, 1                       ; 82:21
+   30  LoadInt r25, 1                       ; 82:24
+   31  Call r24, index.writeCell            ; 82:11
+   32  Move r7, r24
+   33  Move r26, r4                         ; 79:18
+   34  Move r27, r1                         ; 76:15
+   35  Move r28, r2                         ; 77:15
+   36  Move r29, r6                         ; 81:15
+   37  Move r30, r7                         ; 82:11
+   38  Move r31, r0                         ; 75:14
+   39  Move r32, r3                         ; 78:13
+   40  Move r33, r5                         ; 80:12
+   41  MakeRecord r8, { accumulated: integer, appended: string, compared: string, compound: integer, grid: string, indexed: string, nested: string, slots: string }, r26 ; 74:7
+   42  Return r8

@@ -293,6 +293,15 @@ do for you.
   come last and most servers settled on X25519. A server without it
   still connects in one round trip. PostgreSQL accepts it once
   `ssl_groups` lists it (see `@skate.sql`).
+- **A variable passed to a function inside an index, an operator or an
+  assignment's key keeps its value for the rest of it**:
+  `xs[xs.length - 1]`, `xs[xs.findIndex(…) ?? 0]`, `s + shout(s)`,
+  `total = total + step(total)` and `slots[i] = label(i)` read the
+  variable as `null` when nothing after the expression read it again,
+  so `xs[xs.length - 1] ?? 'none'` gave `'none'`, `s + shout(s)` lost
+  `s` and the assignment wrote to the wrong slot. The compiler moved the
+  value into the call as if that were its last use, though the index,
+  operator or store reads it afterwards.
 - **A path only a script's table grants is refused saying so**: when
   the program opens a file, lists or creates a folder, makes a
   temporary folder or starts a command where only

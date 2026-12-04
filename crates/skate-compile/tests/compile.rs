@@ -355,6 +355,49 @@ fn values_move_at_their_last_use() {
     );
 }
 
+/// A local an instruction reads in place (`[ ]`'s array, an operator's
+/// operand, an assignment's key) is read after the instruction's other
+/// operands are worked out, so a read inside them isn't its last use.
+/// Moving it there left `null` for the instruction to read.
+///
+/// The same shapes run in `corpus/features/reads_after_calls`.
+#[test]
+fn a_local_read_in_place_later_is_not_moved_before() {
+    use skate_bytecode::{Op, Reg};
+    let code = moves_project(&Options::default());
+    // Parameter `items` is r0: copied into `length`'s window, and read
+    // by `IndexGet`.
+    let read_last = function_ops(&code, "readLast");
+    assert!(
+        !read_last
+            .iter()
+            .any(|op| matches!(op, Op::Move { a: Reg(0), .. }))
+    );
+    assert!(
+        read_last
+            .iter()
+            .any(|op| matches!(op, Op::Copy { a: Reg(0), .. }))
+    );
+    assert!(
+        read_last
+            .iter()
+            .any(|op| matches!(op, Op::IndexGet { a: Reg(0), .. }))
+    );
+    // Parameter `i` is r0: copied into `label`'s window, and the key
+    // `IndexSet` reads.
+    let write_at = function_ops(&code, "writeAt");
+    assert!(
+        !write_at
+            .iter()
+            .any(|op| matches!(op, Op::Move { a: Reg(0), .. }))
+    );
+    assert!(
+        write_at
+            .iter()
+            .any(|op| matches!(op, Op::IndexSet { k: Reg(0), .. }))
+    );
+}
+
 #[test]
 fn moves_can_be_turned_off() {
     use skate_bytecode::{Op, Reg};

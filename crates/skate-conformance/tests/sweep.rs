@@ -682,7 +682,12 @@ fn check_and_run(text: &str) -> Outcome {
         return Outcome::Refused(codes);
     }
     // Run from the analysis just made, rather than checking the cell again.
-    match skate_conformance::run_analysed(directory, program, analysis) {
+    match skate_conformance::run_analysed(
+        directory,
+        program,
+        analysis,
+        &skate_compile::Options::default(),
+    ) {
         Ok(answer) => Outcome::Ran(answer.trim().to_string()),
         Err(trap) => Outcome::Trapped(trap),
     }
