@@ -10,6 +10,18 @@ import @skate.embed [EmbeddedFile, embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
 import @skate.http.status [Status];
 import @skate.process [ProfileParameters];
+import assets [
+    codeFont,
+    codeFontLicence,
+    drawing,
+    grammar,
+    headingFont,
+    headingFontLicence,
+    mark,
+    prism,
+    securityContact,
+    stylesheet,
+];
 import news [buildNews, PostFile];
 import pages [renderHome, renderInstall, renderNews, renderNotFound, renderPost];
 import site [Links, readRelease, Site];
@@ -68,23 +80,17 @@ constant handlePost = (
     return ok(response.setHtml(renderPost(context, post)));
 };
 
-// The Prism grammar is the copy frozen into the release's docs
-// (`docs/<minor>/prism-skate.js`), and Prism itself `docs/site/prism.js`:
-// a test of the repository checks that both are the same bytes.
 constant routes = Routes.create(Site)
-    .addFile('/site.css', embedFile('assets/site.css'))
-    .addFile('/favicon.svg', embedFile('assets/favicon.svg'))
-    .addFile('/hero.svg', embedFile('assets/hero.svg'))
-    .addFile('/prism.js', embedFile('assets/prism.js'))
-    .addFile('/prism-skate.js', embedFile('assets/prism-skate.js'))
-    .addFile(
-        '/fonts/archivo/Archivo-ExtraBold.woff2',
-        embedFile('assets/fonts/archivo/Archivo-ExtraBold.woff2'),
-    )
-    .addFile('/fonts/archivo/OFL.txt', embedFile('assets/fonts/archivo/OFL.txt'))
-    .addFile('/fonts/myna/Myna-Regular.woff2', embedFile('assets/fonts/myna/Myna-Regular.woff2'))
-    .addFile('/fonts/myna/OFL.txt', embedFile('assets/fonts/myna/OFL.txt'))
-    .addFile('/.well-known/security.txt', embedFile('assets/security.txt'))
+    .addFile(stylesheet.path, stylesheet.file)
+    .addFile(mark.path, mark.file)
+    .addFile(drawing.path, drawing.file)
+    .addFile(prism.path, prism.file)
+    .addFile(grammar.path, grammar.file)
+    .addFile(headingFont.path, headingFont.file)
+    .addFile(headingFontLicence.path, headingFontLicence.file)
+    .addFile(codeFont.path, codeFont.file)
+    .addFile(codeFontLicence.path, codeFontLicence.file)
+    .addFile(securityContact.path, securityContact.file)
     .add('GET', '/', handleHome)
     .add('GET', '/install', handleInstall)
     .add('GET', '/news', handleNews)

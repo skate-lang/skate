@@ -1,0 +1,59 @@
+//! Every file the homepage serves from `assets/`, each with the path
+//! it's served at, so the routes in `index.sk8` and the pages in
+//! `layout.sk8` name a file once and can't disagree.
+//!
+//! Three of these are also named inside `site.css`, by `url(…)`: the
+//! two fonts and the top band's drawing. The stylesheet can't read
+//! these constants, so its paths are written out again there, and a
+//! test checks that the two agree.
+
+import @skate.embed [EmbeddedFile, embedFile];
+
+/// A file the homepage serves, and the path it's served at.
+export type Asset = { path: string, file: EmbeddedFile };
+
+/// The stylesheet every page loads.
+export constant stylesheet = Asset({ path: '/site.css', file: embedFile('assets/site.css') });
+
+/// The mark: the tab's icon, and the picture beside the name in the top
+/// bar.
+export constant mark = Asset({ path: '/favicon.svg', file: embedFile('assets/favicon.svg') });
+
+/// The top band's drawing, which `site.css` uses as a mask.
+export constant drawing = Asset({ path: '/hero.svg', file: embedFile('assets/hero.svg') });
+
+/// Prism, which colours the code blocks, and the Skate grammar it loads
+/// after it. The grammar is the copy frozen into the release's docs
+/// (`docs/<minor>/prism-skate.js`), and Prism itself `docs/site/prism.js`:
+/// a test of the repository checks that both are the same bytes.
+export constant prism = Asset({ path: '/prism.js', file: embedFile('assets/prism.js') });
+export constant grammar = Asset({
+    path: '/prism-skate.js',
+    file: embedFile('assets/prism-skate.js'),
+});
+
+/// The headings' font, Archivo ExtraBold, and its licence.
+export constant headingFont = Asset({
+    path: '/fonts/archivo/Archivo-ExtraBold.woff2',
+    file: embedFile('assets/fonts/archivo/Archivo-ExtraBold.woff2'),
+});
+export constant headingFontLicence = Asset({
+    path: '/fonts/archivo/OFL.txt',
+    file: embedFile('assets/fonts/archivo/OFL.txt'),
+});
+
+/// The code's font, Myna, and its licence.
+export constant codeFont = Asset({
+    path: '/fonts/myna/Myna-Regular.woff2',
+    file: embedFile('assets/fonts/myna/Myna-Regular.woff2'),
+});
+export constant codeFontLicence = Asset({
+    path: '/fonts/myna/OFL.txt',
+    file: embedFile('assets/fonts/myna/OFL.txt'),
+});
+
+/// Where to report a vulnerability (RFC 9116).
+export constant securityContact = Asset({
+    path: '/.well-known/security.txt',
+    file: embedFile('assets/security.txt'),
+});

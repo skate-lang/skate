@@ -4,12 +4,21 @@
 //! Prism with the Skate grammar after it, only colours the code, so a
 //! page reads the same without it.
 
-import @skate.html [html, Html, Page];
+import @skate.html [html, Html, Page, ResourceUrl];
+import assets [Asset, codeFont, grammar, headingFont, mark, prism, stylesheet];
 import site [address, repository, Site];
 
 /// The page of the top bar a page is, which it marks; `'other'` for one
 /// that isn't in it, such as a missing page.
 export type Section = 'home' | 'install' | 'news' | 'other';
+
+// A preload for `font`, so the browser fetches it with the stylesheet
+// rather than once the stylesheet names it.
+constant preloadFont = (font: Asset): Html => {
+    // A path on this site, which a `ResourceUrl` always takes.
+    constant url = ResourceUrl.fromString(font.path) ?? panic('a path on this site');
+    return html`<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin="anonymous" />`;
+};
 
 // What every page shares: the document around it, its favicon, the
 // stylesheet, the two fonts preloaded so they arrive with it instead of
@@ -19,16 +28,12 @@ export type Section = 'home' | 'install' | 'news' | 'other';
 // order; Prism then colours every code block marked with a language.
 // No script is written inline, so a strict Content-Security-Policy can
 // let them run by their address.
-constant page = Page.create(favicon = '/favicon.svg')
-    .addStylesheet('/site.css')
-    .addToHead(
-        html`<link rel="preload" href="/fonts/archivo/Archivo-ExtraBold.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
-    )
-    .addToHead(
-        html`<link rel="preload" href="/fonts/myna/Myna-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
-    )
-    .addScript('/prism.js')
-    .addScript('/prism-skate.js');
+constant page = Page.create(favicon = mark.path)
+    .addStylesheet(stylesheet.path)
+    .addToHead(preloadFont(headingFont))
+    .addToHead(preloadFont(codeFont))
+    .addScript(prism.path)
+    .addScript(grammar.path);
 
 // `'page'` for the link to the page being read, which is marked, and
 // `null`, which leaves the attribute out, for any other.
@@ -68,7 +73,7 @@ export constant renderPage = (
     )
     .finish({
         title: (suffixed) ? `{title} · Skate` : title,
-        body: html`<header class="top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Skate</a>
+        body: html`<header class="top"><a class="brand" href="/"><img src="{mark.path}" alt="" width="34" height="34" />Skate</a>
 <nav class="links" aria-label="Pages"><a href="/" aria-current="{markCurrent(section == 'home')}">Home</a><a href="/install" aria-current="{markCurrent(section == 'install')}">Install</a><a href="/news" aria-current="{markCurrent(section == 'news')}">News</a><a class="ext" href="{site.links.docs}/{site.release.minor}/">Docs</a><a class="ext" href="{site.links.packages}/">Packages</a></nav></header>
 <main>
 {body}
