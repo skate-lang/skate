@@ -209,13 +209,44 @@ fn a_request_carries_the_clients_headers_and_never_the_visitors_cookie() {
     assert!(request.ends_with("\r\n\r\nnote"), "{request}");
 }
 
-#[test]
-fn a_reply_slower_than_the_timeout_is_a_transfer_error() {
-    let (port, _) = serve(|_, _| {
-        std::thread::sleep(Duration::from_secs(3));
+/// How long `serve_too_slowly` takes to reply: longer than any timeout
+/// these tests set, so a client that waited for the reply is caught.
+const NEVER: Duration = Duration::from_secs(60);
+
+/// How long after its request arrived a client must have given up. It is
+/// many times the timeouts below, so a busy machine's scheduling can't
+/// reach it, and far short of `NEVER` and the timeouts the tests cut
+/// short, so a client that waited for either can't pass.
+const GIVEN_UP: Duration = Duration::from_secs(15);
+
+/// A server that reads a request and holds the connection open, replying
+/// only after `NEVER`. Gives its port and when the request arrived: the
+/// client's wait is timed from there, because the program's loading
+/// before it is no part of the timeout, and on a loaded machine loading
+/// alone can take seconds.
+fn serve_too_slowly() -> (u16, Arc<Mutex<Option<Instant>>>) {
+    let arrived = Arc::new(Mutex::new(None));
+    let kept = Arc::clone(&arrived);
+    let (port, _) = serve(move |_, _| {
+        *kept.lock().unwrap() = Some(Instant::now());
+        std::thread::sleep(NEVER);
         reply("200 OK", "", b"late")
     });
-    let started = Instant::now();
+    (port, arrived)
+}
+
+/// How long since the request reached `serve_too_slowly`.
+fn wait_since(arrived: &Mutex<Option<Instant>>) -> Duration {
+    arrived
+        .lock()
+        .unwrap()
+        .expect("the request reached the server")
+        .elapsed()
+}
+
+#[test]
+fn a_reply_slower_than_the_timeout_is_a_transfer_error() {
+    let (port, arrived) = serve_too_slowly();
     let outcome = quick(&Call {
         timeout_ms: 300,
         ..Call::to(local(port))
@@ -224,39 +255,36 @@ fn a_reply_slower_than_the_timeout_is_a_transfer_error() {
         outcome,
         format!("TransferError: {}: no reply within 300ms", local(port))
     );
-    assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "{:?}",
-        started.elapsed()
-    );
+    let waited = wait_since(&arrived);
+    assert!(waited < GIVEN_UP, "{waited:?}");
 }
 
 #[test]
 fn the_requests_own_deadline_cuts_the_timeout_short() {
-    let (port, _) = serve(|_, _| {
-        std::thread::sleep(Duration::from_secs(5));
-        reply("200 OK", "", b"late")
-    });
-    let started = Instant::now();
-    // The client would wait 10 seconds; the request has half of one.
+    let (port, arrived) = serve_too_slowly();
+    // The client would wait 30 seconds; the request has half of one.
     let limits = Limits {
         time: Some(Duration::from_millis(500)),
         ..Limits::default().enable_checks()
     };
     let outcome = run(
         &Call {
-            timeout_ms: 10_000,
+            timeout_ms: 30_000,
             ..Call::to(local(port))
         },
         limits,
     );
-    let elapsed = started.elapsed();
-    assert!(elapsed < Duration::from_secs(3), "{elapsed:?}: {outcome}");
-    assert!(
-        outcome.starts_with(&format!("TransferError: {}: no reply within ", local(port)))
-            || outcome.starts_with("trap: "),
-        "{outcome}"
-    );
+    // The client's own timeout would say `no reply within 30s`; the
+    // request's says what was left of its half second, in milliseconds,
+    // or the run stops at its deadline.
+    let shortened = outcome
+        .strip_prefix(&format!("TransferError: {}: no reply within ", local(port)))
+        .and_then(|left| left.strip_suffix("ms"))
+        .and_then(|millis| millis.parse::<u64>().ok())
+        .is_some_and(|millis| millis <= 500);
+    assert!(shortened || outcome.starts_with("trap: "), "{outcome}");
+    let waited = wait_since(&arrived);
+    assert!(waited < GIVEN_UP, "{waited:?}: {outcome}");
 }
 
 #[test]
