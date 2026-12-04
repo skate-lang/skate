@@ -65,7 +65,10 @@ served from the site's own origin, pass as `'/uploads/' + name`.
 Serve uploads from another origin, or never load them as a script.
 [`Page`](#Page)'s helpers take text and make the `ResourceUrl` themselves,
 panicking on one that's refused: a page is a top-level constant, so
-that stops the program loading rather than a request. Checking the
+that stops the program loading rather than a request. A `ResourceUrl`
+you already have, such as an embedded file's
+[`toHashedPath()`](embed.md#EmbeddedFile.toHashedPath), goes in a
+text template: `` page.addStylesheet(`{css.toHashedPath()}`) ``. Checking the
 file a resource URL loads against a hash (Subresource Integrity) is
 **(later)**.
 

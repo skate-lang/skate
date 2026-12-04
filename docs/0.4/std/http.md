@@ -283,7 +283,10 @@ its own functions.
   type, an `ETag` and `Cache-Control`, or `304 Not Modified` to a
   browser that holds it. A handler that chooses the file from the
   path, or adds a header, calls `response.setFile(file, request)`
-  itself.
+  itself. **At the path `file.toHashedPath()` gives**, which has the
+  file's hash in it, the browser can keep it for good:
+  `` .addFile(`{css.toHashedPath()}`, css, immutable = true) ``
+  ([`toHashedPath`](embed.md#EmbeddedFile.toHashedPath)).
 - **A set of embedded files, such as a frontend build's output, is
   served by [`Routes.addFiles`](#Routes.addFiles)**, one exact `GET` route per file, at
   its path with a folder cut from the front, under a prefix:
@@ -1281,9 +1284,10 @@ The response carries **an `ETag`** (the first 16 bytes of the file's
 the same bytes agrees), and **`Cache-Control: no-cache`** (the browser
 keeps a copy and asks each time), or with **`immutable = true`**,
 `Cache-Control: public, max-age=31536000, immutable` (the browser keeps
-it a year without asking, for a file whose name changes with its
-contents, such as a build's `app.3f9a1c.css`; said in the call, never
-guessed from the name). A request whose `If-None-Match` names the tag
+it a year without asking, for a file whose path changes with its
+contents, such as a build's `app.3f9a1c.css` or the path
+`file.toHashedPath()` gives; said in the call, never guessed from the
+name). A request whose `If-None-Match` names the tag
 (or `W/` it, or `*`) gets **`304 Not Modified`** with the same headers
 and no body. A `HEAD` request gets the same headers, and the server
 sends it no body. No `Last-Modified` (an embedded file has no honest
@@ -1673,11 +1677,16 @@ refused (E0694), and `finish` checks the route for conflicts as a
 `GET` route, which answers `HEAD` too (any other method gets
 `MethodNotAllowed`, with `Allow: GET, HEAD`). **A path computed from
 an embedded file is fixed too**: a text template whose every
-interpolation is a file's `name` or `path`,
+interpolation is a file's `name`, `path`, or `toHashedPath(…)`,
 `` addFile(`/{css.name}`, css) ``, is folded when the program is
 checked, so E0694 and the pattern's syntax are checked then, as
-`/app.3f9a1c.css`. **An extension not in `setFile`'s table, with no
-`contentType`, is an error, never a guess**: E0693 when
+`/app.3f9a1c.css`. **To let a browser keep the file for good**, serve
+it at the path with its hash in it, which changes whenever the bytes
+do: `` .addFile(`{css.toHashedPath()}`, css, immutable = true) ``,
+and link to it with the same call
+([`toHashedPath`](embed.md#EmbeddedFile.toHashedPath)). **An
+extension not in `setFile`'s table, with no `contentType`, is an
+error, never a guess**: E0693 when
 `skate check` can trace the file to its `embedFile`, a panic when
 the table is built otherwise, so a top-level table stops the program
 starting rather than send the file as a download.
