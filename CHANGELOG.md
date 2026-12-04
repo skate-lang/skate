@@ -782,6 +782,13 @@ do for you.
 - **`[packages] minimumReleaseAge = '0s'` accepts a version of any
   age**, as its error's help said to write; it was refused as a
   duration that leaves nothing. A negative age is still refused.
+- **The docs say how many workers to run when requests wait on a
+  database**: `[server] workers` gives the rule, about the cores ×
+  (a request's whole time ÷ its time computing), and what each worker
+  costs in memory and open files; the new guide *Choose how many
+  workers to run* measures the two times and keeps the workers of
+  every server under the database's own connection limit. The default
+  is still the number of CPU cores.
 
 ## 0.3 (2026-11-26)
 
