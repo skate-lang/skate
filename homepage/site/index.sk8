@@ -24,7 +24,7 @@ import assets [
 ];
 import news [buildNews, PostFile];
 import pages [renderHome, renderInstall, renderNews, renderNotFound, renderPost];
-import site [Links, readRelease, Site];
+import site [address, bareHost, Links, readRelease, Site];
 import snippets [buildSnippets, ExampleFile];
 
 constant readText = (file: EmbeddedFile): string =>
@@ -106,13 +106,23 @@ constant routes = Routes.create(Site)
 constant securityPolicy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 /// Answers one request from `context`: the site built from the embedded
-/// files when served, or one a test builds. An address with no page
-/// gets the missing page, in the layout, with a 404.
+/// files when served, or one a test builds. A request to the bare
+/// domain goes on, permanently, to the same path and query at `www.`,
+/// so each page has one address. An address with no page gets the
+/// missing page, in the layout, with a 404.
 export constant respond = (request: Request, response: Response, context: Site): Response => {
     constant headed = response.setHeader(
         'content-security-policy',
         securityPolicy,
     ).setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+    if (request.url.host == bareHost) {
+        constant query = (request.url.rawQuery == '') ? '' : `?{request.url.rawQuery}`;
+        return headed.redirect(
+            `{address}{request.url.rawPath}{query}`,
+            status = Status.permanentRedirect,
+            otherSite = true,
+        );
+    }
     return routes.dispatch(request, headed, context).catch((error) => {
         if (error is NotFound) {
             constant missing = renderNotFound(context, request.url.path);
