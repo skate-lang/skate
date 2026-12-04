@@ -72,6 +72,20 @@ constant maybe = (request: Request): string => match (request.decodeForm(MaybeAv
     },
 };
 
+// As `maybe`, with a limit of `maxFields` parts in place of the default.
+constant readWithin = (
+    request: Request,
+    maxFields: integer,
+): string => match (request.decodeForm(MaybeAvatar, maxFields = maxFields)) {
+    e: UnsupportedMediaType => e.message,
+    e: InvalidForm => e.message,
+    e: InvalidBody => e.message,
+    read: MaybeAvatar => match (read.picture) {
+        null => `{read.caption}/no picture`,
+        picture: FormFile => `{read.caption}/{picture.clientName}`,
+    },
+};
+
 constant undefaulted = (request: Request): string => match (request.decodeForm(UndefaultedAvatar)) {
     e: UnsupportedMediaType => e.message,
     e: InvalidForm => e.message,
@@ -110,7 +124,10 @@ export constant uploads = (): {
     noBoundary: string,
     noEnctype: string,
     onePartOver: string,
+    onePartOverALowerCap: string,
     oneByteOver: string,
+    partsPastTheDefaultWithARaisedCap: string,
+    partsUpToALowerCap: string,
     read: string,
     roundTrip: string,
     roundTripMany: string,
@@ -179,8 +196,13 @@ export constant uploads = (): {
                 multipart,
             ),
         ),
+        // `maxFields` counts parts, 1,000 unless given, the limit a
+        // urlencoded body's fields have.
         upToTheCap: maybe(uploaded(parts(1000), multipart)),
         onePartOver: maybe(uploaded(parts(1001), multipart)),
+        partsPastTheDefaultWithARaisedCap: readWithin(uploaded(parts(1001), multipart), 1500),
+        partsUpToALowerCap: readWithin(uploaded(parts(9), multipart), 9),
+        onePartOverALowerCap: readWithin(uploaded(parts(10), multipart), 9),
         // A browser writes `"` in a name as `%22`, which is turned back;
         // a path is never cleaned, so the app names the file itself.
         names: gallery(

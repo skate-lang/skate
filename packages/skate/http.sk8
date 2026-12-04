@@ -961,12 +961,12 @@ export type UnsupportedMediaType extends HttpError = {
 };
 
 /// A form's body that can't be read as the form its content type says.
-/// Urlencoded: a `%` escape that isn't two hex digits, bytes that aren't
-/// UTF-8 once the escapes are undone, or more than 1,000 fields. Multipart: a content type
+/// Urlencoded: a `%` escape that isn't two hex digits, or bytes that
+/// aren't UTF-8 once the escapes are undone. Multipart: a content type
 /// with no boundary, a body that doesn't start with its boundary or ends
-/// before the one that closes it, a part that isn't a form field, or
-/// more than 1,000 parts. `reason` says which, and `at` is the byte the
-/// reader stopped at.
+/// before the one that closes it, or a part that isn't a form field.
+/// Either: more fields than [Request.decodeForm]'s `maxFields`. `reason`
+/// says which, and `at` is the byte the reader stopped at.
 export type InvalidForm extends HttpError = {
     reason: string,
     at: integer,
@@ -1109,10 +1109,22 @@ export type FormFile = {
 ///
 /// As for `decodeJson`, every issue is reported, up to `maxIssues`, and
 /// `rules` are checked once the form fits its type.
+///
+/// **A form has at most `maxFields` fields**, 1,000 unless given: the
+/// name/value pairs of a urlencoded body, or the parts of a multipart one,
+/// each file a part. A field costs a client little to send and the
+/// server something to keep, so a body with more is an `InvalidForm`
+/// (400) before any of it is read into the type. A form that sends more,
+/// such as an admin page editing many rows at once, raises it for that
+/// form alone: `request.decodeForm(Prices, maxFields = 5000)`. It must be
+/// 1 or more, or the call panics. A query string has a fixed limit of
+/// its own, 1,000 parameters, which the server checks before the app
+/// runs ([*The request's head*](../tools/request-lifecycle.md#head-limits)).
 export constant decodeForm = (
     self: Request<$Params>,
     $Form: type extends Data,
     maxIssues: integer | null = 100,
+    maxFields: integer = 1000,
     rules: Validator<$Form> | null = null,
 ): Result<$Form, UnsupportedMediaType | InvalidForm | InvalidBody> => native;
 

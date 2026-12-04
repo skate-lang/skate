@@ -259,6 +259,18 @@ do for you.
 
 ### Other changes
 
+- **`decodeForm` takes `maxFields`**, the most fields a form may
+  have, 1,000 unless given, where 1,000 was fixed: a form that sends
+  more, such as an admin page editing many rows, raises it for that
+  form alone, `request.decodeForm(Prices, maxFields = 5000)`. It counts
+  a urlencoded body's fields and a multipart body's parts alike, and
+  a form over it is still an `InvalidForm` (400), whose message now
+  names `maxFields`. It comes after `maxIssues`, so a call passing
+  `rules` third without its name has to name it (`rules = …`).
+- **A query string may have 1,000 parameters, where it had 256**, the
+  same as a form's default `maxFields`, so a filter form sent with
+  `method="get"` isn't refused where the same form posted is read.
+  One with more is answered 400 Bad Request, where it was 414.
 - **A server keeps one idle Postgres connection per worker**, up to
   `workers.maximum`, where it kept 16 whatever the workers: a server
   with more than 16 workers no longer closes and reopens connections

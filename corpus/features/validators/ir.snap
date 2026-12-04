@@ -77,37 +77,38 @@ fn index.typed(): string {
 fn index.main(): { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string } {
     let blank%0: NewEntry = NewEntry { " ", "" }
     return {
-        let written%15: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce(call @skate.errors.Validator.check(g15, blank%0, type DecodeError) to Result<void, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string))
-        let written%16: string = {
+        let written%16: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce(call @skate.errors.Validator.check(g15, blank%0, type DecodeError) to Result<void, Error>)), coerce(closure index.main#1 [] to (item: Issue) => string))
+        let written%17: string = {
             let matched%1: Result<void, DecodeError> = call @skate.errors.Validator.check(g15, NewEntry { "Ada", "Hi" }, type DecodeError)
             if(test(matched%1 is Error), {
                 let failed%2: Error = downcast(matched%1 to Error)
                 call_required r3(failed%2)
             }, if(true, "ok", unreachable))
         }
-        let written%17: string = call index.refused(coerce({
+        let written%18: string = call index.refused(coerce({
             let arg0%3: Request = call index.posted("application/json", "{\"name\": \" \", \"message\": \"\"}")
             let arg1%4: NewEntry = type NewEntry
             let arg3%5: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
             let arg2%6: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%3, arg1%4)
             call @skate.http.Request.decodeJson(arg0%3, type NewEntry, arg2%6, arg3%5)
         } to Result<NewEntry, Error>))
-        let written%18: string = call index.refused(coerce({
+        let written%19: string = call index.refused(coerce({
             let arg0%7: Request = call index.posted("application/x-www-form-urlencoded", "name=+&message=")
             let arg1%8: NewEntry = type NewEntry
-            let arg3%9: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
+            let arg4%9: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
             let arg2%10: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%7, arg1%8)
-            call @skate.http.Request.decodeForm(arg0%7, type NewEntry, arg2%10, arg3%9)
+            let arg3%11: integer = call @skate.http.decodeForm#default.maxFields(arg0%7, arg1%8, arg2%10)
+            call @skate.http.Request.decodeForm(arg0%7, type NewEntry, arg2%10, arg3%11, arg4%9)
         } to Result<NewEntry, Error>))
-        let written%19: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
-            let arg0%11: Request = call index.posted("application/json", "{\"name\": \"\"}")
-            let arg1%12: NewEntry = type NewEntry
-            let arg3%13: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
-            let arg2%14: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%11, arg1%12)
-            call @skate.http.Request.decodeJson(arg0%11, type NewEntry, arg2%14, arg3%13)
+        let written%20: string[] = call @skate.array.$Item[].map(call index.issuesOf(coerce({
+            let arg0%12: Request = call index.posted("application/json", "{\"name\": \"\"}")
+            let arg1%13: NewEntry = type NewEntry
+            let arg3%14: Validator<NewEntry> | null = coerce(g15 to Validator<NewEntry> | null)
+            let arg2%15: integer | null = call @skate.http.decodeJson#default.maxIssues(arg0%12, arg1%13)
+            call @skate.http.Request.decodeJson(arg0%12, type NewEntry, arg2%15, arg3%14)
         } to Result<NewEntry, Error>)), coerce(closure index.main#2 [] to (item: Issue) => string))
-        let written%20: string = call index.typed()
-        record { written%15, written%18, written%17, written%16, written%19, written%20 }
+        let written%21: string = call index.typed()
+        record { written%16, written%19, written%18, written%17, written%20, written%21 }
     }
 }
 

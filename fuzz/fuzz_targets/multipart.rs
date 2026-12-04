@@ -8,10 +8,13 @@
 
 use libfuzzer_sys::arbitrary::Unstructured;
 use libfuzzer_sys::fuzz_target;
-use skate_std::multipart::{PARTS, Part, boundary, parse, write};
+use skate_std::multipart::{Part, boundary, parse, write};
+
+/// `decodeForm`'s default `maxFields`.
+const PARTS: usize = 1000;
 
 fuzz_target!(|data: &[u8]| {
-    match parse(data, "b") {
+    match parse(data, "b", PARTS) {
         Ok(parts) => assert!(parts.len() <= PARTS),
         Err(invalid) => assert!(invalid.at <= data.len(), "{invalid:?}"),
     }
@@ -46,7 +49,7 @@ fuzz_target!(|data: &[u8]| {
         .collect();
     let (body, content_type) = write(&parts);
     let boundary = boundary(&content_type).expect("written with a boundary");
-    match parse(&body, &boundary) {
+    match parse(&body, &boundary, PARTS) {
         Ok(read) => assert_eq!(read, parts),
         Err(invalid) => {
             // A part with no name fills no field, and is refused.

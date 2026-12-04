@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
+description: "`message.decodeForm(Type)`, a urlencoded or multipart body read into a record type up to `maxFields` fields, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
+  COMMENT "// feature: `message.decodeForm(Type)`, a urlencoded or multipart body read into a record type up to `maxFields` fields, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escaped: 'Ada/café/3/solo', fieldsUpToTheCap: 'Ada/997 tags', missing: '`/message` should be `string`, but it\\'s missing', multipart: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\\'s the string \"lots\"', oneFieldOver: 'the body isn\\'t a form that can be read: it has more than 1000 fields, at byte 7006', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', emptyWithoutDefault: '`/picture` is missing: no file was chosen, and `picture` has no default; give it `= null` if the input may be left empty', fileForText: '`/caption` should be `string`, but it\\'s a file, \"caption.txt\"', names: '../../etc/passwd=70,a \"quoted\" name.png=71', noBoundary: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string \"cat.png\": add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\\'t a form that can be read: it has more than 1000 parts, at byte 55007', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a \"cat\".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a \"cat\".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string \"cat.png\": make its input a file input, `<input type=\"file\" name=\"picture\" />`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }"
+  COMMENT "// expect: { escaped: 'Ada/café/3/solo', fieldsUpToALowerCap: 'Ada/7 tags', fieldsUpToARaisedCap: 'Ada/1497 tags', fieldsUpToTheCap: 'Ada/997 tags', missing: '`/message` should be `string`, but it\\'s missing', multipart: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', notANumber: '`/votes` should be `integer`, but it\\'s the string \"lots\"', oneFieldOver: 'the body isn\\'t a form that can be read: it has more than 1000 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2000`), at byte 7006', oneFieldOverALowerCap: 'the body isn\\'t a form that can be read: it has more than 10 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 20`), at byte 76', oneFieldOverARaisedCap: 'the body isn\\'t a form that can be read: it has more than 1500 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 3000`), at byte 10506', pastTheDefaultWithARaisedCap: 'Ada/998 tags', repeated: 'Ada/Hello there/3/a,b', torn: 'the body isn\\'t a form that can be read: a `%` escape needs two hexadecimal digits after it, at byte 17', uploads: { cutShort: 'the body isn\\'t a form that can be read: it ends before the boundary that closes it, so it was cut short, at byte 149', emptyOptional: 'A cat/no picture', emptyRequired: '`/picture` is missing: no file was chosen, so choose one', emptyWithoutDefault: '`/picture` is missing: no file was chosen, and `picture` has no default; give it `= null` if the input may be left empty', fileForText: '`/caption` should be `string`, but it\\'s a file, \"caption.txt\"', names: '../../etc/passwd=70,a \"quoted\" name.png=71', noBoundary: 'the body isn\\'t a form that can be read: its content type, `multipart/form-data`, names no `boundary` to tell its parts apart, at byte 0', noEnctype: '`/picture` should be a file, but the form sent text, the string \"cat.png\": add `enctype=\"multipart/form-data\"` to the `<form>`, which a file input needs', oneByteOver: '`/picture` is over 21 bytes', onePartOver: 'the body isn\\'t a form that can be read: it has more than 1000 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2000`), at byte 55007', onePartOverALowerCap: 'the body isn\\'t a form that can be read: it has more than 9 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 18`), at byte 502', partsPastTheDefaultWithARaisedCap: 'A cat/no picture', partsUpToALowerCap: 'A cat/no picture', read: 'A cat/cat.png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTrip: 'A cat/a \"cat\".png/image/png/ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe', roundTripMany: 'a \"cat\".png=ff000d0a0d0a0a2d2d58795a0d2d2d58795a2d2dfe,b.png=62', textForFile: '`/picture` should be a file, but the form sent text, the string \"cat.png\": make its input a file input, `<input type=\"file\" name=\"picture\" />`', twoFiles: 'a.png=61,b.png=62', upToTheCap: 'A cat/no picture' } }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -826,6 +826,201 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
+    COMMENT "// As `countTags`, with a limit of `maxFields` in place of the default."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "countTagsWithin"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "body"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        COMMA ","
+        WHITESPACE "\n    "
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "maxFields"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+        COMMA ","
+        WHITESPACE "\n"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          FIELD_EXPR
+            CALL_EXPR
+              NAME_REF
+                IDENT "posted"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "body"
+                COMMA ","
+                WHITESPACE " "
+                NAME_REF
+                  IDENT "urlencoded"
+                R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "decodeForm"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "Signing"
+            COMMA ","
+            WHITESPACE " "
+            NAMED_ARG
+              NAME_REF
+                IDENT "maxFields"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "maxFields"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "e"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "UnsupportedMediaType"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "e"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "e"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidForm"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "e"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "e"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "InvalidBody"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "e"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "signed"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Signing"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "signed"
+                DOT "."
+                NAME_REF
+                  IDENT "name"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "/"
+            TEMPLATE_HOLE
+              HOLE_START "{"
+              FIELD_EXPR
+                FIELD_EXPR
+                  NAME_REF
+                    IDENT "signed"
+                  DOT "."
+                  NAME_REF
+                    IDENT "tags"
+                DOT "."
+                NAME_REF
+                  IDENT "length"
+              HOLE_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " tags"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
     EXPORT_KW "export"
     WHITESPACE " "
     CONSTANT_KW "constant"
@@ -849,6 +1044,28 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "escaped"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "fieldsUpToALowerCap"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "fieldsUpToARaisedCap"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -904,6 +1121,39 @@ SOURCE_FILE
           RECORD_TYPE_FIELD
             NAME
               IDENT "oneFieldOver"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "oneFieldOverALowerCap"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "oneFieldOverARaisedCap"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "pastTheDefaultWithARaisedCap"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1044,7 +1294,40 @@ SOURCE_FILE
                 WHITESPACE "\n        "
                 RECORD_TYPE_FIELD
                   NAME
+                    IDENT "onePartOverALowerCap"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
                     IDENT "oneByteOver"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "partsPastTheDefaultWithARaisedCap"
+                  TYPE_ANNOTATION
+                    COLON ":"
+                    WHITESPACE " "
+                    PATH_TYPE
+                      NAME_REF
+                        IDENT "string"
+                COMMA ","
+                WHITESPACE "\n        "
+                RECORD_TYPE_FIELD
+                  NAME
+                    IDENT "partsUpToALowerCap"
                   TYPE_ANNOTATION
                     COLON ":"
                     WHITESPACE " "
@@ -1271,9 +1554,11 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
-                COMMENT "// At most 1,000 fields, as a multipart body has at most 1,000"
+                COMMENT "// At most `maxFields` fields, 1,000 unless given, as for a"
                 WHITESPACE "\n        "
-                COMMENT "// parts: the one too many is refused where it starts."
+                COMMENT "// multipart body's parts: the one too many is refused where it"
+                WHITESPACE "\n        "
+                COMMENT "// starts."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "fieldsUpToTheCap"
@@ -1313,6 +1598,137 @@ SOURCE_FILE
                         LITERAL
                           INT_NUMBER "1001"
                         R_PAREN ")"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// A form that sends more raises it: the body refused above is"
+                WHITESPACE "\n        "
+                COMMENT "// read, up to the new limit and not one field past it."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "pastTheDefaultWithARaisedCap"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "countTagsWithin"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "makeFields"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "1001"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "1500"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "fieldsUpToARaisedCap"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "countTagsWithin"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "makeFields"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "1500"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "1500"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "oneFieldOverARaisedCap"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "countTagsWithin"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "makeFields"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "1501"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "1500"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// And one that expects few lowers it."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "fieldsUpToALowerCap"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "countTagsWithin"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "makeFields"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "10"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "10"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "oneFieldOverALowerCap"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "countTagsWithin"
+                  ARG_LIST
+                    L_PAREN "("
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "makeFields"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          INT_NUMBER "11"
+                        R_PAREN ")"
+                    COMMA ","
+                    WHITESPACE " "
+                    LITERAL
+                      INT_NUMBER "10"
                     R_PAREN ")"
               COMMA ","
               WHITESPACE "\n        "

@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`message.decodeForm(Type)`, a urlencoded or multipart body read into a record type, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
+description: "`message.decodeForm(Type)`, a urlencoded or multipart body read into a record type up to `maxFields` fields, a file into a `FormFile`, and `setForm` writing multipart when its value holds one"
 ---
 global g15 urlencoded: string = index.urlencoded
 global g16 witness: bytes = uploads.witness
@@ -43,25 +43,26 @@ fn index.posted(body%0: string, contentType%1: string): Request {
 
 fn index.read(body%0: string, contentType%1: string): string {
     return {
-        let matched%6: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%7: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%2: Request = call index.posted(body%0, contentType%1)
             let arg1%3: Signing = type Signing
             let arg2%4: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%2, arg1%3)
-            let arg3%5: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%2, arg1%3, arg2%4)
-            call @skate.http.Request.decodeForm(arg0%2, type Signing, arg2%4, arg3%5)
+            let arg3%5: integer = call @skate.http.decodeForm#default.maxFields(arg0%2, arg1%3, arg2%4)
+            let arg4%6: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%2, arg1%3, arg2%4, arg3%5)
+            call @skate.http.Request.decodeForm(arg0%2, type Signing, arg2%4, arg3%5, arg4%6)
         }
-        if(test(matched%6 is UnsupportedMediaType), {
-            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%7)
-        }, if(test(matched%6 is InvalidForm), {
-            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%8)
-        }, if(test(matched%6 is InvalidBody), {
-            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
-        }, if(test(matched%6 is Signing), {
-            let signed%10: Signing = downcast(matched%6 to Signing)
-            add(add(add(add(add(add(signed%10.name#0, "/"), signed%10.message#1), "/"), to_text(signed%10.votes#2)), "/"), call @skate.array.string[].join(signed%10.tags#3, ","))
+        if(test(matched%7 is UnsupportedMediaType), {
+            let e%8: UnsupportedMediaType = downcast(matched%7 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%8)
+        }, if(test(matched%7 is InvalidForm), {
+            let e%9: InvalidForm = downcast(matched%7 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%9)
+        }, if(test(matched%7 is InvalidBody), {
+            let e%10: InvalidBody = downcast(matched%7 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%10 to DecodeError))
+        }, if(test(matched%7 is Signing), {
+            let signed%11: Signing = downcast(matched%7 to Signing)
+            add(add(add(add(add(add(signed%11.name#0, "/"), signed%11.message#1), "/"), to_text(signed%11.votes#2)), "/"), call @skate.array.string[].join(signed%11.tags#3, ","))
         }, unreachable))))
     }
 }
@@ -82,30 +83,57 @@ fn index.makeFields(count%0: integer): string {
 
 fn index.countTags(body%0: string): string {
     return {
-        let matched%5: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%6: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%1: Request = call index.posted(body%0, g15)
             let arg1%2: Signing = type Signing
             let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
-            let arg3%4: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.http.Request.decodeForm(arg0%1, type Signing, arg2%3, arg3%4)
+            let arg3%4: integer = call @skate.http.decodeForm#default.maxFields(arg0%1, arg1%2, arg2%3)
+            let arg4%5: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%1, type Signing, arg2%3, arg3%4, arg4%5)
         }
-        if(test(matched%5 is UnsupportedMediaType), {
-            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%6)
-        }, if(test(matched%5 is InvalidForm), {
-            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%7)
-        }, if(test(matched%5 is InvalidBody), {
-            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
-        }, if(test(matched%5 is Signing), {
-            let signed%9: Signing = downcast(matched%5 to Signing)
-            add(add(add(signed%9.name#0, "/"), to_text(call @skate.array.$Item[].length(signed%9.tags#3))), " tags")
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is Signing), {
+            let signed%10: Signing = downcast(matched%6 to Signing)
+            add(add(add(signed%10.name#0, "/"), to_text(call @skate.array.$Item[].length(signed%10.tags#3))), " tags")
         }, unreachable))))
     }
 }
 
-fn index.main(): { escaped: string, fieldsUpToTheCap: string, missing: string, multipart: string, notANumber: string, oneFieldOver: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
+fn index.countTagsWithin(body%0: string, maxFields%1: integer): string {
+    return {
+        let matched%7: Result<Signing, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%2: Request = call index.posted(body%0, g15)
+            let arg1%3: Signing = type Signing
+            let arg3%4: integer = maxFields%1
+            let arg2%5: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%2, arg1%3)
+            let arg4%6: Validator<Signing> | null = call @skate.http.decodeForm#default.rules(arg0%2, arg1%3, arg2%5, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%2, type Signing, arg2%5, arg3%4, arg4%6)
+        }
+        if(test(matched%7 is UnsupportedMediaType), {
+            let e%8: UnsupportedMediaType = downcast(matched%7 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%8)
+        }, if(test(matched%7 is InvalidForm), {
+            let e%9: InvalidForm = downcast(matched%7 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%9)
+        }, if(test(matched%7 is InvalidBody), {
+            let e%10: InvalidBody = downcast(matched%7 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%10 to DecodeError))
+        }, if(test(matched%7 is Signing), {
+            let signed%11: Signing = downcast(matched%7 to Signing)
+            add(add(add(signed%11.name#0, "/"), to_text(call @skate.array.$Item[].length(signed%11.tags#3))), " tags")
+        }, unreachable))))
+    }
+}
+
+fn index.main(): { escaped: string, fieldsUpToALowerCap: string, fieldsUpToARaisedCap: string, fieldsUpToTheCap: string, missing: string, multipart: string, notANumber: string, oneFieldOver: string, oneFieldOverALowerCap: string, oneFieldOverARaisedCap: string, pastTheDefaultWithARaisedCap: string, repeated: string, torn: string, uploads: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } } {
     return {
         let written%0: string = call index.read("name=Ada&message=Hello+there&votes=3&tags[]=a&tags[]=b", g15)
         let written%1: string = call index.read("name=Ada&message=caf%C3%A9&votes=3&tags=solo", g15)
@@ -115,8 +143,13 @@ fn index.main(): { escaped: string, fieldsUpToTheCap: string, missing: string, m
         let written%5: string = call index.read("name=Ada&message=%zz&votes=1&tags=a", g15)
         let written%6: string = call index.countTags(call index.makeFields(1000: integer))
         let written%7: string = call index.countTags(call index.makeFields(1001: integer))
-        let written%8: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
-        record { written%1, written%6, written%3, written%4, written%2, written%7, written%0, written%5, written%8 }
+        let written%8: string = call index.countTagsWithin(call index.makeFields(1001: integer), 1500: integer)
+        let written%9: string = call index.countTagsWithin(call index.makeFields(1500: integer), 1500: integer)
+        let written%10: string = call index.countTagsWithin(call index.makeFields(1501: integer), 1500: integer)
+        let written%11: string = call index.countTagsWithin(call index.makeFields(10: integer), 10: integer)
+        let written%12: string = call index.countTagsWithin(call index.makeFields(11: integer), 10: integer)
+        let written%13: { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } = call uploads.uploads()
+        record { written%1, written%11, written%9, written%6, written%3, written%4, written%2, written%7, written%12, written%10, written%8, written%0, written%5, written%13 }
     }
 }
 
@@ -143,54 +176,88 @@ fn uploads.uploaded(body%0: bytes, contentType%1: string): Request {
 
 fn uploads.avatar(request%0: Request): string {
     return {
-        let matched%5: Result<NewAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%6: Result<NewAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%1: Request = request%0
             let arg1%2: NewAvatar = type NewAvatar
-            let arg3%3: Validator<NewAvatar> | null = coerce(g20 to Validator<NewAvatar> | null)
+            let arg4%3: Validator<NewAvatar> | null = coerce(g20 to Validator<NewAvatar> | null)
             let arg2%4: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
-            call @skate.http.Request.decodeForm(arg0%1, type NewAvatar, arg2%4, arg3%3)
+            let arg3%5: integer = call @skate.http.decodeForm#default.maxFields(arg0%1, arg1%2, arg2%4)
+            call @skate.http.Request.decodeForm(arg0%1, type NewAvatar, arg2%4, arg3%5, arg4%3)
         }
-        if(test(matched%5 is UnsupportedMediaType), {
-            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%6)
-        }, if(test(matched%5 is InvalidForm), {
-            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%7)
-        }, if(test(matched%5 is InvalidBody), {
-            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
-        }, if(test(matched%5 is NewAvatar), {
-            let read%9: NewAvatar = downcast(matched%5 to NewAvatar)
-            add(add(add(add(add(add(read%9.caption#0, "/"), read%9.picture#1.clientName#0), "/"), read%9.picture#1.clientType#1), "/"), call @skate.bytes.bytes.toHex(read%9.picture#1.contents#2))
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is NewAvatar), {
+            let read%10: NewAvatar = downcast(matched%6 to NewAvatar)
+            add(add(add(add(add(add(read%10.caption#0, "/"), read%10.picture#1.clientName#0), "/"), read%10.picture#1.clientType#1), "/"), call @skate.bytes.bytes.toHex(read%10.picture#1.contents#2))
         }, unreachable))))
     }
 }
 
 fn uploads.maybe(request%0: Request): string {
     return {
-        let matched%5: Result<MaybeAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%6: Result<MaybeAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%1: Request = request%0
             let arg1%2: MaybeAvatar = type MaybeAvatar
             let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
-            let arg3%4: Validator<MaybeAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.http.Request.decodeForm(arg0%1, type MaybeAvatar, arg2%3, arg3%4)
+            let arg3%4: integer = call @skate.http.decodeForm#default.maxFields(arg0%1, arg1%2, arg2%3)
+            let arg4%5: Validator<MaybeAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%1, type MaybeAvatar, arg2%3, arg3%4, arg4%5)
         }
-        if(test(matched%5 is UnsupportedMediaType), {
-            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%6)
-        }, if(test(matched%5 is InvalidForm), {
-            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%7)
-        }, if(test(matched%5 is InvalidBody), {
-            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
-        }, if(test(matched%5 is MaybeAvatar), {
-            let read%9: MaybeAvatar = downcast(matched%5 to MaybeAvatar)
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is MaybeAvatar), {
+            let read%10: MaybeAvatar = downcast(matched%6 to MaybeAvatar)
             {
-                let matched%10: FormFile | null = read%9.picture#1
-                if(test(matched%10 is null), add(read%9.caption#0, "/no picture"), if(test(matched%10 is FormFile), {
-                    let picture%11: FormFile = downcast(matched%10 to FormFile)
-                    add(add(read%9.caption#0, "/"), picture%11.clientName#0)
+                let matched%11: FormFile | null = read%10.picture#1
+                if(test(matched%11 is null), add(read%10.caption#0, "/no picture"), if(test(matched%11 is FormFile), {
+                    let picture%12: FormFile = downcast(matched%11 to FormFile)
+                    add(add(read%10.caption#0, "/"), picture%12.clientName#0)
+                }, unreachable))
+            }
+        }, unreachable))))
+    }
+}
+
+fn uploads.readWithin(request%0: Request, maxFields%1: integer): string {
+    return {
+        let matched%7: Result<MaybeAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+            let arg0%2: Request = request%0
+            let arg1%3: MaybeAvatar = type MaybeAvatar
+            let arg3%4: integer = maxFields%1
+            let arg2%5: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%2, arg1%3)
+            let arg4%6: Validator<MaybeAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%2, arg1%3, arg2%5, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%2, type MaybeAvatar, arg2%5, arg3%4, arg4%6)
+        }
+        if(test(matched%7 is UnsupportedMediaType), {
+            let e%8: UnsupportedMediaType = downcast(matched%7 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%8)
+        }, if(test(matched%7 is InvalidForm), {
+            let e%9: InvalidForm = downcast(matched%7 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%9)
+        }, if(test(matched%7 is InvalidBody), {
+            let e%10: InvalidBody = downcast(matched%7 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%10 to DecodeError))
+        }, if(test(matched%7 is MaybeAvatar), {
+            let read%11: MaybeAvatar = downcast(matched%7 to MaybeAvatar)
+            {
+                let matched%12: FormFile | null = read%11.picture#1
+                if(test(matched%12 is null), add(read%11.caption#0, "/no picture"), if(test(matched%12 is FormFile), {
+                    let picture%13: FormFile = downcast(matched%12 to FormFile)
+                    add(add(read%11.caption#0, "/"), picture%13.clientName#0)
                 }, unreachable))
             }
         }, unreachable))))
@@ -199,50 +266,52 @@ fn uploads.maybe(request%0: Request): string {
 
 fn uploads.undefaulted(request%0: Request): string {
     return {
-        let matched%5: Result<UndefaultedAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%6: Result<UndefaultedAvatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%1: Request = request%0
             let arg1%2: UndefaultedAvatar = type UndefaultedAvatar
             let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
-            let arg3%4: Validator<UndefaultedAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.http.Request.decodeForm(arg0%1, type UndefaultedAvatar, arg2%3, arg3%4)
+            let arg3%4: integer = call @skate.http.decodeForm#default.maxFields(arg0%1, arg1%2, arg2%3)
+            let arg4%5: Validator<UndefaultedAvatar> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%1, type UndefaultedAvatar, arg2%3, arg3%4, arg4%5)
         }
-        if(test(matched%5 is UnsupportedMediaType), {
-            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%6)
-        }, if(test(matched%5 is InvalidForm), {
-            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%7)
-        }, if(test(matched%5 is InvalidBody), {
-            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
-        }, if(test(matched%5 is UndefaultedAvatar), {
-            let read%9: UndefaultedAvatar = downcast(matched%5 to UndefaultedAvatar)
-            read%9.caption#0
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is UndefaultedAvatar), {
+            let read%10: UndefaultedAvatar = downcast(matched%6 to UndefaultedAvatar)
+            read%10.caption#0
         }, unreachable))))
     }
 }
 
 fn uploads.gallery(request%0: Request): string {
     return {
-        let matched%5: Result<Gallery, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%6: Result<Gallery, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%1: Request = request%0
             let arg1%2: Gallery = type Gallery
             let arg2%3: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%1, arg1%2)
-            let arg3%4: Validator<Gallery> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3)
-            call @skate.http.Request.decodeForm(arg0%1, type Gallery, arg2%3, arg3%4)
+            let arg3%4: integer = call @skate.http.decodeForm#default.maxFields(arg0%1, arg1%2, arg2%3)
+            let arg4%5: Validator<Gallery> | null = call @skate.http.decodeForm#default.rules(arg0%1, arg1%2, arg2%3, arg3%4)
+            call @skate.http.Request.decodeForm(arg0%1, type Gallery, arg2%3, arg3%4, arg4%5)
         }
-        if(test(matched%5 is UnsupportedMediaType), {
-            let e%6: UnsupportedMediaType = downcast(matched%5 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%6)
-        }, if(test(matched%5 is InvalidForm), {
-            let e%7: InvalidForm = downcast(matched%5 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%7)
-        }, if(test(matched%5 is InvalidBody), {
-            let e%8: InvalidBody = downcast(matched%5 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%8 to DecodeError))
-        }, if(test(matched%5 is Gallery), {
-            let read%9: Gallery = downcast(matched%5 to Gallery)
-            call @skate.array.string[].join(call @skate.array.$Item[].map(read%9.pictures#0, coerce(closure uploads.gallery#1 [] to (item: FormFile) => string)), ",")
+        if(test(matched%6 is UnsupportedMediaType), {
+            let e%7: UnsupportedMediaType = downcast(matched%6 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%7)
+        }, if(test(matched%6 is InvalidForm), {
+            let e%8: InvalidForm = downcast(matched%6 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%8)
+        }, if(test(matched%6 is InvalidBody), {
+            let e%9: InvalidBody = downcast(matched%6 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%9 to DecodeError))
+        }, if(test(matched%6 is Gallery), {
+            let read%10: Gallery = downcast(matched%6 to Gallery)
+            call @skate.array.string[].join(call @skate.array.$Item[].map(read%10.pictures#0, coerce(closure uploads.gallery#1 [] to (item: FormFile) => string)), ",")
         }, unreachable))))
     }
 }
@@ -261,7 +330,7 @@ fn uploads.parts(count%0: integer): bytes {
     return add(add(body%1, call uploads.part("name=\"caption\"", bytes_from_text("A cat"))), g19)
 }
 
-fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } {
+fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string } {
     let caption%0: bytes = call uploads.part("name=\"caption\"", bytes_from_text("A cat"))
     return {
         let written%15: string = call uploads.avatar(call uploads.uploaded(add(add(caption%0, call uploads.filePart("picture", "cat.png", g16)), g19), g17))
@@ -277,8 +346,11 @@ fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: 
         let written%25: string = call uploads.avatar(call uploads.uploaded(add(caption%0, bytes_from_text("--XyZ\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"cat.png\"\r\n\r\nhalf a c")), g17))
         let written%26: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1000: integer), g17))
         let written%27: string = call uploads.maybe(call uploads.uploaded(call uploads.parts(1001: integer), g17))
-        let written%28: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "../../etc/passwd", bytes_from_text("p")), call uploads.filePart("pictures", "a %22quoted%22 name.png", bytes_from_text("q"))), g19), g17))
-        let written%29: string = call uploads.avatar(call @skate.http.$M extends Message.setForm({
+        let written%28: string = call uploads.readWithin(call uploads.uploaded(call uploads.parts(1001: integer), g17), 1500: integer)
+        let written%29: string = call uploads.readWithin(call uploads.uploaded(call uploads.parts(9: integer), g17), 9: integer)
+        let written%30: string = call uploads.readWithin(call uploads.uploaded(call uploads.parts(10: integer), g17), 9: integer)
+        let written%31: string = call uploads.gallery(call uploads.uploaded(add(add(call uploads.filePart("pictures", "../../etc/passwd", bytes_from_text("p")), call uploads.filePart("pictures", "a %22quoted%22 name.png", bytes_from_text("q"))), g19), g17))
+        let written%32: string = call uploads.avatar(call @skate.http.$M extends Message.setForm({
             let arg0%1: Method = coerce("POST" to Method)
             let arg1%2: string = "/avatar"
             let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
@@ -288,7 +360,7 @@ fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: 
             let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
             call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
         }, type { caption: string, picture: FormFile }, record { "A cat", g21 }))
-        let written%30: string = call uploads.gallery(call @skate.http.$M extends Message.setForm({
+        let written%33: string = call uploads.gallery(call @skate.http.$M extends Message.setForm({
             let arg0%8: Method = coerce("POST" to Method)
             let arg1%9: string = "/avatar"
             let arg2%10: Query = call @skate.http.Request.create#default.query(arg0%8, arg1%9)
@@ -298,7 +370,7 @@ fn uploads.uploads(): { cutShort: string, emptyOptional: string, emptyRequired: 
             let arg6%14: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13)
             call @skate.http.Request.create(arg0%8, arg1%9, arg2%10, arg3%11, arg4%12, arg5%13, arg6%14, type {})
         }, type { pictures: FormFile[] }, record { [g21, FormFile { "b.png", "image/png", bytes_from_text("b") }]: FormFile[] }))
-        record { written%25, written%17, written%18, written%19, written%22, written%28, written%24, written%21, written%16, written%27, written%15, written%29, written%30, written%23, written%20, written%26 }
+        record { written%25, written%17, written%18, written%19, written%22, written%31, written%24, written%21, written%16, written%27, written%30, written%28, written%29, written%15, written%32, written%33, written%23, written%20, written%26 }
     }
 }
 

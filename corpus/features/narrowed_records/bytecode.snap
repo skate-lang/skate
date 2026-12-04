@@ -188,137 +188,144 @@ fn index.urlencoded (src/index.sk8) params=1 captures=0 frame=45
    54  UnwrapOk r9, r8
    55  Return r9
 
-fn index.multipart (src/index.sk8) params=1 captures=0 frame=54
+fn index.multipart (src/index.sk8) params=1 captures=0 frame=60
     ; (upload: { caption: string, picture: FormFile }) => string
-    ; r0=upload r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=request r9=result r10=leaked r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=matched r16=e r17=e r18=e r19=read
+    ; r0=upload r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=request r9=result r10=leaked r11=arg0 r12=arg1 r13=arg2 r14=arg3 r15=arg4 r16=matched r17=e r18=e r19=e r20=read
     0  LoadConst r1, "POST"                 ; 60:9
     1  LoadConst r2, "/avatar"              ; 61:9
-    2  Copy r23, r1                         ; 60:9
-    3  Copy r24, r2                         ; 61:9
-    4  Call r23, @skate.http.Request.create#default.query ; 59:24
-    5  Move r3, r23
-    6  Copy r25, r1                         ; 60:9
-    7  Copy r26, r2                         ; 61:9
-    8  Copy r27, r3                         ; 59:24
-    9  Call r25, @skate.http.Request.create#default.headers
-   10  Move r4, r25
-   11  Copy r28, r1                         ; 60:9
-   12  Copy r29, r2                         ; 61:9
-   13  Copy r30, r3                         ; 59:24
-   14  Copy r31, r4
-   15  Call r28, @skate.http.Request.create#default.body
-   16  Move r5, r28
-   17  Copy r32, r1                         ; 60:9
-   18  Copy r33, r2                         ; 61:9
-   19  Copy r34, r3                         ; 59:24
-   20  Copy r35, r4
-   21  Copy r36, r5
-   22  Call r32, @skate.http.Request.create#default.params
-   23  Move r6, r32
-   24  Copy r37, r1                         ; 60:9
-   25  Copy r38, r2                         ; 61:9
-   26  Copy r39, r3                         ; 59:24
-   27  Copy r40, r4
-   28  Copy r41, r5
-   29  Copy r42, r6
-   30  Call r37, @skate.http.Request.create#default.clientAddress
-   31  Move r7, r37
-   32  Move r43, r1                         ; 60:9
-   33  Move r44, r2                         ; 61:9
-   34  Move r45, r3                         ; 59:24
-   35  Move r46, r4
-   36  Move r47, r5
-   37  Move r48, r6
-   38  Move r49, r7
-   39  LoadConst r50, type {}
-   40  Call r43, @skate.http.Request.create ; 59:32
-   41  Move r20, r43
-   42  LoadConst r21, type { caption: string, picture: FormFile } ; 62:15
-   43  Move r22, r0                         ; 62:60
-   44  Call r20, @skate.http.$M extends Message.setForm ; 62:7
-   45  Move r8, r20
-   46  GetField r22, r8, .body, #1          ; 65:31
-   47  CallNative r22, native text_from_bytes, 1 ; 65:24
-   48  Move r9, r22
-   49  IsFailure r23, r9
-   50  JumpIfFalse r23, -> 54
-   51  LoadConst r24, "the witness is UTF-8" ; 65:54
-   52  PanicWithCause r24, r9               ; 65:48
+    2  Copy r24, r1                         ; 60:9
+    3  Copy r25, r2                         ; 61:9
+    4  Call r24, @skate.http.Request.create#default.query ; 59:24
+    5  Move r3, r24
+    6  Copy r26, r1                         ; 60:9
+    7  Copy r27, r2                         ; 61:9
+    8  Copy r28, r3                         ; 59:24
+    9  Call r26, @skate.http.Request.create#default.headers
+   10  Move r4, r26
+   11  Copy r29, r1                         ; 60:9
+   12  Copy r30, r2                         ; 61:9
+   13  Copy r31, r3                         ; 59:24
+   14  Copy r32, r4
+   15  Call r29, @skate.http.Request.create#default.body
+   16  Move r5, r29
+   17  Copy r33, r1                         ; 60:9
+   18  Copy r34, r2                         ; 61:9
+   19  Copy r35, r3                         ; 59:24
+   20  Copy r36, r4
+   21  Copy r37, r5
+   22  Call r33, @skate.http.Request.create#default.params
+   23  Move r6, r33
+   24  Copy r38, r1                         ; 60:9
+   25  Copy r39, r2                         ; 61:9
+   26  Copy r40, r3                         ; 59:24
+   27  Copy r41, r4
+   28  Copy r42, r5
+   29  Copy r43, r6
+   30  Call r38, @skate.http.Request.create#default.clientAddress
+   31  Move r7, r38
+   32  Move r44, r1                         ; 60:9
+   33  Move r45, r2                         ; 61:9
+   34  Move r46, r3                         ; 59:24
+   35  Move r47, r4
+   36  Move r48, r5
+   37  Move r49, r6
+   38  Move r50, r7
+   39  LoadConst r51, type {}
+   40  Call r44, @skate.http.Request.create ; 59:32
+   41  Move r21, r44
+   42  LoadConst r22, type { caption: string, picture: FormFile } ; 62:15
+   43  Move r23, r0                         ; 62:60
+   44  Call r21, @skate.http.$M extends Message.setForm ; 62:7
+   45  Move r8, r21
+   46  GetField r23, r8, .body, #1          ; 65:31
+   47  CallNative r23, native text_from_bytes, 1 ; 65:24
+   48  Move r9, r23
+   49  IsFailure r24, r9
+   50  JumpIfFalse r24, -> 54
+   51  LoadConst r25, "the witness is UTF-8" ; 65:54
+   52  PanicWithCause r25, r9               ; 65:48
    53  Jump -> 55                           ; 65:24
-   54  UnwrapOk r20, r9
-   55  LoadConst r21, "SECRET"              ; 65:88
-   56  Call r20, @skate.string.string.contains ; 65:79
-   57  Move r10, r20
+   54  UnwrapOk r21, r9
+   55  LoadConst r22, "SECRET"              ; 65:88
+   56  Call r21, @skate.string.string.contains ; 65:79
+   57  Move r10, r21
    58  Move r11, r8                         ; 66:19
    59  LoadConst r12, type Avatar           ; 66:38
-   60  Copy r21, r11                        ; 66:19
-   61  Copy r22, r12                        ; 66:38
-   62  Call r21, @skate.http.decodeForm#default.maxIssues ; 66:19
-   63  Move r13, r21
-   64  Copy r23, r11
-   65  Move r24, r12                        ; 66:38
-   66  Copy r25, r13                        ; 66:19
-   67  Call r23, @skate.http.decodeForm#default.rules
-   68  Move r14, r23
-   69  Move r26, r11
-   70  LoadConst r27, type Avatar           ; 66:38
-   71  Move r28, r13                        ; 66:19
-   72  Move r29, r14
-   73  Call r26, @skate.http.Request.decodeForm ; 66:27
-   74  Move r15, r26
-   75  IsFailure r31, r15                   ; 66:12
-   76  LoadBool r30, false
-   77  JumpIfFalse r31, -> 80
-   78  UnwrapFailure r32, r15
-   79  IsTag r30, r32, UnsupportedMediaType
-   80  JumpIfFalse r30, -> 86
-   81  UnwrapFailure r16, r15
-   82  Move r33, r16                        ; 67:36
-   83  Call r33, @skate.http.UnsupportedMediaType.message ; 67:38
-   84  Move r20, r33
-   85  Jump -> 127                          ; 66:12
-   86  IsFailure r35, r15
-   87  LoadBool r34, false
-   88  JumpIfFalse r35, -> 91
-   89  UnwrapFailure r36, r15
-   90  IsTag r34, r36, InvalidForm
-   91  JumpIfFalse r34, -> 97
-   92  UnwrapFailure r17, r15
-   93  Move r37, r17                        ; 68:27
-   94  Call r37, @skate.http.InvalidForm.message ; 68:29
-   95  Move r20, r37
-   96  Jump -> 127                          ; 66:12
-   97  IsFailure r39, r15
-   98  LoadBool r38, false
-   99  JumpIfFalse r39, -> 102
-  100  UnwrapFailure r40, r15
-  101  IsTag r38, r40, InvalidBody
-  102  JumpIfFalse r38, -> 108
-  103  UnwrapFailure r18, r15
-  104  Move r41, r18                        ; 69:27
-  105  Call r41, @skate.errors.DecodeError.message ; 69:29
-  106  Move r20, r41
-  107  Jump -> 127                          ; 66:12
-  108  IsFailure r43, r15
-  109  LoadBool r42, false
-  110  JumpIfTrue r43, -> 113
-  111  UnwrapOk r44, r15
-  112  IsTag r42, r44, Avatar
-  113  JumpIfFalse r42, -> 126
-  114  UnwrapOk r19, r15
-  115  GetField r48, r19, .caption, #0      ; 70:27
-  116  LoadConst r49, "/"                   ; 70:25
-  117  ConcatStr r47, r48, r49
-  118  GetField r51, r19, .picture, #1      ; 70:42
-  119  GetField r50, r51, .clientName, #0
-  120  ConcatStr r46, r47, r50              ; 70:25
-  121  LoadConst r52, "/"
-  122  ConcatStr r45, r46, r52
-  123  ToText r53, r10, s64                 ; 70:68
-  124  ConcatStr r20, r45, r53              ; 70:25
-  125  Jump -> 127                          ; 66:12
-  126  Unreachable
-  127  Return r20
+   60  Copy r22, r11                        ; 66:19
+   61  Copy r23, r12                        ; 66:38
+   62  Call r22, @skate.http.decodeForm#default.maxIssues ; 66:19
+   63  Move r13, r22
+   64  Copy r24, r11
+   65  Copy r25, r12                        ; 66:38
+   66  Copy r26, r13                        ; 66:19
+   67  Call r24, @skate.http.decodeForm#default.maxFields
+   68  Move r14, r24
+   69  Copy r27, r11
+   70  Move r28, r12                        ; 66:38
+   71  Copy r29, r13                        ; 66:19
+   72  Copy r30, r14
+   73  Call r27, @skate.http.decodeForm#default.rules
+   74  Move r15, r27
+   75  Move r31, r11
+   76  LoadConst r32, type Avatar           ; 66:38
+   77  Move r33, r13                        ; 66:19
+   78  Move r34, r14
+   79  Move r35, r15
+   80  Call r31, @skate.http.Request.decodeForm ; 66:27
+   81  Move r16, r31
+   82  IsFailure r37, r16                   ; 66:12
+   83  LoadBool r36, false
+   84  JumpIfFalse r37, -> 87
+   85  UnwrapFailure r38, r16
+   86  IsTag r36, r38, UnsupportedMediaType
+   87  JumpIfFalse r36, -> 93
+   88  UnwrapFailure r17, r16
+   89  Move r39, r17                        ; 67:36
+   90  Call r39, @skate.http.UnsupportedMediaType.message ; 67:38
+   91  Move r21, r39
+   92  Jump -> 134                          ; 66:12
+   93  IsFailure r41, r16
+   94  LoadBool r40, false
+   95  JumpIfFalse r41, -> 98
+   96  UnwrapFailure r42, r16
+   97  IsTag r40, r42, InvalidForm
+   98  JumpIfFalse r40, -> 104
+   99  UnwrapFailure r18, r16
+  100  Move r43, r18                        ; 68:27
+  101  Call r43, @skate.http.InvalidForm.message ; 68:29
+  102  Move r21, r43
+  103  Jump -> 134                          ; 66:12
+  104  IsFailure r45, r16
+  105  LoadBool r44, false
+  106  JumpIfFalse r45, -> 109
+  107  UnwrapFailure r46, r16
+  108  IsTag r44, r46, InvalidBody
+  109  JumpIfFalse r44, -> 115
+  110  UnwrapFailure r19, r16
+  111  Move r47, r19                        ; 69:27
+  112  Call r47, @skate.errors.DecodeError.message ; 69:29
+  113  Move r21, r47
+  114  Jump -> 134                          ; 66:12
+  115  IsFailure r49, r16
+  116  LoadBool r48, false
+  117  JumpIfTrue r49, -> 120
+  118  UnwrapOk r50, r16
+  119  IsTag r48, r50, Avatar
+  120  JumpIfFalse r48, -> 133
+  121  UnwrapOk r20, r16
+  122  GetField r54, r20, .caption, #0      ; 70:27
+  123  LoadConst r55, "/"                   ; 70:25
+  124  ConcatStr r53, r54, r55
+  125  GetField r57, r20, .picture, #1      ; 70:42
+  126  GetField r56, r57, .clientName, #0
+  127  ConcatStr r52, r53, r56              ; 70:25
+  128  LoadConst r58, "/"
+  129  ConcatStr r51, r52, r58
+  130  ToText r59, r10, s64                 ; 70:68
+  131  ConcatStr r21, r51, r59              ; 70:25
+  132  Jump -> 134                          ; 66:12
+  133  Unreachable
+  134  Return r21
 
 fn index.map (src/index.sk8) params=1 captures=0 frame=8
     ; (user: { name: string }) => string
