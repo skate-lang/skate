@@ -149,7 +149,12 @@ error page and in a [`ConnectError`](errors.md#ConnectError).
   refused, because each falls back to plain text without saying so,
   and `require` and `verify-ca` check as fully as `verify-full`,
   since a connection that's encrypted to whoever answers isn't
-  private.
+  private. The connection offers the hybrid post-quantum key exchange
+  X25519MLKEM768 first, and a server without it answers with X25519,
+  in the same round trip. PostgreSQL doesn't accept the hybrid by
+  default: on PostgreSQL 18 built with OpenSSL 3.5 or later, set
+  `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` in
+  `postgresql.conf` and reload.
 - `sslrootcert` names the certificate file of a private authority
   the system doesn't know. A relative path is read from the working
   directory, as a SQLite file's is, never from wherever the server was

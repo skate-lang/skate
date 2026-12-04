@@ -287,6 +287,12 @@ do for you.
   allows**, or 512MB if that's more: it was a fixed 512MB, so a
   `shared` raised past it couldn't be used. A load stopped by its
   memory limit names `shared`.
+- **TLS connections offer post-quantum key exchange first**: the HTTP
+  client, PostgreSQL and Redis offer the hybrid X25519MLKEM768
+  (ML-KEM-768 with X25519) ahead of classical groups, where it used to
+  come last and most servers settled on X25519. A server without it
+  still connects in one round trip. PostgreSQL accepts it once
+  `ssl_groups` lists it (see `@skate.sql`).
 - **A path only a script's table grants is refused saying so**: when
   the program opens a file, lists or creates a folder, makes a
   temporary folder or starts a command where only

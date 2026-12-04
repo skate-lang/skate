@@ -716,7 +716,9 @@ constant charge = (amount: integer): Result<Charge, Error> => {
   included, for `decompress` in `@skate.compression`.
 - **TLS is always verified**, against the operating system's trust
   store, with no way to turn it off. Proxies aren't used, whatever the
-  environment says.
+  environment says. The connection offers the hybrid post-quantum key
+  exchange X25519MLKEM768 first, and a server without it answers with
+  X25519, in the same round trip.
 - **Every exchange is logged** with its method, destination, status
   and duration (`POST https://api.stripe.com 200 312ms`): at `debug`
   for a 2xx, at `warning` otherwise.
