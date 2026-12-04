@@ -74,13 +74,13 @@ file a resource URL loads against a hash (Subresource Integrity) is
 ### Html {#Html}
 
 ```sk8
-type Html<$Params> = native
+type Html<$Placeholders> = native
 ```
 
-Markup, built by an `html` template. `$Params` are the placeholders it
-still has open (`{$title}`), filled with `fill`; `Html` alone
-(`Html<{}>`) has none, as `string` is `Text<{}>`. There is no
-conversion between `Html` and `string` either way.
+Markup, built by an `html` template. `$Placeholders` are the
+placeholders it still has open (`{$title}`), filled with `fill`;
+`Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
+There is no conversion between `Html` and `string` either way.
 
 ### ResourceUrl {#ResourceUrl}
 

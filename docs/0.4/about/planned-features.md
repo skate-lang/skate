@@ -274,7 +274,7 @@ language as currently designed; this file lists what comes after it.
   Laravel, Rails and goose do for their ecosystems.
 
 - **Bulk queries.** A database function that runs one query with open
-  placeholders once per set of values (`Sql<$Params>` with `$Params[]`),
+  placeholders once per set of values (`Sql<$Placeholders>` with `$Placeholders[]`),
   preparing it once. Its name, and whether the rows run in one
   transaction, are open. Precedent: Python's `executemany`, JDBC batches.
 - **An array in a `sql` interpolation.** `WHERE id IN {ids}` (SQLite, as one

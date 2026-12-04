@@ -293,7 +293,7 @@ handling on the declared type, and `DATETIME` isn't a legal type in a
 ### Sql {#Sql}
 
 ```sk8
-type Sql<$Params> = native
+type Sql<$Placeholders> = native
 ```
 
 A query, from a `sql` template: its text, and its values kept apart
