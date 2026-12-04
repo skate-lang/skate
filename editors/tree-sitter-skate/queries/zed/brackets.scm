@@ -1,4 +1,4 @@
-; Matching brackets, including the braces of template holes.
+; Matching brackets, including the braces of template interpolations.
 
 ("(" @open ")" @close)
 ("[" @open "]" @close)

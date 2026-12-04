@@ -1,8 +1,9 @@
 ; SQL, HTML and regular expressions inside `sql`…`, `html`…` and `regex`…`
 ; templates. The injected text is
-; the template content with holes and placeholders left out (child nodes
-; are excluded by default), so holes stay highlighted as Skate.
-; (Zed needs a different shape; see queries/zed/injections.scm.)
+; the template content with interpolations and placeholders left out
+; (child nodes are excluded by default), so interpolations stay
+; highlighted as Skate. (Zed needs a different shape; see
+; queries/zed/injections.scm.)
 
 ((template_literal
    label: (identifier) @_label

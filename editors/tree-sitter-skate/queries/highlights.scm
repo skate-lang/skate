@@ -23,13 +23,13 @@
 [(true) (false)] @boolean
 (null) @constant.builtin
 
-; Templates: the label and backticks, text, and holes
+; Templates: the label and backticks, text, and interpolations
 (template_start) @string.special
 (template_literal label: (identifier) @string.special)
 (template_literal "`" @string.special)
 (template_fragment) @string
 (template_placeholder) @string.special.symbol
-(template_hole ["{" "}"] @punctuation.special)
+(template_interpolation ["{" "}"] @punctuation.special)
 
 ; Types
 (type_identifier) @type

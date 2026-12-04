@@ -33,7 +33,7 @@ const HTML = 'embedded(language-markup)';
 
 const cases = [
   {
-    name: 'nested template holes, and braces inside a hole',
+    name: 'nested template interpolations, and braces inside an interpolation',
     code: '`a {f(`b {c}`)} {{ d: 1 }.d}`',
     expect: [
       ['`', `${T} > ${TP}`],
@@ -80,7 +80,7 @@ const cases = [
   },
   {
     name: 'a placeholder, an escape and `//` inside a text template',
-    code: 'constant note = `Dear {$name}, see http://x \\{not a hole} {count}`;',
+    code: 'constant note = `Dear {$name}, see http://x \\{not an interpolation} {count}`;',
     expect: [
       ['constant', 'keyword'],
       ['note', ''],
@@ -93,8 +93,8 @@ const cases = [
       ['http://x', `${T} > string`],
       ['\\{', `${T} > escape`],
       ['not', `${T} > string`],
-      ['a', `${T} > string`],
-      ['hole}', `${T} > string`],
+      ['an', `${T} > string`],
+      ['interpolation}', `${T} > string`],
       ['{', `${T} > ${I} > ${IP}`],
       ['count', `${T} > ${H}`],
       ['}', `${T} > ${I} > ${IP}`],
@@ -103,7 +103,7 @@ const cases = [
     ],
   },
   {
-    name: 'an HTML template: a hole in an attribute, a placeholder, and an embedded <script>',
+    name: 'an HTML template: an interpolation in an attribute, a placeholder, and an embedded <script>',
     code: 'html`<p class="{style}">{$who}</p><script>let n = 1;</script>`',
     expect: [
       ['html', `${T} > ${L}`],
@@ -137,8 +137,9 @@ const cases = [
     ],
   },
   {
-    // Prism's SQL takes `"…"` for a string, which is where the hole goes.
-    name: 'an SQL template with a hole inside a quoted identifier',
+    // Prism's SQL takes `"…"` for a string, which is where the
+    // interpolation goes.
+    name: 'an SQL template with an interpolation inside a quoted identifier',
     code: 'sql `SELECT "{column}" FROM t WHERE id = {id}`',
     expect: [
       ['sql', `${T} > ${L}`],
@@ -300,8 +301,8 @@ for (const { name, code, expect } of cases) {
   }
 }
 
-// A template left open, with holes and braces enough to make a careless
-// pattern backtrack for ever, is given up on quickly.
+// A template left open, with interpolations and braces enough to make a
+// careless pattern backtrack for ever, is given up on quickly.
 const open = 'constant t = `' + '{a {b} '.repeat(40) + '\n'.repeat(5);
 const started = performance.now();
 tokenize(open.repeat(20));

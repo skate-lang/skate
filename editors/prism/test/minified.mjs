@@ -49,7 +49,7 @@ for (const file of files) {
 console.log(`${files.length - differ} of ${files.length} examples highlight the same from the minified build`);
 
 // With no markup loaded, an `html` template is a text template: its
-// holes are still Skate, and nothing claims to be markup.
+// interpolations are still Skate, and nothing claims to be markup.
 const bare = vm.createContext({});
 for (const script of [scripts[0], scripts.at(-1)]) vm.runInContext(readFileSync(script, 'utf8'), bare);
 const alone = vm.runInContext('Prism', bare);

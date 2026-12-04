@@ -7,7 +7,7 @@ language `skate`, with `sk8` as an alias, so a block marked
 
 `html`, `sql` and `regex` templates are highlighted as HTML (with the
 CSS and JavaScript inside `<style>` and `<script>`), SQL and regular
-expressions, when Prism has those languages loaded; their holes
+expressions, when Prism has those languages loaded; their interpolations
 (`{expr}`) are highlighted as Skate, also inside attribute values and SQL
 strings, and so are placeholders (`{$name}`) and escapes (`` \` ``, `\{`,
 `\\`). Without the language, or with any other label, a template is a
@@ -76,7 +76,7 @@ emoji only (`🚀`).
 ## Limits
 
 Prism matches with regular expressions, which can't count, so a template
-is matched with holes and braces nested up to five levels deep; deeper
+is matched with interpolations and braces nested up to five levels deep; deeper
 than that, the template is left as plain text rather than ended in the
 wrong place. No code in Skate's own corpus nests more than two.
 

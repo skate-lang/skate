@@ -6,7 +6,7 @@
   "patterns": [{ "include": "#code" }],
   "injections": {
     "L:(meta.embedded.block.sql | meta.embedded.block.html) - (string.quoted.single.skate | string.quoted.double.skate | comment.line.double-slash.skate)": {
-      "comment": "Holes, placeholders and escapes count everywhere in sql and html templates, also inside SQL strings and HTML tags and attribute values, where the embedded grammar's own rules would otherwise hide them.",
+      "comment": "Interpolations, placeholders and escapes count everywhere in sql and html templates, also inside SQL strings and HTML tags and attribute values, where the embedded grammar's own rules would otherwise hide them.",
       "patterns": [{ "include": "#template-parts" }]
     }
   },
@@ -166,12 +166,12 @@
       "patterns": [
         { "include": "#template-escape" },
         { "include": "#template-placeholder" },
-        { "include": "#template-hole" }
+        { "include": "#template-interpolation" }
       ]
     },
 
     "sql-overrides": {
-      "comment": "SQL strings, quoted identifiers and comments, which may contain holes (`\"{column}\"` is an identifier hole) and end at the template's closing backtick. The SQL grammar's own rules would hide the holes or run past the backtick.",
+      "comment": "SQL strings, quoted identifiers and comments, which may contain interpolations (`\"{column}\"` is an identifier interpolation) and end at the template's closing backtick. The SQL grammar's own rules would hide the interpolations or run past the backtick.",
       "patterns": [
         {
           "begin": "'",
@@ -231,7 +231,7 @@
       }
     },
 
-    "template-hole": {
+    "template-interpolation": {
       "begin": "\\{",
       "end": "\\}",
       "name": "meta.template.expression.skate",
@@ -242,7 +242,7 @@
     },
 
     "braces": {
-      "comment": "Nested braces inside a hole, so that the hole ends at its own closing brace.",
+      "comment": "Nested braces inside an interpolation, so that the interpolation ends at its own closing brace.",
       "begin": "\\{",
       "end": "\\}",
       "beginCaptures": { "0": { "name": "punctuation.bracket.curly.skate" } },
