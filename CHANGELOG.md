@@ -280,6 +280,12 @@ do for you.
   statement, where the request used to fail with "connection closed".
   `@skate.sql`'s page says how to keep workers × servers under
   `max_connections`, and what PgBouncer in transaction mode breaks.
+- **A Postgres connection is reset as it goes back to the pool**: a
+  plain `SET` (`search_path`, `TimeZone`) in one request no longer
+  reaches a later request that gets the same connection. Any open
+  transaction is rolled back and `RESET ALL` runs, in one round trip;
+  the statements prepared on the connection stay, and one whose reset
+  fails is closed instead of pooled.
 - **A request changes its own time and memory limits with
   `setLimits`**, from `@skate.process`:
   `setLimits(time = Duration.fromMinutes(2), memory = 512_000_000)`
