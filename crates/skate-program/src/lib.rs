@@ -371,27 +371,28 @@ fn compile_with(
 /// [`Program::load`] read and `analysis` what checking it found. When
 /// some file of `whole` is one the build wouldn't reach, the program
 /// the build compiles differs from the one checked, and it's checked
-/// again.
+/// again. `options` are the compiler's: `Options::default()`, but for
+/// measuring or testing what an optimisation does.
 pub fn compile_analysed(
     project: &Project,
     whole: Program,
     analysis: &skate_semantics::Analysis,
     tests: Tests,
+    options: &skate_compile::Options,
 ) -> Result<(Compiled, Program), LoadError> {
     check_scripts(project, &whole)?;
     let roots = whole.roots(tests == Tests::Include);
     let reached = whole.reached(&roots);
-    let options = skate_compile::Options::default();
     let (mut compiled, program) = if whole
         .infos
         .iter()
         .all(|info| info.is_std || reached.contains(&info.id))
     {
         find_errors(&whole, analysis)?;
-        compile_checked(project, whole, analysis, &options)?
+        compile_checked(project, whole, analysis, options)?
     } else {
         let (program, analysis) = analyze_from(whole, &roots)?;
-        compile_checked(project, program, &analysis, &options)?
+        compile_checked(project, program, &analysis, options)?
     };
     skate_bytecode::verify(&compiled.code).map_err(LoadError::Compiler)?;
     compiled.config = Some(read_config(project)?);

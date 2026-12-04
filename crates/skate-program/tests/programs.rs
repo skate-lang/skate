@@ -128,6 +128,7 @@ fn programs_produce_their_results() {
             program,
             &analysis,
             skate_program::Tests::LeaveOut,
+            &skate_compile::Options::default(),
         )
         .unwrap_or_else(|error| panic!("{name}: {error}"));
         let mut from_bytecode: Vec<&str> = compiled
