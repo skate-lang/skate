@@ -5,7 +5,7 @@
 //! page reads the same without it.
 
 import @skate.html [html, Html, Page];
-import site [repository, Site];
+import site [address, repository, Site];
 
 /// The page of the top bar a page is, which it marks; `'other'` for one
 /// that isn't in it, such as a missing page.
@@ -34,19 +34,44 @@ constant page = Page.create(favicon = '/favicon.svg')
 // `null`, which leaves the attribute out, for any other.
 constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
 
-/// `body` in the layout, as a whole HTML document titled `title`.
+/// What a link preview of a page says it is: `'article'` for a news
+/// post, `'website'` for any other page.
+export type Kind = 'website' | 'article';
+
+/// `body` in the layout, as a whole HTML document, at `path` on the
+/// site, or `null` for a page with no address of its own, such as a
+/// missing page. The document's title is `title` followed by
+/// ` · Skate`, unless `suffixed` is `false`, for a title that already
+/// names Skate as a sentence. Its Open Graph tags give a link preview
+/// (Mastodon's, Slack's, and the like) `title` alone, since the preview
+/// names the site itself, the description, the kind, and the page's
+/// address in production. There's no picture yet, so the preview is
+/// the small `summary` card.
 export constant renderPage = (
     site: Site,
     section: Section,
+    path: string | null,
     title: string,
     description: string,
     body: Html,
-): Html => page.addMeta('description', description).finish({
-    title,
-    body: html`<header class="top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Skate</a>
+    kind: Kind = 'website',
+    suffixed: boolean = true,
+): Html => page
+    .addMeta('description', description)
+    .addToHead(
+        html`<meta property="og:site_name" content="Skate" />
+<meta property="og:type" content="{kind}" />
+<meta property="og:title" content="{title}" />
+<meta property="og:description" content="{description}" />{(path == null) ? html`` : html`
+<meta property="og:url" content="{address}{path}" />`}
+<meta name="twitter:card" content="summary" />`,
+    )
+    .finish({
+        title: (suffixed) ? `{title} · Skate` : title,
+        body: html`<header class="top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="34" height="34" />Skate</a>
 <nav class="links" aria-label="Pages"><a href="/" aria-current="{markCurrent(section == 'home')}">Home</a><a href="/install" aria-current="{markCurrent(section == 'install')}">Install</a><a href="/news" aria-current="{markCurrent(section == 'news')}">News</a><a class="ext" href="{site.links.docs}/{site.release.minor}/">Docs</a><a class="ext" href="{site.links.packages}/">Packages</a></nav></header>
 <main>
 {body}
 </main>
 <footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · MIT or Apache-2.0</span><a href="{repository}">Source</a></footer>`,
-});
+    });

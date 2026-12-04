@@ -243,6 +243,33 @@ describe('the homepage', () => {
             );
         }
     });
+    test('describes each page for link previews, a post as an article', () => {
+        constant home = readText(get('/'));
+        assert(
+            home.contains(
+                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://skate-lang.dev/" />\n<meta name="twitter:card" content="summary" />',
+            ),
+        );
+        constant post = readText(get('/news/skate-0.3'));
+        assert(post.contains('<meta property="og:type" content="article" />'));
+        assert(post.contains('<meta property="og:title" content="Skate 0.3" />'));
+        assert(post.contains('<title>Skate 0.3 · Skate</title>'));
+        assert(
+            post.contains(
+                '<meta property="og:url" content="https://skate-lang.dev/news/skate-0.3" />',
+            ),
+        );
+        constant install = readText(get('/install'));
+        assert(install.contains('<meta property="og:title" content="Install Skate 0.4" />'));
+        assert(
+            install.contains('<meta property="og:url" content="https://skate-lang.dev/install" />'),
+        );
+        // A missing page has no address of its own to give.
+        constant missing = readText(get('/nope'));
+        assert(missing.contains('<meta property="og:title" content="Page not found" />'));
+        assert(missing.contains('<title>Page not found · Skate</title>'));
+        assert(missing.contains('og:url') == false);
+    });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
             constant text = readText(get(path));
