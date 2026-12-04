@@ -9,6 +9,7 @@ test('a product page shows its price', () => {
     app.onStart(app.context) ?? panic('the tables');
     constant added = sql`INSERT INTO products (name, price) VALUES ('Deck', {59.90})`;
     app.context.db.execute(added) ?? panic('the product');
+    // No server: the test calls the app like any function.
     constant sent = app.onRequest(
         Request.create('GET', '/products/1'),
         createResponse(),
@@ -70,6 +71,7 @@ test('a product that isn\'t there is a 404, and so is an id that isn\'t a number
     assertEqual(get('/products/2').status, 200);
     assertEqual(get('/products/3').status, 404);
     assertEqual(get('/products/2%20OR%201=1').status, 404);
+    assertEqual(get('/products/abc').status, 404);
 });
 
 test('an order of the wrong shape is refused with every problem', () => {
