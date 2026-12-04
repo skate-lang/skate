@@ -41,3 +41,20 @@ fn index.repeated(word%0: string, times%1: integer): string[] {
     }
     return out%2
 }
+
+fn index.readLast(items%0: string[]): string {
+    return or_else({
+        let entry%1: Result<string, IndexOutOfRange> = get(items%0, subtract(call @skate.array.$Item[].length(items%0), 1: integer))
+        if(is_failure(entry%1), coerce(null to string | null), coerce(unwrap_ok(entry%1) to string | null))
+    }, "none")
+}
+
+fn index.label(n%0: integer): string {
+    return add("#", to_text(n%0))
+}
+
+fn index.writeAt(i%0: integer): string[] {
+    let mutable cells%1: string[] = ["", ""]: string[]
+    cells%1[i%0] = call index.label(i%0)
+    return cells%1
+}

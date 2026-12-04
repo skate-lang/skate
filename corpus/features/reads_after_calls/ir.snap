@@ -1,0 +1,108 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a variable an operator, an index or an assignment's key reads keeps its value when the same expression first passes it to a function: `xs[xs.length - 1]`, `s + shout(s)`, `slots[i] = label(i)`"
+---
+fn index.shout(text%0: string): string {
+    return add(text%0, "!")
+}
+
+fn index.count(items%0: string[]): integer {
+    return call @skate.array.$Item[].length(items%0)
+}
+
+fn index.echo(n%0: integer): integer {
+    return n%0
+}
+
+fn index.label(n%0: integer): string {
+    return add("#", to_text(n%0))
+}
+
+fn index.keep(items%0: string[]): string[] {
+    return items%0
+}
+
+fn index.measure(key%0: string): integer {
+    return call @skate.string.string.length(key%0)
+}
+
+fn index.readLast(items%0: string[], others%1: string[]): string {
+    return add(add(or_else({
+        let entry%2: Result<string, IndexOutOfRange> = get(items%0, subtract(call @skate.array.$Item[].length(items%0), 1: integer))
+        if(is_failure(entry%2), coerce(null to string | null), coerce(unwrap_ok(entry%2) to string | null))
+    }, "none"), "/"), or_else({
+        let entry%3: Result<string, IndexOutOfRange> = get(others%1, subtract(call index.count(others%1), 1: integer))
+        if(is_failure(entry%3), coerce(null to string | null), coerce(unwrap_ok(entry%3) to string | null))
+    }, "none"))
+}
+
+fn index.appendShout(text%0: string): string {
+    return add(text%0, call index.shout(text%0))
+}
+
+fn index.compareWithCopies(n%0: integer, items%1: string[]): string {
+    return add(add(to_text(equal(n%0, call index.echo(n%0))), "/"), to_text(equal(items%1, call index.keep(items%1))))
+}
+
+fn index.appendTwice(text%0: string): string {
+    return add(text%0, add(text%0, call index.shout(text%0)))
+}
+
+fn index.doubleThreeTimes(start%0: integer): integer {
+    let mutable total%1: integer = start%0
+    let items%2: integer[] = [1: integer, 2: integer, 3: integer]: integer[]
+    let mutable index%3: integer = 0: integer
+    loop {
+        if greater_equal(index%3, length(items%2)) {
+            break
+        }
+        let _%4: integer = element(items%2, index%3)
+        index%3 = add(index%3, 1: integer)
+        total%1 = add(total%1, call index.echo(total%1))
+    }
+    return total%1
+}
+
+fn index.writeSlot(i%0: integer): string {
+    let mutable cells%1: string[] = ["", ""]: string[]
+    cells%1[i%0] = call index.label(i%0)
+    return call @skate.array.string[].join(cells%1, ",")
+}
+
+fn index.addLength(key%0: string): integer {
+    let mutable counts%1: Map<string, integer> = map_from_record(record { 1: integer }, type { ab: integer })
+    counts%1[key%0] = add({
+        let entry%2: Result<integer, MissingKey> = get(counts%1, key%0)
+        if(is_failure(entry%2), panic("no entry to update at this key"), unwrap_ok(entry%2))
+    }, call index.measure(key%0))
+    return or_else({
+        let entry%3: Result<integer, MissingKey> = get(counts%1, "ab")
+        if(is_failure(entry%3), coerce(null to integer | null), coerce(unwrap_ok(entry%3) to integer | null))
+    }, 0: integer)
+}
+
+fn index.writeCell(row%0: integer, column%1: integer): string {
+    let mutable rows%2: string[][] = [["", ""]: string[], ["", ""]: string[]]: string[][]
+    rows%2[row%0][column%1] = call index.label(column%1)
+    return or_else({
+        let value%4: string[] | null = {
+            let entry%3: Result<string[], IndexOutOfRange> = get(rows%2, 1: integer)
+            if(is_failure(entry%3), coerce(null to string[] | null), coerce(unwrap_ok(entry%3) to string[] | null))
+        }
+        if(test(value%4 is null), coerce(null to string | null), coerce(call @skate.array.string[].join(downcast(value%4 to string[]), ",") to string | null))
+    }, "?")
+}
+
+fn index.main(): { accumulated: integer, appended: string, compared: string, compound: integer, grid: string, indexed: string, nested: string, slots: string } {
+    return {
+        let written%0: string = call index.readLast(["a", "b"]: string[], ["a", "b"]: string[])
+        let written%1: string = call index.appendShout("hi")
+        let written%2: string = call index.compareWithCopies(3: integer, ["x", "y"]: string[])
+        let written%3: string = call index.appendTwice("x")
+        let written%4: integer = call index.doubleThreeTimes(1: integer)
+        let written%5: string = call index.writeSlot(1: integer)
+        let written%6: integer = call index.addLength("ab")
+        let written%7: string = call index.writeCell(1: integer, 1: integer)
+        record { written%4, written%1, written%2, written%6, written%7, written%0, written%3, written%5 }
+    }
+}
