@@ -57,7 +57,7 @@ skate test homepage/skate.toml
 skate check homepage/examples/skate.toml
 skate test homepage/examples/skate.toml
 
-# The witness: the page snippet's handler returning the name, a string,
+# The witness: the search handler returning the term, a string,
 # where an `Html` page belongs. The copy passes before it's broken, so
 # the refusal is the snippet's.
 copy="$root/target/homepage-test/examples"
@@ -66,10 +66,10 @@ mkdir -p "$(dirname "$copy")"
 cp -R homepage/examples "$copy"
 skate check "$copy/skate.toml" >/dev/null || fail "the examples app's copy in $copy doesn't pass before it's broken"
 good='return ok(response.setHtml(page));'
-bad='return ok(response.setHtml(name));'
+bad='return ok(response.setHtml(term));'
 grep -qF "$good" "$copy/src/index.sk8" ||
     fail "homepage/examples/src/index.sk8 no longer has \`$good\`: point this witness at another snippet line"
-sed "s/setHtml(page)/setHtml(name)/" "$copy/src/index.sk8" >"$copy/src/index.sk8.new"
+sed "s/setHtml(page)/setHtml(term)/" "$copy/src/index.sk8" >"$copy/src/index.sk8.new"
 mv "$copy/src/index.sk8.new" "$copy/src/index.sk8"
 grep -qF "$bad" "$copy/src/index.sk8" || fail "the witness didn't break the snippet"
 if report=$(skate check "$copy/skate.toml" 2>&1); then

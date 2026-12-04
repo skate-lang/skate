@@ -1,80 +1,181 @@
-// The app the homepage's snippets come from: a page from the query
-// string, an entry read by its id, a guestbook signed with a JSON body,
-// and a greeting as JSON for the test to call.
+// The app the homepage's snippets come from, a small shop: a search
+// page, a product read by its id, an order placed with a JSON body, a
+// sign-in form, and an order's total. Its database is in memory, so
+// each request and each test starts with an empty one: it's here to be
+// checked and tested, not served.
 
-import @skate.html [html, Page];
-import @skate.http [Application, NotFound, Request, Response, Routes];
-import @skate.sql [sql, Database];
-
-type Entry = { id: integer, title: string, body: string };
-
-// snippet: json-body
-type NewEntry = {
-    title: string,
-    body: string,
-    // A visitor needn't say who they are.
-    name: string | null = null,
-};
-// end snippet
-
-type Greeting = { greeting: string, name: string };
-
-export type Context = { db: Database };
-
-constant db = try Database.configure('sqlite::memory:');
+import @skate.crypto [verifyPassword];
+import @skate.errors [Validator];
+import @skate.html [html, Html, Page];
+import @skate.http [Application, Forbidden, NotFound, Request, Response, Routes];
+import @skate.session [SessionBackend, SessionStore];
+import @skate.sql [escapeLike, sql, Database];
 
 // snippet: page
-constant handleHome = (request: Request, response: Response): Result<Response, Error> => {
-    constant name = request.url.query.get('name') ?? 'world';
-    constant body = html`<h1>Hello, {name}!</h1>`;
-    constant page = Page.create().finish({ title: 'Hello', body });
-    return ok(response.setHtml(page));
+type Product = { id: integer, name: string, price: decimal };
+
+constant renderResults = (term: string, products: Product[]): Html => {
+    constant links = products.map((product) =>
+        html`<li><a href="/products/{product.id}">{product.name}</a></li>`);
+    return html`<h1>Results for {term}</h1>
+        <a href="/search?q={term}&amp;sort=price">Cheapest first</a>
+        <ul>{links}</ul>`;
 };
 // end snippet
 
-constant handleEntry = (
-    request: Request<{ id: integer }>,
-    response: Response,
-    context: Context,
-): Result<Response, Error> => {
-    // snippet: query
-    constant entry = try context.db.fetchOneOrNull(
-        Entry,
-        sql`SELECT id, title, body FROM entries
-            WHERE id = {request.params.id}`,
-    ) ?? fail NotFound({ reason: `no entry {request.params.id}` });
-    // end snippet
-    return ok(response.setText(entry.title));
+// snippet: body
+type NewOrder = {
+    productId: integer,
+    quantity: integer = 1,
+    delivery: 'post' | 'pickup',
+    // A gift needn't come with a note.
+    note: string | null = null,
 };
 
-constant handleSigning = (
+constant orderRules = Validator.create(NewOrder)
+    .require('/quantity', (order) => order.quantity >= 1, 'must be at least 1')
+    .require('/note', (order) => (order.note?.length ?? 0) <= 200, 'is too long');
+// end snippet
+
+// snippet: sign-in
+type SignIn = { email: string, password: Secret<string> };
+// end snippet
+
+// snippet: total
+export type Line = { price: decimal, quantity: integer };
+export type PercentOff = { percent: decimal };
+export type AmountOff = { amount: decimal };
+export type Coupon = PercentOff | AmountOff;
+
+export constant totalOrder = (lines: Line[], coupon: Coupon | null): decimal => {
+    mutable total = 0.00;
+    for (constant line in lines) {
+        total += line.price * decimal(line.quantity);
+    }
+    return match (coupon) {
+        PercentOff => (total * (100 - coupon.percent) / 100).round(2),
+        AmountOff => total - coupon.amount,
+        null => total,
+    };
+};
+// end snippet
+
+// What the shop remembers about a visitor between requests.
+export type Visitor = { email: string };
+
+export type Context = { db: Database, sessions: SessionStore<Visitor> };
+
+constant db = try Database.configure('sqlite::memory:');
+constant sessions = try SessionStore.create(Visitor, SessionBackend.fromDatabase(db));
+
+// Makes the tables, as the program starts and at the top of a test.
+constant prepare = (context: Context): Result<void, Error> => {
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            price TEXT NOT NULL
+        )`,
+    );
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS accounts (
+            id INTEGER PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE,
+            passwordHash TEXT NOT NULL
+        )`,
+    );
+    try context.db.execute(
+        sql`CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY,
+            productId INTEGER NOT NULL,
+            quantity INTEGER NOT NULL,
+            delivery TEXT NOT NULL,
+            note TEXT
+        )`,
+    );
+};
+
+constant handleSearch = (
     request: Request,
     response: Response,
     context: Context,
 ): Result<Response, Error> => {
-    // snippet: json-body
-    constant entry = try request.decodeJson(NewEntry);
-    // end snippet
-    try context.db.execute(
-        sql`INSERT INTO entries (title, body) VALUES ({entry.title}, {entry.body})`,
+    constant term = request.url.query.get('q') ?? '';
+    constant pattern = `%{escapeLike(term)}%`;
+    constant products = try context.db.fetchAll(
+        Product,
+        sql`SELECT id, name, price FROM products WHERE name LIKE {pattern} ESCAPE '\' ORDER BY name`,
     );
-    return ok(response.setText('Thank you!'));
+    constant page = Page.create().finish({ title: 'Search', body: renderResults(term, products) });
+    return ok(response.setHtml(page));
 };
 
-constant handleGreeting = (
-    request: Request<{ name: string }>,
+// snippet: query
+constant handleProduct = (
+    request: Request<{ id: integer }>,
     response: Response,
-): Result<Response, Error> =>
-    ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
+    context: Context,
+): Result<Response, Error> => {
+    constant product = try context.db.fetchOneOrNull(
+        Product,
+        sql`SELECT id, name, price FROM products WHERE id = {request.params.id}`,
+    ) ?? fail NotFound({ reason: `no product {request.params.id}` });
+    return ok(response.setText(`{product.name}: {product.price}`));
+};
+// end snippet
+
+constant handleOrder = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    // snippet: body
+    constant order = try request.decodeJson(NewOrder, rules = orderRules);
+    // end snippet
+    constant product = try context.db.fetchOneOrNull(
+        Product,
+        sql`SELECT id, name, price FROM products WHERE id = {order.productId}`,
+    ) ?? fail NotFound({ reason: `no product {order.productId}` });
+    try context.db.execute(
+        sql`INSERT INTO orders (productId, quantity, delivery, note)
+            VALUES ({order.productId}, {order.quantity}, {order.delivery}, {order.note})`,
+    );
+    constant total = totalOrder([{ price: product.price, quantity: order.quantity }], null);
+    return ok(response.setStatus(201).setText(`{total}`));
+};
+
+// The hash stored for the account with this email, or `null` for none.
+constant findPasswordHash = (accounts: Database, email: string): Result<string | null, Error> =>
+    accounts.fetchOneOrNull(string, sql`SELECT passwordHash FROM accounts WHERE email = {email}`);
+
+constant handleSignIn = (
+    request: Request,
+    response: Response,
+    context: Context,
+): Result<Response, Error> => {
+    // snippet: sign-in
+    constant form = try request.decodeForm(SignIn);
+    constant stored = try findPasswordHash(context.db, form.email);
+    constant checked = try verifyPassword(form.password, stored);
+    fail Forbidden({ reason: 'wrong email or password' }) if (checked == 'incorrect');
+    constant session = try context.sessions.lock(request);
+    constant saved = try session.save(response, Visitor({ email: form.email }), renew = true);
+    return ok(saved.redirect('/'));
+    // end snippet
+};
 
 constant routes = Routes.create(Context)
-    .add('GET', '/', handleHome)
-    .add('GET', '/entries/:id', handleEntry)
-    .add('POST', '/entries', handleSigning)
-    .add('GET', '/greetings/:name', handleGreeting)
+    .add('GET', '/search', handleSearch)
+    .add('GET', '/products/:id', handleProduct)
+    .add('POST', '/orders', handleOrder)
+    .add('POST', '/sign-in', handleSignIn)
     .finish();
 
 constant respond = (request: Request, response: Response, context: Context): Response =>
     routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 
-export constant app = Application.create(onRequest = respond, context = Context({ db }));
+export constant app = Application.create(
+    onRequest = respond,
+    context = Context({ db, sessions }),
+    onStart = prepare,
+);
