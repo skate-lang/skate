@@ -124,6 +124,31 @@ impl Limits {
     }
 }
 
+/// The limits of the run going on: [`Limits`]' as it starts, which a
+/// native may change for the rest of it (`setLimits`).
+#[derive(Debug, Clone, Copy)]
+struct RunLimits {
+    started: Instant,
+    time: Option<Duration>,
+    memory: Option<usize>,
+}
+
+impl RunLimits {
+    /// A run starting now under `limits`.
+    fn starting(limits: &Limits) -> RunLimits {
+        RunLimits {
+            started: Instant::now(),
+            time: limits.time,
+            memory: limits.memory,
+        }
+    }
+
+    /// When it must stop: its time limit from when it started.
+    fn deadline(&self) -> Option<Instant> {
+        self.time.map(|time| self.started + time)
+    }
+}
+
 /// Whether the host has asked every run in the process to stop.
 static INTERRUPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -186,6 +211,9 @@ pub struct Vm<'c> {
     limits: Limits,
     /// Runs in progress: entries from Rust, nested by natives.
     runs: u32,
+    /// The running run's own limits: `limits`' as it starts, and what
+    /// it set itself since ([`Vm::limit_time`], [`Vm::limit_memory`]).
+    run: RunLimits,
     deadline: Option<Instant>,
     /// The thread's count of value bytes when the run started.
     baseline: usize,
@@ -314,6 +342,7 @@ impl<'c> Vm<'c> {
             native_depth: 0,
             limits,
             runs: 0,
+            run: RunLimits::starting(&limits),
             deadline: None,
             baseline: 0,
             precharged: 0,
@@ -345,14 +374,44 @@ impl<'c> Vm<'c> {
     /// one is going already.
     fn in_run<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T, Trap>) -> Result<T, Trap> {
         if self.runs == 0 {
-            self.deadline = self.limits.time.map(|time| Instant::now() + time);
-            self.baseline = heap::used().wrapping_sub(std::mem::take(&mut self.precharged));
-            self.countdown = CLOCK_EVERY;
+            self.start_run();
         }
         self.runs += 1;
         let result = f(self);
         self.runs -= 1;
         result
+    }
+
+    /// Starts a run's clock and memory count, under `limits`.
+    fn start_run(&mut self) {
+        self.run = RunLimits::starting(&self.limits);
+        self.deadline = self.run.deadline();
+        self.baseline = heap::used().wrapping_sub(std::mem::take(&mut self.precharged));
+        self.countdown = CLOCK_EVERY;
+    }
+
+    /// The limits each run starts with.
+    pub fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
+    /// When the running run started: what its time limit counts from.
+    pub fn started_at(&self) -> Instant {
+        self.run.started
+    }
+
+    /// Gives the running run `time` from when it started, not from now:
+    /// a run that has had that long already stops at its next check.
+    /// The caller decides whether the run may have it.
+    pub fn limit_time(&mut self, time: Duration) {
+        self.run.time = Some(time);
+        self.deadline = self.run.deadline();
+    }
+
+    /// Gives the running run `bytes` of values, counted as its memory
+    /// always is, from when it started.
+    pub fn limit_memory(&mut self, bytes: usize) {
+        self.run.memory = Some(bytes);
     }
 
     /// Counts `bytes` of values already made against the next run's
@@ -394,7 +453,7 @@ impl<'c> Vm<'c> {
     /// refuse before allocating rather than be stopped after. `usize::MAX`
     /// with no limit.
     pub fn room_left(&self) -> usize {
-        match self.limits.memory {
+        match self.run.memory {
             Some(limit) => room(limit, heap::used(), self.baseline),
             None => usize::MAX,
         }
@@ -403,7 +462,7 @@ impl<'c> Vm<'c> {
     /// The memory-limit trap if `bytes` more wouldn't fit: called by a
     /// native before it allocates them.
     pub fn room_for(&self, bytes: usize) -> Result<(), Trap> {
-        match self.limits.memory {
+        match self.run.memory {
             Some(limit) if bytes > self.room_left() => Err(self.out_of_memory(limit)),
             _ => Ok(()),
         }
@@ -413,7 +472,7 @@ impl<'c> Vm<'c> {
     fn check_memory(&self) -> Result<(), Trap> {
         // After every native, which may have compared values.
         check_comparison()?;
-        if let Some(limit) = self.limits.memory
+        if let Some(limit) = self.run.memory
             && heap::used().wrapping_sub(self.baseline) as isize > limit as isize
         {
             return Err(self.out_of_memory(limit));
@@ -436,7 +495,7 @@ impl<'c> Vm<'c> {
     #[cold]
     #[inline(never)]
     fn timeout(&self) -> Trap {
-        let time = self.limits.time.unwrap_or_default();
+        let time = self.run.time.unwrap_or_default();
         Trap::new(
             TrapKind::Timeout,
             format!(
@@ -550,12 +609,10 @@ impl<'c> Vm<'c> {
     /// Calls a function value as a run of its own, under fresh limits
     /// (a test inside a test file's run).
     pub fn call_value_as_run(&mut self, callee: &Value, args: Vec<Value>) -> Result<Value, Trap> {
-        let saved = (self.deadline, self.baseline, self.countdown);
-        self.deadline = self.limits.time.map(|time| Instant::now() + time);
-        self.baseline = heap::used().wrapping_sub(std::mem::take(&mut self.precharged));
-        self.countdown = CLOCK_EVERY;
+        let saved = (self.run, self.deadline, self.baseline, self.countdown);
+        self.start_run();
         let result = self.call_value(callee, args);
-        (self.deadline, self.baseline, self.countdown) = saved;
+        (self.run, self.deadline, self.baseline, self.countdown) = saved;
         result
     }
 
