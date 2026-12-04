@@ -48,6 +48,10 @@ pub struct Files {
     /// others', for [`Files::moved_to`].
     grants: FileGrants,
     others: Vec<FileGrants>,
+    /// Each declared script's own entries, by the script's name, for a
+    /// refusal to say that a script's table lists the path, which
+    /// applies only from that script's `main` on.
+    scripts: Vec<(String, FileGrants)>,
     /// When no project claims the program: a refusal says so, rather
     /// than offering a `[files]` line it has no `skate.toml` to add to.
     unclaimed: Option<Unclaimed>,
@@ -107,6 +111,7 @@ impl Files {
             elsewhere: Vec::new(),
             grants: grants.clone(),
             others: Vec::new(),
+            scripts: Vec::new(),
             unclaimed: None,
         }
     }
@@ -126,6 +131,7 @@ impl Files {
             files.elsewhere.extend(Files::new(other, directory).entries);
         }
         files.others.clone_from(&self.others);
+        files.scripts.clone_from(&self.scripts);
         files
     }
 
@@ -147,7 +153,25 @@ impl Files {
                 .extend(Files::new(&other.files, directory).entries);
             files.others.push(other.files.clone());
         }
+        files.scripts = config
+            .scripts
+            .iter()
+            .map(|script| (script.name.clone(), script.files.clone()))
+            .collect();
         files
+    }
+
+    /// The declared script whose own `[scripts.<name>.files]` entry
+    /// holds `asked`, as `holds` judges an entry, with that entry: the
+    /// first in `skate.toml`'s order.
+    fn find_script_grant(&self, holds: impl Fn(&Granted) -> bool) -> Option<(&str, Granted)> {
+        self.scripts.iter().find_map(|(name, grants)| {
+            Files::new(grants, &self.directory)
+                .entries
+                .into_iter()
+                .find(&holds)
+                .map(|entry| (name.as_str(), entry))
+        })
     }
 
     /// The working directory relative paths start at.
@@ -512,6 +536,18 @@ pub(crate) fn check_folder(text: &str) -> Result<PathBuf, String> {
             true,
         ) {
             return Err(refusal);
+        }
+        if let Some((script, granted)) =
+            files.find_script_grant(|granted| listed(granted, &granted.lexical, &asked))
+        {
+            return Err(refuse_script_only(
+                &format!(
+                    "`{text}` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it"
+                ),
+                script,
+                &granted,
+                &entry,
+            ));
         }
         return Err(if files.any {
             format!(
@@ -1707,6 +1743,18 @@ fn not_listed_doing(files: &Files, text: &str, wanted: Access, open: &str) -> Re
             other.text
         ));
     }
+    if let Some((script, granted)) = files.find_script_grant(|granted| {
+        granted.access >= wanted && covers(&granted.lexical, granted.folder, &asked)
+    }) {
+        return Refused(refuse_script_only(
+            &format!(
+                "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it"
+            ),
+            script,
+            &granted,
+            &granted.text,
+        ));
+    }
     Refused(if files.any {
         format!(
             "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it: add `'{listed}'` there"
@@ -1716,6 +1764,17 @@ fn not_listed_doing(files: &Files, text: &str, wanted: Access, open: &str) -> Re
             "`{text}` isn't in `skate.toml`'s `[files] {key}`, so the program may not {open} it: add a `[files]` section with `{key} = ['{listed}']`"
         )
     })
+}
+
+/// A refusal, `refused` saying what wasn't allowed, of a path only
+/// `script`'s own table grants, in `granted`: that grant applies only
+/// from the script's `main` on, under `skate run`, so the fix is to ask
+/// there, or to grant the program `listed` too.
+fn refuse_script_only(refused: &str, script: &str, granted: &Granted, listed: &str) -> String {
+    let key = granted.access.key();
+    format!(
+        "{refused}: `[scripts.{script}.files] {key}` lists it, which applies only to `skate run {script}`, from its `main` on: add `'{listed}'` to `[files] {key}` if the program needs it too, or make the call from the script's `main`"
+    )
 }
 
 /// The refusal for `text` (at `asked`) when a folder entry would allow
@@ -2113,6 +2172,47 @@ mod tests {
             true,
         );
         assert_eq!(says(check("scratch/import.sqlite", Access::Write)), "Write");
+    }
+
+    /// A path only a script's table lists is refused to the program
+    /// saying so: the line the program needs, or the script's `main` to
+    /// call from, never a `[files]` section the file seems to have. The
+    /// script itself, under `skate run`, is allowed it.
+    // describes: "tools/grants#scripts"
+    #[test]
+    fn a_path_only_a_script_lists_says_where_its_grant_applies() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let read = skate_config::read_text(&format!(
+            "[project]\nskate = '{}'\n\n[scripts.tool]\nentrypoint = 'tool.sk8'\n\n[scripts.tool.files]\nread = ['data/']\n",
+            skate_config::read_current_minor()
+        ));
+        assert!(read.diagnostics.is_empty(), "{:?}", read.diagnostics);
+        let production = read.config.profile("production").expect("a profile");
+        set_files(
+            Files::of_profile(&read.config, production, dir.path()),
+            true,
+        );
+        assert_eq!(
+            says(check("data/rows.csv", Access::Read)),
+            "`data/rows.csv` isn't in `skate.toml`'s `[files] read`, so the program may not read it: `[scripts.tool.files] read` lists it, which applies only to `skate run tool`, from its `main` on: add `'data/'` to `[files] read` if the program needs it too, or make the call from the script's `main`"
+        );
+        assert_eq!(
+            check_folder("data").expect_err("refused"),
+            "`data` isn't a folder `skate.toml`'s `[files]` lists, so a program may not start in it: `[scripts.tool.files] read` lists it, which applies only to `skate run tool`, from its `main` on: add `'data/'` to `[files] read` if the program needs it too, or make the call from the script's `main`"
+        );
+        // Not for writing: the script may only read there.
+        assert_eq!(
+            says(check("data/rows.csv", Access::Write)),
+            "`data/rows.csv` isn't in `skate.toml`'s `[files] write`, so the program may not open it: add a `[files]` section with `write = ['data/rows.csv']`"
+        );
+        let script = read.config.script("tool").expect("a script");
+        set_files(
+            Files::of_profile(&read.config, &production.for_script(script), dir.path()),
+            true,
+        );
+        std::fs::create_dir(dir.path().join("data")).expect("made");
+        assert_eq!(says(check("data/rows.csv", Access::Read)), "Read");
+        assert!(check_folder("data").is_ok());
     }
 
     /// Rule 2: `..` is refused, not interpreted, even where it would land
