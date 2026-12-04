@@ -1,0 +1,268 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toHashedPath`'s prefix written in quotes is checked by `skate check`: it must be `/` or folders that start and end with `/`, with no empty part, `.` or `..`, and only the characters a route holds as written"
+---
+SOURCE_FILE
+  COMMENT "// feature: `toHashedPath`'s prefix written in quotes is checked by `skate check`: it must be `/` or folders that start and end with `/`, with no empty part, `.` or `..`, and only the characters a route holds as written"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"@skate.embed.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0784"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "embed"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "embedFile"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "css"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'assets/site.css'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "empty"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "''"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "relative"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'fonts/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "unclosed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/fonts'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "doubled"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        NAMED_ARG
+          NAME_REF
+            IDENT "prefix"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          LITERAL
+            STRING "'/a//b/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "upward"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/a/../'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "varying"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/:kind/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "spaced"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/my fonts/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    COMMENT "// Right, and not reported."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "fonts"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "css"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'/fonts/v2.1/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      LITERAL
+        STRING "'never called'"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -6129,6 +6129,7 @@ impl Checker<'_> {
         let mut erroneous_argument = false;
         let mut mutating = None;
         let receiver_ty = receiver.as_ref().map(|(value, _, _)| value.ty);
+        let receiver_syntax = receiver.as_ref().map(|(_, node, _)| node.clone());
         // `cache.sendPipeline(Type, { name: command, … })`: the commands
         // named in a record written in the call, which is lowered to
         // `sendNamedPipeline` with the names beside the commands.
@@ -6393,6 +6394,14 @@ impl Checker<'_> {
                 })
                 .and_then(|var| bound.get(var).copied());
             self.check_route_call(&name, &slots, params);
+        }
+        // `file.toHashedPath(prefix)`: its prefix and the file's name.
+        if name == "toHashedPath"
+            && matches!(&callee_def.kind, DefKind::SelfFunction { type_name, .. } if type_name == "EmbeddedFile")
+            && self.program.info(callee_def.file).module == "@skate.embed"
+            && let Some(receiver_node) = &receiver_syntax
+        {
+            self.check_hashed_path_call(receiver_node, &slots);
         }
         // `response.setFile(file, request)`: E0693 as for `addFile`.
         if name == "setFile"

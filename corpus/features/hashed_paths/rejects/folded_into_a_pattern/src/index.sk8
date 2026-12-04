@@ -1,0 +1,12 @@
+// feature: `` `{css.toHashedPath()}` `` in `addFile`'s path is folded when the program is checked, so a parameter written beside it is reported against the whole path, hash included
+// describes: "@skate.embed.sk8" "@skate.http.sk8"
+// expect: error E0694
+
+import @skate.embed [embedFile];
+import @skate.http [Routes];
+
+constant css = embedFile('assets/site.css');
+
+constant pages = Routes.create().addFile(`/:theme{css.toHashedPath()}`, css).finish();
+
+export constant main = (): string => 'never called';

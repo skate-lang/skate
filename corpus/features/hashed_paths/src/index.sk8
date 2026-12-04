@@ -1,0 +1,72 @@
+// feature: `file.toHashedPath(prefix = '/')` is the file's name with the first 12 hex digits of its SHA-256 before the last `.` (at the end with none), after `prefix`; two files named alike differ by their hash; as a `ResourceUrl` it starts a template's `<link href>`, and in a text template it's `addFile`'s path, where the file is served, and a `Page` helper's URL
+// describes: "@skate.embed.sk8" "@skate.html.sk8" "@skate.http.sk8"
+// expect: { license: '/LICENSE.adc37366f403', linked: '<link rel="stylesheet" href="/site.eac0e790573f.css" />', listed: 'GET /site.eac0e790573f.css, GET /js/app.min.784a4943cef9.js', named: '/css/site.eac0e790573f.css', oldPath: '404', other: '/site.b286bef54a96.css', page: '<link rel="stylesheet" href="/site.eac0e790573f.css" /> <script src="/js/app.min.784a4943cef9.js" defer></script>', plain: '/site.eac0e790573f.css', prefixed: '/fonts/site.eac0e790573f.css', script: '200 text/javascript; charset=utf-8 no-cache', several: '/app.min.784a4943cef9.js', stylesheet: '200 text/css; charset=utf-8 public, max-age=31536000, immutable 626f6479207b206d617267696e3a20303b207d0a' }
+
+import @skate.embed [embedFile];
+import @skate.html [Page, html];
+import @skate.http [Request, Response, Routes];
+import @skate.test [createResponse];
+
+// The SHA-256 of each, from `shasum -a 256`:
+// assets/site.css    eac0e790573fb642…
+// other/site.css     b286bef54a96031c…
+// assets/app.min.js  784a4943cef91202…
+// assets/LICENSE     adc37366f403835c…
+constant css = embedFile('assets/site.css');
+constant other = embedFile('other/site.css');
+constant script = embedFile('assets/app.min.js');
+constant license = embedFile('assets/LICENSE');
+
+constant pages = Routes.create()
+    .addFile(`{css.toHashedPath()}`, css, immutable = true)
+    .addFile(`{script.toHashedPath('/js/')}`, script)
+    .finish();
+
+constant page = Page.create()
+    .addStylesheet(`{css.toHashedPath()}`)
+    .addScript(`{script.toHashedPath(prefix = '/js/')}`)
+    .finish({ title: 'Home', body: html`` });
+
+constant send = (path: string): Response =>
+    pages.dispatch(Request.create('GET', path), createResponse()).catch((error) =>
+        ok(createResponse().answer(error, 'text')));
+
+constant describe = (sent: Response): string =>
+    `{sent.status} {sent.headers.get('content-type') ?? 'no type'} {sent.headers.get('cache-control') ?? 'no cache-control'}`;
+
+export constant main = (): {
+    license: string,
+    linked: string,
+    listed: string,
+    named: string,
+    oldPath: string,
+    other: string,
+    page: string,
+    plain: string,
+    prefixed: string,
+    script: string,
+    several: string,
+    stylesheet: string,
+} => {
+    constant sent = send('/site.eac0e790573f.css');
+    constant head = `{page}`.split('\n').filter((line) =>
+        line.startsWith('<link') || line.startsWith('<script'));
+    return {
+        plain: `{css.toHashedPath()}`,
+        // One name, other bytes: another path.
+        other: `{other.toHashedPath()}`,
+        prefixed: `{css.toHashedPath('/fonts/')}`,
+        named: `{css.toHashedPath(prefix = '/css/')}`,
+        // Before the last `.` only.
+        several: `{script.toHashedPath()}`,
+        // No `.`: at the end.
+        license: `{license.toHashedPath()}`,
+        linked: `{html`<link rel="stylesheet" href="{css.toHashedPath()}" />`}`,
+        stylesheet: `{describe(sent)} {sent.body.toHex()}`,
+        script: describe(send('/js/app.min.784a4943cef9.js')),
+        // Served at the hashed path only.
+        oldPath: `{send('/site.css').status}`,
+        page: head.join(' '),
+        listed: pages.routes.map((route) => `{route.method} {route.pattern}`).join(', '),
+    };
+};

@@ -1,0 +1,14 @@
+// feature: a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, is refused by `toHashedPath`, pointing at both the call and the file
+// describes: "@skate.embed.sk8"
+// expect: error E0785
+
+import @skate.embed [embedFile];
+
+constant font = embedFile('assets/My Font.woff2');
+// Right, and not reported.
+constant css = embedFile('assets/site.css');
+
+constant fontPath = font.toHashedPath('/fonts/');
+constant cssPath = css.toHashedPath();
+
+export constant main = (): string => 'never called';

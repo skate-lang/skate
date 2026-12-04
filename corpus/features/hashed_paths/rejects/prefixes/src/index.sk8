@@ -1,0 +1,19 @@
+// feature: `toHashedPath`'s prefix written in quotes is checked by `skate check`: it must be `/` or folders that start and end with `/`, with no empty part, `.` or `..`, and only the characters a route holds as written
+// describes: "@skate.embed.sk8"
+// expect: error E0784
+
+import @skate.embed [embedFile];
+
+constant css = embedFile('assets/site.css');
+
+constant empty = css.toHashedPath('');
+constant relative = css.toHashedPath('fonts/');
+constant unclosed = css.toHashedPath('/fonts');
+constant doubled = css.toHashedPath(prefix = '/a//b/');
+constant upward = css.toHashedPath('/a/../');
+constant varying = css.toHashedPath('/:kind/');
+constant spaced = css.toHashedPath('/my fonts/');
+// Right, and not reported.
+constant fonts = css.toHashedPath('/fonts/v2.1/');
+
+export constant main = (): string => 'never called';

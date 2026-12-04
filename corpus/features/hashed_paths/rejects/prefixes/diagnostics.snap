@@ -1,0 +1,66 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toHashedPath`'s prefix written in quotes is checked by `skate check`: it must be `/` or folders that start and end with `/`, with no empty part, `.` or `..`, and only the characters a route holds as written"
+---
+error[E0784]: `toHashedPath`'s prefix can't be empty
+  ╭▸ src/index.sk8:9:35
+  │
+9 │ constant empty = css.toHashedPath('');
+  │                                   ━━ it's empty
+  │
+  ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+  ╰ help: leave `prefix` out to serve the file at the top of the site
+
+error[E0784]: `toHashedPath` can't put a file under `fonts/`: it doesn't start with `/`
+   ╭▸ src/index.sk8:10:38
+   │
+10 │ constant relative = css.toHashedPath('fonts/');
+   │                                      ━━━━━━━━ it doesn't start with `/`
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write `'/fonts/'`
+
+error[E0784]: `toHashedPath` can't put a file under `/fonts`: it doesn't end with `/`, so the file's name would run into its last part
+   ╭▸ src/index.sk8:11:38
+   │
+11 │ constant unclosed = css.toHashedPath('/fonts');
+   │                                      ━━━━━━━━ it doesn't end with `/`, so the file's name would run into its last part
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write `'/fonts/'`
+
+error[E0784]: `toHashedPath` can't put a file under `/a//b/`: it has an empty part, `//`
+   ╭▸ src/index.sk8:12:46
+   │
+12 │ constant doubled = css.toHashedPath(prefix = '/a//b/');
+   │                                              ━━━━━━━━ it has an empty part, `//`
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write `'/a/b/'`
+
+error[E0784]: `toHashedPath` can't put a file under `/a/../`: it has `..`, which a browser removes from a path
+   ╭▸ src/index.sk8:13:36
+   │
+13 │ constant upward = css.toHashedPath('/a/../');
+   │                                    ━━━━━━━━ it has `..`, which a browser removes from a path
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write the folders the file is served under, such as `'/fonts/'`
+
+error[E0784]: `toHashedPath` can't put a file under `/:kind/`: it has `:`, which a path would have to escape or a route gives a meaning
+   ╭▸ src/index.sk8:14:37
+   │
+14 │ constant varying = css.toHashedPath('/:kind/');
+   │                                     ━━━━━━━━━ it has `:`, which a path would have to escape or a route gives a meaning
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write the folders the file is served under, such as `'/fonts/'`, with only ASCII letters and digits, `-`, `.`, `_`, `~`, and `/`
+
+error[E0784]: `toHashedPath` can't put a file under `/my fonts/`: it has a space, which a path would have to escape or a route gives a meaning
+   ╭▸ src/index.sk8:15:36
+   │
+15 │ constant spaced = css.toHashedPath('/my fonts/');
+   │                                    ━━━━━━━━━━━━ it has a space, which a path would have to escape or a route gives a meaning
+   │
+   ├ note: The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.
+   ╰ help: write the folders the file is served under, such as `'/fonts/'`, with only ASCII letters and digits, `-`, `.`, `_`, `~`, and `/`

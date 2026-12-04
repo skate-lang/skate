@@ -41,9 +41,10 @@ pub(super) fn method_parts(call: &SyntaxNode) -> Option<(SyntaxNode, String)> {
 impl Checker<'_> {
     /// A route's path as the checker can read it: a string literal, as
     /// [`literal_string`] reads it, or a text template whose every
-    /// interpolation is an embedded file's `name` or `path`
-    /// (`` `/{css.name}` ``), which is known when the program is compiled
-    /// and so is folded here. A folded template has no offsets into its text.
+    /// interpolation is an embedded file's `name`, `path` or
+    /// `toHashedPath(…)` (`` `/{css.name}` ``, `` `{css.toHashedPath()}` ``),
+    /// which is known when the program is compiled and so is folded
+    /// here. A folded template has no offsets into its text.
     fn route_path(
         &self,
         file: FileId,
@@ -58,6 +59,10 @@ impl Checker<'_> {
                 TEMPLATE_FRAGMENT => path.push_str(&templates::unescape(&child.text().to_string())),
                 TEMPLATE_INTERPOLATION => {
                     let value = templates::read_interpolation_value(&child)?;
+                    if value.kind() == CALL_EXPR {
+                        path.push_str(&self.hashed_path(file, &value)?);
+                        continue;
+                    }
                     if value.kind() != FIELD_EXPR {
                         return None;
                     }
@@ -145,7 +150,21 @@ impl Checker<'_> {
                 let file_text = file_arg.map_or("file".to_string(), |a| {
                     a.text().to_string().trim().to_string()
                 });
+                let written = literal.text().to_string().trim().to_string();
                 let help = match named {
+                    // A folded template has the file's name in it
+                    // already: the part comes out, with its segment's `/`.
+                    Some(_) if literal.kind() == TEMPLATE_LITERAL && written.contains(part) => {
+                        let segment = format!("/{part}");
+                        let fixed = if written.contains(&segment) {
+                            written.replacen(&segment, "", 1)
+                        } else {
+                            written.replacen(part, "", 1)
+                        };
+                        format!(
+                            "remove `{part}`, so the path is fixed: `.addFile({fixed}, {file_text})`"
+                        )
+                    }
                     Some(_) => format!("write the whole path: `.addFile('{whole}', {file_text})`"),
                     None => format!(
                         "write the whole path, with the file's own name in place of `{part}`: `.addFile('{whole}', {file_text})`"

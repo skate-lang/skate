@@ -395,6 +395,127 @@ impl Checker<'_> {
         Some((path, span(call_file, trimmed_range(&call))))
     }
 
+    /// The SHA-256 of the file at `path` that a call in `call_file`
+    /// embeds: from the files already embedded, or read again when the
+    /// call hasn't been checked yet.
+    fn embedded_hash(&self, call_file: FileId, path: &str) -> Option<[u8; 32]> {
+        let package = self.program.info(call_file).package.clone();
+        if let Some(found) = self
+            .module
+            .embedded
+            .iter()
+            .find(|e| e.path == path && e.package == package)
+        {
+            return Some(found.hash);
+        }
+        let root = self.program.embed_root(call_file);
+        embed::read(root, path, &[]).ok().map(|read| read.hash)
+    }
+
+    /// `file.toHashedPath(prefix)` in `file`, read as the checker can
+    /// read it: the receiver and the prefix's value, `/` when it's left
+    /// out and `None` when it isn't written in quotes.
+    fn read_hashed_call(&self, call: &SyntaxNode) -> Option<(SyntaxNode, Option<String>)> {
+        let field = call.children().find(|c| c.kind() == FIELD_EXPR)?;
+        let name = field.children().filter(|c| c.kind() == NAME_REF).last()?;
+        if name_text(&name) != "toHashedPath" {
+            return None;
+        }
+        let base = field.children().find(|c| is_expr(c.kind()))?;
+        let list = call.children().find(|c| c.kind() == ARG_LIST)?;
+        let args: Vec<SyntaxNode> = list
+            .children()
+            .filter(|c| is_expr(c.kind()) || c.kind() == NAMED_ARG)
+            .collect();
+        let prefix = match args.as_slice() {
+            [] => Some("/".to_string()),
+            [arg] => {
+                let value = if arg.kind() == NAMED_ARG {
+                    let key = arg.children().find(|c| c.kind() == NAME_REF)?;
+                    if name_text(&key) != "prefix" {
+                        return None;
+                    }
+                    arg.children().filter(|c| is_expr(c.kind())).last()?
+                } else {
+                    arg.clone()
+                };
+                (value.kind() == LITERAL)
+                    .then(|| string_value(value.text().to_string().trim()))
+                    .flatten()
+            }
+            _ => return None,
+        };
+        Some((base, prefix))
+    }
+
+    /// The path `` `{css.toHashedPath()}` `` folds to in a route's path:
+    /// for a receiver traced to its `embedFile` and a prefix in quotes
+    /// that are both right, the path the call gives as the program runs.
+    pub(super) fn hashed_path(&self, file: FileId, call: &SyntaxNode) -> Option<String> {
+        let (base, prefix) = self.read_hashed_call(call)?;
+        let prefix = prefix?;
+        let (path, at) = self.embedded_path_in(file, &base)?;
+        let name = path.rsplit('/').next().unwrap_or(&path);
+        let hash = self.embedded_hash(at.file, &path)?;
+        skate_route::files::make_hashed_path(&prefix, name, &hash).ok()
+    }
+
+    /// `file.toHashedPath(prefix)`: a prefix written in quotes that isn't
+    /// `/` or folders between `/`s (E0784), and a file traced to its
+    /// `embedFile` whose name a route can't hold (E0785), in the words
+    /// the panic uses for the rest as the program runs.
+    pub(super) fn check_hashed_path_call(
+        &mut self,
+        receiver: &SyntaxNode,
+        slots: &[Option<SyntaxNode>],
+    ) {
+        let file = self.file();
+        let written = slots.get(1).and_then(Option::as_ref);
+        let literal = written.and_then(|value| {
+            (value.kind() == LITERAL)
+                .then(|| string_value(value.text().to_string().trim()))
+                .flatten()
+        });
+        let traced = self.embedded_path(receiver);
+        let name = traced
+            .as_ref()
+            .map(|(path, _)| path.rsplit('/').next().unwrap_or(path).to_string());
+        if let (Some(prefix), Some(value)) = (&literal, written)
+            && let Err(problem) = skate_route::files::check_hashed_prefix(prefix)
+        {
+            let problem = skate_route::files::HashedPathProblem::Prefix(problem);
+            let shown = name.as_deref().unwrap_or("site.css");
+            let (reason, help) = problem.describe(prefix, shown);
+            self.analysis.diagnostics.push(
+                Diagnostic::error("E0784", problem.headline(prefix, shown))
+                    .primary(span(file, trimmed_range(value)), reason)
+                    .note("The prefix is the folders the file is served under: `/`, or folders that start and end with `/`, such as `'/fonts/'`.")
+                    .help(help),
+            );
+            return;
+        }
+        let (Some((_, embedded_at)), Some(name)) = (traced, name) else {
+            return;
+        };
+        let Some(character) = skate_route::files::find_unusable_character(&name) else {
+            return;
+        };
+        let prefix = literal.unwrap_or_else(|| "/".to_string());
+        let problem = skate_route::files::HashedPathProblem::Name(character);
+        let (reason, help) = problem.describe(&prefix, &name);
+        let given_at = span(file, trimmed_range(receiver));
+        let mut diagnostic =
+            Diagnostic::error("E0785", problem.headline(&prefix, &name)).primary(given_at, reason);
+        if embedded_at != given_at {
+            diagnostic = diagnostic.secondary(embedded_at, "the file");
+        }
+        self.analysis.diagnostics.push(
+            diagnostic
+                .note("A hashed path is a route's path as it's written, so the file's name holds only the characters a URL path never escapes and a route pattern gives no meaning.")
+                .help(help),
+        );
+    }
+
     /// E0693: `addFile` or `setFile` given a file whose extension isn't
     /// in the table, and no content type. Only when the file traces to
     /// its `embedFile`; otherwise `addFile`'s table refuses it when it's

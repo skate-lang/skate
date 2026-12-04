@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, is refused by `toHashedPath`, pointing at both the call and the file"
+---
+error[E0785]: `toHashedPath` can't make a path for `My Font.woff2`: its name has a space, which a path would have to escape or a route gives a meaning
+   ╭▸ src/index.sk8:11:21
+   │
+ 7 │ constant font = embedFile('assets/My Font.woff2');
+   │                 ───────────────────────────────── the file
+   ‡
+11 │ constant fontPath = font.toHashedPath('/fonts/');
+   │                     ━━━━ its name has a space, which a path would have to escape or a route gives a meaning
+   │
+   ├ note: A hashed path is a route's path as it's written, so the file's name holds only the characters a URL path never escapes and a route pattern gives no meaning.
+   ╰ help: rename the file with only ASCII letters and digits, `-`, `.`, `_`, and `~`, such as `My-Font.woff2`
