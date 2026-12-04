@@ -6,37 +6,31 @@
 # list, or a name here that nothing marks, stops the homepage loading.
 
 [[snippets]]
-name = 'page'
-label = 'A page'
-title = 'Each interpolation is escaped for where it lands'
-text = 'The search term is escaped as text in the heading and percent-encoded in the link, and no interpolation takes a string as markup.'
-
-[[snippets]]
 name = 'query'
 label = 'A query'
-title = 'Values are bound, never pasted in'
-text = 'An interpolation in an sql template is always a parameter. The id is an integer before the handler runs, and no row is a 404.'
+title = 'Write SQL, get typed rows'
+text = 'Every value in an sql template is a bound parameter, so SQL injection can’t be written. The row is read into a Product or null, and when null the handler as written responds with a 404.'
 
 [[snippets]]
 name = 'body'
 label = 'A JSON body'
-title = 'The type is the schema'
-text = 'A body of the wrong shape, or one that breaks a rule, is answered with a 422 listing every problem, before your code sees it.'
+title = 'Validation without a second type system'
+text = 'Zod and marshmallow make you describe your data again in their own types. Skate validates a POST or PATCH body against an ordinary record type, written in the language’s own types. A failure is an error with a specific message for each problem, which this app turns into a 422.'
 
 [[snippets]]
 name = 'sign-in'
 label = 'A sign-in'
-title = 'A password is a Secret, not a string'
-text = 'It can’t reach a page, the log or == by accident. An unknown email takes as long to refuse as a wrong password, and the session gets a new id.'
+title = 'Passwords you can’t leak by accident'
+text = 'A Secret can’t reach a page, a log or ==. An unknown email takes as long to refuse as a wrong password, and signing in gets a new session id.'
 
 [[snippets]]
 name = 'total'
 label = 'A total'
-title = 'Prices add up exactly'
-text = 'A decimal is exact, so 0.10 three times is 0.30. A match covers every case: add a kind of coupon, and skate check points here.'
+title = 'Money adds up to the cent'
+text = '0.10 three times is 0.30, not 0.30000000000000004. Add a kind of coupon, and skate check shows each match that misses it.'
 
 [[snippets]]
 name = 'test'
 label = 'A test'
-title = 'Call the app, no server needed'
-text = 'skate test runs it in-process, and each test starts with an empty database of its own.'
+title = 'Test a function, or the whole app'
+text = 'Tests are ordinary Skate code. This one calls the app with a request in-process; another could call sumOrder on its own, or open a real database.'
