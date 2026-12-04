@@ -382,9 +382,9 @@ impl Checker<'_> {
                             format!("a command has no placeholders: `{{${name}}}` can't be filled in"),
                         )
                         .primary(span(file, trimmed_range(child)), "a placeholder")
-                        .note("A `redis` template is finished when it's written: its holes are filled as it runs, and nothing is filled in later.")
+                        .note("A `redis` template is finished when it's written: its interpolations put their values in as it runs, and nothing is filled in later.")
                         .suggest(
-                            format!("put the value in a hole, `{{{name}}}`"),
+                            format!("put the value in an interpolation, `{{{name}}}`"),
                             [Edit::replace(span(file, trimmed_range(child)), format!("{{{name}}}"))],
                             Applicability::NeedsReview,
                         ),
@@ -421,7 +421,7 @@ impl Checker<'_> {
                 .iter()
                 .find(|(h, _)| h == hole)
                 .map(|(_, v)| v.clone())
-                .expect("every hole was checked")
+                .expect("every interpolation was checked")
         };
         // The name, written out.
         let Some(first) = words.first() else {
@@ -741,11 +741,11 @@ impl Checker<'_> {
             Refusal::Map => Diagnostic::error("E0698", headline("a `Map`"))
                 .primary(span(file, at), label)
                 .note("A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.")
-                .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those holes")),
+                .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those interpolations")),
             Refusal::Other => Diagnostic::error("E0698", format!("a command has no form for `{shown}`"))
                 .primary(span(file, at), label)
-                .note("A hole in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
-                .help(format!("turn `{written}` into one of those first, or send its parts in holes of their own")),
+                .note("An interpolation in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
+                .help(format!("turn `{written}` into one of those first, or send its parts in interpolations of their own")),
         }
     }
 
@@ -759,10 +759,10 @@ impl Checker<'_> {
         let shown = self.sig.types.display(value.ty);
         let diagnostic = Diagnostic::error(
             "E0698",
-            format!("a hole inside a word joins text or a whole number, not `{shown}`"),
+            format!("an interpolation inside a word joins text or a whole number, not `{shown}`"),
         )
         .primary(span(file, at.clone()), format!("this is `{shown}`, inside a word"))
-        .note("A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.");
+        .note("An interpolation inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, an interpolation is a whole argument.");
         match held {
             Held::Fraction => diagnostic.suggest(
                 "write it as text, in a text template",
@@ -1119,10 +1119,10 @@ fn hole_in_quotes(
     let whole = source_of(word.start..word.end);
     let diagnostic = Diagnostic::error(
         "E0695",
-        format!("`{whole}` puts a hole inside quotes"),
+        format!("`{whole}` puts an interpolation inside quotes"),
     )
-    .primary(span(file, word.start..word.end), "a hole in quotes")
-    .note(format!("A hole is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
+    .primary(span(file, word.start..word.end), "an interpolation in quotes")
+    .note(format!("An interpolation is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
     let lone = matches!(word.bits.as_slice(), [Bit::Hole(_)]);
     if lone {
         diagnostic.suggest(
@@ -1140,7 +1140,8 @@ fn hole_in_quotes(
             Applicability::Mechanical,
         )
     } else {
-        diagnostic.help("make the text one argument with a text template in a hole: ``{`…`}``")
+        diagnostic
+            .help("make the text one argument with a text template in an interpolation: ``{`…`}``")
     }
 }
 
@@ -1184,14 +1185,15 @@ fn quote_in_word(
             Applicability::Mechanical,
         )
     } else {
-        diagnostic.help("make the word one argument with a text template in a hole: ``{`…`}``")
+        diagnostic
+            .help("make the word one argument with a text template in an interpolation: ``{`…`}``")
     }
 }
 
 /// E0697: a command's name, or `CLIENT`'s subcommand, given by a hole.
 fn name_not_written(file: FileId, at: Range<usize>, what: &str) -> Diagnostic {
     Diagnostic::error("E0697", format!("{what} must be written out"))
-        .primary(span(file, at), "a hole, not a name")
+        .primary(span(file, at), "an interpolation, not a name")
         .note("The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.")
         .help("write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those")
 }

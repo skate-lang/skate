@@ -89,7 +89,7 @@ fn words(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// A hole: one argument, or one per item of an array, each shown `?`.
 fn argument(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
-        return Err(wrong("a hole in a command without its type"));
+        return Err(wrong("an interpolation in a command without its type"));
     };
     let arguments = spread(vm.arg(args, 0), &ty)?;
     let shown = vec!["?"; arguments.len()].join(" ");
@@ -121,7 +121,11 @@ fn one(value: &Value, ty: &TypeDesc) -> Result<Value, Trap> {
         Value::Int(_) | Value::Float(_) | Value::Decimal(_) => {
             kept(skate_vm::text(value, width(ty)).into_bytes())
         }
-        _ => return Err(wrong("a hole in a command of a type it can't hold")),
+        _ => {
+            return Err(wrong(
+                "an interpolation in a command of a type it can't hold",
+            ));
+        }
     })
 }
 

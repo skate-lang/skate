@@ -1019,13 +1019,13 @@ impl<'a> Lexer<'a> {
                 // A template has no `\u{…}` escape, but a hole can hold
                 // a string that has one.
                 TEMPLATE_TEXT => {
-                    let hole = format!("{{'{}'}}", escape(c));
+                    let interpolation = format!("{{'{}'}}", escape(c));
                     error.fix("remove it", range.clone(), "", false).fix(
                         format!(
-                            "or, if the text needs it, write it in a hole as a string: `{hole}`"
+                            "or, if the text needs it, write it in an interpolation as a string: `{interpolation}`"
                         ),
                         range,
-                        hole,
+                        interpolation,
                         false,
                     )
                 }
@@ -1802,7 +1802,7 @@ impl<'a> Lexer<'a> {
                 start..end,
                 "expected `{$name}`",
             )
-            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use a hole without `$`: `{dueDate}`."),
+            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use an interpolation without `$`: `{dueDate}`."),
         );
         // Carry on as a hole, so the rest of the template still lexes. The
         // `$` becomes an error token without a second diagnostic.
@@ -1858,16 +1858,16 @@ impl<'a> Lexer<'a> {
             }
             (start, false) => SyntaxError::new(
                 "E0021",
-                "this hole in a template literal is never closed",
+                "this interpolation in a template literal is never closed",
                 start..start + 1,
                 "opened here",
             )
-            .note("A hole `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\\{`."),
+            .note("An interpolation `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\\{`."),
         };
         let error = match stray_backtick {
             Some(backtick) => error.secondary(
                 backtick..backtick + 1,
-                "this backtick is inside the hole, so it starts a new template instead of closing the outer one",
+                "this backtick is inside the interpolation, so it starts a new template instead of closing the outer one",
             ),
             None => error,
         };

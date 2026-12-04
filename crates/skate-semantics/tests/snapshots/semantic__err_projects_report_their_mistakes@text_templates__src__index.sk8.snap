@@ -9,7 +9,7 @@ error[E0600]: `string[]` can't be shown in a template
 11 │ constant tags = (items: string[]): string => `tags: {items}`;
    │                                                      ━━━━━ this is `string[]`
    │
-   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
    ╰ help: join the items into text first: `{items.join(', ')}`
 
 error[E0600]: `Money` can't be shown in a template
@@ -18,8 +18,8 @@ error[E0600]: `Money` can't be shown in a template
 12 │ constant price = (amount: Money): string => `costs {amount}`;
    │                                                     ━━━━━━ `Money` has no `@toString`
    │
-   ├ note: A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
-   ╰ help: put one of its fields in the hole, or declare `export constant @toString = (self: Money): string => …;` in `Money`'s file
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: put one of its fields in the interpolation, or declare `export constant @toString = (self: Money): string => …;` in `Money`'s file
 
 error[E0604]: this template still has placeholders to fill
    ╭▸ src/index.sk8:13:34
@@ -69,7 +69,7 @@ error[E0601]: the placeholder `{$count}` is declared as both `integer` and `stri
    │                  │
    │                  `{$count}` is `integer` here
    │
-   ├ note: Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
+   ├ note: Templates put together (by `fill`, `+` or an interpolation) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
    ╰ help: give both the same type, or rename one so they're two placeholders, such as `{$otherCount}`
 
 error[E0604]: this template still has placeholders to fill

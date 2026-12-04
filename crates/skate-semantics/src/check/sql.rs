@@ -213,7 +213,7 @@ impl Checker<'_> {
             members
                 .iter()
                 .all(|&member| self.bindable(member).is_some()),
-            "a placeholder accepts a type that no hole can bind"
+            "a placeholder accepts a type that no interpolation can bind"
         );
         self.sig.types.union(members)
     }
@@ -284,7 +284,8 @@ impl Checker<'_> {
             .iter()
             .any(|&m| matches!(types.kind(m), TypeKind::Array(_)))
         {
-            return "bind each value in its own hole; `IN {list}` isn't supported yet".to_string();
+            return "bind each value in its own interpolation; `IN {list}` isn't supported yet"
+                .to_string();
         }
         // A record's own first field, so the fix names one it has.
         let first = match types.kind(ty) {

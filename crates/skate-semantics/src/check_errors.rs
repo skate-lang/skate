@@ -3035,9 +3035,9 @@ pub(crate) fn placeholder_in_json_script(file: FileId, at: Range<usize>, name: &
         format!("`{{${name}}}` can't be the body of a JSON `<script>`"),
     )
     .primary(span(file, at), "a placeholder, filled later")
-    .note("The body is JSON written from a value of plain data, which a hole is given as the template is built; a placeholder is filled later, with text.")
+    .note("The body is JSON written from a value of plain data, which an interpolation holds as the template is built; a placeholder is filled later, with text.")
     .help(format!(
-        "write a hole, `{{{name}}}`, and give the function that builds this template a `{name}` parameter"
+        "write an interpolation, `{{{name}}}`, and give the function that builds this template a `{name}` parameter"
     ))
 }
 
@@ -3761,7 +3761,7 @@ pub(crate) fn not_shown(
 ) -> Diagnostic {
     Diagnostic::error("E0600", format!("`{ty}` can't be shown in a template"))
         .primary(span(file, at), label.to_string())
-        .note("A template hole shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.")
+        .note("A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.")
         .help(hint.to_string())
 }
 
@@ -3785,7 +3785,7 @@ pub(crate) fn placeholder_clash(
     )
     .primary(span(file, at), format!("`{{${name}}}` is `{second}` here"))
     .secondary(span(file, first_at), format!("`{{${name}}}` is `{first}` here"))
-    .note(format!("Templates put together (by `fill`, `+` or a hole) share placeholders by name, so these are one `{{${name}}}`, filled once, and it can't be both types."))
+    .note(format!("Templates put together (by `fill`, `+` or an interpolation) share placeholders by name, so these are one `{{${name}}}`, filled once, and it can't be both types."))
     .help(format!("give both the same type, or rename one so they're two placeholders, such as `{{$other{capitalised}}}`"))
 }
 
@@ -4240,7 +4240,7 @@ pub(crate) fn search_incomparable(
 pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
     Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))
         .primary(span(file, at), format!("this is `{ty}`"))
-        .note("A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.")
+        .note("A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.")
         .help(hint.to_string())
 }
 
@@ -4255,10 +4255,10 @@ pub(crate) fn not_a_direction(
         Some(text) => format!("`'{text}'` isn't `ASC` or `DESC`"),
         None => format!("this is `{ty}`"),
     };
-    Diagnostic::error("E0666", "a hole after an `ORDER BY` item is a sort direction")
+    Diagnostic::error("E0666", "an interpolation after an `ORDER BY` item is a sort direction")
         .primary(span(file, at), label)
         .note("Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.")
-        .help("give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`")
+        .help("give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`")
 }
 
 /// E0670: queries joined with something other than a query.
@@ -4290,7 +4290,7 @@ pub(crate) fn identifier_not_text(file: FileId, at: Range<usize>, ty: &str) -> D
     )
     .primary(span(file, at), format!("this is `{ty}`"))
     .note("`\"{name}\"` writes a name (a table or a column) quoted, with any `\"` in it doubled.")
-    .help("put a `string` in the hole, such as `\"{column.name}\"`")
+    .help("put a `string` in the interpolation, such as `\"{column.name}\"`")
 }
 
 /// E0325 for `response.json(value)`: the body helpers start with `set`,

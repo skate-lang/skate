@@ -1545,7 +1545,7 @@ fn encode(n: usize, value: &Value, ty: &TypeDesc, param: &Type) -> Result<Param,
     let ty = crate::json::member_of(ty, value).unwrap_or(ty);
     let mismatch = |kind: &str, cast: &str| Failed::Query {
         reason: format!(
-            "`${n}` is a `{}` in this query, and the value is a `{kind}`: cast the hole, `{{…}}::{cast}`",
+            "`${n}` is a `{}` in this query, and the value is a `{kind}`: cast the interpolation, `{{…}}::{cast}`",
             param.name()
         ),
         code: None,
@@ -1557,7 +1557,7 @@ fn encode(n: usize, value: &Value, ty: &TypeDesc, param: &Type) -> Result<Param,
             Type::TIMESTAMP => {
                 return Err(Failed::Query {
                     reason: format!(
-                        "`${n}` is a `timestamp` without a time zone, which doesn't say which instant it is; write the column as `timestamptz`, or the hole as `{{…}} AT TIME ZONE 'UTC'`"
+                        "`${n}` is a `timestamp` without a time zone, which doesn't say which instant it is; write the column as `timestamptz`, or the interpolation as `{{…}} AT TIME ZONE 'UTC'`"
                     ),
                     code: None,
                 });

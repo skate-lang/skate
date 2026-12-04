@@ -9,35 +9,35 @@ error[E0154]: a literal `{` in a template is written `\{`
 1 │ constant css = `.card { color: red; }`;
   │                       ┯      ─ this isn't Skate code
   │                       │
-  │                       this `{` starts a hole
+  │                       this `{` starts an interpolation
   │
-  ╰ note: In a template, `{` always starts a hole holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.
+  ╰ note: In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.
 help: write `\{`
   ╭╴
 1 │ constant css = `.card \{ color: red; }`;
   ╰╴                      +
 
-error[E0154]: expected `}` to close the hole, found the name `second`
+error[E0154]: expected `}` to close the interpolation, found the name `second`
   ╭▸ template_holes.sk8:2:25
   │
 2 │ constant both = `{first second}`;
   │                         ━━━━━━ expected `}`
   │
-  ╰ note: A `{` in a template starts a hole holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\{`.
+  ╰ note: A `{` in a template starts an interpolation holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\{`.
 help: make the `{` literal
   ╭╴
 2 │ constant both = `\{first second}`;
   ╰╴                 +
 
-error[E0021]: this hole in a template literal is never closed
+error[E0021]: this interpolation in a template literal is never closed
   ╭▸ template_holes.sk8:3:22
   │
 3 │ constant hi = `Hello {name!`;
-  │                      ┯     ─ this backtick is inside the hole, so it starts a new template instead of closing the outer one
+  │                      ┯     ─ this backtick is inside the interpolation, so it starts a new template instead of closing the outer one
   │                      │
   │                      opened here
   │
-  ╰ note: A hole `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\{`.
+  ╰ note: An interpolation `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\{`.
 
 
 ----- tree -----

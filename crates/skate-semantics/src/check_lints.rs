@@ -112,7 +112,7 @@ pub(crate) fn template_backslash(file: FileId, at: Range<usize>, letter: char) -
     )
     .primary(span(file, at.clone()), format!("a backslash, then `{letter}`"))
     .suggest(
-        format!("for {meant}, write it in a hole: `{{'\\{letter}'}}`"),
+        format!("for {meant}, write it in an interpolation: `{{'\\{letter}'}}`"),
         [Edit::replace(span(file, at), format!("{{'\\{letter}'}}"))],
         Applicability::NeedsReview,
     )

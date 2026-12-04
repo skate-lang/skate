@@ -790,7 +790,7 @@ fn hidden_character_messages_name_the_character() {
     );
     assert_eq!(
         template.fixes[1].message,
-        "or, if the text needs it, write it in a hole as a string: `{'\\u{2067}'}`"
+        "or, if the text needs it, write it in an interpolation as a string: `{'\\u{2067}'}`"
     );
     assert_eq!(template.fixes[1].edits[0].1, "{'\\u{2067}'}");
 

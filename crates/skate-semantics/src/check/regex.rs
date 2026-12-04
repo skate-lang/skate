@@ -122,8 +122,8 @@ impl Checker<'_> {
                             format!("a pattern has no placeholders: `{{${name}}}` can't be filled in"),
                         )
                         .primary(span(file, trimmed_range(child)), "a placeholder")
-                        .note("A `regex` template is finished when it's written: its holes are filled as it runs, and nothing is filled in later.")
-                        .help(format!("put the value in a hole, `{{{name}}}`, or write `\\{{` for a literal `{{`")),
+                        .note("A `regex` template is finished when it's written: its interpolations put their values in as it runs, and nothing is filled in later.")
+                        .help(format!("put the value in an interpolation, `{{{name}}}`, or write `\\{{` for a literal `{{`")),
                     );
                     failed = true;
                 }
@@ -136,10 +136,10 @@ impl Checker<'_> {
                     let at = trimmed_range(child);
                     if in_class > 0 {
                         self.analysis.diagnostics.push(
-                            Diagnostic::error("E0686", "a pattern can't have a hole inside `[…]`")
+                            Diagnostic::error("E0686", "a pattern can't have an interpolation inside `[…]`")
                                 .primary(span(file, at.clone()), "inside a character class")
-                                .note("A text in a hole is matched as a whole, but inside `[…]` it could only mean \"any of these characters\", which isn't decided yet.")
-                                .help("move the hole out of the brackets, or write the characters in them"),
+                                .note("A text in an interpolation is matched as a whole, but inside `[…]` it could only mean \"any of these characters\", which isn't decided yet.")
+                                .help("move the interpolation out of the brackets, or write the characters in them"),
                         );
                         failed = true;
                         continue;
@@ -171,7 +171,7 @@ impl Checker<'_> {
                                 .all(|c| c.is_ascii_digit());
                         let mut diagnostic = Diagnostic::error(
                             "E0685",
-                            format!("a hole in a pattern holds a `string` or a `Regex`, not `{shown}`"),
+                            format!("an interpolation in a pattern holds a `string` or a `Regex`, not `{shown}`"),
                         )
                         .primary(span(file, at.clone()), format!("this is `{shown}`"))
                         .note("A `string` is matched exactly as written, and a `Regex` is spliced in; anything else would have to say how it's written first.");

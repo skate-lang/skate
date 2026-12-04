@@ -84,7 +84,7 @@ hole 1 Attribute in <usercard> user whole " user=\"" " user" "\""
 markup "></UserCard>"
 error[E0625]: `<UserCard>` looks like a component, and Skate has none
   at "UserCard": element names start with a lowercase letter
-  note: Templates compose by calling a function that returns `Html` in a hole, so the call is ordinary code.
+  note: Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.
   help: write `{userCard(…)}` and define `constant userCard = (…): Html => html`…`;`
 === <DIV>x</DIV>
 markup "<DIV>x</DIV>"
@@ -155,7 +155,7 @@ error[E0631]: the value of `class` is never closed
   help: add the closing `"`, or write `&#34;` for a literal quote
 === <p class={}></p>
 markup "<p class></p>"
-error[E0632]: the hole needs quotes: `class={…}`
+error[E0632]: the interpolation needs quotes: `class={…}`
   at hole 1: an unquoted value
   note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
   fix: write `class="{…}"`
@@ -163,7 +163,7 @@ error[E0632]: the hole needs quotes: `class={…}`
     2@0..0 -> "\""
 === <p class=btn-{}></p>
 markup "<p class=btn-></p>"
-error[E0632]: the hole needs quotes: `class=btn-{…}`
+error[E0632]: the interpolation needs quotes: `class=btn-{…}`
   at hole 1: part of an unquoted value
   note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
   fix: write `class="btn-{…}"`
@@ -171,141 +171,141 @@ error[E0632]: the hole needs quotes: `class=btn-{…}`
     2@0..0 -> "\""
 === <{}>x</{}>
 markup ">x>"
-error[E0633]: a hole can't be a tag name
+error[E0633]: an interpolation can't be a tag name
   at hole 1: this would choose the element
   note: Element names are part of the template's structure, which is checked at compile time.
   help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
-error[E0633]: a hole can't be a tag name
+error[E0633]: an interpolation can't be a tag name
   at hole 3: this would choose the element
   note: Element names are part of the template's structure, which is checked at compile time.
   help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
 === <div{}></div>
 markup "<div></div>"
-error[E0633]: a hole can't be a tag name
+error[E0633]: an interpolation can't be a tag name
   at hole 1: this would choose the element
   note: Element names are part of the template's structure, which is checked at compile time.
   help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
 === <input {} />
 markup "<input />"
-error[E0634]: a hole can't be an attribute name
+error[E0634]: an interpolation can't be an attribute name
   at hole 1: this would choose the attribute
   note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
-  help: write each attribute with a quoted value hole: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
+  help: write each attribute with a quoted value interpolation: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
 === <div data-{}="x"></div>
 markup "<div data-=\"x\"></div>"
-error[E0634]: a hole can't be an attribute name
+error[E0634]: an interpolation can't be an attribute name
   at hole 1: this would choose the attribute
   note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
-  help: write each attribute with a quoted value hole: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
+  help: write each attribute with a quoted value interpolation: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
 === <script>let x = {};</script>
 markup "<script>let x = ;</script>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <style>p { color: {}; }</style>
 markup "<style>p { color: ; }</style>"
-error[E0636]: a hole can't be inside `<style>`
+error[E0636]: an interpolation can't be inside `<style>`
   at hole 1: inside CSS
   also "style": `<style>` opened here
-  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  note: Escaping can't make data safe inside CSS, so interpolations aren't allowed in `<style>` yet.
   help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 === <svg><script>var a = "{}";</script></svg>
 markup "<svg><script>var a = \"\";</script></svg>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <svg><style>.a { fill: {} }</style></svg>
 markup "<svg><style>.a { fill:  }</style></svg>"
-error[E0636]: a hole can't be inside `<style>`
+error[E0636]: an interpolation can't be inside `<style>`
   at hole 1: inside CSS
   also "style": `<style>` opened here
-  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  note: Escaping can't make data safe inside CSS, so interpolations aren't allowed in `<style>` yet.
   help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 === <svg><script><tspan>{}</tspan></script></svg>
 markup "<svg><script><tspan></tspan></script></svg>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <math><mtext><svg><style>{}</style></svg></mtext></math>
 markup "<math><mtext><svg><style></style></svg></mtext></math>"
-error[E0636]: a hole can't be inside `<style>`
+error[E0636]: an interpolation can't be inside `<style>`
   at hole 1: inside CSS
   also "style": `<style>` opened here
-  note: Escaping can't make data safe inside CSS, so holes aren't allowed in `<style>` yet.
+  note: Escaping can't make data safe inside CSS, so interpolations aren't allowed in `<style>` yet.
   help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 === <svg><foreignObject><script>go({})</script></foreignObject></svg>
 markup "<svg><foreignObject><script>go()</script></foreignObject></svg>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <script type="application/json">{"id": {}}</script>
 markup "<script type=\"application/json\">{\"id\": }</script>"
-error[E0635]: a hole can only be the whole body of a JSON `<script>`
+error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   at hole 1: part of the JSON
   also "script": `<script type="application/json">` opened here
-  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+  note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`
 === <script type="application/ld+json">{}{}</script>
 markup "<script type=\"application/ld+json\"></script>"
-error[E0635]: a hole can only be the whole body of a JSON `<script>`
+error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   at hole 1: part of the JSON
   also "script": `<script type="application/ld+json">` opened here
-  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/ld+json">{data}</script>`
-error[E0635]: a hole can only be the whole body of a JSON `<script>`
+  note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/ld+json">{data}</script>`
+error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   at hole 3: part of the JSON
   also "script": `<script type="application/ld+json">` opened here
-  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/ld+json">{data}</script>`
+  note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/ld+json">{data}</script>`
 === <script type="application/json">{} </ script></script>
 markup "<script type=\"application/json\"> </ script></script>"
-error[E0635]: a hole can only be the whole body of a JSON `<script>`
+error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   at hole 1: part of the JSON
   also "script": `<script type="application/json">` opened here
-  note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+  note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`
 === <script type=" application/json">{}</script>
 markup "<script type=\" application/json\"></script>"
-error[E0635]: a hole can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
+error[E0635]: an interpolation can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
   at hole 1: inside the script
   also "script": `<script type=" application/json">` opened here
-  note: `type=" application/json"` has more than the type in it, and a hole is taken as JSON only under the type alone.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+  note: `type=" application/json"` has more than the type in it, and an interpolation is taken as JSON only under the type alone.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`
 === <script type="application/json; charset=utf-8">{}</script>
 markup "<script type=\"application/json; charset=utf-8\"></script>"
-error[E0635]: a hole can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
+error[E0635]: an interpolation can be the body of a JSON `<script>` only when its `type` is exactly `application/json`
   at hole 1: inside the script
   also "script": `<script type="application/json; charset=utf-8">` opened here
-  note: `type="application/json; charset=utf-8"` has more than the type in it, and a hole is taken as JSON only under the type alone.
-  help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+  note: `type="application/json; charset=utf-8"` has more than the type in it, and an interpolation is taken as JSON only under the type alone.
+  help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`
 === <script type="text/json">{}</script>
 markup "<script type=\"text/json\"></script>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <script type="module">{}</script>
 markup "<script type=\"module\"></script>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <svg><script type="application/json">{}</script></svg>
 markup "<svg><script type=\"application/json\"></script></svg>"
-error[E0635]: a hole can't be inside `<script>`
+error[E0635]: an interpolation can't be inside `<script>`
   at hole 1: inside JavaScript
   also "script": `<script>` opened here
-  note: Escaping can't make data safe inside JavaScript, so holes aren't allowed in `<script>` yet.
+  note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
   help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
 === <svg><foreignObject><div /></foreignObject></svg>
 markup "<svg><foreignObject><div /></foreignObject></svg>"
@@ -316,13 +316,13 @@ error[E0624]: `<div />` can't close itself
     0@24..27 -> "></div>"
 === <button onclick="go({})">x</button>
 markup "<button onclick=\"go()\">x</button>"
-error[E0637]: a hole can't be in an `onclick` attribute
+error[E0637]: an interpolation can't be in an `onclick` attribute
   at hole 1: inside an event handler
   note: Event-handler attributes are JavaScript; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <button x-on:click="greet('{}')">Greet</button>
 markup "<button x-on:click=\"greet('')\">Greet</button>"
-error[E0656]: a hole in `x-on:click` would run as JavaScript
+error[E0656]: an interpolation in `x-on:click` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
@@ -330,46 +330,46 @@ error[E0656]: a hole in `x-on:click` would run as JavaScript
     hole 1 read from $el.dataset, replacing "'".."'"
 === <div x-data="{ count: {}, name: '{}' }"></div>
 markup "<div x-data=\"{ count: , name: '' }\"></div>"
-error[E0656]: a hole in `x-data` would run as JavaScript
+error[E0656]: an interpolation in `x-data` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
   data help: tag "<"..">", insert before " ", attributes ["x-data"]
     hole 1 read from $el.dataset, replacing hole 1..hole 1
     hole 3 read from $el.dataset, replacing "'".."'"
-error[E0656]: a hole in `x-data` would run as JavaScript
+error[E0656]: an interpolation in `x-data` would run as JavaScript
   at hole 3: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 === <a :href="{}" @click.prevent="go('a {}')">x</a>
 markup "<a :href=\"\" @click.prevent=\"go('a ')\">x</a>"
-error[E0656]: a hole in `:href` would run as JavaScript
+error[E0656]: an interpolation in `:href` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
   data help: tag "<"..">", insert before " ", attributes [":href", "@click.prevent"]
     hole 1 read from $el.dataset, replacing hole 1..hole 1
     hole 3 read from $el.dataset, replacing nothing
-error[E0656]: a hole in `@click.prevent` would run as JavaScript
+error[E0656]: an interpolation in `@click.prevent` would run as JavaScript
   at hole 3: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 === <p x-text="{}" x-bind:title="`{}`"></p>
 markup "<p x-text=\"\" x-bind:title=\"``\"></p>"
-error[E0656]: a hole in `x-text` would run as JavaScript
+error[E0656]: an interpolation in `x-text` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
   data help: tag "<"..">", insert before " ", attributes ["x-text", "x-bind:title"]
     hole 1 read from $el.dataset, replacing hole 1..hole 1
     hole 3 read from $el.dataset, replacing "`".."`"
-error[E0656]: a hole in `x-bind:title` would run as JavaScript
+error[E0656]: an interpolation in `x-bind:title` would run as JavaScript
   at hole 3: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `${alert(1)}` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 === <button X-On:Click="greet('{}')">x</button>
 markup "<button X-On:Click=\"greet('')\">x</button>"
-error[E0656]: a hole in `X-On:Click` would run as JavaScript
+error[E0656]: an interpolation in `X-On:Click` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
@@ -377,7 +377,7 @@ error[E0656]: a hole in `X-On:Click` would run as JavaScript
     hole 1 read from $el.dataset, replacing "'".."'"
 === <button x-on:click="greet(&#39;{}&#39;)">x</button>
 markup "<button x-on:click=\"greet(&#39;&#39;)\">x</button>"
-error[E0656]: a hole in `x-on:click` would run as JavaScript
+error[E0656]: an interpolation in `x-on:click` would run as JavaScript
   at hole 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value could run as code.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
@@ -385,7 +385,7 @@ error[E0656]: a hole in `x-on:click` would run as JavaScript
     hole 1 read from $el.dataset, replacing nothing
 === <button hx-on:click="alert('{}')" hx-on::after-request="done({})" hx-on:htmx:before-request="x({})" hx-on-click="y({})">x</button>
 markup "<button hx-on:click=\"alert('')\" hx-on::after-request=\"done()\" hx-on:htmx:before-request=\"x()\" hx-on-click=\"y()\">x</button>"
-error[E0656]: a hole in `hx-on:click` would run as JavaScript
+error[E0656]: an interpolation in `hx-on:click` would run as JavaScript
   at hole 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -394,21 +394,21 @@ error[E0656]: a hole in `hx-on:click` would run as JavaScript
     hole 3 read from this.dataset, replacing hole 3..hole 3
     hole 5 read from this.dataset, replacing hole 5..hole 5
     hole 7 read from this.dataset, replacing hole 7..hole 7
-error[E0656]: a hole in `hx-on::after-request` would run as JavaScript
+error[E0656]: an interpolation in `hx-on::after-request` would run as JavaScript
   at hole 3: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
-error[E0656]: a hole in `hx-on:htmx:before-request` would run as JavaScript
+error[E0656]: an interpolation in `hx-on:htmx:before-request` would run as JavaScript
   at hole 5: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
-error[E0656]: a hole in `hx-on-click` would run as JavaScript
+error[E0656]: an interpolation in `hx-on-click` would run as JavaScript
   at hole 7: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
 === <div hx-vars="id: {}"></div>
 markup "<div hx-vars=\"id: \"></div>"
-error[E0656]: a hole in `hx-vars` would run as JavaScript
+error[E0656]: an interpolation in `hx-vars` would run as JavaScript
   at hole 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -416,7 +416,7 @@ error[E0656]: a hole in `hx-vars` would run as JavaScript
     hole 1 read from this.dataset, replacing hole 1..hole 1
 === <button hx-post="/like" hx-vals='{"id": "{}"}'>Like</button>
 markup "<button hx-post=\"/like\" hx-vals='{\"id\": \"\"}'>Like</button>"
-error[E0656]: a hole in `hx-vals` could rewrite its JSON
+error[E0656]: an interpolation in `hx-vals` could rewrite its JSON
   at hole 1: htmx reads this attribute as JSON
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "role": "admin` could send a value of its own.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
@@ -425,7 +425,7 @@ error[E0656]: a hole in `hx-vals` could rewrite its JSON
     `js:` before "{"
 === <body hx-headers='{"X-CSRF-Token": "{}"}'></body>
 markup "<body hx-headers='{\"X-CSRF-Token\": \"\"}'></body>"
-error[E0656]: a hole in `hx-headers` could rewrite its JSON
+error[E0656]: an interpolation in `hx-headers` could rewrite its JSON
   at hole 1: htmx reads this attribute as JSON
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "X-Role": "admin` could send a header of its own.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-headers='js:\{"id": this.dataset.id}'`
@@ -434,19 +434,19 @@ error[E0656]: a hole in `hx-headers` could rewrite its JSON
     `js:` before "{"
 === <div hx-vals="{}"></div><div hx-vals=' {}'></div><div hx-vals='js:{n: {}}'></div>
 markup "<div hx-vals=\"\"></div><div hx-vals=' '></div><div hx-vals='js:{n: }'></div>"
-error[E0656]: a hole in `hx-vals` would run as JavaScript
+error[E0656]: an interpolation in `hx-vals` would run as JavaScript
   at hole 1: htmx runs this attribute as code when it starts with `js:`
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `js:alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
   data help: tag "<"..">", insert before " ", attributes ["hx-vals"]
     hole 1 read from this.dataset, replacing nothing
-error[E0656]: a hole in `hx-vals` would run as JavaScript
+error[E0656]: an interpolation in `hx-vals` would run as JavaScript
   at hole 3: htmx runs this attribute as code when it starts with `js:`
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `js:alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `hx-vals='js:\{"id": this.dataset.id}'`
   data help: tag "<"..">", insert before " ", attributes ["hx-vals"]
     hole 3 read from this.dataset, replacing nothing
-error[E0656]: a hole in `hx-vals` would run as JavaScript
+error[E0656]: an interpolation in `hx-vals` would run as JavaScript
   at hole 5: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -454,13 +454,13 @@ error[E0656]: a hole in `hx-vals` would run as JavaScript
     hole 5 read from this.dataset, replacing hole 5..hole 5
 === <div hx-trigger="click[ctrlKey && {}]"></div><div hx-trigger="every 1s [a[0] == {}]"></div>
 markup "<div hx-trigger=\"click[ctrlKey && ]\"></div><div hx-trigger=\"every 1s [a[0] == ]\"></div>"
-error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScript
   at hole 1: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
     hole 1 read from this.dataset, replacing hole 1..hole 1
-error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScript
   at hole 3: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -468,7 +468,7 @@ error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
     hole 3 read from this.dataset, replacing hole 3..hole 3
 === <div HX-TRIGGER="keyup[key == '{}']"></div>
 markup "<div HX-TRIGGER=\"keyup[key == '']\"></div>"
-error[E0656]: a hole in a filter in `HX-TRIGGER` would run as JavaScript
+error[E0656]: an interpolation in a filter in `HX-TRIGGER` would run as JavaScript
   at hole 1: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -476,14 +476,14 @@ error[E0656]: a hole in a filter in `HX-TRIGGER` would run as JavaScript
     hole 1 read from this.dataset, replacing "'".."'"
 === <div hx-get="/poll" hx-trigger="every {}s"></div><input hx-trigger="{} delay:{}ms" />
 markup "<div hx-get=\"/poll\" hx-trigger=\"every s\"></div><input hx-trigger=\" delay:ms\" />"
-error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as JavaScript
   at hole 1: a value with `[` here would start a filter htmx runs as code
   note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
   data help: tag "<"..">", insert before " ", attributes ["hx-get", "hx-trigger"]
     hole 1 read from this.dataset, replacing nothing
-error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as JavaScript
   at hole 3: a value with `[` here would start a filter htmx runs as code
   note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
@@ -491,14 +491,14 @@ error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
     hole 3 read from this.dataset, replacing nothing
     hole 5 read from this.dataset, replacing nothing
-error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as JavaScript
   at hole 5: a value with `[` here would start a filter htmx runs as code
   note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<input hx-trigger="every 1s" />` : html`<input hx-trigger="every 10s" />`
 === <div hx-trigger="every {}s, keyup[key == '{}']"></div><div hx-trigger="click[{}]"></div>
 markup "<div hx-trigger=\"every s, keyup[key == '']\"></div><div hx-trigger=\"click[]\"></div>"
-error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as JavaScript
   at hole 1: a value with `[` here would start a filter htmx runs as code
   note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
@@ -506,11 +506,11 @@ error[E0656]: a hole in `hx-trigger` could add a filter that runs as JavaScript
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
     hole 1 read from this.dataset, replacing nothing
     hole 3 read from this.dataset, replacing "'".."'"
-error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScript
   at hole 3: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
-error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
+error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScript
   at hole 5: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -518,7 +518,7 @@ error[E0656]: a hole in a filter in `hx-trigger` would run as JavaScript
     hole 5 read from this.dataset, replacing hole 5..hole 5
 === <button data-hx-on:click="alert('{}')" data-hx-on::after-request="done({})" data-hx-on-click="y({})">x</button>
 markup "<button data-hx-on:click=\"alert('')\" data-hx-on::after-request=\"done()\" data-hx-on-click=\"y()\">x</button>"
-error[E0656]: a hole in `data-hx-on:click` would run as JavaScript
+error[E0656]: an interpolation in `data-hx-on:click` would run as JavaScript
   at hole 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -526,17 +526,17 @@ error[E0656]: a hole in `data-hx-on:click` would run as JavaScript
     hole 1 read from this.dataset, replacing "'".."'"
     hole 3 read from this.dataset, replacing hole 3..hole 3
     hole 5 read from this.dataset, replacing hole 5..hole 5
-error[E0656]: a hole in `data-hx-on::after-request` would run as JavaScript
+error[E0656]: an interpolation in `data-hx-on::after-request` would run as JavaScript
   at hole 3: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
-error[E0656]: a hole in `data-hx-on-click` would run as JavaScript
+error[E0656]: an interpolation in `data-hx-on-click` would run as JavaScript
   at hole 5: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
 === <div data-hx-vars="id: {}" data-hx-vals='{"id": "{}"}' data-hx-headers='{"X-A": "{}"}'></div>
 markup "<div data-hx-vars=\"id: \" data-hx-vals='{\"id\": \"\"}' data-hx-headers='{\"X-A\": \"\"}'></div>"
-error[E0656]: a hole in `data-hx-vars` would run as JavaScript
+error[E0656]: an interpolation in `data-hx-vars` would run as JavaScript
   at hole 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -546,24 +546,24 @@ error[E0656]: a hole in `data-hx-vars` would run as JavaScript
     hole 5 read from this.dataset, replacing "\"".."\""
     `js:` before "{"
     `js:` before "{"
-error[E0656]: a hole in `data-hx-vals` could rewrite its JSON
+error[E0656]: an interpolation in `data-hx-vals` could rewrite its JSON
   at hole 3: htmx reads this attribute as JSON
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "role": "admin` could send a value of its own.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `data-hx-vals='js:\{"id": this.dataset.id}'`
-error[E0656]: a hole in `data-hx-headers` could rewrite its JSON
+error[E0656]: an interpolation in `data-hx-headers` could rewrite its JSON
   at hole 5: htmx reads this attribute as JSON
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx reads the JSON, so a value like `x", "X-Role": "admin` could send a header of its own.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it with `js:`: `data-hx-headers='js:\{"id": this.dataset.id}'`
 === <div data-hx-trigger="every {}s"></div><div data-hx-trigger="click[{}]"></div>
 markup "<div data-hx-trigger=\"every s\"></div><div data-hx-trigger=\"click[]\"></div>"
-error[E0656]: a hole in `data-hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: an interpolation in `data-hx-trigger` could add a filter that runs as JavaScript
   at hole 1: a value with `[` here would start a filter htmx runs as code
   note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<div data-hx-trigger="every 1s">…</div>` : html`<div data-hx-trigger="every 10s">…</div>`
   data help: tag "<"..">", insert before " ", attributes ["data-hx-trigger"]
     hole 1 read from this.dataset, replacing nothing
-error[E0656]: a hole in a filter in `data-hx-trigger` would run as JavaScript
+error[E0656]: an interpolation in a filter in `data-hx-trigger` would run as JavaScript
   at hole 3: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `alert(1)` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -571,7 +571,7 @@ error[E0656]: a hole in a filter in `data-hx-trigger` would run as JavaScript
     hole 3 read from this.dataset, replacing hole 3..hole 3
 === <button DATA-HX-ON:CLICK="go('{}')">x</button>
 markup "<button DATA-HX-ON:CLICK=\"go('')\">x</button>"
-error[E0656]: a hole in `DATA-HX-ON:CLICK` would run as JavaScript
+error[E0656]: an interpolation in `DATA-HX-ON:CLICK` would run as JavaScript
   at hole 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
@@ -579,61 +579,61 @@ error[E0656]: a hole in `DATA-HX-ON:CLICK` would run as JavaScript
     hole 1 read from this.dataset, replacing "'".."'"
 === <p style="color: {}"></p>
 markup "<p style=\"color: \"></p>"
-error[E0638]: a hole can't be in a `style` attribute
+error[E0638]: an interpolation can't be in a `style` attribute
   at hole 1: inside CSS
   note: A `style` attribute is CSS; escaping can't make data safe there.
   help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 === <!-- {} -->
 markup "<!--  -->"
-error[E0639]: a hole can't be inside a comment
+error[E0639]: an interpolation can't be inside a comment
   at hole 1: inside `<!-- … -->`
   note: Comments are sent to the browser as written; data in them has no escaping that works for every browser.
-  help: remove the hole, or move it outside the comment
+  help: remove the interpolation, or move it outside the comment
 === <!doctype {}>
 markup "<!doctype >"
-error[E0639]: a hole can't be inside a doctype
+error[E0639]: an interpolation can't be inside a doctype
   at hole 1: inside `<!doctype …>`
   note: The doctype is fixed text.
   help: write `<!doctype html>`
 === <img srcset="{} 2x" />
 markup "<img srcset=\" 2x\" />"
-error[E0640]: a hole can't be in the `srcset` attribute
+error[E0640]: an interpolation can't be in the `srcset` attribute
   at hole 1: inside a list of URLs
-  note: `srcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  note: `srcset` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
   help: use one URL in `src="{url}"`, or write the list from fixed URLs
 === <link rel="preload" as="image" imagesrcset="{} 2x" />
 markup "<link rel=\"preload\" as=\"image\" imagesrcset=\" 2x\" />"
-error[E0640]: a hole can't be in the `imagesrcset` attribute
+error[E0640]: an interpolation can't be in the `imagesrcset` attribute
   at hole 1: inside a list of URLs
-  note: `imagesrcset` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  note: `imagesrcset` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
   help: use one URL in `href="{url}"`, `url` a `ResourceUrl`, or write the list from fixed URLs
 === <a ping="{}">x</a>
 markup "<a ping=\"\">x</a>"
-error[E0640]: a hole can't be in the `ping` attribute
+error[E0640]: an interpolation can't be in the `ping` attribute
   at hole 1: inside a list of URLs
-  note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  note: `ping` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
   help: write the URLs in the template, `ping="/track"`, or drop `ping`
 === <area href="/a" ping="/track {}" />
 markup "<area href=\"/a\" ping=\"/track \" />"
-error[E0640]: a hole can't be in the `ping` attribute
+error[E0640]: an interpolation can't be in the `ping` attribute
   at hole 1: inside a list of URLs
-  note: `ping` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet.
+  note: `ping` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
   help: write the URLs in the template, `ping="/track"`, or drop `ping`
 === <iframe srcdoc="{}"></iframe>
 markup "<iframe srcdoc=\"\"></iframe>"
-error[E0641]: a hole can't be in a `srcdoc` attribute
+error[E0641]: an interpolation can't be in a `srcdoc` attribute
   at hole 1: inside a document in an attribute
   note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
   help: give the iframe a `src` URL instead
 === <meta http-equiv="{}" />
 markup "<meta http-equiv=\"\" />"
-error[E0642]: a hole can't be in an `http-equiv` attribute
+error[E0642]: an interpolation can't be in an `http-equiv` attribute
   at hole 1: this attribute is fixed text
   note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
   help: write the value in the template
 === <script type="{}"></script>
 markup "<script type=\"\"></script>"
-error[E0642]: a hole can't be in the `type` attribute of `<script>`
+error[E0642]: an interpolation can't be in the `type` attribute of `<script>`
   at hole 1: this attribute is fixed text
   note: On `<script>`, `type` chooses how content is loaded or run, so it is fixed text.
   help: write the value in the template, or choose between whole templates
@@ -641,7 +641,7 @@ error[E0642]: a hole can't be in the `type` attribute of `<script>`
 markup "<meta http-equiv=\"refresh\""
 hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
 markup " />"
-error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv`
+error[E0642]: an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`
   at hole 1: this is fixed text with `http-equiv`
   also "http-equiv": this makes the browser act on `content`
   note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
@@ -650,150 +650,150 @@ error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv
 markup "<meta content=\"0; url="
 hole 1 Attribute in <meta> content
 markup "\" name=\"description\" HTTP-EQUIV=\"refresh\" />"
-error[E0642]: a hole can't be in `content` when the `<meta>` tag has `http-equiv`
+error[E0642]: an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`
   at hole 1: this is fixed text with `http-equiv`
   also "HTTP-EQUIV": this makes the browser act on `content`
   note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
   help: write the value in the template, `<meta http-equiv="refresh" content="300" />`, choosing between whole templates if it varies
 === <svg><a><set attributeName="href" to="{}"/></a></svg>
 markup "<svg><a><set attributeName=\"href\" to=\"\"/></a></svg>"
-error[E0642]: a hole can't be in the `to` attribute of `<set>`
+error[E0642]: an interpolation can't be in the `to` attribute of `<set>`
   at hole 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <svg><a><set attributeName="{}" to="/home"/></a></svg>
 markup "<svg><a><set attributeName=\"\" to=\"/home\"/></a></svg>"
-error[E0642]: a hole can't be in the `attributeName` attribute of `<set>`
+error[E0642]: an interpolation can't be in the `attributeName` attribute of `<set>`
   at hole 1: this chooses what the animation sets
   note: `attributeName` chooses which attribute an SVG animation sets, a link's `href` included, so it is fixed text.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <svg><g><a><animate attributeName="href" values="/a;{}" from="{}" to="{}" by="{}"/></a></g></svg>
 markup "<svg><g><a><animate attributeName=\"href\" values=\"/a;\" from=\"\" to=\"\" by=\"\"/></a></g></svg>"
-error[E0642]: a hole can't be in the `values` attribute of `<animate>`
+error[E0642]: an interpolation can't be in the `values` attribute of `<animate>`
   at hole 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `values`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
-error[E0642]: a hole can't be in the `from` attribute of `<animate>`
+error[E0642]: an interpolation can't be in the `from` attribute of `<animate>`
   at hole 3: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `from`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
-error[E0642]: a hole can't be in the `to` attribute of `<animate>`
+error[E0642]: an interpolation can't be in the `to` attribute of `<animate>`
   at hole 5: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
-error[E0642]: a hole can't be in the `by` attribute of `<animate>`
+error[E0642]: an interpolation can't be in the `by` attribute of `<animate>`
   at hole 7: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `by`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <svg><animateMotion from="0,0" to="{},0"/><animatemotion values="{}"/></svg>
 markup "<svg><animateMotion from=\"0,0\" to=\",0\"/><animatemotion values=\"\"/></svg>"
-error[E0642]: a hole can't be in the `to` attribute of `<animateMotion>`
+error[E0642]: an interpolation can't be in the `to` attribute of `<animateMotion>`
   at hole 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
-error[E0642]: a hole can't be in the `values` attribute of `<animateMotion>`
+error[E0642]: an interpolation can't be in the `values` attribute of `<animateMotion>`
   at hole 3: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `values`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <svg><animateTransform attributename="transform" by="{}"/><animatetransform TO="{}"/></svg>
 markup "<svg><animateTransform attributename=\"transform\" by=\"\"/><animatetransform TO=\"\"/></svg>"
-error[E0642]: a hole can't be in the `by` attribute of `<animateTransform>`
+error[E0642]: an interpolation can't be in the `by` attribute of `<animateTransform>`
   at hole 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `by`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
-error[E0642]: a hole can't be in the `TO` attribute of `<animateTransform>`
+error[E0642]: an interpolation can't be in the `TO` attribute of `<animateTransform>`
   at hole 3: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `TO`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <math><mi><svg><set attributeName="href" to="{}"/></svg></mi></math>
 markup "<math><mi><svg><set attributeName=\"href\" to=\"\"/></svg></mi></math>"
-error[E0642]: a hole can't be in the `to` attribute of `<set>`
+error[E0642]: an interpolation can't be in the `to` attribute of `<set>`
   at hole 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <a href="java{}">x</a>
 markup "<a href=\"java\">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href="java{…}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="java{…}"`
   at hole 1: joined to what comes before it
-  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+  note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{path}"`
 === <a href=" {}">x</a>
 markup "<a href=\" \">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href=" {…}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href=" {…}"`
   at hole 1: joined to what comes before it
-  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+  note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{path}"`
 === <a href="{}{}">x</a>
 markup "<a href=\"\">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href="{…}{…}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="{…}{…}"`
   at hole 3: joined to what comes before it
-  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-  help: join the parts in one hole, which is then checked as a whole: `href="{a + b}"`
+  note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: join the parts in one interpolation, which is then checked as a whole: `href="{a + b}"`
 === <a href="{}-{}">x</a>
 markup "<a href=\"-\">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href="-{…}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="-{…}"`
   at hole 3: joined to what comes before it
-  note: A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-  help: put the whole URL in one hole, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+  note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
+  help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{path}"`
 === <a href="{}:{}">x</a>
 markup "<a href=\":\">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href="{…}:{…}"`
-  at hole 3: the first hole and the `:` after it could make a scheme
-  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
-  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="{…}:{…}"`
+  at hole 3: the first interpolation and the `:` after it could make a scheme
+  note: A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.
+  help: join the parts in one interpolation, which is then checked as a whole: `href="{a + ':' + b}"`
 === <a href="{}x:{}/{}">x</a>
 markup "<a href=\"x:/\">x</a>"
-error[E0643]: a hole in a URL where it could change the scheme: `href="{…}x:{…}"`
-  at hole 3: the first hole and the `:` after it could make a scheme
-  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
-  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
-error[E0643]: a hole in a URL where it could change the scheme: `href="{…}x:/{…}"`
-  at hole 5: the first hole and the `:` after it could make a scheme
-  note: A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.
-  help: join the parts in one hole, which is then checked as a whole: `href="{a + ':' + b}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="{…}x:{…}"`
+  at hole 3: the first interpolation and the `:` after it could make a scheme
+  note: A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.
+  help: join the parts in one interpolation, which is then checked as a whole: `href="{a + ':' + b}"`
+error[E0643]: an interpolation in a URL where it could change the scheme: `href="{…}x:/{…}"`
+  at hole 5: the first interpolation and the `:` after it could make a scheme
+  note: A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.
+  help: join the parts in one interpolation, which is then checked as a whole: `href="{a + ':' + b}"`
 === <a href="javascript:greet('{}')">x</a>
 markup "<a href=\"javascript:greet('')\">x</a>"
-error[E0649]: a hole can't be in this `javascript:` URL
+error[E0649]: an interpolation can't be in this `javascript:` URL
   at hole 1: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <a href=" JavaScript:go({}, {})">x</a>
 markup "<a href=\" \u{1}JavaScript:go(, )\">x</a>"
-error[E0649]: a hole can't be in this `javascript:` URL
+error[E0649]: an interpolation can't be in this `javascript:` URL
   at hole 1: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
-error[E0649]: a hole can't be in this `javascript:` URL
+error[E0649]: an interpolation can't be in this `javascript:` URL
   at hole 3: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <a href="java	script:{}">x</a>
 markup "<a href=\"java\tscript:\">x</a>"
-error[E0649]: a hole can't be in this `javascript:` URL
+error[E0649]: an interpolation can't be in this `javascript:` URL
   at hole 1: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <iframe src="data:text/html,{}"></iframe>
 markup "<iframe src=\"data:text/html,\"></iframe>"
-error[E0649]: a hole can't be in this `data:` URL
+error[E0649]: an interpolation can't be in this `data:` URL
   at hole 1: after the fixed scheme `data:`
-  note: A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `data:`'s own rules, which percent-encoding doesn't keep data out of.
+  note: An interpolation may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `data:`'s own rules, which percent-encoding doesn't keep data out of.
   help: serve the content from a URL of your own: `src="/files/{name}"`
 === <a href="ftp://files.example/{}">x</a>
 markup "<a href=\"ftp://files.example/\">x</a>"
-error[E0649]: a hole can't be in this `ftp:` URL
+error[E0649]: an interpolation can't be in this `ftp:` URL
   at hole 1: after the fixed scheme `ftp:`
-  note: A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `ftp:`'s own rules, which percent-encoding doesn't keep data out of.
+  note: An interpolation may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `ftp:`'s own rules, which percent-encoding doesn't keep data out of.
   help: serve the content from a URL of your own: `href="/files/{name}"`
 === <div data-run="javascript:{}"></div>
 markup "<div data-run=\"javascript:\"></div>"
-error[E0649]: a hole can't be in this `javascript:` URL
+error[E0649]: an interpolation can't be in this `javascript:` URL
   at hole 1: after the fixed scheme `javascript:`
   note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
 === <p title="VBScript:{}"></p>
 markup "<p title=\"VBScript:\"></p>"
-error[E0649]: a hole can't be in this `vbscript:` URL
+error[E0649]: an interpolation can't be in this `vbscript:` URL
   at hole 1: after the fixed scheme `vbscript:`
   note: A `vbscript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
   help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`

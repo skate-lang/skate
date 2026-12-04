@@ -104,7 +104,7 @@ error[E0698]: a command has no form for a `Map`: `counts` is `Map<string, intege
    │                                                                                         ━━━━━━━━ this is `Map<string, integer>`
    │
    ├ note: A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.
-   ╰ help: send each entry you mean as a key and its value, as `` redis`HSET counts {key} {value}` `` sends one, with `counts`'s key and value in those holes
+   ╰ help: send each entry you mean as a key and its value, as `` redis`HSET counts {key} {value}` `` sends one, with `counts`'s key and value in those interpolations
 
 error[E0698]: a command has no form for `string[][]`
    ╭▸ src/index.sk8:28:74
@@ -112,5 +112,5 @@ error[E0698]: a command has no form for `string[][]`
 28 │ export constant nested = (groups: string[][]): RedisCommand => redis`DEL {groups}`;
    │                                                                          ━━━━━━━━ this is `string[][]`
    │
-   ├ note: A hole in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.
-   ╰ help: turn `groups` into one of those first, or send its parts in holes of their own
+   ├ note: An interpolation in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.
+   ╰ help: turn `groups` into one of those first, or send its parts in interpolations of their own

@@ -1591,7 +1591,7 @@ fn regex_count(p: &mut Parser<'_>) {
             "E0169",
             format!("a counted repeat in a pattern is written `\\{count}`"),
             start..end,
-            "`{` starts a hole in a template",
+            "`{` starts an interpolation in a template",
         )
         .note("A template's `{` holds Skate code, so a pattern escapes the `{` of a counted repeat: `\\d\\{4}` is four digits.")
         .fix(format!("write `\\{count}`"), start..start, "\\", true),
@@ -1611,7 +1611,7 @@ fn template_hole(p: &mut Parser<'_>) {
     let had_expr = expr(p);
     (p.bindings_allowed, p.ternary_depth) = saved;
     if !had_expr && !p.at(ERROR) {
-        p.error_expected("an expression in the hole");
+        p.error_expected("an expression in the interpolation");
     }
     if !p.at(HOLE_END) {
         // Skip the rest of the hole. Tokens the lexer flagged were already
@@ -1625,20 +1625,20 @@ fn template_hole(p: &mut Parser<'_>) {
                 "E0154",
                 "a literal `{` in a template is written `\\{`",
                 hole_start..hole_start + 1,
-                "this `{` starts a hole",
+                "this `{` starts an interpolation",
             )
             .secondary(found, "this isn't Skate code")
-            .note("In a template, `{` always starts a hole holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.")
+            .note("In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.")
             .fix("write `\\{`", hole_start..hole_start, "\\", false);
             p.error(error);
         } else if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
             let error = SyntaxError::new(
                 "E0154",
-                format!("expected `}}` to close the hole, found {}", p.describe_current()),
+                format!("expected `}}` to close the interpolation, found {}", p.describe_current()),
                 p.current_range(),
                 "expected `}`",
             )
-            .note("A `{` in a template starts a hole holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\\{`.")
+            .note("A `{` in a template starts an interpolation holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\\{`.")
             .fix("make the `{` literal", hole_start..hole_start, "\\", false);
             p.error(error);
         }

@@ -417,8 +417,8 @@ impl Tokenizer {
                         format!("`${word}` in a SQL template"),
                         loc,
                         "a parameter marker",
-                        "Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.",
-                        Some("put the value in a hole: `WHERE id = {id}`".into()),
+                        "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                        Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                         None,
                     );
                 }
@@ -468,8 +468,8 @@ impl Tokenizer {
                     "`?` in a SQL template".into(),
                     loc,
                     "a parameter marker",
-                    "Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.",
-                    Some("put the value in a hole: `WHERE id = {id}`".into()),
+                    "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                    Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                     None,
                 );
             }
@@ -500,17 +500,26 @@ impl Tokenizer {
 
     fn hole(&mut self, segment: usize, placeholder: bool) {
         self.end_word();
-        let what = if placeholder { "placeholder" } else { "hole" };
+        let what = if placeholder {
+            "placeholder"
+        } else {
+            "interpolation"
+        };
+        let a_what = if placeholder {
+            "a placeholder"
+        } else {
+            "an interpolation"
+        };
         match self.state {
             State::Plain => {
                 if self.text.ends_with('$') && self.pos > 0 {
                     let dollar = self.loc(self.pos - 1);
                     self.error(
                         "E0661",
-                        format!("`$` before a {what} in a SQL template"),
+                        format!("`$` before {a_what} in a SQL template"),
                         dollar.clone(),
                         "this `$`",
-                        "In SQL a `$` before a value is never valid; a hole is written `{value}`, without `$` (which is JavaScript's template syntax).",
+                        "In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax).",
                         None,
                         Some(("remove the `$`".into(), vec![(dollar, String::new())])),
                     );
@@ -525,7 +534,7 @@ impl Tokenizer {
                             hole_loc(segment),
                             "after an `ORDER BY` item",
                             "A placeholder's value is bound as a parameter, and a parameter can't be `ASC` or `DESC`.",
-                            Some("use a hole with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`".into()),
+                            Some("use an interpolation with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`".into()),
                             None,
                         );
                     } else {
@@ -559,14 +568,14 @@ impl Tokenizer {
                     (
                         None,
                         Some(
-                            "put the whole value in the hole, built in Skate: `LIKE {`%{term}%`}`"
+                            "put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`"
                                 .to_string(),
                         ),
                     )
                 };
                 self.error(
                     "E0660",
-                    format!("a {what} can't be inside a `'…'` SQL text"),
+                    format!("{a_what} can't be inside a `'…'` SQL text"),
                     hole_loc(segment),
                     "inside quotes",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
@@ -578,13 +587,13 @@ impl Tokenizer {
                 let (message, help) = if placeholder {
                     (
                         "a placeholder can't be an identifier".to_string(),
-                        "use a hole for a name chosen when the query is built: `\"{column}\"`"
+                        "use an interpolation for a name chosen when the query is built: `\"{column}\"`"
                             .to_string(),
                     )
                 } else {
                     (
-                        "a hole is only part of a `\"…\"` identifier".to_string(),
-                        "make the hole the whole identifier, built in Skate: `\"{prefix + name}\"`"
+                        "an interpolation is only part of a `\"…\"` identifier".to_string(),
+                        "make the interpolation the whole identifier, built in Skate: `\"{prefix + name}\"`"
                             .to_string(),
                     )
                 };
@@ -593,7 +602,7 @@ impl Tokenizer {
                     message,
                     hole_loc(segment),
                     "inside `\"…\"`",
-                    "An identifier from a hole is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
+                    "An identifier from an interpolation is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
                     Some(help),
                     None,
                 );
@@ -601,18 +610,18 @@ impl Tokenizer {
             State::EscapedText(_) | State::DollarText(_) => {
                 self.error(
                     "E0660",
-                    format!("a {what} can't be inside a SQL text"),
+                    format!("{a_what} can't be inside a SQL text"),
                     hole_loc(segment),
                     "inside a text",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
-                    Some("put the whole value in the hole, built in Skate".into()),
+                    Some("put the whole value in the interpolation, built in Skate".into()),
                     None,
                 );
             }
             State::LineComment | State::BlockComment(..) => {
                 self.error(
                     "E0664",
-                    format!("a {what} can't be inside a SQL comment"),
+                    format!("{a_what} can't be inside a SQL comment"),
                     hole_loc(segment),
                     "inside a comment",
                     "A comment is never run, so a value there does nothing; it would only look as if it did.",

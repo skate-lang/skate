@@ -75,7 +75,7 @@ fn human_labels_in_two_files() {
 fn human_without_labels_and_notice_level() {
     let files = Files::new();
     let diagnostic = Diagnostic::notice("N0001", "`${` here is plain text")
-        .help("if you meant a hole, write `{price}` instead of `${price}`");
+        .help("if you meant an interpolation, write `{price}` instead of `${price}`");
     insta::assert_snapshot!(render_human(&[diagnostic], &files, false));
 }
 

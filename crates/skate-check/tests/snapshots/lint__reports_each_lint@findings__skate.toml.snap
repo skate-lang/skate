@@ -103,9 +103,9 @@ notice[N0001]: `${length}` shows a `$` before the value
    ╭▸ src/index.sk8:50:23
    │
 50 │     constant price = `${length}`;
-   │                       ━━━━━━━━━ a `$`, then the hole
+   │                       ━━━━━━━━━ a `$`, then the interpolation
    │
-   ╰ note: In Skate a hole is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.
+   ╰ note: In Skate an interpolation is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.
 help: if the `$` isn't meant to show, remove it
    ╭╴
 50 -     constant price = `${length}`;
@@ -297,7 +297,7 @@ warning[L0024]: `\n` in a text template is a backslash and `n`, not a line break
     │                                                          ━━ a backslash, then `n`
     │
     ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\n'` is a line break.
-help: for a line break, write it in a hole: `{'\n'}`
+help: for a line break, write it in an interpolation: `{'\n'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}{'\n'}\tdone\r\\n`;
@@ -314,7 +314,7 @@ warning[L0024]: `\t` in a text template is a backslash and `t`, not a tab
     │                                                            ━━ a backslash, then `t`
     │
     ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\t'` is a tab.
-help: for a tab, write it in a hole: `{'\t'}`
+help: for a tab, write it in an interpolation: `{'\t'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}\n{'\t'}done\r\\n`;
@@ -331,7 +331,7 @@ warning[L0024]: `\r` in a text template is a backslash and `r`, not a carriage r
     │                                                                  ━━ a backslash, then `r`
     │
     ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\r'` is a carriage return.
-help: for a carriage return, write it in a hole: `{'\r'}`
+help: for a carriage return, write it in an interpolation: `{'\r'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}\n\tdone{'\r'}\\n`;

@@ -32,8 +32,8 @@ pub(crate) fn dollar_before_hole(file: FileId, root: &SyntaxNode) -> Vec<Diagnos
             let shown = hole.text().to_string();
             found.push(
                 Diagnostic::notice("N0001", format!("`${shown}` shows a `$` before the value"))
-                    .primary(span(file, dollar..hole_end), "a `$`, then the hole")
-                    .note("In Skate a hole is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.")
+                    .primary(span(file, dollar..hole_end), "a `$`, then the interpolation")
+                    .note("In Skate an interpolation is just `{…}`; the `$` is text. That's what you want for a price (`${price}` shows `$19.99`), but `${…}` from JavaScript templates would show a stray `$`.")
                     .suggest(
                         "if the `$` isn't meant to show, remove it",
                         [Edit::delete(span(file, dollar..dollar + 1))],

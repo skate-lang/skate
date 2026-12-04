@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/sql_templates/src/index.sk8
 ---
-error[E0660]: a hole can't be inside a `'…'` SQL text
+error[E0660]: an interpolation can't be inside a `'…'` SQL text
    ╭▸ src/index.sk8:14:57
    │
 14 │ constant quoted = sql`SELECT * FROM users WHERE name = '{name}'`;
@@ -16,45 +16,45 @@ help: remove the quotes (`skate check --write` can apply this)
 14 + constant quoted = sql`SELECT * FROM users WHERE name = {name}`;
    ╰╴
 
-error[E0660]: a hole can't be inside a `'…'` SQL text
+error[E0660]: an interpolation can't be inside a `'…'` SQL text
    ╭▸ src/index.sk8:15:59
    │
 15 │ constant like = sql`SELECT * FROM users WHERE name LIKE '%{name}%'`;
    │                                                           ━━━━━━ inside quotes
    │
    ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
-   ╰ help: put the whole value in the hole, built in Skate: `LIKE {`%{term}%`}`
+   ╰ help: put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`
 
-error[E0661]: `$` before a hole in a SQL template
+error[E0661]: `$` before an interpolation in a SQL template
    ╭▸ src/index.sk8:16:56
    │
 16 │ constant dollar = sql`SELECT * FROM users WHERE name = ${name}`;
    │                                                        ━ this `$`
    │
-   ╰ note: In SQL a `$` before a value is never valid; a hole is written `{value}`, without `$` (which is JavaScript's template syntax).
+   ╰ note: In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax).
 help: remove the `$` (`skate check --write` can apply this)
    ╭╴
 16 - constant dollar = sql`SELECT * FROM users WHERE name = ${name}`;
 16 + constant dollar = sql`SELECT * FROM users WHERE name = {name}`;
    ╰╴
 
-error[E0663]: a hole is only part of a `"…"` identifier
+error[E0663]: an interpolation is only part of a `"…"` identifier
    ╭▸ src/index.sk8:17:37
    │
 17 │ constant partial = sql`SELECT "user_{name}" FROM users`;
    │                                     ━━━━━━ inside `"…"`
    │
-   ├ note: An identifier from a hole is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
-   ╰ help: make the hole the whole identifier, built in Skate: `"{prefix + name}"`
+   ├ note: An identifier from an interpolation is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
+   ╰ help: make the interpolation the whole identifier, built in Skate: `"{prefix + name}"`
 
-error[E0664]: a hole can't be inside a SQL comment
+error[E0664]: an interpolation can't be inside a SQL comment
    ╭▸ src/index.sk8:18:36
    │
 18 │ constant comment = sql`SELECT 1 -- {name}`;
    │                                    ━━━━━━ inside a comment
    │
    ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
-   ╰ help: move the hole out of the comment, or remove it
+   ╰ help: move the interpolation out of the comment, or remove it
 
 error[E0665]: a placeholder can't be an identifier
    ╭▸ src/index.sk8:19:40
@@ -62,8 +62,8 @@ error[E0665]: a placeholder can't be an identifier
 19 │ constant placeholderName = sql`SELECT "{$column}" FROM users`;
    │                                        ━━━━━━━━━ inside `"…"`
    │
-   ├ note: An identifier from a hole is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
-   ╰ help: use a hole for a name chosen when the query is built: `"{column}"`
+   ├ note: An identifier from an interpolation is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
+   ╰ help: use an interpolation for a name chosen when the query is built: `"{column}"`
 
 error[E0665]: a placeholder can't be a sort direction
    ╭▸ src/index.sk8:20:71
@@ -72,7 +72,7 @@ error[E0665]: a placeholder can't be a sort direction
    │                                                                       ━━━━━━━━━━━━ after an `ORDER BY` item
    │
    ├ note: A placeholder's value is bound as a parameter, and a parameter can't be `ASC` or `DESC`.
-   ╰ help: use a hole with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`
+   ╰ help: use an interpolation with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`
 
 error[E0667]: a `'…'` text is never closed
    ╭▸ src/index.sk8:21:58
@@ -89,8 +89,8 @@ error[E0668]: `?` in a SQL template
 22 │ constant question = sql`SELECT * FROM users WHERE id = ?`;
    │                                                        ━ a parameter marker
    │
-   ├ note: Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.
-   ╰ help: put the value in a hole: `WHERE id = {id}`
+   ├ note: Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.
+   ╰ help: put the value in an interpolation: `WHERE id = {id}`
 
 error[E0668]: `$1` in a SQL template
    ╭▸ src/index.sk8:25:56
@@ -98,35 +98,35 @@ error[E0668]: `$1` in a SQL template
 25 │ constant numbered = sql`SELECT * FROM users WHERE id = $1`;
    │                                                        ━ a parameter marker
    │
-   ├ note: Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.
-   ╰ help: put the value in a hole: `WHERE id = {id}`
+   ├ note: Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.
+   ╰ help: put the value in an interpolation: `WHERE id = {id}`
 
-error[E0664]: a hole can't be inside a SQL comment
+error[E0664]: an interpolation can't be inside a SQL comment
    ╭▸ src/index.sk8:26:54
    │
 26 │ constant nested = sql`SELECT 1 /* outer /* inner */ "{name}" */`;
    │                                                      ━━━━━━ inside a comment
    │
    ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
-   ╰ help: move the hole out of the comment, or remove it
+   ╰ help: move the interpolation out of the comment, or remove it
 
-error[E0660]: a hole can't be inside a SQL text
+error[E0660]: an interpolation can't be inside a SQL text
    ╭▸ src/index.sk8:27:66
    │
 27 │ constant escaped = sql`SELECT * FROM users WHERE name = E'it\\'s {name}'`;
    │                                                                  ━━━━━━ inside a text
    │
    ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
-   ╰ help: put the whole value in the hole, built in Skate
+   ╰ help: put the whole value in the interpolation, built in Skate
 
-error[E0660]: a hole can't be inside a SQL text
+error[E0660]: an interpolation can't be inside a SQL text
    ╭▸ src/index.sk8:28:39
    │
 28 │ constant dollarQuoted = sql`SELECT $$ {name} $$`;
    │                                       ━━━━━━ inside a text
    │
    ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
-   ╰ help: put the whole value in the hole, built in Skate
+   ╰ help: put the whole value in the interpolation, built in Skate
 
 error[E0662]: `User` can't be bound in a SQL query
    ╭▸ src/index.sk8:30:55
@@ -134,7 +134,7 @@ error[E0662]: `User` can't be bound in a SQL query
 30 │ constant record = sql`SELECT * FROM users WHERE id = {user}`;
    │                                                       ━━━━ this is `User`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind one of the record's fields, such as `{user.id}`
 
 error[E0662]: `u64` can't be bound in a SQL query
@@ -143,7 +143,7 @@ error[E0662]: `u64` can't be bound in a SQL query
 31 │ constant wide = sql`SELECT * FROM users WHERE id = {big}`;
    │                                                     ━━━ this is `u64`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a database integer has 64 bits with a sign: convert it, `try integer(value)`, or bind it as text
 
 error[E0662]: `Html` can't be bound in a SQL query
@@ -152,7 +152,7 @@ error[E0662]: `Html` can't be bound in a SQL query
 32 │ constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
    │                                                         ━━━━━━━━━━━━━━ this is `Html`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a template with open placeholders or `Html` isn't a value: fill it first, or bind the text you mean
 
 error[E0662]: `integer[]` can't be bound in a SQL query
@@ -161,26 +161,26 @@ error[E0662]: `integer[]` can't be bound in a SQL query
 33 │ constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
    │                                                       ━━━━━━ this is `integer[]`
    │
-   ├ note: A SQL hole binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
-   ╰ help: bind each value in its own hole; `IN {list}` isn't supported yet
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ╰ help: bind each value in its own interpolation; `IN {list}` isn't supported yet
 
-error[E0666]: a hole after an `ORDER BY` item is a sort direction
+error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
    ╭▸ src/index.sk8:34:61
    │
 34 │ constant direction = sql`SELECT * FROM users ORDER BY name {'up'}`;
    │                                                             ━━━━ `'up'` isn't `ASC` or `DESC`
    │
    ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
-   ╰ help: give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
+   ╰ help: give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
-error[E0666]: a hole after an `ORDER BY` item is a sort direction
+error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
    ╭▸ src/index.sk8:35:67
    │
 35 │ constant numberDirection = sql`SELECT * FROM users ORDER BY name {1}`;
    │                                                                   ━ this is `integer`
    │
    ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
-   ╰ help: give the hole `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
+   ╰ help: give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
 error[E0669]: a `"{…}"` identifier is text, not `integer`
    ╭▸ src/index.sk8:36:36
@@ -189,7 +189,7 @@ error[E0669]: a `"{…}"` identifier is text, not `integer`
    │                                    ━━━━━━━ this is `integer`
    │
    ├ note: `"{name}"` writes a name (a table or a column) quoted, with any `"` in it doubled.
-   ╰ help: put a `string` in the hole, such as `"{column.name}"`
+   ╰ help: put a `string` in the interpolation, such as `"{column.name}"`
 
 error[E0670]: queries are joined with a query
    ╭▸ src/index.sk8:37:56

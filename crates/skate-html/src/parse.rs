@@ -394,7 +394,7 @@ impl Parser {
     fn tag_name_hole(&mut self, segment: usize) {
         let e = self.error(
             "E0633",
-            "a hole can't be a tag name".into(),
+            "an interpolation can't be a tag name".into(),
             hole_loc(segment),
             "this would choose the element",
         );
@@ -598,7 +598,7 @@ impl Parser {
                 at,
                 "element names start with a lowercase letter",
             );
-            self.note(e, "Templates compose by calling a function that returns `Html` in a hole, so the call is ordinary code.");
+            self.note(e, "Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.");
             let function = lower_first(written);
             self.help(e, &format!("write `{{{function}(…)}}` and define `constant {function} = (…): Html => html`…`;`"));
             return Some(e);
@@ -628,12 +628,12 @@ impl Parser {
     fn attribute_name_hole(&mut self, segment: usize) {
         let e = self.error(
             "E0634",
-            "a hole can't be an attribute name".into(),
+            "an interpolation can't be an attribute name".into(),
             hole_loc(segment),
             "this would choose the attribute",
         );
         self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
-        self.help(e, "write each attribute with a quoted value hole: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+        self.help(e, "write each attribute with a quoted value interpolation: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
     }
 
     /// One attribute, after the space before it.
@@ -688,7 +688,7 @@ impl Parser {
             Some(Unit::Hole(segment)) => {
                 let e = self.error(
                     "E0632",
-                    format!("the hole needs quotes: `{written}={{…}}`"),
+                    format!("the interpolation needs quotes: `{written}={{…}}`"),
                     hole_loc(segment),
                     "an unquoted value",
                 );
@@ -721,7 +721,7 @@ impl Parser {
                 if let Some(segment) = self.hole_at(0) {
                     let e = self.error(
                         "E0632",
-                        format!("the hole needs quotes: `{written}={value}{{…}}`"),
+                        format!("the interpolation needs quotes: `{written}={value}{{…}}`"),
                         hole_loc(segment),
                         "part of an unquoted value",
                     );
@@ -920,7 +920,7 @@ impl Parser {
         for &segment in &holes {
             let e = self.error(
                 "E0649",
-                format!("a hole can't be in this `{scheme}:` URL"),
+                format!("an interpolation can't be in this `{scheme}:` URL"),
                 hole_loc(segment),
                 &format!("after the fixed scheme `{scheme}:`"),
             );
@@ -928,7 +928,7 @@ impl Parser {
                 self.note(e, &format!("A `{scheme}:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there."));
                 self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
             } else {
-                self.note(e, &format!("A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                self.note(e, &format!("An interpolation may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
                 self.help(
                     e,
                     &format!("serve the content from a URL of your own: `{attribute}=\"/files/{{name}}\"`"),
@@ -993,27 +993,27 @@ impl Parser {
         };
         let e = self.error(
             "E0643",
-            format!("a hole in a URL where it could change the scheme: `{shape}`"),
+            format!("an interpolation in a URL where it could change the scheme: `{shape}`"),
             hole_loc(segment),
             "joined to what comes before it",
         );
-        self.note(e, "A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
+        self.note(e, "A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
         if after_hole {
-            self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
+            self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
         } else {
-            self.help(e, &format!("put the whole URL in one hole, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
+            self.help(e, &format!("put the whole URL in one interpolation, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
         }
     }
 
     fn scheme_after_hole(&mut self, segment: usize, attribute: &str, prefix: &str) {
         let e = self.error(
             "E0643",
-            format!("a hole in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
+            format!("an interpolation in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
             hole_loc(segment),
-            "the first hole and the `:` after it could make a scheme",
+            "the first interpolation and the `:` after it could make a scheme",
         );
-        self.note(e, "A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.");
-        self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
+        self.note(e, "A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.");
+        self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
     }
 
     /// Refuses the holes in a `<meta content>` when the tag has
@@ -1026,7 +1026,8 @@ impl Parser {
         for segment in std::mem::take(&mut self.meta_content) {
             let e = self.error(
                 "E0642",
-                "a hole can't be in `content` when the `<meta>` tag has `http-equiv`".into(),
+                "an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`"
+                    .into(),
                 hole_loc(segment),
                 "this is fixed text with `http-equiv`",
             );
@@ -1195,7 +1196,7 @@ impl Parser {
         let library = attr.library.name();
         let e = self.error(
             "E0656",
-            format!("a hole in `{attribute}` could add a filter that runs as JavaScript"),
+            format!("an interpolation in `{attribute}` could add a filter that runs as JavaScript"),
             hole_loc(segment),
             &format!("a value with `[` here would start a filter {library} runs as code"),
         );
@@ -1236,22 +1237,22 @@ impl Parser {
         let dataset = attr.library.dataset();
         let (message, label) = if json {
             (
-                format!("a hole in `{attribute}` could rewrite its JSON"),
+                format!("an interpolation in `{attribute}` could rewrite its JSON"),
                 format!("{library} reads this attribute as JSON"),
             )
         } else if attr.reading == Reading::Trigger {
             (
-                format!("a hole in a filter in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in a filter in `{attribute}` would run as JavaScript"),
                 format!("{library} runs the filter in `[…]` as code"),
             )
         } else if leading {
             (
-                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code when it starts with `js:`"),
             )
         } else {
             (
-                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code"),
             )
         };
@@ -1349,7 +1350,7 @@ impl Parser {
             Refusal::Handler => {
                 let e = self.error(
                     "E0637",
-                    format!("a hole can't be in an `{attribute}` attribute"),
+                    format!("an interpolation can't be in an `{attribute}` attribute"),
                     at,
                     "inside an event handler",
                 );
@@ -1362,7 +1363,7 @@ impl Parser {
             Refusal::Style => {
                 let e = self.error(
                     "E0638",
-                    "a hole can't be in a `style` attribute".into(),
+                    "an interpolation can't be in a `style` attribute".into(),
                     at,
                     "inside CSS",
                 );
@@ -1375,11 +1376,11 @@ impl Parser {
             Refusal::UrlList => {
                 let e = self.error(
                     "E0640",
-                    format!("a hole can't be in the `{attribute}` attribute"),
+                    format!("an interpolation can't be in the `{attribute}` attribute"),
                     at,
                     "inside a list of URLs",
                 );
-                self.note(e, &format!("`{attribute}` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet."));
+                self.note(e, &format!("`{attribute}` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet."));
                 if attribute.eq_ignore_ascii_case("ping") {
                     // A link has no single-URL attribute to ping one.
                     self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
@@ -1400,7 +1401,7 @@ impl Parser {
             Refusal::Srcdoc => {
                 let e = self.error(
                     "E0641",
-                    "a hole can't be in a `srcdoc` attribute".into(),
+                    "an interpolation can't be in a `srcdoc` attribute".into(),
                     at,
                     "inside a document in an attribute",
                 );
@@ -1410,7 +1411,7 @@ impl Parser {
             Refusal::Decoding => {
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in an `{attribute}` attribute"),
+                    format!("an interpolation can't be in an `{attribute}` attribute"),
                     at,
                     "this attribute is fixed text",
                 );
@@ -1420,7 +1421,9 @@ impl Parser {
             Refusal::Interpreter => {
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in the `{attribute}` attribute of `<{element}>`"),
+                    format!(
+                        "an interpolation can't be in the `{attribute}` attribute of `<{element}>`"
+                    ),
                     at,
                     "this attribute is fixed text",
                 );
@@ -1438,7 +1441,9 @@ impl Parser {
                 let target = attribute.eq_ignore_ascii_case("attributename");
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in the `{attribute}` attribute of `<{svg_name}>`"),
+                    format!(
+                        "an interpolation can't be in the `{attribute}` attribute of `<{svg_name}>`"
+                    ),
                     at,
                     if target {
                         "this chooses what the animation sets"
@@ -1536,20 +1541,20 @@ impl Parser {
         let e = if json.exact {
             let e = self.error(
                 "E0635",
-                "a hole can only be the whole body of a JSON `<script>`".into(),
+                "an interpolation can only be the whole body of a JSON `<script>`".into(),
                 hole_loc(segment),
                 "part of the JSON",
             );
-            self.note(e, "A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
+            self.note(e, "An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
             e
         } else {
             let e = self.error(
                 "E0635",
-                format!("a hole can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
+                format!("an interpolation can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
                 hole_loc(segment),
                 "inside the script",
             );
-            self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and a hole is taken as JSON only under the type alone."));
+            self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and an interpolation is taken as JSON only under the type alone."));
             e
         };
         if let Some(open) = open {
@@ -1559,7 +1564,7 @@ impl Parser {
                 &format!("`<script type=\"{written}\">` opened here"),
             );
         }
-        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the hole the body: `<script type=\"{named}\">{{data}}</script>`"));
+        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type=\"{named}\">{{data}}</script>`"));
     }
 
     /// Refuses a hole inside `<script>` or `<style>`, opened at `open`.
@@ -1579,7 +1584,7 @@ impl Parser {
         };
         let e = self.error(
             code,
-            format!("a hole can't be inside `<{name}>`"),
+            format!("an interpolation can't be inside `<{name}>`"),
             hole_loc(segment),
             &format!("inside {what}"),
         );
@@ -1589,7 +1594,7 @@ impl Parser {
         self.note(
             e,
             &format!(
-                "Escaping can't make data safe inside {what}, so holes aren't allowed in `<{name}>` yet."
+                "Escaping can't make data safe inside {what}, so interpolations aren't allowed in `<{name}>` yet."
             ),
         );
         self.help(e, help);
@@ -1763,12 +1768,15 @@ impl Parser {
                 Some(Unit::Hole(segment)) => {
                     let e = self.error(
                         "E0639",
-                        "a hole can't be inside a comment".into(),
+                        "an interpolation can't be inside a comment".into(),
                         hole_loc(segment),
                         "inside `<!-- … -->`",
                     );
                     self.note(e, "Comments are sent to the browser as written; data in them has no escaping that works for every browser.");
-                    self.help(e, "remove the hole, or move it outside the comment");
+                    self.help(
+                        e,
+                        "remove the interpolation, or move it outside the comment",
+                    );
                     self.pos += 1;
                     content_start = self.pos;
                 }
@@ -1849,7 +1857,7 @@ impl Parser {
                 Some(Unit::Hole(segment)) => {
                     let e = self.error(
                         "E0639",
-                        "a hole can't be inside a doctype".into(),
+                        "an interpolation can't be inside a doctype".into(),
                         hole_loc(segment),
                         "inside `<!doctype …>`",
                     );

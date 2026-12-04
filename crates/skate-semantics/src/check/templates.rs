@@ -845,7 +845,7 @@ impl Checker<'_> {
         }
         let shown = self.sig.types.display(item);
         format!(
-            "show the items you need in holes of their own: `{shown}` can't be shown in a hole either, so there is nothing to join"
+            "show the items you need in interpolations of their own: `{shown}` can't be shown in an interpolation either, so there is nothing to join"
         )
     }
 
@@ -967,7 +967,7 @@ impl Checker<'_> {
 fn kind_hint(kind: &TypeKind, shown: &str) -> String {
     match kind {
         TypeKind::Named(..) => format!(
-            "put one of its fields in the hole, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
+            "put one of its fields in the interpolation, or declare `export constant @toString = (self: {shown}): string => …;` in `{shown}`'s file"
         ),
         // Bytes aren't text: reading them as UTF-8 can fail, so the
         // encodings that can't are offered beside it.
@@ -981,7 +981,7 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
             "show the entries you need, joined into text".into()
         }
         TypeKind::Function(_) => "call the function: `{f()}`".into(),
-        _ => "put a value that can be shown in the hole: text, a number, or a record type with `@toString`".into(),
+        _ => "put a value that can be shown in the interpolation: text, a number, or a record type with `@toString`".into(),
     }
 }
 
