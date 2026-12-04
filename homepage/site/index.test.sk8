@@ -112,8 +112,13 @@ describe('the homepage', () => {
                 '<pre><code class="language-skate">constant handleProduct = (\n    // :id arrives as an integer: /products/abc matches no route, so it&#39;s a 404.\n    request: Request&lt;{ id: integer }&gt;,',
             ),
         );
-        // The sign-in's lines, out of their handler, without its indent.
-        assert(text.contains('\nconstant form = try request.decodeForm(SignIn);\nconstant stored'));
+        // The sign-in's lines, out of their handler, without its indent,
+        // its blank lines kept.
+        assert(
+            text.contains(
+                '\nconstant form = try request.decodeForm(SignIn);\n\n// An unknown email gives null',
+            ),
+        );
         // The refused card's, from examples/refused/, without the file's
         // imports.
         assert(
