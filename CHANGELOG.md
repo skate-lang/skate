@@ -259,6 +259,15 @@ do for you.
 
 ### Other changes
 
+- **A server keeps one idle Postgres connection per worker**, up to
+  `workers.maximum`, where it kept 16 whatever the workers: a server
+  with more than 16 workers no longer closes and reopens connections
+  under load. An idle connection is closed after five minutes (it was
+  kept until a request found it ten minutes old), and one Postgres
+  closed while it sat idle is replaced before the request's first
+  statement, where the request used to fail with "connection closed".
+  `@skate.sql`'s page says how to keep workers × servers under
+  `max_connections`, and what PgBouncer in transaction mode breaks.
 - **A path only a script's table grants is refused saying so**: when
   the program opens a file, lists or creates a folder, makes a
   temporary folder or starts a command where only

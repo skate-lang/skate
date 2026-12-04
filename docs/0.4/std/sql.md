@@ -197,8 +197,30 @@ error page and in a [`ConnectError`](errors.md#ConnectError).
   the transaction fails too, and `commit` rolls it back and fails,
   saying so; there are no hidden savepoints to make it behave like
   SQLite.
-- A pool keeps up to 16 idle connections for each database, with no
+- **A server keeps one idle connection for each worker**, to each
+  database: up to `workers.maximum` in `skate.toml`'s
+  `[profiles.<name>.server]`, since a worker runs one request at a
+  time and holds at most one connection to a database. `skate run`
+  and `skate test` keep a few. A connection idle for five minutes is
+  closed, and one the database closed while it sat idle is replaced
+  before the request's first statement, which never sees it; one
+  lost after a statement was sent is the request's [`QueryError`](#QueryError),
+  never tried again, since the statement may have run. There are no
   settings.
+- **Keep workers × servers under Postgres's `max_connections`** (100
+  unless the database's own settings say otherwise), with room for
+  your other clients and each server's channel listener: a server
+  can't see the limit without connecting, and past it a request that
+  opens a connection gets a [`ConnectError`](errors.md#ConnectError). When you need more servers than that
+  allows, put PgBouncer 1.21 or later in front, in transaction mode
+  with `max_prepared_statements` above 0, since Skate prepares each
+  statement on the connection. Each transaction may then run on a
+  different Postgres connection, which breaks what a session keeps
+  between transactions: a plain `SET` (use `SET LOCAL` inside
+  `beginTransaction()`, or `ALTER ROLE … SET`), session advisory
+  locks (use `pg_advisory_xact_lock`), temporary tables, and
+  `LISTEN`, so a [`@skate.channel.Channel`](channel.md#Channel) must reach Postgres
+  itself.
 
 #### Instants in a SQLite column {#sqlite-instants}
 
