@@ -98,6 +98,16 @@ pub fn release() {
     open.into_iter().for_each(give_back);
 }
 
+/// Sets how many idle connections the pool keeps for each Postgres
+/// database: the server's `workers.maximum`, set once as it starts,
+/// before any worker runs. A worker runs one request at a time and holds
+/// at most one connection to each database, so more could never be in
+/// use at once. Without it (`skate run`, `skate test`) a few are kept.
+/// A SQLite file's pool keeps its own fixed number.
+pub fn set_pooled(maximum: usize) {
+    crate::postgres::set_pooled(maximum);
+}
+
 /// Pools a released connection, or drops it if it's in memory (or the
 /// pool is full).
 fn give_back(

@@ -20,7 +20,8 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::net::{IpAddr, ToSocketAddrs};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, Once, mpsc};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
 
@@ -36,14 +37,34 @@ use tokio_postgres::types::{FromSql, IsNull, Kind, ToSql, Type, to_sql_checked};
 use tokio_postgres::{AsyncMessage, CancelToken, Client, Config, Statement};
 use tokio_postgres_rustls::MakeRustlsConnect;
 
-/// Idle connections kept per database.
-const POOLED: usize = 16;
+/// Idle connections kept per database. A server sets it to its
+/// `workers.maximum` as it starts ([`set_pooled`]): a worker runs one
+/// request at a time and holds at most one connection to each database,
+/// so that many are all its requests can use at once. Under `skate run`
+/// and `skate test` nothing sets it, and this small number stands: a
+/// script holds one connection per database, and a test run's files,
+/// each on a thread of its own, share a few.
+static POOLED: AtomicUsize = AtomicUsize::new(4);
 /// Statements kept per connection.
 const CACHED: usize = 128;
 /// An idle connection older than this is checked before it's reused...
 const PING_AFTER: Duration = Duration::from_secs(60);
-/// ...and one older than this is dropped.
-const DROP_AFTER: Duration = Duration::from_secs(600);
+/// ...and one idle longer than this is closed. Five minutes carries a
+/// server's connections through a lull between bursts of requests, so a
+/// busy server rarely connects; and a server whose traffic has fallen
+/// hands the connections it no longer needs back to Postgres, whose
+/// `max_connections` every server shares, within minutes of the peak.
+const IDLE_LIMIT: Duration = Duration::from_secs(5 * 60);
+/// How often the pool is looked through for connections idle past
+/// [`IDLE_LIMIT`], so one closes even when no request comes to notice.
+const IDLE_CHECK: Duration = Duration::from_secs(30);
+/// How many times a connection taken from the pool lets its other half
+/// run before the request's first statement (see [`is_closed_while_idle`]).
+/// Two are needed (one to hear from the operating system that the
+/// socket has something to read, one to read it: with one, a closed
+/// connection goes unseen); the rest are room for a runtime that takes
+/// more, each a poll that doesn't wait.
+const DRAIN_TURNS: usize = 8;
 /// How long a cancel may take. It's sent from a thread of its own, so
 /// the run that ran out of time doesn't wait for it, and a server far
 /// away still has time to hear it.
@@ -241,7 +262,6 @@ pub(crate) struct Pg {
     statements: HashMap<String, Statement>,
     in_transaction: bool,
     url: String,
-    idle_since: Instant,
     /// The notifications this connection has heard and nothing has read
     /// yet: the sender's process id, the channel and the text. Only a
     /// test's connection listens (see [`notify_and_hear`]).
@@ -254,7 +274,80 @@ pub(crate) struct Pg {
 
 type Heard = Arc<Mutex<Vec<(i32, String, String)>>>;
 
-static POOL: Mutex<Vec<Pg>> = Mutex::new(Vec::new());
+/// A connection in the pool: the database it's to, and since when it's
+/// been idle.
+struct Idle<C> {
+    url: String,
+    since: Instant,
+    connection: C,
+}
+
+static POOL: Mutex<Vec<Idle<Pg>>> = Mutex::new(Vec::new());
+
+/// Sets how many idle connections the pool keeps for each Postgres
+/// database: a server's `workers.maximum`, as it starts.
+pub(crate) fn set_pooled(maximum: usize) {
+    POOLED.store(maximum, Ordering::SeqCst);
+}
+
+/// Keeps `connection` to `url`, idle from `now`, unless `maximum` are
+/// kept for `url` already: then it's handed back, to be closed outside
+/// the pool's lock.
+fn keep<C>(
+    pool: &mut Vec<Idle<C>>,
+    url: &str,
+    connection: C,
+    now: Instant,
+    maximum: usize,
+) -> Option<C> {
+    if pool.iter().filter(|idle| idle.url == url).count() >= maximum {
+        return Some(connection);
+    }
+    pool.push(Idle {
+        url: url.to_string(),
+        since: now,
+        connection,
+    });
+    None
+}
+
+/// Takes the connection to `url` kept last. Reusing the freshest keeps
+/// the fewest in use when traffic falls: the rest go unused, pass
+/// [`IDLE_LIMIT`] and are closed.
+fn take_latest<C>(pool: &mut Vec<Idle<C>>, url: &str) -> Option<Idle<C>> {
+    let at = pool.iter().rposition(|idle| idle.url == url)?;
+    Some(pool.remove(at))
+}
+
+/// Takes every connection idle longer than [`IDLE_LIMIT`] at `now`, to
+/// be closed outside the pool's lock.
+fn take_expired<C>(pool: &mut Vec<Idle<C>>, now: Instant) -> Vec<C> {
+    let (expired, kept): (Vec<_>, Vec<_>) = std::mem::take(pool)
+        .into_iter()
+        .partition(|idle| now.saturating_duration_since(idle.since) > IDLE_LIMIT);
+    *pool = kept;
+    expired.into_iter().map(|idle| idle.connection).collect()
+}
+
+/// Closes the pool's expired connections every [`IDLE_CHECK`], from a
+/// thread started with the first connection pooled.
+fn start_closing_idle() {
+    static STARTED: Once = Once::new();
+    STARTED.call_once(|| {
+        let _ = std::thread::Builder::new()
+            .name("postgres-idle".to_string())
+            .spawn(|| {
+                loop {
+                    std::thread::sleep(IDLE_CHECK);
+                    let expired = {
+                        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+                        take_expired(&mut pool, Instant::now())
+                    };
+                    drop(expired);
+                }
+            });
+    });
+}
 
 thread_local! {
     /// The current request's (or test's) connections, by resource.
@@ -299,22 +392,32 @@ fn give_back(mut pg: Pg) {
         pg.listening = false;
     }
     pg.heard.lock().unwrap_or_else(|e| e.into_inner()).clear();
-    pg.idle_since = Instant::now();
-    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-    if pool.iter().filter(|p| p.url == pg.url).count() < POOLED {
-        pool.push(pg);
+    let url = pg.url.clone();
+    let refused = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        keep(
+            &mut pool,
+            &url,
+            pg,
+            Instant::now(),
+            POOLED.load(Ordering::SeqCst),
+        )
+    };
+    match refused {
+        Some(pg) => drop(pg),
+        None => start_closing_idle(),
     }
 }
 
 /// Closes the idle pooled connections to the Postgres servers these
 /// handles name (see [`crate::retire`]).
 pub(crate) fn retire(resources: &[skate_vm::Resource]) {
-    let closed: Vec<Pg> = {
+    let closed: Vec<Idle<Pg>> = {
         let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-        let (closed, kept) = std::mem::take(&mut *pool).into_iter().partition(|pg| {
+        let (closed, kept) = std::mem::take(&mut *pool).into_iter().partition(|idle| {
             resources
                 .iter()
-                .any(|r| r.kind == "Database" && r.settings == pg.url)
+                .any(|r| r.kind == "Database" && r.settings == idle.url)
         });
         *pool = kept;
         closed
@@ -330,7 +433,7 @@ pub(crate) fn kept_for(settings: &str) -> crate::Kept {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .filter(|pg| pg.url == settings)
+        .filter(|idle| idle.url == settings)
         .count();
     crate::Kept { handles: 0, idle }
 }
@@ -384,20 +487,39 @@ fn with<T>(
     result
 }
 
+/// A connection to `url` for a run: a pooled one if one is alive,
+/// otherwise a new one.
+///
+/// A pooled connection found dead here is closed and the next one tried,
+/// and the run never hears of it: nothing of the run's has been sent on
+/// it yet. That is the only place a connection is replaced. Once a run's
+/// statement has been handed to a connection, any part of it may have
+/// reached the server and run there, so a failure after that is the
+/// run's to see, never retried on another connection.
 fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
     loop {
-        let found = {
+        let (found, expired) = {
             let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
-            pool.iter()
-                .position(|p| p.url == url)
-                .map(|at| pool.swap_remove(at))
+            let expired = take_expired(&mut pool, Instant::now());
+            (take_latest(&mut pool, url), expired)
         };
-        let Some(pg) = found else { break };
-        let idle = pg.idle_since.elapsed();
-        if idle > DROP_AFTER || pg.client.is_closed() {
+        drop(expired);
+        let Some(Idle {
+            since,
+            connection: pg,
+            ..
+        }) = found
+        else {
+            break;
+        };
+        if is_closed_while_idle(&pg) {
             continue;
         }
-        if idle > PING_AFTER {
+        // A server that vanished without closing (a machine gone, a
+        // firewall that forgot the connection) leaves nothing to read,
+        // so after a minute idle the pool asks it, with a statement of
+        // its own: still before any of the run's.
+        if since.elapsed() > PING_AFTER {
             let alive = pg.runtime.block_on(async {
                 tokio::time::timeout(Duration::from_secs(2), pg.client.simple_query("SELECT 1"))
                     .await
@@ -409,6 +531,23 @@ fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         return Ok(pg);
     }
     open(url, deadline)
+}
+
+/// Whether the server closed `pg` while it sat in the pool, found
+/// without sending anything. A connection's other half runs only inside
+/// a `block_on`, so nothing has read what the server sent while it was
+/// idle: letting it run a few turns reads that now, and a server's
+/// goodbye (Postgres's `FATAL` from `pg_terminate_backend`, a restart or
+/// `idle_session_timeout`, then the end of the stream) ends it, which
+/// closes the client. With no request queued, the other half writes
+/// nothing.
+fn is_closed_while_idle(pg: &Pg) -> bool {
+    pg.runtime.block_on(async {
+        for _ in 0..DRAIN_TURNS {
+            tokio::task::yield_now().await;
+        }
+    });
+    pg.client.is_closed()
 }
 
 /// A connection's other half: what reads from the server and writes to
@@ -484,7 +623,6 @@ fn open(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
         statements: HashMap::new(),
         in_transaction: false,
         url: url.to_string(),
-        idle_since: Instant::now(),
         heard,
         pid: None,
         listening: false,
@@ -1498,6 +1636,60 @@ pub(crate) fn timeout(vm: &skate_vm::Vm<'_>) -> Trap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pool keeps as many idle connections to a database as it's
+    /// told, each database counted on its own: twenty of twenty-one kept
+    /// with twenty allowed (where the old sixteen kept sixteen), and
+    /// the one over handed back to be closed. The connections are
+    /// numbers here; a real server's are `postgres_pool.rs` in
+    /// `skate-serve`.
+    #[test]
+    fn the_pool_keeps_up_to_its_maximum_for_each_database() {
+        let now = Instant::now();
+        let mut pool = Vec::new();
+        let refused: Vec<u32> = (0..21)
+            .filter_map(|n| keep(&mut pool, "a", n, now, 20))
+            .collect();
+        assert_eq!(refused, [20]);
+        assert_eq!(keep(&mut pool, "b", 100, now, 20), None);
+        assert_eq!(pool.iter().filter(|idle| idle.url == "a").count(), 20);
+        assert_eq!(pool.len(), 21);
+    }
+
+    /// The connection kept last is taken first, and only one to the URL
+    /// asked for, so under light traffic the same few are reused and the
+    /// rest are left to expire.
+    #[test]
+    fn the_connection_kept_last_is_taken_first() {
+        let now = Instant::now();
+        let mut pool = Vec::new();
+        keep(&mut pool, "a", 1, now, 4);
+        keep(&mut pool, "a", 2, now, 4);
+        keep(&mut pool, "b", 3, now, 4);
+        let taken = |pool: &mut Vec<Idle<u32>>, url| take_latest(pool, url).map(|i| i.connection);
+        assert_eq!(taken(&mut pool, "a"), Some(2));
+        assert_eq!(taken(&mut pool, "a"), Some(1));
+        assert_eq!(taken(&mut pool, "a"), None);
+        assert_eq!(taken(&mut pool, "b"), Some(3));
+    }
+
+    /// A connection idle longer than five minutes is taken out to be
+    /// closed, and one idle just under it stays: the clock is the `now`
+    /// each is given, so no test waits five minutes.
+    // describes: "std/sql#postgres"
+    #[test]
+    fn a_connection_idle_past_the_limit_is_taken_to_be_closed() {
+        let start = Instant::now();
+        let mut pool = Vec::new();
+        keep(&mut pool, "a", 1, start, 4);
+        keep(&mut pool, "a", 2, start + Duration::from_secs(60), 4);
+        let at = |seconds| start + Duration::from_secs(seconds);
+        assert_eq!(take_expired(&mut pool, at(300)), Vec::<u32>::new());
+        assert_eq!(take_expired(&mut pool, at(301)), [1]);
+        assert_eq!(take_expired(&mut pool, at(360)), Vec::<u32>::new());
+        assert_eq!(take_expired(&mut pool, at(361)), [2]);
+        assert!(pool.is_empty());
+    }
 
     /// A channel's listener is refused a host `skate.toml` doesn't list,
     /// as `Database.configure` is, before anything connects.
