@@ -585,15 +585,9 @@ pub fn run_project(folder: &Path) -> Result<String, String> {
 /// the project isn't checked a second time to run it. It runs what
 /// [`run_project`] would: `skate_program::compile_analysed` checks the
 /// program again only when the build it makes would leave some of
-/// `whole` out. `options` are the compiler's: `Options::default()`, as
-/// every command compiles, but for comparing what an optimisation does.
-pub fn run_analysed(
-    folder: &Path,
-    whole: Program,
-    analysis: Analysis,
-    options: &skate_compile::Options,
-) -> Result<String, String> {
-    run_on_a_worker(folder, Some((whole, analysis, options.clone())))
+/// `whole` out.
+pub fn run_analysed(folder: &Path, whole: Program, analysis: Analysis) -> Result<String, String> {
+    run_on_a_worker(folder, Some((whole, analysis)))
 }
 
 /// Runs `main` from the project in `folder`, compiled from `checked`
@@ -602,10 +596,7 @@ pub fn run_analysed(
 /// A big stack because the VM recurses on the program's own calls, and
 /// its own thread because a trap here must not take the test process
 /// with it -- the sweep's whole job is to meet traps and report them.
-fn run_on_a_worker(
-    folder: &Path,
-    checked: Option<(Program, Analysis, skate_compile::Options)>,
-) -> Result<String, String> {
+fn run_on_a_worker(folder: &Path, checked: Option<(Program, Analysis)>) -> Result<String, String> {
     let folder = folder.to_path_buf();
     std::thread::Builder::new()
         .stack_size(16 * 1024 * 1024)
@@ -641,12 +632,11 @@ fn run_on_a_worker(
                     &parameters,
                     skate_program::Tests::Include,
                 ),
-                Some((whole, analysis, options)) => skate_program::compile_analysed(
+                Some((whole, analysis)) => skate_program::compile_analysed(
                     &project,
                     whole,
                     &analysis,
                     skate_program::Tests::Include,
-                    &options,
                 )
                 .and_then(|(compiled, program)| {
                     skate_program::load_compiled(

@@ -168,13 +168,8 @@ struct Prepared {
     bytecode: Result<Option<String>, Panicked>,
     symbols: Result<Option<Symbols>, Panicked>,
     /// `main`'s result, or why it has none.
-    ran: Result<Ran, Panicked>,
-    /// The same, compiled without moving a value at its last use.
-    unmoved: Result<Ran, Panicked>,
+    ran: Result<Option<Result<String, String>>, Panicked>,
 }
-
-/// How running a case ended: `main`'s result, or why it has none.
-type Ran = Option<Result<String, String>>;
 
 /// Checks, compiles and runs one case.
 fn prepare_case(case: &Case) -> Prepared {
@@ -192,7 +187,6 @@ fn prepare_case(case: &Case) -> Prepared {
             bytecode: Ok(None),
             symbols: Ok(None),
             ran: Ok(None),
-            unmoved: Ok(None),
         };
     }
     fn catch<T>(stage: impl FnOnce() -> T) -> Result<Option<T>, Panicked> {
@@ -214,21 +208,12 @@ fn prepare_case(case: &Case) -> Prepared {
         ),
         _ => (Err(Panicked), Err(Panicked)),
     };
-    let unmoved = catch(|| {
-        let options = skate_compile::Options { moves: false };
-        let (program, analysis) = (program.clone(), analysis.clone());
-        skate_conformance::run_analysed(&case.directory, program, analysis, &options)
-    });
-    let ran = catch(|| {
-        let options = skate_compile::Options::default();
-        skate_conformance::run_analysed(&case.directory, program, analysis, &options)
-    });
+    let ran = catch(|| skate_conformance::run_analysed(&case.directory, program, analysis));
     Prepared {
         checked,
         bytecode,
         symbols,
         ran,
-        unmoved,
     }
 }
 
@@ -247,23 +232,19 @@ fn cases_check_compile_and_run() {
     let mut bytecode = Vec::new();
     let mut symbols = Vec::new();
     let mut ran = Vec::new();
-    let mut moved = Vec::new();
     for prepared in prepared {
         match prepared {
             Some(prepared) => {
                 checked.push(Some(prepared.checked));
                 bytecode.push(prepared.bytecode.ok());
                 symbols.push(prepared.symbols.ok());
-                let on = prepared.ran.ok();
-                moved.push(on.clone().zip(prepared.unmoved.ok()));
-                ran.push(on);
+                ran.push(prepared.ran.ok());
             }
             None => {
                 checked.push(None);
                 bytecode.push(None);
                 symbols.push(None);
                 ran.push(None);
-                moved.push(None);
             }
         }
     }
@@ -290,7 +271,6 @@ fn cases_check_compile_and_run() {
             }),
         ),
         ("running", check_cases(&chosen, ran, check_result)),
-        ("moving", check_cases(&chosen, moved, check_moves)),
     ]);
 }
 
@@ -355,7 +335,7 @@ fn refuse_shared_symbols(case: &str, rendering: &str, symbols: impl Iterator<Ite
 
 /// The stage the others exist for: the declared result is compared, never
 /// snapshotted, so a case can't quietly bless the wrong answer.
-fn check_result(case: &Case, ran: Ran) {
+fn check_result(case: &Case, ran: Option<Result<String, String>>) {
     if let (Expect::Refused(code), Some(ran)) = (&case.expect, &ran) {
         return check_refusal(case, code, ran);
     }
@@ -370,28 +350,6 @@ fn check_result(case: &Case, ran: Ran) {
         ),
         Err(error) => panic!("{} ({}): {error}", case.name, case.feature),
     }
-}
-
-/// Moving a value at its last use instead of copying it is an
-/// optimisation, so a case ends the same way with it turned off: what
-/// it returned, printed, or the trap or refusal that stopped it. The
-/// running stage holds the moving build to the case's expectation;
-/// this holds the copying build, which the benchmarks and anyone
-/// ruling moves out of a bug compile, to the moving one.
-///
-/// It can't find a value moved too early on its own: both builds have
-/// to differ in what `main` gives, and then the running stage fails
-/// too. What finds those is a witness whose wrong answer differs from
-/// the right one (`reads_after_calls`).
-fn check_moves(case: &Case, (moved, copied): (Ran, Ran)) {
-    assert_eq!(
-        moved, copied,
-        "{} ({}): `main` ends one way when values move at their last use (left) and \
-         another when they're copied (right). The one that differs from the case's \
-         `// expect:` is wrong: a move where a later read still needs the value is \
-         `liveness.rs` in skate-compile",
-        case.name, case.feature
-    );
 }
 
 /// A case the load refuses: `main` never ran, and what stopped the load
