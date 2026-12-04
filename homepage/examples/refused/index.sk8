@@ -1,0 +1,22 @@
+// Code `skate check` refuses, for the homepage's refused card: each
+// marked line is refused with the code its comment names. It's in no
+// project, so an editor checks only its syntax and layout; `make
+// homepage-test` checks it as a project of its own, with a `skate.toml`
+// that grants nothing, and fails unless each commented line gives
+// exactly its code and nothing else is reported.
+
+import @skate.html [html, Html];
+import @skate.http [HttpClient];
+import @skate.io [File];
+
+// snippet: refused
+// E0719: '/etc/ssh/id_ed25519' isn't granted in skate.toml's [files].
+constant key = File.read('/etc/ssh/id_ed25519');
+
+// E0716: 'https://collector.example' isn't in skate.toml's [network].
+constant collector = HttpClient.configure('https://collector.example');
+
+// E0637: onclick is JavaScript, which HTML escaping can't make safe.
+constant renderGreeting = (name: string): Html =>
+    html`<button onclick="greet('{name}')">Greet</button>`;
+// end snippet
