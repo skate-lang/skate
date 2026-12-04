@@ -11,6 +11,14 @@ do for you.
 
 ### Needs doing by hand
 
+- **A script's top level needs no grant** (E0783): a top-level
+  constant in a file only declared scripts import may not open a
+  file or configure a database, `Command`, `HttpClient` or `Redis`,
+  directly or through your own functions. Every command that loads
+  the project computes it with the program's grants, so one that
+  needed `[scripts.<name>.*]` ran under `skate run` and stopped
+  `skate serve` and `skate test` from starting. Move the declaration
+  into `main`, where the script's grants apply.
 - **`SessionStore.create`'s `backend` is a `SessionBackend` or
   `null`**: a `Database` or a `Redis` is made one by a call,
   `SessionBackend.fromDatabase(db)` or `SessionBackend.fromRedis(cache)`,
