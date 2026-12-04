@@ -1,19 +1,55 @@
 //! Verified TLS for the clients that open their own connections,
 //! Postgres and Redis: rustls on `aws-lc-rs`, against the operating
 //! system's trust store or only the authority a setting names, and
-//! why a handshake failed, in plain words.
+//! why a handshake failed, in plain words. The key exchange they offer,
+//! post-quantum first, is the HTTP client's too.
 
 use std::error::Error;
 use std::sync::Arc;
 
 use rustls::CertificateError;
 
+/// The cryptography every TLS client uses (HTTP, Postgres, Redis):
+/// `aws-lc-rs`, offering the hybrid post-quantum key exchange
+/// X25519MLKEM768 (ML-KEM-768 with X25519, RFC 10024) first. rustls
+/// sends a key share for it and, free, one for its X25519 half, so a
+/// server with the hybrid uses it and one without it answers with
+/// X25519, both in one round trip. SecP256r1MLKEM768, the same hybrid
+/// on P-256, comes next, for a server that has turned X25519 off; it
+/// costs a retry there, as P-256 alone would. The classical groups
+/// follow, as rustls orders them.
+///
+/// The order is written here rather than left to rustls's
+/// `prefer-post-quantum` feature, which `default-features = false`
+/// drops without a word. The tests below and the HTTP client's
+/// `tls_offers_the_post_quantum_hybrid_first` pin it.
+///
+/// A FIPS build would turn on the `fips` features of rustls and
+/// `aws-lc-rs` and keep only the groups whose `fips()` is true, as
+/// rustls's own FIPS default does: X25519 isn't approved, so it falls
+/// out, and with it the free X25519 share; both hybrids stay, since
+/// SP 800-56C approves a hybrid by its first, approved part (ML-KEM in
+/// X25519MLKEM768, P-256 in SecP256r1MLKEM768).
+pub(crate) fn build_provider() -> rustls::crypto::CryptoProvider {
+    use rustls::crypto::aws_lc_rs::{default_provider, kx_group};
+    rustls::crypto::CryptoProvider {
+        kx_groups: vec![
+            kx_group::X25519MLKEM768,
+            kx_group::SECP256R1MLKEM768,
+            kx_group::X25519,
+            kx_group::SECP256R1,
+            kx_group::SECP384R1,
+        ],
+        ..default_provider()
+    }
+}
+
 /// A client configuration that verifies the server: the system's roots,
 /// or only the certificates in the PEM file `root`, read through the
 /// file gate. `setting` names where `root` came from (`sslrootcert`,
 /// `rootCertificate`), for the messages.
 pub(crate) fn config(root: Option<&str>, setting: &str) -> Result<rustls::ClientConfig, String> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let provider = Arc::new(build_provider());
     let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| e.to_string())?;
@@ -207,7 +243,9 @@ fn listed(names: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustls::crypto::SupportedKxGroup;
     use rustls::pki_types::{ServerName, UnixTime};
+    use rustls::{HandshakeKind, NamedGroup};
     use std::time::Duration;
 
     /// What a client is told when rustls refuses `certificate`, wrapped
@@ -348,5 +386,168 @@ mod tests {
         );
         let plain = std::io::Error::other("connection reset");
         assert_eq!(refusal(&plain, "db.example.com", None, "sslrootcert"), None);
+    }
+
+    /// `der` as PEM, for `rootCertificate` to read.
+    fn encode_pem(der: &[u8]) -> String {
+        const DIGITS: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut text = String::new();
+        for chunk in der.chunks(3) {
+            let bits = chunk.iter().enumerate().fold(0u32, |bits, (at, byte)| {
+                bits | u32::from(*byte) << (16 - 8 * at)
+            });
+            for at in 0..4 {
+                if at <= chunk.len() {
+                    text.push(DIGITS[(bits >> (18 - 6 * at) & 63) as usize] as char);
+                } else {
+                    text.push('=');
+                }
+            }
+        }
+        let lines: Vec<&str> = text
+            .as_bytes()
+            .chunks(64)
+            .map(|line| std::str::from_utf8(line).expect("base64"))
+            .collect();
+        format!(
+            "-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n",
+            lines.join("\n")
+        )
+    }
+
+    /// The group a client from [`config`] and a server offering only
+    /// `groups` agree on, and whether the server had to ask for another
+    /// key share (a `HelloRetryRequest`, one more round trip). The
+    /// handshake runs in memory, with the server's authority named by
+    /// `rootCertificate` as a program names it, so it completes.
+    #[allow(clippy::disallowed_methods)] // the test's own file
+    fn agree(groups: &[&'static dyn SupportedKxGroup]) -> (NamedGroup, HandshakeKind) {
+        let authority_key = rcgen::KeyPair::generate().expect("a key");
+        let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).expect("parameters");
+        params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        let authority =
+            rcgen::CertifiedIssuer::self_signed(params, authority_key).expect("an authority");
+        let server_key = rcgen::KeyPair::generate().expect("a key");
+        let certified = rcgen::CertificateParams::new(vec!["localhost".to_string()])
+            .expect("parameters")
+            .signed_by(&server_key, &authority)
+            .expect("a certificate");
+
+        let dir = tempfile::tempdir().expect("a folder");
+        std::fs::write(dir.path().join("ca.pem"), encode_pem(authority.der())).expect("written");
+        let grants = skate_config::FileGrants {
+            read: vec![skate_config::FileEntry {
+                path: "ca.pem".to_string(),
+                folder: false,
+                at: 0..0,
+            }],
+            write: Vec::new(),
+        };
+        crate::files::set_files(crate::files::Files::new(&grants, dir.path()), true);
+        let client = config(Some("ca.pem"), "rootCertificate").expect("a client configuration");
+
+        let provider = rustls::crypto::CryptoProvider {
+            kx_groups: groups.to_vec(),
+            ..rustls::crypto::aws_lc_rs::default_provider()
+        };
+        let server = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .expect("TLS versions")
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![certified.der().clone()],
+                rustls::pki_types::PrivateKeyDer::Pkcs8(server_key.serialize_der().into()),
+            )
+            .expect("a server configuration");
+
+        let name = ServerName::try_from("localhost").expect("a name");
+        let mut client = rustls::ClientConnection::new(Arc::new(client), name).expect("a client");
+        let mut server = rustls::ServerConnection::new(Arc::new(server)).expect("a server");
+        for _ in 0..10 {
+            if !client.is_handshaking() && !server.is_handshaking() {
+                break;
+            }
+            let mut flight = Vec::new();
+            client.write_tls(&mut flight).expect("the client writes");
+            server
+                .read_tls(&mut flight.as_slice())
+                .expect("the server reads");
+            server.process_new_packets().expect("the server accepts");
+            let mut flight = Vec::new();
+            server.write_tls(&mut flight).expect("the server writes");
+            client
+                .read_tls(&mut flight.as_slice())
+                .expect("the client reads");
+            client.process_new_packets().expect("the client accepts");
+        }
+        assert!(!client.is_handshaking() && !server.is_handshaking());
+        let agreed = server
+            .negotiated_key_exchange_group()
+            .expect("a group")
+            .name();
+        assert_eq!(
+            client.negotiated_key_exchange_group().map(|g| g.name()),
+            Some(agreed)
+        );
+        (agreed, server.handshake_kind().expect("a handshake"))
+    }
+
+    /// Postgres and Redis offer the hybrid post-quantum key exchange
+    /// first, with a key share for it in the first message, so a server
+    /// that accepts both it and X25519 picks the hybrid without asking
+    /// again. A server accepting only the hybrid wouldn't tell this from
+    /// a client that lists it last: that one gets there through a retry.
+    /// The HTTP client's case is `tls_offers_the_post_quantum_hybrid_first`
+    /// in `skate-program`'s `tests/client.rs`.
+    #[test]
+    fn the_post_quantum_hybrid_is_agreed_in_one_round_trip() {
+        use rustls::crypto::aws_lc_rs::kx_group::{X25519, X25519MLKEM768};
+        assert_eq!(
+            agree(&[X25519MLKEM768, X25519]),
+            (NamedGroup::X25519MLKEM768, HandshakeKind::Full)
+        );
+        assert_eq!(
+            agree(&[X25519, X25519MLKEM768]),
+            (NamedGroup::X25519MLKEM768, HandshakeKind::Full)
+        );
+    }
+
+    /// A server without the hybrid still connects: with X25519 in one
+    /// round trip, from the X25519 share sent beside the hybrid's; with
+    /// a NIST curve, through one retry.
+    #[test]
+    fn a_server_without_the_post_quantum_hybrid_still_connects() {
+        use rustls::crypto::aws_lc_rs::kx_group::{SECP256R1, SECP384R1, X25519};
+        assert_eq!(agree(&[X25519]), (NamedGroup::X25519, HandshakeKind::Full));
+        assert_eq!(
+            agree(&[SECP256R1]),
+            (
+                NamedGroup::secp256r1,
+                HandshakeKind::FullWithHelloRetryRequest
+            )
+        );
+        assert_eq!(
+            agree(&[SECP384R1]),
+            (
+                NamedGroup::secp384r1,
+                HandshakeKind::FullWithHelloRetryRequest
+            )
+        );
+    }
+
+    /// A server that has only the NIST-curve hybrid (one without X25519,
+    /// as a FIPS-restricted server may be) gets it, through a retry,
+    /// rather than falling to classical P-256.
+    #[test]
+    fn a_server_with_only_the_p256_hybrid_gets_it() {
+        use rustls::crypto::aws_lc_rs::kx_group::{SECP256R1, SECP256R1MLKEM768};
+        assert_eq!(
+            agree(&[SECP256R1MLKEM768, SECP256R1]),
+            (
+                NamedGroup::secp256r1MLKEM768,
+                HandshakeKind::FullWithHelloRetryRequest
+            )
+        );
     }
 }
