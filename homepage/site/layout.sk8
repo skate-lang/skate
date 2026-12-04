@@ -53,6 +53,15 @@ constant renderAddress = (path: string): Html => {
 <link rel="canonical" href="{canonical}" />`;
 };
 
+// The footer: the copyright notice, the release, and its licences, then
+// the source, the issues, and the release's changelog. The licences and
+// the changelog are linked at the release's tag, so they stay the ones
+// this release came with.
+constant renderFooter = (site: Site): Html => {
+    constant atTag = `{repository}/blob/v{site.release.version}`;
+    return html`<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · <a href="{atTag}/LICENSE-MIT">MIT</a> or <a href="{atTag}/LICENSE-APACHE">Apache-2.0</a></span><a href="{repository}">Source</a><a href="{repository}/issues">Issues</a><a href="{atTag}/CHANGELOG.md">Changelog</a></footer>`;
+};
+
 /// What a link preview of a page says it is: `'article'` for a news
 /// post, `'website'` for any other page.
 export type Kind = 'website' | 'article';
@@ -91,5 +100,5 @@ export constant renderPage = (
 <main>
 {body}
 </main>
-<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · MIT or Apache-2.0</span><a href="{repository}">Source</a></footer>`,
+{renderFooter(site)}`,
     });

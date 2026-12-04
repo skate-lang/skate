@@ -235,12 +235,12 @@ describe('the homepage', () => {
             assertEqual(text.split('<script').length, 3);
         }
     });
-    test('carries the copyright notice and the licence on every page', () => {
+    test('carries the copyright notice, the licences, the source, the issues, and the changelog on every page', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
             constant text = readText(get(path));
             assert(
                 text.contains(
-                    `<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · MIT or Apache-2.0</span>`,
+                    `<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · <a href="https://github.com/octoth0rpe/skate/blob/v{site.release.version}/LICENSE-MIT">MIT</a> or <a href="https://github.com/octoth0rpe/skate/blob/v{site.release.version}/LICENSE-APACHE">Apache-2.0</a></span><a href="https://github.com/octoth0rpe/skate">Source</a><a href="https://github.com/octoth0rpe/skate/issues">Issues</a><a href="https://github.com/octoth0rpe/skate/blob/v{site.release.version}/CHANGELOG.md">Changelog</a></footer>`,
                 ),
             );
         }
