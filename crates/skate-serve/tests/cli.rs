@@ -1297,7 +1297,9 @@ fn a_busy_servers_refusals_are_logged() {
     let dir = tempfile::tempdir().unwrap();
     project(
         dir.path(),
-        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\nqueue = { capacity = 1, wait = '100ms' }\n",
+        // The request's time limit is far past the loop's few seconds, so
+        // a loaded machine slows the test rather than failing it.
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\nqueue = { capacity = 1, wait = '100ms' }\n\n[profiles.production.limits]\ntime = '10m'\n",
         "import @skate.http [Application, Request, Response];
 
 constant respond = (request: Request, response: Response, context: {}): Response => {
