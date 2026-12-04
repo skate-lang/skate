@@ -17,9 +17,10 @@ A pattern runs in time proportional to the text it reads, whatever the
 pattern, so no input can make one hang. That rules out lookaround and
 backreferences, which say what to write instead. `\d` is `[0-9]`; a
 digit in any script is `\p\{Nd}`. A counted repeat is written
-`\d\{4}`, since `{` starts a hole in a template. A hole holding a
-`string` matches that text exactly, never as pattern syntax; a hole
-holding a `Regex` splices it in, groups and all.
+`\d\{4}`, since `{` starts an interpolation in a template. An
+interpolation holding a `string` matches that text exactly, never as
+pattern syntax; an interpolation holding a `Regex` splices it in,
+groups and all.
 
 ## Recipes {#recipes}
 
@@ -270,7 +271,7 @@ constant regex
 ```
 
 Writes a [`Regex`](#Regex): regex`[a-z0-9]+`, its pattern checked when the
-program is checked, each hole escaped (a `string`) or spliced in (a
-`Regex`) when the expression runs.
+program is checked, each interpolation escaped (a `string`) or
+spliced in (a `Regex`) when the expression runs.
 
 Source: `packages/skate/regex.sk8`

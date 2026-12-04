@@ -329,11 +329,11 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "SELECT data FROM visits WHERE key = "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "key"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
                 COMMA ","
                 WHITESPACE "\n    "
@@ -470,22 +470,22 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "INSERT INTO visits (key, data, expires)\n            VALUES ("
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "key"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT ", "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "text"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT ", "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         NAME_REF
@@ -496,7 +496,7 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT ")\n            ON CONFLICT (key) DO UPDATE SET data = excluded.data, expires = excluded.expires"
                   TEMPLATE_END "`"
@@ -589,11 +589,11 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "DELETE FROM visits WHERE key = "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "key"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
                 R_PAREN ")"
           SEMICOLON ";"
@@ -682,8 +682,8 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "DELETE FROM visits WHERE expires <= "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         NAME_REF
@@ -694,7 +694,7 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
                 R_PAREN ")"
           SEMICOLON ";"
@@ -798,11 +798,11 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "INSERT INTO locks (key, count) VALUES ("
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "key"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT ", 1)\n            ON CONFLICT (key) DO UPDATE SET count = count + 1"
                   TEMPLATE_END "`"
@@ -836,11 +836,11 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "session/"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "key"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
                 COMMA ","
                 WHITESPACE " "
@@ -1530,19 +1530,19 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       NAME_REF
                         IDENT "sent"
                       DOT "."
                       NAME_REF
                         IDENT "status"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " retry after "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       CALL_EXPR
                         FIELD_EXPR
@@ -1565,7 +1565,7 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'nothing'"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " SessionBusy"
                   TEMPLATE_END "`"
@@ -1603,8 +1603,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       CALL_EXPR
                         FIELD_EXPR
@@ -1625,18 +1625,18 @@ SOURCE_FILE
                       DOT "."
                       NAME_REF
                         IDENT "status"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       NAME_REF
                         IDENT "failed"
                       DOT "."
                       NAME_REF
                         IDENT "message"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               SEMICOLON ";"
             WHITESPACE "\n    "
@@ -2988,22 +2988,22 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "whose"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT ", "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       NAME_REF
                         IDENT "locks"
                       DOT "."
                       NAME_REF
                         IDENT "count"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " times"
                   TEMPLATE_END "`"

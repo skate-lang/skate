@@ -524,9 +524,9 @@ module.exports = grammar({
       ),
 
     // ---------------------------------------------------------------
-    // Template literals: `text`, sql`…`, html`…` with {holes} and
-    // {$placeholders}. Template text is scanned by src/scanner.c so that
-    // whitespace and `//` inside it aren't taken as extras.
+    // Template literals: `text`, sql`…`, html`…` with {interpolations}
+    // and {$placeholders}. Template text is scanned by src/scanner.c so
+    // that whitespace and `//` inside it aren't taken as extras.
     // ---------------------------------------------------------------
 
     // The label may be separated from the backtick (`sql `…``): nothing
@@ -547,7 +547,7 @@ module.exports = grammar({
           alias($._template_chars, $.template_fragment),
           alias($.template_escape, $.escape_sequence),
           $.template_placeholder,
-          $.template_hole,
+          $.template_interpolation,
         ),
       ),
 
@@ -560,6 +560,6 @@ module.exports = grammar({
         ),
       ),
 
-    template_hole: ($) => seq('{', $._expression, '}'),
+    template_interpolation: ($) => seq('{', $._expression, '}'),
   },
 });

@@ -1,10 +1,11 @@
 //! `@skate.redis`: commands built from `redis` templates, and the
 //! settings of a server to send them to.
 //!
-//! The checker has split a template into words and checked each hole's
-//! type, so the natives here only assemble: a command is a `RedisParts`
-//! record, its text form with `?` for each value and its arguments as
-//! bytes, each in a `Secret` so no rendering, log or codec shows one.
+//! The checker has split a template into words and checked each
+//! interpolation's type, so the natives here only assemble: a command is a
+//! `RedisParts` record, its text form with `?` for each value and its
+//! arguments as bytes, each in a `Secret` so no rendering, log or codec
+//! shows one.
 //!
 //! `Redis.configure` reads a URL and checks it against `skate.toml`
 //! without any I/O. The password, from the URL or the parameter, is kept
@@ -86,17 +87,18 @@ fn words(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(parts(vm, shown, arguments))
 }
 
-/// A hole: one argument, or one per item of an array, each shown `?`.
+/// An interpolation: one argument, or one per item of an array, each shown
+/// `?`.
 fn argument(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
-        return Err(wrong("a hole in a command without its type"));
+        return Err(wrong("an interpolation in a command without its type"));
     };
     let arguments = spread(vm.arg(args, 0), &ty)?;
     let shown = vec!["?"; arguments.len()].join(" ");
     Ok(parts(vm, shown, arguments))
 }
 
-/// The arguments a hole's value of type `ty` makes.
+/// The arguments an interpolation's value of type `ty` makes.
 pub(crate) fn spread(value: &Value, ty: &TypeDesc) -> Result<Vec<Value>, Trap> {
     match (value, ty) {
         (Value::Array(items), TypeDesc::Array(item)) => {
@@ -121,7 +123,11 @@ fn one(value: &Value, ty: &TypeDesc) -> Result<Value, Trap> {
         Value::Int(_) | Value::Float(_) | Value::Decimal(_) => {
             kept(skate_vm::text(value, width(ty)).into_bytes())
         }
-        _ => return Err(wrong("a hole in a command of a type it can't hold")),
+        _ => {
+            return Err(wrong(
+                "an interpolation in a command of a type it can't hold",
+            ));
+        }
     })
 }
 
@@ -1343,11 +1349,11 @@ mod tests {
         assert_eq!(said("NOSCRIPT"), "ERR|NOSCRIPT");
     }
 
-    /// A number in a hole is written as Skate writes it in text, by its
-    /// own width: the largest `u64` isn't `-1`, and an `f32` isn't
+    /// A number in an interpolation is written as Skate writes it in text,
+    /// by its own width: the largest `u64` isn't `-1`, and an `f32` isn't
     /// widened to a long `f64` expansion.
     #[test]
-    fn a_hole_is_one_argument_of_its_bytes() {
+    fn a_interpolation_is_one_argument_of_its_bytes() {
         let bytes = |values: Vec<Value>| -> Vec<Vec<u8>> {
             values
                 .into_iter()

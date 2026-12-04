@@ -9,7 +9,7 @@ Needs no [grants](../tools/grants.md).
 HTML templates, `` html`<p>{name}</p>` ``, and a whole page built
 from one: [`Page`](#Page) writes the document every page needs, and each route
 gives it a title and a body. The rules for templates themselves, where
-a hole sits and how it's escaped, are in
+an interpolation sits and how it's escaped, are in
 [*Templates*](../language/templates.md).
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
@@ -43,11 +43,12 @@ this file, as any function returning `Html` could be.
 
 A URL a page loads as its own, a script (SVG's `<script href>` and
 `xlink:href` too), a stylesheet or any other `<link>`, a frame, a
-plugin or the page's `<base>`, can't be chosen by a value: a hole
-that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
+plugin or the page's `<base>`, can't be chosen by a value: an
+interpolation that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
 a path on this site or an `https` URL on an origin `skate.toml`
 lists (E0659 otherwise). A URL written in the template needs nothing,
-and neither does a hole after a fixed part, which holds one segment:
+and neither does an interpolation after a fixed part, which holds
+one segment:
 
 ```sk8
 // skate.toml: [html] resourceOrigins = ['https://cdn.example']
@@ -73,13 +74,13 @@ file a resource URL loads against a hash (Subresource Integrity) is
 ### Html {#Html}
 
 ```sk8
-type Html<$Params> = native
+type Html<$Placeholders> = native
 ```
 
-Markup, built by an `html` template. `$Params` are the placeholders it
-still has open (`{$title}`), filled with `fill`; `Html` alone
-(`Html<{}>`) has none, as `string` is `Text<{}>`. There is no
-conversion between `Html` and `string` either way.
+Markup, built by an `html` template. `$Placeholders` are the
+placeholders it still has open (`{$title}`), filled with `fill`;
+`Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
+There is no conversion between `Html` and `string` either way.
 
 ### ResourceUrl {#ResourceUrl}
 
@@ -210,7 +211,7 @@ constant html
 ```
 
 The tag of an HTML template: `` html`<p>{name}</p>` `` is an [`Html`](#Html),
-with each hole escaped by where it sits.
+with each interpolation escaped by where it sits.
 
 ## Errors {#errors}
 

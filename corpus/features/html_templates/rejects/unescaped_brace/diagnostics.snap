@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not a hole in `<style>` and an unknown name"
+description: "CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not an interpolation in `<style>` and an unknown name"
 ---
 error[E0154]: a literal `{` in a template is written `\{`
   ╭▸ src/index.sk8:7:47
@@ -8,9 +8,9 @@ error[E0154]: a literal `{` in a template is written `\{`
 7 │ constant reset = (): Html => html`<style>body { margin: 0 }</style>`;
   │                                               ┯       ─ this isn't Skate code
   │                                               │
-  │                                               this `{` starts a hole
+  │                                               this `{` starts an interpolation
   │
-  ╰ note: In a template, `{` always starts a hole holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.
+  ╰ note: In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.
 help: write `\{`
   ╭╴
 7 │ constant reset = (): Html => html`<style>body \{ margin: 0 }</style>`;

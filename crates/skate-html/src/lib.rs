@@ -2,10 +2,10 @@
 //!
 //! The compiler parses each template's HTML with [`parse`]: a strict
 //! parser that follows HTML's writing rules and never repairs markup the
-//! way browsers do. It decides every hole's context (element text, an
-//! attribute value, a part of a URL) or reports why the hole can't be
-//! there. The renderer escapes each hole with [`escape`] for its
-//! context, so the tables here are the only ones.
+//! way browsers do. It decides every interpolation's context (element text,
+//! an attribute value, a part of a URL) or reports why the interpolation
+//! can't be there. The renderer escapes each interpolation with [`escape`]
+//! for its context, so the tables here are the only ones.
 //!
 //! This crate knows nothing else about Skate: a template is a list of
 //! [`Segment`]s, and errors point into them by [`Loc`].
@@ -23,23 +23,24 @@ pub use url::{is_safe_url, names_other_site, scheme as url_scheme};
 use std::ops::Range;
 
 /// A template's parts in order: literal text (already unescaped from
-/// Skate's `` \` ``, `\{`, `\\`) and holes (holes and placeholders alike).
-/// A hole always has a text segment on each side, empty if need be.
+/// Skate's `` \` ``, `\{`, `\\`) and interpolations (interpolations and
+/// placeholders alike). An interpolation always has a text segment on each
+/// side, empty if need be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Segment<'a> {
     Text(&'a str),
-    Hole,
+    Interpolation,
 }
 
 /// A place in a template: a byte range in a text segment, or (with an
-/// empty range) a whole hole segment.
+/// empty range) a whole interpolation segment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loc {
     pub segment: usize,
     pub range: Range<usize>,
 }
 
-/// Where a hole sits, which decides how its value is escaped.
+/// Where an interpolation sits, which decides how its value is escaped.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Context {
     /// Element content: text is escaped; `Html` is inserted as markup.
@@ -62,24 +63,24 @@ pub enum Context {
     JsonScript,
 }
 
-/// A hole and how to fill it.
+/// An interpolation or placeholder, and how its value is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Hole {
-    /// The hole's segment index.
+pub struct Interpolation {
+    /// The interpolation's segment index.
     pub segment: usize,
     pub context: Context,
-    /// The element the hole is in (lowercase), for messages.
+    /// The element the interpolation is in (lowercase), for messages.
     pub element: String,
     /// The attribute it's in, as written.
     pub attribute: Option<String>,
-    /// Set when the hole is an attribute's whole quoted value: the
-    /// attribute's text is then the hole's to write (a `boolean` or
-    /// `null` value can leave it out), not the surrounding text's.
+    /// Set when the interpolation is an attribute's whole quoted value: the
+    /// attribute's text is then the interpolation's to write (a `boolean`
+    /// or `null` value can leave it out), not the surrounding text's.
     pub whole: Option<WholeAttribute>,
 }
 
-impl Hole {
-    /// What filling the hole needs to know.
+impl Interpolation {
+    /// What writing its value needs to know.
     pub fn slot(&self) -> Slot {
         Slot {
             context: self.context,
@@ -139,7 +140,7 @@ impl Slot {
     }
 }
 
-/// An attribute whose quoted value is one hole: `·disabled="{x}"`.
+/// An attribute whose quoted value is one interpolation: `·disabled="{x}"`.
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct WholeAttribute {
     /// Up to the value: the space before the name, the name, `=` and the
@@ -151,11 +152,11 @@ pub struct WholeAttribute {
     pub close: String,
 }
 
-/// The output in order: literal markup, written as is, and holes.
+/// The output in order: literal markup, written as is, and interpolations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Item {
     Markup(String),
-    Hole(Hole),
+    Interpolation(Interpolation),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -176,8 +177,8 @@ pub struct HtmlError {
     pub helps: Vec<String>,
     pub fix: Option<Fix>,
     /// A help the caller can write in place of the last of `helps`:
-    /// the start tag rewritten to pass the holes' values through
-    /// `data-*` attributes. Only the caller knows each hole's
+    /// the start tag rewritten to pass the interpolations' values through
+    /// `data-*` attributes. Only the caller knows each interpolation's
     /// expression, which names its attribute.
     pub data_help: Option<DataHelp>,
     /// A help the caller can write in place of the last of `helps`:
@@ -200,7 +201,7 @@ pub struct TriggerHelp {
     pub rest: String,
 }
 
-/// A start tag rewritten to read the values of the holes a client
+/// A start tag rewritten to read the values of the interpolations a client
 /// library would run from `data-*` attributes instead:
 /// ``<button data-name="{name}" x-on:click="greet($el.dataset.name)">``.
 /// A place is a [`Loc`] whose start or end is meant, as each field says.
@@ -212,7 +213,7 @@ pub struct DataHelp {
     /// Where the `data-*` attributes go (its start): straight after
     /// the element's name.
     pub insert: Loc,
-    /// Every hole in the tag a library would run, in order.
+    /// Every interpolation in the tag a library would run, in order.
     pub reads: Vec<DataRead>,
     /// Where `js:` goes (their starts) to make a JSON value code, which
     /// can then read the element (`hx-vals`, `hx-headers`).
@@ -222,16 +223,16 @@ pub struct DataHelp {
     pub attributes: Vec<String>,
 }
 
-/// One hole whose value the rewritten tag reads from a `data-*`
+/// One interpolation whose value the rewritten tag reads from a `data-*`
 /// attribute.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataRead {
-    /// The hole's segment.
-    pub hole: usize,
+    /// The interpolation's segment.
+    pub interpolation: usize,
     /// What the read replaces, from the start of the first to the end
-    /// of the second: the hole, or a string literal that is just the
-    /// hole (`'{name}'`). `None` when the hole is part of a longer
-    /// string or text the tag can't be rewritten around.
+    /// of the second: the interpolation, or a string literal that is just
+    /// the interpolation (`'{name}'`). `None` when the interpolation is
+    /// part of a longer string or text the tag can't be rewritten around.
     pub replace: Option<(Loc, Loc)>,
     /// What reads the element's data attributes in that code:
     /// `$el.dataset` or `this.dataset`.

@@ -816,7 +816,7 @@ fn development_errors_show_the_details() {
         "{page}"
     );
     assert!(page.contains("<h2>Failure: SimpleError</h2>"), "{page}");
-    // Values are escaped like any HTML hole.
+    // Values are escaped like any HTML interpolation.
     assert!(page.contains("no user &lt;7&gt;"), "{page}");
     assert!(page.contains("<h3>Error return trace</h3>"), "{page}");
     assert!(

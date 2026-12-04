@@ -130,7 +130,8 @@ export constant app = Application.create(
 // Creates the table the first time, before the first request. If it
 // can't, the program doesn't start (or, on a reload, the version already
 // serving carries on), and `skate serve` says why. `sql` templates never
-// put values into the SQL text: a hole `{…}` is always a bound parameter.
+// put values into the SQL text: an interpolation `{…}` is always a
+// bound parameter.
 constant prepare = (context: Context): Result<void, Error> => {
     try context.db.execute(
         sql`CREATE TABLE IF NOT EXISTS entries (
@@ -256,10 +257,11 @@ constant handleSigning = (
 };
 
 // The pages. `html` templates are parsed when the program is checked, so
-// a missing closing tag is a compile error, and every hole is escaped
-// for where it is: a title like `<b>Hi</b>` shows as text, not markup.
-// There are no special loop or `if` tags: holes hold ordinary
-// expressions, and an `Html` value in a hole is inserted as markup.
+// a missing closing tag is a compile error, and every interpolation is
+// escaped for where it is: a title like `<b>Hi</b>` shows as text, not
+// markup. There are no special loop or `if` tags: interpolations hold
+// ordinary expressions, and an `Html` value in an interpolation is
+// inserted as markup.
 //
 // Each takes the messages it uses as a record: a bound translator has
 // every message as a field, so it fits any record of some of them.

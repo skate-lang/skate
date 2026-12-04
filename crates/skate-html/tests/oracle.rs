@@ -1,6 +1,7 @@
-//! Rendering checked by a browser's reading: each payload is put in a
-//! hole, the output parsed with html5ever (and URLs with the WHATWG `url`
-//! parser), and what the browser would see compared with the value.
+//! Rendering checked by a browser's reading: each payload is put in an
+//! interpolation, the output parsed with html5ever (and URLs with the
+//! WHATWG `url` parser), and what the browser would see compared with the
+//! value.
 
 use html5ever::tendril::TendrilSink;
 use html5ever::{ParseOpts, QualName, local_name, namespace_url, ns, parse_fragment};
@@ -39,13 +40,13 @@ const PAYLOADS: &[&str] = &[
     "",
 ];
 
-/// Renders a template written with `{}` holes, every hole filled with
-/// `value` (a whole-value attribute keeps its attribute).
+/// Renders a template written with `{}` interpolations, every interpolation
+/// filled with `value` (a whole-value attribute keeps its attribute).
 fn render(template: &str, value: &str) -> String {
     let mut segments = Vec::new();
     for (i, text) in template.split("{}").enumerate() {
         if i > 0 {
-            segments.push(Segment::Hole);
+            segments.push(Segment::Interpolation);
         }
         segments.push(Segment::Text(text));
     }
@@ -55,8 +56,8 @@ fn render(template: &str, value: &str) -> String {
     for item in parsed.items {
         match item {
             Item::Markup(markup) => out.push_str(&markup),
-            Item::Hole(hole) => {
-                hole.slot().write(Fill::Text(value), &mut out);
+            Item::Interpolation(interpolation) => {
+                interpolation.slot().write(Fill::Text(value), &mut out);
             }
         }
     }
@@ -136,7 +137,7 @@ fn values() -> Vec<String> {
 }
 
 #[test]
-fn text_holes_stay_text() {
+fn text_interpolations_stay_text() {
     for value in values() {
         let html = render("<p>{}</p>", &value);
         let (_document, names, found) = shape(&html);
@@ -146,7 +147,7 @@ fn text_holes_stay_text() {
 }
 
 #[test]
-fn escapable_text_holes_stay_text() {
+fn escapable_text_interpolations_stay_text() {
     // `<pre>` holds element text, but drops a newline at its start as
     // `<textarea>` does, which a value starting with one must keep.
     for element in ["textarea", "title", "pre"] {
@@ -198,9 +199,9 @@ fn json_script_bodies_read_back_as_the_value() {
     }
 }
 
-/// Why a hole in SVG's `<script>` is refused like one in HTML's: there
-/// the browser reads markup and entities in it, so escaping is undone,
-/// while under `<foreignObject>` it's HTML's raw text again, as the
+/// Why an interpolation in SVG's `<script>` is refused like one in HTML's:
+/// there the browser reads markup and entities in it, so escaping is
+/// undone, while under `<foreignObject>` it's HTML's raw text again, as the
 /// parser takes it.
 #[test]
 fn scripts_in_svg_are_read_as_the_browser_reads_them() {
@@ -234,13 +235,13 @@ fn qualified(node: &Handle) -> (String, String, Vec<String>) {
     }
 }
 
-fn hole_codes(template: &str) -> Vec<&'static str> {
+fn interpolation_codes(template: &str) -> Vec<&'static str> {
     let segments: Vec<Segment<'_>> = template
         .split("{}")
         .enumerate()
         .flat_map(|(i, text)| {
             (i > 0)
-                .then_some(Segment::Hole)
+                .then_some(Segment::Interpolation)
                 .into_iter()
                 .chain([Segment::Text(text)])
         })
@@ -248,8 +249,8 @@ fn hole_codes(template: &str) -> Vec<&'static str> {
     parse(&segments).errors.iter().map(|e| e.code).collect()
 }
 
-/// Why holes in an SVG animation's `to`, `from`, `by`, `values` and
-/// `attributeName` are refused: the browser reads these elements in
+/// Why interpolations in an SVG animation's `to`, `from`, `by`, `values`
+/// and `attributeName` are refused: the browser reads these elements in
 /// SVG, whatever case the template writes them in, as SVG's animations,
 /// whose `attributeName` can name a link's `href`. A `<set>` in HTML,
 /// or under `<foreignObject>`, is an unknown HTML element whose `to` is
@@ -275,7 +276,7 @@ fn svg_animations_are_read_as_the_browser_reads_them() {
             let template = format!(
                 "<svg><a href=\"/\"><{written} {attribute}=\"{{}}\" begin=\"{{}}\"/></a></svg>"
             );
-            assert_eq!(hole_codes(&template), ["E0642"], "{template}");
+            assert_eq!(interpolation_codes(&template), ["E0642"], "{template}");
         }
     }
 
@@ -297,7 +298,7 @@ fn svg_animations_are_read_as_the_browser_reads_them() {
 }
 
 #[test]
-fn attribute_holes_stay_in_their_attribute() {
+fn attribute_interpolations_stay_in_their_attribute() {
     for (template, before, after) in [
         ("<p title=\"{}\"></p>", "", ""),
         ("<p title='{}'></p>", "", ""),
@@ -323,7 +324,7 @@ fn href(html: &str) -> String {
 }
 
 #[test]
-fn url_holes_never_get_a_disallowed_scheme() {
+fn url_interpolations_never_get_a_disallowed_scheme() {
     let base = url::Url::parse("https://site.example/dir/page").unwrap();
     let mut cases: Vec<String> = values();
     cases.extend(
@@ -404,9 +405,13 @@ fn percent_decode(text: &str) -> String {
 #[test]
 fn whole_attributes_from_booleans_and_null() {
     let slot = |template: &str| {
-        let segments = [Segment::Text(template), Segment::Hole, Segment::Text("\">")];
+        let segments = [
+            Segment::Text(template),
+            Segment::Interpolation,
+            Segment::Text("\">"),
+        ];
         match &parse(&segments).items[1] {
-            Item::Hole(hole) => hole.slot(),
+            Item::Interpolation(interpolation) => interpolation.slot(),
             other => panic!("{other:?}"),
         }
     };

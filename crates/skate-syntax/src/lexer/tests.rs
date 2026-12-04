@@ -432,31 +432,31 @@ fn round_trips_generated_inputs() {
 }
 
 #[test]
-fn bare_template_with_a_hole() {
+fn bare_template_with_an_interpolation() {
     insta::assert_snapshot!(dump("`Hello, {user.name}!`"));
 }
 
 #[test]
-fn labelled_template_with_hole_and_placeholder() {
+fn labelled_template_with_interpolation_and_placeholder() {
     insta::assert_snapshot!(dump(
         "sql`SELECT * FROM users WHERE id = {id} AND created > {$since}`"
     ));
 }
 
 #[test]
-fn nested_templates_in_holes() {
+fn nested_templates_in_interpolations() {
     insta::assert_snapshot!(dump(
         "html`<ul>{users.map((u) => html`<li>{u.name}</li>`)}</ul>`"
     ));
 }
 
 #[test]
-fn braces_inside_holes_balance() {
+fn braces_inside_interpolations_balance() {
     insta::assert_snapshot!(dump("`{ { a: 1 }.a } and {'}'}`"));
 }
 
 #[test]
-fn closing_brace_outside_a_hole_is_text() {
+fn closing_brace_outside_an_interpolation_is_text() {
     insta::assert_snapshot!(dump("`a } b`"));
 }
 
@@ -466,7 +466,7 @@ fn template_escapes_and_lone_backslashes() {
 }
 
 #[test]
-fn dollar_before_a_hole_is_text() {
+fn dollar_before_an_interpolation_is_text() {
     insta::assert_snapshot!(dump("`Price: ${price}`"));
 }
 
@@ -493,7 +493,7 @@ fn unterminated_template() {
 }
 
 #[test]
-fn unterminated_hole() {
+fn unterminated_interpolation() {
     insta::assert_snapshot!(dump("constant greeting = `Hello, {name!`;\n"));
 }
 
@@ -520,11 +520,15 @@ fn bracket_matching() {
             .map(|(a, b)| (a.to_string(), b.to_string()))
             .collect::<Vec<_>>()
     );
-    // The hole's braces are hole tokens, paired with each other.
-    let hole = (0..lexed.len())
-        .find(|&i| lexed.kind(i) == HOLE_START)
+    // The interpolation's braces are interpolation tokens, paired with each
+    // other.
+    let interpolation = (0..lexed.len())
+        .find(|&i| lexed.kind(i) == INTERPOLATION_START)
         .unwrap();
-    assert_eq!(lexed.kind(lexed.matching(hole).unwrap()), HOLE_END);
+    assert_eq!(
+        lexed.kind(lexed.matching(interpolation).unwrap()),
+        INTERPOLATION_END
+    );
 }
 
 #[test]
@@ -790,7 +794,7 @@ fn hidden_character_messages_name_the_character() {
     );
     assert_eq!(
         template.fixes[1].message,
-        "or, if the text needs it, write it in a hole as a string: `{'\\u{2067}'}`"
+        "or, if the text needs it, write it in an interpolation as a string: `{'\\u{2067}'}`"
     );
     assert_eq!(template.fixes[1].edits[0].1, "{'\\u{2067}'}");
 

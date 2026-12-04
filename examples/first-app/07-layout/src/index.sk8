@@ -58,13 +58,13 @@ constant renderHome = (names: string[]): Html =>
 constant renderName = (name: string): Html =>
     html`<li><a href="{helloRoute.fill({ name })}">{name}</a></li>`;
 
-// A hole in an `html` template is escaped, so a name in the URL is
-// shown as text: it can't add markup to the page.
+// An interpolation in an `html` template is escaped, so a name in the
+// URL is shown as text: it can't add markup to the page.
 constant renderHello = (name: string): Html =>
     renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
 
-// `GET /`. A hole in an `sql` template is never part of the SQL text:
-// it's sent beside it, so a name can't change the query.
+// `GET /`. An interpolation in an `sql` template is never part of the
+// SQL text: it's sent beside it, so a name can't change the query.
 constant handleHome = (
     request: Request,
     response: Response,

@@ -4,7 +4,8 @@
 ; Zed injects a content node's whole range, children included, so this
 ; captures each text fragment separately and groups the fragments of one
 ; template with `@injection.host`: the embedded language sees the template
-; text without its holes, and holes stay highlighted as Skate.
+; text without its interpolations, and interpolations stay highlighted as
+; Skate.
 
 ((template_literal
    label: (identifier) @_label

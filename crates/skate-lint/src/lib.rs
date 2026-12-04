@@ -51,7 +51,7 @@ pub fn lint(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
         found.extend(unused::imports(program, analysis, *file, root));
         found.extend(unused::locals(analysis, *file, root));
         found.extend(unused::loop_variables(analysis, *file, root));
-        found.extend(templates::dollar_before_hole(*file, root));
+        found.extend(templates::find_dollar_before_interpolation(*file, root));
         found.extend(positions::counters(analysis, *file, root));
     }
     found.extend(unused::top_level(program, analysis));

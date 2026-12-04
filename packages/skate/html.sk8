@@ -1,7 +1,7 @@
 //! HTML templates, `` html`<p>{name}</p>` ``, and a whole page built
 //! from one: [Page] writes the document every page needs, and each route
 //! gives it a title and a body. The rules for templates themselves, where
-//! a hole sits and how it's escaped, are in
+//! an interpolation sits and how it's escaped, are in
 //! [*Templates*](../language/templates.md).
 //!
 //! Needs no [grants](../tools/grants.md).
@@ -31,11 +31,12 @@
 //!
 //! A URL a page loads as its own, a script (SVG's `<script href>` and
 //! `xlink:href` too), a stylesheet or any other `<link>`, a frame, a
-//! plugin or the page's `<base>`, can't be chosen by a value: a hole
-//! that starts one must be a [ResourceUrl], which is
+//! plugin or the page's `<base>`, can't be chosen by a value: an
+//! interpolation that starts one must be a [ResourceUrl], which is
 //! a path on this site or an `https` URL on an origin `skate.toml`
 //! lists (E0659 otherwise). A URL written in the template needs nothing,
-//! and neither does a hole after a fixed part, which holds one segment:
+//! and neither does an interpolation after a fixed part, which holds
+//! one segment:
 //!
 //! ```sk8
 //! // skate.toml: [html] resourceOrigins = ['https://cdn.example']
@@ -58,14 +59,14 @@
 
 import @skate.typing [opaque];
 
-/// Markup, built by an `html` template. `$Params` are the placeholders it
-/// still has open (`{$title}`), filled with `fill`; `Html` alone
-/// (`Html<{}>`) has none, as `string` is `Text<{}>`. There is no
-/// conversion between `Html` and `string` either way.
-export type Html<$Params> = native;
+/// Markup, built by an `html` template. `$Placeholders` are the
+/// placeholders it still has open (`{$title}`), filled with `fill`;
+/// `Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
+/// There is no conversion between `Html` and `string` either way.
+export type Html<$Placeholders> = native;
 
 /// The tag of an HTML template: `` html`<p>{name}</p>` `` is an [Html],
-/// with each hole escaped by where it sits.
+/// with each interpolation escaped by where it sits.
 export constant html = native;
 
 /// A URL a page may load as its own: a path on this site (`/js/app.js`),

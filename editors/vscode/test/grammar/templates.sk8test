@@ -1,4 +1,4 @@
-// SYNTAX TEST "source.skate" "templates: text, sql and html, holes, placeholders and escapes"
+// SYNTAX TEST "source.skate" "templates: text, sql and html, interpolations, placeholders and escapes"
 
 constant greeting = `Hello, {name}!`;
 //                  ^ string.template.skate punctuation.definition.string.template.begin.skate
@@ -29,7 +29,7 @@ constant spaced = sql `SELECT 1`;
 //                    ^ meta.template.sql.skate punctuation.definition.string.template.begin.skate
 //                     ^^^^^^ meta.embedded.block.sql keyword.other.DML.sql
 
-// Holes count inside SQL strings, quoted identifiers and comments, and a
+// Interpolations count inside SQL strings, quoted identifiers and comments, and a
 // comment ends at the closing backtick.
 constant quoted = sql`SELECT "{column}" FROM t WHERE a = '{a}' -- {b}`;
 //                           ^ meta.embedded.block.sql string.quoted.double.sql punctuation.definition.string.begin.sql
@@ -54,7 +54,7 @@ constant multiline = sql`
 // <- meta.template.sql.skate punctuation.definition.string.template.end.skate
 // <~- punctuation.terminator.statement.skate - meta.template.sql.skate
 
-// Holes inside HTML text and attribute values, and nested templates.
+// Interpolations inside HTML text and attribute values, and nested templates.
 constant page = html`<ul class="{style}">{users.map((user) => html`<li>{user.name}</li>`)}</ul>`;
 //              ^^^^ meta.template.html.skate entity.name.function.tagged-template.skate
 //                   ^ meta.embedded.block.html meta.tag.structure.ul.start.html
@@ -76,7 +76,7 @@ constant page = html`<ul class="{style}">{users.map((user) => html`<li>{user.nam
 //                                                                                             ^ meta.template.html.skate punctuation.definition.string.template.end.skate - meta.embedded.block.html
 //                                                                                              ^ punctuation.terminator.statement.skate - meta.template.html.skate
 
-// Braces inside a hole don't end it.
+// Braces inside an interpolation don't end it.
 constant nested = `{format({ value: 1 })} done`;
 //                 ^ punctuation.definition.template-expression.begin.skate
 //                         ^ meta.template.expression.skate punctuation.bracket.curly.skate
@@ -93,7 +93,7 @@ constant escapes = `\` \{ \\ \n }`;
 //                              ^ string.template.skate - meta.template.expression.skate
 //                               ^ punctuation.definition.string.template.end.skate
 
-// `$` before a hole is text.
+// `$` before an interpolation is text.
 constant price = html`<p>${price}</p>`;
 //                       ^ meta.embedded.block.html - meta.template.expression.skate
 //                        ^ meta.template.expression.skate punctuation.definition.template-expression.begin.skate

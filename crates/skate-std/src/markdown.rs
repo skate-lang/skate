@@ -7,9 +7,9 @@
 //! - raw HTML, a block or inline, becomes text, so it's escaped and
 //!   shown (a block as a paragraph of its own);
 //! - every link and image is written here, its URL checked and escaped
-//!   by `skate-html`, the same functions a URL hole uses. A link whose
-//!   URL fails is its text alone, and an image is its alt text, unless
-//!   its URL is `https` or relative (an `http` image would say who's
+//!   by `skate-html`, the same functions a URL interpolation uses. A link
+//!   whose URL fails is its text alone, and an image is its alt text,
+//!   unless its URL is `https` or relative (an `http` image would say who's
 //!   reading in plain text, and the check refuses `data:` anyway), and
 //!   not `//host`; a link to another site gets `linkRel`;
 //! - a code block's language is kept only if it's letters, digits, `+`
@@ -1054,11 +1054,12 @@ lines {#two}
         // A fence language that isn't letters, digits, `+` and `-`
         // (`föö`, `;`), so no class.
         const LANGUAGE_DROPPED: &[u64] = &[34, 144];
-        // An autolink with a scheme a URL hole refuses (`irc:`,
+        // An autolink with a scheme a URL interpolation refuses (`irc:`,
         // `localhost:`, made-up ones), so its text alone.
         const SCHEME_REFUSED: &[u64] = &[596, 598, 599, 601];
-        // `[` and `]` left as they are in a URL, as a URL hole writes
-        // them, where the spec percent-encodes them: the same address.
+        // `[` and `]` left as they are in a URL, as a URL interpolation
+        // writes them, where the spec percent-encodes them: the same
+        // address.
         const BRACKETS_KEPT: &[u64] = &[526, 538, 603];
 
         let spec: Vec<serde_json::Value> =

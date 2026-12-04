@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template holes, an operator's operands, a method's receiver before its arguments, a function value before its arguments, a value before its index, and an assignment's index before its value"
+description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template interpolations, an operator's operands, a method's receiver before its arguments, a function value before its arguments, a value before its index, and an assignment's index before its value"
 ---
 global g15 log = index.log
 
@@ -94,8 +94,8 @@ fn index.pick (src/index.sk8) params=0 captures=0 frame=2
     5  Return r0
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=104
-    ; () => { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }
-    ; r0=written r1=written r2=record r3=fromRecord r4=written r5=written r6=point r7=fromConstructor r8=spread r9=b r10=a r11=spread r12=fromSpread r13=written r14=written r15=written r16=written r17=nested r18=fromNested r19=positional r20=fromArguments r21=written r22=written r23=named r24=fromNamed r25=arg2 r26=arg0 r27=arg1 r28=defaulted r29=fromDefaults r30=array r31=fromArray r32=written r33=written r34=map r35=fromMap r36=holes r37=fromHoles r38=operands r39=fromOperands r40=opened r41=fromMethod r42=called r43=fromCallee r44=entry r45=indexed r46=fromIndex r47=stack r48=written r49=written r50=popped r51=slots r52=fromAssignment r53=entry r54=entry r55=entry r56=values r57=written r58=written r59=written r60=written r61=written r62=written r63=written r64=written r65=written r66=written r67=written r68=written r69=written r70=written r71=written r72=written
+    ; () => { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, index: string, interpolations: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }
+    ; r0=written r1=written r2=record r3=fromRecord r4=written r5=written r6=point r7=fromConstructor r8=spread r9=b r10=a r11=spread r12=fromSpread r13=written r14=written r15=written r16=written r17=nested r18=fromNested r19=positional r20=fromArguments r21=written r22=written r23=named r24=fromNamed r25=arg2 r26=arg0 r27=arg1 r28=defaulted r29=fromDefaults r30=array r31=fromArray r32=written r33=written r34=map r35=fromMap r36=interpolations r37=fromInterpolations r38=operands r39=fromOperands r40=opened r41=fromMethod r42=called r43=fromCallee r44=entry r45=indexed r46=fromIndex r47=stack r48=written r49=written r50=popped r51=slots r52=fromAssignment r53=entry r54=entry r55=entry r56=values r57=written r58=written r59=written r60=written r61=written r62=written r63=written r64=written r65=written r66=written r67=written r68=written r69=written r70=written r71=written r72=written
     0  LoadConst r73, "second"              ; 71:38
     1  Call r73, index.mark                 ; 71:33
     2  Move r0, r73
@@ -212,14 +212,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   113  Move r34, r73
   114  Call r73, index.taken                ; 88:24
   115  Move r35, r73
-  116  LoadConst r74, "p"                   ; 89:29
-  117  Call r74, index.mark                 ; 89:24
+  116  LoadConst r74, "p"                   ; 89:38
+  117  Call r74, index.mark                 ; 89:33
   118  Move r73, r74
-  119  LoadConst r76, "q"                   ; 89:40
-  120  Call r76, index.mark                 ; 89:35
+  119  LoadConst r76, "q"                   ; 89:49
+  120  Call r76, index.mark                 ; 89:44
   121  Move r75, r76
-  122  ConcatStr r36, r73, r75              ; 89:22
-  123  Call r73, index.taken                ; 90:26
+  122  ConcatStr r36, r73, r75              ; 89:31
+  123  Call r73, index.taken                ; 90:35
   124  Move r37, r73
   125  LoadConst r74, "left"                ; 91:30
   126  Call r74, index.mark                 ; 91:25
@@ -353,7 +353,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   254  Move r63, r29                        ; 133:19
   255  Move r64, r31                        ; 134:16
   256  Move r65, r35                        ; 135:14
-  257  Move r66, r37                        ; 136:16
+  257  Move r66, r37                        ; 136:25
   258  Move r67, r39                        ; 137:19
   259  Move r68, r41                        ; 138:17
   260  Move r69, r43                        ; 139:17
@@ -366,8 +366,8 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   267  Move r77, r69                        ; 139:17
   268  Move r78, r58                        ; 128:22
   269  Move r79, r63                        ; 133:19
-  270  Move r80, r66                        ; 136:16
-  271  Move r81, r70                        ; 140:16
+  270  Move r80, r70                        ; 140:16
+  271  Move r81, r66                        ; 136:25
   272  Move r82, r65                        ; 135:14
   273  Move r83, r68                        ; 138:17
   274  Move r84, r62                        ; 132:16
@@ -376,7 +376,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=104
   277  Move r87, r57                        ; 127:17
   278  Move r88, r59                        ; 129:17
   279  Move r89, r72                        ; 142:9
-  280  MakeRecord r73, { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }, r74 ; 126:12
+  280  MakeRecord r73, { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, index: string, interpolations: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string }, r74 ; 126:12
   281  Return r73
 
 fn index.log (src/index.sk8) params=0 captures=0 frame=3

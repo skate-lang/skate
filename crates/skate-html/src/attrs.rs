@@ -1,5 +1,5 @@
-//! What a hole in an attribute's value may be: plain text, a URL, or
-//! nothing at all.
+//! What an interpolation in an attribute's value may be: plain text, a URL,
+//! or nothing at all.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AttrKind {
@@ -11,9 +11,9 @@ pub(crate) enum AttrKind {
     /// `http-equiv`. Decided once the whole tag has been read, since
     /// `http-equiv` may come after it.
     MetaContent,
-    /// No hole allowed: why, as the error to report.
+    /// No interpolation allowed: why, as the error to report.
     Refused(Refusal),
-    /// Read by a client library as code or JSON: no hole allowed.
+    /// Read by a client library as code or JSON: no interpolation allowed.
     Library(LibraryAttr),
 }
 
@@ -52,8 +52,8 @@ pub(crate) enum Reading {
     /// (`hx-vals`, `hx-headers`).
     Json,
     /// `hx-trigger`: events and timings, with JavaScript filters inside
-    /// `[…]`. A hole outside a filter isn't code, but its value could
-    /// add one, since escaping leaves `[` alone.
+    /// `[…]`. An interpolation outside a filter isn't code, but its value
+    /// could add one, since escaping leaves `[` alone.
     Trigger,
 }
 
@@ -149,10 +149,10 @@ const URL_ATTRIBUTES: [(&str, Option<&[&str]>); 8] = [
 
 /// The URL attributes whose resource runs as the page's own, or changes
 /// where the page's other URLs lead: a script, a stylesheet or other
-/// `<link>`, a plugin, a frame, the page's base. A hole at the start of
-/// one takes a `ResourceUrl`, so a value can't choose another site. SVG's
-/// `<script>` loads its script from `href` or `xlink:href`; an HTML one
-/// ignores both, so they're held to the rule on every `<script>`.
+/// `<link>`, a plugin, a frame, the page's base. An interpolation at the
+/// start of one takes a `ResourceUrl`, so a value can't choose another
+/// site. SVG's `<script>` loads its script from `href` or `xlink:href`; an
+/// HTML one ignores both, so they're held to the rule on every `<script>`.
 const RESOURCE_ATTRIBUTES: [(&str, &str); 8] = [
     ("script", "src"),
     ("script", "href"),
@@ -165,7 +165,7 @@ const RESOURCE_ATTRIBUTES: [(&str, &str); 8] = [
 ];
 
 /// Whether `attribute` on `element` (lowercase) is a URL the page loads
-/// as its own: where a hole that starts the value must be a
+/// as its own: where an interpolation that starts the value must be a
 /// `ResourceUrl`, which can only name this site or an origin
 /// `skate.toml` lists.
 pub fn is_resource_attribute(element: &str, attribute: &str) -> bool {
@@ -175,13 +175,13 @@ pub fn is_resource_attribute(element: &str, attribute: &str) -> bool {
 }
 
 /// Whether a client library reads `attribute` (lowercase) as code or
-/// JSON, so that a hole there is refused: a `data-*` name chosen to
-/// carry a value mustn't be one (`data-hx-vals`).
+/// JSON, so that an interpolation there is refused: a `data-*` name chosen
+/// to carry a value mustn't be one (`data-hx-vals`).
 pub fn is_library_attribute(attribute: &str) -> bool {
     library_attribute(attribute).is_some()
 }
 
-/// How holes in `attribute`'s value on `element` are treated (both
+/// How interpolations in `attribute`'s value on `element` are treated (both
 /// lowercase); `svg` says the element is in SVG.
 pub(crate) fn classify(element: &str, attribute: &str, svg: bool) -> AttrKind {
     if let Some(library) = library_attribute(attribute) {

@@ -60,7 +60,7 @@ runs anything; it reads the IR the analysis already built.
    parse each non-standard-library file, keep the analysis's own lints
    that point into the project, run this crate's lints file by file
    (`unused::imports`, `unused::locals`, `unused::loop_variables`,
-   `templates::dollar_before_hole`, `positions::counters`), then the
+   `templates::find_dollar_before_interpolation`, `positions::counters`), then the
    whole-program ones (`unused::top_level`, `recursion::unconditional`,
    `purity::unused_results`), then `suppress::apply`, then sort.
 2. **`src/suppress.rs`**: `allow` comments. A comment

@@ -1,4 +1,4 @@
-// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\d` as `[0-9]`, and the standard constants
+// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` interpolations, spliced `Regex` interpolations, template replacement, `\d` as `[0-9]`, and the standard constants
 // describes: "language/templates" "@skate.regex.sk8"
 // expect: { all: ['1', '22'], digits: 'false true true true', e164: 'yynnnn', email: 'yyyynnnn', escaped: 'true false', first: '2026-11-11 at 2 year 2026', hexColor: 'yyynnn', hostname: 'yyyynnnn', ipv4: 'yynnnn', ipv4Cidr: 'yyyynnn', ipv6: 'yyyyyyynnnnnnnn', ipv6Cidr: 'yyynnn', optional: 'null 42 -', rearranged: 'on 11.11 and 2027-01-02', replaced: 'a$1\\b$1\\c', semanticVersion: 'yynnn', slug: 'yynnnn', split: ['a', 'b', 'c'], splitLimit: ['a', 'b,c'], uuid: 'yyynnn', version: '1.0.0 beta exp.sha.5114f85', whole: 'none' }
 
@@ -38,7 +38,8 @@ export constant main = (): {
     version: string,
     whole: string,
 } => {
-    // A hole's text is matched exactly: `.*` here is a dot and a star.
+    // An interpolation's text is matched exactly: `.*` here is a dot
+    // and a star.
     constant dots = '.*';
     // `start` counts characters: the `é` before is one.
     constant first = isoDate.matchFirst('é 2026-11-11!');

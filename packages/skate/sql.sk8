@@ -157,18 +157,18 @@
 //!   that may use them are the server's to grant.
 //! - Every session is pinned to UTC and standard strings, so a query
 //!   means the same on every server.
-//! - **A value is sent as the type the server infers for its hole,
-//!   strictly**: a `string` where the column is an `integer` is a
-//!   [QueryError] naming the cast that would make it one (`{…}::text`),
-//!   never converted.
+//! - **A value is sent as the type the server infers for its
+//!   interpolation, strictly**: a `string` where the column is an
+//!   `integer` is a [QueryError] naming the cast that would make it one
+//!   (`{…}::text`), never converted.
 //! - Columns read as SQLite's do, plus: `numeric` into a `decimal`
 //!   exactly, and one with more than 28 places or 29 digits refused
 //!   rather than rounded; `timestamptz` into a `Timestamp`; `uuid` into a
 //!   `string` (bound from one, checked); `bytea` and `bytes`; `json` and
-//!   `jsonb` and `Json`, both ways (a `string` for a `jsonb` hole is
-//!   refused: `Json.decode(Json, text)` says the text is JSON); and a
-//!   one-dimensional array into a `T[]` field, `NULL` items included
-//!   when `T` allows them.
+//!   `jsonb` and `Json`, both ways (a `string` for a `jsonb`
+//!   interpolation is refused: `Json.decode(Json, text)` says the text
+//!   is JSON); and a one-dimensional array into a `T[]` field, `NULL`
+//!   items included when `T` allows them.
 //! - **A `timestamp` without a time zone is refused both ways**, since it
 //!   doesn't say which instant it is: the message suggests
 //!   `column AT TIME ZONE 'UTC'`. Binding an array waits for
@@ -271,11 +271,11 @@ import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 
 /// A query, from a `sql` template: its text, and its values kept apart
 /// from it as bound parameters.
-export type Sql<$Params> = native;
+export type Sql<$Placeholders> = native;
 
 /// The `sql` template: `` sql`SELECT * FROM users WHERE id = {id}` `` is
-/// a [Sql] whose holes are bound parameters, never part of the SQL text
-/// ([Templates](../language/templates.md) has the rules).
+/// a [Sql] whose interpolations are bound parameters, never part of the
+/// SQL text ([Templates](../language/templates.md) has the rules).
 export constant sql = native;
 
 /// A database to run queries on. [Database.configure] says where it is
@@ -352,7 +352,8 @@ export property connected = (self: Database): boolean => native;
 /// **It writes parameter values out**, so a query carrying a password or
 /// a token should not go in a log. That is why this is a call you make
 /// rather than something that happens when a query reaches a string, and
-/// why a query in a template hole shows only the SQL, never the values.
+/// why a query in a template interpolation shows only the SQL, never
+/// the values.
 export constant preview = (self: Database, query: Sql): string => native;
 
 /// Begins a transaction: the changes after it are kept only when it's

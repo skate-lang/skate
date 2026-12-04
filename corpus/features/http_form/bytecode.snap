@@ -407,31 +407,31 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=61
 fn uploads.part (src/uploads.sk8) params=2 captures=0 frame=17
     ; (disposition: string, contents: bytes) => bytes
     ; r0=disposition r1=contents
-    0  LoadConst r10, "--XyZ"               ; 30:11
-    1  LoadGlobal r11, g18 crlf             ; 30:18
-    2  ConcatStr r9, r10, r11               ; 30:11
+    0  LoadConst r10, "--XyZ"               ; 31:11
+    1  LoadGlobal r11, g18 crlf             ; 31:18
+    2  ConcatStr r9, r10, r11               ; 31:11
     3  LoadConst r12, "content-disposition: form-data; "
     4  ConcatStr r8, r9, r12
     5  ConcatStr r7, r8, r0
-    6  LoadGlobal r13, g18 crlf             ; 30:69
-    7  ConcatStr r6, r7, r13                ; 30:11
-    8  LoadGlobal r14, g18 crlf             ; 30:75
-    9  ConcatStr r5, r6, r14                ; 30:11
-   10  CallNative r5, native bytes_from_text, 1 ; 30:5
+    6  LoadGlobal r13, g18 crlf             ; 31:69
+    7  ConcatStr r6, r7, r13                ; 31:11
+    8  LoadGlobal r14, g18 crlf             ; 31:75
+    9  ConcatStr r5, r6, r14                ; 31:11
+   10  CallNative r5, native bytes_from_text, 1 ; 31:5
    11  Move r4, r5
    12  ConcatBytes r3, r4, r1
-   13  LoadConst r16, "\r\n"                ; 31:15
-   14  CallNative r16, native bytes_from_text, 1 ; 31:9
+   13  LoadConst r16, "\r\n"                ; 32:15
+   14  CallNative r16, native bytes_from_text, 1 ; 32:9
    15  Move r15, r16
-   16  ConcatBytes r2, r3, r15              ; 30:5
+   16  ConcatBytes r2, r3, r15              ; 31:5
    17  Return r2
 
 fn uploads.filePart (src/uploads.sk8) params=3 captures=0 frame=27
     ; (name: string, fileName: string, contents: bytes) => bytes
     ; r0=name r1=fileName r2=contents
-    0  LoadConst r16, "--XyZ"               ; 36:9
-    1  LoadGlobal r17, g18 crlf             ; 36:16
-    2  ConcatStr r15, r16, r17              ; 36:9
+    0  LoadConst r16, "--XyZ"               ; 37:9
+    1  LoadGlobal r17, g18 crlf             ; 37:16
+    2  ConcatStr r15, r16, r17              ; 37:9
     3  LoadConst r18, "content-disposition: form-data; name=\""
     4  ConcatStr r14, r15, r18
     5  ConcatStr r13, r14, r0
@@ -440,100 +440,100 @@ fn uploads.filePart (src/uploads.sk8) params=3 captures=0 frame=27
     8  ConcatStr r11, r12, r1
     9  LoadConst r20, "\""
    10  ConcatStr r10, r11, r20
-   11  LoadGlobal r21, g18 crlf             ; 36:90
-   12  ConcatStr r9, r10, r21               ; 36:9
+   11  LoadGlobal r21, g18 crlf             ; 37:90
+   12  ConcatStr r9, r10, r21               ; 37:9
    13  LoadConst r22, "content-type: image/png"
    14  ConcatStr r8, r9, r22
-   15  LoadGlobal r23, g18 crlf             ; 36:119
-   16  ConcatStr r7, r8, r23                ; 36:9
-   17  LoadGlobal r24, g18 crlf             ; 36:125
-   18  ConcatStr r6, r7, r24                ; 36:9
-   19  CallNative r6, native bytes_from_text, 1 ; 35:5
+   15  LoadGlobal r23, g18 crlf             ; 37:119
+   16  ConcatStr r7, r8, r23                ; 37:9
+   17  LoadGlobal r24, g18 crlf             ; 37:125
+   18  ConcatStr r6, r7, r24                ; 37:9
+   19  CallNative r6, native bytes_from_text, 1 ; 36:5
    20  Move r5, r6
    21  ConcatBytes r4, r5, r2
-   22  LoadConst r26, "\r\n"                ; 37:26
-   23  CallNative r26, native bytes_from_text, 1 ; 37:20
+   22  LoadConst r26, "\r\n"                ; 38:26
+   23  CallNative r26, native bytes_from_text, 1 ; 38:20
    24  Move r25, r26
-   25  ConcatBytes r3, r4, r25              ; 35:5
+   25  ConcatBytes r3, r4, r25              ; 36:5
    26  Return r3
 
 fn uploads.uploaded (src/uploads.sk8) params=2 captures=0 frame=35
     ; (body: bytes, contentType: string) => Request<{}>
     ; r0=body r1=contentType r2=arg0 r3=arg1 r4=arg3 r5=arg4 r6=arg2 r7=arg5 r8=arg6
-    0  LoadConst r2, "POST"                 ; 43:9
-    1  LoadConst r3, "/avatar"              ; 44:9
-    2  Move r13, r1                         ; 45:45
-    3  MakeRecord r11, { content-type: string }, r13 ; 45:27
+    0  LoadConst r2, "POST"                 ; 44:9
+    1  LoadConst r3, "/avatar"              ; 45:9
+    2  Move r13, r1                         ; 46:45
+    3  MakeRecord r11, { content-type: string }, r13 ; 46:27
     4  LoadConst r12, type { content-type: string }
-    5  CallNative r11, native map_from_record, 2 ; 45:19
+    5  CallNative r11, native map_from_record, 2 ; 46:19
     6  Move r10, r11
     7  Call r10, @skate.http.Headers.from
     8  Move r4, r10
-    9  Move r5, r0                          ; 46:16
-   10  Copy r14, r2                         ; 43:9
-   11  Copy r15, r3                         ; 44:9
-   12  Call r14, @skate.http.Request.create#default.query ; 42:5
+    9  Move r5, r0                          ; 47:16
+   10  Copy r14, r2                         ; 44:9
+   11  Copy r15, r3                         ; 45:9
+   12  Call r14, @skate.http.Request.create#default.query ; 43:5
    13  Move r6, r14
-   14  Copy r16, r2                         ; 43:9
-   15  Copy r17, r3                         ; 44:9
-   16  Copy r18, r6                         ; 42:5
-   17  Copy r19, r4                         ; 45:19
-   18  Copy r20, r5                         ; 46:16
-   19  Call r16, @skate.http.Request.create#default.params ; 42:5
+   14  Copy r16, r2                         ; 44:9
+   15  Copy r17, r3                         ; 45:9
+   16  Copy r18, r6                         ; 43:5
+   17  Copy r19, r4                         ; 46:19
+   18  Copy r20, r5                         ; 47:16
+   19  Call r16, @skate.http.Request.create#default.params ; 43:5
    20  Move r7, r16
-   21  Copy r21, r2                         ; 43:9
-   22  Copy r22, r3                         ; 44:9
-   23  Copy r23, r6                         ; 42:5
-   24  Copy r24, r4                         ; 45:19
-   25  Copy r25, r5                         ; 46:16
-   26  Copy r26, r7                         ; 42:5
+   21  Copy r21, r2                         ; 44:9
+   22  Copy r22, r3                         ; 45:9
+   23  Copy r23, r6                         ; 43:5
+   24  Copy r24, r4                         ; 46:19
+   25  Copy r25, r5                         ; 47:16
+   26  Copy r26, r7                         ; 43:5
    27  Call r21, @skate.http.Request.create#default.clientAddress
    28  Move r8, r21
-   29  Move r27, r2                         ; 43:9
-   30  Move r28, r3                         ; 44:9
-   31  Move r29, r6                         ; 42:5
-   32  Move r30, r4                         ; 45:19
-   33  Move r31, r5                         ; 46:16
-   34  Move r32, r7                         ; 42:5
+   29  Move r27, r2                         ; 44:9
+   30  Move r28, r3                         ; 45:9
+   31  Move r29, r6                         ; 43:5
+   32  Move r30, r4                         ; 46:19
+   33  Move r31, r5                         ; 47:16
+   34  Move r32, r7                         ; 43:5
    35  Move r33, r8
    36  LoadConst r34, type {}
-   37  Call r27, @skate.http.Request.create ; 42:13
+   37  Call r27, @skate.http.Request.create ; 43:13
    38  Move r9, r27
    39  Return r9
 
 fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=53
     ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg4 r4=arg2 r5=arg3 r6=matched r7=e r8=e r9=e r10=read
-    0  Move r1, r0                          ; 58:21
-    1  LoadConst r2, type NewAvatar         ; 58:40
-    2  LoadGlobal r3, g20 avatarRules       ; 58:59
-    3  Copy r12, r1                         ; 58:21
-    4  Copy r13, r2                         ; 58:40
-    5  Call r12, @skate.http.decodeForm#default.maxIssues ; 58:21
+    0  Move r1, r0                          ; 59:21
+    1  LoadConst r2, type NewAvatar         ; 59:40
+    2  LoadGlobal r3, g20 avatarRules       ; 59:59
+    3  Copy r12, r1                         ; 59:21
+    4  Copy r13, r2                         ; 59:40
+    5  Call r12, @skate.http.decodeForm#default.maxIssues ; 59:21
     6  Move r4, r12
     7  Copy r14, r1
-    8  Move r15, r2                         ; 58:40
-    9  Copy r16, r4                         ; 58:21
+    8  Move r15, r2                         ; 59:40
+    9  Copy r16, r4                         ; 59:21
    10  Call r14, @skate.http.decodeForm#default.maxFields
    11  Move r5, r14
    12  Move r17, r1
-   13  LoadConst r18, type NewAvatar        ; 58:40
-   14  Move r19, r4                         ; 58:21
+   13  LoadConst r18, type NewAvatar        ; 59:40
+   14  Move r19, r4                         ; 59:21
    15  Move r20, r5
-   16  Move r21, r3                         ; 58:59
-   17  Call r17, @skate.http.Request.decodeForm ; 58:29
+   16  Move r21, r3                         ; 59:59
+   17  Call r17, @skate.http.Request.decodeForm ; 59:29
    18  Move r6, r17
-   19  IsFailure r23, r6                    ; 58:14
+   19  IsFailure r23, r6                    ; 59:14
    20  LoadBool r22, false
    21  JumpIfFalse r23, -> 24
    22  UnwrapFailure r24, r6
    23  IsTag r22, r24, UnsupportedMediaType
    24  JumpIfFalse r22, -> 30
    25  UnwrapFailure r7, r6
-   26  Move r25, r7                         ; 59:32
-   27  Call r25, @skate.http.UnsupportedMediaType.message ; 59:34
+   26  Move r25, r7                         ; 60:32
+   27  Call r25, @skate.http.UnsupportedMediaType.message ; 60:34
    28  Move r11, r25
-   29  Jump -> 79                           ; 58:14
+   29  Jump -> 79                           ; 59:14
    30  IsFailure r27, r6
    31  LoadBool r26, false
    32  JumpIfFalse r27, -> 35
@@ -541,10 +541,10 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=53
    34  IsTag r26, r28, InvalidForm
    35  JumpIfFalse r26, -> 41
    36  UnwrapFailure r8, r6
-   37  Move r29, r8                         ; 60:23
-   38  Call r29, @skate.http.InvalidForm.message ; 60:25
+   37  Move r29, r8                         ; 61:23
+   38  Call r29, @skate.http.InvalidForm.message ; 61:25
    39  Move r11, r29
-   40  Jump -> 79                           ; 58:14
+   40  Jump -> 79                           ; 59:14
    41  IsFailure r31, r6
    42  LoadBool r30, false
    43  JumpIfFalse r31, -> 46
@@ -552,10 +552,10 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=53
    45  IsTag r30, r32, InvalidBody
    46  JumpIfFalse r30, -> 52
    47  UnwrapFailure r9, r6
-   48  Move r33, r9                         ; 61:23
-   49  Call r33, @skate.errors.DecodeError.message ; 61:25
+   48  Move r33, r9                         ; 62:23
+   49  Call r33, @skate.errors.DecodeError.message ; 62:25
    50  Move r11, r33
-   51  Jump -> 79                           ; 58:14
+   51  Jump -> 79                           ; 59:14
    52  IsFailure r35, r6
    53  LoadBool r34, false
    54  JumpIfTrue r35, -> 57
@@ -563,66 +563,66 @@ fn uploads.avatar (src/uploads.sk8) params=1 captures=0 frame=53
    56  IsTag r34, r36, NewAvatar
    57  JumpIfFalse r34, -> 78
    58  UnwrapOk r10, r6
-   59  GetField r42, r10, .caption, #0      ; 62:26
-   60  LoadConst r43, "/"                   ; 62:24
+   59  GetField r42, r10, .caption, #0      ; 63:26
+   60  LoadConst r43, "/"                   ; 63:24
    61  ConcatStr r41, r42, r43
-   62  GetField r45, r10, .picture, #1      ; 62:41
+   62  GetField r45, r10, .picture, #1      ; 63:41
    63  GetField r44, r45, .clientName, #0
-   64  ConcatStr r40, r41, r44              ; 62:24
+   64  ConcatStr r40, r41, r44              ; 63:24
    65  LoadConst r46, "/"
    66  ConcatStr r39, r40, r46
-   67  GetField r48, r10, .picture, #1      ; 62:67
+   67  GetField r48, r10, .picture, #1      ; 63:67
    68  GetField r47, r48, .clientType, #1
-   69  ConcatStr r38, r39, r47              ; 62:24
+   69  ConcatStr r38, r39, r47              ; 63:24
    70  LoadConst r49, "/"
    71  ConcatStr r37, r38, r49
-   72  GetField r52, r10, .picture, #1      ; 62:93
+   72  GetField r52, r10, .picture, #1      ; 63:93
    73  GetField r51, r52, .contents, #2
-   74  Call r51, @skate.bytes.bytes.toHex   ; 62:115
+   74  Call r51, @skate.bytes.bytes.toHex   ; 63:115
    75  Move r50, r51
-   76  ConcatStr r11, r37, r50              ; 62:24
-   77  Jump -> 79                           ; 58:14
+   76  ConcatStr r11, r37, r50              ; 63:24
+   77  Jump -> 79                           ; 59:14
    78  Unreachable
    79  Return r11
 
 fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=51
     ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=matched r7=e r8=e r9=e r10=read r11=matched r12=picture
-    0  Move r1, r0                          ; 65:55
-    1  LoadConst r2, type MaybeAvatar       ; 65:74
-    2  Copy r14, r1                         ; 65:55
-    3  Copy r15, r2                         ; 65:74
-    4  Call r14, @skate.http.decodeForm#default.maxIssues ; 65:55
+    0  Move r1, r0                          ; 66:55
+    1  LoadConst r2, type MaybeAvatar       ; 66:74
+    2  Copy r14, r1                         ; 66:55
+    3  Copy r15, r2                         ; 66:74
+    4  Call r14, @skate.http.decodeForm#default.maxIssues ; 66:55
     5  Move r3, r14
     6  Copy r16, r1
-    7  Copy r17, r2                         ; 65:74
-    8  Copy r18, r3                         ; 65:55
+    7  Copy r17, r2                         ; 66:74
+    8  Copy r18, r3                         ; 66:55
     9  Call r16, @skate.http.decodeForm#default.maxFields
    10  Move r4, r16
    11  Copy r19, r1
-   12  Move r20, r2                         ; 65:74
-   13  Copy r21, r3                         ; 65:55
+   12  Move r20, r2                         ; 66:74
+   13  Copy r21, r3                         ; 66:55
    14  Copy r22, r4
    15  Call r19, @skate.http.decodeForm#default.rules
    16  Move r5, r19
    17  Move r23, r1
-   18  LoadConst r24, type MaybeAvatar      ; 65:74
-   19  Move r25, r3                         ; 65:55
+   18  LoadConst r24, type MaybeAvatar      ; 66:74
+   19  Move r25, r3                         ; 66:55
    20  Move r26, r4
    21  Move r27, r5
-   22  Call r23, @skate.http.Request.decodeForm ; 65:63
+   22  Call r23, @skate.http.Request.decodeForm ; 66:63
    23  Move r6, r23
-   24  IsFailure r29, r6                    ; 65:48
+   24  IsFailure r29, r6                    ; 66:48
    25  LoadBool r28, false
    26  JumpIfFalse r29, -> 29
    27  UnwrapFailure r30, r6
    28  IsTag r28, r30, UnsupportedMediaType
    29  JumpIfFalse r28, -> 35
    30  UnwrapFailure r7, r6
-   31  Move r31, r7                         ; 66:32
-   32  Call r31, @skate.http.UnsupportedMediaType.message ; 66:34
+   31  Move r31, r7                         ; 67:32
+   32  Call r31, @skate.http.UnsupportedMediaType.message ; 67:34
    33  Move r13, r31
-   34  Jump -> 83                           ; 65:48
+   34  Jump -> 83                           ; 66:48
    35  IsFailure r33, r6
    36  LoadBool r32, false
    37  JumpIfFalse r33, -> 40
@@ -630,10 +630,10 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=51
    39  IsTag r32, r34, InvalidForm
    40  JumpIfFalse r32, -> 46
    41  UnwrapFailure r8, r6
-   42  Move r35, r8                         ; 67:23
-   43  Call r35, @skate.http.InvalidForm.message ; 67:25
+   42  Move r35, r8                         ; 68:23
+   43  Call r35, @skate.http.InvalidForm.message ; 68:25
    44  Move r13, r35
-   45  Jump -> 83                           ; 65:48
+   45  Jump -> 83                           ; 66:48
    46  IsFailure r37, r6
    47  LoadBool r36, false
    48  JumpIfFalse r37, -> 51
@@ -641,10 +641,10 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=51
    50  IsTag r36, r38, InvalidBody
    51  JumpIfFalse r36, -> 57
    52  UnwrapFailure r9, r6
-   53  Move r39, r9                         ; 68:23
-   54  Call r39, @skate.errors.DecodeError.message ; 68:25
+   53  Move r39, r9                         ; 69:23
+   54  Call r39, @skate.errors.DecodeError.message ; 69:25
    55  Move r13, r39
-   56  Jump -> 83                           ; 65:48
+   56  Jump -> 83                           ; 66:48
    57  IsFailure r41, r6
    58  LoadBool r40, false
    59  JumpIfTrue r41, -> 62
@@ -652,61 +652,61 @@ fn uploads.maybe (src/uploads.sk8) params=1 captures=0 frame=51
    61  IsTag r40, r42, MaybeAvatar
    62  JumpIfFalse r40, -> 82
    63  UnwrapOk r10, r6
-   64  GetField r11, r10, .picture, #1      ; 69:33
-   65  IsNull r43, r11                      ; 69:26
+   64  GetField r11, r10, .picture, #1      ; 70:33
+   65  IsNull r43, r11                      ; 70:26
    66  JumpIfFalse r43, -> 71
-   67  GetField r44, r10, .caption, #0      ; 70:19
-   68  LoadConst r45, "/no picture"         ; 70:17
+   67  GetField r44, r10, .caption, #0      ; 71:19
+   68  LoadConst r45, "/no picture"         ; 71:17
    69  ConcatStr r13, r44, r45
-   70  Jump -> 81                           ; 69:26
+   70  Jump -> 81                           ; 70:26
    71  IsTag r46, r11, FormFile
    72  JumpIfFalse r46, -> 80
    73  Move r12, r11
-   74  GetField r48, r10, .caption, #0      ; 71:32
-   75  LoadConst r49, "/"                   ; 71:30
+   74  GetField r48, r10, .caption, #0      ; 72:32
+   75  LoadConst r49, "/"                   ; 72:30
    76  ConcatStr r47, r48, r49
-   77  GetField r50, r12, .clientName, #0   ; 71:47
-   78  ConcatStr r13, r47, r50              ; 71:30
-   79  Jump -> 81                           ; 69:26
+   77  GetField r50, r12, .clientName, #0   ; 72:47
+   78  ConcatStr r13, r47, r50              ; 72:30
+   79  Jump -> 81                           ; 70:26
    80  Unreachable
-   81  Jump -> 83                           ; 65:48
+   81  Jump -> 83                           ; 66:48
    82  Unreachable
    83  Return r13
 
 fn uploads.readWithin (src/uploads.sk8) params=2 captures=0 frame=49
     ; (request: Request<{}>, maxFields: integer) => string
     ; r0=request r1=maxFields r2=arg0 r3=arg1 r4=arg3 r5=arg2 r6=arg4 r7=matched r8=e r9=e r10=e r11=read r12=matched r13=picture
-    0  Move r2, r0                          ; 79:21
-    1  LoadConst r3, type MaybeAvatar       ; 79:40
-    2  Move r4, r1                          ; 79:65
-    3  Copy r15, r2                         ; 79:21
-    4  Copy r16, r3                         ; 79:40
-    5  Call r15, @skate.http.decodeForm#default.maxIssues ; 79:21
+    0  Move r2, r0                          ; 80:21
+    1  LoadConst r3, type MaybeAvatar       ; 80:40
+    2  Move r4, r1                          ; 80:65
+    3  Copy r15, r2                         ; 80:21
+    4  Copy r16, r3                         ; 80:40
+    5  Call r15, @skate.http.decodeForm#default.maxIssues ; 80:21
     6  Move r5, r15
     7  Copy r17, r2
-    8  Move r18, r3                         ; 79:40
-    9  Copy r19, r5                         ; 79:21
-   10  Copy r20, r4                         ; 79:65
-   11  Call r17, @skate.http.decodeForm#default.rules ; 79:21
+    8  Move r18, r3                         ; 80:40
+    9  Copy r19, r5                         ; 80:21
+   10  Copy r20, r4                         ; 80:65
+   11  Call r17, @skate.http.decodeForm#default.rules ; 80:21
    12  Move r6, r17
    13  Move r21, r2
-   14  LoadConst r22, type MaybeAvatar      ; 79:40
-   15  Move r23, r5                         ; 79:21
-   16  Move r24, r4                         ; 79:65
-   17  Move r25, r6                         ; 79:21
-   18  Call r21, @skate.http.Request.decodeForm ; 79:29
+   14  LoadConst r22, type MaybeAvatar      ; 80:40
+   15  Move r23, r5                         ; 80:21
+   16  Move r24, r4                         ; 80:65
+   17  Move r25, r6                         ; 80:21
+   18  Call r21, @skate.http.Request.decodeForm ; 80:29
    19  Move r7, r21
-   20  IsFailure r27, r7                    ; 79:14
+   20  IsFailure r27, r7                    ; 80:14
    21  LoadBool r26, false
    22  JumpIfFalse r27, -> 25
    23  UnwrapFailure r28, r7
    24  IsTag r26, r28, UnsupportedMediaType
    25  JumpIfFalse r26, -> 31
    26  UnwrapFailure r8, r7
-   27  Move r29, r8                         ; 80:32
-   28  Call r29, @skate.http.UnsupportedMediaType.message ; 80:34
+   27  Move r29, r8                         ; 81:32
+   28  Call r29, @skate.http.UnsupportedMediaType.message ; 81:34
    29  Move r14, r29
-   30  Jump -> 79                           ; 79:14
+   30  Jump -> 79                           ; 80:14
    31  IsFailure r31, r7
    32  LoadBool r30, false
    33  JumpIfFalse r31, -> 36
@@ -714,10 +714,10 @@ fn uploads.readWithin (src/uploads.sk8) params=2 captures=0 frame=49
    35  IsTag r30, r32, InvalidForm
    36  JumpIfFalse r30, -> 42
    37  UnwrapFailure r9, r7
-   38  Move r33, r9                         ; 81:23
-   39  Call r33, @skate.http.InvalidForm.message ; 81:25
+   38  Move r33, r9                         ; 82:23
+   39  Call r33, @skate.http.InvalidForm.message ; 82:25
    40  Move r14, r33
-   41  Jump -> 79                           ; 79:14
+   41  Jump -> 79                           ; 80:14
    42  IsFailure r35, r7
    43  LoadBool r34, false
    44  JumpIfFalse r35, -> 47
@@ -725,10 +725,10 @@ fn uploads.readWithin (src/uploads.sk8) params=2 captures=0 frame=49
    46  IsTag r34, r36, InvalidBody
    47  JumpIfFalse r34, -> 53
    48  UnwrapFailure r10, r7
-   49  Move r37, r10                        ; 82:23
-   50  Call r37, @skate.errors.DecodeError.message ; 82:25
+   49  Move r37, r10                        ; 83:23
+   50  Call r37, @skate.errors.DecodeError.message ; 83:25
    51  Move r14, r37
-   52  Jump -> 79                           ; 79:14
+   52  Jump -> 79                           ; 80:14
    53  IsFailure r39, r7
    54  LoadBool r38, false
    55  JumpIfTrue r39, -> 58
@@ -736,65 +736,65 @@ fn uploads.readWithin (src/uploads.sk8) params=2 captures=0 frame=49
    57  IsTag r38, r40, MaybeAvatar
    58  JumpIfFalse r38, -> 78
    59  UnwrapOk r11, r7
-   60  GetField r12, r11, .picture, #1      ; 83:33
-   61  IsNull r41, r12                      ; 83:26
+   60  GetField r12, r11, .picture, #1      ; 84:33
+   61  IsNull r41, r12                      ; 84:26
    62  JumpIfFalse r41, -> 67
-   63  GetField r42, r11, .caption, #0      ; 84:19
-   64  LoadConst r43, "/no picture"         ; 84:17
+   63  GetField r42, r11, .caption, #0      ; 85:19
+   64  LoadConst r43, "/no picture"         ; 85:17
    65  ConcatStr r14, r42, r43
-   66  Jump -> 77                           ; 83:26
+   66  Jump -> 77                           ; 84:26
    67  IsTag r44, r12, FormFile
    68  JumpIfFalse r44, -> 76
    69  Move r13, r12
-   70  GetField r46, r11, .caption, #0      ; 85:32
-   71  LoadConst r47, "/"                   ; 85:30
+   70  GetField r46, r11, .caption, #0      ; 86:32
+   71  LoadConst r47, "/"                   ; 86:30
    72  ConcatStr r45, r46, r47
-   73  GetField r48, r13, .clientName, #0   ; 85:47
-   74  ConcatStr r14, r45, r48              ; 85:30
-   75  Jump -> 77                           ; 83:26
+   73  GetField r48, r13, .clientName, #0   ; 86:47
+   74  ConcatStr r14, r45, r48              ; 86:30
+   75  Jump -> 77                           ; 84:26
    76  Unreachable
-   77  Jump -> 79                           ; 79:14
+   77  Jump -> 79                           ; 80:14
    78  Unreachable
    79  Return r14
 
 fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=41
     ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=matched r7=e r8=e r9=e r10=read
-    0  Move r1, r0                          ; 89:61
-    1  LoadConst r2, type UndefaultedAvatar ; 89:80
-    2  Copy r12, r1                         ; 89:61
-    3  Copy r13, r2                         ; 89:80
-    4  Call r12, @skate.http.decodeForm#default.maxIssues ; 89:61
+    0  Move r1, r0                          ; 90:61
+    1  LoadConst r2, type UndefaultedAvatar ; 90:80
+    2  Copy r12, r1                         ; 90:61
+    3  Copy r13, r2                         ; 90:80
+    4  Call r12, @skate.http.decodeForm#default.maxIssues ; 90:61
     5  Move r3, r12
     6  Copy r14, r1
-    7  Copy r15, r2                         ; 89:80
-    8  Copy r16, r3                         ; 89:61
+    7  Copy r15, r2                         ; 90:80
+    8  Copy r16, r3                         ; 90:61
     9  Call r14, @skate.http.decodeForm#default.maxFields
    10  Move r4, r14
    11  Copy r17, r1
-   12  Move r18, r2                         ; 89:80
-   13  Copy r19, r3                         ; 89:61
+   12  Move r18, r2                         ; 90:80
+   13  Copy r19, r3                         ; 90:61
    14  Copy r20, r4
    15  Call r17, @skate.http.decodeForm#default.rules
    16  Move r5, r17
    17  Move r21, r1
-   18  LoadConst r22, type UndefaultedAvatar ; 89:80
-   19  Move r23, r3                         ; 89:61
+   18  LoadConst r22, type UndefaultedAvatar ; 90:80
+   19  Move r23, r3                         ; 90:61
    20  Move r24, r4
    21  Move r25, r5
-   22  Call r21, @skate.http.Request.decodeForm ; 89:69
+   22  Call r21, @skate.http.Request.decodeForm ; 90:69
    23  Move r6, r21
-   24  IsFailure r27, r6                    ; 89:54
+   24  IsFailure r27, r6                    ; 90:54
    25  LoadBool r26, false
    26  JumpIfFalse r27, -> 29
    27  UnwrapFailure r28, r6
    28  IsTag r26, r28, UnsupportedMediaType
    29  JumpIfFalse r26, -> 35
    30  UnwrapFailure r7, r6
-   31  Move r29, r7                         ; 90:32
-   32  Call r29, @skate.http.UnsupportedMediaType.message ; 90:34
+   31  Move r29, r7                         ; 91:32
+   32  Call r29, @skate.http.UnsupportedMediaType.message ; 91:34
    33  Move r11, r29
-   34  Jump -> 67                           ; 89:54
+   34  Jump -> 67                           ; 90:54
    35  IsFailure r31, r6
    36  LoadBool r30, false
    37  JumpIfFalse r31, -> 40
@@ -802,10 +802,10 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=41
    39  IsTag r30, r32, InvalidForm
    40  JumpIfFalse r30, -> 46
    41  UnwrapFailure r8, r6
-   42  Move r33, r8                         ; 91:23
-   43  Call r33, @skate.http.InvalidForm.message ; 91:25
+   42  Move r33, r8                         ; 92:23
+   43  Call r33, @skate.http.InvalidForm.message ; 92:25
    44  Move r11, r33
-   45  Jump -> 67                           ; 89:54
+   45  Jump -> 67                           ; 90:54
    46  IsFailure r35, r6
    47  LoadBool r34, false
    48  JumpIfFalse r35, -> 51
@@ -813,10 +813,10 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=41
    50  IsTag r34, r36, InvalidBody
    51  JumpIfFalse r34, -> 57
    52  UnwrapFailure r9, r6
-   53  Move r37, r9                         ; 92:23
-   54  Call r37, @skate.errors.DecodeError.message ; 92:25
+   53  Move r37, r9                         ; 93:23
+   54  Call r37, @skate.errors.DecodeError.message ; 93:25
    55  Move r11, r37
-   56  Jump -> 67                           ; 89:54
+   56  Jump -> 67                           ; 90:54
    57  IsFailure r39, r6
    58  LoadBool r38, false
    59  JumpIfTrue r39, -> 62
@@ -824,49 +824,49 @@ fn uploads.undefaulted (src/uploads.sk8) params=1 captures=0 frame=41
    61  IsTag r38, r40, UndefaultedAvatar
    62  JumpIfFalse r38, -> 66
    63  UnwrapOk r10, r6
-   64  GetField r11, r10, .caption, #0      ; 93:32
-   65  Jump -> 67                           ; 89:54
+   64  GetField r11, r10, .caption, #0      ; 94:32
+   65  Jump -> 67                           ; 90:54
    66  Unreachable
    67  Return r11
 
 fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=46
     ; (request: Request<{}>) => string
     ; r0=request r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=matched r7=e r8=e r9=e r10=read
-    0  Move r1, r0                          ; 96:57
-    1  LoadConst r2, type Gallery           ; 96:76
-    2  Copy r12, r1                         ; 96:57
-    3  Copy r13, r2                         ; 96:76
-    4  Call r12, @skate.http.decodeForm#default.maxIssues ; 96:57
+    0  Move r1, r0                          ; 97:57
+    1  LoadConst r2, type Gallery           ; 97:76
+    2  Copy r12, r1                         ; 97:57
+    3  Copy r13, r2                         ; 97:76
+    4  Call r12, @skate.http.decodeForm#default.maxIssues ; 97:57
     5  Move r3, r12
     6  Copy r14, r1
-    7  Copy r15, r2                         ; 96:76
-    8  Copy r16, r3                         ; 96:57
+    7  Copy r15, r2                         ; 97:76
+    8  Copy r16, r3                         ; 97:57
     9  Call r14, @skate.http.decodeForm#default.maxFields
    10  Move r4, r14
    11  Copy r17, r1
-   12  Move r18, r2                         ; 96:76
-   13  Copy r19, r3                         ; 96:57
+   12  Move r18, r2                         ; 97:76
+   13  Copy r19, r3                         ; 97:57
    14  Copy r20, r4
    15  Call r17, @skate.http.decodeForm#default.rules
    16  Move r5, r17
    17  Move r21, r1
-   18  LoadConst r22, type Gallery          ; 96:76
-   19  Move r23, r3                         ; 96:57
+   18  LoadConst r22, type Gallery          ; 97:76
+   19  Move r23, r3                         ; 97:57
    20  Move r24, r4
    21  Move r25, r5
-   22  Call r21, @skate.http.Request.decodeForm ; 96:65
+   22  Call r21, @skate.http.Request.decodeForm ; 97:65
    23  Move r6, r21
-   24  IsFailure r27, r6                    ; 96:50
+   24  IsFailure r27, r6                    ; 97:50
    25  LoadBool r26, false
    26  JumpIfFalse r27, -> 29
    27  UnwrapFailure r28, r6
    28  IsTag r26, r28, UnsupportedMediaType
    29  JumpIfFalse r26, -> 35
    30  UnwrapFailure r7, r6
-   31  Move r29, r7                         ; 97:32
-   32  Call r29, @skate.http.UnsupportedMediaType.message ; 97:34
+   31  Move r29, r7                         ; 98:32
+   32  Call r29, @skate.http.UnsupportedMediaType.message ; 98:34
    33  Move r11, r29
-   34  Jump -> 74                           ; 96:50
+   34  Jump -> 74                           ; 97:50
    35  IsFailure r31, r6
    36  LoadBool r30, false
    37  JumpIfFalse r31, -> 40
@@ -874,10 +874,10 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=46
    39  IsTag r30, r32, InvalidForm
    40  JumpIfFalse r30, -> 46
    41  UnwrapFailure r8, r6
-   42  Move r33, r8                         ; 98:23
-   43  Call r33, @skate.http.InvalidForm.message ; 98:25
+   42  Move r33, r8                         ; 99:23
+   43  Call r33, @skate.http.InvalidForm.message ; 99:25
    44  Move r11, r33
-   45  Jump -> 74                           ; 96:50
+   45  Jump -> 74                           ; 97:50
    46  IsFailure r35, r6
    47  LoadBool r34, false
    48  JumpIfFalse r35, -> 51
@@ -885,10 +885,10 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=46
    50  IsTag r34, r36, InvalidBody
    51  JumpIfFalse r34, -> 57
    52  UnwrapFailure r9, r6
-   53  Move r37, r9                         ; 99:23
-   54  Call r37, @skate.errors.DecodeError.message ; 99:25
+   53  Move r37, r9                         ; 100:23
+   54  Call r37, @skate.errors.DecodeError.message ; 100:25
    55  Move r11, r37
-   56  Jump -> 74                           ; 96:50
+   56  Jump -> 74                           ; 97:50
    57  IsFailure r39, r6
    58  LoadBool r38, false
    59  JumpIfTrue r39, -> 62
@@ -896,409 +896,409 @@ fn uploads.gallery (src/uploads.sk8) params=1 captures=0 frame=46
    61  IsTag r38, r40, Gallery
    62  JumpIfFalse r38, -> 73
    63  UnwrapOk r10, r6
-   64  GetField r43, r10, .pictures, #0     ; 100:22
-   65  MakeClosure r45, uploads.gallery#1   ; 100:40
+   64  GetField r43, r10, .pictures, #0     ; 101:22
+   65  MakeClosure r45, uploads.gallery#1   ; 101:40
    66  Move r44, r45
-   67  Call r43, @skate.array.$Item[].map   ; 100:36
+   67  Call r43, @skate.array.$Item[].map   ; 101:36
    68  Move r41, r43
-   69  LoadConst r42, ","                   ; 100:91
-   70  Call r41, @skate.array.string[].join ; 100:86
+   69  LoadConst r42, ","                   ; 101:91
+   70  Call r41, @skate.array.string[].join ; 101:86
    71  Move r11, r41
-   72  Jump -> 74                           ; 96:50
+   72  Jump -> 74                           ; 97:50
    73  Unreachable
    74  Return r11
 
 fn uploads.parts (src/uploads.sk8) params=1 captures=0 frame=10
     ; (count: integer) => bytes
     ; r0=count r1=body r2=made
-    0  LoadConst r3, ""                     ; 106:26
-    1  CallNative r3, native bytes_from_text, 1 ; 106:20
+    0  LoadConst r3, ""                     ; 107:26
+    1  CallNative r3, native bytes_from_text, 1 ; 107:20
     2  Move r1, r3
-    3  LoadInt r2, 1                        ; 107:20
-    4  CmpS64 r3, r2, r0, <                 ; 108:12
+    3  LoadInt r2, 1                        ; 108:20
+    4  CmpS64 r3, r2, r0, <                 ; 109:12
     5  JumpIfFalse r3, -> 16
-    6  LoadConst r4, "name=\"tag\""         ; 109:28
-    7  LoadConst r6, ""                     ; 109:48
-    8  CallNative r6, native bytes_from_text, 1 ; 109:42
+    6  LoadConst r4, "name=\"tag\""         ; 110:28
+    7  LoadConst r6, ""                     ; 110:48
+    8  CallNative r6, native bytes_from_text, 1 ; 110:42
     9  Move r5, r6
-   10  Call r4, uploads.part                ; 109:23
+   10  Call r4, uploads.part                ; 110:23
    11  Move r3, r4
-   12  ConcatBytes r1, r1, r3               ; 109:16
-   13  LoadInt r3, 1                        ; 110:17
-   14  AddS64 r2, r2, r3                    ; 110:9
+   12  ConcatBytes r1, r1, r3               ; 110:16
+   13  LoadInt r3, 1                        ; 111:17
+   14  AddS64 r2, r2, r3                    ; 111:9
    15  Jump -> 4
-   16  LoadConst r6, "name=\"caption\""     ; 112:24
-   17  LoadConst r8, "A cat"                ; 112:48
-   18  CallNative r8, native bytes_from_text, 1 ; 112:42
+   16  LoadConst r6, "name=\"caption\""     ; 113:24
+   17  LoadConst r8, "A cat"                ; 113:48
+   18  CallNative r8, native bytes_from_text, 1 ; 113:42
    19  Move r7, r8
-   20  Call r6, uploads.part                ; 112:19
+   20  Call r6, uploads.part                ; 113:19
    21  Move r5, r6
-   22  ConcatBytes r4, r1, r5               ; 112:12
-   23  LoadGlobal r9, g19 closing           ; 112:60
-   24  ConcatBytes r3, r4, r9               ; 112:12
+   22  ConcatBytes r4, r1, r5               ; 113:12
+   23  LoadGlobal r9, g19 closing           ; 113:60
+   24  ConcatBytes r3, r4, r9               ; 113:12
    25  Return r3
 
 fn uploads.uploads (src/uploads.sk8) params=0 captures=0 frame=272
     ; () => { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string }
     ; r0=caption r1=arg0 r2=arg1 r3=arg2 r4=arg3 r5=arg4 r6=arg5 r7=arg6 r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=arg5 r14=arg6 r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written r23=written r24=written r25=written r26=written r27=written r28=written r29=written r30=written r31=written r32=written r33=written
-    0  LoadConst r34, "name=\"caption\""    ; 138:29
-    1  LoadConst r36, "A cat"               ; 138:53
-    2  CallNative r36, native bytes_from_text, 1 ; 138:47
+    0  LoadConst r34, "name=\"caption\""    ; 139:29
+    1  LoadConst r36, "A cat"               ; 139:53
+    2  CallNative r36, native bytes_from_text, 1 ; 139:47
     3  Move r35, r36
-    4  Call r34, uploads.part               ; 138:24
+    4  Call r34, uploads.part               ; 139:24
     5  Move r0, r34
-    6  LoadConst r40, "picture"             ; 141:41
-    7  LoadConst r41, "cat.png"             ; 141:52
-    8  LoadGlobal r42, g16 witness          ; 141:63
-    9  Call r40, uploads.filePart           ; 141:32
+    6  LoadConst r40, "picture"             ; 142:41
+    7  LoadConst r41, "cat.png"             ; 142:52
+    8  LoadGlobal r42, g16 witness          ; 142:63
+    9  Call r40, uploads.filePart           ; 142:32
    10  Move r39, r40
-   11  ConcatBytes r38, r0, r39             ; 141:22
-   12  LoadGlobal r43, g19 closing          ; 141:74
-   13  ConcatBytes r36, r38, r43            ; 141:22
-   14  LoadGlobal r37, g17 multipart        ; 141:83
-   15  Call r36, uploads.uploaded           ; 141:13
+   11  ConcatBytes r38, r0, r39             ; 142:22
+   12  LoadGlobal r43, g19 closing          ; 142:74
+   13  ConcatBytes r36, r38, r43            ; 142:22
+   14  LoadGlobal r37, g17 multipart        ; 142:83
+   15  Call r36, uploads.uploaded           ; 142:13
    16  Move r35, r36
-   17  Call r35, uploads.avatar             ; 140:15
+   17  Call r35, uploads.avatar             ; 141:15
    18  Move r15, r35
-   19  LoadConst r49, "picture"             ; 146:36
-   20  LoadConst r50, "cat.png"             ; 146:47
-   21  LoadGlobal r52, g16 witness          ; 146:58
-   22  LoadConst r54, "!"                   ; 146:74
-   23  CallNative r54, native bytes_from_text, 1 ; 146:68
+   19  LoadConst r49, "picture"             ; 147:36
+   20  LoadConst r50, "cat.png"             ; 147:47
+   21  LoadGlobal r52, g16 witness          ; 147:58
+   22  LoadConst r54, "!"                   ; 147:74
+   23  CallNative r54, native bytes_from_text, 1 ; 147:68
    24  Move r53, r54
-   25  ConcatBytes r51, r52, r53            ; 146:58
-   26  Call r49, uploads.filePart           ; 146:27
+   25  ConcatBytes r51, r52, r53            ; 147:58
+   26  Call r49, uploads.filePart           ; 147:27
    27  Move r48, r49
-   28  ConcatBytes r47, r0, r48             ; 146:17
-   29  LoadGlobal r55, g19 closing          ; 146:82
-   30  ConcatBytes r45, r47, r55            ; 146:17
-   31  LoadGlobal r46, g17 multipart        ; 147:17
-   32  Call r45, uploads.uploaded           ; 145:13
+   28  ConcatBytes r47, r0, r48             ; 147:17
+   29  LoadGlobal r55, g19 closing          ; 147:82
+   30  ConcatBytes r45, r47, r55            ; 147:17
+   31  LoadGlobal r46, g17 multipart        ; 148:17
+   32  Call r45, uploads.uploaded           ; 146:13
    33  Move r44, r45
-   34  Call r44, uploads.avatar             ; 144:22
+   34  Call r44, uploads.avatar             ; 145:22
    35  Move r16, r44
-   36  LoadConst r61, "picture"             ; 152:41
-   37  LoadConst r62, ""                    ; 152:52
-   38  LoadConst r64, ""                    ; 152:62
-   39  CallNative r64, native bytes_from_text, 1 ; 152:56
+   36  LoadConst r61, "picture"             ; 153:41
+   37  LoadConst r62, ""                    ; 153:52
+   38  LoadConst r64, ""                    ; 153:62
+   39  CallNative r64, native bytes_from_text, 1 ; 153:56
    40  Move r63, r64
-   41  Call r61, uploads.filePart           ; 152:32
+   41  Call r61, uploads.filePart           ; 153:32
    42  Move r60, r61
-   43  ConcatBytes r59, r0, r60             ; 152:22
-   44  LoadGlobal r65, g19 closing          ; 152:69
-   45  ConcatBytes r57, r59, r65            ; 152:22
-   46  LoadGlobal r58, g17 multipart        ; 152:78
-   47  Call r57, uploads.uploaded           ; 152:13
+   43  ConcatBytes r59, r0, r60             ; 153:22
+   44  LoadGlobal r65, g19 closing          ; 153:69
+   45  ConcatBytes r57, r59, r65            ; 153:22
+   46  LoadGlobal r58, g17 multipart        ; 153:78
+   47  Call r57, uploads.uploaded           ; 153:13
    48  Move r56, r57
-   49  Call r56, uploads.maybe              ; 151:24
+   49  Call r56, uploads.maybe              ; 152:24
    50  Move r17, r56
-   51  LoadConst r71, "picture"             ; 155:41
-   52  LoadConst r72, ""                    ; 155:52
-   53  LoadConst r74, ""                    ; 155:62
-   54  CallNative r74, native bytes_from_text, 1 ; 155:56
+   51  LoadConst r71, "picture"             ; 156:41
+   52  LoadConst r72, ""                    ; 156:52
+   53  LoadConst r74, ""                    ; 156:62
+   54  CallNative r74, native bytes_from_text, 1 ; 156:56
    55  Move r73, r74
-   56  Call r71, uploads.filePart           ; 155:32
+   56  Call r71, uploads.filePart           ; 156:32
    57  Move r70, r71
-   58  ConcatBytes r69, r0, r70             ; 155:22
-   59  LoadGlobal r75, g19 closing          ; 155:69
-   60  ConcatBytes r67, r69, r75            ; 155:22
-   61  LoadGlobal r68, g17 multipart        ; 155:78
-   62  Call r67, uploads.uploaded           ; 155:13
+   58  ConcatBytes r69, r0, r70             ; 156:22
+   59  LoadGlobal r75, g19 closing          ; 156:69
+   60  ConcatBytes r67, r69, r75            ; 156:22
+   61  LoadGlobal r68, g17 multipart        ; 156:78
+   62  Call r67, uploads.uploaded           ; 156:13
    63  Move r66, r67
-   64  Call r66, uploads.avatar             ; 154:24
+   64  Call r66, uploads.avatar             ; 155:24
    65  Move r18, r66
-   66  LoadConst r81, "picture"             ; 158:41
-   67  LoadConst r82, ""                    ; 158:52
-   68  LoadConst r84, ""                    ; 158:62
-   69  CallNative r84, native bytes_from_text, 1 ; 158:56
+   66  LoadConst r81, "picture"             ; 159:41
+   67  LoadConst r82, ""                    ; 159:52
+   68  LoadConst r84, ""                    ; 159:62
+   69  CallNative r84, native bytes_from_text, 1 ; 159:56
    70  Move r83, r84
-   71  Call r81, uploads.filePart           ; 158:32
+   71  Call r81, uploads.filePart           ; 159:32
    72  Move r80, r81
-   73  ConcatBytes r79, r0, r80             ; 158:22
-   74  LoadGlobal r85, g19 closing          ; 158:69
-   75  ConcatBytes r77, r79, r85            ; 158:22
-   76  LoadGlobal r78, g17 multipart        ; 158:78
-   77  Call r77, uploads.uploaded           ; 158:13
+   73  ConcatBytes r79, r0, r80             ; 159:22
+   74  LoadGlobal r85, g19 closing          ; 159:69
+   75  ConcatBytes r77, r79, r85            ; 159:22
+   76  LoadGlobal r78, g17 multipart        ; 159:78
+   77  Call r77, uploads.uploaded           ; 159:13
    78  Move r76, r77
-   79  Call r76, uploads.undefaulted        ; 157:30
+   79  Call r76, uploads.undefaulted        ; 158:30
    80  Move r19, r76
-   81  LoadConst r91, "pictures"            ; 162:26
-   82  LoadConst r92, "a.png"               ; 162:38
-   83  LoadConst r94, "a"                   ; 162:53
-   84  CallNative r94, native bytes_from_text, 1 ; 162:47
+   81  LoadConst r91, "pictures"            ; 163:26
+   82  LoadConst r92, "a.png"               ; 163:38
+   83  LoadConst r94, "a"                   ; 163:53
+   84  CallNative r94, native bytes_from_text, 1 ; 163:47
    85  Move r93, r94
-   86  Call r91, uploads.filePart           ; 162:17
+   86  Call r91, uploads.filePart           ; 163:17
    87  Move r90, r91
-   88  LoadConst r96, "pictures"            ; 163:30
-   89  LoadConst r97, "b.png"               ; 163:42
-   90  LoadConst r99, "b"                   ; 163:57
-   91  CallNative r99, native bytes_from_text, 1 ; 163:51
+   88  LoadConst r96, "pictures"            ; 164:30
+   89  LoadConst r97, "b.png"               ; 164:42
+   90  LoadConst r99, "b"                   ; 164:57
+   91  CallNative r99, native bytes_from_text, 1 ; 164:51
    92  Move r98, r99
-   93  Call r96, uploads.filePart           ; 163:21
+   93  Call r96, uploads.filePart           ; 164:21
    94  Move r95, r96
-   95  ConcatBytes r89, r90, r95            ; 162:17
-   96  LoadGlobal r100, g19 closing         ; 164:21
-   97  ConcatBytes r87, r89, r100           ; 162:17
-   98  LoadGlobal r88, g17 multipart        ; 165:17
-   99  Call r87, uploads.uploaded           ; 161:13
+   95  ConcatBytes r89, r90, r95            ; 163:17
+   96  LoadGlobal r100, g19 closing         ; 165:21
+   97  ConcatBytes r87, r89, r100           ; 163:17
+   98  LoadGlobal r88, g17 multipart        ; 166:17
+   99  Call r87, uploads.uploaded           ; 162:13
   100  Move r86, r87
-  101  Call r86, uploads.gallery            ; 160:19
+  101  Call r86, uploads.gallery            ; 161:19
   102  Move r20, r86
-  103  LoadConst r104, "caption=A+cat&picture=cat.png" ; 171:28
-  104  CallNative r104, native bytes_from_text, 1 ; 171:22
+  103  LoadConst r104, "caption=A+cat&picture=cat.png" ; 172:28
+  104  CallNative r104, native bytes_from_text, 1 ; 172:22
   105  Move r102, r104
-  106  LoadConst r103, "application/x-www-form-urlencoded" ; 171:62
-  107  Call r102, uploads.uploaded          ; 171:13
+  106  LoadConst r103, "application/x-www-form-urlencoded" ; 172:62
+  107  Call r102, uploads.uploaded          ; 172:13
   108  Move r101, r102
-  109  Call r101, uploads.avatar            ; 170:20
+  109  Call r101, uploads.avatar            ; 171:20
   110  Move r21, r101
-  111  LoadConst r110, "caption"            ; 175:26
-  112  LoadConst r111, "caption.txt"        ; 175:37
-  113  LoadConst r113, "A cat"              ; 175:58
-  114  CallNative r113, native bytes_from_text, 1 ; 175:52
+  111  LoadConst r110, "caption"            ; 176:26
+  112  LoadConst r111, "caption.txt"        ; 176:37
+  113  LoadConst r113, "A cat"              ; 176:58
+  114  CallNative r113, native bytes_from_text, 1 ; 176:52
   115  Move r112, r113
-  116  Call r110, uploads.filePart          ; 175:17
+  116  Call r110, uploads.filePart          ; 176:17
   117  Move r109, r110
-  118  LoadConst r115, "picture"            ; 176:30
-  119  LoadConst r116, "cat.png"            ; 176:41
-  120  LoadGlobal r117, g16 witness         ; 176:52
-  121  Call r115, uploads.filePart          ; 176:21
+  118  LoadConst r115, "picture"            ; 177:30
+  119  LoadConst r116, "cat.png"            ; 177:41
+  120  LoadGlobal r117, g16 witness         ; 177:52
+  121  Call r115, uploads.filePart          ; 177:21
   122  Move r114, r115
-  123  ConcatBytes r108, r109, r114         ; 175:17
-  124  LoadGlobal r118, g19 closing         ; 177:21
-  125  ConcatBytes r106, r108, r118         ; 175:17
-  126  LoadGlobal r107, g17 multipart       ; 178:17
-  127  Call r106, uploads.uploaded          ; 174:13
+  123  ConcatBytes r108, r109, r114         ; 176:17
+  124  LoadGlobal r118, g19 closing         ; 178:21
+  125  ConcatBytes r106, r108, r118         ; 176:17
+  126  LoadGlobal r107, g17 multipart       ; 179:17
+  127  Call r106, uploads.uploaded          ; 175:13
   128  Move r105, r106
-  129  Call r105, uploads.avatar            ; 173:22
+  129  Call r105, uploads.avatar            ; 174:22
   130  Move r22, r105
-  131  LoadConst r124, "name=\"picture\""   ; 182:37
-  132  LoadConst r126, "cat.png"            ; 182:61
-  133  CallNative r126, native bytes_from_text, 1 ; 182:55
+  131  LoadConst r124, "name=\"picture\""   ; 183:37
+  132  LoadConst r126, "cat.png"            ; 183:61
+  133  CallNative r126, native bytes_from_text, 1 ; 183:55
   134  Move r125, r126
-  135  Call r124, uploads.part              ; 182:32
+  135  Call r124, uploads.part              ; 183:32
   136  Move r123, r124
-  137  ConcatBytes r122, r0, r123           ; 182:22
-  138  LoadGlobal r127, g19 closing         ; 182:75
-  139  ConcatBytes r120, r122, r127         ; 182:22
-  140  LoadGlobal r121, g17 multipart       ; 182:84
-  141  Call r120, uploads.uploaded          ; 182:13
+  137  ConcatBytes r122, r0, r123           ; 183:22
+  138  LoadGlobal r127, g19 closing         ; 183:75
+  139  ConcatBytes r120, r122, r127         ; 183:22
+  140  LoadGlobal r121, g17 multipart       ; 183:84
+  141  Call r120, uploads.uploaded          ; 183:13
   142  Move r119, r120
-  143  Call r119, uploads.avatar            ; 181:22
+  143  Call r119, uploads.avatar            ; 182:22
   144  Move r23, r119
-  145  LoadConst r133, "picture"            ; 186:36
-  146  LoadConst r134, "cat.png"            ; 186:47
-  147  LoadGlobal r135, g16 witness         ; 186:58
-  148  Call r133, uploads.filePart          ; 186:27
+  145  LoadConst r133, "picture"            ; 187:36
+  146  LoadConst r134, "cat.png"            ; 187:47
+  147  LoadGlobal r135, g16 witness         ; 187:58
+  148  Call r133, uploads.filePart          ; 187:27
   149  Move r132, r133
-  150  ConcatBytes r131, r0, r132           ; 186:17
-  151  LoadGlobal r136, g19 closing         ; 186:69
-  152  ConcatBytes r129, r131, r136         ; 186:17
-  153  LoadConst r130, "multipart/form-data" ; 187:17
-  154  Call r129, uploads.uploaded          ; 185:13
+  150  ConcatBytes r131, r0, r132           ; 187:17
+  151  LoadGlobal r136, g19 closing         ; 187:69
+  152  ConcatBytes r129, r131, r136         ; 187:17
+  153  LoadConst r130, "multipart/form-data" ; 188:17
+  154  Call r129, uploads.uploaded          ; 186:13
   155  Move r128, r129
-  156  Call r128, uploads.avatar            ; 184:21
+  156  Call r128, uploads.avatar            ; 185:21
   157  Move r24, r128
-  158  LoadConst r141, "--XyZ\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"cat.png\"\r\n\r\nhalf a c" ; 194:25
-  159  CallNative r141, native bytes_from_text, 1 ; 193:21
+  158  LoadConst r141, "--XyZ\r\ncontent-disposition: form-data; name=\"picture\"; filename=\"cat.png\"\r\n\r\nhalf a c" ; 195:25
+  159  CallNative r141, native bytes_from_text, 1 ; 194:21
   160  Move r140, r141
-  161  ConcatBytes r138, r0, r140           ; 192:17
-  162  LoadGlobal r139, g17 multipart       ; 196:17
-  163  Call r138, uploads.uploaded          ; 191:13
+  161  ConcatBytes r138, r0, r140           ; 193:17
+  162  LoadGlobal r139, g17 multipart       ; 197:17
+  163  Call r138, uploads.uploaded          ; 192:13
   164  Move r137, r138
-  165  Call r137, uploads.avatar            ; 190:19
+  165  Call r137, uploads.avatar            ; 191:19
   166  Move r25, r137
-  167  LoadInt r145, 1000                   ; 201:42
-  168  Call r145, uploads.parts             ; 201:36
+  167  LoadInt r145, 1000                   ; 202:42
+  168  Call r145, uploads.parts             ; 202:36
   169  Move r143, r145
-  170  LoadGlobal r144, g17 multipart       ; 201:49
-  171  Call r143, uploads.uploaded          ; 201:27
+  170  LoadGlobal r144, g17 multipart       ; 202:49
+  171  Call r143, uploads.uploaded          ; 202:27
   172  Move r142, r143
-  173  Call r142, uploads.maybe             ; 201:21
+  173  Call r142, uploads.maybe             ; 202:21
   174  Move r26, r142
-  175  LoadInt r149, 1001                   ; 202:43
-  176  Call r149, uploads.parts             ; 202:37
+  175  LoadInt r149, 1001                   ; 203:43
+  176  Call r149, uploads.parts             ; 203:37
   177  Move r147, r149
-  178  LoadGlobal r148, g17 multipart       ; 202:50
-  179  Call r147, uploads.uploaded          ; 202:28
+  178  LoadGlobal r148, g17 multipart       ; 203:50
+  179  Call r147, uploads.uploaded          ; 203:28
   180  Move r146, r147
-  181  Call r146, uploads.maybe             ; 202:22
+  181  Call r146, uploads.maybe             ; 203:22
   182  Move r27, r146
-  183  LoadInt r154, 1001                   ; 203:70
-  184  Call r154, uploads.parts             ; 203:64
+  183  LoadInt r154, 1001                   ; 204:70
+  184  Call r154, uploads.parts             ; 204:64
   185  Move r152, r154
-  186  LoadGlobal r153, g17 multipart       ; 203:77
-  187  Call r152, uploads.uploaded          ; 203:55
+  186  LoadGlobal r153, g17 multipart       ; 204:77
+  187  Call r152, uploads.uploaded          ; 204:55
   188  Move r150, r152
-  189  LoadInt r151, 1500                   ; 203:89
-  190  Call r150, uploads.readWithin        ; 203:44
+  189  LoadInt r151, 1500                   ; 204:89
+  190  Call r150, uploads.readWithin        ; 204:44
   191  Move r28, r150
-  192  LoadInt r159, 9                      ; 204:55
-  193  Call r159, uploads.parts             ; 204:49
+  192  LoadInt r159, 9                      ; 205:55
+  193  Call r159, uploads.parts             ; 205:49
   194  Move r157, r159
-  195  LoadGlobal r158, g17 multipart       ; 204:59
-  196  Call r157, uploads.uploaded          ; 204:40
+  195  LoadGlobal r158, g17 multipart       ; 205:59
+  196  Call r157, uploads.uploaded          ; 205:40
   197  Move r155, r157
-  198  LoadInt r156, 9                      ; 204:71
-  199  Call r155, uploads.readWithin        ; 204:29
+  198  LoadInt r156, 9                      ; 205:71
+  199  Call r155, uploads.readWithin        ; 205:29
   200  Move r29, r155
-  201  LoadInt r164, 10                     ; 205:57
-  202  Call r164, uploads.parts             ; 205:51
+  201  LoadInt r164, 10                     ; 206:57
+  202  Call r164, uploads.parts             ; 206:51
   203  Move r162, r164
-  204  LoadGlobal r163, g17 multipart       ; 205:62
-  205  Call r162, uploads.uploaded          ; 205:42
+  204  LoadGlobal r163, g17 multipart       ; 206:62
+  205  Call r162, uploads.uploaded          ; 206:42
   206  Move r160, r162
-  207  LoadInt r161, 9                      ; 205:74
-  208  Call r160, uploads.readWithin        ; 205:31
+  207  LoadInt r161, 9                      ; 206:74
+  208  Call r160, uploads.readWithin        ; 206:31
   209  Move r30, r160
-  210  LoadConst r170, "pictures"           ; 210:26
-  211  LoadConst r171, "../../etc/passwd"   ; 210:38
-  212  LoadConst r173, "p"                  ; 210:64
-  213  CallNative r173, native bytes_from_text, 1 ; 210:58
+  210  LoadConst r170, "pictures"           ; 211:26
+  211  LoadConst r171, "../../etc/passwd"   ; 211:38
+  212  LoadConst r173, "p"                  ; 211:64
+  213  CallNative r173, native bytes_from_text, 1 ; 211:58
   214  Move r172, r173
-  215  Call r170, uploads.filePart          ; 210:17
+  215  Call r170, uploads.filePart          ; 211:17
   216  Move r169, r170
-  217  LoadConst r175, "pictures"           ; 211:30
-  218  LoadConst r176, "a %22quoted%22 name.png" ; 211:42
-  219  LoadConst r178, "q"                  ; 211:75
-  220  CallNative r178, native bytes_from_text, 1 ; 211:69
+  217  LoadConst r175, "pictures"           ; 212:30
+  218  LoadConst r176, "a %22quoted%22 name.png" ; 212:42
+  219  LoadConst r178, "q"                  ; 212:75
+  220  CallNative r178, native bytes_from_text, 1 ; 212:69
   221  Move r177, r178
-  222  Call r175, uploads.filePart          ; 211:21
+  222  Call r175, uploads.filePart          ; 212:21
   223  Move r174, r175
-  224  ConcatBytes r168, r169, r174         ; 210:17
-  225  LoadGlobal r179, g19 closing         ; 212:21
-  226  ConcatBytes r166, r168, r179         ; 210:17
-  227  LoadGlobal r167, g17 multipart       ; 213:17
-  228  Call r166, uploads.uploaded          ; 209:13
+  224  ConcatBytes r168, r169, r174         ; 211:17
+  225  LoadGlobal r179, g19 closing         ; 213:21
+  226  ConcatBytes r166, r168, r179         ; 211:17
+  227  LoadGlobal r167, g17 multipart       ; 214:17
+  228  Call r166, uploads.uploaded          ; 210:13
   229  Move r165, r166
-  230  Call r165, uploads.gallery           ; 208:16
+  230  Call r165, uploads.gallery           ; 209:16
   231  Move r31, r165
-  232  LoadConst r1, "POST"                 ; 217:28
-  233  LoadConst r2, "/avatar"              ; 217:36
-  234  Copy r184, r1                        ; 217:28
-  235  Copy r185, r2                        ; 217:36
-  236  Call r184, @skate.http.Request.create#default.query ; 217:13
+  232  LoadConst r1, "POST"                 ; 218:28
+  233  LoadConst r2, "/avatar"              ; 218:36
+  234  Copy r184, r1                        ; 218:28
+  235  Copy r185, r2                        ; 218:36
+  236  Call r184, @skate.http.Request.create#default.query ; 218:13
   237  Move r3, r184
-  238  Copy r186, r1                        ; 217:28
-  239  Copy r187, r2                        ; 217:36
-  240  Copy r188, r3                        ; 217:13
+  238  Copy r186, r1                        ; 218:28
+  239  Copy r187, r2                        ; 218:36
+  240  Copy r188, r3                        ; 218:13
   241  Call r186, @skate.http.Request.create#default.headers
   242  Move r4, r186
-  243  Copy r189, r1                        ; 217:28
-  244  Copy r190, r2                        ; 217:36
-  245  Copy r191, r3                        ; 217:13
+  243  Copy r189, r1                        ; 218:28
+  244  Copy r190, r2                        ; 218:36
+  245  Copy r191, r3                        ; 218:13
   246  Copy r192, r4
   247  Call r189, @skate.http.Request.create#default.body
   248  Move r5, r189
-  249  Copy r193, r1                        ; 217:28
-  250  Copy r194, r2                        ; 217:36
-  251  Copy r195, r3                        ; 217:13
+  249  Copy r193, r1                        ; 218:28
+  250  Copy r194, r2                        ; 218:36
+  251  Copy r195, r3                        ; 218:13
   252  Copy r196, r4
   253  Copy r197, r5
   254  Call r193, @skate.http.Request.create#default.params
   255  Move r6, r193
-  256  Copy r198, r1                        ; 217:28
-  257  Copy r199, r2                        ; 217:36
-  258  Copy r200, r3                        ; 217:13
+  256  Copy r198, r1                        ; 218:28
+  257  Copy r199, r2                        ; 218:36
+  258  Copy r200, r3                        ; 218:13
   259  Copy r201, r4
   260  Copy r202, r5
   261  Copy r203, r6
   262  Call r198, @skate.http.Request.create#default.clientAddress
   263  Move r7, r198
-  264  Move r204, r1                        ; 217:28
-  265  Move r205, r2                        ; 217:36
-  266  Move r206, r3                        ; 217:13
+  264  Move r204, r1                        ; 218:28
+  265  Move r205, r2                        ; 218:36
+  266  Move r206, r3                        ; 218:13
   267  Move r207, r4
   268  Move r208, r5
   269  Move r209, r6
   270  Move r210, r7
   271  LoadConst r211, type {}
-  272  Call r204, @skate.http.Request.create ; 217:21
+  272  Call r204, @skate.http.Request.create ; 218:21
   273  Move r181, r204
-  274  LoadConst r182, type { caption: string, picture: FormFile } ; 217:55
-  275  LoadConst r212, "A cat"              ; 218:26
-  276  LoadGlobal r213, g21 cat             ; 219:26
-  277  MakeRecord r183, { caption: string, picture: FormFile }, r212 ; 217:100
-  278  Call r181, @skate.http.$M extends Message.setForm ; 217:47
+  274  LoadConst r182, type { caption: string, picture: FormFile } ; 218:55
+  275  LoadConst r212, "A cat"              ; 219:26
+  276  LoadGlobal r213, g21 cat             ; 220:26
+  277  MakeRecord r183, { caption: string, picture: FormFile }, r212 ; 218:100
+  278  Call r181, @skate.http.$M extends Message.setForm ; 218:47
   279  Move r180, r181
-  280  Call r180, uploads.avatar            ; 216:20
+  280  Call r180, uploads.avatar            ; 217:20
   281  Move r32, r180
-  282  LoadConst r8, "POST"                 ; 223:28
-  283  LoadConst r9, "/avatar"              ; 223:36
-  284  Copy r218, r8                        ; 223:28
-  285  Copy r219, r9                        ; 223:36
-  286  Call r218, @skate.http.Request.create#default.query ; 223:13
+  282  LoadConst r8, "POST"                 ; 224:28
+  283  LoadConst r9, "/avatar"              ; 224:36
+  284  Copy r218, r8                        ; 224:28
+  285  Copy r219, r9                        ; 224:36
+  286  Call r218, @skate.http.Request.create#default.query ; 224:13
   287  Move r10, r218
-  288  Copy r220, r8                        ; 223:28
-  289  Copy r221, r9                        ; 223:36
-  290  Copy r222, r10                       ; 223:13
+  288  Copy r220, r8                        ; 224:28
+  289  Copy r221, r9                        ; 224:36
+  290  Copy r222, r10                       ; 224:13
   291  Call r220, @skate.http.Request.create#default.headers
   292  Move r11, r220
-  293  Copy r223, r8                        ; 223:28
-  294  Copy r224, r9                        ; 223:36
-  295  Copy r225, r10                       ; 223:13
+  293  Copy r223, r8                        ; 224:28
+  294  Copy r224, r9                        ; 224:36
+  295  Copy r225, r10                       ; 224:13
   296  Copy r226, r11
   297  Call r223, @skate.http.Request.create#default.body
   298  Move r12, r223
-  299  Copy r227, r8                        ; 223:28
-  300  Copy r228, r9                        ; 223:36
-  301  Copy r229, r10                       ; 223:13
+  299  Copy r227, r8                        ; 224:28
+  300  Copy r228, r9                        ; 224:36
+  301  Copy r229, r10                       ; 224:13
   302  Copy r230, r11
   303  Copy r231, r12
   304  Call r227, @skate.http.Request.create#default.params
   305  Move r13, r227
-  306  Copy r232, r8                        ; 223:28
-  307  Copy r233, r9                        ; 223:36
-  308  Copy r234, r10                       ; 223:13
+  306  Copy r232, r8                        ; 224:28
+  307  Copy r233, r9                        ; 224:36
+  308  Copy r234, r10                       ; 224:13
   309  Copy r235, r11
   310  Copy r236, r12
   311  Copy r237, r13
   312  Call r232, @skate.http.Request.create#default.clientAddress
   313  Move r14, r232
-  314  Move r238, r8                        ; 223:28
-  315  Move r239, r9                        ; 223:36
-  316  Move r240, r10                       ; 223:13
+  314  Move r238, r8                        ; 224:28
+  315  Move r239, r9                        ; 224:36
+  316  Move r240, r10                       ; 224:13
   317  Move r241, r11
   318  Move r242, r12
   319  Move r243, r13
   320  Move r244, r14
   321  LoadConst r245, type {}
-  322  Call r238, @skate.http.Request.create ; 223:21
+  322  Call r238, @skate.http.Request.create ; 224:21
   323  Move r215, r238
-  324  LoadConst r216, type { pictures: FormFile[] } ; 223:55
-  325  LoadGlobal r247, g21 cat             ; 225:21
-  326  LoadConst r249, "b.png"              ; 227:37
-  327  LoadConst r250, "image/png"          ; 228:37
-  328  LoadConst r252, "b"                  ; 229:41
-  329  CallNative r252, native bytes_from_text, 1 ; 229:35
+  324  LoadConst r216, type { pictures: FormFile[] } ; 224:55
+  325  LoadGlobal r247, g21 cat             ; 226:21
+  326  LoadConst r249, "b.png"              ; 228:37
+  327  LoadConst r250, "image/png"          ; 229:37
+  328  LoadConst r252, "b"                  ; 230:41
+  329  CallNative r252, native bytes_from_text, 1 ; 230:35
   330  Move r251, r252
-  331  MakeRecord r248, FormFile, r249      ; 226:30
-  332  MakeArray r246, r247, 2              ; 224:27
-  333  MakeRecord r217, { pictures: FormFile[] }, r246 ; 223:86
-  334  Call r215, @skate.http.$M extends Message.setForm ; 223:47
+  331  MakeRecord r248, FormFile, r249      ; 227:30
+  332  MakeArray r246, r247, 2              ; 225:27
+  333  MakeRecord r217, { pictures: FormFile[] }, r246 ; 224:86
+  334  Call r215, @skate.http.$M extends Message.setForm ; 224:47
   335  Move r214, r215
-  336  Call r214, uploads.gallery           ; 222:24
+  336  Call r214, uploads.gallery           ; 223:24
   337  Move r33, r214
-  338  Move r253, r25                       ; 190:19
-  339  Move r254, r17                       ; 151:24
-  340  Move r255, r18                       ; 154:24
-  341  Move r256, r19                       ; 157:30
-  342  Move r257, r22                       ; 173:22
-  343  Move r258, r31                       ; 208:16
-  344  Move r259, r24                       ; 184:21
-  345  Move r260, r21                       ; 170:20
-  346  Move r261, r16                       ; 144:22
-  347  Move r262, r27                       ; 202:22
-  348  Move r263, r30                       ; 205:31
-  349  Move r264, r28                       ; 203:44
-  350  Move r265, r29                       ; 204:29
-  351  Move r266, r15                       ; 140:15
-  352  Move r267, r32                       ; 216:20
-  353  Move r268, r33                       ; 222:24
-  354  Move r269, r23                       ; 181:22
-  355  Move r270, r20                       ; 160:19
-  356  Move r271, r26                       ; 201:21
-  357  MakeRecord r34, { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string }, r253 ; 139:12
+  338  Move r253, r25                       ; 191:19
+  339  Move r254, r17                       ; 152:24
+  340  Move r255, r18                       ; 155:24
+  341  Move r256, r19                       ; 158:30
+  342  Move r257, r22                       ; 174:22
+  343  Move r258, r31                       ; 209:16
+  344  Move r259, r24                       ; 185:21
+  345  Move r260, r21                       ; 171:20
+  346  Move r261, r16                       ; 145:22
+  347  Move r262, r27                       ; 203:22
+  348  Move r263, r30                       ; 206:31
+  349  Move r264, r28                       ; 204:44
+  350  Move r265, r29                       ; 205:29
+  351  Move r266, r15                       ; 141:15
+  352  Move r267, r32                       ; 217:20
+  353  Move r268, r33                       ; 223:24
+  354  Move r269, r23                       ; 182:22
+  355  Move r270, r20                       ; 161:19
+  356  Move r271, r26                       ; 202:21
+  357  MakeRecord r34, { cutShort: string, emptyOptional: string, emptyRequired: string, emptyWithoutDefault: string, fileForText: string, names: string, noBoundary: string, noEnctype: string, oneByteOver: string, onePartOver: string, onePartOverALowerCap: string, partsPastTheDefaultWithARaisedCap: string, partsUpToALowerCap: string, read: string, roundTrip: string, roundTripMany: string, textForFile: string, twoFiles: string, upToTheCap: string }, r253 ; 140:12
   358  Return r34
 
 fn index.urlencoded (src/index.sk8) params=0 captures=0 frame=1
@@ -1327,58 +1327,58 @@ fn uploads.multipart (src/uploads.sk8) params=0 captures=0 frame=1
 
 fn uploads.crlf (src/uploads.sk8) params=0 captures=0 frame=1
     ; () => Result<string, $Error>
-    0  LoadConst r0, "\r\n"                 ; 26:17
+    0  LoadConst r0, "\r\n"                 ; 27:17
     1  Return r0
 
 fn uploads.closing (src/uploads.sk8) params=0 captures=0 frame=2
     ; () => Result<bytes, $Error>
-    0  LoadConst r1, "--XyZ--\r\n"          ; 39:26
-    1  CallNative r1, native bytes_from_text, 1 ; 39:20
+    0  LoadConst r1, "--XyZ--\r\n"          ; 40:26
+    1  CallNative r1, native bytes_from_text, 1 ; 40:20
     2  Move r0, r1
     3  Return r0
 
 fn uploads.avatarRules#1 (src/uploads.sk8) params=1 captures=0 frame=6
     ; (sent: NewAvatar) => boolean
     ; r0=sent
-    0  GetField r4, r0, .picture, #1        ; 52:15
+    0  GetField r4, r0, .picture, #1        ; 53:15
     1  GetField r3, r4, .contents, #2
-    2  Call r3, @skate.bytes.bytes.length   ; 52:37
+    2  Call r3, @skate.bytes.bytes.length   ; 53:37
     3  Move r2, r3
-    4  LoadInt r5, 21                       ; 52:47
-    5  CmpS64 r1, r2, r5, <=                ; 52:15
+    4  LoadInt r5, 21                       ; 53:47
+    5  CmpS64 r1, r2, r5, <=                ; 53:15
     6  Return r1
 
 fn uploads.avatarRules (src/uploads.sk8) params=0 captures=0 frame=7
     ; () => Result<Validator<NewAvatar>, $Error>
-    0  LoadConst r5, type NewAvatar         ; 50:41
-    1  Call r5, @skate.errors.Validator.create<NewAvatar> ; 50:34
+    0  LoadConst r5, type NewAvatar         ; 51:41
+    1  Call r5, @skate.errors.Validator.create<NewAvatar> ; 51:34
     2  Move r1, r5
-    3  LoadConst r2, "/picture"             ; 51:5
-    4  MakeClosure r6, uploads.avatarRules#1 ; 52:5
+    3  LoadConst r2, "/picture"             ; 52:5
+    4  MakeClosure r6, uploads.avatarRules#1 ; 53:5
     5  Move r3, r6
-    6  LoadConst r4, "is over 21 bytes"     ; 53:5
-    7  Call r1, @skate.errors.Validator.require ; 50:52
+    6  LoadConst r4, "is over 21 bytes"     ; 54:5
+    7  Call r1, @skate.errors.Validator.require ; 51:52
     8  Move r0, r1
     9  Return r0
 
 fn uploads.gallery#1 (src/uploads.sk8) params=1 captures=0 frame=7
     ; (p: FormFile) => string
     ; r0=p
-    0  GetField r3, r0, .clientName, #0     ; 100:49
-    1  LoadConst r4, "="                    ; 100:47
+    0  GetField r3, r0, .clientName, #0     ; 101:49
+    1  LoadConst r4, "="                    ; 101:47
     2  ConcatStr r2, r3, r4
-    3  GetField r6, r0, .contents, #2       ; 100:64
-    4  Call r6, @skate.bytes.bytes.toHex    ; 100:75
+    3  GetField r6, r0, .contents, #2       ; 101:64
+    4  Call r6, @skate.bytes.bytes.toHex    ; 101:75
     5  Move r5, r6
-    6  ConcatStr r1, r2, r5                 ; 100:47
+    6  ConcatStr r1, r2, r5                 ; 101:47
     7  Return r1
 
 fn uploads.cat (src/uploads.sk8) params=0 captures=0 frame=4
     ; () => Result<FormFile, $Error>
-    0  LoadConst r1, "a \"cat\".png"        ; 115:39
-    1  LoadConst r2, "image/png"            ; 115:66
-    2  LoadGlobal r3, g16 witness           ; 115:89
-    3  MakeRecord r0, FormFile, r1          ; 115:25
+    0  LoadConst r1, "a \"cat\".png"        ; 116:39
+    1  LoadConst r2, "image/png"            ; 116:66
+    2  LoadGlobal r3, g16 witness           ; 116:89
+    3  MakeRecord r0, FormFile, r1          ; 116:25
     4  Return r0
 
 fn uploads.MaybeAvatar#default.picture (src/uploads.sk8) params=0 captures=0 frame=1

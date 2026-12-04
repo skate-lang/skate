@@ -1,15 +1,15 @@
-// feature: a page with placeholders still open can't be shown in a text hole
+// feature: a page with placeholders still open can't be shown in a text interpolation
 // describes: "language/templates"
 // expect: error E0600
 
 import @skate.html [Html, html];
 
-// A hole takes a template of another language as a finished thing, and
-// shows it as its own text. One with placeholders left isn't finished,
-// so it is refused with the `fill` that finishes it -- rather than
-// having its placeholders quietly become the text template's, which is
-// what a *text* template in a hole does, because that one is still
-// being built.
+// An interpolation takes a template of another language as a finished
+// thing, and shows it as its own text. One with placeholders left isn't
+// finished, so it is refused with the `fill` that finishes it -- rather
+// than having its placeholders quietly become the text template's,
+// which is what a *text* template in an interpolation does, because
+// that one is still being built.
 constant item = (): Html<{ name: string }> => html`<li>{$name}</li>`;
 
 constant row = (): string => `row: {item()}`;

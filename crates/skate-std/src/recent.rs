@@ -2,8 +2,8 @@
 //! count: for what a thread compiles once and reuses (a regex, a route's
 //! pattern), whose text a program may build from a request's values. A
 //! cache that kept every text it was given would grow with every new
-//! one, outside any run's memory limit: 20,000 patterns built from holes
-//! once held about 690MB.
+//! one, outside any run's memory limit: 20,000 patterns built from
+//! interpolations once held about 690MB.
 //!
 //! A program's own patterns are far fewer than the count, so they stay;
 //! a stream of distinct ones pushes out the least recently used.

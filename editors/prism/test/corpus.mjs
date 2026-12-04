@@ -2,7 +2,8 @@
 // corpus and the examples, the code the language is defined by.
 //
 // Prism leaves a plain name as text, untokenized, so the demand is on
-// everything else. In Skate code (the file, and every template hole),
+// everything else. In Skate code (the file, and every
+// interpolation in a template),
 //
 //   1. the text left untokenized is whitespace and names, nothing more:
 //      a stray quote, backtick, digit, operator or bracket there is code
@@ -20,7 +21,8 @@
 //   4. a comment starts with `//` (a hashbang with `#!`, as the file's
 //      first line);
 //   5. a template labelled `html`, `sql` or `regex` is tokenized as that
-//      language, with every hole, placeholder and escape put back;
+//      language, with every interpolation, placeholder and escape put
+//      back;
 //   6. the tokens spell the file exactly.
 //
 // A file that the lexer or parser refuses on purpose is skipped: the
@@ -87,7 +89,7 @@ function check(code) {
   };
   const say = (offset, message) => problems.push(`${where(offset)}: ${message}`);
 
-  // Skate code: the file, or a hole's inside.
+  // Skate code: the file, or an interpolation's inside.
   function skate(tokens, offset) {
     for (const token of tokens) {
       const length = text(token).length;
@@ -132,8 +134,9 @@ function check(code) {
       const hashbang = token.type === 'hashbang' && offset === 0 && content.startsWith('#!');
       if (!content.startsWith('//') && !hashbang) say(offset, `the comment ${JSON.stringify(content.slice(0, 40))} doesn't start with //`);
     }
-    // Only a template, a hole's code and a member's declaration hold
-    // Skate tokens of their own; a string's or a namespace's insides are its own.
+    // Only a template, an interpolation's code and a member's declaration
+    // hold Skate tokens of their own; a string's or a namespace's insides
+    // are its own.
     if (token.type === 'template-string') template(token, offset);
     else if (token.type === 'member-definition' || token.type === 'interpolation-content') {
       skate([].concat(token.content), offset);
@@ -154,16 +157,16 @@ function check(code) {
     let at = offset;
     for (const part of parts) {
       if (typeof part !== 'string') {
-        if (part.type === 'interpolation') hole(part, at);
-        else if (part.type === 'embedded') embeddedHoles(part.content, at);
+        if (part.type === 'interpolation') checkInterpolation(part, at);
+        else if (part.type === 'embedded') checkEmbeddedInterpolations(part.content, at);
       }
       at += text(part).length;
     }
   }
 
-  function hole(token, offset) {
+  function checkInterpolation(token, offset) {
     const content = text(token);
-    if (!content.startsWith('{') || !content.endsWith('}')) say(offset, `the hole ${JSON.stringify(content.slice(0, 40))} isn't braced`);
+    if (!content.startsWith('{') || !content.endsWith('}')) say(offset, `the interpolation ${JSON.stringify(content.slice(0, 40))} isn't braced`);
     const parts = [].concat(token.content);
     let at = offset;
     for (const part of parts) {
@@ -176,19 +179,19 @@ function check(code) {
     }
   }
 
-  // Another language's tokens: a Skate hole may be anywhere among them.
-  // A JavaScript template's `${…}` is JavaScript's own.
-  function embeddedHoles(tokens, offset) {
+  // Another language's tokens: a Skate interpolation may be anywhere
+  // among them. A JavaScript template's `${…}` is JavaScript's own.
+  function checkEmbeddedInterpolations(tokens, offset) {
     for (const token of [].concat(tokens)) {
       const content = text(token);
       if (typeof token === 'string') {
-        if (/___SKATE/.test(token)) say(offset, 'a hole was left as its marker');
+        if (/___SKATE/.test(token)) say(offset, 'an interpolation was left as its marker');
       } else if (token.type === 'interpolation' && content.startsWith('{')) {
-        hole(token, offset);
+        checkInterpolation(token, offset);
       } else if (token.type === 'placeholder' || token.type === 'escape') {
         // Skate's own, put back whole.
       } else {
-        embeddedHoles(token.content, offset);
+        checkEmbeddedInterpolations(token.content, offset);
       }
       offset += content.length;
     }

@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that goes into an `html` interpolation and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 global g15 readme: string = index.readme
 global g16 untrusted: string = index.untrusted
@@ -29,7 +29,7 @@ fn index.linesOf(markup%0: Html): string[] {
     }
 }
 
-fn index.main(): { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] } {
+fn index.main(): { escapedOnce: string[], inInterpolation: string[], inPage: string[], neutralised: string[] } {
     let article%5: Html = add(add("<article>", {
         let arg0%0: string = g15
         let arg1%1: integer = 2: integer

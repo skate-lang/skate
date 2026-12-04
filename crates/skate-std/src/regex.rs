@@ -2,9 +2,9 @@
 //! crate, which takes time proportional to the text whatever the pattern.
 //!
 //! The checker has already parsed every pattern a program writes, so
-//! compiling one here only fails when a hole made it too large. A pattern
-//! is compiled once per distinct text and shared, while it's among the
-//! most recently used ([`crate::recent`]).
+//! compiling one here only fails when an interpolation made it too large. A
+//! pattern is compiled once per distinct text and shared, while it's among
+//! the most recently used ([`crate::recent`]).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -63,7 +63,7 @@ fn compile(source: &str) -> Result<Pair, Trap> {
     let build = |text: &str| {
         regex::Regex::new(text).map_err(|error| match error {
             regex::Error::CompiledTooBig(_) => panic(
-                "a pattern is too large to run: a hole holds more text than a pattern can be built from",
+                "a pattern is too large to run: an interpolation holds more text than a pattern can be built from",
             ),
             other => wrong(&format!("a checked pattern didn't compile: {other}")),
         })

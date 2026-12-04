@@ -102,8 +102,9 @@ The code as an `<svg>` element: a white square with the dark modules
 as one black path, and `border` light modules on every side (the
 standard asks for 4; a negative one panics). It has a `viewBox` and
 no size, so it fills the box it's put in, and the page's CSS decides
-how large that is. It goes into an `html` template as a hole, and a
-text template, `` `{code.toSvg()}` ``, gives its markup for a file.
+how large that is. It goes into an `html` template as an
+interpolation, and a text template, `` `{code.toSvg()}` ``, gives
+its markup for a file.
 
 ## Errors {#errors}
 

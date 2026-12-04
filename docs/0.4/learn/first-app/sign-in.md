@@ -98,8 +98,8 @@ constant renderSignedIn = (visitor: Visitor): Html => html`<p>Signed in as {visi
 constant renderName = (name: string): Html =>
     html`<li><a href="{helloRoute.fill({ name })}">{name}</a></li>`;
 
-// A hole in an `html` template is escaped, so a name in the URL is
-// shown as text: it can't add markup to the page.
+// An interpolation in an `html` template is escaped, so a name in the
+// URL is shown as text: it can't add markup to the page.
 constant renderHello = (name: string): Html =>
     renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
 
@@ -115,8 +115,8 @@ constant renderAccountForm = (title: string, action: string): Html =>
     );
 
 // `GET /`. `read` gives the visitor's session, or `null` when they
-// have none. A hole in an `sql` template is never part of the SQL text:
-// it's sent beside it, so a name can't change the query.
+// have none. An interpolation in an `sql` template is never part of the
+// SQL text: it's sent beside it, so a name can't change the query.
 constant handleHome = (
     request: Request,
     response: Response,

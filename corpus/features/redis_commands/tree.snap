@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` redis`…` `` commands: words split at spaces and line breaks, a hole one argument whatever it holds (a space or a line break in it included), a hole inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `` redis`…` `` commands: words split at spaces and line breaks, a hole one argument whatever it holds (a space or a line break in it included), a hole inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+  COMMENT "// feature: `` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.redis.sk8\""
   WHITESPACE "\n"
@@ -161,32 +161,32 @@ SOURCE_FILE
               TEMPLATE_START "`"
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT "SET "
-              TEMPLATE_HOLE
-                HOLE_START "{"
+              TEMPLATE_INTERPOLATION
+                INTERPOLATION_START "{"
                 LITERAL
                   STRING "'a key\\nhere'"
-                HOLE_END "}"
+                INTERPOLATION_END "}"
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT " "
-              TEMPLATE_HOLE
-                HOLE_START "{"
+              TEMPLATE_INTERPOLATION
+                INTERPOLATION_START "{"
                 NAME_REF
                   IDENT "body"
-                HOLE_END "}"
+                INTERPOLATION_END "}"
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT " id:"
-              TEMPLATE_HOLE
-                HOLE_START "{"
+              TEMPLATE_INTERPOLATION
+                INTERPOLATION_START "{"
                 NAME_REF
                   IDENT "big"
-                HOLE_END "}"
+                INTERPOLATION_END "}"
               TEMPLATE_FRAGMENT
                 TEMPLATE_TEXT " "
-              TEMPLATE_HOLE
-                HOLE_START "{"
+              TEMPLATE_INTERPOLATION
+                INTERPOLATION_START "{"
                 NAME_REF
                   IDENT "expiry"
-                HOLE_END "}"
+                INTERPOLATION_END "}"
               TEMPLATE_END "`"
           SEMICOLON ";"
         WHITESPACE "\n"
@@ -570,30 +570,30 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET page:"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "path"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "body"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " EX 300"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -606,35 +606,35 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "HSET profile:"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "id"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "\n            name "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         LITERAL
                           STRING "'Ann Lee'"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "\n            visits "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         LITERAL
                           INT_NUMBER "3"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -645,21 +645,21 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "DEL "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "keys"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -670,21 +670,21 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "DEL "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "none"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -695,8 +695,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
@@ -704,7 +704,7 @@ SOURCE_FILE
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET greeting \"hello there\" 'it is'"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -715,30 +715,30 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET k "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "visitor"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "expiry"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " NX"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -749,42 +749,42 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "ZADD board "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "score"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "big"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "price"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "id"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -795,28 +795,28 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "INCR rate:"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "visitor"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT ":"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "minute"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -829,23 +829,23 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "path"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT " v"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -856,21 +856,21 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
                       TEMPLATE_START "`"
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET token "
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "token"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -881,8 +881,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     TEMPLATE_LITERAL
                       NAME_REF
                         IDENT "redis"
@@ -890,7 +890,7 @@ SOURCE_FILE
                       TEMPLATE_FRAGMENT
                         TEMPLATE_TEXT "SET braces \\{x}"
                       TEMPLATE_END "`"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n    "

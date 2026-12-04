@@ -67,16 +67,16 @@ constant renderHome = (names: string[]): Html => Page.create().finish({
 constant renderName = (name: string): Html =>
     html`<li><a href="{helloRoute.fill({ name })}">{name}</a></li>`;
 
-// A hole in an `html` template is escaped, so a name in the URL is
-// shown as text: it can't add markup to the page.
+// An interpolation in an `html` template is escaped, so a name in the
+// URL is shown as text: it can't add markup to the page.
 constant renderHello = (name: string): Html => Page.create().finish({
     title: `Hello, {name}`,
     body: html`<h1>Hello, {name}!</h1>
 <p><a href="/">Back</a></p>`,
 });
 
-// `GET /`. A hole in an `sql` template is never part of the SQL text:
-// it's sent beside it, so a name can't change the query.
+// `GET /`. An interpolation in an `sql` template is never part of the
+// SQL text: it's sent beside it, so a name can't change the query.
 constant handleHome = (
     request: Request,
     response: Response,
@@ -156,6 +156,6 @@ Without the `[files]` lines, the program wouldn't start: `skate serve` would say
 - **`Database.configure('sqlite:hello.sqlite')`** describes the database: it opens nothing, and each request connects when it first needs to. It's a top-level constant, computed once as the program loads, and its `try` stops the program loading if the address is wrong ([`Database.configure`](../../std/sql.md#Database.configure), [*A SQLite file*](../../std/sql.md#sqlite)).
 - **`type Context = { db: Database }`** is the context's type, and **`Context({ db })`** builds the value the app holds. `Routes.create(Context)`, where the routes were `Routes.create()` before, says its handlers are given one, and `respond` passes it on to `dispatch`, last. Passing the database in, rather than having each handler reach for the constant, puts what a handler uses in its parameters, and lets a test give it a database of its own ([step 6](tests.md)).
 - **The context comes last.** `handleHome` and `handleGreeting` take `context: Context` after the request and response, and `handleHello`, which needs nothing from it, leaves it off ([`Handler`](../../std/http.md#Handler)).
-- **`` sql`…` ``** is a query. A hole in it, `{name}`, is sent to the database beside the SQL text, never as part of it, so no name can change what the query does ([`sql`](../../std/sql.md#sql), [*Templates*](../../language/templates.md)).
+- **`` sql`…` ``** is a query. An interpolation in it, `{name}`, is sent to the database beside the SQL text, never as part of it, so no name can change what the query does ([`sql`](../../std/sql.md#sql), [*Templates*](../../language/templates.md)).
 - **`fetchAll(string, …)`** reads every row into the type it's given, here the one column as text, and **`execute`** runs a query for what it changes ([`fetchAll`](../../std/sql.md#Database.fetchAll), [`execute`](../../std/sql.md#Database.execute), [*Reading rows*](../../std/sql.md#rows)).
 - **`onStart = prepare`** runs once, before the first request, and creates the table if it isn't there. If it fails, the server doesn't start, and says why ([`Application.create`](../../std/http.md#Application.create)).

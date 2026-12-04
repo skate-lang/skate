@@ -1,8 +1,8 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole in part of a JSON `<script>`'s body is refused, since it would need escaping for whatever JSON is around it; the help shows the whole-body form"
+description: "an interpolation in part of a JSON `<script>`'s body is refused, since it would need escaping for whatever JSON is around it; the help shows the whole-body form"
 ---
-error[E0635]: a hole can only be the whole body of a JSON `<script>`
+error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   ╭▸ src/index.sk8:8:43
   │
 8 │     html`<script type="application/json">[{first}, 2]</script>`;
@@ -10,5 +10,5 @@ error[E0635]: a hole can only be the whole body of a JSON `<script>`
   │           │
   │           `<script type="application/json">` opened here
   │
-  ├ note: A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  ╰ help: build the whole value in Skate, as a record or an array, and make the hole the body: `<script type="application/json">{data}</script>`
+  ├ note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
+  ╰ help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`

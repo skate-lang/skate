@@ -1,14 +1,15 @@
-//! The escaping tables: one per hole context, applied when a template is
-//! built or rendered. Nothing else in Skate escapes HTML.
+//! The escaping tables: one per interpolation context, applied when a
+//! template is built or rendered. Nothing else in Skate escapes HTML.
 
 use crate::Context;
 use crate::url::is_safe_url;
 
-/// What a URL hole renders as when its scheme isn't allowed.
+/// What a URL interpolation renders as when its scheme isn't allowed.
 pub const BLOCKED_URL: &str = "about:invalid#blocked";
 
-/// A value in a hole, escaped for its context. Returns `None` when a URL
-/// was blocked (the caller writes [`BLOCKED_URL`] and may log it).
+/// A value in an interpolation, escaped for its context. Returns `None`
+/// when a URL was blocked (the caller writes [`BLOCKED_URL`] and may log
+/// it).
 pub fn escape(context: Context, value: &str, out: &mut String) -> Option<()> {
     match context {
         Context::Text | Context::EscapableText | Context::Attribute => escape_text(value, out),

@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
+description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` interpolations, spliced `Regex` interpolations, template replacement, `\\d` as `[0-9]`, and the standard constants"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
+  COMMENT "// feature: `` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` interpolations, spliced `Regex` interpolations, template replacement, `\\d` as `[0-9]`, and the standard constants"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\" \"@skate.regex.sk8\""
   WHITESPACE "\n"
@@ -465,7 +465,9 @@ SOURCE_FILE
         L_CURLY "{"
         WHITESPACE "\n    "
         BINDING_DECL
-          COMMENT "// A hole's text is matched exactly: `.*` here is a dot and a star."
+          COMMENT "// An interpolation's text is matched exactly: `.*` here is a dot"
+          WHITESPACE "\n    "
+          COMMENT "// and a star."
           WHITESPACE "\n    "
           CONSTANT_KW "constant"
           WHITESPACE " "
@@ -569,15 +571,15 @@ SOURCE_FILE
                 TEMPLATE_START "`"
                 TEMPLATE_FRAGMENT
                   TEMPLATE_TEXT "v"
-                TEMPLATE_HOLE
-                  HOLE_START "{"
+                TEMPLATE_INTERPOLATION
+                  INTERPOLATION_START "{"
                   FIELD_EXPR
                     NAME_REF
                       IDENT "Regex"
                     DOT "."
                     NAME_REF
                       IDENT "semanticVersion"
-                  HOLE_END "}"
+                  INTERPOLATION_END "}"
                 TEMPLATE_END "`"
               DOT "."
               NAME_REF
@@ -698,8 +700,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         NAME_REF
@@ -712,11 +714,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " at "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         NAME_REF
@@ -731,11 +733,11 @@ SOURCE_FILE
                         MINUS "-"
                         LITERAL
                           INT_NUMBER "1"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " year "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -752,7 +754,7 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -765,8 +767,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -784,11 +786,11 @@ SOURCE_FILE
                         LITERAL
                           STRING "'١٢٣'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -806,11 +808,11 @@ SOURCE_FILE
                         LITERAL
                           STRING "'١٢٣'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -828,11 +830,11 @@ SOURCE_FILE
                         LITERAL
                           STRING "'42'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -850,7 +852,7 @@ SOURCE_FILE
                         LITERAL
                           STRING "'١٢٣'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -861,8 +863,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -871,11 +873,11 @@ SOURCE_FILE
                           TEMPLATE_START "`"
                           TEMPLATE_FRAGMENT
                             TEMPLATE_TEXT "a"
-                          TEMPLATE_HOLE
-                            HOLE_START "{"
+                          TEMPLATE_INTERPOLATION
+                            INTERPOLATION_START "{"
                             NAME_REF
                               IDENT "dots"
-                            HOLE_END "}"
+                            INTERPOLATION_END "}"
                           TEMPLATE_FRAGMENT
                             TEMPLATE_TEXT "b"
                           TEMPLATE_END "`"
@@ -887,11 +889,11 @@ SOURCE_FILE
                         LITERAL
                           STRING "'a.*b'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       FIELD_EXPR
                         TEMPLATE_LITERAL
@@ -900,11 +902,11 @@ SOURCE_FILE
                           TEMPLATE_START "`"
                           TEMPLATE_FRAGMENT
                             TEMPLATE_TEXT "a"
-                          TEMPLATE_HOLE
-                            HOLE_START "{"
+                          TEMPLATE_INTERPOLATION
+                            INTERPOLATION_START "{"
                             NAME_REF
                               IDENT "dots"
-                            HOLE_END "}"
+                            INTERPOLATION_END "}"
                           TEMPLATE_FRAGMENT
                             TEMPLATE_TEXT "b"
                           TEMPLATE_END "`"
@@ -916,7 +918,7 @@ SOURCE_FILE
                         LITERAL
                           STRING "'axyzb'"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -927,8 +929,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -945,11 +947,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'null'"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -966,11 +968,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -987,7 +989,7 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'null'"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "
@@ -1187,8 +1189,8 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -1205,11 +1207,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "."
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -1226,11 +1228,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "."
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -1247,11 +1249,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "''"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -1268,11 +1270,11 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'null'"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT " "
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     BIN_EXPR
                       FIELD_EXPR
                         FIELD_EXPR
@@ -1289,7 +1291,7 @@ SOURCE_FILE
                       WHITESPACE " "
                       LITERAL
                         STRING "'null'"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n        "

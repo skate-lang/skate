@@ -1,4 +1,4 @@
-// feature: what a text template's holes show, and how templates are combined
+// feature: what a text template's interpolations show, and how templates are combined
 // describes: "language/templates"
 // expect: { combined: 'one and two', escapes: 'a `tick`, a {brace}, a \\ and \\d, \\n', joined: '1, 2, 3 Money(250)/Money(75)', lineBreak: true, markup: 'row: <li>Ada &amp; co</li>', nothing: 'before|after', numbers: '7 2.50 1.5 true', own: 'Money(250)' }
 
@@ -19,20 +19,23 @@ constant numbers = (count: integer, price: decimal, ratio: float, ready: boolean
 constant nothing = (missing: string | null): string => `before{missing}|after`;
 
 // The only escapes are a backtick, `\{` and a backslash; a `}` outside
-// a hole is literal, and so is every other backslash: `\d` is two
-// characters. `\n` would be too, and a warning (L0024), so a backslash
-// meant before an `n` is doubled, and a line break is a string's.
+// an interpolation is literal, and so is every other backslash: `\d` is
+// two characters. `\n` would be too, and a warning (L0024), so a
+// backslash meant before an `n` is doubled, and a line break is a
+// string's.
 constant escapes = (): string => `a \`tick\`, a \{brace}, a \\ and \d, \\n`;
 
-// A string's `'\n'` is a line break, so a template holds one in a hole.
+// A string's `'\n'` is a line break, so a template holds one in an
+// interpolation.
 constant lineBreak = (): boolean => `one{'\n'}two` == 'one\ntwo';
 
-// Templates combine through holes and with `+`.
+// Templates combine through interpolations and with `+`.
 constant combined = (first: string, second: string): string => `{first} and ` + `{second}`;
 
-// An array isn't shown in a hole, so the items are turned into text and
-// joined. `join` belongs to `string[]`, so items that aren't text go
-// through a hole of their own first -- which is what E0600 suggests.
+// An array isn't shown in an interpolation, so the items are turned
+// into text and joined. `join` belongs to `string[]`, so items that
+// aren't text go through an interpolation of their own first -- which
+// is what E0600 suggests.
 constant joined = (counts: integer[], prices: Money[]): string =>
     `{counts.map((item) => `{item}`).join(', ')} {prices.map((item) => `{item}`).join('/')}`;
 
@@ -46,7 +49,7 @@ constant markup = (): string => `row: {listItem('Ada & co')}`;
 
 // One whose placeholders are still open is refused, since it isn't a
 // finished thing yet (see `rejects/unfilled_markup`); a *text*
-// template in a hole is the exception, and merges instead.
+// template in an interpolation is the exception, and merges instead.
 export constant main = (): {
     markup: string,
     numbers: string,

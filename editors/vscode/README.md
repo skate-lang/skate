@@ -13,7 +13,7 @@ says so once and offers to open the settings.
 
 `sql` and `html` templates are highlighted as SQL and HTML, using the SQL
 and HTML grammars that ship with VS Code, so nothing else needs
-installing. Holes (`{expr}`) are highlighted as Skate, also inside SQL
+installing. Interpolations (`{expr}`) are highlighted as Skate, also inside SQL
 strings and HTML attribute values; placeholders (`{$name}`) and escapes
 (`` \` ``, `\{`, `\\`) have their own colours. Bare backticks and any other
 label are text templates.

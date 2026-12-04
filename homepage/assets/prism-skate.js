@@ -1,11 +1,11 @@
 // Skate for Prism: registers `Prism.languages.skate`, with `sk8` as an
 // alias. Load it after Prism, as a script or with `require`.
 //
-// Text templates (`` `…{hole}…` ``) are tokenized here. A template
-// labelled `html`, `sql` or `regex` is tokenized as markup, SQL or a
-// regular expression when that Prism language is loaded, with its holes,
-// `{$name}` placeholders and escapes put back as Skate tokens: see
-// `embedTemplates` below.
+// Text templates (`` `…{interpolation}…` ``) are tokenized here. A
+// template labelled `html`, `sql` or `regex` is tokenized as markup, SQL
+// or a regular expression when that Prism language is loaded, with its
+// interpolations, `{$name}` placeholders and escapes put back as Skate
+// tokens: see `embedTemplates` below.
 (function (Prism) {
 	// A name: letters from any script, or emoji only. Letters follow
 	// UAX #31 (`XID_Start`, `XID_Continue`), approximated as Unicode
@@ -57,13 +57,13 @@
 	var NOT_KEYWORD = '(?!' + words(KEYWORDS.concat(RESERVED)) + END + ')';
 
 	// A template, up to its closing backtick. A regular expression can't
-	// count, so holes are matched to a fixed depth: a hole holds code,
-	// whose braces and templates hold code one level down, and below the
-	// last level a `{` or a backtick in a hole can't be matched, so the
-	// outer template is left untokenized rather than ended in the wrong
-	// place. Each alternative starts with a different character, and a
-	// comment runs to the end of its line and no shorter, so a failed
-	// match never backtracks far.
+	// count, so interpolations are matched to a fixed depth: an
+	// interpolation holds code, whose braces and templates hold code one
+	// level down, and below the last level a `{` or a backtick in an
+	// interpolation can't be matched, so the outer template is left
+	// untokenized rather than ended in the wrong place. Each alternative
+	// starts with a different character, and a comment runs to the end of
+	// its line and no shorter, so a failed match never backtracks far.
 	var DEPTH = 5;
 
 	function code(depth) {
@@ -83,13 +83,13 @@
 
 	var PLACEHOLDER = '\\{\\$' + NAME + '\\}';
 
-	// A hole, `{expr}`; `{$name}` is a placeholder instead.
-	function hole(depth) {
+	// An interpolation, `{expr}`; `{$name}` is a placeholder instead.
+	function matchInterpolation(depth) {
 		return '\\{(?!' + PLACEHOLDER.slice(2) + ')(?:' + code(depth) + ')*\\}';
 	}
 
 	function template(depth) {
-		return '`(?:\\\\[\\s\\S]|[^\\\\`{]|' + PLACEHOLDER + '|' + hole(depth) + ')*`';
+		return '`(?:\\\\[\\s\\S]|[^\\\\`{]|' + PLACEHOLDER + '|' + matchInterpolation(depth) + ')*`';
 	}
 
 	// The even number of backslashes before a `{`, so `\{` is text.
@@ -127,10 +127,11 @@
 					alias: 'string'
 				},
 				'interpolation': {
-					pattern: RegExp(UNESCAPED + hole(DEPTH), 'u'),
+					pattern: RegExp(UNESCAPED + matchInterpolation(DEPTH), 'u'),
 					lookbehind: true,
-					// The code first, between the hole's own braces, so a brace
-					// of its own (`{{ a: 1 }.a}`) isn't taken for the hole's.
+					// The code first, between the interpolation's own
+					// braces, so a brace of its own (`{{ a: 1 }.a}`)
+					// isn't taken for the interpolation's.
 					inside: {
 						'interpolation-content': {
 							pattern: /(^\{)[\s\S]+(?=\}$)/,
@@ -281,12 +282,13 @@
 	}
 
 	// A labelled template whose language is loaded is tokenized in that
-	// language. Its holes, placeholders and escapes are already Skate
-	// tokens; each is swapped for a marker the embedded language reads as
-	// a plain word, and once that language has tokenized the text, each
-	// marker is swapped back for its token wherever it landed: in element
-	// text, inside an attribute's value, inside an SQL string. If one
-	// can't be found again, the template is left as a text template.
+	// language. Its interpolations, placeholders and escapes are already
+	// Skate tokens; each is swapped for a marker the embedded language
+	// reads as a plain word, and once that language has tokenized the
+	// text, each marker is swapped back for its token wherever it landed:
+	// in element text, inside an attribute's value, inside an SQL string.
+	// If one can't be found again, the template is left as a text
+	// template.
 	function embed(token) {
 		var parts = token.content;
 		if (!Array.isArray(parts) || typeof parts[0] === 'string' || parts[0].type !== 'template-label') return;
@@ -351,10 +353,10 @@
 		token.content = parts.slice(0, open + 1).concat([embedded], parts.slice(close));
 	}
 
-	// Depth first, so a template in a hole is embedded before the
-	// template holding it moves its hole into the embedded tokens. The
-	// embedded tokens themselves are another language's and aren't
-	// visited.
+	// Depth first, so a template in an interpolation is embedded before
+	// the template holding it moves its interpolation into the embedded
+	// tokens. The embedded tokens themselves are another language's and
+	// aren't visited.
 	function embedTemplates(tokens) {
 		for (var i = 0; i < tokens.length; i++) {
 			var token = tokens[i];

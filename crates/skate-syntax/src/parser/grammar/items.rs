@@ -1233,7 +1233,7 @@ fn is_stray_block(p: &Parser<'_>) -> bool {
     while n < close {
         match p.nth(n) {
             SEMICOLON => return true,
-            L_PAREN | L_BRACK | L_CURLY | HOLE_START => match p.matching_offset(n) {
+            L_PAREN | L_BRACK | L_CURLY | INTERPOLATION_START => match p.matching_offset(n) {
                 Some(partner) => n = partner,
                 None => return false,
             },

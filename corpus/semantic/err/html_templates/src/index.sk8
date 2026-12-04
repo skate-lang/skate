@@ -1,7 +1,7 @@
 // expect: E0600, E0620, E0621, E0622, E0623, E0624, E0625, E0626, E0627, E0628, E0629, E0630, E0631, E0632, E0633, E0634, E0635, E0636, E0637, E0638, E0639, E0640, E0641, E0642, E0643, E0644, E0645, E0646, E0647, E0648, E0655, E0656
 // What HTML templates reject, one template per mistake: broken
-// structure, holes where no escaping can make data safe, and markup where
-// only text can go.
+// structure, interpolations where no escaping can make data safe, and
+// markup where only text can go.
 
 import @skate.html [html, Html];
 
@@ -28,7 +28,7 @@ constant openTag = html`<div class="a"`;
 constant badAttribute = html`<div "x"></div>`;
 constant obsolete = html`<param name="x">`;
 
-// Holes in places that hold structure or code.
+// Interpolations in places that hold structure or code.
 constant unquoted = html`<p class={x}></p>`;
 constant tagName = html`<{x}>text`;
 constant attributeName = html`<input {x} />`;
@@ -45,14 +45,14 @@ constant animated = html`<svg><a href="/"><set attributeName="href" to="{x}"/></
 constant scheme = html`<a href="java{x}">link</a>`;
 constant joinedUrl = html`<a href="{x}{x}">link</a>`;
 
-// Holes a client library would run, each help showing the tag
+// Interpolations a client library would run, each help showing the tag
 // rewritten to read the value from a `data-*` attribute: a name in a
 // string, a field path's last name hyphenated, a number read with
-// `Number`, two holes in one tag, JSON made code with `js:`, a filter,
-// and htmx's `data-hx-` names. A call names no attribute, so its help
-// stays general, as does a name whose `data-*` attribute htmx would
-// read as JSON (`data-hx-vals`). A poll's timing isn't code but could
-// start a filter, so its help writes the trigger as fixed text.
+// `Number`, two interpolations in one tag, JSON made code with `js:`, a
+// filter, and htmx's `data-hx-` names. A call names no attribute, so
+// its help stays general, as does a name whose `data-*` attribute htmx
+// would read as JSON (`data-hx-vals`). A poll's timing isn't code but
+// could start a filter, so its help writes the trigger as fixed text.
 constant user = { firstName: 'Ada', age: 36 };
 constant hxVals = 'x';
 constant alpine = html`<button x-on:click="greet('{x}')">Greet</button>`;
@@ -72,9 +72,9 @@ constant list = html`<p>{['a', 'b']}</p>`;
 constant titled = html`<title>{$name}</title>`;
 constant markupForText = titled.fill({ name: markup });
 
-// Where errors land: after escapes, after holes, across lines.
+// Where errors land: after escapes, after interpolations, across lines.
 constant escaped = html`<p data-x="\{\`\\">\{</p > 1 < 2`;
-constant afterHoles = html`<p>{x}</p><p>{x}</p><i>`;
+constant afterInterpolations = html`<p>{x}</p><p>{x}</p><i>`;
 constant multiline = html`
     <ul>
         <li>{x}</li>

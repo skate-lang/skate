@@ -1,12 +1,12 @@
 //! HTML templates: `` html`<li>{user.name}</li>` ``.
 //!
-//! `skate_html` parses the template and says where each hole and
-//! placeholder sits. Here each hole's value is checked against what its
-//! place accepts and lowered: `Html` in element text is inserted as
-//! markup; anything else is shown as text and escaped for its place
+//! `skate_html` parses the template and says where each interpolation and
+//! placeholder sits. Here each interpolation's value is checked against
+//! what its place accepts and lowered: `Html` in element text is inserted
+//! as markup; anything else is shown as text and escaped for its place
 //! (`Escape`). The parser's errors are mapped back into the file.
 
-use super::templates::{Language, Placeholders, Source, hole_value, place, sources};
+use super::templates::{Language, Placeholders, Source, place, read_interpolation_value, sources};
 use super::type_args::Boundary;
 use super::*;
 use crate::ir::{TemplatePart, Test};
@@ -28,13 +28,13 @@ impl Checker<'_> {
 
     pub(super) fn html_template(&mut self, node: &SyntaxNode) -> Expr {
         let sources = sources(node);
-        // Each hole's value is checked whatever the HTML around it, so its
-        // own mistakes are reported alongside the template's.
+        // Each interpolation's value is checked whatever the HTML around
+        // it, so its own mistakes are reported alongside the template's.
         let mut values: Vec<Option<(SyntaxNode, Expr)>> = sources
             .iter()
             .map(|source| match source {
-                Source::Hole(hole) => {
-                    let value = hole_value(hole)?;
+                Source::Interpolation(interpolation) => {
+                    let value = read_interpolation_value(interpolation)?;
                     let expr = self.infer(&value);
                     Some((value, expr))
                 }
@@ -45,16 +45,16 @@ impl Checker<'_> {
             .iter()
             .map(|source| match source {
                 Source::Text { text, .. } => Segment::Text(text),
-                _ => Segment::Hole,
+                _ => Segment::Interpolation,
             })
             .collect();
         let parsed = skate_html::parse(&segments);
         if !parsed.errors.is_empty() {
-            // A hole that isn't one expression has its own error, whose
-            // fix (`\{`) is usually what was meant: `<style>p { … }`
-            // isn't a hole in CSS, so it isn't reported as one.
+            // An interpolation that isn't one expression has its own error,
+            // whose fix (`\{`) is usually what was meant: `<style>p { … }`
+            // isn't an interpolation in CSS, so it isn't reported as one.
             let unparsed = |segment: usize| {
-                matches!(sources[segment], Source::Hole(_)) && values[segment].is_none()
+                matches!(sources[segment], Source::Interpolation(_)) && values[segment].is_none()
             };
             for error in parsed
                 .errors
@@ -71,22 +71,29 @@ impl Checker<'_> {
         let mut params = Placeholders::default();
         let mut failed = false;
         for item in parsed.items {
-            let hole = match item {
+            let interpolation = match item {
                 Item::Markup(text) => {
                     parts.push(TemplatePart::Text(text));
                     continue;
                 }
-                Item::Hole(hole) => hole,
+                Item::Interpolation(interpolation) => interpolation,
             };
-            match &sources[hole.segment] {
-                Source::Hole(_) => match values[hole.segment].take() {
-                    Some((value, expr)) => match self.html_hole(&value, expr, &hole, &mut params) {
+            match &sources[interpolation.segment] {
+                Source::Interpolation(_) => match values[interpolation.segment].take() {
+                    Some((value, expr)) => match self.check_html_interpolation(
+                        &value,
+                        expr,
+                        &interpolation,
+                        &mut params,
+                    ) {
                         Some(part) => parts.push(part),
                         None => failed = true,
                     },
                     None => failed = true,
                 },
-                Source::Placeholder(child, name) if hole.context == Context::JsonScript => {
+                Source::Placeholder(child, name)
+                    if interpolation.context == Context::JsonScript =>
+                {
                     let file = self.file();
                     self.analysis
                         .diagnostics
@@ -98,15 +105,18 @@ impl Checker<'_> {
                     failed = true;
                 }
                 Source::Placeholder(child, name) => {
-                    let ty = if hole.context == Context::Text {
+                    let ty = if interpolation.context == Context::Text {
                         self.markup_or_text()
-                    } else if let Some(resource) = self.find_required_resource_url(&hole) {
+                    } else if let Some(resource) = self.find_required_resource_url(&interpolation) {
                         resource
                     } else {
                         self.displayable()
                     };
                     failed |= !self.merge_placeholder(&mut params, name, ty, child);
-                    parts.push(TemplatePart::Placeholder(name.clone(), Some(hole.slot())));
+                    parts.push(TemplatePart::Placeholder(
+                        name.clone(),
+                        Some(interpolation.slot()),
+                    ));
                 }
                 Source::Text { .. } => {}
             }
@@ -122,21 +132,21 @@ impl Checker<'_> {
         self.make(node, ExprKind::Template(parts), ty)
     }
 
-    /// A hole's value, checked for its place and lowered.
-    fn html_hole(
+    /// An interpolation's value, checked for its place and lowered.
+    fn check_html_interpolation(
         &mut self,
         node: &SyntaxNode,
         value: Expr,
-        hole: &skate_html::Hole,
+        interpolation: &skate_html::Interpolation,
         params: &mut Placeholders,
     ) -> Option<TemplatePart> {
         if self.sig.types.involves_error(value.ty) {
             return None;
         }
-        if hole.context == Context::JsonScript {
-            return self.json_script_hole(node, value, hole);
+        if interpolation.context == Context::JsonScript {
+            return self.check_json_script_interpolation(node, value, interpolation);
         }
-        if let Some(resource) = self.find_required_resource_url(hole) {
+        if let Some(resource) = self.find_required_resource_url(interpolation) {
             let null = self.sig.types.null;
             let members = self.sig.types.members(value.ty);
             if !members.iter().all(|&m| m == resource || m == null) {
@@ -147,14 +157,14 @@ impl Checker<'_> {
                     file,
                     trimmed_range(node),
                     &shown,
-                    &hole.element,
-                    hole.attribute.as_deref().unwrap_or_default(),
+                    &interpolation.element,
+                    interpolation.attribute.as_deref().unwrap_or_default(),
                     written.trim(),
                 ));
                 return None;
             }
         }
-        let in_text = hole.context == Context::Text;
+        let in_text = interpolation.context == Context::Text;
         match self.as_markup(value) {
             Ok((markup, open)) if in_text => {
                 for field in self.sig.types.fields(open).unwrap_or_default() {
@@ -165,11 +175,11 @@ impl Checker<'_> {
                 Some(TemplatePart::Value(markup))
             }
             Ok(_) => {
-                self.markup_misplaced(node, hole);
+                self.markup_misplaced(node, interpolation);
                 None
             }
             Err(value) => {
-                let slot = hole.slot();
+                let slot = interpolation.slot();
                 let text = self.html_text(value, node, slot.whole.is_some())?;
                 let string = self.sig.types.string;
                 let span = text.span;
@@ -182,24 +192,27 @@ impl Checker<'_> {
         }
     }
 
-    /// `ResourceUrl`, when the hole starts a URL the page loads as its
-    /// own (`<script src="{url}">`), which only it may fill; `None`
+    /// `ResourceUrl`, when the interpolation starts a URL the page loads as
+    /// its own (`<script src="{url}">`), which only it may fill; `None`
     /// anywhere else.
-    fn find_required_resource_url(&mut self, hole: &skate_html::Hole) -> Option<TypeId> {
+    fn find_required_resource_url(
+        &mut self,
+        interpolation: &skate_html::Interpolation,
+    ) -> Option<TypeId> {
         let decl = self.sig.types.resource_url_decl?;
-        let attribute = hole.attribute.as_deref()?;
-        (hole.context == Context::UrlWhole
-            && skate_html::is_resource_attribute(&hole.element, attribute))
+        let attribute = interpolation.attribute.as_deref()?;
+        (interpolation.context == Context::UrlWhole
+            && skate_html::is_resource_attribute(&interpolation.element, attribute))
         .then(|| self.sig.types.intern(TypeKind::Named(decl, Vec::new())))
     }
 
-    /// A hole that is a JSON `<script>`'s whole body: plain data, written
-    /// by `Json.encode` and then escaped for the script.
-    fn json_script_hole(
+    /// An interpolation that is a JSON `<script>`'s whole body: plain data,
+    /// written by `Json.encode` and then escaped for the script.
+    fn check_json_script_interpolation(
         &mut self,
         node: &SyntaxNode,
         value: Expr,
-        hole: &skate_html::Hole,
+        interpolation: &skate_html::Interpolation,
     ) -> Option<TemplatePart> {
         let ty = self.sig.types.widen(value.ty);
         if let Some(problem) = self.not_data(ty, false, Boundary::Json) {
@@ -225,7 +238,7 @@ impl Checker<'_> {
         let encoded = Expr {
             kind: ExprKind::Call {
                 callee,
-                // Written as the type the hole holds, as
+                // Written as the type the interpolation holds, as
                 // `Json.encode(Type, value)` writes it: no more fields
                 // than the code holding the value can read.
                 args: vec![
@@ -241,7 +254,7 @@ impl Checker<'_> {
             span,
         };
         Some(TemplatePart::Value(Expr {
-            kind: ExprKind::Escape(Box::new(encoded), Box::new(hole.slot())),
+            kind: ExprKind::Escape(Box::new(encoded), Box::new(interpolation.slot())),
             ty: string,
             span,
         }))
@@ -447,13 +460,13 @@ impl Checker<'_> {
         true
     }
 
-    /// `Html` in a hole that holds text.
-    fn markup_misplaced(&mut self, node: &SyntaxNode, hole: &skate_html::Hole) {
+    /// `Html` in an interpolation that holds text.
+    fn markup_misplaced(&mut self, node: &SyntaxNode, interpolation: &skate_html::Interpolation) {
         let file = self.file();
         let at = trimmed_range(node);
-        let diagnostic = match &hole.attribute {
+        let diagnostic = match &interpolation.attribute {
             Some(attribute) => errors::markup_in_attribute(file, at, attribute),
-            None => errors::markup_in_text_only(file, at, &hole.element),
+            None => errors::markup_in_text_only(file, at, &interpolation.element),
         };
         self.analysis.diagnostics.push(diagnostic);
     }
@@ -510,11 +523,11 @@ impl Checker<'_> {
         diagnostic
     }
 
-    /// The help that shows a start tag rewritten to read each hole a
-    /// client library would run from a `data-*` attribute:
+    /// The help that shows a start tag rewritten to read each interpolation
+    /// a client library would run from a `data-*` attribute:
     /// `<button data-name="{name}" x-on:click="greet($el.dataset.name)">`.
-    /// `None` unless each hole is a name or a field path, which names
-    /// its attribute, holding a `string` or a number, which an
+    /// `None` unless each interpolation is a name or a field path, which
+    /// names its attribute, holding a `string` or a number, which an
     /// attribute can carry.
     fn data_help(
         &self,
@@ -533,9 +546,11 @@ impl Checker<'_> {
         let mut attributes: Vec<(String, String)> = Vec::new();
         for read in &help.reads {
             let (from, to) = read.replace.as_ref()?;
-            let (value, expr) = values.get(read.hole)?.as_ref()?;
+            let (value, expr) = values.get(read.interpolation)?.as_ref()?;
             let name = path_end(value)?;
-            let written = source.get(place(sources, read.hole, &(0..0)))?.to_string();
+            let written = source
+                .get(place(sources, read.interpolation, &(0..0)))?
+                .to_string();
             let attribute = data_attribute(&name);
             match attributes.iter().find(|(a, _)| *a == attribute) {
                 Some((_, other)) if *other != written => return None,
@@ -615,7 +630,7 @@ fn trigger_help(
     ))
 }
 
-/// The last name of a hole that is a name or a field path
+/// The last name of an interpolation that is a name or a field path
 /// (`user.firstName`), which names its `data-*` attribute.
 fn path_end(value: &SyntaxNode) -> Option<String> {
     match value.kind() {

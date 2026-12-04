@@ -1,12 +1,12 @@
 //! The strict parser: a tokenizer and an open-element stack in one pass
-//! over a template's segments, classifying each hole by the state it
-//! arrives in.
+//! over a template's segments, classifying each interpolation by the state
+//! it arrives in.
 
 use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify};
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
-    Context, DataHelp, DataRead, Fix, Hole, HtmlError, Item, Loc, Parsed, Segment, TriggerHelp,
-    VOID_ELEMENTS, WholeAttribute,
+    Context, DataHelp, DataRead, Fix, HtmlError, Interpolation, Item, Loc, Parsed, Segment,
+    TriggerHelp, VOID_ELEMENTS, WholeAttribute,
 };
 
 /// Elements the spec no longer defines that browsers still treat as
@@ -41,7 +41,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
                         .map(|(at, c)| Unit::Char { c, segment, at }),
                 )
             }
-            Segment::Hole => units.push(Unit::Hole(segment)),
+            Segment::Interpolation => units.push(Unit::Interpolation(segment)),
         }
     }
     let end = segments
@@ -53,7 +53,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
                 segment,
                 range: text.len()..text.len(),
             }),
-            Segment::Hole => None,
+            Segment::Interpolation => None,
         })
         .unwrap_or(Loc {
             segment: 0,
@@ -84,7 +84,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
 #[derive(Debug, Clone, Copy)]
 enum Unit {
     Char { c: char, segment: usize, at: usize },
-    Hole(usize),
+    Interpolation(usize),
 }
 
 /// An element waiting for its end tag.
@@ -104,7 +104,7 @@ struct Open {
 /// A quoted attribute value's parts.
 enum ValuePart {
     Literal(String),
-    Hole(usize),
+    Interpolation(usize),
 }
 
 struct Parser {
@@ -119,8 +119,8 @@ struct Parser {
     /// Set once an error says the template ended too soon, which
     /// explains everything left open.
     cut_short: bool,
-    /// The start tag being read: the holes in a `<meta content>`, which
-    /// wait for the whole tag to say whether it has `http-equiv`.
+    /// The start tag being read: the interpolations in a `<meta content>`,
+    /// which wait for the whole tag to say whether it has `http-equiv`.
     meta_content: Vec<usize>,
     /// The start tag being read: its `type` attribute, when that is
     /// fixed text, which says whether a `<script>` holds JSON.
@@ -128,28 +128,28 @@ struct Parser {
     /// The start tag being read: where its last unquoted attribute
     /// value starts and ends (units), which a `/` before `>` may end.
     unquoted: Option<(usize, usize)>,
-    /// The start tag being read: the holes a client library would run,
-    /// for a help that rewrites the whole tag once it has been read.
+    /// The start tag being read: the interpolations a client library would
+    /// run, for a help that rewrites the whole tag once it has been read.
     data_help: PendingDataHelp,
 }
 
 /// The start tag being read, for a [`DataHelp`]: places by unit index.
 #[derive(Default)]
 struct PendingDataHelp {
-    /// The first error for a hole a client library would run, which
-    /// gets the help.
+    /// The first error for an interpolation a client library would run,
+    /// which gets the help.
     error: Option<usize>,
     /// The unit after the element's name.
     name_end: usize,
     reads: Vec<PendingRead>,
     script_prefixes: Vec<usize>,
-    /// The error for a hole in `hx-trigger` outside a filter, and the
-    /// units of the attribute's value, for a [`TriggerHelp`].
+    /// The error for an interpolation in `hx-trigger` outside a filter, and
+    /// the units of the attribute's value, for a [`TriggerHelp`].
     trigger: Option<(usize, std::ops::Range<usize>)>,
 }
 
-/// What a hole a client library reads is inside, for an example value
-/// that would break out of it.
+/// What an interpolation a client library reads is inside, for an example
+/// value that would break out of it.
 #[derive(Clone, Copy)]
 enum Within {
     Code,
@@ -160,7 +160,7 @@ enum Within {
 }
 
 struct PendingRead {
-    hole: usize,
+    interpolation: usize,
     replace: Option<(usize, usize)>,
     dataset: &'static str,
 }
@@ -169,7 +169,7 @@ impl Parser {
     fn run(&mut self) {
         while let Some(unit) = self.unit(0) {
             match unit {
-                Unit::Hole(segment) => {
+                Unit::Interpolation(segment) => {
                     self.pos += 1;
                     // In SVG and MathML, `<script>` and `<style>` hold
                     // ordinary text, which the browser decodes before
@@ -182,11 +182,11 @@ impl Parser {
                         .find(|o| o.foreign && matches!(o.name.as_str(), "script" | "style"))
                         .map(|o| (o.name.clone(), o.loc.clone()));
                     if let Some((name, open)) = code {
-                        self.code_hole(&name, segment, Some(open));
+                        self.refuse_code_interpolation(&name, segment, Some(open));
                         continue;
                     }
                     let element = self.open.last().map(|o| o.name.clone()).unwrap_or_default();
-                    self.hole(segment, Context::Text, element, None, None);
+                    self.add_interpolation(segment, Context::Text, element, None, None);
                 }
                 Unit::Char { c: '<', .. } => self.markup(),
                 Unit::Char { c, .. } => {
@@ -207,7 +207,7 @@ impl Parser {
     fn char(&self, ahead: usize) -> Option<char> {
         match self.unit(ahead)? {
             Unit::Char { c, .. } => Some(c),
-            Unit::Hole(_) => None,
+            Unit::Interpolation(_) => None,
         }
     }
 
@@ -215,13 +215,13 @@ impl Parser {
     fn char_at(&self, index: usize) -> Option<char> {
         match self.units.get(index)? {
             Unit::Char { c, .. } => Some(*c),
-            Unit::Hole(_) => None,
+            Unit::Interpolation(_) => None,
         }
     }
 
-    fn hole_at(&self, ahead: usize) -> Option<usize> {
+    fn find_interpolation_at(&self, ahead: usize) -> Option<usize> {
         match self.unit(ahead)? {
-            Unit::Hole(segment) => Some(segment),
+            Unit::Interpolation(segment) => Some(segment),
             Unit::Char { .. } => None,
         }
     }
@@ -244,7 +244,7 @@ impl Parser {
     }
 
     /// Units `from..to` as a place: the text from `from` to the last
-    /// character before `to` in the same segment, or a hole.
+    /// character before `to` in the same segment, or an interpolation.
     fn loc(&self, from: usize, to: usize) -> Loc {
         match self.units.get(from) {
             Some(&Unit::Char { segment, at, c }) => {
@@ -260,7 +260,7 @@ impl Parser {
                     range: at..end,
                 }
             }
-            Some(&Unit::Hole(segment)) => hole_loc(segment),
+            Some(&Unit::Interpolation(segment)) => locate_interpolation(segment),
             None => self.end.clone(),
         }
     }
@@ -299,7 +299,7 @@ impl Parser {
         }
     }
 
-    fn hole(
+    fn add_interpolation(
         &mut self,
         segment: usize,
         context: Context,
@@ -308,7 +308,7 @@ impl Parser {
         whole: Option<WholeAttribute>,
     ) {
         self.flush();
-        self.items.push(Item::Hole(Hole {
+        self.items.push(Item::Interpolation(Interpolation {
             segment,
             context,
             element,
@@ -368,8 +368,8 @@ impl Parser {
         match (self.char(1), self.unit(1)) {
             (Some('/'), _) => self.end_tag(),
             (Some(c), _) if c.is_ascii_alphabetic() => self.start_tag(),
-            (_, Some(Unit::Hole(segment))) => {
-                self.tag_name_hole(segment);
+            (_, Some(Unit::Interpolation(segment))) => {
+                self.report_tag_name_interpolation(segment);
                 self.pos += 2;
             }
             _ => {
@@ -391,11 +391,11 @@ impl Parser {
         }
     }
 
-    fn tag_name_hole(&mut self, segment: usize) {
+    fn report_tag_name_interpolation(&mut self, segment: usize) {
         let e = self.error(
             "E0633",
-            "a hole can't be a tag name".into(),
-            hole_loc(segment),
+            "an interpolation can't be a tag name".into(),
+            locate_interpolation(segment),
             "this would choose the element",
         );
         self.note(
@@ -411,8 +411,8 @@ impl Parser {
         let name_start = self.pos;
         let written = self.take_while(is_name_char);
         let name_loc = self.loc(name_start, self.pos);
-        if let Some(segment) = self.hole_at(0) {
-            self.tag_name_hole(segment);
+        if let Some(segment) = self.find_interpolation_at(0) {
+            self.report_tag_name_interpolation(segment);
             self.pos += 1;
         }
         let name = written.to_ascii_lowercase();
@@ -469,8 +469,8 @@ impl Parser {
                     self.pos += 2;
                     break Some(space_start);
                 }
-                Some(Unit::Hole(segment)) => {
-                    self.attribute_name_hole(segment);
+                Some(Unit::Interpolation(segment)) => {
+                    self.report_attribute_name_interpolation(segment);
                     self.pos += 1;
                 }
                 Some(Unit::Char { c, .. }) if !is_attribute_name_char(c) => {
@@ -532,11 +532,12 @@ impl Parser {
             uppercase,
         });
         // A browser drops a newline straight after these start tags, so
-        // a hole there that starts with one would lose it: a newline of
-        // the template's own goes first, for the browser to drop.
+        // an interpolation there that starts with one would lose it: a
+        // newline of the template's own goes first, for the browser to
+        // drop.
         if matches!(name.as_str(), "pre" | "listing" | "textarea")
             && !foreign
-            && self.hole_at(0).is_some()
+            && self.find_interpolation_at(0).is_some()
         {
             self.chunk.push('\n');
         }
@@ -598,7 +599,7 @@ impl Parser {
                 at,
                 "element names start with a lowercase letter",
             );
-            self.note(e, "Templates compose by calling a function that returns `Html` in a hole, so the call is ordinary code.");
+            self.note(e, "Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.");
             let function = lower_first(written);
             self.help(e, &format!("write `{{{function}(…)}}` and define `constant {function} = (…): Html => html`…`;`"));
             return Some(e);
@@ -625,15 +626,15 @@ impl Parser {
         Some(e)
     }
 
-    fn attribute_name_hole(&mut self, segment: usize) {
+    fn report_attribute_name_interpolation(&mut self, segment: usize) {
         let e = self.error(
             "E0634",
-            "a hole can't be an attribute name".into(),
-            hole_loc(segment),
+            "an interpolation can't be an attribute name".into(),
+            locate_interpolation(segment),
             "this would choose the attribute",
         );
         self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
-        self.help(e, "write each attribute with a quoted value hole: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+        self.help(e, "put each interpolation inside a quoted attribute value: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
     }
 
     /// One attribute, after the space before it.
@@ -647,8 +648,8 @@ impl Parser {
         let name_start = self.pos;
         let written = self.take_while(is_attribute_name_char);
         let name_loc = self.loc(name_start, self.pos);
-        if let Some(segment) = self.hole_at(0) {
-            self.attribute_name_hole(segment);
+        if let Some(segment) = self.find_interpolation_at(0) {
+            self.report_attribute_name_interpolation(segment);
             self.pos += 1;
         }
         let name = written.to_ascii_lowercase();
@@ -685,11 +686,11 @@ impl Parser {
             }) => {
                 self.quoted_value(element, svg, &written, &name, space, &between, quote);
             }
-            Some(Unit::Hole(segment)) => {
+            Some(Unit::Interpolation(segment)) => {
                 let e = self.error(
                     "E0632",
-                    format!("the hole needs quotes: `{written}={{…}}`"),
-                    hole_loc(segment),
+                    format!("the interpolation needs quotes: `{written}={{…}}`"),
+                    locate_interpolation(segment),
                     "an unquoted value",
                 );
                 self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
@@ -715,14 +716,14 @@ impl Parser {
                 self.chunk.push_str(&written);
                 self.chunk.push_str(&between);
                 self.chunk.push_str(&value);
-                if name == "type" && self.hole_at(0).is_none() {
+                if name == "type" && self.find_interpolation_at(0).is_none() {
                     self.type_value = Some(value.clone());
                 }
-                if let Some(segment) = self.hole_at(0) {
+                if let Some(segment) = self.find_interpolation_at(0) {
                     let e = self.error(
                         "E0632",
-                        format!("the hole needs quotes: `{written}={value}{{…}}`"),
-                        hole_loc(segment),
+                        format!("the interpolation needs quotes: `{written}={value}{{…}}`"),
+                        locate_interpolation(segment),
                         "part of an unquoted value",
                     );
                     self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
@@ -815,8 +816,8 @@ impl Parser {
                     }
                     self.pos += 1;
                 }
-                Some(Unit::Hole(segment)) => {
-                    parts.push(ValuePart::Hole(segment));
+                Some(Unit::Interpolation(segment)) => {
+                    parts.push(ValuePart::Interpolation(segment));
                     self.pos += 1;
                 }
             }
@@ -834,7 +835,7 @@ impl Parser {
         let contexts = match kind {
             AttrKind::Refused(refusal) => {
                 for part in &parts {
-                    if let ValuePart::Hole(segment) = part {
+                    if let ValuePart::Interpolation(segment) = part {
                         self.refused(refusal, *segment, element, written);
                     }
                 }
@@ -849,17 +850,17 @@ impl Parser {
             AttrKind::MetaContent => {
                 self.meta_content
                     .extend(parts.iter().filter_map(|part| match part {
-                        ValuePart::Hole(segment) => Some(*segment),
+                        ValuePart::Interpolation(segment) => Some(*segment),
                         ValuePart::Literal(_) => None,
                     }));
                 Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>())
             }
         };
-        let whole = matches!(parts.as_slice(), [ValuePart::Hole(_)]);
-        if let (true, Some(contexts), [ValuePart::Hole(segment)]) =
+        let whole = matches!(parts.as_slice(), [ValuePart::Interpolation(_)]);
+        if let (true, Some(contexts), [ValuePart::Interpolation(segment)]) =
             (whole, &contexts, parts.as_slice())
         {
-            self.hole(
+            self.add_interpolation(
                 *segment,
                 contexts[0],
                 element.to_string(),
@@ -879,9 +880,9 @@ impl Parser {
         for (i, part) in parts.iter().enumerate() {
             match part {
                 ValuePart::Literal(text) => self.chunk.push_str(text),
-                ValuePart::Hole(segment) => {
+                ValuePart::Interpolation(segment) => {
                     if let Some(contexts) = &contexts {
-                        self.hole(
+                        self.add_interpolation(
                             *segment,
                             contexts[i],
                             element.to_string(),
@@ -895,10 +896,10 @@ impl Parser {
         self.chunk.push(quote);
     }
 
-    /// Refuses the holes in a value that starts with a fixed scheme a
-    /// hole can't be in: `javascript:` in any attribute, and in a URL
-    /// attribute any scheme the check wouldn't let a whole value have.
-    /// Returns whether it refused them.
+    /// Refuses the interpolations in a value that starts with a fixed
+    /// scheme an interpolation can't be in: `javascript:` in any attribute,
+    /// and in a URL attribute any scheme the check wouldn't let a whole
+    /// value have. Returns whether it refused them.
     fn scheme_refused(&mut self, url: bool, parts: &[ValuePart], attribute: &str) -> bool {
         let Some(ValuePart::Literal(start)) = parts.first() else {
             return false;
@@ -910,46 +911,48 @@ impl Parser {
         if !script && !(url && !url::ALLOWED.contains(&scheme.as_str())) {
             return false;
         }
-        let holes: Vec<usize> = parts
+        let interpolations: Vec<usize> = parts
             .iter()
             .filter_map(|part| match part {
-                ValuePart::Hole(segment) => Some(*segment),
+                ValuePart::Interpolation(segment) => Some(*segment),
                 ValuePart::Literal(_) => None,
             })
             .collect();
-        for &segment in &holes {
+        for &segment in &interpolations {
             let e = self.error(
                 "E0649",
-                format!("a hole can't be in this `{scheme}:` URL"),
-                hole_loc(segment),
+                format!("an interpolation can't be in this `{scheme}:` URL"),
+                locate_interpolation(segment),
                 &format!("after the fixed scheme `{scheme}:`"),
             );
             if script {
                 self.note(e, &format!("A `{scheme}:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there."));
                 self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
             } else {
-                self.note(e, &format!("A hole may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                self.note(e, &format!("An interpolation may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
                 self.help(
                     e,
                     &format!("serve the content from a URL of your own: `{attribute}=\"/files/{{name}}\"`"),
                 );
             }
         }
-        !holes.is_empty()
+        !interpolations.is_empty()
     }
 
     /// Each part's context in a URL attribute's value; `None` after
-    /// reporting a hole in a position that could change the scheme.
+    /// reporting an interpolation in a position that could change the
+    /// scheme.
     fn url_contexts(&mut self, parts: &[ValuePart], attribute: &str) -> Option<Vec<Context>> {
         let mut contexts = Vec::new();
         let mut prefix = String::new();
         let mut ok = true;
-        // `{a}:{b}`: the first hole's text and the `:` after it could
-        // make a scheme of their own, which the check on the first hole
-        // alone never sees, with every later hole inside it.
-        let scheme_from_hole = matches!(
+        // `{a}:{b}`: the first interpolation's text and the `:` after it
+        // could make a scheme of their own, which the check on the first
+        // interpolation alone never sees, with every later interpolation
+        // inside it.
+        let scheme_from_interpolation = matches!(
             parts,
-            [ValuePart::Hole(_), ValuePart::Literal(text), ..]
+            [ValuePart::Interpolation(_), ValuePart::Literal(text), ..]
                 if text.find([':', '/', '?', '#']).is_some_and(|at| text[at..].starts_with(':'))
         );
         for (i, part) in parts.iter().enumerate() {
@@ -958,23 +961,23 @@ impl Parser {
                     prefix.push_str(text);
                     Context::Attribute
                 }
-                ValuePart::Hole(_) if i == 0 => Context::UrlWhole,
-                ValuePart::Hole(segment) if scheme_from_hole => {
-                    self.scheme_after_hole(*segment, attribute, &prefix);
+                ValuePart::Interpolation(_) if i == 0 => Context::UrlWhole,
+                ValuePart::Interpolation(segment) if scheme_from_interpolation => {
+                    self.report_scheme_after_interpolation(*segment, attribute, &prefix);
                     ok = false;
                     Context::Attribute
                 }
-                ValuePart::Hole(segment) => {
-                    let after_hole = matches!(parts[i - 1], ValuePart::Hole(_));
+                ValuePart::Interpolation(segment) => {
+                    let after_interpolation = matches!(parts[i - 1], ValuePart::Interpolation(_));
                     let earlier = contexts.last().copied();
                     if prefix.contains(['?', '#']) {
                         Context::UrlQuery
-                    } else if (after_hole && earlier == Some(Context::UrlPath))
-                        || (!after_hole && prefix.contains(['/', ':']))
+                    } else if (after_interpolation && earlier == Some(Context::UrlPath))
+                        || (!after_interpolation && prefix.contains(['/', ':']))
                     {
                         Context::UrlPath
                     } else {
-                        self.ambiguous_url(*segment, attribute, &prefix, after_hole);
+                        self.ambiguous_url(*segment, attribute, &prefix, after_interpolation);
                         ok = false;
                         Context::Attribute
                     }
@@ -985,38 +988,44 @@ impl Parser {
         ok.then_some(contexts)
     }
 
-    fn ambiguous_url(&mut self, segment: usize, attribute: &str, prefix: &str, after_hole: bool) {
-        let shape = if after_hole {
+    fn ambiguous_url(
+        &mut self,
+        segment: usize,
+        attribute: &str,
+        prefix: &str,
+        after_interpolation: bool,
+    ) {
+        let shape = if after_interpolation {
             format!("{attribute}=\"{prefix}{{…}}{{…}}\"")
         } else {
             format!("{attribute}=\"{prefix}{{…}}\"")
         };
         let e = self.error(
             "E0643",
-            format!("a hole in a URL where it could change the scheme: `{shape}`"),
-            hole_loc(segment),
+            format!("an interpolation in a URL where it could change the scheme: `{shape}`"),
+            locate_interpolation(segment),
             "joined to what comes before it",
         );
-        self.note(e, "A URL hole has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
-        if after_hole {
-            self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
+        self.note(e, "A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
+        if after_interpolation {
+            self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
         } else {
-            self.help(e, &format!("put the whole URL in one hole, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
+            self.help(e, &format!("put the whole URL in one interpolation, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
         }
     }
 
-    fn scheme_after_hole(&mut self, segment: usize, attribute: &str, prefix: &str) {
+    fn report_scheme_after_interpolation(&mut self, segment: usize, attribute: &str, prefix: &str) {
         let e = self.error(
             "E0643",
-            format!("a hole in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
-            hole_loc(segment),
-            "the first hole and the `:` after it could make a scheme",
+            format!("an interpolation in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
+            locate_interpolation(segment),
+            "the first interpolation and the `:` after it could make a scheme",
         );
-        self.note(e, "A URL hole has only its own text checked for a scheme. Here the first hole and the `:` after it could still make one (`javascript` and `:`), and this hole's text would be inside it.");
-        self.help(e, &format!("join the parts in one hole, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
+        self.note(e, "A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.");
+        self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
     }
 
-    /// Refuses the holes in a `<meta content>` when the tag has
+    /// Refuses the interpolations in a `<meta content>` when the tag has
     /// `http-equiv`, which makes the browser act on the content.
     fn check_meta_content(&mut self, seen: &[(String, Loc)]) {
         let Some((_, http_equiv)) = seen.iter().find(|(name, _)| name == "http-equiv") else {
@@ -1026,8 +1035,9 @@ impl Parser {
         for segment in std::mem::take(&mut self.meta_content) {
             let e = self.error(
                 "E0642",
-                "a hole can't be in `content` when the `<meta>` tag has `http-equiv`".into(),
-                hole_loc(segment),
+                "an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`"
+                    .into(),
+                locate_interpolation(segment),
                 "this is fixed text with `http-equiv`",
             );
             self.secondary(
@@ -1043,10 +1053,10 @@ impl Parser {
         }
     }
 
-    /// The holes' contexts in an attribute a client library reads as
-    /// code (units `value`, `parts` long): `None` after refusing the
-    /// holes it would run, which in `hx-trigger` are all of them, since
-    /// one outside a filter could start a filter.
+    /// The interpolations' contexts in an attribute a client library reads
+    /// as code (units `value`, `parts` long): `None` after refusing the
+    /// interpolations it would run, which in `hx-trigger` are all of them,
+    /// since one outside a filter could start a filter.
     fn library_contexts(
         &mut self,
         attr: LibraryAttr,
@@ -1060,12 +1070,13 @@ impl Parser {
             .clone()
             .find(|&i| !matches!(self.units[i], Unit::Char { c, .. } if c.is_whitespace()));
         // htmx reads `hx-vals` as code when it starts with a fixed
-        // `js:` or `javascript:`, or when a hole there could make it so.
+        // `js:` or `javascript:`, or when an interpolation there could make
+        // it so.
         let literal: String = self.units[value.clone()]
             .iter()
             .map_while(|unit| match unit {
                 Unit::Char { c, .. } => Some(*c),
-                Unit::Hole(_) => None,
+                Unit::Interpolation(_) => None,
             })
             .collect();
         let literal = literal.trim_start();
@@ -1077,7 +1088,7 @@ impl Parser {
             .iter()
             .map(|unit| match unit {
                 Unit::Char { c, .. } => Some(*c),
-                Unit::Hole(_) => None,
+                Unit::Interpolation(_) => None,
             })
             .collect();
         let references = chars.iter().enumerate().any(|(i, c)| {
@@ -1120,13 +1131,13 @@ impl Parser {
                         _ => {}
                     }
                 }
-                Unit::Hole(segment) => {
+                Unit::Interpolation(segment) => {
                     refused = true;
                     // Outside a filter there is no code to read the value
                     // in, so the tag isn't rewritten around it.
                     let text = trigger && depth == 0;
-                    // A string that is just the hole goes with it, so the
-                    // read isn't quoted: `'{name}'`.
+                    // A string that is just the interpolation goes with it,
+                    // so the read isn't quoted: `'{name}'`.
                     let replace = match string {
                         _ if text => None,
                         None => Some((i, i)),
@@ -1142,11 +1153,12 @@ impl Parser {
                     let at_start = first == Some(i);
                     let json = attr.reading == Reading::Json && !script && !at_start;
                     let e = if text {
-                        let e = self.trigger_hole(attr, segment, element, attribute);
+                        let e =
+                            self.report_trigger_interpolation(attr, segment, element, attribute);
                         self.data_help.trigger.get_or_insert((e, value.clone()));
                         e
                     } else {
-                        self.library_hole(
+                        self.report_library_interpolation(
                             attr,
                             segment,
                             attribute,
@@ -1162,9 +1174,9 @@ impl Parser {
                     let pending = &mut self.data_help;
                     pending.error.get_or_insert(e);
                     pending.reads.push(PendingRead {
-                        hole: segment,
-                        // A value that is a hole from the start has no
-                        // fixed code to read it in.
+                        interpolation: segment,
+                        // A value that is an interpolation from the start
+                        // has no fixed code to read it in.
                         replace: replace.filter(|_| {
                             !references && !(attr.reading == Reading::Json && at_start)
                         }),
@@ -1183,9 +1195,9 @@ impl Parser {
         }
     }
 
-    /// Reports a hole in `hx-trigger` outside a filter, which isn't
-    /// code but could start a filter. Returns the error's index.
-    fn trigger_hole(
+    /// Reports an interpolation in `hx-trigger` outside a filter, which
+    /// isn't code but could start a filter. Returns the error's index.
+    fn report_trigger_interpolation(
         &mut self,
         attr: LibraryAttr,
         segment: usize,
@@ -1195,8 +1207,8 @@ impl Parser {
         let library = attr.library.name();
         let e = self.error(
             "E0656",
-            format!("a hole in `{attribute}` could add a filter that runs as JavaScript"),
-            hole_loc(segment),
+            format!("an interpolation in `{attribute}` could add a filter that runs as JavaScript"),
+            locate_interpolation(segment),
             &format!("a value with `[` here would start a filter {library} runs as code"),
         );
         self.note(e, &format!("Escaping leaves `[` and `]` alone, and {library} runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run."));
@@ -1219,11 +1231,11 @@ impl Parser {
         e
     }
 
-    /// Reports a hole a client library would run, or (`json`) read as
-    /// JSON it could rewrite; `within` is what it's in, and `leading`
-    /// says it starts a JSON value, where it could add `js:`. Returns
-    /// the error's index.
-    fn library_hole(
+    /// Reports an interpolation a client library would run, or (`json`)
+    /// read as JSON it could rewrite; `within` is what it's in, and
+    /// `leading` says it starts a JSON value, where it could add `js:`.
+    /// Returns the error's index.
+    fn report_library_interpolation(
         &mut self,
         attr: LibraryAttr,
         segment: usize,
@@ -1236,26 +1248,26 @@ impl Parser {
         let dataset = attr.library.dataset();
         let (message, label) = if json {
             (
-                format!("a hole in `{attribute}` could rewrite its JSON"),
+                format!("an interpolation in `{attribute}` could rewrite its JSON"),
                 format!("{library} reads this attribute as JSON"),
             )
         } else if attr.reading == Reading::Trigger {
             (
-                format!("a hole in a filter in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in a filter in `{attribute}` would run as JavaScript"),
                 format!("{library} runs the filter in `[…]` as code"),
             )
         } else if leading {
             (
-                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code when it starts with `js:`"),
             )
         } else {
             (
-                format!("a hole in `{attribute}` would run as JavaScript"),
+                format!("an interpolation in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code"),
             )
         };
-        let e = self.error("E0656", message, hole_loc(segment), &label);
+        let e = self.error("E0656", message, locate_interpolation(segment), &label);
         let note = if json {
             let (key, sends) = if attribute.to_ascii_lowercase().ends_with("hx-headers") {
                 ("X-Role", "a header")
@@ -1298,9 +1310,9 @@ impl Parser {
         e
     }
 
-    /// Gives the first error for a hole a client library would run the
-    /// tag rewritten to read every such hole from `data-*` attributes,
-    /// now that the tag (from unit `lt`) has been read.
+    /// Gives the first error for an interpolation a client library would
+    /// run the tag rewritten to read every such interpolation from `data-*`
+    /// attributes, now that the tag (from unit `lt`) has been read.
     fn finish_data_help(&mut self, lt: usize, name: &str, seen: &[(String, Loc)]) {
         let pending = std::mem::take(&mut self.data_help);
         let at = |parser: &Self, i: usize| parser.loc(i, i + 1);
@@ -1326,7 +1338,7 @@ impl Parser {
                 .reads
                 .iter()
                 .map(|read| DataRead {
-                    hole: read.hole,
+                    interpolation: read.interpolation,
                     replace: read
                         .replace
                         .map(|(from, to)| (at(self, from), at(self, to))),
@@ -1344,12 +1356,12 @@ impl Parser {
     }
 
     fn refused(&mut self, refusal: Refusal, segment: usize, element: &str, attribute: &str) {
-        let at = hole_loc(segment);
+        let at = locate_interpolation(segment);
         match refusal {
             Refusal::Handler => {
                 let e = self.error(
                     "E0637",
-                    format!("a hole can't be in an `{attribute}` attribute"),
+                    format!("an interpolation can't be in an `{attribute}` attribute"),
                     at,
                     "inside an event handler",
                 );
@@ -1362,7 +1374,7 @@ impl Parser {
             Refusal::Style => {
                 let e = self.error(
                     "E0638",
-                    "a hole can't be in a `style` attribute".into(),
+                    "an interpolation can't be in a `style` attribute".into(),
                     at,
                     "inside CSS",
                 );
@@ -1375,17 +1387,17 @@ impl Parser {
             Refusal::UrlList => {
                 let e = self.error(
                     "E0640",
-                    format!("a hole can't be in the `{attribute}` attribute"),
+                    format!("an interpolation can't be in the `{attribute}` attribute"),
                     at,
                     "inside a list of URLs",
                 );
-                self.note(e, &format!("`{attribute}` holds a list of URLs, and one hole could hold several; each URL needs its own scheme check. Not supported yet."));
+                self.note(e, &format!("`{attribute}` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet."));
                 if attribute.eq_ignore_ascii_case("ping") {
                     // A link has no single-URL attribute to ping one.
                     self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
                 } else {
                     // A `<link>` loads its `href` as the page's own, so
-                    // a hole starting it takes a `ResourceUrl`.
+                    // an interpolation starting it takes a `ResourceUrl`.
                     let single = if element == "link" {
                         "`href=\"{url}\"`, `url` a `ResourceUrl`"
                     } else {
@@ -1400,7 +1412,7 @@ impl Parser {
             Refusal::Srcdoc => {
                 let e = self.error(
                     "E0641",
-                    "a hole can't be in a `srcdoc` attribute".into(),
+                    "an interpolation can't be in a `srcdoc` attribute".into(),
                     at,
                     "inside a document in an attribute",
                 );
@@ -1410,7 +1422,7 @@ impl Parser {
             Refusal::Decoding => {
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in an `{attribute}` attribute"),
+                    format!("an interpolation can't be in an `{attribute}` attribute"),
                     at,
                     "this attribute is fixed text",
                 );
@@ -1420,7 +1432,9 @@ impl Parser {
             Refusal::Interpreter => {
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in the `{attribute}` attribute of `<{element}>`"),
+                    format!(
+                        "an interpolation can't be in the `{attribute}` attribute of `<{element}>`"
+                    ),
                     at,
                     "this attribute is fixed text",
                 );
@@ -1438,7 +1452,9 @@ impl Parser {
                 let target = attribute.eq_ignore_ascii_case("attributename");
                 let e = self.error(
                     "E0642",
-                    format!("a hole can't be in the `{attribute}` attribute of `<{svg_name}>`"),
+                    format!(
+                        "an interpolation can't be in the `{attribute}` attribute of `<{svg_name}>`"
+                    ),
                     at,
                     if target {
                         "this chooses what the animation sets"
@@ -1460,8 +1476,8 @@ impl Parser {
     }
 
     /// The body of `<script>`/`<style>` (raw text) or `<textarea>`/
-    /// `<title>` (text with holes), up to its end tag. `json` is set for
-    /// a `<script>` whose `type` names JSON.
+    /// `<title>` (text with interpolations), up to its end tag. `json` is
+    /// set for a `<script>` whose `type` names JSON.
     fn raw_text(&mut self, name: &str, escapable: bool, json: Option<&JsonType>) {
         let whole = json
             .filter(|json| json.exact)
@@ -1475,18 +1491,24 @@ impl Parser {
                 {
                     return;
                 }
-                Some(Unit::Hole(segment)) if whole == Some(segment) => {
+                Some(Unit::Interpolation(segment)) if whole == Some(segment) => {
                     self.pos += 1;
-                    self.hole(segment, Context::JsonScript, name.to_string(), None, None);
+                    self.add_interpolation(
+                        segment,
+                        Context::JsonScript,
+                        name.to_string(),
+                        None,
+                        None,
+                    );
                 }
                 Some(Unit::Char { c, .. }) => {
                     self.chunk.push(c);
                     self.pos += 1;
                 }
-                Some(Unit::Hole(segment)) => {
+                Some(Unit::Interpolation(segment)) => {
                     self.pos += 1;
                     if escapable {
-                        self.hole(
+                        self.add_interpolation(
                             segment,
                             Context::EscapableText,
                             name.to_string(),
@@ -1497,20 +1519,20 @@ impl Parser {
                     }
                     let open = self.open.last().map(|o| o.loc.clone());
                     match json {
-                        Some(json) => self.json_hole(json, segment, open),
-                        None => self.code_hole(name, segment, open),
+                        Some(json) => self.refuse_json_interpolation(json, segment, open),
+                        None => self.refuse_code_interpolation(name, segment, open),
                     }
                 }
             }
         }
     }
 
-    /// The hole that is a JSON `<script>`'s whole body, from just after
-    /// its start tag: JSON's own whitespace may stand around it, and
+    /// The interpolation that is a JSON `<script>`'s whole body, from just
+    /// after its start tag: JSON's own whitespace may stand around it, and
     /// nothing else may.
     fn json_body(&self, name: &str) -> Option<usize> {
         let mut ahead = 0;
-        let mut hole = None;
+        let mut interpolation = None;
         loop {
             match self.unit(ahead)? {
                 Unit::Char {
@@ -1520,36 +1542,38 @@ impl Parser {
                 Unit::Char { c: '<', .. }
                     if self.char(ahead + 1) == Some('/') && self.closes_raw_text(ahead, name) =>
                 {
-                    return hole;
+                    return interpolation;
                 }
-                Unit::Hole(segment) if hole.is_none() => hole = Some(segment),
+                Unit::Interpolation(segment) if interpolation.is_none() => {
+                    interpolation = Some(segment)
+                }
                 _ => return None,
             }
             ahead += 1;
         }
     }
 
-    /// Refuses a hole in a JSON `<script>` that isn't its whole body, or
-    /// whose `type` has more than the JSON type in it.
-    fn json_hole(&mut self, json: &JsonType, segment: usize, open: Option<Loc>) {
+    /// Refuses an interpolation in a JSON `<script>` that isn't its whole
+    /// body, or whose `type` has more than the JSON type in it.
+    fn refuse_json_interpolation(&mut self, json: &JsonType, segment: usize, open: Option<Loc>) {
         let (written, named) = (&json.written, json.named);
         let e = if json.exact {
             let e = self.error(
                 "E0635",
-                "a hole can only be the whole body of a JSON `<script>`".into(),
-                hole_loc(segment),
+                "an interpolation can only be the whole body of a JSON `<script>`".into(),
+                locate_interpolation(segment),
                 "part of the JSON",
             );
-            self.note(e, "A hole that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
+            self.note(e, "An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
             e
         } else {
             let e = self.error(
                 "E0635",
-                format!("a hole can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
-                hole_loc(segment),
+                format!("an interpolation can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
+                locate_interpolation(segment),
                 "inside the script",
             );
-            self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and a hole is taken as JSON only under the type alone."));
+            self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and an interpolation is taken as JSON only under the type alone."));
             e
         };
         if let Some(open) = open {
@@ -1559,11 +1583,12 @@ impl Parser {
                 &format!("`<script type=\"{written}\">` opened here"),
             );
         }
-        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the hole the body: `<script type=\"{named}\">{{data}}</script>`"));
+        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type=\"{named}\">{{data}}</script>`"));
     }
 
-    /// Refuses a hole inside `<script>` or `<style>`, opened at `open`.
-    fn code_hole(&mut self, name: &str, segment: usize, open: Option<Loc>) {
+    /// Refuses an interpolation inside `<script>` or `<style>`, opened at
+    /// `open`.
+    fn refuse_code_interpolation(&mut self, name: &str, segment: usize, open: Option<Loc>) {
         let (code, what, help) = if name == "script" {
             (
                 "E0635",
@@ -1579,8 +1604,8 @@ impl Parser {
         };
         let e = self.error(
             code,
-            format!("a hole can't be inside `<{name}>`"),
-            hole_loc(segment),
+            format!("an interpolation can't be inside `<{name}>`"),
+            locate_interpolation(segment),
             &format!("inside {what}"),
         );
         if let Some(open) = open {
@@ -1589,7 +1614,7 @@ impl Parser {
         self.note(
             e,
             &format!(
-                "Escaping can't make data safe inside {what}, so holes aren't allowed in `<{name}>` yet."
+                "Escaping can't make data safe inside {what}, so interpolations aren't allowed in `<{name}>` yet."
             ),
         );
         self.help(e, help);
@@ -1611,8 +1636,8 @@ impl Parser {
     fn end_tag(&mut self) {
         let lt = self.pos;
         self.pos += 2;
-        if let Some(segment) = self.hole_at(0) {
-            self.tag_name_hole(segment);
+        if let Some(segment) = self.find_interpolation_at(0) {
+            self.report_tag_name_interpolation(segment);
             self.take_while(|c| c != '>');
             self.pos += 1;
             return;
@@ -1636,8 +1661,8 @@ impl Parser {
             return;
         }
         let name_loc = self.loc(name_start, self.pos);
-        if let Some(segment) = self.hole_at(0) {
-            self.tag_name_hole(segment);
+        if let Some(segment) = self.find_interpolation_at(0) {
+            self.report_tag_name_interpolation(segment);
             self.pos += 1;
         }
         let space = self.take_while(|c| c.is_whitespace());
@@ -1760,15 +1785,18 @@ impl Parser {
                     self.help(e, "end the comment with `-->`");
                     return;
                 }
-                Some(Unit::Hole(segment)) => {
+                Some(Unit::Interpolation(segment)) => {
                     let e = self.error(
                         "E0639",
-                        "a hole can't be inside a comment".into(),
-                        hole_loc(segment),
+                        "an interpolation can't be inside a comment".into(),
+                        locate_interpolation(segment),
                         "inside `<!-- … -->`",
                     );
                     self.note(e, "Comments are sent to the browser as written; data in them has no escaping that works for every browser.");
-                    self.help(e, "remove the hole, or move it outside the comment");
+                    self.help(
+                        e,
+                        "remove the interpolation, or move it outside the comment",
+                    );
                     self.pos += 1;
                     content_start = self.pos;
                 }
@@ -1846,11 +1874,11 @@ impl Parser {
                         return;
                     }
                 }
-                Some(Unit::Hole(segment)) => {
+                Some(Unit::Interpolation(segment)) => {
                     let e = self.error(
                         "E0639",
-                        "a hole can't be inside a doctype".into(),
-                        hole_loc(segment),
+                        "an interpolation can't be inside a doctype".into(),
+                        locate_interpolation(segment),
                         "inside `<!doctype …>`",
                     );
                     self.note(e, "The doctype is fixed text.");
@@ -1900,16 +1928,16 @@ struct JsonType {
     written: String,
     /// The JSON type it names, lowercase.
     named: &'static str,
-    /// Whether it is that type and nothing more, which a hole as the
-    /// whole body needs.
+    /// Whether it is that type and nothing more, which an interpolation as
+    /// the whole body needs.
     exact: bool,
 }
 
-/// What a `<script>`'s `type` says about JSON. A hole may be the body
-/// only when it is `application/json` or `application/ld+json`, in any
+/// What a `<script>`'s `type` says about JSON. An interpolation may be the
+/// body only when it is `application/json` or `application/ld+json`, in any
 /// case (HTML matches a MIME type that way), with nothing around it;
 /// with spaces or parameters too it still names JSON, which the
-/// message for a hole there says.
+/// message for an interpolation there says.
 fn json_type(written: &str) -> Option<JsonType> {
     let essence = written.split(';').next().unwrap_or_default();
     let essence = essence.trim_matches(|c: char| c.is_ascii_whitespace());
@@ -1923,7 +1951,7 @@ fn json_type(written: &str) -> Option<JsonType> {
     })
 }
 
-fn hole_loc(segment: usize) -> Loc {
+fn locate_interpolation(segment: usize) -> Loc {
     Loc {
         segment,
         range: 0..0,

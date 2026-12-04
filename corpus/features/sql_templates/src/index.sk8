@@ -4,15 +4,15 @@
 
 import @skate.sql [Sql, sql];
 
-// A value in a hole becomes a bound parameter, never part of the SQL
-// text, so a value that looks like SQL stays a value.
+// A value in an interpolation becomes a bound parameter, never part of
+// the SQL text, so a value that looks like SQL stays a value.
 constant byName = (name: string): Sql => sql`SELECT * FROM users WHERE name = {name}`;
 
 // Text, numbers, a `decimal`, a `boolean` and `null` can all be bound.
 constant types = (): Sql => sql`SELECT {1}, {2.50}, {true}, {null}`;
 
 // `"{x}"` is a quoted identifier, with `"` doubled, and after an
-// `ORDER BY` item a hole is a sort direction.
+// `ORDER BY` item an interpolation is a sort direction.
 constant sorted = (column: string, direction: 'ASC' | 'DESC'): Sql =>
     sql`SELECT * FROM users ORDER BY "{column}" {direction}`;
 
@@ -40,7 +40,8 @@ constant logged = (name: string): string => `running {byName(name)}`;
 constant shownUnusable = (direction: string): string =>
     `{sql`SELECT * FROM users ORDER BY name {direction}`}`;
 
-// A query or nothing: `null` shows as nothing, as it does in any hole.
+// A query or nothing: `null` shows as nothing, as it does in any
+// interpolation.
 constant shownOrNothing = (query: Sql | null): string => `[{query}]`;
 
 export constant main = (): {

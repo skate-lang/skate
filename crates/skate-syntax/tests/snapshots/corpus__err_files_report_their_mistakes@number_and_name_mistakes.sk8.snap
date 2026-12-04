@@ -143,7 +143,7 @@ error[E0022]: this placeholder isn't written correctly
 13 │ constant query = sql`SELECT * FROM users WHERE created > {$ since}`;
    │                                                          ━━━━━━━━━ expected `{$name}`
    │
-   ╰ note: A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use a hole without `$`: `{dueDate}`.
+   ╰ note: A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use an interpolation without `$`: `{dueDate}`.
 
 
 ----- tree -----
@@ -374,13 +374,13 @@ SOURCE_FILE@0..414
       TEMPLATE_START@365..366 "`"
       TEMPLATE_FRAGMENT@366..402
         TEMPLATE_TEXT@366..402 "SELECT * FROM users WHERE created > "
-      TEMPLATE_HOLE@402..411
-        HOLE_START@402..403 "{"
+      TEMPLATE_INTERPOLATION@402..411
+        INTERPOLATION_START@402..403 "{"
         ERROR@403..410
           ERROR@403..404 "$"
           WHITESPACE@404..405 " "
           IDENT@405..410 "since"
-        HOLE_END@410..411 "}"
+        INTERPOLATION_END@410..411 "}"
       TEMPLATE_END@411..412 "`"
     SEMICOLON@412..413 ";"
   WHITESPACE@413..414 "\n"

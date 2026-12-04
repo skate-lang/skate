@@ -1,31 +1,32 @@
-//! The `sql` language's tokenizer: what each hole in a SQL template is.
+//! The `sql` language's tokenizer: what each interpolation in a SQL
+//! template is.
 //!
 //! It doesn't parse SQL or know the schema. It follows the text far
-//! enough to know where each hole sits: in plain SQL (a value to bind, or
-//! a query to splice), inside `"…"` (an identifier), right after an
-//! `ORDER BY` item (a sort direction), or somewhere no value can go
+//! enough to know where each interpolation sits: in plain SQL (a value to
+//! bind, or a query to splice), inside `"…"` (an identifier), right after
+//! an `ORDER BY` item (a sort direction), or somewhere no value can go
 //! safely (inside `'…'`, a comment, after a `$`). Errors point into the
 //! template's segments by [`Loc`].
 
 use std::ops::Range;
 
-/// A template's parts: unescaped text, holes and placeholders. A hole
-/// or placeholder always has a text segment on each side.
+/// A template's parts: unescaped text, interpolations and placeholders. An
+/// interpolation or placeholder always has a text segment on each side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Segment<'a> {
     Text(&'a str),
-    Hole,
+    Interpolation,
     Placeholder,
 }
 
-/// A byte range in a text segment, or (empty) a whole hole.
+/// A byte range in a text segment, or (empty) a whole interpolation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Loc {
     pub segment: usize,
     pub range: Range<usize>,
 }
 
-/// Where a hole sits.
+/// Where an interpolation sits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
     /// Plain SQL: a value is bound, a query spliced in.
@@ -39,7 +40,7 @@ pub(crate) enum Place {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Item {
     Text(String),
-    Hole { segment: usize, place: Place },
+    Interpolation { segment: usize, place: Place },
     Placeholder { segment: usize },
 }
 
@@ -66,7 +67,7 @@ enum State {
     /// In `/* … */`, opened at this unit, this many levels deep: Postgres
     /// nests block comments, so `/* a /* b */ c */` is one comment. Read
     /// as SQLite does (unnested), the `c */` would be live SQL that the
-    /// server never runs, and a hole there would look live.
+    /// server never runs, and an interpolation there would look live.
     BlockComment(usize, u32),
     /// In `E'…'` (Postgres's escaped text), opened at this unit: a `\`
     /// takes the next character with it, so `\'` doesn't end the text.
@@ -89,7 +90,7 @@ enum Last {
 #[derive(Debug, Clone, Copy)]
 enum Unit {
     Char { c: char, segment: usize, at: usize },
-    Hole(usize),
+    Interpolation(usize),
     Placeholder(usize),
 }
 
@@ -119,7 +120,7 @@ pub(crate) fn tokenize(segments: &[Segment<'_>]) -> (Vec<Item>, Vec<SqlError>) {
                         .map(|(at, c)| Unit::Char { c, segment, at }),
                 )
             }
-            Segment::Hole => units.push(Unit::Hole(segment)),
+            Segment::Interpolation => units.push(Unit::Interpolation(segment)),
             Segment::Placeholder => units.push(Unit::Placeholder(segment)),
         }
     }
@@ -164,8 +165,8 @@ impl Tokenizer {
         while let Some(unit) = self.units.get(self.pos).copied() {
             match unit {
                 Unit::Char { c, .. } => self.char(c),
-                Unit::Hole(segment) => self.hole(segment, false),
-                Unit::Placeholder(segment) => self.hole(segment, true),
+                Unit::Interpolation(segment) => self.read_value(segment, false),
+                Unit::Placeholder(segment) => self.read_value(segment, true),
             }
         }
         self.end_word();
@@ -238,7 +239,7 @@ impl Tokenizer {
                 segment: *segment,
                 range: *at..*at + c.len_utf8(),
             },
-            Some(Unit::Hole(segment) | Unit::Placeholder(segment)) => Loc {
+            Some(Unit::Interpolation(segment) | Unit::Placeholder(segment)) => Loc {
                 segment: *segment,
                 range: 0..0,
             },
@@ -394,7 +395,7 @@ impl Tokenizer {
         match c {
             '\'' if escaped => self.state = State::EscapedText(self.pos),
             '\'' => self.state = State::Text(self.pos),
-            // A `$` before a hole is E0661's, in `hole`.
+            // A `$` before an interpolation is E0661's, in `read_value`.
             '$' if matches!(self.units.get(self.pos + 1), Some(Unit::Char { .. })) => {
                 let (word, closed) = self.dollar_word();
                 let starts_with_digit = word.chars().next().is_some_and(|c| c.is_ascii_digit());
@@ -417,20 +418,20 @@ impl Tokenizer {
                         format!("`${word}` in a SQL template"),
                         loc,
                         "a parameter marker",
-                        "Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.",
-                        Some("put the value in a hole: `WHERE id = {id}`".into()),
+                        "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                        Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                         None,
                     );
                 }
             }
             '"' => {
-                // `"{x}"`: the hole is the whole identifier and writes
-                // the quotes itself.
-                if let Some(Unit::Hole(segment)) = self.units.get(self.pos + 1).copied()
+                // `"{x}"`: the interpolation is the whole identifier and
+                // writes the quotes itself.
+                if let Some(Unit::Interpolation(segment)) = self.units.get(self.pos + 1).copied()
                     && self.peek(2) == Some('"')
                 {
                     self.pos += 3;
-                    self.push_hole(segment, Place::Identifier);
+                    self.push_interpolation(segment, Place::Identifier);
                     self.last = Last::Item;
                     return;
                 }
@@ -468,8 +469,8 @@ impl Tokenizer {
                     "`?` in a SQL template".into(),
                     loc,
                     "a parameter marker",
-                    "Values go in holes, and each is bound as a parameter for you; the template's own text can't name parameters.",
-                    Some("put the value in a hole: `WHERE id = {id}`".into()),
+                    "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                    Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                     None,
                 );
             }
@@ -498,19 +499,28 @@ impl Tokenizer {
         self.previous_word = word;
     }
 
-    fn hole(&mut self, segment: usize, placeholder: bool) {
+    fn read_value(&mut self, segment: usize, placeholder: bool) {
         self.end_word();
-        let what = if placeholder { "placeholder" } else { "hole" };
+        let what = if placeholder {
+            "placeholder"
+        } else {
+            "interpolation"
+        };
+        let a_what = if placeholder {
+            "a placeholder"
+        } else {
+            "an interpolation"
+        };
         match self.state {
             State::Plain => {
                 if self.text.ends_with('$') && self.pos > 0 {
                     let dollar = self.loc(self.pos - 1);
                     self.error(
                         "E0661",
-                        format!("`$` before a {what} in a SQL template"),
+                        format!("`$` before {a_what} in a SQL template"),
                         dollar.clone(),
                         "this `$`",
-                        "In SQL a `$` before a value is never valid; a hole is written `{value}`, without `$` (which is JavaScript's template syntax).",
+                        "In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax).",
                         None,
                         Some(("remove the `$`".into(), vec![(dollar, String::new())])),
                     );
@@ -522,10 +532,10 @@ impl Tokenizer {
                         self.error(
                             "E0665",
                             "a placeholder can't be a sort direction".into(),
-                            hole_loc(segment),
+                            locate_interpolation(segment),
                             "after an `ORDER BY` item",
                             "A placeholder's value is bound as a parameter, and a parameter can't be `ASC` or `DESC`.",
-                            Some("use a hole with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`".into()),
+                            Some("use an interpolation with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`".into()),
                             None,
                         );
                     } else {
@@ -538,7 +548,7 @@ impl Tokenizer {
                     } else {
                         Place::Value
                     };
-                    self.push_hole(segment, place);
+                    self.push_interpolation(segment, place);
                 }
                 self.last = Last::Item;
             }
@@ -559,15 +569,15 @@ impl Tokenizer {
                     (
                         None,
                         Some(
-                            "put the whole value in the hole, built in Skate: `LIKE {`%{term}%`}`"
+                            "put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`"
                                 .to_string(),
                         ),
                     )
                 };
                 self.error(
                     "E0660",
-                    format!("a {what} can't be inside a `'…'` SQL text"),
-                    hole_loc(segment),
+                    format!("{a_what} can't be inside a `'…'` SQL text"),
+                    locate_interpolation(segment),
                     "inside quotes",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
                     help,
@@ -578,22 +588,22 @@ impl Tokenizer {
                 let (message, help) = if placeholder {
                     (
                         "a placeholder can't be an identifier".to_string(),
-                        "use a hole for a name chosen when the query is built: `\"{column}\"`"
+                        "use an interpolation for a name chosen when the query is built: `\"{column}\"`"
                             .to_string(),
                     )
                 } else {
                     (
-                        "a hole is only part of a `\"…\"` identifier".to_string(),
-                        "make the hole the whole identifier, built in Skate: `\"{prefix + name}\"`"
+                        "an interpolation is only part of a `\"…\"` identifier".to_string(),
+                        "make the interpolation the whole identifier, built in Skate: `\"{prefix + name}\"`"
                             .to_string(),
                     )
                 };
                 self.error(
                     if placeholder { "E0665" } else { "E0663" },
                     message,
-                    hole_loc(segment),
+                    locate_interpolation(segment),
                     "inside `\"…\"`",
-                    "An identifier from a hole is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
+                    "An identifier from an interpolation is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
                     Some(help),
                     None,
                 );
@@ -601,19 +611,19 @@ impl Tokenizer {
             State::EscapedText(_) | State::DollarText(_) => {
                 self.error(
                     "E0660",
-                    format!("a {what} can't be inside a SQL text"),
-                    hole_loc(segment),
+                    format!("{a_what} can't be inside a SQL text"),
+                    locate_interpolation(segment),
                     "inside a text",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
-                    Some("put the whole value in the hole, built in Skate".into()),
+                    Some("put the whole value in the interpolation, built in Skate".into()),
                     None,
                 );
             }
             State::LineComment | State::BlockComment(..) => {
                 self.error(
                     "E0664",
-                    format!("a {what} can't be inside a SQL comment"),
-                    hole_loc(segment),
+                    format!("{a_what} can't be inside a SQL comment"),
+                    locate_interpolation(segment),
                     "inside a comment",
                     "A comment is never run, so a value there does nothing; it would only look as if it did.",
                     Some(format!("move the {what} out of the comment, or remove it")),
@@ -624,9 +634,9 @@ impl Tokenizer {
         self.pos += 1;
     }
 
-    fn push_hole(&mut self, segment: usize, place: Place) {
+    fn push_interpolation(&mut self, segment: usize, place: Place) {
         self.flush();
-        self.items.push(Item::Hole { segment, place });
+        self.items.push(Item::Interpolation { segment, place });
     }
 
     fn flush(&mut self) {
@@ -636,7 +646,7 @@ impl Tokenizer {
     }
 }
 
-fn hole_loc(segment: usize) -> Loc {
+fn locate_interpolation(segment: usize) -> Loc {
     Loc {
         segment,
         range: 0..0,
@@ -647,7 +657,7 @@ fn hole_loc(segment: usize) -> Loc {
 mod tests {
     use super::*;
 
-    /// `{}` is a hole and `{$}` a placeholder.
+    /// `{}` is an interpolation and `{$}` a placeholder.
     fn run(template: &str) -> String {
         let mut segments = Vec::new();
         let mut rest = template;
@@ -662,7 +672,7 @@ mod tests {
                 segments.push(Segment::Placeholder);
                 rest = &rest[at + 3..];
             } else {
-                segments.push(Segment::Hole);
+                segments.push(Segment::Interpolation);
                 rest = &rest[at + 2..];
             }
         }
@@ -672,7 +682,7 @@ mod tests {
         for item in items {
             out.push_str(&match item {
                 Item::Text(text) => format!("[{text}]"),
-                Item::Hole { place, .. } => format!("<{place:?}>"),
+                Item::Interpolation { place, .. } => format!("<{place:?}>"),
                 Item::Placeholder { .. } => "<$>".to_string(),
             });
         }
@@ -757,12 +767,12 @@ mod tests {
     }
 
     /// Postgres reads these differently from SQLite; each was a way for
-    /// a hole to look live while the server treats it as text or a
-    /// comment, or for a value's text to end what it's in.
+    /// an interpolation to look live while the server treats it as text or
+    /// a comment, or for a value's text to end what it's in.
     #[test]
     fn postgres_texts_and_comments() {
         // Nested comments: the second `*/` closes the outer one, so the
-        // hole is inside the comment, not after it.
+        // interpolation is inside the comment, not after it.
         assert_eq!(
             run("SELECT 1 /* a /* b */ \"{}\" */"),
             "[SELECT 1 /* a /* b */ \"\" */] E0664"
@@ -771,7 +781,7 @@ mod tests {
             run("SELECT 1 /* a /* b */ c */ WHERE x = {}"),
             "[SELECT 1 /* a /* b */ c */ WHERE x = ]<Value>"
         );
-        // `E'…'`: `\'` doesn't close it, so the hole is inside.
+        // `E'…'`: `\'` doesn't close it, so the interpolation is inside.
         assert_eq!(run("SELECT E'it\\'s {}'"), "[SELECT E'it\\'s '] E0660");
         assert_eq!(
             run("SELECT E'a\\nb' WHERE x = {}"),

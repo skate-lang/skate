@@ -416,7 +416,13 @@ fn rewrite(
             } else if position == "index"
                 || matches!(
                     parent,
-                    Some(ARG_LIST | TEMPLATE_HOLE | OBJECT_FIELD | ARRAY_EXPR | BINDING_DECL)
+                    Some(
+                        ARG_LIST
+                            | TEMPLATE_INTERPOLATION
+                            | OBJECT_FIELD
+                            | ARRAY_EXPR
+                            | BINDING_DECL
+                    )
                 )
             {
                 position.to_string()

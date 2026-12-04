@@ -8,6 +8,6 @@ A description of Skate as currently designed. Skate is young: this document will
 
 ## Status {#status}
 
-**Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what a hole does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
+**Provisional** (may change once real Skate code exists): errors as values; `try` for passing failures on; `fail`; `else if`; `string` as `Text<{}>`; what an interpolation does depending on its value's type; fractional literals defaulting to `decimal`; unions of a single primitive kind; operator hooks that can't fail; named arguments only on direct calls; automatic `Data`; no shadowing; nominal records with structural unions; the `tryMap` family; the concurrency model.
 
 **Not designed yet:** hooks for types you don't own; stored data that no longer decodes after a reload; background jobs; compiled mode's memory model; calling native libraries. [`planned-features.md`](planned-features.md) lists what's planned and what's being considered.

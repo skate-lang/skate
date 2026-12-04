@@ -1,9 +1,9 @@
 // External scanner for Skate template literals.
 //
-// Template text runs up to the next backtick, `{` (a hole or placeholder)
-// or backslash (an escape, lexed by the grammar). Scanning it here, rather
-// than with a regex in the grammar, stops tree-sitter from treating
-// whitespace or `//` inside the text as extras.
+// Template text runs up to the next backtick, `{` (an interpolation or
+// placeholder) or backslash (an escape, lexed by the grammar). Scanning
+// it here, rather than with a regex in the grammar, stops tree-sitter
+// from treating whitespace or `//` inside the text as extras.
 
 #include "tree_sitter/parser.h"
 

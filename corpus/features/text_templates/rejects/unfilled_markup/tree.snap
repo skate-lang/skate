@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a page with placeholders still open can't be shown in a text hole"
+description: "a page with placeholders still open can't be shown in a text interpolation"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a page with placeholders still open can't be shown in a text hole"
+  COMMENT "// feature: a page with placeholders still open can't be shown in a text interpolation"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -33,17 +33,17 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A hole takes a template of another language as a finished thing, and"
+    COMMENT "// An interpolation takes a template of another language as a finished"
     WHITESPACE "\n"
-    COMMENT "// shows it as its own text. One with placeholders left isn't finished,"
+    COMMENT "// thing, and shows it as its own text. One with placeholders left isn't"
     WHITESPACE "\n"
-    COMMENT "// so it is refused with the `fill` that finishes it -- rather than"
+    COMMENT "// finished, so it is refused with the `fill` that finishes it -- rather"
     WHITESPACE "\n"
-    COMMENT "// having its placeholders quietly become the text template's, which is"
+    COMMENT "// than having its placeholders quietly become the text template's,"
     WHITESPACE "\n"
-    COMMENT "// what a *text* template in a hole does, because that one is still"
+    COMMENT "// which is what a *text* template in an interpolation does, because"
     WHITESPACE "\n"
-    COMMENT "// being built."
+    COMMENT "// that one is still being built."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -122,15 +122,15 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "row: "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             NAME_REF
               IDENT "item"
             ARG_LIST
               L_PAREN "("
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"

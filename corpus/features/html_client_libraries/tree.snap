@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute"
+description: "a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; interpolations in htmx's attributes that aren't code are escaped as any attribute"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute"
+  COMMENT "// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; interpolations in htmx's attributes that aren't code are escaped as any attribute"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -74,11 +74,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<button data-name=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "name"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" x-on:click=\"greet($el.dataset.name)\">Greet</button>"
         TEMPLATE_END "`"
@@ -126,11 +126,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<button hx-post=\"/like\" data-id=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "id"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" hx-vals='js:\\{\"id\": this.dataset.id}'>Like</button>"
         TEMPLATE_END "`"
@@ -178,22 +178,22 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<body data-token=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "token"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" hx-headers='js:\\{\"X-CSRF-Token\": this.dataset.token}'></body>"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A hole anywhere in `hx-trigger` could start a filter, so the poll's"
+    COMMENT "// An interpolation anywhere in `hx-trigger` could start a filter, so"
     WHITESPACE "\n"
-    COMMENT "// timing is fixed text, each one its own template; a target selector"
+    COMMENT "// the poll's timing is fixed text, each one its own template; a target"
     WHITESPACE "\n"
-    COMMENT "// isn't code."
+    COMMENT "// selector isn't code."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -253,11 +253,11 @@ SOURCE_FILE
           TEMPLATE_START "`"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "<div hx-get=\"/clock\" hx-trigger=\"every 1s\" hx-target=\"#row-"
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             NAME_REF
               IDENT "row"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "\"></div>"
           TEMPLATE_END "`"
@@ -270,11 +270,11 @@ SOURCE_FILE
           TEMPLATE_START "`"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "<div hx-get=\"/clock\" hx-trigger=\"every 10s\" hx-target=\"#row-"
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             NAME_REF
               IDENT "row"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "\"></div>"
           TEMPLATE_END "`"

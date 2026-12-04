@@ -1,0 +1,39 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an array in an interpolation is refused, with the way to turn it into text"
+---
+error[E0600]: `integer[]` can't be shown in a template
+   ╭▸ src/index.sk8:16:56
+   │
+16 │ export constant main = (items: integer[]): string => `{items}`;
+   │                                                        ━━━━━ this is `integer[]`
+   │
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: turn each item into text, then join them: `{items.map((item) => `{item}`).join(', ')}`
+
+error[E0600]: `string[]` can't be shown in a template
+   ╭▸ src/index.sk8:18:55
+   │
+18 │ export constant text = (items: string[]): string => `{items}`;
+   │                                                       ━━━━━ this is `string[]`
+   │
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: join the items into text first: `{items.join(', ')}`
+
+error[E0600]: `Money[]` can't be shown in a template
+   ╭▸ src/index.sk8:20:57
+   │
+20 │ export constant records = (items: Money[]): string => `{items}`;
+   │                                                         ━━━━━ this is `Money[]`
+   │
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: turn each item into text, then join them: `{items.map((item) => `{item}`).join(', ')}`
+
+error[E0600]: `Plain[]` can't be shown in a template
+   ╭▸ src/index.sk8:22:60
+   │
+22 │ export constant unshowable = (items: Plain[]): string => `{items}`;
+   │                                                            ━━━━━ this is `Plain[]`
+   │
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ╰ help: show the items you need in interpolations of their own: `Plain` can't be shown in an interpolation either, so there is nothing to join

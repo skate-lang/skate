@@ -96,8 +96,8 @@ constant handleConfirm = (
 };
 
 // The code is drawn by `toSvg` as an `<svg>` element, which goes into
-// the page as a hole like any other `Html`. It has no size of its own,
-// so it fills the width of the box it's in.
+// the page as an interpolation like any other `Html`. It has no size of
+// its own, so it fills the width of the box it's in.
 constant renderSetup = (code: QrCode, secret: string): Html =>
     renderPage(
         'Turn on two-factor sign-in',

@@ -79,9 +79,9 @@ import @skate.html [Html];
 /// `text`, written in Markdown, as HTML to put in a page. It renders
 /// CommonMark, with GitHub's tables, strikethrough (`~~gone~~`) and task
 /// lists (`- [x] done`): one dialect, with no switches. The result is
-/// [Html], so it goes into an `html` hole or a page's `body` as markup,
-/// and isn't escaped again; text in it is escaped once (`&` and `&amp;`
-/// both become `&amp;`).
+/// [Html], so it goes into an `html` interpolation or a page's `body`
+/// as markup, and isn't escaped again; text in it is escaped once (`&`
+/// and `&amp;` both become `&amp;`).
 ///
 /// `topHeading` is the level a `#` becomes, so a README under a page's
 /// own `<h1>` starts at 2: every heading moves down by the same amount
@@ -133,18 +133,18 @@ import @skate.html [Html];
 ///
 /// **Nothing in the text can write markup of its own.** HTML written in
 /// it, a block or a tag in a line (`<script>`, `<img src=x onerror=…>`),
-/// is shown as text, never run. A link's URL passes the check a URL hole
-/// applies (`http`, `https`, `mailto`, `tel` or relative, after entities
-/// are decoded, in any case), and a link that fails, `javascript:` or
-/// `data:` say, is shown as its text alone. `<name@example.com>` links to
-/// `mailto:name@example.com`. An image loads only from an `https` or
-/// relative URL, since one from elsewhere would tell its host who's
-/// reading in plain text; any other is shown as its description, and so
-/// is one starting with two of `/` and `\` (`//host/cat.png`, which a
-/// browser loads from that host). An image from another `https` host
-/// still tells it who's reading: a page showing visitors' text can
-/// stop that with an `img-src` in its content security policy. Images
-/// have `loading="lazy"`.
+/// is shown as text, never run. A link's URL passes the check a URL
+/// interpolation applies (`http`, `https`, `mailto`, `tel` or relative,
+/// after entities are decoded, in any case), and a link that fails,
+/// `javascript:` or `data:` say, is shown as its text alone.
+/// `<name@example.com>` links to `mailto:name@example.com`. An image
+/// loads only from an `https` or relative URL, since one from elsewhere
+/// would tell its host who's reading in plain text; any other is shown
+/// as its description, and so is one starting with two of `/` and `\`
+/// (`//host/cat.png`, which a browser loads from that host). An image
+/// from another `https` host still tells it who's reading: a page
+/// showing visitors' text can stop that with an `img-src` in its
+/// content security policy. Images have `loading="lazy"`.
 ///
 /// **A link to another site gets `rel="nofollow ugc"`**, telling search
 /// engines the site doesn't vouch for it, so a comment form isn't worth
@@ -173,8 +173,8 @@ export type Heading = {
     /// Its words as a reader sees them, without the markup:
     /// ``## Run `skate` *now*`` is `'Run skate now'`, and `&amp;` is
     /// `&`. An image in it is its description, and HTML in it is its
-    /// text, as written. It's a `string`, so a hole in an `html`
-    /// template escapes it.
+    /// text, as written. It's a `string`, so an interpolation in an
+    /// `html` template escapes it.
     text: string,
     /// The id it has on the page: the `idPrefix` and then the one it
     /// writes as `{#id}`, without the braces. `null` with no `idPrefix`,

@@ -1,4 +1,4 @@
-// feature: a hole that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\uXXXX`, so no value can end the script and the JSON reads back as the value
+// feature: an interpolation that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\uXXXX`, so no value can end the script and the JSON reads back as the value
 // describes: "language/templates"
 // expect: { ids: '<script type="application/json" id="ids">[1,2]</script>', lines: ['<script type="Application/LD+JSON">', '  {"name":"\\u003c/script\\u003e\\u003cscript\\u003ealert(1)\\u003c/script\\u003e","notes":"\\u003c!-- \\u0026 \\"quoted\\" \'single\' \\\\ line\\u2028para\\u2029end","servings":4,"tags":["a\\u0026b","\\u003e"]}', '</script>'], noIds: '<script type="application/json" id="ids">null</script>', readBack: true }
 
@@ -7,8 +7,9 @@ import @skate.json [Json];
 
 type Recipe = { name: string, notes: string, servings: integer, tags: string[] };
 
-// JSON-LD as it's usually written: the hole on a line of its own, under
-// a type in any case. JSON's whitespace around the hole is kept.
+// JSON-LD as it's usually written: the interpolation on a line of its
+// own, under a type in any case. JSON's whitespace around the
+// interpolation is kept.
 constant schema = (recipe: Recipe): Html => html`<script type="Application/LD+JSON">
   {recipe}
 </script>`;

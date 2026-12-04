@@ -1,29 +1,29 @@
 //! Redis commands: `` redis`SET page:{path} {body} EX 300` ``.
 //!
 //! A command is split into words here, at whitespace: Redis's own
-//! words, the first the command's name. A hole on its own is one
+//! words, the first the command's name. An interpolation on its own is one
 //! argument whatever it holds (an array one per item, a `RedisCommand`
-//! spliced in); a hole inside a word joins its text, so it takes text or
-//! a whole number. Quotes make one argument of literal text with spaces,
-//! and hold no hole. The name must be written out, so a command that
-//! would change the connection is refused here, with what to write
-//! instead.
+//! spliced in); an interpolation inside a word joins its text, so it takes
+//! text or a whole number. Quotes make one argument of literal text with
+//! spaces, and hold no interpolation. The name must be written out, so a
+//! command that would change the connection is refused here, with what to
+//! write instead.
 //!
 //! The command is built when the expression runs, by `@skate.redis`'s
-//! natives: `words` for the words written in the template (holes joined
-//! into them already), `argument` for a hole's value, given its type so
-//! a number is written by its own width, and `joined` to put the parts
-//! together.
+//! natives: `words` for the words written in the template (interpolations joined
+//! into them already), `argument` for an interpolation's value, given its
+//! type so a number is written by its own width, and `joined` to put the
+//! parts together.
 
-use super::templates::{Source, hole_value, place, sources};
+use super::templates::{Source, place, read_interpolation_value, sources};
 use super::*;
 use crate::types::Lit;
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
 
-/// One piece of a word: text as written, or a hole.
+/// One piece of a word: text as written, or an interpolation.
 enum Bit {
     Text(String),
-    Hole(SyntaxNode),
+    Interpolation(SyntaxNode),
 }
 
 /// A word of a command, and where it is in the source.
@@ -33,8 +33,8 @@ struct Word {
     quote: Option<char>,
     /// Whether its closing quote has been read.
     closed: bool,
-    /// A hole read inside its quotes.
-    hole_inside: bool,
+    /// An interpolation read inside its quotes.
+    interpolation_inside: bool,
     /// Where something follows its closing quote, with no space.
     after_quote: Option<Range<usize>>,
     /// Where a quote is inside it, not starting it.
@@ -49,7 +49,7 @@ impl Word {
             bits: Vec::new(),
             quote,
             closed: false,
-            hole_inside: false,
+            interpolation_inside: false,
             after_quote: None,
             quote_inside: None,
             start,
@@ -64,7 +64,7 @@ impl Word {
         }
     }
 
-    /// The word's text, when no hole is in it.
+    /// The word's text, when no interpolation is in it.
     fn literal(&self) -> Option<String> {
         match self.bits.as_slice() {
             [] => Some(String::new()),
@@ -73,16 +73,16 @@ impl Word {
         }
     }
 
-    /// The hole that is the whole word, if it is one.
-    fn lone_hole(&self) -> Option<&SyntaxNode> {
+    /// The interpolation that is the whole word, if it is one.
+    fn find_lone_interpolation(&self) -> Option<&SyntaxNode> {
         match (self.quote, self.bits.as_slice()) {
-            (None, [Bit::Hole(hole)]) => Some(hole),
+            (None, [Bit::Interpolation(interpolation)]) => Some(interpolation),
             _ => None,
         }
     }
 }
 
-/// What a hole's type is to a command.
+/// What an interpolation's type is to a command.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Held {
     Text,
@@ -298,8 +298,8 @@ impl Checker<'_> {
                 );
                 return false;
             }
-            if word.hole_inside {
-                problems.push(hole_in_quotes(file, &word, &source_of));
+            if word.interpolation_inside {
+                problems.push(report_interpolation_in_quotes(file, &word, &source_of));
                 return false;
             }
             if let Some(at) = word.after_quote.clone() {
@@ -356,24 +356,24 @@ impl Checker<'_> {
                         word.end = at.end;
                     }
                 }
-                Source::Hole(child) => {
+                Source::Interpolation(child) => {
                     let at = trimmed_range(child);
                     let Some(word) = current.as_mut() else {
                         let mut word = Word::new(at.start, None);
-                        word.bits.push(Bit::Hole(child.clone()));
+                        word.bits.push(Bit::Interpolation(child.clone()));
                         word.end = at.end;
                         current = Some(word);
                         continue;
                     };
                     if word.quote.is_some() && !word.closed {
-                        word.hole_inside = true;
+                        word.interpolation_inside = true;
                     } else if word.closed {
                         word.after_quote.get_or_insert(at.clone());
                         word.end = at.end;
                     } else {
                         word.end = at.end;
                     }
-                    word.bits.push(Bit::Hole(child.clone()));
+                    word.bits.push(Bit::Interpolation(child.clone()));
                 }
                 Source::Placeholder(child, name) => {
                     problems.push(
@@ -382,9 +382,9 @@ impl Checker<'_> {
                             format!("a command has no placeholders: `{{${name}}}` can't be filled in"),
                         )
                         .primary(span(file, trimmed_range(child)), "a placeholder")
-                        .note("A `redis` template is finished when it's written: its holes are filled as it runs, and nothing is filled in later.")
+                        .note("A `redis` template is finished when it's written: its interpolations put their values in as it runs, and nothing is filled in later.")
                         .suggest(
-                            format!("put the value in a hole, `{{{name}}}`"),
+                            format!("put the value in an interpolation, `{{{name}}}`"),
                             [Edit::replace(span(file, trimmed_range(child)), format!("{{{name}}}"))],
                             Applicability::NeedsReview,
                         ),
@@ -396,16 +396,16 @@ impl Checker<'_> {
         if let Some(word) = current.take() {
             failed |= !finish(word, &mut words, &mut problems);
         }
-        // Every hole is checked, whatever else is wrong, for what's wrong
-        // inside it.
+        // Every interpolation is checked, whatever else is wrong, for
+        // what's wrong inside it.
         let mut values: Vec<(SyntaxNode, Expr)> = Vec::new();
         for word in &words {
             for bit in &word.bits {
-                if let Bit::Hole(hole) = bit {
-                    match hole_value(hole) {
+                if let Bit::Interpolation(interpolation) = bit {
+                    match read_interpolation_value(interpolation) {
                         Some(value_node) => {
                             let value = self.infer(&value_node);
-                            values.push((hole.clone(), value));
+                            values.push((interpolation.clone(), value));
                         }
                         None => failed = true,
                     }
@@ -416,12 +416,12 @@ impl Checker<'_> {
         if failed {
             return self.error_expr(node);
         }
-        let value_of = |hole: &SyntaxNode| -> Expr {
+        let value_of = |interpolation: &SyntaxNode| -> Expr {
             values
                 .iter()
-                .find(|(h, _)| h == hole)
+                .find(|(h, _)| h == interpolation)
                 .map(|(_, v)| v.clone())
-                .expect("every hole was checked")
+                .expect("every interpolation was checked")
         };
         // The name, written out.
         let Some(first) = words.first() else {
@@ -474,36 +474,43 @@ impl Checker<'_> {
                 return self.error_expr(node);
             }
         }
-        // Each hole's type, for its place.
+        // Each interpolation's type, for its place.
         let mut ok = true;
         for (index, word) in words.iter().enumerate() {
             let before = index
                 .checked_sub(1)
                 .and_then(|i| words[i].literal())
                 .map(|w| w.to_ascii_uppercase());
-            if let Some(hole) = word.lone_hole() {
-                let value = value_of(hole);
+            if let Some(interpolation) = word.find_lone_interpolation() {
+                let value = value_of(interpolation);
                 if self.sig.types.involves_error(value.ty) {
                     ok = false;
                     continue;
                 }
                 if let Held::Refused(refusal) = self.held(value.ty) {
-                    let diagnostic = self.refused_hole(hole, &value, refusal, before.as_deref());
+                    let diagnostic = self.report_refused_interpolation(
+                        interpolation,
+                        &value,
+                        refusal,
+                        before.as_deref(),
+                    );
                     self.analysis.diagnostics.push(diagnostic);
                     ok = false;
                 }
                 continue;
             }
             for bit in &word.bits {
-                let Bit::Hole(hole) = bit else { continue };
-                let value = value_of(hole);
+                let Bit::Interpolation(interpolation) = bit else {
+                    continue;
+                };
+                let value = value_of(interpolation);
                 if self.sig.types.involves_error(value.ty) {
                     ok = false;
                     continue;
                 }
                 let held = self.held(value.ty);
                 if !matches!(held, Held::Text | Held::Whole) {
-                    let diagnostic = self.refused_in_word(hole, &value, held);
+                    let diagnostic = self.refused_in_word(interpolation, &value, held);
                     self.analysis.diagnostics.push(diagnostic);
                     ok = false;
                 }
@@ -524,8 +531,8 @@ impl Checker<'_> {
         let string = self.sig.types.string;
         let span = self.span(file, trimmed_range(node));
         let mut parts: Vec<Expr> = Vec::new();
-        // Words written in the template, gathered until a hole stands on
-        // its own: their values and how they show.
+        // Words written in the template, gathered until an interpolation
+        // stands on its own: their values and how they show.
         let mut run: Vec<Expr> = Vec::new();
         let mut shown: Vec<String> = Vec::new();
         let flush = |run: &mut Vec<Expr>,
@@ -554,9 +561,9 @@ impl Checker<'_> {
             });
         };
         for word in &words {
-            if let Some(hole) = word.lone_hole() {
+            if let Some(interpolation) = word.find_lone_interpolation() {
                 flush(&mut run, &mut shown, &mut parts, self);
-                let value = value_of(hole);
+                let value = value_of(interpolation);
                 if self.held(value.ty) == Held::Command {
                     parts.push(value);
                     continue;
@@ -590,9 +597,9 @@ impl Checker<'_> {
                         show.push_str(t);
                         self.string_const(t.clone(), span)
                     }
-                    Bit::Hole(hole) => {
+                    Bit::Interpolation(interpolation) => {
                         show.push('?');
-                        let value = value_of(hole);
+                        let value = value_of(interpolation);
                         if self.held(value.ty) == Held::Whole {
                             Expr {
                                 kind: ExprKind::PrimOp(PrimOp::ToText, vec![value]),
@@ -636,18 +643,19 @@ impl Checker<'_> {
         self.make(node, built, ty)
     }
 
-    /// E0698: a hole on its own holding a type Redis has no form for.
-    fn refused_hole(
+    /// E0698: an interpolation on its own holding a type Redis has no form
+    /// for.
+    fn report_refused_interpolation(
         &mut self,
-        hole: &SyntaxNode,
+        interpolation: &SyntaxNode,
         value: &Expr,
         refusal: Refusal,
         before: Option<&str>,
     ) -> Diagnostic {
         let file = self.file();
-        let at = trimmed_range(hole);
-        let written =
-            hole_value(hole).map_or_else(String::new, |v| v.text().to_string().trim().to_string());
+        let at = trimmed_range(interpolation);
+        let written = read_interpolation_value(interpolation)
+            .map_or_else(String::new, |v| v.text().to_string().trim().to_string());
         let shown = self.sig.types.display(value.ty);
         let headline =
             |what: &str| format!("a command has no form for {what}: `{written}` is `{shown}`");
@@ -741,28 +749,33 @@ impl Checker<'_> {
             Refusal::Map => Diagnostic::error("E0698", headline("a `Map`"))
                 .primary(span(file, at), label)
                 .note("A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.")
-                .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those holes")),
+                .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those interpolations")),
             Refusal::Other => Diagnostic::error("E0698", format!("a command has no form for `{shown}`"))
                 .primary(span(file, at), label)
-                .note("A hole in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
-                .help(format!("turn `{written}` into one of those first, or send its parts in holes of their own")),
+                .note("An interpolation in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
+                .help(format!("turn `{written}` into one of those first, or send its parts in interpolations of their own")),
         }
     }
 
-    /// E0698: a hole joined into a word holding something other than
-    /// text or a whole number.
-    fn refused_in_word(&mut self, hole: &SyntaxNode, value: &Expr, held: Held) -> Diagnostic {
+    /// E0698: an interpolation joined into a word holding something other
+    /// than text or a whole number.
+    fn refused_in_word(
+        &mut self,
+        interpolation: &SyntaxNode,
+        value: &Expr,
+        held: Held,
+    ) -> Diagnostic {
         let file = self.file();
-        let at = trimmed_range(hole);
-        let written =
-            hole_value(hole).map_or_else(String::new, |v| v.text().to_string().trim().to_string());
+        let at = trimmed_range(interpolation);
+        let written = read_interpolation_value(interpolation)
+            .map_or_else(String::new, |v| v.text().to_string().trim().to_string());
         let shown = self.sig.types.display(value.ty);
         let diagnostic = Diagnostic::error(
             "E0698",
-            format!("a hole inside a word joins text or a whole number, not `{shown}`"),
+            format!("an interpolation inside a word joins text or a whole number, not `{shown}`"),
         )
         .primary(span(file, at.clone()), format!("this is `{shown}`, inside a word"))
-        .note("A hole inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, a hole is a whole argument.");
+        .note("An interpolation inside a word, as in `page:{id}`, becomes part of that word's text. On its own, with a space before and after it, an interpolation is a whole argument.");
         match held {
             Held::Fraction => diagnostic.suggest(
                 "write it as text, in a text template",
@@ -1108,8 +1121,9 @@ fn named_commands_elsewhere(
         .help(format!("write the record in the call, a command for each field: `{written}`"))
 }
 
-/// E0695: a hole inside quotes, with the fix that takes them away.
-fn hole_in_quotes(
+/// E0695: an interpolation inside quotes, with the fix that takes them
+/// away.
+fn report_interpolation_in_quotes(
     file: FileId,
     word: &Word,
     source_of: &dyn Fn(Range<usize>) -> String,
@@ -1119,11 +1133,11 @@ fn hole_in_quotes(
     let whole = source_of(word.start..word.end);
     let diagnostic = Diagnostic::error(
         "E0695",
-        format!("`{whole}` puts a hole inside quotes"),
+        format!("`{whole}` puts an interpolation inside quotes"),
     )
-    .primary(span(file, word.start..word.end), "a hole in quotes")
-    .note(format!("A hole is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
-    let lone = matches!(word.bits.as_slice(), [Bit::Hole(_)]);
+    .primary(span(file, word.start..word.end), "an interpolation in quotes")
+    .note(format!("An interpolation is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
+    let lone = matches!(word.bits.as_slice(), [Bit::Interpolation(_)]);
     if lone {
         diagnostic.suggest(
             format!("remove the quotes: `{inner}`"),
@@ -1140,7 +1154,8 @@ fn hole_in_quotes(
             Applicability::Mechanical,
         )
     } else {
-        diagnostic.help("make the text one argument with a text template in a hole: ``{`…`}``")
+        diagnostic
+            .help("make the text one argument with a text template in an interpolation: ``{`…`}``")
     }
 }
 
@@ -1168,10 +1183,10 @@ fn quote_in_word(
         .primary(span(file, at), "not at the start of an argument")
         .note("A quote starts a whole argument of literal text, so it can only open a word; inside one it's part of the word's text.");
     let whole = source_of(word.start..word.end);
-    let holes = word.bits.iter().any(|b| matches!(b, Bit::Hole(_)));
+    let interpolations = word.bits.iter().any(|b| matches!(b, Bit::Interpolation(_)));
     let other = if whole.contains('"') { '\'' } else { '"' };
     let edit = |text: String| [Edit::replace(span(file, word.start..word.end), text)];
-    if !holes && !(whole.contains('"') && whole.contains('\'')) {
+    if !interpolations && !(whole.contains('"') && whole.contains('\'')) {
         diagnostic.suggest(
             format!("quote the whole argument with `{other}`"),
             edit(format!("{other}{whole}{other}")),
@@ -1184,14 +1199,16 @@ fn quote_in_word(
             Applicability::Mechanical,
         )
     } else {
-        diagnostic.help("make the word one argument with a text template in a hole: ``{`…`}``")
+        diagnostic
+            .help("make the word one argument with a text template in an interpolation: ``{`…`}``")
     }
 }
 
-/// E0697: a command's name, or `CLIENT`'s subcommand, given by a hole.
+/// E0697: a command's name, or `CLIENT`'s subcommand, given by an
+/// interpolation.
 fn name_not_written(file: FileId, at: Range<usize>, what: &str) -> Diagnostic {
     Diagnostic::error("E0697", format!("{what} must be written out"))
-        .primary(span(file, at), "a hole, not a name")
+        .primary(span(file, at), "an interpolation, not a name")
         .note("The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.")
         .help("write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those")
 }

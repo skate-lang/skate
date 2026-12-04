@@ -7,7 +7,7 @@ SOURCE_FILE
   WHITESPACE "\n"
   COMMENT "// describes: \"language/syntax\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escapedLength: 3, holeMatchesEscape: true, joinerLength: 3, markInString: true, markInTemplate: true }"
+  COMMENT "// expect: { escapedLength: 3, interpolationMatchesEscape: true, joinerLength: 3, markInString: true, markInTemplate: true }"
   WHITESPACE "\n\n"
   COMMENT "// A direction mark keeps right-to-left text in order, as in this"
   WHITESPACE "\n"
@@ -29,13 +29,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A template has no escapes, so a hole holds a string that has one."
+    COMMENT "// A template has no escapes, so an interpolation holds a string that"
+    WHITESPACE "\n"
+    COMMENT "// has one."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "inHole"
+        IDENT "inInterpolation"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -43,11 +45,11 @@ SOURCE_FILE
       TEMPLATE_START "`"
       TEMPLATE_FRAGMENT
         TEMPLATE_TEXT "x"
-      TEMPLATE_HOLE
-        HOLE_START "{"
+      TEMPLATE_INTERPOLATION
+        INTERPOLATION_START "{"
         LITERAL
           STRING "'\\u{202E}'"
-        HOLE_END "}"
+        INTERPOLATION_END "}"
       TEMPLATE_FRAGMENT
         TEMPLATE_TEXT "y"
       TEMPLATE_END "`"
@@ -87,7 +89,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "holeMatchesEscape"
+              IDENT "interpolationMatchesEscape"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -153,12 +155,12 @@ SOURCE_FILE
           WHITESPACE "\n    "
           OBJECT_FIELD
             NAME_REF
-              IDENT "holeMatchesEscape"
+              IDENT "interpolationMatchesEscape"
             COLON ":"
             WHITESPACE " "
             BIN_EXPR
               NAME_REF
-                IDENT "inHole"
+                IDENT "inInterpolation"
               WHITESPACE " "
               EQ2 "=="
               WHITESPACE " "

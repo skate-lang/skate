@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields"
+description: "every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` interpolation; naming the subtype, or a union of subtypes, writes its fields"
 ---
 SOURCE_FILE
-  COMMENT "// feature: every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` hole; naming the subtype, or a union of subtypes, writes its fields"
+  COMMENT "// feature: every encoder takes the type it writes a value as, first, and writes exactly that type's fields: a subtype written as its named parent, a record held as an anonymous record type, a union's member and a value passed through a generic wrapper never write a field the type doesn't list, through `Json.encode`, `Json.fromData`, `setJson`, `setForm` (urlencoded and multipart) and a JSON `<script>` interpolation; naming the subtype, or a union of subtypes, writes its fields"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/records\" \"@skate.json.sk8\""
   WHITESPACE "\n"
@@ -638,11 +638,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<script type=\"application/json\">"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "person"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</script>"
         TEMPLATE_END "`"
@@ -855,19 +855,19 @@ SOURCE_FILE
                 WHITESPACE " "
                 TEMPLATE_LITERAL
                   TEMPLATE_START "`"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       NAME_REF
                         IDENT "read"
                       DOT "."
                       NAME_REF
                         IDENT "caption"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "/"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     FIELD_EXPR
                       FIELD_EXPR
                         NAME_REF
@@ -878,14 +878,14 @@ SOURCE_FILE
                       DOT "."
                       NAME_REF
                         IDENT "clientName"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "/"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     NAME_REF
                       IDENT "leaked"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_END "`"
               COMMA ","
               WHITESPACE "\n    "
@@ -1888,8 +1888,8 @@ SOURCE_FILE
                     WHITESPACE " "
                     TEMPLATE_LITERAL
                       TEMPLATE_START "`"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         CALL_EXPR
                           NAME_REF
                             IDENT "script"
@@ -1898,7 +1898,7 @@ SOURCE_FILE
                             NAME_REF
                               IDENT "user"
                             R_PAREN ")"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
                   COMMA ","
                   WHITESPACE "\n            "

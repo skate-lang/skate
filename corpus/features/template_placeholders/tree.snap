@@ -188,9 +188,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A hole and a placeholder in one template: `{count}` is filled where"
+    COMMENT "// An interpolation and a placeholder in one template: `{count}` is"
     WHITESPACE "\n"
-    COMMENT "// the template is written, `{$name}` when it is filled."
+    COMMENT "// filled where the template is written, `{$name}` when it is filled."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -237,11 +237,11 @@ SOURCE_FILE
           WHITESPACE " "
           TEMPLATE_LITERAL
             TEMPLATE_START "`"
-            TEMPLATE_HOLE
-              HOLE_START "{"
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
               NAME_REF
                 IDENT "count"
-              HOLE_END "}"
+              INTERPOLATION_END "}"
             TEMPLATE_FRAGMENT
               TEMPLATE_TEXT " left for "
             TEMPLATE_PLACEHOLDER
@@ -281,9 +281,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A placeholder takes anything a hole can show; an annotation can ask"
+    COMMENT "// A placeholder takes anything an interpolation can show; an annotation"
     WHITESPACE "\n"
-    COMMENT "// for more, and then only that type will do."
+    COMMENT "// can ask for more, and then only that type will do."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -550,13 +550,15 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A text template in a hole is still being built, so its placeholders"
+    COMMENT "// A text template in an interpolation is still being built, so its"
     WHITESPACE "\n"
-    COMMENT "// become the outer template's. It is the only thing a hole takes"
+    COMMENT "// placeholders become the outer template's. It is the only thing an"
     WHITESPACE "\n"
-    COMMENT "// unfinished, and only because it is the same language: a query or a"
+    COMMENT "// interpolation takes unfinished, and only because it is the same"
     WHITESPACE "\n"
-    COMMENT "// page in a hole is a finished thing being shown."
+    COMMENT "// language: a query or a page in an interpolation is a finished thing"
+    WHITESPACE "\n"
+    COMMENT "// being shown."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -633,15 +635,15 @@ SOURCE_FILE
             TEMPLATE_START "`"
             TEMPLATE_FRAGMENT
               TEMPLATE_TEXT "say: "
-            TEMPLATE_HOLE
-              HOLE_START "{"
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
               CALL_EXPR
                 NAME_REF
                   IDENT "greeting"
                 ARG_LIST
                   L_PAREN "("
                   R_PAREN ")"
-              HOLE_END "}"
+              INTERPOLATION_END "}"
             TEMPLATE_END "`"
           DOT "."
           NAME_REF

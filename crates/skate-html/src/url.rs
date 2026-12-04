@@ -7,11 +7,11 @@
 //! relative URL, and once its `&` is escaped the browser reads it as one.
 //! Open redirects (`//evil.example`) are allowed: they aren't script.
 
-/// The schemes a URL hole may have; anything else is blocked.
+/// The schemes a URL interpolation may have; anything else is blocked.
 pub(crate) const ALLOWED: [&str; 4] = ["http", "https", "mailto", "tel"];
 
 /// The schemes whose URL is code the browser runs, after decoding it:
-/// a hole after one is refused in any attribute.
+/// an interpolation after one is refused in any attribute.
 pub(crate) const SCRIPT_SCHEMES: [&str; 2] = ["javascript", "vbscript"];
 
 /// Whether the browser would read `value` as a URL with an allowed

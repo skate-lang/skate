@@ -10,9 +10,10 @@
 //! (`routes.match(…)`, `{ class: 'card' }`).
 //!
 //! The one exception is template literals, which need a stack of modes:
-//! inside a template the lexer reads text up to the next hole or closing
-//! backtick; inside a hole it reads ordinary code again, counting braces so
-//! the right `}` closes the hole. Holes may contain further templates.
+//! inside a template the lexer reads text up to the next interpolation or
+//! closing backtick; inside an interpolation it reads ordinary code again,
+//! counting braces so the right `}` closes the interpolation.
+//! Interpolations may contain further templates.
 
 use std::ops::Range;
 
@@ -89,7 +90,7 @@ impl<'a> LexedStr<'a> {
             starts: Vec::new(),
             errors: Vec::new(),
             modes: vec![Mode::Code {
-                hole: None,
+                interpolation: None,
                 depth: 0,
             }],
         };
@@ -113,8 +114,8 @@ impl<'a> LexedStr<'a> {
     }
 
     /// The index of the bracket that pairs with the bracket at `index`:
-    /// `(`/`)`, `[`/`]`, `{`/`}` and hole `{`/`}`. `None` for anything
-    /// else, or a bracket without a partner.
+    /// `(`/`)`, `[`/`]`, `{`/`}` and interpolation `{`/`}`. `None` for
+    /// anything else, or a bracket without a partner.
     pub fn matching(&self, index: usize) -> Option<usize> {
         self.matching[index]
     }
@@ -171,9 +172,13 @@ struct Lexer<'a> {
 
 #[derive(Debug, Clone, Copy)]
 enum Mode {
-    /// Ordinary code: the top level, or inside a hole (`hole` is the
-    /// offset of the hole's `{`). `depth` counts unclosed `{` within it.
-    Code { hole: Option<usize>, depth: u32 },
+    /// Ordinary code: the top level, or inside an interpolation
+    /// (`interpolation` is the offset of the interpolation's `{`). `depth`
+    /// counts unclosed `{` within it.
+    Code {
+        interpolation: Option<usize>,
+        depth: u32,
+    },
     /// Template text; `start` is the offset of the template's first byte.
     Template { start: usize },
 }
@@ -1016,16 +1021,16 @@ impl<'a> Lexer<'a> {
                         false,
                     )
                 }
-                // A template has no `\u{…}` escape, but a hole can hold
-                // a string that has one.
+                // A template has no `\u{…}` escape, but an interpolation
+                // can hold a string that has one.
                 TEMPLATE_TEXT => {
-                    let hole = format!("{{'{}'}}", escape(c));
+                    let interpolation = format!("{{'{}'}}", escape(c));
                     error.fix("remove it", range.clone(), "", false).fix(
                         format!(
-                            "or, if the text needs it, write it in a hole as a string: `{hole}`"
+                            "or, if the text needs it, write it in an interpolation as a string: `{interpolation}`"
                         ),
                         range,
-                        hole,
+                        interpolation,
                         false,
                     )
                 }
@@ -1708,11 +1713,15 @@ impl<'a> Lexer<'a> {
         self.modes.push(Mode::Template { start });
     }
 
-    /// `{` and `}` in code: inside a hole, the `}` that balances the hole's
-    /// `{` closes it.
+    /// `{` and `}` in code: inside an interpolation, the `}` that balances
+    /// the interpolation's `{` closes it.
     fn brace(&mut self, start: usize, c: char) {
         self.bump();
-        let Some(Mode::Code { hole, depth }) = self.modes.last_mut() else {
+        let Some(Mode::Code {
+            interpolation,
+            depth,
+        }) = self.modes.last_mut()
+        else {
             unreachable!("braces are lexed in code mode");
         };
         match c {
@@ -1724,16 +1733,16 @@ impl<'a> Lexer<'a> {
                 *depth -= 1;
                 self.push(R_CURLY, start);
             }
-            _ if hole.is_some() => {
+            _ if interpolation.is_some() => {
                 self.modes.pop();
-                self.push(HOLE_END, start);
+                self.push(INTERPOLATION_END, start);
             }
             _ => self.push(R_CURLY, start),
         }
     }
 
-    /// One token inside template text: text, a hole start, a placeholder,
-    /// or the closing backtick.
+    /// One token inside template text: text, an interpolation start, a
+    /// placeholder, or the closing backtick.
     fn template_token(&mut self) {
         let start = self.pos;
         match self.peek().expect("not at end") {
@@ -1745,9 +1754,9 @@ impl<'a> Lexer<'a> {
             '{' if self.peek_at(1) == Some('$') => self.placeholder(start),
             '{' => {
                 self.bump();
-                self.push(HOLE_START, start);
+                self.push(INTERPOLATION_START, start);
                 self.modes.push(Mode::Code {
-                    hole: Some(start),
+                    interpolation: Some(start),
                     depth: 0,
                 });
             }
@@ -1772,7 +1781,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// `{$name}` is one token. Anything else starting with `{$` is lexed as
-    /// a hole, with an error explaining the placeholder form.
+    /// an interpolation, with an error explaining the placeholder form.
     fn placeholder(&mut self, start: usize) {
         let name_start = start + 2;
         let name = &self.text[name_start..];
@@ -1802,14 +1811,15 @@ impl<'a> Lexer<'a> {
                 start..end,
                 "expected `{$name}`",
             )
-            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use a hole without `$`: `{dueDate}`."),
+            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use an interpolation without `$`: `{dueDate}`."),
         );
-        // Carry on as a hole, so the rest of the template still lexes. The
-        // `$` becomes an error token without a second diagnostic.
+        // Carry on as an interpolation, so the rest of the template still
+        // lexes. The `$` becomes an error token without a second
+        // diagnostic.
         self.bump();
-        self.push(HOLE_START, start);
+        self.push(INTERPOLATION_START, start);
         self.modes.push(Mode::Code {
-            hole: Some(start),
+            interpolation: Some(start),
             depth: 0,
         });
         let dollar = self.pos;
@@ -1817,8 +1827,9 @@ impl<'a> Lexer<'a> {
         self.push(ERROR, dollar);
     }
 
-    /// At the end of the file, reports the innermost template or hole that
-    /// was never closed (one error, however deep the nesting).
+    /// At the end of the file, reports the innermost template or
+    /// interpolation that was never closed (one error, however deep the
+    /// nesting).
     fn report_unclosed(&mut self) {
         let unclosed: Vec<(usize, bool)> = self
             .modes
@@ -1826,17 +1837,22 @@ impl<'a> Lexer<'a> {
             .filter_map(|mode| match *mode {
                 Mode::Template { start } => Some((start, true)),
                 Mode::Code {
-                    hole: Some(start), ..
+                    interpolation: Some(start),
+                    ..
                 } => Some((start, false)),
-                Mode::Code { hole: None, .. } => None,
+                Mode::Code {
+                    interpolation: None,
+                    ..
+                } => None,
             })
             .collect();
         let Some(&innermost) = unclosed.last() else {
             return;
         };
-        // A template opened directly inside an unclosed hole usually means
-        // the hole's `}` is missing and the backtick meant to close the
-        // outer template opened a new one instead: blame the hole.
+        // A template opened directly inside an unclosed interpolation
+        // usually means the interpolation's `}` is missing and the backtick
+        // meant to close the outer template opened a new one instead: blame
+        // the interpolation.
         let stray_backtick = match unclosed.as_slice() {
             [.., (_, false), (backtick, true)] => Some(*backtick),
             _ => None,
@@ -1858,16 +1874,16 @@ impl<'a> Lexer<'a> {
             }
             (start, false) => SyntaxError::new(
                 "E0021",
-                "this hole in a template literal is never closed",
+                "this interpolation in a template literal is never closed",
                 start..start + 1,
                 "opened here",
             )
-            .note("A hole `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\\{`."),
+            .note("An interpolation `{…}` holds code and ends at the matching `}`. To write a literal `{` in a template, use `\\{`."),
         };
         let error = match stray_backtick {
             Some(backtick) => error.secondary(
                 backtick..backtick + 1,
-                "this backtick is inside the hole, so it starts a new template instead of closing the outer one",
+                "this backtick is inside the interpolation, so it starts a new template instead of closing the outer one",
             ),
             None => error,
         };

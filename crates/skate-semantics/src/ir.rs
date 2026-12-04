@@ -270,7 +270,7 @@ pub enum PrimOp {
     /// An iterator's next item, after `IteratorDone` said there is one.
     IteratorNext,
     /// A built-in value (a number, `boolean`, `string` or `null`) as text:
-    /// what a template hole shows. `null` shows as nothing.
+    /// what a template interpolation shows. `null` shows as nothing.
     ToText,
     /// `templates.join(separator)` on text templates with open
     /// placeholders: one template, the separator between them.
@@ -417,7 +417,7 @@ pub enum ExprKind {
     /// trace starts with the handled failure's.
     ContinueTrace(Box<Expr>, Box<Expr>),
     /// A template with open placeholders, in order: its text, the
-    /// values of its holes (each a `string`, or a template whose
+    /// values of its interpolations (each a `string`, or a template whose
     /// placeholders it takes on) and its placeholders.
     Template(Vec<TemplatePart>),
     /// `template.fill({ … })`: these placeholders
