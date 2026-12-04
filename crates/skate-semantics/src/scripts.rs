@@ -263,7 +263,8 @@ fn top_level_problems(program: &Program, analysis: &Analysis) -> Vec<Diagnostic>
     let module = &analysis.module;
     // Another top-level value's computation is its own: each is
     // reported where it calls, once.
-    let inits: Vec<FunctionId> = module.globals.iter().map(|g| g.init).collect();
+    let inits: std::collections::HashSet<FunctionId> =
+        module.globals.iter().map(|g| g.init).collect();
     let mut found = Vec::new();
     for global in &module.globals {
         let def = analysis.def(global.def);
