@@ -75,7 +75,9 @@ tree=$(git rev-parse HEAD^{tree})
 passed="$(git rev-parse --git-common-dir)/pre-push-passed"
 if grep -qx "$tree" "$passed" 2>/dev/null; then
     printf 'pre-push: this tree already passed the tests; not running them again.\n' >&2
+    already_passed=yes
 else
+    already_passed=
     # The whole run goes to a file that outlasts the push: a failure
     # that an identical retry doesn't repeat can only be read there.
     # cargo-nextest runs the tests, each in its own process and many at
@@ -169,6 +171,25 @@ output=$(make --no-print-directory retired 2>&1) || {
     printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
     exit 1
 }
+
+# The homepage and the examples app whose code it shows, checked and
+# tested with the release it's pinned to (`make homepage-test`). What it
+# reads is all in the tree, or in a release tag, which doesn't change,
+# so a tree that already passed skips it with the tests. Its tools
+# aren't optional: before the release is tagged it builds this
+# checkout's programs, and after, it builds the tag's once (some
+# minutes, the first push after a release) and fails, saying so, when
+# the tag hasn't been fetched.
+if [ -z "$already_passed" ]; then
+    printf 'pre-push: checking and testing the homepage\n' >&2
+    output=$(make --no-print-directory homepage-test 2>&1) || {
+        printf '%s\n' "$output" >&2
+        printf '\npre-push: the homepage or its examples app is failing (see above).\n' >&2
+        printf '  Run `make homepage-test`, fix what fails, commit and push again.\n' >&2
+        printf '  (To push anyway, use `git push --no-verify`.)\n' >&2
+        exit 1
+    }
+fi
 
 # Every check passed: remember the tree, keeping the last hundred.
 { tail -n 99 "$passed" 2>/dev/null; printf '%s\n' "$tree"; } > "$passed.new" && mv "$passed.new" "$passed"
