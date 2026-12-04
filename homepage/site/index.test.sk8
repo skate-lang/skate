@@ -9,6 +9,7 @@
 import @skate.embed [embedFile];
 import @skate.http [Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
+import @skate.timestamp [Duration, Timestamp];
 import @skate.toml [Toml];
 import index [respond, site];
 import site [Links, Site];
@@ -242,6 +243,55 @@ describe('the homepage', () => {
                 ),
             );
         }
+    });
+    test('describes each page for link previews, a post as an article', () => {
+        constant home = readText(get('/'));
+        assert(
+            home.contains(
+                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://skate-lang.dev/" />\n<meta name="twitter:card" content="summary" />',
+            ),
+        );
+        constant post = readText(get('/news/skate-0.3'));
+        assert(post.contains('<meta property="og:type" content="article" />'));
+        assert(post.contains('<meta property="og:title" content="Skate 0.3" />'));
+        assert(post.contains('<title>Skate 0.3 · Skate</title>'));
+        assert(
+            post.contains(
+                '<meta property="og:url" content="https://skate-lang.dev/news/skate-0.3" />',
+            ),
+        );
+        constant install = readText(get('/install'));
+        assert(install.contains('<meta property="og:title" content="Install Skate 0.4" />'));
+        assert(
+            install.contains('<meta property="og:url" content="https://skate-lang.dev/install" />'),
+        );
+        // A missing page has no address of its own to give.
+        constant missing = readText(get('/nope'));
+        assert(missing.contains('<meta property="og:title" content="Page not found" />'));
+        assert(missing.contains('<title>Page not found · Skate</title>'));
+        assert(missing.contains('og:url') == false);
+    });
+    test('says where to report a vulnerability, until a date a month to a year ahead', () => {
+        constant sent = get('/.well-known/security.txt');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/plain; charset=utf-8');
+        constant text = readText(sent);
+        assert(text.contains('Contact: mailto:security@skate-lang.dev\n'));
+        assert(
+            text.contains('Policy: https://github.com/octoth0rpe/skate/blob/main/SECURITY.md\n'),
+        );
+        // RFC 9116 allows an Expires at most a year ahead. This fails a
+        // month before it passes, so it's renewed before it lapses.
+        mutable expires: Timestamp | null = null;
+        for (constant line in text.split('\n')) {
+            if (line.startsWith('Expires: ')) {
+                expires = Timestamp.parse(line.slice(9)) ?? panic('Expires is RFC 3339');
+            }
+        }
+        constant now = Timestamp.now();
+        constant written = expires ?? panic('security.txt has an Expires line');
+        assert(written > now + Duration.fromDays(30));
+        assert(written <= now + Duration.fromDays(366));
     });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {

@@ -83,6 +83,7 @@ export constant renderHome = (site: Site): Html => {
     return renderPage(
         site,
         'home',
+        '/',
         'Skate, a familiar language that’s fun to write and safe by default',
         'Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default.',
         html`<section class="hero home"><div class="in">
@@ -94,6 +95,7 @@ export constant renderHome = (site: Site): Html => {
 <section class="cards">{comparisons.map(renderComparison)}</section>
 <section class="codes"><h2>What it looks like</h2><p class="intro">Five pieces of a small shop: a product, an order, a sign-in, a total and a test. And code that’s refused before it runs.</p>
 <div class="pairs">{site.snippets.map(renderSnippet)}</div></section>`,
+        suffixed = false,
     );
 };
 
@@ -113,6 +115,7 @@ skate serve --profile development    # http://127.0.0.1:8080`;
     return renderPage(
         site,
         'install',
+        '/install',
         `Install Skate {release.minor}`,
         `How to install Skate {release.version}.`,
         html`{renderTitle(`Install Skate {release.minor}`, html`Skate is built from source for now, with Rust 1.85 or newer, <code>make</code> and <code>git</code>, on macOS or Linux.`)}
@@ -123,6 +126,7 @@ skate serve --profile development    # http://127.0.0.1:8080`;
 <pre><code class="language-sh">{start}</code></pre>
 <p>Installing somewhere you can write without <code>sudo</code>, updating, uninstalling and editor support are on <a href="{docs}/learn/install">the docs’ Install page</a>. <a href="{docs}/learn/first-app/hello">Your first app</a> builds an app in steps.</p>
 </div>`,
+        suffixed = false,
     );
 };
 
@@ -133,7 +137,8 @@ export constant renderNews = (site: Site): Html => {
     return renderPage(
         site,
         'news',
-        'News · Skate',
+        '/news',
+        'News',
         'News about Skate: a post for each release.',
         html`{renderTitle('News', html`A post for each release: what’s new, and what to change.`)}
 <div class="prose"><ul class="posts">{site.posts.map(renderEntry)}</ul></div>`,
@@ -145,11 +150,13 @@ export constant renderPost = (site: Site, post: Post): Html =>
     renderPage(
         site,
         'news',
-        `{post.title} · Skate`,
+        `/news/{post.id}`,
+        post.title,
         post.summary,
         html`{renderTitle(post.title, html`<time datetime="{post.date}">{formatDate(post.date)}</time>`)}
 <article class="prose">{post.body}
 <p><a href="/news">All the news</a></p></article>`,
+        kind = 'article',
     );
 
 /// Any address with no page: a page saying so, in the layout.
@@ -157,7 +164,8 @@ export constant renderNotFound = (site: Site, path: string): Html =>
     renderPage(
         site,
         'other',
-        'Page not found · Skate',
+        null,
+        'Page not found',
         'There’s no page at this address.',
         html`{renderTitle('Page not found', html`There’s no page at <code>{path}</code>.`)}
 <div class="prose"><p>Try <a href="/">the homepage</a>, <a href="/news">the news</a> or <a href="{site.links.docs}/{site.release.minor}/">the docs</a>.</p></div>`,

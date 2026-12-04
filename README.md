@@ -112,6 +112,8 @@ on is written down as it lands. A release follows these steps in order.
    with what to do.
 2. **The homepage is ready for X.Y.** Its words and snippets describe
    X.Y; `homepage/release.toml` names `X.Y.0` with `tagged = false`;
+   `homepage/assets/security.txt`'s `Expires` is a year ahead if it's
+   less than six months away (a test fails a month before it passes);
    `make homepage-test` passes.
 3. **The news post is written.** A post for the release in
    `homepage/news/` (`posts.toml` and `<id>.md`): what's new, what to
