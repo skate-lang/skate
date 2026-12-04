@@ -69,6 +69,27 @@ constant site = Routes.create()
 
 Each file's route is more specific than either wildcard, so it wins whatever order they're added in ([*Routing*](../std/http.md#routing)).
 
+## Your own files {#own-files}
+
+A stylesheet or script of your own, outside the build, gets the same caching from [`toHashedPath`](../std/embed.md#EmbeddedFile.toHashedPath): its path has the start of the file's hash in it, so it changes whenever the file does, and one call names the file in the routes and in the page:
+
+<!-- fragment: embeds a stylesheet, which this page doesn't have -->
+```sk8
+import @skate.embed [embedFile];
+import @skate.html [Page];
+import @skate.http [Routes];
+
+constant css = embedFile('assets/site.css');
+
+constant site = Routes.create()
+    .addFile(`{css.toHashedPath()}`, css, immutable = true)
+    .finish();
+
+constant page = Page.create().addStylesheet(`{css.toHashedPath()}`);
+```
+
+A file the stylesheet names itself, such as a font in a `url(…)`, keeps the path written there: serve it with `addFile` at that path, without `immutable`.
+
 ## While you develop {#develop}
 
 Run `vite build --watch` beside `skate serve`. Under the development profile the server watches each `embedFiles` pattern and rebuilds when a file it matches is added, changed or removed ([`skate serve`](../tools/serve.md)), so a new build's chunks are served with no restart.

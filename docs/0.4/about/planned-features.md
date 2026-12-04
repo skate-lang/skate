@@ -235,12 +235,6 @@ language as currently designed; this file lists what comes after it.
   `.`, with capitals compared as everywhere else. A folder grant covers
   nearly every case, and a pattern limits names, not contents.
 
-- **Fingerprinted static file names.** A content hash in a static file's
-  URL (`bootstrap.min.3f2a9c.css`) lets browsers cache it for a year
-  without asking again. An `ETag` already makes caching correct, at the
-  cost of one small request per file per page view; this would remove
-  that request.
-
 - **A lint for keywords used as names.** A warning wherever a keyword
   names something, suppressed with the usual `// allow L…: reason` when
   the name is wanted, starting with the positional keywords (`property`,

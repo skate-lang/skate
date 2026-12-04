@@ -259,6 +259,14 @@ do for you.
 
 ### Other changes
 
+- **`file.toHashedPath(prefix = '/')` gives an embedded file a path
+  with its hash in it**, `/site.eac0e790573f.css`, which changes
+  whenever its bytes do, so a browser can keep it for good:
+  `` .addFile(`{css.toHashedPath()}`, css, immutable = true) `` in the
+  routes and `` page.addStylesheet(`{css.toHashedPath()}`) `` in the
+  page. It's a `ResourceUrl`, so a template's `<link href>` takes it
+  as it is. A prefix that isn't folders between `/`s (E0784), or a
+  file whose name a path would have to escape (E0785), is refused.
 - **A template's `{expr}` is called an interpolation**, in the docs,
   the diagnostics and `skate explain`, where it was a hole; `{$name}`
   is still a placeholder. The tree-sitter grammar's `template_hole`

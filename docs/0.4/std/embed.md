@@ -12,7 +12,7 @@ test's sample picture, a site's pages.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
-**All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`embedFiles`](#embedFiles) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path)
+**All names:** [`EmbeddedFile`](#EmbeddedFile) · [`contents`](#EmbeddedFile.contents) · [`embedFile`](#embedFile) · [`embedFiles`](#embedFiles) · [`hash`](#EmbeddedFile.hash) · [`name`](#EmbeddedFile.name) · [`path`](#EmbeddedFile.path) · [`toHashedPath`](#EmbeddedFile.toHashedPath)
 
 **An embedded file is part of the program's source, and is read when
 the program is compiled.** `skate serve` on a project compiles it
@@ -192,6 +192,58 @@ property hash = (self: EmbeddedFile): bytes
 
 The SHA-256 of `contents`, 32 bytes, worked out when the program was
 compiled: `stylesheet.hash.toHex()`.
+
+#### toHashedPath {#EmbeddedFile.toHashedPath}
+
+```sk8
+constant toHashedPath = (self: EmbeddedFile, prefix: string = '/'): ResourceUrl
+```
+
+The path to serve the file at so a browser may keep it for good: its
+`name` with the first 12 hex digits of its `hash` before the
+extension, after `prefix`. For `site.css`, `css.toHashedPath()` is
+`/site.3d024a6cf3d4.css`, and `font.toHashedPath('/fonts/')` is
+`/fonts/Myna-Regular.fcaed87c5f56.woff2`. The path changes whenever
+the bytes do, so a browser told to keep the file for good
+(`immutable = true`) still asks for a new version, and one call names
+the file both in the routes and in the page:
+
+```text
+constant css = embedFile('assets/site.css');
+
+constant pages = Routes.create()
+    .addFile(`{css.toHashedPath()}`, css, immutable = true)
+    .finish();
+constant page = Page.create().addStylesheet(`{css.toHashedPath()}`);
+constant head = html`<link rel="stylesheet" href="{css.toHashedPath()}" />`;
+```
+
+- **It's a [`ResourceUrl`](html.md#ResourceUrl)**, so a template's
+  `<link href>` or `<script src>` takes it as it is. Where text is
+  wanted, [`addFile`](http.md#Routes.addFile)'s `path` or
+  [`Page`](html.md#Page)'s helpers, write it in a text template,
+  `` `{css.toHashedPath()}` ``: `skate check` reads that as the
+  path, as it reads `` `/{css.name}` ``.
+- **The hash goes before the last `.`**: `app.min.js` becomes
+  `app.min.3d024a6cf3d4.js`, and `archive.tar.gz`
+  `archive.tar.3d024a6cf3d4.gz`. A name with no `.` gets it at the
+  end: `LICENSE` becomes `LICENSE.3d024a6cf3d4`. A name ending with
+  `.` (`notes.`) is refused, since its extension would be empty.
+- **It's made from `name`, not `path`**: the folders come from
+  `prefix`, which is `/` or folders that start and end with `/`
+  (`'/fonts/'`), with no empty part, `.`, or `..`. Two files with
+  one name in different folders differ by their hash.
+- **The prefix and the name hold only ASCII letters and digits, `-`,
+  `.`, `_`, `~`, and `/`**, which a path never escapes and a route
+  pattern gives no meaning, so the path is a route's as it's written.
+- **Anything else is refused**: by `skate check` for a prefix written
+  in quotes (E0784) or a file it can trace to its `embedFile`
+  (E0785), and with a panic otherwise, as the program loads for a
+  top-level constant.
+
+A file named inside another, such as a font in a stylesheet's
+`url(…)`, keeps the path written there: serve it at that path,
+without `immutable`.
 
 ## Functions and constants {#functions-and-constants}
 

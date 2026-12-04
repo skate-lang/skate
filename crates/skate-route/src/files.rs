@@ -3,6 +3,11 @@
 //! front of each file's path, and the characters a file's path may have
 //! to become a route as it's written. The checker reads a literal
 //! `prefix` and `folder` with these, and the runtime the rest.
+//!
+//! And the path `file.toHashedPath(prefix)` gives an embedded file: its
+//! name with the start of its hash before the extension, under a prefix
+//! of folders, which the checker reads for a literal prefix and a file
+//! it can trace, and the runtime for the rest.
 
 use crate::{PrefixProblem, check_prefix};
 
@@ -132,12 +137,215 @@ pub fn describe_prefix_problem(prefix: &str, problem: &PrefixProblem) -> (String
 }
 
 /// The first character in `path` a route can't hold as it's written:
-/// anything but ASCII letters and digits, `-`, `.`, `_`, `~` and `/`,
+/// anything but ASCII letters and digits, `-`, `.`, `_`, `~`, and `/`,
 /// the characters a URL path never has to escape and a route pattern
 /// gives no meaning. Build tools write only these.
 pub fn find_unusable_character(path: &str) -> Option<char> {
     path.chars()
         .find(|&c| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '_' | '~' | '/')))
+}
+
+/// How many hex digits of a file's SHA-256 go in its hashed path: 48
+/// bits, so two versions of one file share a path only by a chance a
+/// site never meets.
+pub const HASH_DIGITS: usize = 12;
+
+/// What's wrong with the prefix `toHashedPath` puts before a file's
+/// name: it must be `/`, or folders that start and end with `/`, each
+/// written with the characters a route holds as they are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HashedPrefixProblem {
+    Empty,
+    NoLeadingSlash,
+    /// `/fonts`: the name would run into the last folder.
+    NoTrailingSlash,
+    /// `/fonts//`, or a part that is `.` or `..`, which a browser
+    /// removes from a path before it asks for it.
+    Part(String),
+    /// A character a path would have to escape, or a route gives a
+    /// meaning: anything [`find_unusable_character`] finds.
+    Character(char),
+}
+
+/// Why `toHashedPath` can't make a path: its prefix, or the file's name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HashedPathProblem {
+    Prefix(HashedPrefixProblem),
+    /// The file's name has this character, which a route can't hold as
+    /// it's written.
+    Name(char),
+    /// The file's name ends with `.`, so the hash would go before an
+    /// empty extension (`notes.` as `notes.3d024a6cf3d4.`).
+    NameEndsWithDot,
+}
+
+/// Checks the file's name `toHashedPath` makes a path from: only the
+/// characters a route holds as written, and not ending with `.`.
+pub fn check_hashed_name(name: &str) -> Result<(), HashedPathProblem> {
+    if let Some(character) = find_unusable_character(name) {
+        return Err(HashedPathProblem::Name(character));
+    }
+    if name.ends_with('.') {
+        return Err(HashedPathProblem::NameEndsWithDot);
+    }
+    Ok(())
+}
+
+/// Checks `toHashedPath`'s prefix.
+pub fn check_hashed_prefix(prefix: &str) -> Result<(), HashedPrefixProblem> {
+    if prefix.is_empty() {
+        return Err(HashedPrefixProblem::Empty);
+    }
+    if !prefix.starts_with('/') {
+        return Err(HashedPrefixProblem::NoLeadingSlash);
+    }
+    if let Some(character) = find_unusable_character(prefix) {
+        return Err(HashedPrefixProblem::Character(character));
+    }
+    if !prefix.ends_with('/') {
+        return Err(HashedPrefixProblem::NoTrailingSlash);
+    }
+    if prefix == "/" {
+        return Ok(());
+    }
+    match prefix[1..prefix.len() - 1]
+        .split('/')
+        .find(|part| part.is_empty() || *part == "." || *part == "..")
+    {
+        Some(part) => Err(HashedPrefixProblem::Part(part.to_string())),
+        None => Ok(()),
+    }
+}
+
+/// `name` with the first [`HASH_DIGITS`] lowercase hex digits of `hash`
+/// before its last `.`, or after the whole name when it has none:
+/// `site.css` is `site.3d024a6cf3d4.css`, `app.min.js` is
+/// `app.min.3d024a6cf3d4.js`, and `LICENSE` is `LICENSE.3d024a6cf3d4`.
+pub fn insert_hash(name: &str, hash: &[u8]) -> String {
+    let digits: String = hash
+        .iter()
+        .take(HASH_DIGITS / 2)
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    match name.rfind('.') {
+        Some(at) => format!("{}.{digits}{}", &name[..at], &name[at..]),
+        None => format!("{name}.{digits}"),
+    }
+}
+
+/// The path `file.toHashedPath(prefix)` gives a file named `name` whose
+/// SHA-256 is `hash`: the prefix, then the name with the hash in it.
+pub fn make_hashed_path(
+    prefix: &str,
+    name: &str,
+    hash: &[u8],
+) -> Result<String, HashedPathProblem> {
+    check_hashed_prefix(prefix).map_err(HashedPathProblem::Prefix)?;
+    check_hashed_name(name)?;
+    Ok(format!("{prefix}{}", insert_hash(name, hash)))
+}
+
+/// A character as a reader can find it: a space by name, any other
+/// between backticks.
+pub fn show_character(character: char) -> String {
+    match character {
+        ' ' => "a space".to_string(),
+        '`' => "a backtick".to_string(),
+        other => format!("`{other}`"),
+    }
+}
+
+impl HashedPathProblem {
+    /// The headline: what `toHashedPath` couldn't do, naming the prefix
+    /// or the file.
+    pub fn headline(&self, prefix: &str, name: &str) -> String {
+        let (reason, _) = self.describe(prefix, name);
+        match self {
+            HashedPathProblem::Prefix(_) if prefix.is_empty() => {
+                "`toHashedPath`'s prefix can't be empty".to_string()
+            }
+            HashedPathProblem::Prefix(_) => {
+                format!("`toHashedPath` can't put a file under `{prefix}`: {reason}")
+            }
+            HashedPathProblem::Name(_) | HashedPathProblem::NameEndsWithDot => {
+                format!("`toHashedPath` can't make a path for `{name}`: {reason}")
+            }
+        }
+    }
+
+    /// Why `toHashedPath` can't make a path, and what to do instead: the
+    /// same words from `skate check`, for a literal prefix or a file it
+    /// can trace, and as the program runs.
+    pub fn describe(&self, prefix: &str, name: &str) -> (String, String) {
+        let written = |fixed: &str| format!("write `'{fixed}'`");
+        let folders = "write the folders the file is served under, such as `'/fonts/'`";
+        match self {
+            HashedPathProblem::Prefix(problem) => match problem {
+                HashedPrefixProblem::Empty => (
+                    "it's empty".to_string(),
+                    "leave `prefix` out to serve the file at the top of the site".to_string(),
+                ),
+                HashedPrefixProblem::NoLeadingSlash => (
+                    "it doesn't start with `/`".to_string(),
+                    written(&format!("/{prefix}")),
+                ),
+                HashedPrefixProblem::NoTrailingSlash => (
+                    "it doesn't end with `/`, so the file's name would run into its last part"
+                        .to_string(),
+                    written(&format!("{prefix}/")),
+                ),
+                HashedPrefixProblem::Part(part) if part.is_empty() => {
+                    let parts: Vec<&str> = prefix.split('/').filter(|p| !p.is_empty()).collect();
+                    (
+                        "it has an empty part, `//`".to_string(),
+                        written(&format!("/{}/", parts.join("/"))),
+                    )
+                }
+                HashedPrefixProblem::Part(part) => (
+                    format!("it has `{part}`, which a browser removes from a path"),
+                    folders.to_string(),
+                ),
+                HashedPrefixProblem::Character(character) => (
+                    format!(
+                        "it has {}, which a path would have to escape or a route gives a meaning",
+                        show_character(*character)
+                    ),
+                    format!(
+                        "{folders}, with only ASCII letters and digits, `-`, `.`, `_`, `~`, and `/`"
+                    ),
+                ),
+            },
+            HashedPathProblem::Name(character) => {
+                let renamed: String = name
+                    .chars()
+                    .map(|c| {
+                        if find_unusable_character(&c.to_string()).is_some() {
+                            '-'
+                        } else {
+                            c
+                        }
+                    })
+                    .collect();
+                (
+                    format!(
+                        "its name has {}, which a path would have to escape or a route gives a meaning",
+                        show_character(*character)
+                    ),
+                    format!(
+                        "rename the file with only ASCII letters and digits, `-`, `.`, `_`, and `~`, such as `{renamed}`"
+                    ),
+                )
+            }
+            HashedPathProblem::NameEndsWithDot => (
+                "its name ends with `.`, so the hash would go before an empty extension"
+                    .to_string(),
+                format!(
+                    "rename the file without the `.` at the end, such as `{}`",
+                    name.trim_end_matches('.')
+                ),
+            ),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -199,5 +407,81 @@ mod tests {
         assert_eq!(find_unusable_character("café.png"), Some('é'));
         assert_eq!(find_unusable_character("50%.png"), Some('%'));
         assert_eq!(find_unusable_character("a+b.js"), Some('+'));
+    }
+
+    // SHA-256 of "body { margin: 0; }\n", from `shasum -a 256`:
+    // eac0e790573fb6424e6008c9f3a1bdf2…
+    const HASH: [u8; 8] = [0xea, 0xc0, 0xe7, 0x90, 0x57, 0x3f, 0xb6, 0x42];
+
+    #[test]
+    fn a_hashed_name_has_twelve_digits_before_its_last_extension() {
+        assert_eq!(insert_hash("site.css", &HASH), "site.eac0e790573f.css");
+        assert_eq!(insert_hash("app.min.js", &HASH), "app.min.eac0e790573f.js");
+        assert_eq!(insert_hash("LICENSE", &HASH), "LICENSE.eac0e790573f");
+    }
+
+    #[test]
+    fn a_hashed_prefix_is_folders_between_slashes() {
+        assert_eq!(check_hashed_prefix("/"), Ok(()));
+        assert_eq!(check_hashed_prefix("/fonts/"), Ok(()));
+        assert_eq!(check_hashed_prefix("/static/v2.1/"), Ok(()));
+        assert_eq!(check_hashed_prefix(""), Err(HashedPrefixProblem::Empty));
+        assert_eq!(
+            check_hashed_prefix("fonts/"),
+            Err(HashedPrefixProblem::NoLeadingSlash)
+        );
+        assert_eq!(
+            check_hashed_prefix("/fonts"),
+            Err(HashedPrefixProblem::NoTrailingSlash)
+        );
+        assert_eq!(
+            check_hashed_prefix("//"),
+            Err(HashedPrefixProblem::Part(String::new()))
+        );
+        assert_eq!(
+            check_hashed_prefix("/a//b/"),
+            Err(HashedPrefixProblem::Part(String::new()))
+        );
+        assert_eq!(
+            check_hashed_prefix("/a/../"),
+            Err(HashedPrefixProblem::Part("..".to_string()))
+        );
+        assert_eq!(
+            check_hashed_prefix("/:kind/"),
+            Err(HashedPrefixProblem::Character(':'))
+        );
+        assert_eq!(
+            check_hashed_prefix("https://cdn.example/"),
+            Err(HashedPrefixProblem::NoLeadingSlash)
+        );
+    }
+
+    #[test]
+    fn a_hashed_path_refuses_a_name_a_route_cant_hold() {
+        assert_eq!(
+            make_hashed_path("/fonts/", "Myna-Regular.woff2", &HASH),
+            Ok("/fonts/Myna-Regular.eac0e790573f.woff2".to_string())
+        );
+        assert_eq!(
+            make_hashed_path("/", "My Font.woff2", &HASH),
+            Err(HashedPathProblem::Name(' '))
+        );
+        assert_eq!(
+            make_hashed_path("/", "notes.", &HASH),
+            Err(HashedPathProblem::NameEndsWithDot)
+        );
+        assert_eq!(
+            make_hashed_path("/", "notes..txt", &HASH),
+            Ok("/notes..eac0e790573f.txt".to_string())
+        );
+        assert_eq!(
+            HashedPathProblem::NameEndsWithDot.describe("/", "notes.").1,
+            "rename the file without the `.` at the end, such as `notes`"
+        );
+        let problem = HashedPathProblem::Name(' ');
+        assert_eq!(
+            problem.describe("/", "My Font.woff2").1,
+            "rename the file with only ASCII letters and digits, `-`, `.`, `_`, and `~`, such as `My-Font.woff2`"
+        );
     }
 }

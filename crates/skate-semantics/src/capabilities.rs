@@ -139,6 +139,8 @@ pub const NEEDS_NONE: &[&str] = &[
     // host while it runs.
     "@skate.embed.embedFile",
     "@skate.embed.embedFiles",
+    // A path made from a file's name and hash: text only.
+    "@skate.embed.makeHashedPath",
     // @skate.i18n: catalogs are read when the program is compiled, and
     // a translator chooses among them in memory.
     "@skate.i18n.Translator.create",

@@ -1,0 +1,9 @@
+// `toHashedPath` on a file `skate check` can't trace to its `embedFile`
+// (it comes through a function) whose name has a space: it panics as the
+// program loads, saying how to rename it.
+import @skate.embed [EmbeddedFile, embedFile];
+
+constant font = (): EmbeddedFile => embedFile('assets/My Font.woff2');
+constant path = font().toHashedPath('/fonts/');
+
+export constant main = (): integer => 1;

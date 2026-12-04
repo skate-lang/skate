@@ -1,0 +1,10 @@
+// `toHashedPath` given a prefix made while the program runs, which
+// `skate check` can't read, and which doesn't end with `/`: it panics as
+// the program loads, saying what to write.
+import @skate.embed [embedFile];
+
+constant css = embedFile('assets/site.css');
+constant prefix = ['/fo', 'nts'].join('');
+constant path = css.toHashedPath(prefix);
+
+export constant main = (): integer => 1;
