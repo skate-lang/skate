@@ -5,6 +5,8 @@
 //! decode reads the tree ([`decode`]). The parser is strict: RFC 8259
 //! JSON only, no duplicate member names, nesting at most [`DEPTH`] deep.
 
+use std::cell::Cell;
+
 use indexmap::IndexMap;
 use rust_decimal::Decimal;
 use skate_bytecode::{FunctionId, Layout, TypeDesc, Width};
@@ -1655,31 +1657,57 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 /// Arrays and objects nest at most [`DEPTH`] deep, as [`parse`] reads
 /// them, so what's written can be read back; a value deeper than that
 /// is a trap rather than a stack overflow.
+///
+/// The text is written once per path to each part, so a value holding
+/// one part many times over writes it each time (`a = [a, a]` forty
+/// times is 2^40 numbers): every [`WRITTEN_BETWEEN_CHECKS`] bytes, the
+/// run's memory and time limits are checked, counting the text as it
+/// will count once made, and stop it there rather than once it has all
+/// been written.
 pub fn encode(
     vm: &Vm<'_>,
     ty: Option<&TypeDesc>,
     value: &Value,
     out: &mut String,
 ) -> Result<(), Trap> {
-    write_value(vm, ty, value, out, &Nesting { depth: 0, top: ty })
+    let checked = Cell::new(out.len());
+    let nesting = Nesting {
+        depth: 0,
+        top: ty,
+        checked: &checked,
+    };
+    write_value(vm, ty, value, out, &nesting)
 }
+
+/// How many bytes of JSON [`encode`] writes between looks at the run's
+/// limits.
+const WRITTEN_BETWEEN_CHECKS: usize = 64 * 1024;
 
 /// Where [`write_value`] is in the value [`encode`] was given: how many
 /// arrays and objects deep, and the type the whole value was given as,
-/// for the trap past [`DEPTH`].
+/// for the trap past [`DEPTH`]; and how long the text was when the
+/// run's limits were last checked.
 #[derive(Clone, Copy)]
 struct Nesting<'t> {
     depth: usize,
     top: Option<&'t TypeDesc>,
+    checked: &'t Cell<usize>,
 }
 
 impl Nesting<'_> {
-    /// One array or object further in, or the trap past [`DEPTH`].
-    fn enter(&self, vm: &Vm<'_>) -> Result<Self, Trap> {
+    /// One array or object further in, or the trap past [`DEPTH`] or
+    /// past the run's limits.
+    fn enter(&self, vm: &Vm<'_>, out: &str) -> Result<Self, Trap> {
+        if out.len() - self.checked.get() >= WRITTEN_BETWEEN_CHECKS {
+            self.checked.set(out.len());
+            vm.room_for(skate_vm::heap::estimate_text(out.len()))?;
+            vm.check_limits()?;
+        }
         if self.depth < DEPTH {
             return Ok(Nesting {
                 depth: self.depth + 1,
                 top: self.top,
+                checked: self.checked,
             });
         }
         let what = match self.top {
@@ -1724,7 +1752,7 @@ fn write_value(
                 Some(TypeDesc::Array(item)) => Some(&**item),
                 _ => None,
             };
-            let inner = nesting.enter(vm)?;
+            let inner = nesting.enter(vm, out)?;
             out.push('[');
             for (i, item) in items.iter().enumerate() {
                 if i > 0 {
@@ -1741,7 +1769,7 @@ fn write_value(
             // a named parent or an anonymous record type in a union too.
             let fields = written_fields(code, ty.or(held), record, Narrowing::Every)
                 .ok_or_else(|| wrong("JSON of a record without a field its type lists"))?;
-            let inner = nesting.enter(vm)?;
+            let inner = nesting.enter(vm, out)?;
             out.push('{');
             for (i, (field, field_ty, item)) in fields.into_iter().enumerate() {
                 if i > 0 {
@@ -1760,7 +1788,7 @@ fn write_value(
                 Some(TypeDesc::Map(_, value)) => Some(&**value),
                 _ => None,
             };
-            let inner = nesting.enter(vm)?;
+            let inner = nesting.enter(vm, out)?;
             out.push('{');
             for (i, (key, item)) in map.iter().enumerate() {
                 let Value::Str(name) = &key.0 else {
@@ -1781,7 +1809,7 @@ fn write_value(
             Json::Number(text) => out.push_str(text),
             Json::String(text) => write_string(text, out),
             Json::Array(items) => {
-                let inner = nesting.enter(vm)?;
+                let inner = nesting.enter(vm, out)?;
                 out.push('[');
                 for (i, item) in items.iter().enumerate() {
                     if i > 0 {
@@ -1795,7 +1823,7 @@ fn write_value(
                 out.push(']');
             }
             Json::Object(members) => {
-                let inner = nesting.enter(vm)?;
+                let inner = nesting.enter(vm, out)?;
                 out.push('{');
                 for (i, (name, item)) in members.iter().enumerate() {
                     if i > 0 {
@@ -1933,7 +1961,8 @@ fn json_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let mut out = String::new();
     encode(vm, Some(&ty), vm.arg(args, 1), &mut out)?;
-    parse(&out).map_err(|_| wrong("`Json.encode` wrote text that isn't JSON"))
+    // Within the run's limits, as the text was written.
+    parse_within(vm, &out)?.map_err(|_| wrong("`Json.encode` wrote text that isn't JSON"))
 }
 
 fn get(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
