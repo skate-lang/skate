@@ -220,4 +220,20 @@ describe('the homepage', () => {
             assertEqual(text.split('<script').length, 3);
         }
     });
+    test('preloads both fonts on every page, so they load with the stylesheet', () => {
+        for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
+            constant text = readText(get(path));
+            for (constant font in [
+                '/fonts/archivo/Archivo-ExtraBold.woff2',
+                '/fonts/myna/Myna-Regular.woff2',
+            ]) {
+                assert(
+                    text.contains(
+                        `<link rel="preload" href="{font}" as="font" type="font/woff2" crossorigin="anonymous" />`,
+                    ),
+                );
+            }
+            assertEqual(text.split('rel="preload"').length, 3);
+        }
+    });
 });

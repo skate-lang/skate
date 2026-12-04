@@ -12,7 +12,9 @@ import site [repository, Site];
 export type Section = 'home' | 'install' | 'news' | 'other';
 
 // What every page shares: the document around it, its favicon, the
-// stylesheet and the fonts the top of the page needs first, and Prism
+// stylesheet, the two fonts preloaded so they arrive with it instead of
+// after it (Archivo for the headings, Myna for the code the top of most
+// pages shows, so it doesn't shift when it swaps in), and Prism
 // with the Skate grammar after it. Both scripts are deferred and run in
 // order; Prism then colours every code block marked with a language.
 // No script is written inline, so a strict Content-Security-Policy can
@@ -21,6 +23,9 @@ constant page = Page.create(favicon = '/favicon.svg')
     .addStylesheet('/site.css')
     .addToHead(
         html`<link rel="preload" href="/fonts/archivo/Archivo-ExtraBold.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
+    )
+    .addToHead(
+        html`<link rel="preload" href="/fonts/myna/Myna-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous" />`,
     )
     .addScript('/prism.js')
     .addScript('/prism-skate.js');
