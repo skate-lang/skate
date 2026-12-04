@@ -212,16 +212,19 @@ error page and in a [`ConnectError`](errors.md#ConnectError).
   lost after a statement was sent is the request's [`QueryError`](#QueryError),
   never tried again, since the statement may have run. There are no
   settings.
-- **A connection is reset as it goes back to the pool**: a
-  transaction still open is rolled back, and every setting is put
-  back with `RESET ALL`, so one request's `SET search_path` or
-  `SET TimeZone` never reaches the next request on that connection.
-  The statements it has prepared stay, and one whose reset fails is
-  closed rather than pooled. What `RESET ALL` leaves stays with the
-  connection: a `SET ROLE`, session advisory locks and temporary
-  tables. Undo those before the request is done, or use the
-  transaction's own (`SET LOCAL ROLE`, `pg_advisory_xact_lock`,
-  `CREATE TEMPORARY TABLE … ON COMMIT DROP`).
+- **A connection is reset as it goes back to the pool**, so nothing
+  one request left on its session reaches the next request on that
+  connection: a transaction still open is rolled back, and the user
+  and role go back to the ones it connected as (undoing `SET ROLE`
+  and `SET SESSION AUTHORIZATION`). Every setting is put back with
+  `RESET ALL` (`SET search_path`, `SET TimeZone`), `LISTEN` is
+  undone, session advisory locks are released, temporary tables are
+  dropped, cursors declared `WITH HOLD` are closed, and `currval` and
+  `lastval` forget the sequence values they'd return. This is
+  Postgres's `DISCARD ALL`, except that the statements the
+  connection has prepared stay, so the next request needn't prepare
+  them again. A connection whose reset fails is closed rather than
+  pooled.
 - **Keep workers × servers under Postgres's `max_connections`** (100
   unless the database's own settings say otherwise), with room for
   your other clients and each server's channel listener: a server

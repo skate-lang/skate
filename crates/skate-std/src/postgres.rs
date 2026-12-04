@@ -69,9 +69,8 @@ const DRAIN_TURNS: usize = 8;
 /// the run that ran out of time doesn't wait for it, and a server far
 /// away still has time to hear it.
 const CANCEL_WITHIN: Duration = Duration::from_secs(5);
-/// How long resetting a connection may take before it's pooled
-/// (`ROLLBACK`, `UNLISTEN *`, `RESET ALL`): slower, and it's closed
-/// instead.
+/// How long resetting a connection may take before it's pooled (see
+/// [`give_back`]): slower, and it's closed instead.
 const RESET_WITHIN: Duration = Duration::from_millis(250);
 /// Connecting, when neither the URL nor the request says how long.
 const CONNECT_WITHIN: Duration = Duration::from_secs(10);
@@ -371,12 +370,19 @@ pub(crate) fn release() {
 }
 
 /// Pools `pg` once what a run left on its session is undone, so none of
-/// it reaches the next run: an open transaction is rolled back,
-/// `LISTEN` undone, and every setting a plain `SET` changed put back
-/// with `RESET ALL` (to what the connection opened with, `TimeZone=UTC`
-/// included). Not `DISCARD ALL`, which would also drop the statements
-/// cached on it. One round trip, whatever it holds; a connection that
-/// can't be reset is closed.
+/// it reaches the next run: an open transaction is rolled back, cursors
+/// kept past it (`WITH HOLD`) closed, the session's user and role put
+/// back to the ones it connected as, every setting a plain `SET`
+/// changed put back with `RESET ALL` (to what the connection opened
+/// with, `TimeZone=UTC` included), `LISTEN` undone, session advisory
+/// locks released, temporary tables dropped and what `currval` and
+/// `lastval` remember forgotten. That's `DISCARD ALL` without
+/// `DEALLOCATE ALL`, which would also drop the statements cached on it,
+/// or `DISCARD PLANS`, which only costs them their plans. The user goes
+/// back before the rest, so they run as the one that connected, and
+/// putting it back ends a `SET ROLE` too, so there's no `RESET ROLE`
+/// (which `RESET ALL` would skip). One round trip, whatever it holds; a
+/// connection that can't be reset is closed.
 fn give_back(mut pg: Pg) {
     if pg.client.is_closed() {
         return;
@@ -385,10 +391,19 @@ fn give_back(mut pg: Pg) {
     if pg.in_transaction {
         reset.push("ROLLBACK");
     }
+    reset.extend([
+        "CLOSE ALL",
+        "SET SESSION AUTHORIZATION DEFAULT",
+        "RESET ALL",
+    ]);
     if pg.listening {
         reset.push("UNLISTEN *");
     }
-    reset.push("RESET ALL");
+    reset.extend([
+        "SELECT pg_advisory_unlock_all()",
+        "DISCARD TEMP",
+        "DISCARD SEQUENCES",
+    ]);
     let reset = reset.join("; ");
     let done = pg.runtime.block_on(async {
         tokio::time::timeout(RESET_WITHIN, pg.client.batch_execute(&reset)).await

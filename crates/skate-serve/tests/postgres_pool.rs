@@ -250,6 +250,15 @@ impl Postgres {
 /// - `/fresh` answers whether its statement runs in a transaction that
 ///   has written nothing (one with no transaction id yet), then begins
 ///   and commits one.
+/// - `/leave` leaves on the session what `RESET ALL` doesn't undo: a
+///   temporary table, a session advisory lock, a cursor kept past its
+///   transaction, a number taken from the sequence `counted`, and last
+///   `SET ROLE visitor`; `?as=1` uses `SET SESSION AUTHORIZATION
+///   visitor` in place of the `SET ROLE`. It answers what `/left` does,
+///   then.
+/// - `/left` answers the current and session users, whether the
+///   temporary table is there, how many advisory locks and held cursors
+///   the session has, and what `lastval()` says.
 fn app(url: &str) -> String {
     "import @skate.http [Application, Request, Response];
 import @skate.sql [sql, Database];
@@ -295,6 +304,28 @@ constant showFresh = (database: Database): Result<string, Error> => {
     return ok(`{state}, begun and committed`);
 };
 
+constant leave = (database: Database, authorize: boolean): Result<string, Error> => {
+    try database.execute(sql`CREATE TEMPORARY TABLE scratch (n integer)`);
+    try database.execute(sql`SELECT pg_advisory_lock(42)`);
+    try database.execute(sql`DECLARE kept CURSOR WITH HOLD FOR SELECT 1`);
+    try database.execute(sql`SELECT nextval('counted')`);
+    if (authorize) {
+        try database.execute(sql`SET SESSION AUTHORIZATION visitor`);
+    } else {
+        try database.execute(sql`SET ROLE visitor`);
+    }
+    return left(database);
+};
+
+constant left = (database: Database): Result<string, Error> => {
+    constant state = try database.fetchOne(string, sql`SELECT current_user || ' ' || session_user
+        || ' | table ' || (to_regclass('pg_temp.scratch') IS NOT NULL)::text
+        || ' | locks ' || (SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid())::text
+        || ' | cursors ' || (SELECT count(*) FROM pg_cursors WHERE is_holdable)::text`);
+    constant last = said(database.fetchOne(string, sql`SELECT lastval()::text`));
+    return ok(`{state} | lastval {last}`);
+};
+
 constant respond = (request: Request, response: Response, context: Context): Response => {
     constant path = request.url.path;
     if (path == '/session') {
@@ -317,6 +348,12 @@ constant respond = (request: Request, response: Response, context: Context): Res
     }
     if (path == '/fail') {
         return response.setText(said(failMidTransaction(context.db)));
+    }
+    if (path == '/leave') {
+        return response.setText(said(leave(context.db, request.url.query.get('as') == '1')));
+    }
+    if (path == '/left') {
+        return response.setText(said(left(context.db)));
     }
     if (path == '/fresh') {
         return response.setText(said(showFresh(context.db)));
@@ -565,4 +602,47 @@ fn a_transaction_left_open_does_not_reach_the_next_request() {
     assert_eq!(server.session("/fresh"), fresh);
     assert_eq!(server.session("/session"), backend);
     assert_eq!(pg.psql("SELECT count(*) FROM left_open;"), "0\n");
+}
+
+/// What `RESET ALL` doesn't undo is undone too as a connection goes back
+/// to the pool: a request that changes its role, or its session's user,
+/// and leaves a temporary table, a session advisory lock, a held cursor
+/// and a sequence's last value behind passes none of it to the next
+/// request on the same backend. The witnesses are each on before the
+/// reset, as `/leave` answers, and the next request runs as `skate`,
+/// the user the connection opened as. The `SET ROLE` round is the one
+/// that shows putting the session's user back ends a role too, with no
+/// `RESET ROLE`.
+// describes: "std/sql#postgres"
+#[test]
+fn what_reset_all_leaves_does_not_reach_the_next_request() {
+    let Some(pg) = postgres() else { return };
+    pg.psql(
+        "CREATE ROLE visitor; CREATE SEQUENCE counted; GRANT USAGE ON SEQUENCE counted TO visitor;",
+    );
+    let project = Project::new(pg, "left_behind", 1);
+    let server = project.serve();
+    let backend = server.session("/session");
+    let clean = "skate skate | table false | locks 0 | cursors 0 | lastval failed: ";
+    let left = server.session("/left");
+    assert!(
+        left.starts_with(clean) && left.contains("lastval"),
+        "{left}"
+    );
+    for (target, user) in [
+        ("/leave", "visitor skate"),
+        ("/leave?as=1", "visitor visitor"),
+    ] {
+        let leaving = server.session(target);
+        assert!(
+            leaving.starts_with(&format!(
+                "{user} | table true | locks 1 | cursors 1 | lastval "
+            )),
+            "{target}: {leaving}"
+        );
+        assert!(!leaving.contains("failed"), "{target}: {leaving}");
+        let left = server.session("/left");
+        assert!(left.starts_with(clean), "after {target}: {left}");
+        assert_eq!(server.session("/session"), backend);
+    }
 }
