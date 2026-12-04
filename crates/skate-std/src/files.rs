@@ -1049,6 +1049,18 @@ pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
         if let Some(refusal) = refuse_hidden(&files, text, &asked, Access::Write, "create", true) {
             return Err(Failure::not_allowed(refusal));
         }
+        if let Some((script, granted)) = files.find_script_grant(|granted| {
+            granted.folder && granted.access == Access::Write && holds(&granted.lexical, &asked)
+        }) {
+            return Err(Failure::not_allowed(refuse_script_only(
+                &format!(
+                    "`{text}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not create it"
+                ),
+                script,
+                &granted,
+                &wanted,
+            )));
+        }
         let read_only = files
             .entries
             .iter()
@@ -1190,6 +1202,18 @@ pub(crate) fn create_temporary_folder(inside: &str) -> Result<String, Failure> {
             true,
         ) {
             return Err(Failure::not_allowed(refusal));
+        }
+        if let Some((script, granted)) =
+            files.find_script_grant(|granted| holds(granted, &granted.lexical, &asked))
+        {
+            return Err(Failure::not_allowed(refuse_script_only(
+                &format!(
+                    "`{inside}` isn't a folder in `skate.toml`'s `[files] write`, so the program may not make a temporary folder in it"
+                ),
+                script,
+                &granted,
+                &wanted,
+            )));
         }
         let read_only = files
             .entries
@@ -1524,6 +1548,18 @@ fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
         }
         if let Some(refusal) = refuse_hidden(&files, text, &asked, Access::Read, "list", true) {
             return Err(Failure::not_allowed(refusal));
+        }
+        if let Some((script, granted)) =
+            files.find_script_grant(|granted| granted.folder && holds(&granted.lexical, &asked))
+        {
+            return Err(Failure::not_allowed(refuse_script_only(
+                &format!(
+                    "`{text}` isn't a folder in `skate.toml`'s `[files] read`, so the program may not list it"
+                ),
+                script,
+                &granted,
+                &entry,
+            )));
         }
         return Err(Failure::not_allowed(if files.any {
             format!(
@@ -2213,6 +2249,72 @@ mod tests {
         std::fs::create_dir(dir.path().join("data")).expect("made");
         assert_eq!(says(check("data/rows.csv", Access::Read)), "Read");
         assert!(check_folder("data").is_ok());
+    }
+
+    /// Grants the program, as the production profile, nothing of its
+    /// own: only the script `tool`'s table grants anything, `read` and
+    /// `write` as given. The tests below check that each function's
+    /// refusal then says where that grant applies, not to add a
+    /// `[files]` section the file already seems to have.
+    fn grant_only_a_script(read: &str, write: &str) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().expect("a folder");
+        let config = skate_config::read_text(&format!(
+            "[project]\nskate = '{}'\n\n[scripts.tool]\nentrypoint = 'tool.sk8'\n\n[scripts.tool.files]\nread = [{read}]\nwrite = [{write}]\n",
+            skate_config::read_current_minor()
+        ));
+        assert!(config.diagnostics.is_empty(), "{:?}", config.diagnostics);
+        let production = config.config.profile("production").expect("a profile");
+        set_files(
+            Files::of_profile(&config.config, production, dir.path()),
+            true,
+        );
+        dir
+    }
+
+    // describes: "tools/grants#scripts"
+    #[test]
+    fn creating_a_folder_only_a_script_lists_says_where_its_grant_applies() {
+        let dir = grant_only_a_script("", "'exports/'");
+        assert_eq!(
+            create_folder("exports").expect_err("refused").reason,
+            "`exports` isn't a folder in `skate.toml`'s `[files] write`, so the program may not create it: `[scripts.tool.files] write` lists it, which applies only to `skate run tool`, from its `main` on: add `'exports/'` to `[files] write` if the program needs it too, or make the call from the script's `main`"
+        );
+        assert!(!dir.path().join("exports").exists());
+    }
+
+    // describes: "tools/grants#scripts"
+    #[test]
+    fn a_temporary_folder_only_a_script_lists_says_where_its_grant_applies() {
+        let dir = grant_only_a_script("", "'scratch/'");
+        std::fs::create_dir(dir.path().join("scratch")).expect("made");
+        assert_eq!(
+            create_temporary_folder("scratch")
+                .expect_err("refused")
+                .reason,
+            "`scratch` isn't a folder in `skate.toml`'s `[files] write`, so the program may not make a temporary folder in it: `[scripts.tool.files] write` lists it, which applies only to `skate run tool`, from its `main` on: add `'scratch/'` to `[files] write` if the program needs it too, or make the call from the script's `main`"
+        );
+        // Reading there isn't what a temporary folder needs.
+        let _dir = grant_only_a_script("'scratch/'", "");
+        assert_eq!(
+            create_temporary_folder("scratch")
+                .expect_err("refused")
+                .reason,
+            "`scratch` isn't a folder in `skate.toml`'s `[files] write`, so the program may not make a temporary folder in it: add a `[files]` section with `write = ['scratch/']`"
+        );
+    }
+
+    // describes: "tools/grants#scripts"
+    #[test]
+    fn listing_a_folder_only_a_script_lists_says_where_its_grant_applies() {
+        let dir = grant_only_a_script("'exports/'", "");
+        std::fs::create_dir(dir.path().join("exports")).expect("made");
+        let Err(ListFailure::Open(refused)) = list("exports", false) else {
+            panic!("listed");
+        };
+        assert_eq!(
+            refused.reason,
+            "`exports` isn't a folder in `skate.toml`'s `[files] read`, so the program may not list it: `[scripts.tool.files] read` lists it, which applies only to `skate run tool`, from its `main` on: add `'exports/'` to `[files] read` if the program needs it too, or make the call from the script's `main`"
+        );
     }
 
     /// Rule 2: `..` is refused, not interpreted, even where it would land

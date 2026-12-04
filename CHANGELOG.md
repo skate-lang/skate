@@ -259,6 +259,13 @@ do for you.
 
 ### Other changes
 
+- **A path only a script's table grants is refused saying so**: when
+  the program opens a file, lists or creates a folder, makes a
+  temporary folder or starts a command where only
+  `[scripts.<name>.files]` grants it, the refusal says that grant applies
+  only to `skate run <name>`, from its `main` on, and to add the path
+  to `[files]` or make the call from `main`, where it used to say to
+  add a `[files]` section the file already had.
 - **`RouteIndex`, the lookup under `Routes`, for writing a router of
   your own**: `RouteIndex.create(Value)`, `index.add(method, route,
   value, location)`, `index.finish()`, which refuses two routes that
