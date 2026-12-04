@@ -587,6 +587,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     grants.apply_to_process();
     // Read as the server starts, as the workers are.
     skate_std::timers::set_maximum(profile.timers.maximum, false);
+    skate_std::sql::set_pooled(profile.server.workers.maximum());
     skate_std::websocket::set_settings(profile.websockets, false);
     skate_std::event_stream::set_settings(profile.event_streams, false);
     skate_std::channel::set_limits(
