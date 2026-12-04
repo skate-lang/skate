@@ -293,6 +293,22 @@ describe('the homepage', () => {
         assert(written > now + Duration.fromDays(30));
         assert(written <= now + Duration.fromDays(366));
     });
+    test('sends a strict security policy with every answer: a page, a file, or a miss', () => {
+        for (constant path in [
+            '/',
+            '/news/skate-0.3',
+            '/site.css',
+            '/fonts/myna/Myna-Regular.woff2',
+            '/nope',
+        ]) {
+            constant sent = get(path);
+            assertEqual(
+                sent.headers.get('content-security-policy'),
+                `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+            );
+            assertEqual(sent.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+        }
+    });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
             constant text = readText(get(path));
