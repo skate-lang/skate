@@ -500,6 +500,7 @@ mod tests {
     /// a client that lists it last: that one gets there through a retry.
     /// The HTTP client's case is `tls_offers_the_post_quantum_hybrid_first`
     /// in `skate-program`'s `tests/client.rs`.
+    // describes: "@skate.redis.sk8" "std/sql#postgres"
     #[test]
     fn the_post_quantum_hybrid_is_agreed_in_one_round_trip() {
         use rustls::crypto::aws_lc_rs::kx_group::{X25519, X25519MLKEM768};

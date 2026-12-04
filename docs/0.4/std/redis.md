@@ -278,7 +278,9 @@ it isn't signed by an authority this machine trusts (name yours with
 `rootCertificate`), or not by the one `rootCertificate` names, or it's
 for another name, or out of its dates; a port that doesn't answer the
 handshake within `timeout` is most often one that doesn't speak TLS,
-and the error says to check it.
+and the error says to check it. The connection offers the hybrid
+post-quantum key exchange X25519MLKEM768 first, and a server without
+it answers with X25519, in the same round trip.
 
 `timeout` bounds connecting and each command, and `maxReplyBytes` the
 size of one reply ([Connections](#connections)). Configuring needs the

@@ -580,6 +580,7 @@ fn a_self_signed_certificate_is_refused() {
 /// the hybrid wouldn't tell this from a client listing it last, which
 /// gets there through a retry. Postgres and Redis share this client's
 /// provider; their cases are in `skate-std`'s `src/tls.rs`.
+// describes: "std/http#http-client"
 #[test]
 fn tls_offers_the_post_quantum_hybrid_first() {
     use rustls::crypto::aws_lc_rs::kx_group::{X25519, X25519MLKEM768};
