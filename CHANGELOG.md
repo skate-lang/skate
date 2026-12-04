@@ -461,6 +461,22 @@ do for you.
   sets whose keys hold maps or sets more than 128 deep, and a `fill`
   that nests the 129th translated message inside another's selector.
 
+- **A value that holds one part many times over no longer hangs a
+  request or runs the server out of memory.** A tree whose two halves
+  are one tree (`tree = { left: tree, right: tree }` in a loop) is 41
+  records at 40 levels, with 2^40 paths through them, and a walk that
+  met each part once per path took hours: `==`, a `Map` key or `Set`
+  item, `Shared.set`, a timer's or a subscription's context, a
+  WebSocket's or an event stream's state, a form for `setForm`, and a
+  value shown in a log line, an error page or a failed test. Freezing
+  one for `Shared`, a timer or a WebSocket also made a copy per path,
+  outside the memory limit. Each now meets a shared part once, and a
+  kept copy shares it as the value did; a message shows a value's
+  first 64KB and `…` for the rest. `Json.encode` and `Json.fromData`
+  still write a part once per path, since that's the text, but the
+  memory and time limits now stop them as they write, where they used
+  to be checked only once the whole text was made.
+
 - **The checker no longer crashes on a captured name passed first to
   a function whose last parameter is `context`**, from inside a lambda
   (`() => show(prefix, 'b')`).
