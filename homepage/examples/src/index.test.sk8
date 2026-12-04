@@ -2,13 +2,14 @@ import @skate.crypto [hashPassword];
 import @skate.http [Headers, Request, Response];
 import @skate.sql [sql];
 import @skate.test [assert, assertEqual, createResponse, test];
-import index [app, totalOrder, AmountOff, Line, PercentOff];
+import index [app, sumOrder, AmountOff, Line, PercentOff];
 
 // snippet: test
 test('a product page shows its price', () => {
     app.onStart(app.context) ?? panic('the tables');
     constant added = sql`INSERT INTO products (name, price) VALUES ('Deck', {59.90})`;
     app.context.db.execute(added) ?? panic('the product');
+    // No server: the test calls the app like any function.
     constant sent = app.onRequest(
         Request.create('GET', '/products/1'),
         createResponse(),
@@ -70,6 +71,7 @@ test('a product that isn\'t there is a 404, and so is an id that isn\'t a number
     assertEqual(get('/products/2').status, 200);
     assertEqual(get('/products/3').status, 404);
     assertEqual(get('/products/2%20OR%201=1').status, 404);
+    assertEqual(get('/products/abc').status, 404);
 });
 
 test('an order of the wrong shape is refused with every problem', () => {
@@ -119,9 +121,9 @@ test('the right password signs in, and a wrong one or an unknown email is refuse
 test('prices add up exactly', () => {
     constant lines = [Line({ price: 0.10, quantity: 3 }), Line({ price: 59.90, quantity: 2 })];
     assertEqual(0.1 + 0.2, 0.3);
-    assertEqual(totalOrder([Line({ price: 0.10, quantity: 3 })], null), 0.30);
-    assertEqual(totalOrder(lines, null), 120.10);
-    assertEqual(totalOrder(lines, AmountOff({ amount: 20.10 })), 100.00);
-    assertEqual(totalOrder(lines, PercentOff({ percent: 15 })), 102.09);
-    assertEqual(`{totalOrder(lines, null)}`, '120.10');
+    assertEqual(sumOrder([Line({ price: 0.10, quantity: 3 })], null), 0.30);
+    assertEqual(sumOrder(lines, null), 120.10);
+    assertEqual(sumOrder(lines, AmountOff({ amount: 20.10 })), 100.00);
+    assertEqual(sumOrder(lines, PercentOff({ percent: 15 })), 102.09);
+    assertEqual(`{sumOrder(lines, null)}`, '120.10');
 });

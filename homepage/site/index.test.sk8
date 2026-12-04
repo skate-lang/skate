@@ -109,11 +109,18 @@ describe('the homepage', () => {
         constant text = readText(get('/'));
         assert(
             text.contains(
-                '<pre><code class="language-skate">type Product = { id: integer, name: string, price: decimal };\n\nconstant renderResults = (term: string, products: Product[]): Html =&gt; {',
+                '<pre><code class="language-skate">constant handleProduct = (\n    // :id arrives as an integer: /products/abc matches no route, so it&#39;s a 404.\n    request: Request&lt;{ id: integer }&gt;,',
             ),
         );
         // The sign-in's lines, out of their handler, without its indent.
         assert(text.contains('\nconstant form = try request.decodeForm(SignIn);\nconstant stored'));
+        // The refused card's, from examples/refused/, without the file's
+        // imports.
+        assert(
+            text.contains(
+                '<code class="language-skate">// E0719: &#39;/etc/ssh/id_ed25519&#39; isn&#39;t granted in skate.toml&#39;s [files].\nconstant key = File.read(&#39;/etc/ssh/id_ed25519&#39;);',
+            ),
+        );
         // No marker is shown.
         assertEqual(text.contains('snippet'), false);
     });

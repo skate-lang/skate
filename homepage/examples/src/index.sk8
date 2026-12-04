@@ -11,7 +11,6 @@ import @skate.http [Application, Forbidden, NotFound, Request, Response, Routes]
 import @skate.session [SessionBackend, SessionStore];
 import @skate.sql [escapeLike, sql, Database];
 
-// snippet: page
 type Product = { id: integer, name: string, price: decimal };
 
 constant renderResults = (term: string, products: Product[]): Html => {
@@ -21,14 +20,15 @@ constant renderResults = (term: string, products: Product[]): Html => {
         <a href="/search?q={term}&amp;sort=price">Cheapest first</a>
         <ul>{links}</ul>`;
 };
-// end snippet
 
 // snippet: body
+// No Zod or marshmallow: the body is checked against this record type.
 type NewOrder = {
     productId: integer,
+    // A field with a default may be left out of the body.
     quantity: integer = 1,
+    // Only 'post' or 'pickup': any other string is refused.
     delivery: 'post' | 'pickup',
-    // A gift needn't come with a note.
     note: string | null = null,
 };
 
@@ -38,20 +38,23 @@ constant orderRules = Validator.create(NewOrder)
 // end snippet
 
 // snippet: sign-in
+// A Secret is refused in a template and by ==, and logs as [redacted].
 type SignIn = { email: string, password: Secret<string> };
 // end snippet
 
 // snippet: total
+// Also s8–s64, u8–u64, f32 and f64. For money, decimal is exact.
 export type Line = { price: decimal, quantity: integer };
 export type PercentOff = { percent: decimal };
 export type AmountOff = { amount: decimal };
 export type Coupon = PercentOff | AmountOff;
 
-export constant totalOrder = (lines: Line[], coupon: Coupon | null): decimal => {
+export constant sumOrder = (lines: Line[], coupon: Coupon | null): decimal => {
     mutable total = 0.00;
     for (constant line in lines) {
         total += line.price * decimal(line.quantity);
     }
+    // match must cover every kind of Coupon, or skate check says which it misses.
     return match (coupon) {
         PercentOff => (total * (100 - coupon.percent) / 100).round(2),
         AmountOff => total - coupon.amount,
@@ -112,12 +115,15 @@ constant handleSearch = (
 
 // snippet: query
 constant handleProduct = (
+    // :id arrives as an integer: /products/abc matches no route, so it's a 404.
     request: Request<{ id: integer }>,
     response: Response,
     context: Context,
 ): Result<Response, Error> => {
+    // No row is null, which this handler chooses to answer with a 404.
     constant product = try context.db.fetchOneOrNull(
         Product,
+        // The id is sent as a bound parameter, never pasted into the SQL text.
         sql`SELECT id, name, price FROM products WHERE id = {request.params.id}`,
     ) ?? fail NotFound({ reason: `no product {request.params.id}` });
     return ok(response.setText(`{product.name}: {product.price}`));
@@ -140,7 +146,7 @@ constant handleOrder = (
         sql`INSERT INTO orders (productId, quantity, delivery, note)
             VALUES ({order.productId}, {order.quantity}, {order.delivery}, {order.note})`,
     );
-    constant total = totalOrder([{ price: product.price, quantity: order.quantity }], null);
+    constant total = sumOrder([{ price: product.price, quantity: order.quantity }], null);
     return ok(response.setStatus(201).setText(`{total}`));
 };
 

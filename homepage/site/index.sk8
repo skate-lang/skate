@@ -1,8 +1,9 @@
 // Skate's homepage. Everything it serves is embedded, so a built
 // `.sk8r` is the whole site: the stylesheet, the fonts, the mark and
 // the top band's drawing from `assets/`, the news from `news/`, and the
-// code snippets from the examples app in `examples/`. It's built once,
-// as the program loads; each request finds its page and puts it in the
+// code snippets from the examples app in `examples/` and the code
+// `skate check` refuses, in `examples/refused/`. It's built once, as
+// the program loads; each request finds its page and puts it in the
 // layout.
 
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
@@ -31,7 +32,7 @@ constant posts = try buildNews(
 
 constant snippets = try buildSnippets(
     readText(embedFile('examples/snippets.toml')),
-    embedFiles('examples/src/**/*.sk8').map((file) =>
+    [...embedFiles('examples/src/**/*.sk8'), ...embedFiles('examples/refused/*.sk8')].map((file) =>
         ExampleFile({ path: file.path.slice('examples/'.length), text: readText(file) })),
 );
 

@@ -1,10 +1,12 @@
 //! The code on the landing page, read from the examples app in
 //! `examples/`: each snippet `examples/snippets.toml` lists is the
 //! lines between `// snippet: <name>` and `// end snippet` in the app's
-//! files, so the page shows code that `make homepage-test` checks and
-//! tests. A snippet may be several such regions with one name, shown
-//! one after another with a blank line between them, each without the
-//! indent its lines share.
+//! files, `examples/src/`, or in the code `skate check` refuses,
+//! `examples/refused/`. So the page shows code that `make
+//! homepage-test` checks and tests, or checks is refused with the codes
+//! its comments name. A snippet may be several such regions with one
+//! name, shown one after another with a blank line between them, each
+//! without the indent its lines share.
 
 import @skate.toml [Toml];
 
@@ -35,7 +37,7 @@ export type SnippetMarkerMisplaced extends Error = {
 export type SnippetMissing extends Error = {
     name: string,
     getter message: string = (self) =>
-        `examples/snippets.toml lists the snippet {self.name}, but no file in examples/src/ marks it: put \`// snippet: {self.name}\` and \`// end snippet\` around its lines, or remove it from the list`,
+        `examples/snippets.toml lists the snippet {self.name}, but no file in examples/src/ or examples/refused/ marks it: put \`// snippet: {self.name}\` and \`// end snippet\` around its lines, or remove it from the list`,
 };
 
 /// A snippet marked in a file that `snippets.toml` doesn't list, so the
