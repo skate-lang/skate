@@ -707,6 +707,100 @@ fn declared_scripts_are_checked_and_listed() {
     );
 }
 
+/// A file only scripts reach may not, at its top level, reach a
+/// function needing a grant (E0783): every command that loads the
+/// project computes it with the program's grants, while a script's own
+/// apply only from `main` on. The same call inside `main` is accepted,
+/// and so is the same top level in a file the program imports too.
+// describes: "tools/grants#scripts"
+#[test]
+fn a_scripts_top_level_needs_no_grant() {
+    let dir = write_project(
+        "[commands]\nrun = ['ls']\n\n\
+         [scripts.tool]\nentrypoint = 'tool.sk8'\n\n[scripts.tool.files]\nread = ['data/']\n\n\
+         [scripts.lister]\nentrypoint = 'lister.sk8'\n\n[scripts.lister.files]\nread = ['data/']\n\n\
+         [scripts.shared]\nentrypoint = 'shared.sk8'\n\n[scripts.shared.files]\nread = ['data/']\n",
+        "import @skate.http [Application];\nimport listing [ls];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText('hi'),\n);\n",
+    );
+    let write =
+        |name: &str, text: &str| std::fs::write(dir.path().join("src").join(name), text).unwrap();
+    // Called at the top level of a file only `tool` reaches.
+    write(
+        "tool.sk8",
+        "import @skate.command [Command];\n\nconstant ls = Command.configure('ls', directory = 'data') ?? panic('ls');\n\nexport constant main = (): Result<void, Error> => {\n    try ls.run([]);\n};\n",
+    );
+    // Through the project's own function.
+    write(
+        "lister.sk8",
+        "import @skate.command [Command];\n\nconstant openLister = (): Command => Command.configure('ls', directory = 'data') ?? panic('ls');\n\nconstant ls = openLister();\n\nexport constant main = (): Result<void, Error> => {\n    try ls.run([]);\n};\n",
+    );
+    // The same top level, in a file the program imports as well.
+    write(
+        "listing.sk8",
+        "import @skate.command [Command];\n\nexport constant ls = Command.configure('ls', directory = 'data') ?? panic('ls');\n",
+    );
+    write(
+        "shared.sk8",
+        "import listing [ls];\n\nexport constant main = (): Result<void, Error> => {\n    try ls.run([]);\n};\n",
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert!(
+        text.contains("error[E0783]: compute `ls` inside `main`, where the `tool` script's grants apply: at the top level it calls `Command.configure`"),
+        "{text}"
+    );
+    assert!(
+        text.contains("help: move the declaration into `main`'s body, `constant ls = Command.configure('ls', directory = 'data') ?? panic('ls');`, and pass `ls` to anything else that uses it"),
+        "{text}"
+    );
+    assert!(
+        text.contains("error[E0783]: compute `ls` inside `main`, where the `lister` script's grants apply: at the top level it calls `Command.configure`"),
+        "{text}"
+    );
+    assert!(
+        text.contains("calls `openLister` → `Command.configure` as the project loads"),
+        "{text}"
+    );
+    assert!(
+        text.contains("`[scripts.tool]`'s apply only from `main` on, under `skate run tool`"),
+        "{text}"
+    );
+    // Two refusals: none for `listing.sk8`, which the program imports.
+    assert_eq!(text.matches("error[E0783]").count(), 2, "{text}");
+    assert!(!text.contains("listing.sk8"), "{text}");
+
+    // The nearest accepted form: the same calls inside `main`.
+    write(
+        "tool.sk8",
+        "import @skate.command [Command];\n\nexport constant main = (): Result<void, Error> => {\n    constant ls = Command.configure('ls', directory = 'data') ?? panic('ls');\n    try ls.run([]);\n};\n",
+    );
+    write(
+        "lister.sk8",
+        "import @skate.command [Command];\n\nconstant openLister = (): Command => Command.configure('ls', directory = 'data') ?? panic('ls');\n\nexport constant main = (): Result<void, Error> => {\n    try openLister().run([]);\n};\n",
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    assert!(output.status.success(), "{}", read_stderr(&output));
+
+    // `listing.sk8` was left alone because the program imports it: once
+    // it doesn't, only `shared` does, and its top level is refused.
+    write(
+        "index.sk8",
+        "import @skate.http [Application];\n\nexport constant app = Application.create(\n    context = {},\n    onRequest = (request, response, context) => response.setText('hi'),\n);\n",
+    );
+    let output = check(&["--no-lint".as_ref(), dir.path().as_os_str()]);
+    let text = read_stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{text}");
+    assert_eq!(text.matches("error[E0783]").count(), 1, "{text}");
+    assert!(
+        text.contains(
+            "error[E0783]: compute `ls` inside `main`, where the `shared` script's grants apply"
+        ),
+        "{text}"
+    );
+    assert!(text.contains("src/listing.sk8:3:17"), "{text}");
+}
+
 /// With no path, `skate check` checks the project it's run in, as
 /// `skate test` and `skate serve` do.
 #[test]

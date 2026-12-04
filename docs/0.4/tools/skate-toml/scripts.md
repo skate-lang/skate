@@ -1,6 +1,6 @@
 # [scripts]
 
-A script `skate run` knows by name (`skate run prune`), built into the `.sk8r` with the app. Its grants add to the program's for that script only. A script that isn't declared still runs from a checkout, by its path, with the program's grants.
+A script `skate run` knows by name (`skate run prune`), built into the `.sk8r` with the app. Its grants add to the program's for that script only, from its `main` on: its top level needs none. A script that isn't declared still runs from a checkout, by its path, with the program's grants.
 
 Each script has its own table, `[scripts.<name>]`, named by what `skate run` is given: `[scripts.prune]` is `skate run prune`.
 
