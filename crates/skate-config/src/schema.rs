@@ -659,7 +659,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'256MB'"),
                 development: None,
                 doc: "Memory for the top-level constants, which every request shares instead\nof counting them under `memory`: each worker keeps its own copy, and\n`bytes` (such as an embedded file's) are kept once for all of them.\nChecked as the server starts, which refuses to if they'd take more.",
-                details: "",
+                details: "Computing them, as the server starts and on each reload, may take as much as `shared`, or 512MB if that's more, and 60 seconds whatever [`time`](#time) says: a load that goes past either stops the server starting, and a load that needs more memory needs a larger `shared`.",
             },
             Setting {
                 name: "body",

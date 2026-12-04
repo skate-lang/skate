@@ -36,6 +36,8 @@ memory = '128MB'
 
 Memory for the top-level constants, which every request shares instead of counting them under `memory`: each worker keeps its own copy, and `bytes` (such as an embedded file's) are kept once for all of them. Checked as the server starts, which refuses to if they'd take more.
 
+Computing them, as the server starts and on each reload, may take as much as `shared`, or 512MB if that's more, and 60 seconds whatever [`time`](#time) says: a load that goes past either stops the server starting, and a load that needs more memory needs a larger `shared`.
+
 - **Value:** Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`.
 - **Default:** `'256MB'`
 - **Where:** `[profiles.<name>.limits]`. A profile you declare must set it (E0705).

@@ -2459,6 +2459,40 @@ fn refuses_to_start_when_the_constants_take_more_than_shared() {
     );
 }
 
+/// Text of `length` characters held in a top-level constant: as many
+/// bytes, as the memory count sees it.
+fn huge_banner(length: &str) -> String {
+    BANNER.replace("300_000", length)
+}
+
+/// Computing the top-level values may take what `[limits] shared` gives
+/// them, since they're kept under it: with `shared` at 1GB, a constant
+/// of 1.2 billion characters stops at 1GB, not at a fixed 512MB, which
+/// left `shared` past 512MB unreachable. The native refuses before it
+/// allocates, so this costs no memory.
+#[test]
+fn computing_the_top_level_values_may_take_what_shared_allows() {
+    let roomy = "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\n\n[profiles.production.limits]\nshared = '1GB'\n";
+    let stderr = refused(roomy, &huge_banner("1_200_000_000"));
+    assert!(
+        stderr.contains("not starting: computing the top-level values stopped: stopped when its values took more than 1 GB, the memory limit for a run"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("help: computing the top-level values may take as much as `[limits] shared` (1GB), or 512MB if that's more, since they're kept under it: keep less in them, or raise `shared` under `[profiles.production.limits]` in `skate.toml`"),
+        "{stderr}"
+    );
+    // Under a `shared` smaller than 512MB, the load still has 512MB:
+    // what it makes on the way isn't all kept, and E0720 checks what is.
+    let small = "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\n\n[profiles.production.limits]\nshared = '64MB'\n";
+    let stderr = refused(small, &huge_banner("600_000_000"));
+    assert!(
+        stderr
+            .contains("stopped when its values took more than 512 MB, the memory limit for a run"),
+        "{stderr}"
+    );
+}
+
 /// A Skate later than this one: a project naming it is refused.
 fn later_skate() -> skate_config::SkateVersion {
     let running = skate_config::read_current_minor();

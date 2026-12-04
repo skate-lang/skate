@@ -320,15 +320,41 @@ fn command(what: &str, profile: &str, project: &Path) -> String {
     text
 }
 
-/// What computing the top-level values may take, at startup and on each
-/// reload.
-const LOADING: Limits = Limits {
-    max_frames: 10_000,
-    max_native_depth: 64,
-    time: Some(Duration::from_secs(60)),
-    memory: Some(512 * 1024 * 1024),
-    checked: false,
-};
+/// The time computing the top-level values may take, at startup and on
+/// each reload. Fixed rather than the profile's `[limits] time`, which
+/// is for a request: a load that takes longer is a server that takes
+/// that long to start, every time.
+const LOADING_TIME: Duration = Duration::from_secs(60);
+
+/// The memory computing the top-level values may take, at the least.
+const LOADING_MEMORY: u64 = 512 << 20;
+
+/// What computing the top-level values may take under `profile`, at
+/// startup and on each reload. They're kept under `[limits] shared`,
+/// one copy per worker, so one copy may take at most `shared`: the load
+/// has that much, so raising `shared` lets a larger one load. Never
+/// less than [`LOADING_MEMORY`], since what a load makes on the way and
+/// lets go of isn't kept, and a smaller `shared` is checked once the
+/// values are made (E0720).
+fn loading_limits(profile: &Profile) -> Limits {
+    Limits {
+        time: Some(LOADING_TIME),
+        memory: usize::try_from(profile.limits.shared.max(LOADING_MEMORY)).ok(),
+        ..Limits::default()
+    }
+}
+
+/// For a load stopped by its memory limit, what raises it.
+fn loading_help(trap: &skate_vm::Trap, profile: &Profile) -> Option<String> {
+    (trap.kind == skate_vm::TrapKind::MemoryLimit).then(|| {
+        format!(
+            "help: computing the top-level values may take as much as `[limits] shared` ({}), or {} if that's more, since they're kept under it: keep less in them, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
+            skate_config::show_size(profile.limits.shared),
+            skate_config::show_size(LOADING_MEMORY),
+            profile.name
+        )
+    })
+}
 
 fn main() -> ExitCode {
     let args = Args::parse();
@@ -433,7 +459,7 @@ impl Startup {
     }
 
     /// [`refuse`](Startup::refuse) for a program that couldn't be loaded.
-    fn load_failed(&mut self, error: LoadError) -> ExitCode {
+    fn load_failed(&mut self, error: LoadError, profile: &Profile) -> ExitCode {
         match error {
             LoadError::Diagnostics { diagnostics, files } => self.refuse(
                 Some((&diagnostics, &files)),
@@ -446,7 +472,8 @@ impl Startup {
                 &[],
             ),
             LoadError::Trap(trap) => {
-                let (first, detail) = problem::lines(&trap);
+                let (first, mut detail) = problem::lines(&trap);
+                detail.extend(loading_help(&trap, profile));
                 self.refuse(
                     None,
                     &format!("not starting: computing the top-level values stopped: {first}"),
@@ -712,7 +739,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
                 }
                 match skate_program::compile_to_run(&project) {
                     Ok((compiled, program)) => (compiled, Some(program)),
-                    Err(error) => return startup.load_failed(error),
+                    Err(error) => return startup.load_failed(error, &profile),
                 }
             }
             Err(message) => return startup.say(&message),
@@ -721,7 +748,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     let watching = watching.map(|start| start.built(watch::embedded(program.as_ref(), &compiled)));
     let natives = skate_std::natives();
     if let Err(error) = skate_program::validate(&compiled.code, &natives) {
-        return startup.load_failed(error);
+        return startup.load_failed(error, &profile);
     }
     let app = match &compiled.app {
         Ok(app) => *app,
@@ -957,14 +984,14 @@ fn run(
         compiled,
         program,
         natives,
-        LOADING,
+        loading_limits(&profile),
         &profile.parameters,
         directory.clone(),
     ) {
         Ok(loaded) => loaded,
         Err(error) => {
             listening.close();
-            return startup.load_failed(error);
+            return startup.load_failed(error, &profile);
         }
     };
     // Languages served with gaps that show the default's text, loudly.
