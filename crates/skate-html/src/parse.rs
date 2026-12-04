@@ -634,7 +634,7 @@ impl Parser {
             "this would choose the attribute",
         );
         self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
-        self.help(e, "write each attribute with a quoted value interpolation: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+        self.help(e, "put each interpolation inside a quoted attribute value: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
     }
 
     /// One attribute, after the space before it.
