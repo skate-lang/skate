@@ -92,7 +92,7 @@ It is **not** responsible for:
 **Add a check to every command.** Add it to `sync` in `src/lib.rs` before
 the writes at its end, returning an `Err` whose message says what to do.
 Cover it in `tests/cli.rs` with a `World` and a published repository
-(`World::publish`), and document it in `docs/0.4/tools/packages.md`.
+(`World::publish`), and document it in `docs/<minor>/tools/packages.md`.
 
 **Add a capability.** See [`skate-config`](../skate-config/README.md):
 it's `CAPABILITIES` plus the inference in `skate-semantics`. Here, add a
@@ -101,7 +101,7 @@ case like `a_package_running_a_program_needs_commands` to
 
 **Add a subcommand or flag.** Add it to `Command` in `src/main.rs`, a
 public function in `src/lib.rs` that ends in `sync` if it changes
-anything, a CLI test, the `docs/0.4/tools/packages.md` section, and a
+anything, a CLI test, the `docs/<minor>/tools/packages.md` section, and a
 `CHANGELOG.md` line.
 
 **Record something new in the lock.** See the recipe in
@@ -148,5 +148,5 @@ near the end of `sync`.
   [`skate-config`](../skate-config/README.md),
   [`skate-semantics`](../skate-semantics/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/packages.md` and `docs/0.4/tools/lock-file.md`;
-  `docs/0.4/guides/share-code-between-apps.md`.
+- `docs/<minor>/tools/packages.md` and `docs/<minor>/tools/lock-file.md`;
+  `docs/<minor>/guides/share-code-between-apps.md`.

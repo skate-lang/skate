@@ -225,9 +225,9 @@ cargo nextest run -p skate-program --test programs
   [`../skate-bytecode/README.md`](../skate-bytecode/README.md),
   [`../skate-vm/README.md`](../skate-vm/README.md),
   [`../skate-conformance/README.md`](../skate-conformance/README.md).
-- User-facing docs: [`skate build`](../../docs/0.4/tools/build.md),
-  [`skate serve`](../../docs/0.4/tools/serve.md),
-  [`skate test`](../../docs/0.4/tools/test.md),
-  [`skate run`](../../docs/0.4/tools/run.md),
-  [profiles](../../docs/0.4/tools/profiles.md),
-  [`[limits]`](../../docs/0.4/tools/skate-toml/limits.md).
+- User-facing docs: `skate build` (`docs/<minor>/tools/build.md`),
+  `skate serve` (`docs/<minor>/tools/serve.md`),
+  `skate test` (`docs/<minor>/tools/test.md`),
+  `skate run` (`docs/<minor>/tools/run.md`),
+  profiles (`docs/<minor>/tools/profiles.md`),
+  [`[limits]`](../../docs/<minor>/tools/skate-toml/limits.md).

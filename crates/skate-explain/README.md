@@ -171,9 +171,9 @@ cargo nextest run -p skate-explain --test catalogue     # the same target
   the catalogue's pages, numbering and retirement.
 - [`../skate-cli/README.md`](../skate-cli/README.md): the hint that
   sends readers here.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): codes and
+- `docs/<minor>/tools/check.md`: codes and
   `skate explain`, as users read them.
-- [`docs/0.4/tools/skate-toml.md`](../../docs/0.4/tools/skate-toml.md):
+- `docs/<minor>/tools/skate-toml.md`:
   `skate explain config`.
-- [`docs/0.4/learn/commands.md`](../../docs/0.4/learn/commands.md): the
+- `docs/<minor>/learn/commands.md`: the
   commands at a glance.

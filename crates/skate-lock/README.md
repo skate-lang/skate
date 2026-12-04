@@ -64,7 +64,7 @@ through the cache.
    dot-files, sorted by path bytes, each line `hex(sha512(contents))  path`,
    then the SHA-512 of those lines, as `sha512:<hex>`. A symbolic link
    is refused. The format and test vectors are specified in
-   `docs/0.4/tools/lock-file.md#tree-hash`.
+   `docs/<minor>/tools/lock-file.md#tree-hash`.
 3. **The cache.** `cache_dir()` is `$SKATE_HOME/packages`, or
    `~/.skate/packages`; `cached(name, commit)` is
    `<cache>/<scope.name>/<commit>`. (`skate-package` keeps its bare git
@@ -96,7 +96,7 @@ through the cache.
    `Locked` values are built.
 3. Update `sample()` and the expected text in `src/tests.rs`
    (`a_lock_is_written_as_json`, `a_lock_round_trips`).
-4. Describe it in `docs/0.4/tools/lock-file.md#skate-lock`, and add a
+4. Describe it in `docs/<minor>/tools/lock-file.md#skate-lock`, and add a
    `CHANGELOG.md` line.
 
 **Change the lock's format incompatibly.** Bump `VERSION`, keep `parse`
@@ -150,5 +150,5 @@ build a lock and a cache by hand.
   [`skate-semantics`](../skate-semantics/README.md),
   [`skate-check`](../skate-check/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/lock-file.md` (the format and the tree hash) and
-  `docs/0.4/tools/packages.md`.
+- `docs/<minor>/tools/lock-file.md` (the format and the tree hash) and
+  `docs/<minor>/tools/packages.md`.

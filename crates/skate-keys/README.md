@@ -53,7 +53,7 @@ natives that read the keys back. This crate is only the command line.
 3. Add a test to `tests/cli.rs` for the output's shape; reading the key
    back belongs in a `corpus/features` case (`crypto`,
    `crypto_signatures` are the models).
-4. Update `docs/0.4/tools/keys.md`, the `@skate.crypto` doc comments in
+4. Update `docs/<minor>/tools/keys.md`, the `@skate.crypto` doc comments in
    `packages/skate/crypto.sk8` that mention `skate keys`, and
    `CHANGELOG.md`.
 
@@ -81,5 +81,5 @@ natives that read the keys back. This crate is only the command line.
   made and read.
 - [`../skate-cli/README.md`](../skate-cli/README.md): the shared flags.
 - [`../README.md`](../README.md): the crates map.
-- [`docs/0.4/tools/keys.md`](../../docs/0.4/tools/keys.md) and
-  [`docs/0.4/std/crypto.md`](../../docs/0.4/std/crypto.md).
+- `docs/<minor>/tools/keys.md` and
+  `docs/<minor>/std/crypto.md`.

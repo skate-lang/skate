@@ -111,17 +111,17 @@ machinery is [`skate-daemon`](../skate-daemon/README.md)'s.
 checks on a script's file. Pin the command-line behaviour here in
 `tests/cli.rs` (`the_command_line_fills_mains_parameters`,
 `a_command_line_that_doesnt_fit_runs_nothing`), and update
-`docs/0.4/tools/run.md`.
+`docs/<minor>/tools/run.md`.
 
 **Add a `[scripts.<name>]` setting.** Add it to `skate-config`'s
 `SCRIPT_SECTIONS` and `Script`, apply it in `Profile::for_script` (or in
 `background`, for a daemon file), and cover it in `tests/cli.rs`
 (`a_declared_script_has_its_name_its_grants_and_the_profiles_directory`
-is the model). The reference page `docs/0.4/tools/skate-toml/scripts.md`
+is the model). The reference page `docs/<minor>/tools/skate-toml/scripts.md`
 is generated (`make docs`).
 
 **Add an exit status or change one.** Statuses are documented in the
-module comment of `src/main.rs`, `docs/0.4/tools/run.md`, and for
+module comment of `src/main.rs`, `docs/<minor>/tools/run.md`, and for
 `ScriptExit` in `Chosen::allowed`; change all three, and the cases in
 `tests/cli.rs` that assert them.
 
@@ -177,6 +177,6 @@ script behaves differently.
   [`skate-test`](../skate-test/README.md),
   [`skate-build`](../skate-build/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/run.md`, `docs/0.4/tools/grants.md#scripts`,
-  `docs/0.4/std/command.md`, and the generated
-  `docs/0.4/tools/skate-toml/scripts.md`.
+- `docs/<minor>/tools/run.md`, `docs/<minor>/tools/grants.md#scripts`,
+  `docs/<minor>/std/command.md`, and the generated
+  `docs/<minor>/tools/skate-toml/scripts.md`.

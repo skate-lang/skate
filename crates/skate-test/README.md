@@ -77,7 +77,7 @@ Everything is in `src/main.rs` (about 300 lines):
 report is snapshotted per corpus project: run `make bless` and read every
 changed `tests/snapshots/cli__reports_passing_failing_and_stopped_files@*.snap`.
 The JSON shape is asserted by hand in `json_lists_every_test_with_its_failure`.
-Document it in `docs/0.4/tools/test.md`.
+Document it in `docs/<minor>/tools/test.md`.
 
 **Add a test-runner behaviour** (a new kind of test, a hook around
 each one): that's `skate-program`'s `src/testing.rs` and `@skate.test` in
@@ -93,7 +93,7 @@ matching `skate-serve` (`serve` and `Grants::apply`) and `skate-run`
 (`execute`).
 
 **Change the limits.** `LIMITS` here; the docs state them in
-`docs/0.4/tools/request-lifecycle.md` and `docs/0.4/tools/test.md`.
+`docs/<minor>/tools/request-lifecycle.md` and `docs/<minor>/tools/test.md`.
 
 ## Testing it
 
@@ -148,6 +148,6 @@ matching `skate-serve` (`serve` and `Grants::apply`) and `skate-run`
   [`skate-run`](../skate-run/README.md),
   [`skate-serve`](../skate-serve/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/test.md`, `docs/0.4/std/test.md`,
-  `docs/0.4/guides/test-a-whole-app.md`,
-  `docs/0.4/learn/first-app/tests.md`.
+- `docs/<minor>/tools/test.md`, `docs/<minor>/std/test.md`,
+  `docs/<minor>/guides/test-a-whole-app.md`,
+  `docs/<minor>/learn/first-app/tests.md`.

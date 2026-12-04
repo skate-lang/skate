@@ -123,7 +123,7 @@ Then the two small modules:
    models) with hand-written `expect:` values, plus a reject for the
    misuse.
 6. Update `packages/skate/http.sk8`'s doc comments (regenerate
-   `docs/0.4/std/http.md` with `make docs`) and add a `CHANGELOG.md`
+   `docs/<minor>/std/http.md` with `make docs`) and add a `CHANGELOG.md`
    line.
 
 **Add a static file content type:** add the pair to `CONTENT_TYPES` in
@@ -180,5 +180,5 @@ then both wordings: `describe_prefix_problem` / `FolderProblem::describe`
   compile-time route checks.
 - [`../skate-syntax/README.md`](../skate-syntax/README.md): the name rule.
 - [`../README.md`](../README.md): the crates map.
-- [`docs/0.4/std/http.md`](../../docs/0.4/std/http.md): `Route`,
+- `docs/<minor>/std/http.md`: `Route`,
   `Routes` and `Router` as users see them.

@@ -233,7 +233,7 @@ over needs nothing.
    `// describes: "@skate.<file>.sk8"` and a hand-written `// expect:`,
    plus `rejects/` cases for what the checker refuses. Run `make bless`
    and read the new `tree.snap`, `ir.snap` and `bytecode.snap`.
-5. Run `make docs` to regenerate `docs/0.4/std/<file>.md` from the doc
+5. Run `make docs` to regenerate `docs/<minor>/std/<file>.md` from the doc
    comments (`skate-conformance/tests/std_pages.rs` fails if it's stale).
 6. Add a line to `CHANGELOG.md` under `## 0.4 (unreleased)`.
 
@@ -242,7 +242,7 @@ over needs nothing.
 As above, plus: create `packages/skate/<name>.sk8` with a `//!` comment
 (the build script picks it up), add `mod <name>;` to `src/lib.rs` and
 `.chain(<name>::NATIVES)` to `natives()`, and list `std/<name>` in
-`docs/0.4/contents.toml`. Give the file its own Rust module and, where it
+`docs/<minor>/contents.toml`. Give the file its own Rust module and, where it
 needs a third-party crate, keep that crate's calls in that module only
 (see *Invariants*), so a cut-down Skate could leave the file out.
 
@@ -262,7 +262,7 @@ needs a third-party crate, keep that crate's calls in that module only
 ### Add or change a grant
 
 1. Add the setting to `skate-config` (its schema and `skate explain
-   config`), then `make docs` regenerates `docs/0.4/tools/skate-toml/`.
+   config`), then `make docs` regenerates `docs/<minor>/tools/skate-toml/`.
 2. Add a `set_*(value, thread: bool)` here with the process-wide
    `RwLock` and the thread-local override, falling back to "nothing
    allowed".
@@ -270,7 +270,7 @@ needs a third-party crate, keep that crate's calls in that module only
    `skate-run/src/main.rs`, `skate-test/src/main.rs`,
    `skate-program/src/lib.rs` (development) and
    `skate-conformance/src/lib.rs`.
-4. Describe it in `docs/0.4/tools/grants.md`, and if `skate check` can
+4. Describe it in `docs/<minor>/tools/grants.md`, and if `skate check` can
    see a literal value in the code, give it a checker diagnostic as
    E0716 and E0769 do for destinations and commands.
 
@@ -395,10 +395,10 @@ threads, servers or a deadline.
   [`skate-duration`](../skate-duration/README.md),
   [`skate-html`](../skate-html/README.md),
   [`skate-mf2`](../skate-mf2/README.md).
-- User docs: the std pages in `docs/0.4/std/` (generated from the `.sk8`
+- User docs: the std pages in `docs/<minor>/std/` (generated from the `.sk8`
   files' doc comments), *What a program may reach* in
-  `docs/0.4/tools/grants.md`, `docs/0.4/tools/skate-toml/files.md`,
+  `docs/<minor>/tools/grants.md`, `docs/<minor>/tools/skate-toml/files.md`,
   `network.md` and `commands.md`, package capabilities in
-  `docs/0.4/tools/packages.md`, handles in
-  `docs/0.4/language/data-and-handles.md`, and what's closed when a run
-  ends in `docs/0.4/learn/how-skate-code-runs.md`.
+  `docs/<minor>/tools/packages.md`, handles in
+  `docs/<minor>/language/data-and-handles.md`, and what's closed when a run
+  ends in `docs/<minor>/learn/how-skate-code-runs.md`.

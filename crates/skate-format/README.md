@@ -137,7 +137,7 @@ until it's rewritten.
 `meaning` normalise it (a shared helper in `format.rs`, as
 `failure_argument` is), add a line to `rewrites`, and describe it in
 the language docs where the rewritten construct is described (for
-example, `docs/0.4/language/syntax.md` says the formatter writes `'`).
+example, `docs/<minor>/language/syntax.md` says the formatter writes `'`).
 
 ## Testing it
 
@@ -192,8 +192,8 @@ make bless          # rewrites the corpus snapshots; then read git diff
   stage and `--write`.
 - [`../skate-lsp/README.md`](../skate-lsp/README.md): formatting in the
   editor.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): the
+- `docs/<minor>/tools/check.md`: the
   stages of `skate check`, as users read them.
-- [`docs/0.4/language/syntax.md`](../../docs/0.4/language/syntax.md)
-  and [`docs/0.4/language/names.md`](../../docs/0.4/language/names.md):
+- `docs/<minor>/language/syntax.md`
+  and `docs/<minor>/language/names.md`:
   what the formatter writes for strings, commas and names.

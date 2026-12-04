@@ -15,7 +15,7 @@ says what to do when a command doesn't exist.
 This is git-style dispatch, and it's deliberate: every official command
 is a separate binary, so other tools can add a command by putting a
 `skate-<name>` program on `PATH`, and any command can be replaced
-(*Tools and the server*, [`docs/0.4/tools/skate.md`](../../docs/0.4/tools/skate.md)).
+(*Tools and the server*, `docs/<minor>/tools/skate.md`).
 
 It is **not** responsible for:
 
@@ -98,13 +98,13 @@ every crate with a `src/main.rs`); flatten `skate_cli::CommonArgs`
 into its arguments and set `name = "skate <name>"`,
 `bin_name = "skate <name>"` and `disable_help_flag = true` in its clap
 `#[command]`, as `skate-explain` does. Add it to the list in
-`docs/0.4/tools/skate.md`, to the crates table in the root `README.md`,
+`docs/<minor>/tools/skate.md`, to the crates table in the root `README.md`,
 and a line in `CHANGELOG.md`.
 
 **Change what `skate` itself accepts** (a new top-level flag, a change
 to `help`). Edit `main` in `src/main.rs`, add a test in
 `tests/dispatch.rs` that runs the real binary, and update
-`docs/0.4/tools/skate.md`. Keep top-level flags rare: anything that
+`docs/<minor>/tools/skate.md`. Keep top-level flags rare: anything that
 isn't about the dispatcher belongs to a command.
 
 **Change how programs are found.** Edit `Programs` in `src/lookup.rs`.
@@ -162,7 +162,7 @@ No snapshots, corpus, fuzz targets or benches touch it.
 - [`../README.md`](../README.md): the map of every crate.
 - [`../skate-cli/README.md`](../skate-cli/README.md): the conventions
   every dispatched program shares.
-- [`docs/0.4/tools/skate.md`](../../docs/0.4/tools/skate.md): the
+- `docs/<minor>/tools/skate.md`: the
   user-facing description of `skate` and its commands.
-- [`docs/0.4/learn/install.md`](../../docs/0.4/learn/install.md):
+- `docs/<minor>/learn/install.md`:
   installing the programs side by side.

@@ -67,7 +67,7 @@ can't change what the code means. Then:
 2. check `skate-conformance`'s `tests/suggestions.rs` still passes:
    it applies every suggestion in the corpus and requires the result
    to parse no worse and the diagnostic to be gone;
-3. say in `docs/0.4/tools/check.md` if users would notice, and add a
+3. say in `docs/<minor>/tools/check.md` if users would notice, and add a
    `CHANGELOG.md` line.
 
 **Change how fixes combine** (overlap rules, ordering). Edit `apply`.
@@ -123,5 +123,5 @@ No snapshots, corpus folders, fuzz targets or benches of its own.
   that calls it, and its rounds.
 - [`../skate-diagnostics/README.md`](../skate-diagnostics/README.md):
   `Applicability` and `Edit`.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): what
+- `docs/<minor>/tools/check.md`: what
   `--write` promises users.

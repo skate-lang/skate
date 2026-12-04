@@ -106,7 +106,7 @@ fatal errors on stderr.
    position, and converts ranges with `LineIndex` and `Server::location`.
 3. Add a test in `tests/lsp.rs` that drives the binary as an editor
    would and checks the answer written out by hand.
-4. Describe it in `docs/0.4/tools/editors.md` and add a `CHANGELOG.md`
+4. Describe it in `docs/<minor>/tools/editors.md` and add a `CHANGELOG.md`
    line.
 
 **Offer a diagnostic's fix as a code action.** `convert::diagnostic`
@@ -182,5 +182,5 @@ benches.
   lints.
 - [`../skate-diagnostics/README.md`](../skate-diagnostics/README.md):
   the diagnostic type converted here.
-- [`docs/0.4/tools/editors.md`](../../docs/0.4/tools/editors.md):
+- `docs/<minor>/tools/editors.md`:
   installing the editor extensions and troubleshooting them.

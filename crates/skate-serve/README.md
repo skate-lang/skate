@@ -190,7 +190,7 @@ another profile table):
    I/O side.
 4. Test it through the binary in `tests/cli.rs` (or `tests/reload.rs`
    for reload behaviour), with a `// describes:` naming the page.
-5. Document it in `docs/0.4/tools/` where it's more than its reference
+5. Document it in `docs/<minor>/tools/` where it's more than its reference
    entry, and add a `CHANGELOG.md` line.
 
 **Add a check before the server starts.** Put it in `serve` before
@@ -202,11 +202,11 @@ catch it too, add it to `control.rs`'s `reload` or to `reload::compile`.
 **Answer something before `onRequest`.** Add it to `Program::handle` in
 the right place in the order (blocked → host → broken build → method →
 program), log it with the request's reference, and document it in
-`docs/0.4/tools/request-lifecycle.md#before-on-request`.
+`docs/<minor>/tools/request-lifecycle.md#before-on-request`.
 
 **Add a signal.** Add it to `signals` in `src/main.rs`, which is
 installed before the socket listens. Document it in the `Args` long help
-and `docs/0.4/tools/serve.md` / `reloading.md`; test it in
+and `docs/<minor>/tools/serve.md` / `reloading.md`; test it in
 `tests/daemon.rs` or `tests/reload.rs`.
 
 **Add something to `skate serve status`.** Count it (often in
@@ -292,8 +292,8 @@ here; the web benchmarks are `make bench` (see `bench/README.md`).
   [`skate-std`](../skate-std/README.md),
   [`skate-build`](../skate-build/README.md) (the `.sk8r` it serves).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/serve.md`, `docs/0.4/tools/reloading.md`,
-  `docs/0.4/tools/request-lifecycle.md`, `docs/0.4/tools/log.md`,
-  `docs/0.4/tools/profiles.md`, `docs/0.4/guides/choose-the-workers.md`,
-  `docs/0.4/guides/behind-a-proxy.md`, and the generated
-  `docs/0.4/tools/skate-toml/server.md` and `daemon.md`.
+- `docs/<minor>/tools/serve.md`, `docs/<minor>/tools/reloading.md`,
+  `docs/<minor>/tools/request-lifecycle.md`, `docs/<minor>/tools/log.md`,
+  `docs/<minor>/tools/profiles.md`, `docs/<minor>/guides/choose-the-workers.md`,
+  `docs/<minor>/guides/behind-a-proxy.md`, and the generated
+  `docs/<minor>/tools/skate-toml/server.md` and `daemon.md`.

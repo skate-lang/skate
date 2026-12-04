@@ -155,7 +155,7 @@ Read them in this order.
 4. Test it in `tests/serve.rs` (or `tests/websocket.rs` /
    `tests/event_stream.rs`) with a hand-written expectation, and in
    `crates/skate-serve/tests/` if it shows through a real server.
-5. Document the key under `docs/0.4/tools/skate-toml/` (`server.md`,
+5. Document the key under `docs/<minor>/tools/skate-toml/` (`server.md`,
    `limits.md`, `websockets.md` or `event-streams.md`) and add a line
    to `CHANGELOG.md`.
 
@@ -166,7 +166,7 @@ Read them in this order.
    whose `reason` names the rule for the log.
 2. Add a unit test in `src/head.rs`'s test module and an end-to-end
    case in `tests/serve.rs` that reads the status and body.
-3. Describe it in `docs/0.4/tools/request-lifecycle.md` and
+3. Describe it in `docs/<minor>/tools/request-lifecycle.md` and
    `CHANGELOG.md`.
 
 ### Change what a held connection does
@@ -183,7 +183,7 @@ Read them in this order.
    the real-server tests are `crates/skate-serve/tests/websocket.rs`
    and `crates/skate-serve/tests/event_stream.rs`. Update those if
    behaviour visible to a program changes, and the pages under
-   `docs/0.4/std/http/`.
+   `docs/<minor>/std/http/`.
 
 ### Add a new kind of work for the workers
 
@@ -267,7 +267,7 @@ deadline should leave room to spare.
 - **The forwarding headers are security-sensitive.** `forwarded::sender`
   reads them only from a trusted peer, from the right, and never takes
   the scheme from a header. Read the module doc before changing it, and
-  see `docs/0.4/guides/behind-a-proxy.md`.
+  see `docs/<minor>/guides/behind-a-proxy.md`.
 - **Refusals the server makes itself are always logged**, even when
   `log.requests` is off, because the app never saw the request.
 - **`OpenFiles::raise` on macOS** asks for the need rather than an
@@ -286,12 +286,12 @@ deadline should leave room to spare.
   including the `@skate.http` WebSocket and event-stream ones.
 - [`../skate-log/README.md`](../skate-log/README.md): the log and
   request references.
-- User docs: `docs/0.4/tools/serve.md`,
-  `docs/0.4/tools/request-lifecycle.md`, `docs/0.4/tools/reloading.md`,
-  `docs/0.4/tools/skate-toml/server.md`,
-  `docs/0.4/tools/skate-toml/limits.md`,
-  `docs/0.4/tools/skate-toml/websockets.md`,
-  `docs/0.4/tools/skate-toml/event-streams.md`,
-  `docs/0.4/guides/choose-the-workers.md`,
-  `docs/0.4/guides/behind-a-proxy.md` and
-  `docs/0.4/std/http/websocket.md`.
+- User docs: `docs/<minor>/tools/serve.md`,
+  `docs/<minor>/tools/request-lifecycle.md`, `docs/<minor>/tools/reloading.md`,
+  `docs/<minor>/tools/skate-toml/server.md`,
+  `docs/<minor>/tools/skate-toml/limits.md`,
+  `docs/<minor>/tools/skate-toml/websockets.md`,
+  `docs/<minor>/tools/skate-toml/event-streams.md`,
+  `docs/<minor>/guides/choose-the-workers.md`,
+  `docs/<minor>/guides/behind-a-proxy.md` and
+  `docs/<minor>/std/http/websocket.md`.

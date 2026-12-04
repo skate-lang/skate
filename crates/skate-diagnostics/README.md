@@ -150,7 +150,7 @@ The only pages that may write the running version are
 2. Emit it where the problem is found, with
    `Diagnostic::error("E0xxx", "…")` and at least a primary label and
    a help. Write it for a relatively new user (*Diagnostics are a
-   feature*, in `docs/0.4/about/principles.md`): the reader's own names
+   feature*, in `docs/<minor>/about/principles.md`): the reader's own names
    and types, the fix first, code in the help that compiles. Offer the fix as `.suggest(…)` with
    `Applicability::Mechanical` only if it can't change what the code
    means.
@@ -253,7 +253,7 @@ analyses code builds diagnostics through it.
   `Mechanical` suggestions.
 - [`../skate-lsp/README.md`](../skate-lsp/README.md): diagnostics in
   the editor.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): levels,
+- `docs/<minor>/tools/check.md`: levels,
   codes and the three forms a code takes, as users read it.
-- [`docs/0.4/std/diagnostics.md`](../../docs/0.4/std/diagnostics.md):
+- `docs/<minor>/std/diagnostics.md`:
   `refuse`, which gives a package's or the app's own codes.

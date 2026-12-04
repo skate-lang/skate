@@ -150,7 +150,7 @@ the compiled program.
    diagnostic is a snapshot in `tests/snapshots/resource__*.snap`. Run
    `make bless` and read the new file.
 4. If the docs show the rule, update
-   `docs/0.4/tools/message-files.md`, and add a line to `CHANGELOG.md`.
+   `docs/<minor>/tools/message-files.md`, and add a line to `CHANGELOG.md`.
 
 ### Support another MF2 function or option
 
@@ -159,7 +159,7 @@ The parser already accepts any function. Teach `skate-semantics`'
 it (`skate-vm`'s `src/value.rs`), add the locale data here if it needs
 any (as `format_number` does), and cover it in a corpus feature with a
 `.mf2` file (`corpus/features/translated_messages`,
-`message_selection`), then in `docs/0.4/std/i18n.md`'s source,
+`message_selection`), then in `docs/<minor>/std/i18n.md`'s source,
 `packages/skate/i18n.sk8`.
 
 ### Update the pinned specifications
@@ -233,9 +233,9 @@ the commit there and at the top of `src/resource.rs`, and run the tests.
 - [`../skate-check/README.md`](../skate-check/README.md):
   `--translations`.
 - [`../README.md`](../README.md): the map of every crate.
-- User docs: [`@skate.i18n`](../../docs/0.4/std/i18n.md),
-  [Message files](../../docs/0.4/tools/message-files.md), and the guides
-  [Translate a page](../../docs/0.4/guides/translate-a-page.md),
-  [Plurals and variants](../../docs/0.4/guides/plurals-and-variants.md),
-  [Choose a locale](../../docs/0.4/guides/choose-a-locale.md) and
-  [Check translations](../../docs/0.4/guides/check-translations.md).
+- User docs: `@skate.i18n` (`docs/<minor>/std/i18n.md`),
+  Message files (`docs/<minor>/tools/message-files.md`), and the guides
+  Translate a page (`docs/<minor>/guides/translate-a-page.md`),
+  Plurals and variants (`docs/<minor>/guides/plurals-and-variants.md`),
+  Choose a locale (`docs/<minor>/guides/choose-a-locale.md`) and
+  Check translations (`docs/<minor>/guides/check-translations.md`).

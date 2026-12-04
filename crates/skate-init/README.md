@@ -76,7 +76,7 @@ For a new file, add it there *and* to the `WEB` or `LIBRARY` array in
 - run `cargo nextest run -p skate-init --test every_starter` (after
   building the other programs; see below), which proves the starter still
   checks clean, passes its tests, builds and serves;
-- update `docs/0.4/tools/init.md`;
+- update `docs/<minor>/tools/init.md`;
 - add a `CHANGELOG.md` line.
 
 **Add a refusal.** Make the check in `plan` (never in `write`), return a
@@ -133,4 +133,4 @@ in `src/main.rs`, a `starters/<kind>/` project, and the kind to
   [`skate-build`](../skate-build/README.md),
   [`skate-serve`](../skate-serve/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/init.md`.
+- `docs/<minor>/tools/init.md`.

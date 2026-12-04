@@ -101,7 +101,7 @@ It's one file, `src/lib.rs`. Read it top to bottom:
 and add a unit test through the `resolve` helper in `mod tests`. Then
 check every binary crate still parses its arguments (`cargo nextest run
 -p <crate> --test cli` where a crate has one, and `skate-check`'s
-`short_help_is_the_whole_help`). No page under `docs/0.4/tools/`
+`short_help_is_the_whole_help`). No page under `docs/<minor>/tools/`
 describes the common flags as a set yet, so mention it on the pages of
 the commands it matters to, and add a `CHANGELOG.md` line.
 
@@ -121,7 +121,7 @@ test `the_hint_sends_a_package_s_code_to_its_documentation`;
 (`directories_are_searched_for_sk8_files_only`,
 `the_settings_file_named_alone_checks_its_project`,
 `the_settings_file_named_by_its_path_checks_its_project`); add a case
-there, and update `docs/0.4/tools/check.md`, which describes the rule.
+there, and update `docs/<minor>/tools/check.md`, which describes the rule.
 
 ## Testing it
 
@@ -169,5 +169,5 @@ fuzz targets or benches.
   [`../skate-explain/README.md`](../skate-explain/README.md),
   [`../skate-doc/README.md`](../skate-doc/README.md): the developer
   tools built on it.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): which
+- `docs/<minor>/tools/check.md`: which
   files a path names, as users read it.

@@ -78,7 +78,7 @@ All in `src/lib.rs`, in order:
 
 **Change the line format:** edit `format` and the crate doc comment, then
 the unit tests that pin it with hand-written lines. The format is
-user-facing: update `docs/0.4/tools/log.md`, which shows it, and add a
+user-facing: update `docs/<minor>/tools/log.md`, which shows it, and add a
 `CHANGELOG.md` line. Grep `skate-runtime`'s and `skate-serve`'s tests for
 assertions on log lines (`tests/serve.rs` captures a `Log::to` buffer).
 
@@ -128,6 +128,6 @@ it's longer than `warning`; then `skate-std`'s `src/log.rs` mapping,
 - [`../skate-std/README.md`](../skate-std/README.md): the `@skate.log`
   native.
 - [`../README.md`](../README.md): the crates map.
-- [`docs/0.4/tools/log.md`](../../docs/0.4/tools/log.md),
-  [`docs/0.4/tools/skate-toml/log.md`](../../docs/0.4/tools/skate-toml/log.md)
-  and [`docs/0.4/std/log.md`](../../docs/0.4/std/log.md).
+- `docs/<minor>/tools/log.md`,
+  `docs/<minor>/tools/skate-toml/log.md`
+  and `docs/<minor>/std/log.md`.

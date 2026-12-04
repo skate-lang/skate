@@ -148,6 +148,6 @@ Run them with `cargo nextest run -p skate-serve --test daemon` and
   [`skate-run`](../skate-run/README.md),
   [`skate-config`](../skate-config/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/serve.md`, `docs/0.4/tools/reloading.md`,
-  `docs/0.4/tools/run.md` and the generated
-  `docs/0.4/tools/skate-toml/daemon.md`.
+- `docs/<minor>/tools/serve.md`, `docs/<minor>/tools/reloading.md`,
+  `docs/<minor>/tools/run.md` and the generated
+  `docs/<minor>/tools/skate-toml/daemon.md`.

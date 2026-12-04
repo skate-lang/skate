@@ -110,7 +110,7 @@ runs anything; it reads the IR the analysis already built.
    `crates/skate-check/tests/lint.rs` whose expectation tells the
    right finding from the nearest wrong one, as
    `a_position_kept_by_hand_is_reported_and_a_tally_is_not` does.
-6. Add it to the list of lints in `docs/0.4/tools/check.md`, and a
+6. Add it to the list of lints in `docs/<minor>/tools/check.md`, and a
    `CHANGELOG.md` line (a new warning fails `skate check` on code that
    passed).
 
@@ -179,5 +179,5 @@ analysis that produces `Analysis::lints`.
   editor.
 - [`../skate-diagnostics/README.md`](../skate-diagnostics/README.md):
   codes and the catalogue.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): every
+- `docs/<minor>/tools/check.md`: every
   lint and the `allow` comment, as users read them.

@@ -88,7 +88,7 @@ accept its name in `emit`, build it in `from_source` (and decide in
 `from_bytecode` whether it can be made sideways from bytecode). Add a
 case to `tests/cli.rs`'s `every_form_writes_a_file` and
 `text_forms_show_what_the_program_can_reach`, document it in
-`docs/0.4/tools/build.md`, and add a `CHANGELOG.md` line.
+`docs/<minor>/tools/build.md`, and add a `CHANGELOG.md` line.
 
 **Change what a `.sk8r` holds.** That's `skate-program`'s `Compiled`
 (`src/compiled.rs`) and its `to_bytes`/`from_bytes`. Check here that
@@ -139,4 +139,4 @@ instead. Add a case to `tests/cli.rs`.
   [`skate-run`](../skate-run/README.md),
   [`skate-config`](../skate-config/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/build.md`, `docs/0.4/learn/how-skate-code-runs.md`.
+- `docs/<minor>/tools/build.md`, `docs/<minor>/learn/how-skate-code-runs.md`.

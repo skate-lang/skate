@@ -127,26 +127,26 @@ diagnostics against the `skate.toml` file id; call it in
 Add hand-written cases to `tests/check.rs` using `write_project`, a
 page for each new code (see
 [`skate-diagnostics`](../skate-diagnostics/README.md)), the setting's
-description in `docs/0.4/tools/skate-toml/`, and a `CHANGELOG.md`
+description in `docs/<minor>/tools/skate-toml/`, and a `CHANGELOG.md`
 line.
 
 **Add a flag.** Add it to `Args` with a doc comment (the help text),
 handle it in `run`, test it in `tests/check.rs` (or the stage's own
-test file), and describe it in `docs/0.4/tools/check.md`. A flag every
+test file), and describe it in `docs/<minor>/tools/check.md`. A flag every
 command should take belongs in `skate-cli`'s `CommonArgs` instead.
 
 **Add a stage.** Put its work in its own crate, add an adapter in
 `src/stage/` that takes what it needs from earlier stages as
 arguments, call it from `run`, give it a `--no-…` flag if it can be
 skipped, and a test file `tests/<stage>.rs`. Update the first point of
-`docs/0.4/tools/check.md`.
+`docs/<minor>/tools/check.md`.
 
 **Report something new about a `.sk8r`.** The report is
 `skate_program::inspect`'s; change it there, then the human and JSON
 expectations in `tests/check.rs`
 (`a_compiled_file_reports_what_it_may_open_and_reach`,
 `a_compiled_file_is_described_as_json`) and the list in
-`docs/0.4/tools/build.md`, which `check.md` points to.
+`docs/<minor>/tools/build.md`, which `check.md` points to.
 
 ## Testing it
 
@@ -223,9 +223,9 @@ generated project (`bench/checker.py`).
   output and the diagnostic type.
 - [`../skate-lsp/README.md`](../skate-lsp/README.md): the same checks in
   the editor.
-- [`docs/0.4/tools/check.md`](../../docs/0.4/tools/check.md): the
+- `docs/<minor>/tools/check.md`: the
   user-facing description, including `.sk8r` and `--translations`.
-- [`docs/0.4/tools/skate-toml.md`](../../docs/0.4/tools/skate-toml.md):
+- `docs/<minor>/tools/skate-toml.md`:
   which project a file belongs to.
-- [`docs/0.4/guides/check-translations.md`](../../docs/0.4/guides/check-translations.md):
+- `docs/<minor>/guides/check-translations.md`:
   the translations report in use.

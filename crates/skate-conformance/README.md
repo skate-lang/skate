@@ -293,5 +293,5 @@ make docs                                                        # rewrite gener
   [`../skate-bytecode/README.md`](../skate-bytecode/README.md),
   [`../skate-program/README.md`](../skate-program/README.md),
   [`../skate-vm/README.md`](../skate-vm/README.md).
-- [`../../docs/0.4/contents.toml`](../../docs/0.4/contents.toml) — the
+- `../../docs/<minor>/contents.toml` (`docs/<minor>/contents.toml`) — the
   docs manifest the `describes` ids and `contents.rs` read.

@@ -139,7 +139,7 @@ Read in this order:
 6. Add a rejection case beside the feature in `corpus/features/`
    (`html_templates/rejects/<name>/src/index.sk8` with
    `// expect: error E0…`) and bless its `diagnostics.snap`.
-7. Update the rule in `docs/0.4/language/templates.md`, and add a line to
+7. Update the rule in `docs/<minor>/language/templates.md`, and add a line to
    `CHANGELOG.md`.
 
 ### Change how a context is escaped
@@ -153,7 +153,7 @@ Read in this order:
 3. Update the corpus case whose `expect:` shows the old output (for
    example `corpus/features/html_templates`, `html_url_path_segment`,
    `html_json_script`), by hand.
-4. Update `docs/0.4/language/templates.md` and `CHANGELOG.md`.
+4. Update `docs/<minor>/language/templates.md` and `CHANGELOG.md`.
 
 ### Add a hole context
 
@@ -246,6 +246,6 @@ Read in this order:
 - [`../skate-std/README.md`](../skate-std/README.md): `ResourceUrl` and
   Markdown.
 - [`../README.md`](../README.md): the map of every crate.
-- User docs: [Templates](../../docs/0.4/language/templates.md) (every rule
-  this crate enforces), [`@skate.html`](../../docs/0.4/std/html.md),
-  [`@skate.markdown`](../../docs/0.4/std/markdown.md).
+- User docs: Templates (`docs/<minor>/language/templates.md`) (every rule
+  this crate enforces), `@skate.html` (`docs/<minor>/std/html.md`),
+  `@skate.markdown` (`docs/<minor>/std/markdown.md`).

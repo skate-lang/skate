@@ -252,7 +252,7 @@ cargo nextest run -p skate-syntax --test corpus      # the corpus harness
   the feature corpus and its coverage gates.
 - [`../../corpus/features/README.md`](../../corpus/features/README.md)
   — how a feature case is written.
-- User-facing docs: [syntax](../../docs/0.4/language/syntax.md),
-  [names](../../docs/0.4/language/names.md),
-  [keywords](../../docs/0.4/language/keywords.md),
-  [doc comments](../../docs/0.4/language/doc-comments.md).
+- User-facing docs: syntax (`docs/<minor>/language/syntax.md`),
+  names (`docs/<minor>/language/names.md`),
+  keywords (`docs/<minor>/language/keywords.md`),
+  doc comments (`docs/<minor>/language/doc-comments.md`).

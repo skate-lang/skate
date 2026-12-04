@@ -139,5 +139,5 @@ with a test like `a_reply_may_be_exactly_its_limit_and_no_longer`.
 - [`../skate-std/README.md`](../skate-std/README.md): the Redis client
   over this codec.
 - [`../README.md`](../README.md): the crates map.
-- [`docs/0.4/std/redis.md`](../../docs/0.4/std/redis.md) and
-  [`docs/0.4/std/channel.md`](../../docs/0.4/std/channel.md).
+- `docs/<minor>/std/redis.md` and
+  `docs/<minor>/std/channel.md`.

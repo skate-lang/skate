@@ -82,7 +82,7 @@ Everything is in `src/lib.rs`; read it top to bottom.
    `expect:`), and a reject under its `rejects/` if a name is refused.
 5. Add the format to the `decompress` and `round_trip` fuzz targets.
 6. Regenerate the std page with `make docs`
-   (`docs/0.4/std/compression.md` is written from the `.sk8` file's doc
+   (`docs/<minor>/std/compression.md` is written from the `.sk8` file's doc
    comments) and add a `CHANGELOG.md` line.
 
 **Change a failure message:** edit `damaged`, `not_this_format`,
@@ -123,5 +123,5 @@ that pins it, and any `expect:` in `corpus/features/compression` or
 - [`../skate-std/README.md`](../skate-std/README.md): the natives over this
   crate.
 - [`../README.md`](../README.md): the crates map.
-- [`docs/0.4/std/compression.md`](../../docs/0.4/std/compression.md): what
+- `docs/<minor>/std/compression.md`: what
   `@skate.compression` promises users.

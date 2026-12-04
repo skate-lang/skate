@@ -270,8 +270,8 @@ cargo nextest run -p skate-semantics --test semantic
   [`../skate-conformance/README.md`](../skate-conformance/README.md).
 - [`../../corpus/features/README.md`](../../corpus/features/README.md).
 - User-facing docs: the language chapters under
-  [`docs/0.4/language/`](../../docs/0.4/language/) (start with
-  [values](../../docs/0.4/language/values.md),
-  [generics](../../docs/0.4/language/generics.md) and
-  [errors](../../docs/0.4/language/errors.md)), and
-  [`skate check`](../../docs/0.4/tools/check.md).
+  `docs/<minor>/language/` (start with
+  values (`docs/<minor>/language/values.md`),
+  generics (`docs/<minor>/language/generics.md`) and
+  errors (`docs/<minor>/language/errors.md`)), and
+  `skate check` (`docs/<minor>/tools/check.md`).

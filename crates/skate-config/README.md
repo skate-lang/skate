@@ -144,7 +144,7 @@ parsing can need the project's settings.
    run `make bless` and read the diff.
 5. Regenerate the reference pages with `make docs` (it runs
    `skate-conformance`'s `config_pages` test with `UPDATE_GENERATED=1`),
-   and review `docs/0.4/tools/skate-toml/`.
+   and review `docs/<minor>/tools/skate-toml/`.
 6. Use it in the command that needs it. For the server, decide whether a
    reload may change it (`reload::fixed` or `reload::live_changes` in
    `skate-serve`; see [its README](../skate-serve/README.md)).
@@ -159,7 +159,7 @@ schema its page is generated; otherwise add it to
 `src/packages.rs`, make `skate-semantics`'s `capabilities.rs` infer it
 from the standard-library calls that need it, and cover it in
 `skate-package/tests/cli.rs` (as `a_package_running_a_program_needs_commands`
-does). Document it in `docs/0.4/tools/packages.md`.
+does). Document it in `docs/<minor>/tools/packages.md`.
 
 **Record a change a project must make by hand at a new version.** Add a
 `Change` to `CHANGES` in `src/lib.rs`.
@@ -218,6 +218,6 @@ does). Document it in `docs/0.4/tools/packages.md`.
   [`skate-semantics`](../skate-semantics/README.md),
   [`skate-diagnostics`](../skate-diagnostics/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/tools/skate-toml.md` and the generated pages in
-  `docs/0.4/tools/skate-toml/`; `docs/0.4/tools/profiles.md`,
-  `docs/0.4/tools/grants.md`, `docs/0.4/tools/packages.md`.
+- `docs/<minor>/tools/skate-toml.md` and the generated pages in
+  `docs/<minor>/tools/skate-toml/`; `docs/<minor>/tools/profiles.md`,
+  `docs/<minor>/tools/grants.md`, `docs/<minor>/tools/packages.md`.

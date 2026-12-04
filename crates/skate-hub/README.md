@@ -104,7 +104,7 @@ real server), and in the corpus case the test file names
 **Add a header rule.** Change `src/headers.rs` and its unit tests, which
 check the rules against the `http` crate's response builder. Both sides
 pick it up. A new server-owned header also goes in `SERVER_OWNED`, and
-the user-facing list is in `docs/0.4/std/http.md`. Add a `CHANGELOG.md`
+the user-facing list is in `docs/<minor>/std/http.md`. Add a `CHANGELOG.md`
 line.
 
 **Add a counter for `skate serve status`.** Count it here (as
@@ -155,7 +155,7 @@ line.
   [`skate-std`](../skate-std/README.md),
   [`skate-serve`](../skate-serve/README.md).
 - [The crates overview](../README.md).
-- `docs/0.4/std/http/websocket.md`, `docs/0.4/std/http/groups.md`,
-  `docs/0.4/std/http.md` (event streams, headers),
-  `docs/0.4/tools/request-lifecycle.md`, and the generated
-  `docs/0.4/tools/skate-toml/websockets.md` and `event-streams.md`.
+- `docs/<minor>/std/http/websocket.md`, `docs/<minor>/std/http/groups.md`,
+  `docs/<minor>/std/http.md` (event streams, headers),
+  `docs/<minor>/tools/request-lifecycle.md`, and the generated
+  `docs/<minor>/tools/skate-toml/websockets.md` and `event-streams.md`.

@@ -183,5 +183,5 @@ cargo nextest run -p skate-compile
 - [`../skate-vm/README.md`](../skate-vm/README.md) — what runs it.
 - [`../skate-conformance/README.md`](../skate-conformance/README.md) —
   the coverage gates.
-- User-facing docs: [`skate build`](../../docs/0.4/tools/build.md)
+- User-facing docs: `skate build` (`docs/<minor>/tools/build.md`)
   (`--emit listing`).

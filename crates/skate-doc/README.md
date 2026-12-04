@@ -112,7 +112,7 @@ the module comment that describes the shape. Then:
 2. run `make docs` to rewrite `docs/<minor>/std/`, and read the diff:
    `skate-conformance`'s `tests/std_pages.rs` fails until the
    committed pages match;
-3. update `docs/0.4/tools/doc.md` and add a `CHANGELOG.md` line.
+3. update `docs/<minor>/tools/doc.md` and add a `CHANGELOG.md` line.
 
 **Add a problem that stops a page.** Push a `Diagnostic` to
 `PageWriter::problems` where it's found (as `report_missing_id` does),
@@ -186,7 +186,7 @@ fuzz targets or benches.
   checks before a page is written.
 - [`../skate-explain/README.md`](../skate-explain/README.md): the
   catalogue test that runs E0770's and E0771's examples.
-- [`docs/0.4/tools/doc.md`](../../docs/0.4/tools/doc.md): the
+- `docs/<minor>/tools/doc.md`: the
   user-facing description of `skate doc` and `make docs`.
-- [`docs/0.4/language/doc-comments.md`](../../docs/0.4/language/doc-comments.md):
+- `docs/<minor>/language/doc-comments.md`:
   how doc comments are written.

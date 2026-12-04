@@ -141,4 +141,6 @@ Lower down, `skate-program` pulls in the whole pipeline (`skate-syntax`,
   reloads, [skate-runtime](skate-runtime/README.md) for requests.
 
 The user-facing description of the language, the std and the tools is
-under `docs/0.4/`.
+under `docs/<minor>/`. The crate READMEs write it that way too: `<minor>`
+is the version being worked on, the newest folder under `docs/`, so a
+release doesn't have to move every reference.

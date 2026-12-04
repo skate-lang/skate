@@ -82,4 +82,4 @@ needs its own `#[allow]` and a `SAFETY` comment.
   [`skate-run`](../skate-run/README.md), the commands that run in the
   background.
 - [The crates overview](../README.md).
-- `docs/0.4/tools/serve.md` and `docs/0.4/tools/run.md`, for `-d`.
+- `docs/<minor>/tools/serve.md` and `docs/<minor>/tools/run.md`, for `-d`.

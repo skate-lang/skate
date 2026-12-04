@@ -188,5 +188,5 @@ side of it:
 - [`../skate-vm/README.md`](../skate-vm/README.md) — runs it.
 - [`../skate-program/README.md`](../skate-program/README.md) — the
   `.sk8r` file and loading.
-- User-facing docs: [`skate build`](../../docs/0.4/tools/build.md), for
+- User-facing docs: `skate build` (`docs/<minor>/tools/build.md`), for
   listings and how a `.sk8r` from another build is refused.
