@@ -286,6 +286,10 @@ do for you.
   transaction is rolled back and `RESET ALL` runs, in one round trip;
   the statements prepared on the connection stay, and one whose reset
   fails is closed instead of pooled.
+- **A picture's side may be 65,535 pixels, where it was 32,767**, the
+  most a JPEG can hold, so a panorama up to that long is limited by
+  `maxPixels` alone: `Image.parse(data, maxPixels = 40_000_000)` reads
+  one 20,000 by 2,000. `resize` makes a side up to 65,535 too, and panics past it.
 - **A request changes its own time and memory limits with
   `setLimits`**, from `@skate.process`:
   `setLimits(time = Duration.fromMinutes(2), memory = 512_000_000)`

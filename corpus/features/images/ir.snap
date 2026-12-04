@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`"
+description: "`Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, bad input is an `InvalidImage`, and a panorama is limited by `maxPixels`, with a side up to 65,535"
 ---
 global g15 rotated: bytes = index.rotated
 global g16 alpha: bytes = index.alpha
@@ -56,7 +56,17 @@ fn index.problem(data%0: bytes, maxPixels%1: integer): string {
     }
 }
 
-fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, noExif: boolean, notEnlarged: string, png: string, reparsed: string, transparent: boolean, upright: string } {
+fn index.refusal(data%0: bytes, maxPixels%1: integer): string {
+    return {
+        let matched%2: Result<Image, InvalidImage> = call @skate.image.Image.parse(data%0, maxPixels%1)
+        if(test(matched%2 is InvalidImage), {
+            let failed%3: InvalidImage = downcast(matched%2 to InvalidImage)
+            add(add(to_text(failed%3.problem#0), ": "), failed%3.reason#1)
+        }, if(test(matched%2 is not null), "read", unreachable))
+    }
+}
+
+fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: string, enlarged: string, flattened: string, heic: string, inside: string, jpeg: string, limit: string, longestSide: string, noExif: boolean, notEnlarged: string, panorama: string, panoramaRefused: string, panoramaThumbnail: string, png: string, reparsed: string, transparent: boolean, upright: string } {
     let upright%0: Image = call index.read(g15)
     let wide%1: Image = call index.read(g17)
     let seeThrough%2: Image = call index.read(g16)
@@ -80,82 +90,118 @@ fn index.main(): { bomb: string, cover: string, coverSmall: string, damaged: str
         let result%11: Result<Image, InvalidImage> = call @skate.image.Image.parse(g17, 800: integer)
         if(is_failure(result%11), panic("fits", cause: result%11), unwrap_ok(result%11))
     }
+    let panorama%13: Image = call @skate.image.Image.resize(wide%1, 40000: integer, 10: integer, coerce("cover" to Fit), true)
+    let panoramaPng%14: bytes = call @skate.image.Image.toPng(panorama%13)
+    let readPanorama%15: (data: bytes) => Image = closure index.main#1 []
+    let thumbnail%21: Image = {
+        let arg0%16: Image = panorama%13
+        let arg1%17: integer = 4000: integer
+        let arg2%18: integer = 4000: integer
+        let arg3%19: Fit = coerce("inside" to Fit)
+        let arg4%20: boolean = call @skate.image.resize#default.enlarge(arg0%16, arg1%17, arg2%18, arg3%19)
+        call @skate.image.Image.resize(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
+    }
+    let longest%22: Image = call @skate.image.Image.resize(wide%1, 65535: integer, 1: integer, coerce("cover" to Fit), true)
+    let readLongest%23: (data: bytes) => Image = closure index.main#2 []
     return {
-        let written%47: string = call index.size(upright%0)
-        let written%48: string = call index.size({
-            let result%15: Result<Image, InvalidImage> = {
-                let arg0%13: bytes = rewritten%5
-                let arg1%14: integer = call @skate.image.Image.parse#default.maxPixels(arg0%13)
-                call @skate.image.Image.parse(arg0%13, arg1%14)
+        let written%67: string = call index.size(upright%0)
+        let written%68: string = call index.size({
+            let result%26: Result<Image, InvalidImage> = {
+                let arg0%24: bytes = rewritten%5
+                let arg1%25: integer = call @skate.image.Image.parse#default.maxPixels(arg0%24)
+                call @skate.image.Image.parse(arg0%24, arg1%25)
             }
-            if(is_failure(result%15), panic("its own JPEG", cause: result%15), unwrap_ok(result%15))
+            if(is_failure(result%26), panic("its own JPEG", cause: result%26), unwrap_ok(result%26))
         })
-        let written%49: boolean = equal(call @skate.string.string.contains(call @skate.bytes.bytes.toHex(rewritten%5), "457869660000"), false)
-        let written%50: string = call index.size({
-            let arg0%16: Image = wide%1
-            let arg1%17: integer = 10: integer
-            let arg2%18: integer = 10: integer
-            let arg3%19: Fit = coerce("cover" to Fit)
-            let arg4%20: boolean = call @skate.image.resize#default.enlarge(arg0%16, arg1%17, arg2%18, arg3%19)
-            call @skate.image.Image.resize(arg0%16, arg1%17, arg2%18, arg3%19, arg4%20)
+        let written%69: boolean = equal(call @skate.string.string.contains(call @skate.bytes.bytes.toHex(rewritten%5), "457869660000"), false)
+        let written%70: string = call index.size({
+            let arg0%27: Image = wide%1
+            let arg1%28: integer = 10: integer
+            let arg2%29: integer = 10: integer
+            let arg3%30: Fit = coerce("cover" to Fit)
+            let arg4%31: boolean = call @skate.image.resize#default.enlarge(arg0%27, arg1%28, arg2%29, arg3%30)
+            call @skate.image.Image.resize(arg0%27, arg1%28, arg2%29, arg3%30, arg4%31)
         })
-        let written%51: string = call index.size({
-            let arg0%21: Image = wide%1
-            let arg1%22: integer = 10: integer
-            let arg2%23: integer = 10: integer
-            let arg3%24: Fit = coerce("inside" to Fit)
-            let arg4%25: boolean = call @skate.image.resize#default.enlarge(arg0%21, arg1%22, arg2%23, arg3%24)
-            call @skate.image.Image.resize(arg0%21, arg1%22, arg2%23, arg3%24, arg4%25)
+        let written%71: string = call index.size({
+            let arg0%32: Image = wide%1
+            let arg1%33: integer = 10: integer
+            let arg2%34: integer = 10: integer
+            let arg3%35: Fit = coerce("inside" to Fit)
+            let arg4%36: boolean = call @skate.image.resize#default.enlarge(arg0%32, arg1%33, arg2%34, arg3%35)
+            call @skate.image.Image.resize(arg0%32, arg1%33, arg2%34, arg3%35, arg4%36)
         })
-        let written%52: string = call index.size({
-            let arg0%26: Image = wide%1
-            let arg1%27: integer = 100: integer
-            let arg2%28: integer = 100: integer
-            let arg3%29: Fit = coerce("inside" to Fit)
-            let arg4%30: boolean = call @skate.image.resize#default.enlarge(arg0%26, arg1%27, arg2%28, arg3%29)
-            call @skate.image.Image.resize(arg0%26, arg1%27, arg2%28, arg3%29, arg4%30)
+        let written%72: string = call index.size({
+            let arg0%37: Image = wide%1
+            let arg1%38: integer = 100: integer
+            let arg2%39: integer = 100: integer
+            let arg3%40: Fit = coerce("inside" to Fit)
+            let arg4%41: boolean = call @skate.image.resize#default.enlarge(arg0%37, arg1%38, arg2%39, arg3%40)
+            call @skate.image.Image.resize(arg0%37, arg1%38, arg2%39, arg3%40, arg4%41)
         })
-        let written%53: string = call index.size(call @skate.image.Image.resize(wide%1, 100: integer, 100: integer, coerce("inside" to Fit), true))
-        let written%54: string = call index.size({
-            let arg0%31: Image = wide%1
-            let arg1%32: integer = 100: integer
-            let arg2%33: integer = 100: integer
-            let arg3%34: Fit = coerce("cover" to Fit)
-            let arg4%35: boolean = call @skate.image.resize#default.enlarge(arg0%31, arg1%32, arg2%33, arg3%34)
-            call @skate.image.Image.resize(arg0%31, arg1%32, arg2%33, arg3%34, arg4%35)
+        let written%73: string = call index.size(call @skate.image.Image.resize(wide%1, 100: integer, 100: integer, coerce("inside" to Fit), true))
+        let written%74: string = call index.size({
+            let arg0%42: Image = wide%1
+            let arg1%43: integer = 100: integer
+            let arg2%44: integer = 100: integer
+            let arg3%45: Fit = coerce("cover" to Fit)
+            let arg4%46: boolean = call @skate.image.resize#default.enlarge(arg0%42, arg1%43, arg2%44, arg3%45)
+            call @skate.image.Image.resize(arg0%42, arg1%43, arg2%44, arg3%45, arg4%46)
         })
-        let written%55: boolean = call @skate.image.Image.hasAlpha(seeThrough%2)
-        let written%56: string = to_text(call @skate.image.Image.hasAlpha({
-            let result%40: Result<Image, InvalidImage> = {
-                let arg0%38: bytes = {
-                    let arg0%36: Image = seeThrough%2
-                    let arg1%37: integer = call @skate.image.toJpeg#default.quality(arg0%36)
-                    call @skate.image.Image.toJpeg(arg0%36, arg1%37)
+        let written%75: boolean = call @skate.image.Image.hasAlpha(seeThrough%2)
+        let written%76: string = to_text(call @skate.image.Image.hasAlpha({
+            let result%51: Result<Image, InvalidImage> = {
+                let arg0%49: bytes = {
+                    let arg0%47: Image = seeThrough%2
+                    let arg1%48: integer = call @skate.image.toJpeg#default.quality(arg0%47)
+                    call @skate.image.Image.toJpeg(arg0%47, arg1%48)
                 }
-                let arg1%39: integer = call @skate.image.Image.parse#default.maxPixels(arg0%38)
-                call @skate.image.Image.parse(arg0%38, arg1%39)
+                let arg1%50: integer = call @skate.image.Image.parse#default.maxPixels(arg0%49)
+                call @skate.image.Image.parse(arg0%49, arg1%50)
             }
-            if(is_failure(result%40), panic("its own JPEG", cause: result%40), unwrap_ok(result%40))
+            if(is_failure(result%51), panic("its own JPEG", cause: result%51), unwrap_ok(result%51))
         }))
-        let written%57: string = call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice({
-            let arg0%41: Image = seeThrough%2
-            let arg1%42: integer = call @skate.image.toJpeg#default.quality(arg0%41)
-            call @skate.image.Image.toJpeg(arg0%41, arg1%42)
+        let written%77: string = call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice({
+            let arg0%52: Image = seeThrough%2
+            let arg1%53: integer = call @skate.image.toJpeg#default.quality(arg0%52)
+            call @skate.image.Image.toJpeg(arg0%52, arg1%53)
         }, 0: integer, 3: integer))
-        let written%58: string = call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice(call @skate.image.Image.toPng(wide%1), 0: integer, 4: integer))
-        let written%59: string = {
-            let arg0%43: bytes = g18
-            let arg1%44: integer = call index.problem#default.maxPixels(arg0%43)
-            call index.problem(arg0%43, arg1%44)
+        let written%78: string = call @skate.bytes.bytes.toHex(call @skate.bytes.bytes.slice(call @skate.image.Image.toPng(wide%1), 0: integer, 4: integer))
+        let written%79: string = {
+            let arg0%54: bytes = g18
+            let arg1%55: integer = call index.problem#default.maxPixels(arg0%54)
+            call index.problem(arg0%54, arg1%55)
         }
-        let written%60: string = add(add(call index.problem(g17, 799: integer), " "), call index.size(fits%12))
-        let written%61: string = {
-            let arg0%45: bytes = g19
-            let arg1%46: integer = call index.problem#default.maxPixels(arg0%45)
-            call index.problem(arg0%45, arg1%46)
+        let written%80: string = add(add(call index.problem(g17, 799: integer), " "), call index.size(fits%12))
+        let written%81: string = {
+            let arg0%56: bytes = g19
+            let arg1%57: integer = call index.problem#default.maxPixels(arg0%56)
+            call index.problem(arg0%56, arg1%57)
         }
-        let written%62: string = heicReason%10
-        record { written%59, written%50, written%54, written%61, written%53, written%56, written%62, written%51, written%57, written%60, written%49, written%52, written%58, written%48, written%55, written%47 }
+        let written%82: string = heicReason%10
+        let written%83: string = add(add(add(add(call index.size(panorama%13), " "), call index.size(call_value readPanorama%15(panoramaPng%14))), " "), call index.size(call_value readPanorama%15({
+            let arg0%58: Image = panorama%13
+            let arg1%59: integer = call @skate.image.toJpeg#default.quality(arg0%58)
+            call @skate.image.Image.toJpeg(arg0%58, arg1%59)
+        })))
+        let written%84: string = call index.refusal(panoramaPng%14, 399999: integer)
+        let written%85: string = add(add(call index.size(thumbnail%21), " "), call index.size({
+            let result%64: Result<Image, InvalidImage> = {
+                let arg0%62: bytes = {
+                    let arg0%60: Image = thumbnail%21
+                    let arg1%61: integer = call @skate.image.toJpeg#default.quality(arg0%60)
+                    call @skate.image.Image.toJpeg(arg0%60, arg1%61)
+                }
+                let arg1%63: integer = call @skate.image.Image.parse#default.maxPixels(arg0%62)
+                call @skate.image.Image.parse(arg0%62, arg1%63)
+            }
+            if(is_failure(result%64), panic("a thumbnail", cause: result%64), unwrap_ok(result%64))
+        }))
+        let written%86: string = add(add(add(add(add(add(call index.size(longest%22), " "), call index.size(call_value readLongest%23(call @skate.image.Image.toPng(longest%22)))), " "), call index.size(call_value readLongest%23({
+            let arg0%65: Image = longest%22
+            let arg1%66: integer = call @skate.image.toJpeg#default.quality(arg0%65)
+            call @skate.image.Image.toJpeg(arg0%65, arg1%66)
+        }))), " "), call index.problem(call @skate.image.Image.toPng(longest%22), 65534: integer))
+        record { written%79, written%70, written%74, written%81, written%73, written%76, written%82, written%71, written%77, written%80, written%86, written%69, written%72, written%83, written%84, written%85, written%78, written%68, written%75, written%67 }
     }
 }
 
@@ -181,6 +227,20 @@ fn index.truncated(): bytes {
 
 fn index.heic(): bytes {
     return call @skate.embed.EmbeddedFile.contents(embedded #5)
+}
+
+fn index.main#1(data%0: bytes): Image {
+    return {
+        let result%1: Result<Image, InvalidImage> = call @skate.image.Image.parse(data%0, 400000: integer)
+        if(is_failure(result%1), panic("a panorama", cause: result%1), unwrap_ok(result%1))
+    }
+}
+
+fn index.main#2(data%0: bytes): Image {
+    return {
+        let result%1: Result<Image, InvalidImage> = call @skate.image.Image.parse(data%0, 65535: integer)
+        if(is_failure(result%1), panic("the longest side", cause: result%1), unwrap_ok(result%1))
+    }
 }
 
 fn index.problem#default.maxPixels(data%0: bytes): integer {

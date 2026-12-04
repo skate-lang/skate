@@ -1,6 +1,6 @@
-// feature: `Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, and bad input is an `InvalidImage`
+// feature: `Image.parse` reads a picture upright with its metadata gone, `resize` fits it to a box with `'cover'` or `'inside'` without enlarging unless asked, `toJpeg` and `toPng` write it, bad input is an `InvalidImage`, and a panorama is limited by `maxPixels`, with a side up to 65,535
 // describes: "@skate.image.sk8"
-// expect: { bomb: 'tooLarge', cover: '10x10', coverSmall: '20x20', damaged: 'damaged', enlarged: '100x50', flattened: 'false', heic: 'unsupported HEIC', inside: '10x5', jpeg: 'ffd8ff', limit: 'tooLarge 40x20', noExif: true, notEnlarged: '40x20', png: '89504e47', reparsed: '2x4', transparent: true, upright: '2x4' }
+// expect: { bomb: 'tooLarge', cover: '10x10', coverSmall: '20x20', damaged: 'damaged', enlarged: '100x50', flattened: 'false', heic: 'unsupported HEIC', inside: '10x5', jpeg: 'ffd8ff', limit: 'tooLarge 40x20', longestSide: '65535x1 65535x1 65535x1 tooLarge', noExif: true, notEnlarged: '40x20', panorama: '40000x10 40000x10 40000x10', panoramaRefused: 'tooLarge: the picture is 40000×10, 400000 pixels, more than `maxPixels` (399999): raise it to read pictures this large', panoramaThumbnail: '4000x1 4000x1', png: '89504e47', reparsed: '2x4', transparent: true, upright: '2x4' }
 
 import @skate.embed [embedFile];
 import @skate.image [Image, InvalidImage];
@@ -41,6 +41,15 @@ constant problem = (
     Image => 'read',
 };
 
+// The reason `data` is refused, after its problem.
+constant refusal = (
+    data: bytes,
+    maxPixels: integer,
+): string => match (Image.parse(data, maxPixels = maxPixels)) {
+    failed: InvalidImage => `{failed.problem}: {failed.reason}`,
+    Image => 'read',
+};
+
 export constant main = (): {
     bomb: string,
     cover: string,
@@ -52,8 +61,12 @@ export constant main = (): {
     inside: string,
     jpeg: string,
     limit: string,
+    longestSide: string,
     noExif: boolean,
     notEnlarged: string,
+    panorama: string,
+    panoramaRefused: string,
+    panoramaThumbnail: string,
     png: string,
     reparsed: string,
     transparent: boolean,
@@ -70,6 +83,19 @@ export constant main = (): {
         Image => 'read',
     };
     constant fits = Image.parse(wideFile, maxPixels = 800) ?? panic('fits');
+    // A panorama 40,000 wide, longer than a side once allowed (32,767),
+    // made in memory from a sliver of the wide picture: 400,000 pixels,
+    // read when `maxPixels` allows that many and refused at one fewer.
+    constant panorama = wide.resize(40_000, 10, 'cover', enlarge = true);
+    constant panoramaPng = panorama.toPng();
+    constant readPanorama = (data: bytes): Image =>
+        Image.parse(data, maxPixels = 400_000) ?? panic('a panorama');
+    constant thumbnail = panorama.resize(4_000, 4_000, 'inside');
+    // The longest side, a JPEG's: made, written both ways and read back
+    // with `maxPixels` at its 65,535 pixels, and refused at one fewer.
+    constant longest = wide.resize(65_535, 1, 'cover', enlarge = true);
+    constant readLongest = (data: bytes): Image =>
+        Image.parse(data, maxPixels = 65_535) ?? panic('the longest side');
     return {
         upright: size(upright),
         reparsed: size(Image.parse(rewritten) ?? panic('its own JPEG')),
@@ -88,5 +114,9 @@ export constant main = (): {
         limit: `{problem(wideFile, maxPixels = 799)} {size(fits)}`,
         damaged: problem(truncated),
         heic: heicReason,
+        panorama: `{size(panorama)} {size(readPanorama(panoramaPng))} {size(readPanorama(panorama.toJpeg()))}`,
+        panoramaRefused: refusal(panoramaPng, 399_999),
+        panoramaThumbnail: `{size(thumbnail)} {size(Image.parse(thumbnail.toJpeg()) ?? panic('a thumbnail'))}`,
+        longestSide: `{size(longest)} {size(readLongest(longest.toPng()))} {size(readLongest(longest.toJpeg()))} {problem(longest.toPng(), maxPixels = 65_534)}`,
     };
 };

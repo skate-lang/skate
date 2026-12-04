@@ -1,0 +1,15 @@
+// A side longer than a JPEG can hold is a box `resize` can't make, a
+// mistake the types can't rule out, so it panics, as a box below 1
+// does. The longest side, 65,535, is made in `corpus/features/images`.
+
+import @skate.image [Image];
+
+// A 1x1 grey PNG.
+constant dot = bytes.fromHex(
+    '89504e470d0a1a0a0000000d49484452000000010000000108000000003a7e9b550000000a49444154789c636000000002000148afa4710000000049454e44ae426082',
+) ?? panic('hex');
+
+export constant main = (): integer => {
+    constant picture = Image.parse(dot) ?? panic('a PNG');
+    return picture.resize(65_536, 1, 'cover', enlarge = true).width;
+};
