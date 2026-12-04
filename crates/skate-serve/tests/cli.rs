@@ -2778,3 +2778,220 @@ fn a_body_counts_under_the_request_s_memory() {
         server.stop();
     }
 }
+
+/// Keeps a worker busy for a span, since Skate code never sleeps, and
+/// changes its own limits with `setLimits` on some paths.
+const LIMITED: &str = "import @skate.http [Application, Request, Response];
+import @skate.lock [Lock];
+import @skate.process [setLimits];
+import @skate.timestamp [Duration, Timestamp];
+
+// Keeps the worker busy for `milliseconds`.
+constant spin = (milliseconds: integer): integer => {
+    constant until = Timestamp.now() + Duration.fromMilliseconds(milliseconds);
+    mutable turns = 0;
+    while (Timestamp.now() < until) {
+        turns = turns + 1;
+    }
+    return turns;
+};
+
+constant respond = (request: Request, response: Response, context: {}): Result<Response, Error> => {
+    constant path = request.url.path;
+    mutable size = 0;
+    if (path == '/slow') {
+        spin(1500);
+    } else if (path == '/raised') {
+        setLimits(time = Duration.fromSeconds(3));
+        spin(1500);
+    } else if (path == '/past') {
+        setLimits(time = Duration.fromMinutes(1));
+    } else if (path == '/lowered') {
+        setLimits(time = Duration.fromMilliseconds(200));
+        spin(600);
+    } else if (path == '/late') {
+        spin(700);
+        setLimits(time = Duration.fromMilliseconds(1200));
+        spin(700);
+    } else if (path == '/big') {
+        size = ''.padEnd(4_000_000, '=').length;
+    } else if (path == '/bigger') {
+        setLimits(memory = 8_000_000);
+        size = ''.padEnd(4_000_000, '=').length;
+    } else if (path == '/hungry') {
+        setLimits(memory = 512_000_000);
+    } else if (path == '/locked') {
+        constant lock = try Lock.acquire('report', Duration.fromSeconds(0));
+        defer lock.release();
+        setLimits(time = Duration.fromMilliseconds(500));
+        setLimits(time = Duration.fromSeconds(2));
+    }
+    return ok(response.setText(`{path} {size}`));
+};
+
+export constant app = Application.create(
+    onRequest = (request, response, context) =>
+        respond(request, response, context).catch((error) => ok(response.answer(error))),
+    context = {},
+);
+";
+
+/// The log's lines for the request to `path`, without the time and
+/// duration, and trimmed: `GET /slow 500 _ms: stopped after 1 s, …`,
+/// then its detail. The busy loop's own place in the trace, and the
+/// `onRequest` wrapper's, are left out: where the loop is when the
+/// clock is read varies.
+fn request_log(log: &str, path: &str) -> Vec<String> {
+    let all = lines(log);
+    let Some(first) = all
+        .iter()
+        .find(|line| line.message.starts_with(&format!("GET {path} ")))
+    else {
+        panic!("no line for {path}:\n{log}");
+    };
+    request_lines(log, &first.reference)
+        .iter()
+        .map(|line| without_duration(line.message.trim()))
+        .filter(|line| !line.starts_with("at spin ") && !line.starts_with("at app#"))
+        .collect()
+}
+
+// describes: "@skate.process.sk8", "tools/skate-toml/limits#time", "tools/skate-toml/limits#memory"
+/// With `{ default, maximum }`, a request starts at the default and
+/// `setLimits` raises its own up to the maximum: what would have run out
+/// of time or memory finishes. Asking past the maximum panics at the
+/// call with the line to write; lowering stops a request sooner; the
+/// clock counts from when the request started (raised to 1.2s after
+/// 0.7s, it stops at 1.2s, not 1.9s); a lock held refuses more time but
+/// not less. A request stopped by a limit is logged with how to give it
+/// more.
+#[test]
+fn a_request_changes_its_own_limits_up_to_the_maximum() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 2\n\n[profiles.production.limits]\ntime = { default = '1s', maximum = '3s' }\nmemory = { default = '2MB', maximum = '16MB' }\nbody = '1MB'\n",
+        LIMITED,
+    );
+    let server = start(dir.path());
+    assert_eq!(server.get("/slow").0, 500);
+    assert_eq!(server.get("/raised"), (200, "/raised 0".to_string()));
+    assert_eq!(server.get("/past").0, 500);
+    assert_eq!(server.get("/lowered").0, 500);
+    assert_eq!(server.get("/late").0, 500);
+    assert_eq!(server.get("/big").0, 500);
+    assert_eq!(server.get("/bigger"), (200, "/bigger 4000000".to_string()));
+    assert_eq!(server.get("/hungry").0, 500);
+    assert_eq!(server.get("/locked").0, 500);
+    let log = server.stop();
+    let time_help = "help: if this is meant to take longer, start its handler with `setLimits(time = Duration.fromSeconds(3))` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 3s (`maximum`), and more needs a higher `maximum` there";
+    assert_eq!(
+        request_log(&log, "/slow"),
+        [
+            "GET /slow 500 _ms: stopped after 1 s, the time limit for a run",
+            "at respond (src/index.sk8:20:9)",
+            time_help,
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/past"),
+        [
+            "GET /past 500 _ms: `setLimits` asked for 1m of time, but the `production` profile allows at most 3s: to allow it, write `time = { default = '1s', maximum = '1m' }` under `[profiles.production.limits]` in `skate.toml`. Each request still starts with 1s, and only one that calls `setLimits` gets more",
+            "at respond (src/index.sk8:25:9)",
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/lowered"),
+        [
+            "GET /lowered 500 _ms: stopped after 200 ms, the time limit for a run",
+            "at respond (src/index.sk8:28:9)",
+            time_help,
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/late"),
+        [
+            "GET /late 500 _ms: stopped after 1.2 s, the time limit for a run",
+            "at respond (src/index.sk8:32:9)",
+            time_help,
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/big"),
+        [
+            "GET /big 500 _ms: stopped when its values took more than 2 MB, the memory limit for a run",
+            "at respond (src/index.sk8:34:19)",
+            "help: if this is meant to take more memory, start its handler with `setLimits(memory = 16_777_216)` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 16MB (`maximum`), and more needs a higher `maximum` there",
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/hungry"),
+        [
+            "GET /hungry 500 _ms: `setLimits` asked for 512000000 bytes of memory (489MB), but the `production` profile allows at most 16MB: to allow it, write `memory = { default = '2MB', maximum = '489MB' }` under `[profiles.production.limits]` in `skate.toml`. Each request still starts with 2MB, and only one that calls `setLimits` gets more",
+            "at respond (src/index.sk8:39:9)",
+        ]
+    );
+    // Lowering with the lock held (line 43) is allowed; raising past
+    // where its lease was set (line 44) isn't.
+    assert_eq!(
+        request_log(&log, "/locked"),
+        [
+            "GET /locked 500 _ms: `setLimits` can't give this run more time while it holds the lock on `report`: the lock's lease was set from the time the run had when it took it. Call `setLimits` before `Lock.acquire`",
+            "at respond (src/index.sk8:44:9)",
+        ]
+    );
+}
+
+// describes: "tools/skate-toml/limits#time", "tools/skate-toml/limits#memory"
+/// One value is the default and the maximum both: a request can't
+/// raise it but can lower it, and the help for one that ran out says
+/// what to write.
+#[test]
+fn a_single_limit_can_only_be_lowered() {
+    let dir = tempfile::tempdir().unwrap();
+    project(
+        dir.path(),
+        "[profiles.production.server]\naddress = '127.0.0.1:0'\n\n[profiles.production.limits]\ntime = '1s'\nmemory = '2MB'\nbody = '1MB'\n",
+        LIMITED,
+    );
+    let server = start(dir.path());
+    assert_eq!(server.get("/raised").0, 500);
+    assert_eq!(server.get("/slow").0, 500);
+    assert_eq!(server.get("/lowered").0, 500);
+    assert_eq!(server.get("/bigger").0, 500);
+    assert_eq!(server.get("/big").0, 500);
+    let log = server.stop();
+    assert_eq!(
+        request_log(&log, "/raised"),
+        [
+            "GET /raised 500 _ms: `setLimits` asked for 3s of time, but the `production` profile allows at most 1s: to allow it, write `time = { default = '1s', maximum = '3s' }` under `[profiles.production.limits]` in `skate.toml`. Each request still starts with 1s, and only one that calls `setLimits` gets more",
+            "at respond (src/index.sk8:22:9)",
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/slow"),
+        [
+            "GET /slow 500 _ms: stopped after 1 s, the time limit for a run",
+            "at respond (src/index.sk8:20:9)",
+            "help: if this is meant to take longer, start its handler with `setLimits(time = Duration.fromSeconds(2))` from `@skate.process`, and allow it in `skate.toml`, keeping 1s for everything else:",
+            "[profiles.production.limits]",
+            "time = { default = '1s', maximum = '2s' }",
+        ]
+    );
+    assert_eq!(
+        request_log(&log, "/lowered")[0],
+        "GET /lowered 500 _ms: stopped after 200 ms, the time limit for a run"
+    );
+    assert_eq!(
+        request_log(&log, "/bigger")[0],
+        "GET /bigger 500 _ms: `setLimits` asked for 8000000 bytes of memory (7.7MB), but the `production` profile allows at most 2MB: to allow it, write `memory = { default = '2MB', maximum = '8MB' }` under `[profiles.production.limits]` in `skate.toml`. Each request still starts with 2MB, and only one that calls `setLimits` gets more"
+    );
+    assert_eq!(
+        request_log(&log, "/big")[2..],
+        [
+            "help: if this is meant to take more memory, start its handler with `setLimits(memory = 4_194_304)` from `@skate.process`, and allow it in `skate.toml`, keeping 2MB for everything else:",
+            "[profiles.production.limits]",
+            "memory = { default = '2MB', maximum = '4MB' }",
+        ]
+    );
+}

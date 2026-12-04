@@ -319,9 +319,12 @@ impl Reply {
 /// What the runtime needs from `skate.toml`, and the handler.
 pub struct Settings {
     pub server: skate_config::ServerSettings,
-    /// The request time limit: a handler running longer than this plus
-    /// [`GRACE`] is given up on (500), and its worker replaced. The time
-    /// its body takes to arrive isn't counted.
+    /// The most time a request may run: `[limits] time`'s `maximum`,
+    /// since a request may raise its own limit that far with
+    /// `setLimits`, and the I/O threads can't see whether it has. A
+    /// handler running longer than this plus [`GRACE`] is given up on
+    /// (500), and its worker replaced. The time its body takes to arrive
+    /// isn't counted.
     pub time: Duration,
     /// The largest body accepted (413 above it).
     pub body: u64,

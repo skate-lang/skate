@@ -149,6 +149,7 @@ pub fn load(project: &Project) -> Result<Loaded, LoadError> {
     let profile = development_profile(project).map_err(LoadError::Io)?;
     skate_std::set_resource_origins(&profile.resource_origins, true);
     skate_std::timers::set_maximum(profile.timers.maximum, true);
+    skate_std::allow_limits(skate_std::AllowedLimits::of(&profile.limits), true);
     skate_std::websocket::set_settings(profile.websockets, true);
     skate_std::event_stream::set_settings(profile.event_streams, true);
     skate_std::channel::set_limits(skate_std::channel::Limits::of(&profile.subscriptions), true);

@@ -15,7 +15,8 @@ use skate_diagnostics::Files;
 use skate_html::escape_text;
 use skate_program::Loaded;
 use skate_runtime::{Request, Response};
-use skate_vm::{Location, Trap};
+use skate_std::AllowedLimits;
+use skate_vm::{Location, Trap, TrapKind};
 
 use crate::reload::Broken;
 
@@ -46,9 +47,20 @@ pub(crate) const REFUSED_LATE: &str = "This check ran after the program started.
 /// lines: as [`lines`] gives them, except that a check that refused the
 /// program (`refuse`) is said with the source, as the checker's errors
 /// are, and followed by where the check belongs.
-pub(crate) fn report_lines(trap: &Trap, loaded: &Loaded) -> (String, Vec<String>) {
+pub(crate) fn report_lines(
+    trap: &Trap,
+    loaded: &Loaded,
+    profile: &str,
+    limits: AllowedLimits,
+) -> (String, Vec<String>) {
     if trap.diagnostics.is_empty() {
-        return lines(trap);
+        let (first, mut detail) = lines(trap);
+        // A line of its own for each line of the help, as the log writes
+        // no line breaks inside one.
+        if let Some(help) = limit_help(trap, profile, limits) {
+            detail.extend(help.lines().map(str::to_string));
+        }
+        return (first, detail);
     }
     let bare = Trap {
         diagnostics: Vec::new(),
@@ -67,6 +79,84 @@ pub(crate) fn report_lines(trap: &Trap, loaded: &Loaded) -> (String, Vec<String>
     detail.extend(rendered.trim_end().lines().map(str::to_string));
     detail.push(REFUSED_LATE.to_string());
     (first, detail)
+}
+
+/// For a run stopped by its time or memory limit, how to give the code
+/// that needs more what it needs: `setLimits` at its start, within the
+/// profile's `maximum`, or a `maximum` to write when there's no room.
+pub(crate) fn limit_help(trap: &Trap, profile: &str, limits: AllowedLimits) -> Option<String> {
+    use skate_config::{show_duration, show_size};
+    let heading = format!("[profiles.{profile}.limits]");
+    match trap.kind {
+        TrapKind::Timeout => {
+            let time = limits.time;
+            if time.is_fixed() {
+                let more = time.default.saturating_mul(2);
+                Some(format!(
+                    "help: if this is meant to take longer, start its handler with `setLimits(time = {})` from `@skate.process`, and allow it in `skate.toml`, keeping {} for everything else:\n    {heading}\n    time = {{ default = '{}', maximum = '{}' }}",
+                    duration_code(more),
+                    show_duration(time.default),
+                    show_duration(time.default),
+                    show_duration(more),
+                ))
+            } else {
+                Some(format!(
+                    "help: if this is meant to take longer, start its handler with `setLimits(time = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`), and more needs a higher `maximum` there",
+                    duration_code(time.maximum),
+                    show_duration(time.maximum),
+                ))
+            }
+        }
+        TrapKind::MemoryLimit => {
+            let memory = limits.memory;
+            if memory.is_fixed() {
+                let more = memory.default.saturating_mul(2);
+                Some(format!(
+                    "help: if this is meant to take more memory, start its handler with `setLimits(memory = {})` from `@skate.process`, and allow it in `skate.toml`, keeping {} for everything else:\n    {heading}\n    memory = {{ default = '{}', maximum = '{}' }}",
+                    bytes_code(more),
+                    show_size(memory.default),
+                    show_size(memory.default),
+                    show_size(more),
+                ))
+            } else {
+                Some(format!(
+                    "help: if this is meant to take more memory, start its handler with `setLimits(memory = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`), and more needs a higher `maximum` there",
+                    bytes_code(memory.maximum),
+                    show_size(memory.maximum),
+                ))
+            }
+        }
+        _ => None,
+    }
+}
+
+/// A span as Skate code writes it, in the largest unit that holds it
+/// whole: `Duration.fromMinutes(2)`.
+fn duration_code(span: std::time::Duration) -> String {
+    let ms = span.as_millis();
+    for (per, name) in [
+        (3_600_000, "Hours"),
+        (60_000, "Minutes"),
+        (1_000, "Seconds"),
+    ] {
+        if ms > 0 && ms % per == 0 {
+            return format!("Duration.from{name}({})", ms / per);
+        }
+    }
+    format!("Duration.fromMilliseconds({ms})")
+}
+
+/// Bytes as Skate code writes a large number: `268_435_456`.
+fn bytes_code(bytes: u64) -> String {
+    let digits = bytes.to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push('_');
+        }
+        out.push(digit);
+    }
+    out
 }
 
 /// The response for a problem with a request that hasn't been answered.

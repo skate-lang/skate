@@ -1,7 +1,7 @@
 # @skate.process
 
 ```sk8
-import @skate.process [Environment, ProfileParameters, readProfileName, Timers, Shared];
+import @skate.process [Environment, ProfileParameters, readProfileName, setLimits, Timers, Shared];
 ```
 
 Needs no [grants](../tools/grants.md).
@@ -9,11 +9,11 @@ Needs no [grants](../tools/grants.md).
 The process: what the operating system handed it (its environment
 variables), the parameters of the profile it runs under, and what it
 keeps between requests (timers and shared values).
-`import @skate.process [Environment, ProfileParameters, Shared, Timers];`
+`import @skate.process [Environment, ProfileParameters, setLimits, Shared, Timers];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
-**All names:** [`Environment`](#Environment) · [`Environment.decode`](#Environment.decode) · [`Environment.read`](#Environment.read) · [`ProfileParameters`](#ProfileParameters) · [`ProfileParameters.decode`](#ProfileParameters.decode) · [`ProfileParameters.read`](#ProfileParameters.read) · [`Shared`](#Shared) · [`Shared.create`](#Shared.create) · [`Timers`](#Timers) · [`Timers.create`](#Timers.create) · [`cancel`](#Timers.cancel) · [`get`](#Shared.get) · [`readProfileName`](#readProfileName) · [`set` (Shared)](#Shared.set) · [`set` (Timers)](#Timers.set)
+**All names:** [`Environment`](#Environment) · [`Environment.decode`](#Environment.decode) · [`Environment.read`](#Environment.read) · [`ProfileParameters`](#ProfileParameters) · [`ProfileParameters.decode`](#ProfileParameters.decode) · [`ProfileParameters.read`](#ProfileParameters.read) · [`Shared`](#Shared) · [`Shared.create`](#Shared.create) · [`Timers`](#Timers) · [`Timers.create`](#Timers.create) · [`cancel`](#Timers.cancel) · [`get`](#Shared.get) · [`readProfileName`](#readProfileName) · [`set` (Shared)](#Shared.set) · [`set` (Timers)](#Timers.set) · [`setLimits`](#setLimits)
 
 ## Recipes {#recipes}
 
@@ -313,5 +313,49 @@ The name of the profile the program runs under: `'production'`,
 `'development'` or one the project declares. It's for the little code
 that has to know it, as a session cookie's `secure` default does; a
 choice you'd want reviewed is still a parameter.
+
+### setLimits {#setLimits}
+
+```sk8
+constant setLimits = (time: Duration | null = null, memory: integer | null = null): void
+```
+
+Changes the time and memory limits of the request running now, or
+of the timer, test or script: a report that needs two minutes asks
+for them, and every other request keeps the profile's tight default.
+`time` and `memory` (bytes) are named for `skate.toml`'s
+[`[limits]`](../tools/skate-toml/limits.md) keys; one left out is
+unchanged.
+
+```sk8
+import @skate.process [setLimits];
+import @skate.timestamp [Duration];
+
+constant buildReport = (): string => {
+    setLimits(time = Duration.fromMinutes(2), memory = 512_000_000);
+    return 'the report';
+};
+```
+
+**Raising is allowed up to the profile's `maximum`**, which a table
+in `skate.toml` gives, `time = { default = '30s', maximum = '2m' }`.
+One value, `time = '30s'`, is the default and the maximum both, so
+nothing can be raised. Asking for more panics, saying which line to
+write. **Lowering is always allowed**: a webhook may give itself half
+a second.
+
+**The clock isn't restarted.** The time counts from when the request
+started, so `setLimits(time = Duration.fromSeconds(40))` called 25
+seconds in leaves 15 more, and a time it has already had stops it
+there. Memory counts what the request's values take, as always.
+
+Call it before taking a `Lock`: a lock's lease is set from the
+request's time limit when it's taken, so asking for more time while
+one is held panics, naming the lock. A time of zero or less, or
+memory of less than 1 byte, panics too. Under `skate test` and
+`skate run` it is held to the profile's maximum in the same way, and
+what it asks for becomes the test's or the script's limit (a script
+otherwise has no time limit). `skate check` doesn't yet report a
+literal past the maximum before the program runs **(later)**.
 
 Source: `packages/skate/process.sk8`

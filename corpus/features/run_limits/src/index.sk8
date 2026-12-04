@@ -1,0 +1,92 @@
+// feature: `setLimits` changes the limits of the run it's called in, and of no other: one that lowers its memory stops when its values pass it, one that lowers and then raises it within the profile's `maximum` keeps going, one that lowers its time stops after it, and one that asks past the `maximum` panics where it asks, naming the line to write
+// describes: "@skate.process.sk8"
+// expect: { after: 'held 2000000 characters with the limits it started with', past: 'error: the timer `past` failed: `setLimits` asked for 5000000 bytes of memory (4.8MB), but the `development` profile allows at most 4MB: to allow it, write `memory = { default = \'1MB\', maximum = \'5MB\' }` under `[profiles.development.limits]` in `skate.toml`. Each request still starts with 1MB, and only one that calls `setLimits` gets more', raised: 'held 2000000 characters', short: 'error: the timer `short` failed: stopped after 1 ms, the time limit for a run', small: 'error: the timer `small` failed: stopped when its values took more than 976.6 KB, the memory limit for a run' }
+
+// Each run here is a timer's, a run of its own, so a limit one sets
+// can't reach the next. That a server's request is held to its
+// profile's limits, and the log's help for one that ran out, are in
+// `crates/skate-serve/tests/cli.rs`; `skate test` and `skate run` in
+// their own crates' tests.
+
+import @skate.process [Shared, Timers, setLimits];
+import @skate.test [advanceTime, readLog];
+import @skate.timestamp [Duration, Timestamp];
+
+constant timers = Timers.create();
+
+// What a run here writes down: what it held, if it got that far.
+constant held = Shared.create('nothing');
+
+type Nothing = { unused: boolean };
+
+// Keeps the run busy for `milliseconds`: Skate code never sleeps.
+constant spin = (milliseconds: integer): integer => {
+    constant until = Timestamp.now() + Duration.fromMilliseconds(milliseconds);
+    mutable turns = 0;
+    while (Timestamp.now() < until) {
+        turns = turns + 1;
+    }
+    return turns;
+};
+
+// Two million characters: two million bytes of values.
+constant fill = (): string => ''.padEnd(2_000_000, '=');
+
+constant small = (context: Nothing): Result<void, Error> => {
+    setLimits(memory = 1_000_000);
+    held.set(`held {fill().length} characters`);
+    return ok();
+};
+
+constant raised = (context: Nothing): Result<void, Error> => {
+    setLimits(memory = 1_000_000);
+    setLimits(memory = 4_000_000);
+    held.set(`held {fill().length} characters`);
+    return ok();
+};
+
+constant short = (context: Nothing): Result<void, Error> => {
+    setLimits(time = Duration.fromMilliseconds(1));
+    held.set(`spun {spin(50)} times`);
+    return ok();
+};
+
+constant past = (context: Nothing): Result<void, Error> => {
+    setLimits(memory = 5_000_000);
+    return ok();
+};
+
+// Fills as much as `small` couldn't, with no `setLimits` of its own.
+constant after = (context: Nothing): Result<void, Error> => {
+    held.set(`held {fill().length} characters with the limits it started with`);
+    return ok();
+};
+
+// Runs `run` as a run of its own, and says what it logged or held.
+constant inAnotherRun = (key: string, run: (context: Nothing) => Result<void, Error>): string => {
+    held.set('nothing');
+    constant logged = readLog().length;
+    timers.set(key, Timestamp.now(), Nothing({ unused: false }), run);
+    advanceTime(Duration.fromSeconds(0));
+    constant entries = readLog();
+    if (entries.length > logged) {
+        constant last = entries.length - 1;
+        constant entry = entries[last] ?? panic('the entry it counted');
+        return `{entry.level}: {entry.message}`;
+    }
+    return held.get();
+};
+
+export constant main = (): {
+    small: string,
+    raised: string,
+    short: string,
+    past: string,
+    after: string,
+} => ({
+    small: inAnotherRun('small', small),
+    raised: inAnotherRun('raised', raised),
+    short: inAnotherRun('short', short),
+    past: inAnotherRun('past', past),
+    after: inAnotherRun('after', after),
+});

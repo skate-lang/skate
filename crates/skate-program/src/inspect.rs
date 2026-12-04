@@ -100,7 +100,10 @@ pub struct ProfileReport {
     pub rotate_log: Option<String>,
     /// `[daemon] keepLogs`: how many rotated logs are kept.
     pub keep_logs: Option<usize>,
+    /// What a request starts with, and the most `setLimits` may raise
+    /// it to when that's more: `30s`, `30s (up to 2m)`.
     pub time_limit: String,
+    /// As `time_limit`: `128MB (up to 512MB)`.
     pub memory_limit: String,
     pub shared_limit: String,
     pub body_limit: String,
@@ -230,8 +233,8 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
                 log_file: p.daemon.log_file.clone(),
                 rotate_log: p.daemon.rotation.map(|r| r.every.to_string()),
                 keep_logs: p.daemon.rotation.map(|r| r.keep),
-                time_limit: show_duration(p.limits.time),
-                memory_limit: show_size(p.limits.memory),
+                time_limit: show_limit(p.limits.time, show_duration),
+                memory_limit: show_limit(p.limits.memory, show_size),
                 shared_limit: show_size(p.limits.shared),
                 body_limit: show_size(p.limits.body),
                 websockets: WebSocketsReport {
@@ -249,6 +252,16 @@ pub fn inspect(compiled: &Compiled, config: &Config, name: &str) -> Inspection {
                 commands_maximum: p.commands.maximum,
             })
             .collect(),
+    }
+}
+
+/// A `[limits]` `time` or `memory`: `30s`, or `30s (up to 2m)` when a
+/// request may raise it.
+fn show_limit<T: Copy + PartialEq>(limit: skate_config::Limit<T>, show: fn(T) -> String) -> String {
+    if limit.is_fixed() {
+        show(limit.default)
+    } else {
+        format!("{} (up to {})", show(limit.default), show(limit.maximum))
     }
 }
 

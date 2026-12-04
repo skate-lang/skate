@@ -39,7 +39,7 @@ pub mod network;
 mod number;
 mod postgres;
 mod process;
-pub use process::set_profile;
+pub use process::{AllowedLimits, allow_limits, set_profile};
 mod qr;
 mod ratelimit;
 mod recent;

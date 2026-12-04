@@ -1111,7 +1111,10 @@ fn run(
     let development = profile.is_development();
     let settings = Settings {
         server: profile.server,
-        time: profile.limits.time,
+        // How long to wait for a worker's answer: a request may raise its
+        // own limit up to the maximum, and the I/O threads can't see
+        // whether it has.
+        time: profile.limits.time.maximum,
         body: profile.limits.body,
         bodies: profile.limits.bodies,
         minimum_upload_per_second: profile.limits.minimum_upload_per_second,
@@ -1323,11 +1326,13 @@ fn suggest_address(taken: &skate_config::Address) -> String {
     }
 }
 
-/// What one run may take under a profile: a request's, and `onStart`'s.
+/// What one run starts with under a profile: a request's, and
+/// `onStart`'s. `setLimits` may raise it to the profile's maximum
+/// ([`Grants`]).
 fn request_limits(profile: &Profile) -> Limits {
     Limits {
-        time: Some(profile.limits.time),
-        memory: usize::try_from(profile.limits.memory).ok(),
+        time: Some(profile.limits.time.default),
+        memory: usize::try_from(profile.limits.memory.default).ok(),
         ..Limits::default()
     }
 }
@@ -1767,7 +1772,8 @@ impl Handler for Program {
         // The request's entry and the failure in one: what stopped it on
         // the first line, then the trace.
         let Problem::Stopped(trap) = &problem;
-        let (first, detail) = problem::report_lines(trap, &self.loaded);
+        let (first, detail) =
+            problem::report_lines(trap, &self.loaded, &self.grants.profile, self.grants.limits);
         let message = format!(
             "{} 500 {}ms: {first}",
             request.line(),
@@ -1847,7 +1853,12 @@ impl Handler for Program {
                 reply.send(Outcome::Continue(Arc::clone(&event.held)));
             }
             Err(trap) => {
-                let (first, detail) = problem::report_lines(&trap, &self.loaded);
+                let (first, detail) = problem::report_lines(
+                    &trap,
+                    &self.loaded,
+                    &self.grants.profile,
+                    self.grants.limits,
+                );
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1910,7 +1921,12 @@ impl Program {
         match ran {
             Ok(kept) => reply.send(Outcome::Continue(Arc::new(kept))),
             Err(trap) => {
-                let (first, detail) = problem::report_lines(&trap, &self.loaded);
+                let (first, detail) = problem::report_lines(
+                    &trap,
+                    &self.loaded,
+                    &self.grants.profile,
+                    self.grants.limits,
+                );
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1948,7 +1964,12 @@ impl Program {
         // key's next run finds them free.
         skate_std::timers::finished(&due);
         if let Err(trap) = ran {
-            let (first, detail) = problem::report_lines(&trap, &self.loaded);
+            let (first, detail) = problem::report_lines(
+                &trap,
+                &self.loaded,
+                &self.grants.profile,
+                self.grants.limits,
+            );
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
@@ -1986,7 +2007,12 @@ impl Program {
         // lane's next turn finds them free.
         skate_std::channel::serve::finished(&delivery);
         if let Err(trap) = ran {
-            let (first, detail) = problem::report_lines(&trap, &self.loaded);
+            let (first, detail) = problem::report_lines(
+                &trap,
+                &self.loaded,
+                &self.grants.profile,
+                self.grants.limits,
+            );
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
@@ -2127,6 +2153,8 @@ struct Grants {
     resource_origins: Vec<skate_config::Destination>,
     files: skate_std::Files,
     profile: String,
+    /// What `setLimits` may ask for.
+    limits: skate_std::AllowedLimits,
     /// The version's number: what its runs register (a timer) belongs
     /// to it.
     version: u64,
@@ -2145,6 +2173,7 @@ impl Grants {
             resource_origins: profile.resource_origins.clone(),
             files: skate_std::Files::of_profile(config, profile, directory),
             profile: profile.name.clone(),
+            limits: skate_std::AllowedLimits::of(&profile.limits),
             version,
         }
     }
@@ -2165,6 +2194,7 @@ impl Grants {
         skate_std::set_resource_origins(&self.resource_origins, thread);
         skate_std::set_files(self.files.clone(), thread);
         skate_std::set_profile(&self.profile, thread);
+        skate_std::allow_limits(self.limits, thread);
         skate_std::timers::set_version(self.version, thread);
     }
 }

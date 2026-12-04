@@ -17,6 +17,10 @@ pub(crate) enum Kind {
     Duration,
     /// `'128MB'`, `'512KB'`, `'1GB'`, `'100B'`.
     Size,
+    /// A [`Kind::Duration`], or `{ default, maximum }` of two.
+    TimeLimit,
+    /// A [`Kind::Size`], or `{ default, maximum }` of two.
+    MemoryLimit,
     /// `'debug'`, `'info'`, `'warning'` or `'error'`.
     Level,
     /// `true` or `false`.
@@ -84,6 +88,12 @@ impl Kind {
             Kind::Size => {
                 "Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`."
             }
+            Kind::TimeLimit => {
+                "Text: a length of time with its unit, more than zero, as for any duration ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`."
+            }
+            Kind::MemoryLimit => {
+                "Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'128MB'`. Or a table of two, `{ default = '128MB', maximum = '512MB' }`."
+            }
             Kind::Level => "Text: `'debug'`, `'info'`, `'warning'` or `'error'`.",
             Kind::Boolean => "`true` or `false`.",
             Kind::Destinations => {
@@ -131,6 +141,8 @@ impl Kind {
             Kind::Workers => "4".to_string(),
             Kind::Duration => "'30s'".to_string(),
             Kind::Size => "'128MB'".to_string(),
+            Kind::TimeLimit => "'30s'".to_string(),
+            Kind::MemoryLimit => "'128MB'".to_string(),
             Kind::Level => "'info'".to_string(),
             Kind::Boolean => "true".to_string(),
             Kind::Destinations => "['https://api.stripe.com']".to_string(),
@@ -639,19 +651,19 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         settings: &[
             Setting {
                 name: "time",
-                kind: Kind::Duration,
+                kind: Kind::TimeLimit,
                 default: Some("'30s'"),
                 development: None,
-                doc: "Wall-clock time for running the request.",
-                details: "",
+                doc: "Wall-clock time for running the request: one value, or\n`{ default = '30s', maximum = '2m' }` to let a request raise its own\nup to `maximum` with `setLimits`.",
+                details: "One value is both the default and the maximum, so no request may raise it, and a `setLimits` asking for more panics. With a table, each request starts with `default`, and [`setLimits`](../../std/process.md#setLimits) may raise it as far as `maximum`, counted from when the request started; lowering it is always allowed. `maximum` must be at least `default` (E0703). The server waits `server.queue.wait` + `maximum` + 5 seconds for a request before it gives up on its worker, so a raised `maximum` makes a stuck worker take that much longer to be replaced.",
             },
             Setting {
                 name: "memory",
-                kind: Kind::Size,
+                kind: Kind::MemoryLimit,
                 default: Some("'128MB'"),
                 development: None,
-                doc: "Memory for the request's Skate values (not the whole process's).",
-                details: "",
+                doc: "Memory for the request's Skate values (not the whole process's): one\nvalue, or `{ default = '128MB', maximum = '512MB' }` to let a request\nraise its own up to `maximum` with `setLimits`.",
+                details: "One value is both the default and the maximum, as for [`time`](#time). A request's [`body`](#body) counts under `default`, since it's charged before any code could raise the limit. At most, every worker may hold a request at `maximum` at once: plan the machine's memory as `server.workers`' most × `maximum`, beside [`shared`](#shared).",
             },
             Setting {
                 name: "shared",
@@ -666,7 +678,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'8MB'"),
                 development: None,
-                doc: "The largest request body accepted. A larger one is answered with 413\nContent Too Large, before any of it is read when its `Content-Length`\nsays so. A body is counted under `memory` too, so it can't be more\nthan `memory`, nor than `bodies`.",
+                doc: "The largest request body accepted. A larger one is answered with 413\nContent Too Large, before any of it is read when its `Content-Length`\nsays so. A body is counted under `memory` too, so it can't be more\nthan `memory` (its `default`), nor than `bodies`.",
                 details: "",
             },
             Setting {

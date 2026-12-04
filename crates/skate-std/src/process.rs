@@ -8,16 +8,21 @@
 //! [`parameters_read`] is the profile's `parameters` table, which the host
 //! hands the VM, and [`parameters_decode`] reads a record type out of it
 //! -- out of any `Json`, so a test decodes one it wrote.
+//!
+//! [`set_limits`] is `setLimits`, held to the profile's `[limits]` that
+//! the host gives with [`allow_limits`].
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::sync::RwLock;
+use std::time::Duration;
 
 use indexmap::IndexMap;
+use skate_config::{Limit, show_bytes_up, show_duration, show_size};
 use skate_vm::{Args, Json, Key, Trap, Value, Vm};
 
-use crate::{Natives, wrong};
+use crate::{Natives, panic, wrong};
 
 pub(crate) const NATIVES: Natives = &[
     ("@skate.process.Environment.read", environment_read),
@@ -25,12 +30,164 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.process.ProfileParameters.read", parameters_read),
     ("@skate.process.ProfileParameters.decode", parameters_decode),
     ("@skate.process.readProfileName", read_profile_name),
+    ("@skate.process.setLimits", set_limits),
 ];
 
 static PROFILE: RwLock<Option<String>> = RwLock::new(None);
 
+/// The profile's `[limits] time` and `memory`: what `setLimits` is held
+/// to, and what its message suggests writing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AllowedLimits {
+    pub time: Limit<Duration>,
+    pub memory: Limit<u64>,
+}
+
+impl AllowedLimits {
+    /// A profile's.
+    pub fn of(limits: &skate_config::LimitSettings) -> AllowedLimits {
+        AllowedLimits {
+            time: limits.time,
+            memory: limits.memory,
+        }
+    }
+}
+
+static ALLOWED: RwLock<Option<AllowedLimits>> = RwLock::new(None);
+
 thread_local! {
     static THREAD_PROFILE: RefCell<Option<String>> = const { RefCell::new(None) };
+    static THREAD_ALLOWED: RefCell<Option<AllowedLimits>> = const { RefCell::new(None) };
+}
+
+/// What `setLimits` may ask for under the profile the program runs
+/// under: for the process, or (`thread`) for this thread only. A host
+/// that sets none lets a run lower its limits but never raise them.
+pub fn allow_limits(allowed: AllowedLimits, thread: bool) {
+    if thread {
+        THREAD_ALLOWED.with(|a| *a.borrow_mut() = Some(allowed));
+    } else {
+        *ALLOWED.write().unwrap_or_else(|e| e.into_inner()) = Some(allowed);
+    }
+}
+
+fn allowed() -> Option<AllowedLimits> {
+    THREAD_ALLOWED
+        .with(|a| *a.borrow())
+        .or_else(|| *ALLOWED.read().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// `setLimits(time, memory)`: the running request's (or timer's, test's,
+/// script's) own limits, each held to the profile's `maximum`. The
+/// clock isn't restarted: `time` counts from when the run started, so a
+/// run that has had that long already stops here.
+fn set_limits(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+    let time = match vm.arg(args, 0) {
+        Value::Null => None,
+        value => Some(value.as_int()),
+    };
+    let memory = match vm.arg(args, 1) {
+        Value::Null => None,
+        value => Some(value.as_int()),
+    };
+    let profile = profile();
+    // With no profile's limits given, what the run started with is the
+    // most it may have: nothing can be raised.
+    let (started_time, started_memory) = (vm.limits().time, vm.limits().memory);
+    let allowed = allowed();
+    if let Some(micros) = time {
+        if micros <= 0 {
+            return Err(panic(format!(
+                "`setLimits` was given a time of {}: a run needs more than no time at all, so give it a span of more than 0, such as `time = Duration.fromSeconds(30)`",
+                show_span(micros)
+            )));
+        }
+        let asked = Duration::from_micros(micros.unsigned_abs());
+        let limit = match allowed {
+            Some(allowed) => Some(allowed.time),
+            None => started_time.map(Limit::fixed),
+        };
+        if let Some(limit) = limit
+            && asked > limit.maximum
+        {
+            return Err(over_time(&profile, asked, limit));
+        }
+        // A run with no deadline has no lease to outlive.
+        let later = vm
+            .deadline()
+            .is_some_and(|deadline| vm.started_at() + asked > deadline);
+        if later && let Some(key) = crate::lock::held_key() {
+            return Err(panic(format!(
+                "`setLimits` can't give this run more time while it holds the lock on `{key}`: the lock's lease was set from the time the run had when it took it. Call `setLimits` before `Lock.acquire`"
+            )));
+        }
+    }
+    if let Some(bytes) = memory {
+        if bytes <= 0 {
+            return Err(panic(format!(
+                "`setLimits` was given a memory of {bytes} bytes: a run needs at least 1, so give it a number of bytes, such as `memory = 256_000_000`"
+            )));
+        }
+        let asked = bytes.unsigned_abs();
+        let limit = match allowed {
+            Some(allowed) => Some(allowed.memory),
+            None => started_memory.map(|bytes| Limit::fixed(bytes as u64)),
+        };
+        if let Some(limit) = limit
+            && asked > limit.maximum
+        {
+            return Err(over_memory(&profile, asked, limit));
+        }
+    }
+    if let Some(micros) = time {
+        vm.limit_time(Duration::from_micros(micros.unsigned_abs()));
+    }
+    if let Some(bytes) = memory {
+        vm.limit_memory(usize::try_from(bytes).unwrap_or(usize::MAX));
+    }
+    // A limit lowered below what the run has had or taken stops it here.
+    vm.check_limits()?;
+    Ok(Value::Null)
+}
+
+/// A `setLimits` asking for more time than the profile's `maximum`.
+fn over_time(profile: &str, asked: Duration, limit: Limit<Duration>) -> Trap {
+    // Whole milliseconds, rounded up, so the line allows what was asked.
+    let needed =
+        Duration::from_millis(u64::try_from(asked.as_micros().div_ceil(1000)).unwrap_or(u64::MAX));
+    let (default, maximum) = (show_duration(limit.default), show_duration(needed));
+    panic(format!(
+        "`setLimits` asked for {} of time, but the `{profile}` profile allows at most {}: to allow it, write `time = {{ default = '{default}', maximum = '{maximum}' }}` under `[profiles.{profile}.limits]` in `skate.toml`. Each request still starts with {default}, and only one that calls `setLimits` gets more",
+        show_duration(needed),
+        show_duration(limit.maximum),
+    ))
+}
+
+/// A `setLimits` asking for more memory than the profile's `maximum`.
+fn over_memory(profile: &str, asked: u64, limit: Limit<u64>) -> Trap {
+    // In the unit a person would write, rounded up, so the line allows
+    // what was asked.
+    let needed = if asked < 1 << 20 {
+        format!("{}KB", asked.div_ceil(1 << 10))
+    } else {
+        format!("{}MB", asked.div_ceil(1 << 20))
+    };
+    let default = show_size(limit.default);
+    panic(format!(
+        "`setLimits` asked for {asked} bytes of memory ({}), but the `{profile}` profile allows at most {}: to allow it, write `memory = {{ default = '{default}', maximum = '{needed}' }}` under `[profiles.{profile}.limits]` in `skate.toml`. Each request still starts with {default}, and only one that calls `setLimits` gets more",
+        show_bytes_up(asked),
+        show_size(limit.maximum),
+    ))
+}
+
+/// A span as a message shows it, negative ones too.
+fn show_span(micros: i64) -> String {
+    let shown = show_duration(Duration::from_micros(micros.unsigned_abs()));
+    if micros < 0 {
+        format!("-{shown}")
+    } else {
+        shown
+    }
 }
 
 /// Names the profile the program runs under, for `readProfileName()`: for

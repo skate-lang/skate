@@ -795,20 +795,31 @@ impl Profile {
         let limits = &self.limits;
         let size = |bytes: u64| format!("'{}'", show_size(bytes));
         let heading = format!("[profiles.{profile}.limits]");
-        if limits.body > limits.memory {
+        // Against `default`: a body is charged to its request before any
+        // code could raise the limit with `setLimits`.
+        let memory = limits.memory.default;
+        if limits.body > memory {
+            let (named, note) = if limits.memory.is_fixed() {
+                ("`limits.memory`", "")
+            } else {
+                (
+                    "`limits.memory`'s `default`",
+                    " A request starts with `default`, and the body is counted before any code could call `setLimits`.",
+                )
+            };
             refusals.push(
                 Diagnostic::error(
                     "E0780",
                     format!(
-                        "profile `{profile}`'s `limits.body` ({}) is more than its `limits.memory` ({})",
+                        "profile `{profile}`'s `limits.body` ({}) is more than its {named} ({})",
                         size(limits.body),
-                        size(limits.memory)
+                        size(memory)
                     ),
                 )
-                .note("A request's body counts under its memory, so a body `limits.body` allows could stop its request before it ran.")
+                .note(format!("A request's body counts under its memory, so a body `limits.body` allows could stop its request before it ran.{note}"))
                 .help(format!(
-                    "lower `limits.body` to at most `limits.memory`, or raise `limits.memory`:\n    {heading}\n    body = {}",
-                    size(limits.memory)
+                    "lower `limits.body` to at most {named}, or raise {named}:\n    {heading}\n    body = {}",
+                    size(memory)
                 )),
             );
         }
@@ -1200,9 +1211,10 @@ pub struct QueueSettings {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LimitSettings {
-    pub time: Duration,
-    /// Bytes.
-    pub memory: u64,
+    /// Wall-clock time for running a request.
+    pub time: Limit<Duration>,
+    /// Bytes of the request's values.
+    pub memory: Limit<u64>,
     /// Bytes: what the top-level constants may take across every
     /// worker, checked once as the server starts.
     pub shared: u64,
@@ -1213,6 +1225,44 @@ pub struct LimitSettings {
     /// Bytes a second: how fast a body must arrive on average, once
     /// it has been arriving for [`UPLOAD_GRACE`].
     pub minimum_upload_per_second: u64,
+}
+
+/// `[limits] time` or `memory`: what each request starts with, and the
+/// most it may raise its own to with `setLimits`. One value written in
+/// `skate.toml` is both, so nothing may be raised.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limit<T> {
+    pub default: T,
+    pub maximum: T,
+}
+
+impl<T: Copy + PartialEq> Limit<T> {
+    /// One value as both: what a scalar in `skate.toml` means.
+    pub fn fixed(value: T) -> Limit<T> {
+        Limit {
+            default: value,
+            maximum: value,
+        }
+    }
+
+    /// Whether no request may raise it.
+    pub fn is_fixed(&self) -> bool {
+        self.default == self.maximum
+    }
+
+    /// As `skate.toml` would write it, each value shown by `show`:
+    /// `'30s'`, or `{ default = '30s', maximum = '2m' }`.
+    pub fn show(&self, show: impl Fn(T) -> String) -> String {
+        if self.is_fixed() {
+            format!("'{}'", show(self.default))
+        } else {
+            format!(
+                "{{ default = '{}', maximum = '{}' }}",
+                show(self.default),
+                show(self.maximum)
+            )
+        }
+    }
 }
 
 /// How long a request's body may arrive at any speed before
@@ -1426,6 +1476,8 @@ enum Value {
     Workers(Workers),
     Duration(Duration),
     Size(u64),
+    TimeLimit(Limit<Duration>),
+    MemoryLimit(Limit<u64>),
     Level(Level),
     Boolean(bool),
     Destinations(Vec<Destination>),
@@ -2119,6 +2171,36 @@ impl Reader {
                     None
                 }
             },
+            (Kind::TimeLimit, DeValue::String(_)) => {
+                match self.part(Kind::Duration, value, setting.name)? {
+                    Value::Duration(time) => Some(Value::TimeLimit(Limit::fixed(time))),
+                    other => unreachable!("{other:?}"),
+                }
+            }
+            (Kind::TimeLimit, DeValue::Table(table)) => {
+                let read = |value| match value {
+                    Value::Duration(time) => time,
+                    other => unreachable!("{other:?}"),
+                };
+                let show = |time| format!("'{}'", show_duration(time));
+                self.limit_table(at, setting.name, table, Kind::Duration, read, show)
+                    .map(Value::TimeLimit)
+            }
+            (Kind::MemoryLimit, DeValue::String(_)) => {
+                match self.part(Kind::Size, value, setting.name)? {
+                    Value::Size(bytes) => Some(Value::MemoryLimit(Limit::fixed(bytes))),
+                    other => unreachable!("{other:?}"),
+                }
+            }
+            (Kind::MemoryLimit, DeValue::Table(table)) => {
+                let read = |value| match value {
+                    Value::Size(bytes) => bytes,
+                    other => unreachable!("{other:?}"),
+                };
+                let show = |bytes| format!("'{}'", show_size(bytes));
+                self.limit_table(at, setting.name, table, Kind::Size, read, show)
+                    .map(Value::MemoryLimit)
+            }
             (Kind::Level, DeValue::String(text)) => match level(text) {
                 Some(level) => Some(Value::Level(level)),
                 None => {
@@ -2493,6 +2575,14 @@ impl Reader {
                     }
                     Kind::Duration => "a duration in quotes, such as `'30s'`".to_string(),
                     Kind::Size => "a size in quotes, such as `'128MB'`".to_string(),
+                    Kind::TimeLimit => {
+                        "a duration in quotes, such as `'30s'`, or `{ default = '30s', maximum = '2m' }`"
+                            .to_string()
+                    }
+                    Kind::MemoryLimit => {
+                        "a size in quotes, such as `'128MB'`, or `{ default = '128MB', maximum = '512MB' }`"
+                            .to_string()
+                    }
                     Kind::Level => "a level in quotes, such as `'info'`".to_string(),
                     Kind::Boolean => "`true` or `false`".to_string(),
                     Kind::Destinations => {
@@ -2600,6 +2690,99 @@ impl Reader {
             return None;
         }
         Some(Value::Workers(Workers::Range { minimum, maximum }))
+    }
+
+    /// A value of `kind` that's part of a setting (`default` in `time =
+    /// { default, maximum }`), read as a setting of its own named `name`.
+    fn part(
+        &mut self,
+        kind: Kind,
+        value: &Spanned<DeValue<'_>>,
+        name: &'static str,
+    ) -> Option<Value> {
+        let setting = Setting {
+            name,
+            kind,
+            default: None,
+            development: None,
+            doc: "",
+            details: "",
+        };
+        self.value(&setting, value)
+    }
+
+    /// `[limits] time` or `memory` (`name`) as `{ default = …, maximum =
+    /// … }`: each part a value of `kind`, taken out by `take` and shown
+    /// by `show`.
+    fn limit_table<T: Copy + PartialOrd>(
+        &mut self,
+        at: Range<usize>,
+        name: &str,
+        table: &DeTable<'_>,
+        kind: Kind,
+        take: impl Fn(Value) -> T,
+        show: impl Fn(T) -> String,
+    ) -> Option<Limit<T>> {
+        let (mut default, mut maximum) = (None, None);
+        let mut ok = true;
+        for (key, value) in table {
+            let (slot, part) = match key.get_ref().as_ref() {
+                "default" => (&mut default, "default"),
+                "maximum" => (&mut maximum, "maximum"),
+                other => {
+                    self.unknown(
+                        key.span(),
+                        other,
+                        Some(&format!("limits.{name}")),
+                        &["default", "maximum"],
+                    );
+                    ok = false;
+                    continue;
+                }
+            };
+            let read = self.part(kind, value, part).map(&take);
+            ok &= read.is_some();
+            *slot = read;
+        }
+        if !ok {
+            return None;
+        }
+        let example = match kind {
+            Kind::Duration => ("'30s'", "'2m'"),
+            _ => ("'128MB'", "'512MB'"),
+        };
+        let (Some(default), Some(maximum)) = (default, maximum) else {
+            let written = default.or(maximum).map(&show);
+            let one = written.as_deref().unwrap_or(example.0);
+            self.invalid(
+                at,
+                name,
+                &format!("`{name}` written as a table needs both `default` and `maximum`"),
+                &format!(
+                    "write both, such as `{name} = {{ default = {}, maximum = {} }}`: `default` is what each request starts with, and `maximum` the most `setLimits` may raise it to. Or write one value, `{name} = {one}`, when no request may raise it",
+                    example.0, example.1
+                ),
+            );
+            return None;
+        };
+        if maximum < default {
+            self.invalid(
+                at,
+                name,
+                &format!(
+                    "`{name}`'s `maximum` ({}) is less than its `default` ({})",
+                    show(maximum),
+                    show(default)
+                ),
+                &format!(
+                    "make `maximum` at least `default`, such as `{name} = {{ default = {}, maximum = {} }}`: `default` is what each request starts with, and `maximum` the most `setLimits` may raise it to",
+                    show(maximum),
+                    show(default)
+                ),
+            );
+            return None;
+        }
+        Some(Limit { default, maximum })
     }
 
     /// A `parameters` table, or a table inside one: each value kept as
@@ -3226,8 +3409,14 @@ impl Reader {
                 shutdown_timeout: duration("server.shutdown_timeout"),
             },
             limits: LimitSettings {
-                time: duration("limits.time"),
-                memory: size("limits.memory"),
+                time: match get("limits.time") {
+                    Value::TimeLimit(limit) => limit,
+                    other => unreachable!("{other:?}"),
+                },
+                memory: match get("limits.memory") {
+                    Value::MemoryLimit(limit) => limit,
+                    other => unreachable!("{other:?}"),
+                },
                 shared: size("limits.shared"),
                 body: size("limits.body"),
                 bodies: size("limits.bodies"),

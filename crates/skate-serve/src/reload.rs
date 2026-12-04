@@ -91,7 +91,11 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             "server.shutdown_timeout".into(),
             duration(profile.server.shutdown_timeout),
         ),
-        ("limits.time".into(), duration(profile.limits.time)),
+        // Both parts: the I/O threads wait for a request by its maximum.
+        (
+            "limits.time".into(),
+            profile.limits.time.show(skate_config::show_duration),
+        ),
         (
             "limits.body".into(),
             format!("'{}'", skate_config::show_size(profile.limits.body)),
