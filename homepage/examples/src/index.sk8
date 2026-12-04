@@ -165,8 +165,8 @@ constant handleSignIn = (
     // An unknown email gives null, and the hash check runs anyway, so the
     // time taken doesn't say whether the account exists.
     constant stored = try findPasswordHash(context.db, form.email);
+    // checked is 'correct', 'outdated' (right, but due a fresh hash) or 'incorrect'.
     constant checked = try verifyPassword(form.password, stored);
-    // 'correct', 'outdated' (right, but due a fresh hash) or 'incorrect'.
     fail Forbidden({ reason: 'wrong email or password' }) if (checked == 'incorrect');
 
     // The lock keeps two requests from changing one session at once, and
