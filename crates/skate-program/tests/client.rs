@@ -510,13 +510,25 @@ fn a_refused_connection_is_a_connect_error() {
     );
 }
 
-#[test]
-fn a_self_signed_certificate_is_refused() {
+/// What a TLS server agreed with a client: the key exchange group, and
+/// whether it had to ask for another key share (a `HelloRetryRequest`).
+type Agreed = (Option<rustls::NamedGroup>, Option<rustls::HandshakeKind>);
+
+/// A TLS server on 127.0.0.1 with a self-signed certificate for
+/// `localhost`, offering only the key exchange `groups`: its port, and
+/// what it agreed with each client, sent once the client has gone. The
+/// client refuses the certificate, but only after the key exchange.
+fn serve_tls(
+    groups: &[&'static dyn rustls::crypto::SupportedKxGroup],
+) -> (u16, std::sync::mpsc::Receiver<Agreed>) {
     let certified =
         rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).expect("a certificate");
     let chain = vec![certified.cert.der().clone()];
     let key = rustls::pki_types::PrivateKeyDer::Pkcs8(certified.signing_key.serialize_der().into());
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let provider = Arc::new(rustls::crypto::CryptoProvider {
+        kx_groups: groups.to_vec(),
+        ..rustls::crypto::aws_lc_rs::default_provider()
+    });
     let config = Arc::new(
         rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
@@ -527,12 +539,10 @@ fn a_self_signed_certificate_is_refused() {
     );
     let listener = TcpListener::bind("127.0.0.1:0").expect("a port");
     let port = listener.local_addr().expect("an address").port();
-    let handshakes = Arc::new(Mutex::new(0));
-    let counted = Arc::clone(&handshakes);
+    let (recorded, agreed) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { return };
-            *counted.lock().unwrap() += 1;
             let mut connection =
                 rustls::ServerConnection::new(Arc::clone(&config)).expect("a connection");
             let mut tls = rustls::Stream::new(&mut connection, &mut stream);
@@ -540,15 +550,52 @@ fn a_self_signed_certificate_is_refused() {
             if tls.read(&mut buffer).is_ok() {
                 let _ = tls.write_all(&reply("200 OK", "", b"trusted"));
             }
+            let _ = recorded.send((
+                connection.negotiated_key_exchange_group().map(|g| g.name()),
+                connection.handshake_kind(),
+            ));
         }
     });
+    (port, agreed)
+}
+
+#[test]
+fn a_self_signed_certificate_is_refused() {
+    let (port, agreed) = serve_tls(rustls::crypto::aws_lc_rs::DEFAULT_KX_GROUPS);
     let outcome = quick(&Call::to(format!("https://localhost:{port}")));
     assert!(
         outcome.starts_with("ConnectError: ") && outcome.contains("certificate"),
         "{outcome}"
     );
     // It got as far as the handshake: the refusal is the certificate's.
-    assert_eq!(*handshakes.lock().unwrap(), 1);
+    agreed
+        .recv_timeout(Duration::from_secs(5))
+        .expect("a handshake");
+}
+
+/// The client offers the hybrid post-quantum key exchange first, with
+/// a key share for it in its first message: a server that accepts both
+/// it and X25519 picks the hybrid without asking again, and one with
+/// only X25519 connects in one round trip too. A server accepting only
+/// the hybrid wouldn't tell this from a client listing it last, which
+/// gets there through a retry. Postgres and Redis share this client's
+/// provider; their cases are in `skate-std`'s `src/tls.rs`.
+#[test]
+fn tls_offers_the_post_quantum_hybrid_first() {
+    use rustls::crypto::aws_lc_rs::kx_group::{X25519, X25519MLKEM768};
+    use rustls::{HandshakeKind, NamedGroup};
+    for (groups, expected) in [
+        (vec![X25519MLKEM768, X25519], NamedGroup::X25519MLKEM768),
+        (vec![X25519], NamedGroup::X25519),
+    ] {
+        let (port, agreed) = serve_tls(&groups);
+        let outcome = quick(&Call::to(format!("https://localhost:{port}")));
+        assert!(outcome.contains("certificate"), "{outcome}");
+        assert_eq!(
+            agreed.recv_timeout(Duration::from_secs(5)),
+            Ok((Some(expected), Some(HandshakeKind::Full)))
+        );
+    }
 }
 
 #[test]
