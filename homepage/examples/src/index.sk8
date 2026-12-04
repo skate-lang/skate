@@ -47,7 +47,7 @@ export type PercentOff = { percent: decimal };
 export type AmountOff = { amount: decimal };
 export type Coupon = PercentOff | AmountOff;
 
-export constant totalOrder = (lines: Line[], coupon: Coupon | null): decimal => {
+export constant sumOrder = (lines: Line[], coupon: Coupon | null): decimal => {
     mutable total = 0.00;
     for (constant line in lines) {
         total += line.price * decimal(line.quantity);
@@ -140,7 +140,7 @@ constant handleOrder = (
         sql`INSERT INTO orders (productId, quantity, delivery, note)
             VALUES ({order.productId}, {order.quantity}, {order.delivery}, {order.note})`,
     );
-    constant total = totalOrder([{ price: product.price, quantity: order.quantity }], null);
+    constant total = sumOrder([{ price: product.price, quantity: order.quantity }], null);
     return ok(response.setStatus(201).setText(`{total}`));
 };
 
