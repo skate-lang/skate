@@ -7,7 +7,8 @@ import index [app, sumOrder, AmountOff, Line, PercentOff];
 // snippet: test
 test('a product page shows its price', () => {
     app.onStart(app.context) ?? panic('the tables');
-    constant added = sql`INSERT INTO products (name, price) VALUES ('Deck', {59.90})`;
+    constant added = sql`INSERT INTO products (name, price)
+        VALUES ('Deck', {59.90})`;
     app.context.db.execute(added) ?? panic('the product');
     // No server: the test calls the app like any function.
     constant sent = app.onRequest(
