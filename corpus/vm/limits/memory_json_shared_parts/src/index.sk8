@@ -1,0 +1,19 @@
+// A tree whose two halves are one tree, 40 levels of it, is 41 records
+// with 2^40 paths through them, and its JSON writes each path: writing
+// it stops at the run's memory limit, rather than going on until the
+// process runs out of memory. (`corpus/features/shared_parts` compares
+// and keeps such a tree.)
+
+import @skate.json [Json];
+
+type Tree = { value: integer, left: Tree | null, right: Tree | null };
+
+export constant main = (): integer => {
+    mutable tree: Tree = { value: 0, left: null, right: null };
+    mutable i = 0;
+    while (i < 40) {
+        tree = { value: i, left: tree, right: tree };
+        i = i + 1;
+    }
+    return Json.encode(Tree, tree).length;
+};

@@ -1,0 +1,135 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value holding one part many times over, a tree whose two halves are one tree 40 levels deep (41 records, 2^40 paths through them), is compared with `==`, kept as a key, kept by `Shared` and given to a timer, each in time that grows with its parts, not its paths"
+---
+global g15 leaf = index.leaf
+global g16 kept = index.kept
+global g17 timed = index.timed
+global g18 timers = index.timers
+
+fn index.grow (src/index.sk8) params=2 captures=0 frame=7
+    ; (depth: integer, last: integer) => Tree
+    ; r0=depth r1=last r2=tree r3=i
+    0  Move r4, r1                          ; 18:35
+    1  LoadNull r5                          ; 18:47
+    2  LoadNull r6                          ; 18:60
+    3  MakeRecord r2, Tree, r4              ; 18:26
+    4  LoadInt r3, 0                        ; 19:17
+    5  CmpS64 r4, r3, r0, <                 ; 20:12
+    6  JumpIfFalse r4, -> 14
+    7  Copy r4, r3                          ; 21:25
+    8  Copy r5, r2                          ; 21:34
+    9  Move r6, r2                          ; 21:47
+   10  MakeRecord r2, Tree, r4              ; 21:16
+   11  LoadInt r4, 1                        ; 22:17
+   12  AddS64 r3, r3, r4                    ; 22:13
+   13  Jump -> 5
+   14  Move r4, r2                          ; 24:12
+   15  Return r4
+
+fn index.compare (src/index.sk8) params=1 captures=0 frame=7
+    ; (context: Tree) => Result<void, Error>
+    ; r0=context
+    0  LoadGlobal r2, g17 timed             ; 34:5
+    1  LoadInt r5, 40                       ; 34:31
+    2  LoadInt r6, 0                        ; 34:35
+    3  Call r5, index.grow                  ; 34:26
+    4  Move r4, r5
+    5  Eq r3, r0, r4                        ; 34:15
+    6  Call r2, @skate.process.Shared.set   ; 34:11
+    7  Move r1, r2
+    8  LoadNull r2                          ; 35:12
+    9  MakeOk r1, r2
+   10  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=26
+    ; () => { different: boolean, kept: boolean, keptDifferent: boolean, keys: integer, same: boolean, timed: boolean }
+    ; r0=tree r1=twin r2=other r3=written r4=written r5=written r6=written r7=written r8=written
+    0  LoadInt r9, 40                       ; 46:26
+    1  LoadInt r10, 0                       ; 46:30
+    2  Call r9, index.grow                  ; 46:21
+    3  Move r0, r9
+    4  LoadInt r9, 40                       ; 50:26
+    5  LoadInt r10, 0                       ; 50:30
+    6  Call r9, index.grow                  ; 50:21
+    7  Move r1, r9
+    8  LoadInt r9, 40                       ; 51:27
+    9  LoadInt r10, 1                       ; 51:31
+   10  Call r9, index.grow                  ; 51:22
+   11  Move r2, r9
+   12  LoadGlobal r10, g16 kept             ; 52:5
+   13  Copy r11, r0                         ; 52:14
+   14  Call r10, @skate.process.Shared.set  ; 52:10
+   15  Move r9, r10
+   16  LoadGlobal r10, g18 timers           ; 53:5
+   17  LoadConst r11, "compare"             ; 53:16
+   18  Call r15, @skate.timestamp.Timestamp.now ; 53:37
+   19  Move r12, r15
+   20  Copy r13, r0                         ; 53:44
+   21  MakeClosure r14, index.compare       ; 53:50
+   22  Call r10, @skate.process.Timers.set  ; 53:12
+   23  Move r9, r10
+   24  LoadInt r11, 0                       ; 54:38
+   25  Call r11, @skate.timestamp.Duration.fromSeconds ; 54:26
+   26  Move r10, r11
+   27  Call r10, @skate.test.advanceTime    ; 54:5
+   28  Move r9, r10
+   29  Eq r3, r0, r1                        ; 56:15
+   30  Eq r4, r0, r2                        ; 57:20
+   31  Move r12, r0                         ; 58:20
+   32  Copy r13, r1                         ; 58:26
+   33  Copy r14, r2                         ; 58:32
+   34  MakeArray r11, r12, 3                ; 58:19
+   35  CallNative r11, native set_from, 1   ; 58:15
+   36  Move r10, r11
+   37  Call r10, @skate.set.Set.length      ; 58:40
+   38  Move r5, r10
+   39  LoadGlobal r16, g16 kept             ; 59:15
+   40  Call r16, @skate.process.Shared.get  ; 59:20
+   41  Move r15, r16
+   42  Eq r6, r15, r1                       ; 59:15
+   43  LoadGlobal r18, g16 kept             ; 60:24
+   44  Call r18, @skate.process.Shared.get  ; 60:29
+   45  Move r17, r18
+   46  Eq r7, r17, r2                       ; 60:24
+   47  LoadGlobal r19, g17 timed            ; 61:16
+   48  Call r19, @skate.process.Shared.get  ; 61:22
+   49  Move r8, r19
+   50  Move r20, r4                         ; 57:20
+   51  Move r21, r6                         ; 59:15
+   52  Move r22, r7                         ; 60:24
+   53  Move r23, r5                         ; 58:15
+   54  Move r24, r3                         ; 56:15
+   55  Move r25, r8                         ; 61:16
+   56  MakeRecord r9, { different: boolean, kept: boolean, keptDifferent: boolean, keys: integer, same: boolean, timed: boolean }, r20 ; 55:12
+   57  Return r9
+
+fn index.leaf (src/index.sk8) params=0 captures=0 frame=4
+    ; () => Result<Tree, $Error>
+    0  LoadInt r1, 0                        ; 27:32
+    1  LoadNull r2                          ; 27:41
+    2  LoadNull r3                          ; 27:54
+    3  MakeRecord r0, Tree, r1              ; 27:23
+    4  Return r0
+
+fn index.kept (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<Tree>, $Error>
+    0  LoadGlobal r1, g15 leaf              ; 28:31
+    1  LoadConst r2, type Tree              ; 28:17
+    2  Call r1, @skate.process.Shared.create ; 28:24
+    3  Move r0, r1
+    4  Return r0
+
+fn index.timed (src/index.sk8) params=0 captures=0 frame=3
+    ; () => Result<Shared<boolean>, $Error>
+    0  LoadBool r1, false                   ; 29:32
+    1  LoadConst r2, type boolean           ; 29:18
+    2  Call r1, @skate.process.Shared.create ; 29:25
+    3  Move r0, r1
+    4  Return r0
+
+fn index.timers (src/index.sk8) params=0 captures=0 frame=2
+    ; () => Result<Timers, $Error>
+    0  Call r1, @skate.process.Timers.create ; 30:26
+    1  Move r0, r1
+    2  Return r0

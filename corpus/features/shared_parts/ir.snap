@@ -1,0 +1,76 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a value holding one part many times over, a tree whose two halves are one tree 40 levels deep (41 records, 2^40 paths through them), is compared with `==`, kept as a key, kept by `Shared` and given to a timer, each in time that grows with its parts, not its paths"
+---
+global g15 leaf: Tree = index.leaf
+global g16 kept: Shared<Tree> = index.kept
+global g17 timed: Shared<boolean> = index.timed
+global g18 timers: Timers = index.timers
+
+dispatch r0 TemporaryError.retryAfter: RateLimited => @skate.ratelimit.RateLimited.retryAfter, SessionBusy => @skate.session.SessionBusy.retryAfter
+dispatch r1 HttpError.message: UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, RateLimited => @skate.ratelimit.RateLimited.message, SessionBusy => @skate.session.SessionBusy.message
+dispatch r2 HttpError.status: UnsupportedMediaType => @skate.http.UnsupportedMediaType.status, InvalidForm => @skate.http.InvalidForm.status, InvalidBody => @skate.http.InvalidBody.status, InvalidQuery => @skate.http.InvalidQuery.status, BadRequest => @skate.http.BadRequest.status, Forbidden => @skate.http.Forbidden.status, NotFound => @skate.http.NotFound.status, Conflict => @skate.http.Conflict.status, MethodNotAllowed => @skate.http.MethodNotAllowed.status, UpgradeRequired => @skate.http.UpgradeRequired.status, InvalidJsonBody => @skate.http.InvalidJsonBody.status, RateLimited => @skate.ratelimit.RateLimited.status, SessionBusy => @skate.session.SessionBusy.status
+dispatch r3 Error.message: PublishError => @skate.channel.PublishError.message, StartError => @skate.command.StartError.message, ExitError => @skate.command.ExitError.message, StopError => @skate.command.StopError.message, DecompressError => @skate.compression.DecompressError.message, InvalidPasswordHash => @skate.crypto.InvalidPasswordHash.message, InvalidKey => @skate.crypto.InvalidKey.message, InvalidCiphertext => @skate.crypto.InvalidCiphertext.message, InvalidSignature => @skate.crypto.InvalidSignature.message, SimpleError => @skate.errors.SimpleError.message, ScriptExit => @skate.errors.ScriptExit.message, OutOfRange => @skate.errors.OutOfRange.message, MissingKey => @skate.errors.MissingKey.message, IndexOutOfRange => @skate.errors.IndexOutOfRange.message, InvalidUtf8 => @skate.errors.InvalidUtf8.message, InvalidCodePoint => @skate.errors.InvalidCodePoint.message, InvalidHex => @skate.errors.InvalidHex.message, InvalidBase64 => @skate.errors.InvalidBase64.message, InvalidBase32 => @skate.errors.InvalidBase32.message, InvalidNumber => @skate.errors.InvalidNumber.message, ConfigurationError => @skate.errors.ConfigurationError.message, ConnectError => @skate.errors.ConnectError.message, DecodeError => @skate.errors.DecodeError.message, InvalidDuration => @skate.errors.InvalidDuration.message, InvalidTimestamp => @skate.errors.InvalidTimestamp.message, RefusedUrl => @skate.html.RefusedUrl.message, InvalidUrl => @skate.http.InvalidUrl.message, UnsupportedMediaType => @skate.http.UnsupportedMediaType.message, InvalidForm => @skate.http.InvalidForm.message, InvalidBody => @skate.errors.DecodeError.message, InvalidQuery => @skate.errors.DecodeError.message, BadRequest => @skate.http.BadRequest.message, Forbidden => @skate.http.Forbidden.message, NotFound => @skate.http.NotFound.message, Conflict => @skate.http.Conflict.message, MethodNotAllowed => @skate.http.MethodNotAllowed.message, UpgradeRequired => @skate.http.UpgradeRequired.message, InvalidJsonBody => @skate.json.InvalidJson.message, InvalidJson => @skate.json.InvalidJson.message, TransferError => @skate.http.TransferError.message, StatusError => @skate.http.StatusError.message, EventStreamClosed => @skate.http.EventStreamClosed.message, WebSocketClosed => @skate.http.websocket.WebSocketClosed.message, InvalidImage => @skate.image.InvalidImage.message, WriteError => @skate.io.WriteError.message, ReadError => @skate.io.ReadError.message, FileError => @skate.io.FileError.message, LockBusy => @skate.lock.LockBusy.message, InvalidAddress => @skate.network.InvalidAddress.message, QrTooLong => @skate.qr.QrTooLong.message, RateLimited => @skate.ratelimit.RateLimited.message, CommandError => @skate.redis.CommandError.message, SessionBusy => @skate.session.SessionBusy.message, SessionTooLarge => @skate.session.SessionTooLarge.message, SessionEnded => @skate.session.SessionEnded.message, QueryError => @skate.sql.QueryError.message, RowCountError => @skate.sql.RowCountError.message, InvalidToml => @skate.toml.InvalidToml.message
+dispatch r4 Writer.write: Stdout => @skate.io.Stdout.write, Stderr => @skate.io.Stderr.write, FileWriter => @skate.io.FileWriter.write
+dispatch r5 Reader.read: FileReader => @skate.io.FileReader.read
+dispatch r6 RateBackend.count: ProcessBackend => @skate.ratelimit.ProcessBackend.count, RedisBackend => @skate.ratelimit.RedisBackend.count
+dispatch r7 RateBackend.read: ProcessBackend => @skate.ratelimit.ProcessBackend.read, RedisBackend => @skate.ratelimit.RedisBackend.read
+dispatch r8 RateBackend.reset: ProcessBackend => @skate.ratelimit.ProcessBackend.reset, RedisBackend => @skate.ratelimit.RedisBackend.reset
+dispatch r9 SessionBackend.load: DatabaseBackend => @skate.session.DatabaseBackend.load, RedisBackend => @skate.session.RedisBackend.load
+dispatch r10 SessionBackend.lock: DatabaseBackend => @skate.session.DatabaseBackend.lock, RedisBackend => @skate.session.RedisBackend.lock
+dispatch r11 SessionBackend.removeExpired: DatabaseBackend => @skate.session.DatabaseBackend.removeExpired, RedisBackend => @skate.session.RedisBackend.removeExpired
+dispatch r12 SessionBackend.remove: DatabaseBackend => @skate.session.DatabaseBackend.remove, RedisBackend => @skate.session.RedisBackend.remove
+dispatch r13 SessionBackend.save: DatabaseBackend => @skate.session.DatabaseBackend.save, RedisBackend => @skate.session.RedisBackend.save
+
+fn index.grow(depth%0: integer, last%1: integer): Tree {
+    let mutable tree%2: Tree = Tree { last%1, coerce(null to Tree | null), coerce(null to Tree | null) }
+    let mutable i%3: integer = 0: integer
+    loop {
+        if less(i%3, depth%0) {
+        } else {
+            break
+        }
+        tree%2 = Tree { i%3, coerce(tree%2 to Tree | null), coerce(tree%2 to Tree | null) }
+        i%3 = add(i%3, 1: integer)
+    }
+    return tree%2
+}
+
+fn index.compare(context%0: Tree): Result<void, Error> {
+    call @skate.process.Shared.set(g17, equal(context%0, call index.grow(40: integer, 0: integer)))
+    return ok(null)
+}
+
+fn index.main(): { different: boolean, kept: boolean, keptDifferent: boolean, keys: integer, same: boolean, timed: boolean } {
+    let tree%0: Tree = call index.grow(40: integer, 0: integer)
+    let twin%1: Tree = call index.grow(40: integer, 0: integer)
+    let other%2: Tree = call index.grow(40: integer, 1: integer)
+    call @skate.process.Shared.set(g16, tree%0)
+    call @skate.process.Timers.set(g18, "compare", call @skate.timestamp.Timestamp.now(), tree%0, index.compare)
+    call @skate.test.advanceTime(call @skate.timestamp.Duration.fromSeconds(0: integer))
+    return {
+        let written%3: boolean = equal(tree%0, twin%1)
+        let written%4: boolean = equal(tree%0, other%2)
+        let written%5: integer = call @skate.set.Set.length(set_from([tree%0, twin%1, other%2]: Tree[]))
+        let written%6: boolean = equal(call @skate.process.Shared.get(g16), twin%1)
+        let written%7: boolean = equal(call @skate.process.Shared.get(g16), other%2)
+        let written%8: boolean = call @skate.process.Shared.get(g17)
+        record { written%4, written%6, written%7, written%5, written%3, written%8 }
+    }
+}
+
+fn index.leaf(): Tree {
+    return Tree { 0: integer, coerce(null to Tree | null), coerce(null to Tree | null) }
+}
+
+fn index.kept(): Shared<Tree> {
+    return call @skate.process.Shared.create(g15, type Tree)
+}
+
+fn index.timed(): Shared<boolean> {
+    return call @skate.process.Shared.create(false, type boolean)
+}
+
+fn index.timers(): Timers {
+    return call @skate.process.Timers.create()
+}

@@ -1,0 +1,63 @@
+// feature: a value holding one part many times over, a tree whose two halves are one tree 40 levels deep (41 records, 2^40 paths through them), is compared with `==`, kept as a key, kept by `Shared` and given to a timer, each in time that grows with its parts, not its paths
+// describes: "tools/request-lifecycle" "@skate.process.sk8"
+// expect: { different: false, kept: true, keptDifferent: false, keys: 2, same: true, timed: true }
+
+// Writing such a tree as JSON writes every path, and stops at the
+// memory limit: `corpus/vm/limits/memory_json_shared_parts`. A message
+// shows its first 64KB: `crates/skate-vm/src/render.rs`.
+
+import @skate.process [Shared, Timers];
+import @skate.test [advanceTime];
+import @skate.timestamp [Duration, Timestamp];
+
+type Tree = { value: integer, left: Tree | null, right: Tree | null };
+
+// `depth` levels of a tree whose two halves are one tree, the
+// innermost holding `last`.
+constant grow = (depth: integer, last: integer): Tree => {
+    mutable tree: Tree = { value: last, left: null, right: null };
+    mutable i = 0;
+    while (i < depth) {
+        tree = { value: i, left: tree, right: tree };
+        i = i + 1;
+    }
+    return tree;
+};
+
+constant leaf: Tree = { value: 0, left: null, right: null };
+constant kept = Shared.create(leaf);
+constant timed = Shared.create(false);
+constant timers = Timers.create();
+
+// Run by the timer, as a run of its own, given the tree it was set with.
+constant compare = (context: Tree): Result<void, Error> => {
+    timed.set(context == grow(40, 0));
+    return ok();
+};
+
+export constant main = (): {
+    same: boolean,
+    different: boolean,
+    keys: integer,
+    kept: boolean,
+    keptDifferent: boolean,
+    timed: boolean,
+} => {
+    constant tree = grow(40, 0);
+    // Built apart, so `==` can't answer by finding one value twice; the
+    // other differs only at the innermost record, which every path
+    // reaches.
+    constant twin = grow(40, 0);
+    constant other = grow(40, 1);
+    kept.set(tree);
+    timers.set('compare', Timestamp.now(), tree, compare);
+    advanceTime(Duration.fromSeconds(0));
+    return {
+        same: tree == twin,
+        different: tree == other,
+        keys: Set([tree, twin, other]).length,
+        kept: kept.get() == twin,
+        keptDifferent: kept.get() == other,
+        timed: timed.get(),
+    };
+};

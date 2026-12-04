@@ -1,12 +1,14 @@
 //! Top-level constants after loading: a deep copy with no reference
 //! counts, so one loaded program can be shared by every worker thread.
+//! A part the value holds more than once is copied once and shared
+//! across threads ([`FrozenValue::Shared`]), as the value shared it.
 //! Each thread turns a constant back into a `Value` the first time a
 //! session on it reads it, and keeps that value for every later session
 //! of the program: a session shares it as it shares any value, so
 //! changing it copies it, and a request never sees another's changes.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -110,8 +112,14 @@ impl FrozenValue {
 fn resources<'a>(values: impl Iterator<Item = &'a FrozenValue>) -> Vec<Resource> {
     let mut found: Vec<Resource> = Vec::new();
     let mut pending: Vec<&FrozenValue> = values.collect();
+    let mut seen = HashSet::new();
     while let Some(value) = pending.pop() {
         match value {
+            FrozenValue::Shared(shared) => {
+                if seen.insert(Arc::as_ptr(shared)) {
+                    pending.push(shared);
+                }
+            }
             FrozenValue::Resource(resource) => {
                 if !found
                     .iter()
@@ -232,6 +240,11 @@ pub enum FrozenValue {
     Resource(Resource),
     Json(Box<Json<FrozenValue>>),
     Secret(Box<FrozenValue>),
+    /// A part the value held more than once, frozen once and thawed
+    /// once, so the copy shares it as the value did. Copying it once per
+    /// path to it took as long, and as much memory, as those paths: `a
+    /// = [a, a]` forty times is 41 arrays with 2^40 paths through them.
+    Shared(Arc<FrozenValue>),
 }
 
 #[derive(Debug, Clone)]
@@ -251,10 +264,13 @@ enum Step<'a, V> {
     Build { value: &'a V, parts: usize },
 }
 
-/// Walks `value` with [`Step`]s: `parts` pushes a value's parts, in
-/// order, and `build` makes a value from what its parts made.
+/// Walks `value` with [`Step`]s: `known` gives what a part already
+/// made makes again (a shared part, met before), `parts` pushes a
+/// value's parts, in order, and `build` makes a value from what its
+/// parts made.
 fn walk<'a, V, Out, E>(
     value: &'a V,
+    known: impl Fn(&'a V) -> Option<Out>,
     parts: impl Fn(&'a V, &mut Vec<&'a V>),
     mut build: impl FnMut(&'a V, Vec<Out>) -> Result<Out, E>,
 ) -> Result<Out, E> {
@@ -264,6 +280,10 @@ fn walk<'a, V, Out, E>(
     while let Some(step) = steps.pop() {
         match step {
             Step::Visit(value) => {
+                if let Some(again) = known(value) {
+                    made.push(again);
+                    continue;
+                }
                 parts(value, &mut found);
                 steps.push(Step::Build {
                     value,
@@ -290,8 +310,18 @@ fn only<T>(parts: Vec<T>) -> T {
 
 impl FrozenValue {
     pub fn freeze(value: &Value) -> Result<FrozenValue, Trap> {
+        let root = value;
+        // Each shared part frozen so far, by its payload's address. The
+        // value itself is frozen once whoever else holds it.
+        let frozen: RefCell<HashMap<usize, Arc<FrozenValue>>> = RefCell::default();
+        let shared = |value: &Value| value.find_shared().filter(|_| !std::ptr::eq(value, root));
         walk(
             value,
+            |value| {
+                let at = shared(value)?;
+                let again = frozen.borrow().get(&at).cloned()?;
+                Some(FrozenValue::Shared(again))
+            },
             |value, parts| match value {
                 Value::Array(items) => parts.extend(items.iter()),
                 Value::Record(record) => parts.extend(record.fields.iter()),
@@ -313,91 +343,100 @@ impl FrozenValue {
                 _ => {}
             },
             |value, parts| {
-                Ok(match value {
-                    Value::Null => FrozenValue::Null,
-                    Value::Bool(b) => FrozenValue::Bool(*b),
-                    Value::Int(i) => FrozenValue::Int(*i),
-                    Value::Float(f) => FrozenValue::Float(*f),
-                    Value::Decimal(d) => FrozenValue::Decimal(*d),
-                    Value::Str(s) => FrozenValue::Str(s.to_string()),
-                    Value::Bytes(data) => FrozenValue::Bytes(match &***data {
-                        Blob::Frozen(shared) => shared.clone(),
-                        Blob::Own(own) => Arc::from(own.as_slice()),
-                    }),
-                    Value::Array(_) => FrozenValue::Array(parts),
-                    Value::Record(record) => FrozenValue::Record {
-                        tag: record.tag,
-                        fields: parts,
-                    },
-                    Value::Map(map) => {
-                        let mut entries = Vec::with_capacity(map.len());
-                        let mut parts = parts.into_iter();
-                        while let (Some(k), Some(v)) = (parts.next(), parts.next()) {
-                            entries.push((k, v));
-                        }
-                        FrozenValue::Map(entries)
+                let made = FrozenValue::freeze_one(value, parts)?;
+                Ok(match shared(value) {
+                    Some(at) => {
+                        let made = Arc::new(made);
+                        frozen.borrow_mut().insert(at, Arc::clone(&made));
+                        FrozenValue::Shared(made)
                     }
-                    Value::Set(_) => FrozenValue::Set(parts),
-                    Value::Closure(closure) => FrozenValue::Closure {
-                        function: closure.function,
-                        captures: parts,
-                    },
-                    Value::Failure(failure) => FrozenValue::Failure {
-                        error: Box::new(only(parts)),
-                        trace: failure.trace.clone(),
-                    },
-                    Value::Ok(_) => FrozenValue::Ok(Box::new(only(parts))),
-                    Value::Secret(_) => FrozenValue::Secret(Box::new(only(parts))),
-                    Value::Type(ty) => FrozenValue::Type((**ty).clone()),
-                    Value::Template(template) => FrozenValue::Template((***template).clone()),
-                    Value::Sql(query) => {
-                        let mut binds = parts.into_iter();
-                        FrozenValue::Sql(
-                            query
-                                .pieces
-                                .iter()
-                                .map(|piece| match piece {
-                                    SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
-                                    SqlPiece::Bind(_, ty) => FrozenSqlPiece::Bind(
-                                        binds.next().expect("a bound value"),
-                                        ty.clone(),
-                                    ),
-                                    SqlPiece::Placeholder(name) => {
-                                        FrozenSqlPiece::Placeholder(name.clone())
-                                    }
-                                    SqlPiece::Invalid(message) => {
-                                        FrozenSqlPiece::Invalid(message.clone())
-                                    }
-                                })
-                                .collect(),
-                        )
-                    }
-                    Value::Iterator(_) => {
-                        return Err(Trap::new(
-                            TrapKind::CantFreeze,
-                            "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
-                        ));
-                    }
-                    Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
-                    Value::Json(json) => FrozenValue::Json(Box::new(match &***json {
-                        Json::Null => Json::Null,
-                        Json::Bool(b) => Json::Bool(*b),
-                        Json::Number(text) => Json::Number(text.clone()),
-                        Json::String(text) => Json::String(text.clone()),
-                        Json::Array(_) => Json::Array(parts),
-                        Json::Object(members) => {
-                            Json::Object(members.keys().cloned().zip(parts).collect())
-                        }
-                    })),
-                    Value::Handle(_) => {
-                        return Err(Trap::new(
-                            TrapKind::CantFreeze,
-                            "a top-level constant can't hold a request's handle, such as an `Output`",
-                        ));
-                    }
+                    None => made,
                 })
             },
         )
+    }
+
+    /// `value` frozen, from its parts frozen.
+    fn freeze_one(value: &Value, parts: Vec<FrozenValue>) -> Result<FrozenValue, Trap> {
+        Ok(match value {
+            Value::Null => FrozenValue::Null,
+            Value::Bool(b) => FrozenValue::Bool(*b),
+            Value::Int(i) => FrozenValue::Int(*i),
+            Value::Float(f) => FrozenValue::Float(*f),
+            Value::Decimal(d) => FrozenValue::Decimal(*d),
+            Value::Str(s) => FrozenValue::Str(s.to_string()),
+            Value::Bytes(data) => FrozenValue::Bytes(match &***data {
+                Blob::Frozen(shared) => shared.clone(),
+                Blob::Own(own) => Arc::from(own.as_slice()),
+            }),
+            Value::Array(_) => FrozenValue::Array(parts),
+            Value::Record(record) => FrozenValue::Record {
+                tag: record.tag,
+                fields: parts,
+            },
+            Value::Map(map) => {
+                let mut entries = Vec::with_capacity(map.len());
+                let mut parts = parts.into_iter();
+                while let (Some(k), Some(v)) = (parts.next(), parts.next()) {
+                    entries.push((k, v));
+                }
+                FrozenValue::Map(entries)
+            }
+            Value::Set(_) => FrozenValue::Set(parts),
+            Value::Closure(closure) => FrozenValue::Closure {
+                function: closure.function,
+                captures: parts,
+            },
+            Value::Failure(failure) => FrozenValue::Failure {
+                error: Box::new(only(parts)),
+                trace: failure.trace.clone(),
+            },
+            Value::Ok(_) => FrozenValue::Ok(Box::new(only(parts))),
+            Value::Secret(_) => FrozenValue::Secret(Box::new(only(parts))),
+            Value::Type(ty) => FrozenValue::Type((**ty).clone()),
+            Value::Template(template) => FrozenValue::Template((***template).clone()),
+            Value::Sql(query) => {
+                let mut binds = parts.into_iter();
+                FrozenValue::Sql(
+                    query
+                        .pieces
+                        .iter()
+                        .map(|piece| match piece {
+                            SqlPiece::Text(text) => FrozenSqlPiece::Text(text.clone()),
+                            SqlPiece::Bind(_, ty) => FrozenSqlPiece::Bind(
+                                binds.next().expect("a bound value"),
+                                ty.clone(),
+                            ),
+                            SqlPiece::Placeholder(name) => {
+                                FrozenSqlPiece::Placeholder(name.clone())
+                            }
+                            SqlPiece::Invalid(message) => FrozenSqlPiece::Invalid(message.clone()),
+                        })
+                        .collect(),
+                )
+            }
+            Value::Iterator(_) => {
+                return Err(Trap::new(
+                    TrapKind::CantFreeze,
+                    "a top-level constant can't hold an iterator: it would be used up by the first request that read it",
+                ));
+            }
+            Value::Resource(resource) => FrozenValue::Resource((**resource).clone()),
+            Value::Json(json) => FrozenValue::Json(Box::new(match &***json {
+                Json::Null => Json::Null,
+                Json::Bool(b) => Json::Bool(*b),
+                Json::Number(text) => Json::Number(text.clone()),
+                Json::String(text) => Json::String(text.clone()),
+                Json::Array(_) => Json::Array(parts),
+                Json::Object(members) => Json::Object(members.keys().cloned().zip(parts).collect()),
+            })),
+            Value::Handle(_) => {
+                return Err(Trap::new(
+                    TrapKind::CantFreeze,
+                    "a top-level constant can't hold a request's handle, such as an `Output`",
+                ));
+            }
+        })
     }
 
     /// Bytes [`FrozenValue::thaw`]'s value counts (see [`heap`]),
@@ -413,8 +452,16 @@ impl FrozenValue {
         // overflow the stack.
         let mut pending = vec![self];
         let mut total = 0;
+        // A shared part is thawed once, so it counts once.
+        let mut seen = HashSet::new();
         while let Some(value) = pending.pop() {
             total += match value {
+                FrozenValue::Shared(shared) => {
+                    if seen.insert(Arc::as_ptr(shared)) {
+                        pending.push(shared);
+                    }
+                    0
+                }
                 FrozenValue::Null
                 | FrozenValue::Bool(_)
                 | FrozenValue::Int(_)
@@ -499,9 +546,18 @@ impl FrozenValue {
     }
 
     pub fn thaw(&self) -> Value {
-        let thawed: Result<Value, std::convert::Infallible> = walk(
+        // Each shared part thawed so far, by its address: thawed once,
+        // so the copy shares it as the frozen value does.
+        let thawed: RefCell<HashMap<usize, Value>> = RefCell::default();
+        let address = |shared: &Arc<FrozenValue>| Arc::as_ptr(shared) as usize;
+        let made: Result<Value, std::convert::Infallible> = walk(
             self,
+            |frozen| match frozen {
+                FrozenValue::Shared(shared) => thawed.borrow().get(&address(shared)).cloned(),
+                _ => None,
+            },
             |frozen, parts| match frozen {
+                FrozenValue::Shared(shared) => parts.push(shared),
                 FrozenValue::Array(items)
                 | FrozenValue::Record { fields: items, .. }
                 | FrozenValue::Set(items)
@@ -525,6 +581,11 @@ impl FrozenValue {
             },
             |frozen, parts| {
                 Ok(match frozen {
+                    FrozenValue::Shared(shared) => {
+                        let value = only(parts);
+                        thawed.borrow_mut().insert(address(shared), value.clone());
+                        value
+                    }
                     FrozenValue::Null => Value::Null,
                     FrozenValue::Bool(b) => Value::Bool(*b),
                     FrozenValue::Int(i) => Value::Int(*i),
@@ -596,7 +657,7 @@ impl FrozenValue {
                 })
             },
         );
-        match thawed {
+        match made {
             Ok(value) => value,
             Err(never) => match never {},
         }
@@ -627,7 +688,10 @@ impl FrozenValue {
                 captures: items, ..
             } => !items.is_empty(),
             FrozenValue::Map(entries) => !entries.is_empty(),
-            FrozenValue::Failure { .. } | FrozenValue::Ok(_) | FrozenValue::Secret(_) => true,
+            FrozenValue::Failure { .. }
+            | FrozenValue::Ok(_)
+            | FrozenValue::Secret(_)
+            | FrozenValue::Shared(_) => true,
             FrozenValue::Sql(pieces) => {
                 pieces.iter().any(|p| matches!(p, FrozenSqlPiece::Bind(..)))
             }
@@ -662,6 +726,12 @@ impl FrozenValue {
             FrozenValue::Failure { error: inner, .. }
             | FrozenValue::Ok(inner)
             | FrozenValue::Secret(inner) => take(inner),
+            // Only by the last to hold it: another's drop leaves it be.
+            FrozenValue::Shared(shared) => {
+                if let Some(inner) = Arc::get_mut(shared) {
+                    take(inner);
+                }
+            }
             FrozenValue::Sql(pieces) => pieces.iter_mut().for_each(|p| {
                 if let FrozenSqlPiece::Bind(value, _) = p {
                     take(value);
@@ -913,6 +983,53 @@ mod tests {
         }
         assert_eq!(expected, 0, "{} entries missing", expected);
         assert!(matches!(at, Value::Null), "{at:?}");
+    }
+
+    /// `depth` records, each holding the next in both its fields, the
+    /// innermost holding `last`: 2^`depth` paths through them.
+    fn double(depth: usize, last: Value) -> Value {
+        let mut value = last;
+        for _ in 0..depth {
+            value = Value::record(0, vec![value.clone(), value]);
+        }
+        value
+    }
+
+    /// A part a value holds many times over is frozen once and thawed
+    /// once: 40 records, each holding the next twice, have 2^40 paths
+    /// through them, and copying once per path took hours and more
+    /// memory than the machine has. The copy is the value, and shares
+    /// as it did, so it counts 40 records, as its size says.
+    #[test]
+    fn a_shared_part_is_frozen_and_thawed_once() {
+        let started = std::time::Instant::now();
+        let frozen = FrozenValue::freeze(&double(40, Value::Int(0))).expect("frozen");
+        let thawed = frozen.thaw();
+        assert!(crate::value::equal(&thawed, &double(40, Value::Int(0))));
+        assert!(!crate::value::equal(&thawed, &double(40, Value::Int(1))));
+        let one = heap::payload::<Record>(2 * std::mem::size_of::<Value>());
+        assert_eq!(frozen.thawed_size(&mut |_| {}), 40 * one);
+        assert_eq!(counted(&frozen), 40 * one);
+        let handle = FrozenValue::freeze(&double(40, resource(1).thaw())).expect("frozen");
+        assert_eq!(handle.resources().len(), 1);
+        drop((frozen, thawed, handle));
+        let took = started.elapsed();
+        // Milliseconds; once per path took hours.
+        assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+    }
+
+    /// Text a value holds many times over is copied once, and counted
+    /// once: a thousand items of one 1,000-byte text take one text's
+    /// bytes, not a thousand.
+    #[test]
+    fn shared_text_is_copied_once() {
+        let line = text(1000);
+        let value = Value::array(vec![line; 1000]);
+        let frozen = FrozenValue::freeze(&value).expect("frozen");
+        let size = frozen.thawed_size(&mut |_| {});
+        assert_eq!(size, counted(&frozen));
+        assert!(size < 1000 * 1000, "{size}");
+        assert!(size > 1000 * std::mem::size_of::<Value>() + 1000, "{size}");
     }
 
     /// Every kind thaws to what was frozen, nested and alone: freezing
