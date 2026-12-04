@@ -280,11 +280,15 @@ do for you.
   statement, where the request used to fail with "connection closed".
   `@skate.sql`'s page says how to keep workers × servers under
   `max_connections`, and what PgBouncer in transaction mode breaks.
-- **A Postgres connection is reset as it goes back to the pool**: a
-  plain `SET` (`search_path`, `TimeZone`) in one request no longer
-  reaches a later request that gets the same connection. Any open
-  transaction is rolled back and `RESET ALL` runs, in one round trip;
-  the statements prepared on the connection stay, and one whose reset
+- **A Postgres connection is reset as it goes back to the pool**: what
+  one request left on its session no longer reaches a later request
+  that gets the same connection. Any open transaction is rolled back;
+  the user and role go back to the ones it connected as; every setting
+  a plain `SET` changed (`search_path`, `TimeZone`) is put back; and
+  `LISTEN`, session advisory locks, temporary tables, cursors declared
+  `WITH HOLD` and the sequence values `currval` and `lastval` return
+  are undone, in one round trip. It's `DISCARD ALL` except that the
+  statements prepared on the connection stay, and one whose reset
   fails is closed instead of pooled.
 - **A picture's side may be 65,535 pixels, where it was 32,767**, the
   most a JPEG can hold, so a panorama up to that long is limited by
