@@ -31,17 +31,16 @@ constant highlights = [
 ];
 
 // The comparisons, one column each: the language, then why Skate, as a
-// short list of what you get instead of what you had, or, until a card
-// has one, a line of text.
-type Comparison = { language: string, points: Html[] = [], text: string = '' };
+// short list, mostly of what you get instead of what you had.
+type Comparison = { language: string, points: Html[] };
 
 constant comparisons = [
     Comparison({
         language: 'TypeScript',
         points: [
-            html`<b>A language designed as one piece</b> instead of types layered over JavaScript`,
-            html`<b>A type system you can hold in your head</b> instead of type-level puzzles`,
-            html`<b>Types that exist at run time</b> instead of being erased`,
+            html`<b>A language designed as one piece</b> instead of types layered over JavaScript, with its two kinds of nothing and two kinds of equality`,
+            html`<b>A type system you can hold in your head</b> instead of type-level puzzles: generics, unions and records, with no conditional or mapped types to decode`,
+            html`<b>Types that exist at run time</b> instead of being erased: <code>Json.decode(Order, text)</code> checks the data against the type you wrote, with no schema library beside it`,
             html`<b>A small standard library and few packages</b> instead of a <code>node_modules</code> folder you couldn’t audit`,
         ],
     }),
@@ -56,7 +55,12 @@ constant comparisons = [
     }),
     Comparison({
         language: 'Python',
-        text: 'Flask’s small surface, with errors caught before you run anything. The server, the database driver and the tests come with Skate, not from a list of packages.',
+        points: [
+            html`<b>Mistakes caught before anything runs</b> instead of type hints that nothing enforces, and a <code>TypeError</code> when a request finally reaches the line`,
+            html`<b>A server, SQLite and Postgres drivers, and a test runner in the box</b> instead of choosing Gunicorn, psycopg, and pytest, then keeping their versions in step`,
+            html`<b>Access you grant explicitly, file by file and host by host</b> instead of a dependency tree that can read your secrets and call any server it likes`,
+            html`<b>A language built first for the web</b>, and every decision in it was made with a web app in mind`,
+        ],
     }),
 ];
 
@@ -73,7 +77,7 @@ export constant renderHome = (site: Site): Html => {
         html`<li><b>{highlight.title}</b>{highlight.text}</li>`;
     constant renderPoint = (point: Html): Html => html`<li>{point}</li>`;
     constant renderComparison = (comparison: Comparison): Html =>
-        html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2>{(comparison.points.length > 0) ? html`<ul class="instead">{comparison.points.map(renderPoint)}</ul>` : html`<p>{comparison.text}</p>`}<a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
+        html`<article class="card"><span class="label">From {comparison.language}</span><h2>Why Skate over {comparison.language}?</h2><ul class="instead">{comparison.points.map(renderPoint)}</ul><a class="more" href="{guestbook}">Compare the same app in both</a></article>`;
     constant renderSnippet = (snippet: Snippet): Html =>
         html`<article class="code"><span class="label">{snippet.label}</span><h3>{snippet.title}</h3><p>{snippet.text}</p><pre><code class="language-skate">{snippet.code}</code></pre></article>`;
     return renderPage(
