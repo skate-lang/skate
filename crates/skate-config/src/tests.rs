@@ -326,8 +326,11 @@ fn an_empty_file_has_every_default() {
         }
     );
     assert_eq!(production.server.shutdown_timeout, Duration::from_secs(30));
-    assert_eq!(production.limits.time, Duration::from_secs(30));
-    assert_eq!(production.limits.memory, 128 << 20);
+    assert_eq!(
+        production.limits.time,
+        Limit::fixed(Duration::from_secs(30))
+    );
+    assert_eq!(production.limits.memory, Limit::fixed(128 << 20));
     assert_eq!(production.limits.shared, 256 << 20);
     assert_eq!(production.limits.body, 8 << 20);
     assert_eq!(production.limits.bodies, 256 << 20);
@@ -414,8 +417,11 @@ fn settings_are_read() {
     );
     assert_eq!(production.server.queue.capacity, 256);
     assert_eq!(production.server.queue.wait, Duration::from_millis(500));
-    assert_eq!(production.limits.time, Duration::from_secs(120));
-    assert_eq!(production.limits.memory, 1 << 30);
+    assert_eq!(
+        production.limits.time,
+        Limit::fixed(Duration::from_secs(120))
+    );
+    assert_eq!(production.limits.memory, Limit::fixed(1 << 30));
     assert_eq!(production.limits.shared, 3 << 30);
     assert_eq!(production.limits.body, 512 << 10);
     assert_eq!(
@@ -431,7 +437,10 @@ fn settings_are_read() {
         development.server.address,
         Address::Tcp("127.0.0.1:8080".into())
     );
-    assert_eq!(development.limits.time, Duration::from_secs(30));
+    assert_eq!(
+        development.limits.time,
+        Limit::fixed(Duration::from_secs(30))
+    );
     assert_eq!(development.limits.shared, 256 << 20);
     assert_eq!(development.log.minimum_level, Level::Debug);
     // Dotted keys under the profile's own heading read the same.
@@ -448,6 +457,108 @@ fn settings_are_read() {
             minimum_level: Level::Debug,
             requests: false
         }
+    );
+}
+
+// describes: "tools/skate-toml/limits#time", "tools/skate-toml/limits#memory"
+/// `time` and `memory` take one value, which is both what a request
+/// starts with and the most it may raise its own to, or a table naming
+/// the two; a table missing either, naming another key, or with its
+/// `maximum` under its `default`, is refused.
+#[test]
+fn a_limit_is_one_value_or_a_default_and_a_maximum() {
+    let (config, problems) = check(
+        "[profiles.production.limits]\ntime = { default = '30s', maximum = '2m' }\nmemory = { default = '128MB', maximum = '512MB' }\n\n[profiles.development.limits]\ntime = '10s'\n",
+    );
+    assert_eq!(problems, "");
+    let live = production(&config);
+    assert_eq!(
+        live.limits.time,
+        Limit {
+            default: Duration::from_secs(30),
+            maximum: Duration::from_secs(120)
+        }
+    );
+    assert_eq!(
+        live.limits.memory,
+        Limit {
+            default: 128 << 20,
+            maximum: 512 << 20
+        }
+    );
+    assert!(!live.limits.time.is_fixed());
+    let local = development(&config);
+    assert_eq!(local.limits.time, Limit::fixed(Duration::from_secs(10)));
+    assert!(local.limits.time.is_fixed());
+    // Unwritten, it's the default for both.
+    assert_eq!(local.limits.memory, Limit::fixed(128 << 20));
+
+    let (_, problems) =
+        check("[profiles.production.limits]\ntime = { default = '2m', maximum = '30s' }\n");
+    assert!(
+        problems
+            .contains("error[E0703]: `time`'s `maximum` ('30s') is less than its `default` ('2m')"),
+        "{problems}"
+    );
+    assert!(
+        problems.contains("help: make `maximum` at least `default`, such as `time = { default = '30s', maximum = '2m' }`"),
+        "{problems}"
+    );
+    let (_, problems) = check("[profiles.production.limits]\nmemory = { default = '256MB' }\n");
+    assert!(
+        problems.contains(
+            "error[E0703]: `memory` written as a table needs both `default` and `maximum`"
+        ),
+        "{problems}"
+    );
+    assert!(
+        problems.contains("Or write one value, `memory = '256MB'`, when no request may raise it"),
+        "{problems}"
+    );
+    let (_, problems) = check(
+        "[profiles.production.limits]\ntime = { default = '30s', maximum = '2m', most = '5m' }\n",
+    );
+    assert!(
+        problems.contains("error[E0701]: `[limits.time]` has no setting `most`"),
+        "{problems}"
+    );
+    let (_, problems) =
+        check("[profiles.production.limits]\ntime = { default = 30, maximum = '2m' }\n");
+    assert!(
+        problems.contains("error[E0702]: `default` is a duration in quotes"),
+        "{problems}"
+    );
+    // Equal is allowed, and the same as one value.
+    let (config, problems) =
+        check("[profiles.production.limits]\ntime = { default = '30s', maximum = '30s' }\n");
+    assert_eq!(problems, "");
+    assert!(production(&config).limits.time.is_fixed());
+}
+
+/// A body is charged to its request before any code could raise the
+/// limit, so E0780 holds it to `memory`'s `default`, not its maximum.
+#[test]
+fn a_body_is_checked_against_the_memory_a_request_starts_with() {
+    let (config, problems) = check(
+        "[profiles.production.limits]\nmemory = { default = '1MB', maximum = '64MB' }\nbody = '2MB'\n",
+    );
+    assert_eq!(problems, "");
+    let refusals = production(&config).check_serving();
+    let headlines: Vec<&str> = refusals.iter().map(|d| d.message.as_str()).collect();
+    assert!(
+        headlines.contains(
+            &"profile `production`'s `limits.body` ('2MB') is more than its `limits.memory`'s `default` ('1MB')"
+        ),
+        "{headlines:?}"
+    );
+    let (config, _) = check(
+        "[profiles.production.limits]\nmemory = { default = '2MB', maximum = '64MB' }\nbody = '2MB'\n",
+    );
+    assert!(
+        production(&config)
+            .check_serving()
+            .iter()
+            .all(|d| d.code != "E0780"),
     );
 }
 
@@ -477,7 +588,7 @@ fn a_declared_profile_that_sets_everything_is_read() {
         }
     );
     assert_eq!(qa.server.shutdown_timeout, Duration::from_secs(10));
-    assert_eq!(qa.limits.memory, 64 << 20);
+    assert_eq!(qa.limits.memory, Limit::fixed(64 << 20));
     assert_eq!(qa.limits.shared, 96 << 20);
     assert_eq!(qa.limits.bodies, 20 << 20);
     assert_eq!(qa.limits.minimum_upload_per_second, 2 << 10);

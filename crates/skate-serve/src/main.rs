@@ -320,15 +320,41 @@ fn command(what: &str, profile: &str, project: &Path) -> String {
     text
 }
 
-/// What computing the top-level values may take, at startup and on each
-/// reload.
-const LOADING: Limits = Limits {
-    max_frames: 10_000,
-    max_native_depth: 64,
-    time: Some(Duration::from_secs(60)),
-    memory: Some(512 * 1024 * 1024),
-    checked: false,
-};
+/// The time computing the top-level values may take, at startup and on
+/// each reload. Fixed rather than the profile's `[limits] time`, which
+/// is for a request: a load that takes longer is a server that takes
+/// that long to start, every time.
+const LOADING_TIME: Duration = Duration::from_secs(60);
+
+/// The memory computing the top-level values may take, at the least.
+const LOADING_MEMORY: u64 = 512 << 20;
+
+/// What computing the top-level values may take under `profile`, at
+/// startup and on each reload. They're kept under `[limits] shared`,
+/// one copy per worker, so one copy may take at most `shared`: the load
+/// has that much, so raising `shared` lets a larger one load. Never
+/// less than [`LOADING_MEMORY`], since what a load makes on the way and
+/// lets go of isn't kept, and a smaller `shared` is checked once the
+/// values are made (E0720).
+fn loading_limits(profile: &Profile) -> Limits {
+    Limits {
+        time: Some(LOADING_TIME),
+        memory: usize::try_from(profile.limits.shared.max(LOADING_MEMORY)).ok(),
+        ..Limits::default()
+    }
+}
+
+/// For a load stopped by its memory limit, what raises it.
+fn loading_help(trap: &skate_vm::Trap, profile: &Profile) -> Option<String> {
+    (trap.kind == skate_vm::TrapKind::MemoryLimit).then(|| {
+        format!(
+            "help: computing the top-level values may take as much as `[limits] shared` ({}), or {} if that's more, since they're kept under it: keep less in them, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
+            skate_config::show_size(profile.limits.shared),
+            skate_config::show_size(LOADING_MEMORY),
+            profile.name
+        )
+    })
+}
 
 fn main() -> ExitCode {
     let args = Args::parse();
@@ -433,7 +459,7 @@ impl Startup {
     }
 
     /// [`refuse`](Startup::refuse) for a program that couldn't be loaded.
-    fn load_failed(&mut self, error: LoadError) -> ExitCode {
+    fn load_failed(&mut self, error: LoadError, profile: &Profile) -> ExitCode {
         match error {
             LoadError::Diagnostics { diagnostics, files } => self.refuse(
                 Some((&diagnostics, &files)),
@@ -446,7 +472,8 @@ impl Startup {
                 &[],
             ),
             LoadError::Trap(trap) => {
-                let (first, detail) = problem::lines(&trap);
+                let (first, mut detail) = problem::lines(&trap);
+                detail.extend(loading_help(&trap, profile));
                 self.refuse(
                     None,
                     &format!("not starting: computing the top-level values stopped: {first}"),
@@ -713,7 +740,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
                 }
                 match skate_program::compile_to_run(&project) {
                     Ok((compiled, program)) => (compiled, Some(program)),
-                    Err(error) => return startup.load_failed(error),
+                    Err(error) => return startup.load_failed(error, &profile),
                 }
             }
             Err(message) => return startup.say(&message),
@@ -722,7 +749,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     let watching = watching.map(|start| start.built(watch::embedded(program.as_ref(), &compiled)));
     let natives = skate_std::natives();
     if let Err(error) = skate_program::validate(&compiled.code, &natives) {
-        return startup.load_failed(error);
+        return startup.load_failed(error, &profile);
     }
     let app = match &compiled.app {
         Ok(app) => *app,
@@ -958,14 +985,14 @@ fn run(
         compiled,
         program,
         natives,
-        LOADING,
+        loading_limits(&profile),
         &profile.parameters,
         directory.clone(),
     ) {
         Ok(loaded) => loaded,
         Err(error) => {
             listening.close();
-            return startup.load_failed(error);
+            return startup.load_failed(error, &profile);
         }
     };
     // Languages served with gaps that show the default's text, loudly.
@@ -1085,7 +1112,10 @@ fn run(
     let development = profile.is_development();
     let settings = Settings {
         server: profile.server,
-        time: profile.limits.time,
+        // How long to wait for a worker's answer: a request may raise its
+        // own limit up to the maximum, and the I/O threads can't see
+        // whether it has.
+        time: profile.limits.time.maximum,
         body: profile.limits.body,
         bodies: profile.limits.bodies,
         minimum_upload_per_second: profile.limits.minimum_upload_per_second,
@@ -1297,11 +1327,13 @@ fn suggest_address(taken: &skate_config::Address) -> String {
     }
 }
 
-/// What one run may take under a profile: a request's, and `onStart`'s.
+/// What one run starts with under a profile: a request's, and
+/// `onStart`'s. `setLimits` may raise it to the profile's maximum
+/// ([`Grants`]).
 fn request_limits(profile: &Profile) -> Limits {
     Limits {
-        time: Some(profile.limits.time),
-        memory: usize::try_from(profile.limits.memory).ok(),
+        time: Some(profile.limits.time.default),
+        memory: usize::try_from(profile.limits.memory.default).ok(),
         ..Limits::default()
     }
 }
@@ -1741,7 +1773,8 @@ impl Handler for Program {
         // The request's entry and the failure in one: what stopped it on
         // the first line, then the trace.
         let Problem::Stopped(trap) = &problem;
-        let (first, detail) = problem::report_lines(trap, &self.loaded);
+        let (first, detail) =
+            problem::report_lines(trap, &self.loaded, &self.grants.profile, self.grants.limits);
         let message = format!(
             "{} 500 {}ms: {first}",
             request.line(),
@@ -1821,7 +1854,12 @@ impl Handler for Program {
                 reply.send(Outcome::Continue(Arc::clone(&event.held)));
             }
             Err(trap) => {
-                let (first, detail) = problem::report_lines(&trap, &self.loaded);
+                let (first, detail) = problem::report_lines(
+                    &trap,
+                    &self.loaded,
+                    &self.grants.profile,
+                    self.grants.limits,
+                );
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1884,7 +1922,12 @@ impl Program {
         match ran {
             Ok(kept) => reply.send(Outcome::Continue(Arc::new(kept))),
             Err(trap) => {
-                let (first, detail) = problem::report_lines(&trap, &self.loaded);
+                let (first, detail) = problem::report_lines(
+                    &trap,
+                    &self.loaded,
+                    &self.grants.profile,
+                    self.grants.limits,
+                );
                 self.log.write(
                     &Entry::new(Level::Error, &format!("{}: {first}", kept.line))
                         .reference(&event.reference)
@@ -1922,7 +1965,12 @@ impl Program {
         // key's next run finds them free.
         skate_std::timers::finished(&due);
         if let Err(trap) = ran {
-            let (first, detail) = problem::report_lines(&trap, &self.loaded);
+            let (first, detail) = problem::report_lines(
+                &trap,
+                &self.loaded,
+                &self.grants.profile,
+                self.grants.limits,
+            );
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
@@ -1960,7 +2008,12 @@ impl Program {
         // lane's next turn finds them free.
         skate_std::channel::serve::finished(&delivery);
         if let Err(trap) = ran {
-            let (first, detail) = problem::report_lines(&trap, &self.loaded);
+            let (first, detail) = problem::report_lines(
+                &trap,
+                &self.loaded,
+                &self.grants.profile,
+                self.grants.limits,
+            );
             self.log.write(
                 &Entry::new(Level::Error, &first)
                     .reference(&reference)
@@ -2101,6 +2154,8 @@ struct Grants {
     resource_origins: Vec<skate_config::Destination>,
     files: skate_std::Files,
     profile: String,
+    /// What `setLimits` may ask for.
+    limits: skate_std::AllowedLimits,
     /// The version's number: what its runs register (a timer) belongs
     /// to it.
     version: u64,
@@ -2119,6 +2174,7 @@ impl Grants {
             resource_origins: profile.resource_origins.clone(),
             files: skate_std::Files::of_profile(config, profile, directory),
             profile: profile.name.clone(),
+            limits: skate_std::AllowedLimits::of(&profile.limits),
             version,
         }
     }
@@ -2139,6 +2195,7 @@ impl Grants {
         skate_std::set_resource_origins(&self.resource_origins, thread);
         skate_std::set_files(self.files.clone(), thread);
         skate_std::set_profile(&self.profile, thread);
+        skate_std::allow_limits(self.limits, thread);
         skate_std::timers::set_version(self.version, thread);
     }
 }

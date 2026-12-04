@@ -613,6 +613,9 @@ fn execute(
     skate_std::set_commands(commands, false);
     skate_std::set_profile(&profile.name, false);
     skate_std::timers::set_maximum(profile.timers.maximum, false);
+    // What `setLimits` asks for is held to the profile's maximum, as a
+    // request's is, so code shared with the server behaves the same.
+    skate_std::allow_limits(skate_std::AllowedLimits::of(&profile.limits), false);
     skate_std::websocket::set_settings(profile.websockets, false);
     skate_std::event_stream::set_settings(profile.event_streams, false);
     skate_std::channel::set_limits(
@@ -620,10 +623,11 @@ fn execute(
         false,
     );
     // A script has no time limit: a migration stopped half-way is worse
-    // than a slow one. The profile's memory limit holds.
+    // than a slow one. The profile's memory limit holds, starting at its
+    // default.
     let limits = Limits {
         time: None,
-        memory: Some(usize::try_from(profile.limits.memory).unwrap_or(usize::MAX)),
+        memory: Some(usize::try_from(profile.limits.memory.default).unwrap_or(usize::MAX)),
         ..Limits::default()
     };
     let log = Arc::new(Log::stderr(profile.log.minimum_level));
@@ -982,15 +986,28 @@ fn stopped(
         format!("{file} stopped: {first}")
     };
     match trap.kind {
-        TrapKind::MemoryLimit => detail.push(format!(
-            "help: the run's values went past `memory` under `[profiles.{}.limits]` in `skate.toml`, {}: have the script work in batches, or raise it there",
-            profile.name,
-            skate_config::show_size(profile.limits.memory)
-        )),
-        TrapKind::Panic | TrapKind::IndexOutOfRange | TrapKind::IntegerOverflow
-        | TrapKind::DivisionByZero => detail.push(
-            "This is a panic: a bug in the program, not a failure it reported.".to_string(),
-        ),
+        TrapKind::MemoryLimit => {
+            let memory = profile.limits.memory;
+            let fixes = if memory.is_fixed() {
+                "have the script work in batches, or raise it there".to_string()
+            } else {
+                format!(
+                    "have the script work in batches, raise it there, or start the script with `setLimits(memory = {})`, which its `maximum` ({}) allows",
+                    memory.maximum,
+                    skate_config::show_size(memory.maximum)
+                )
+            };
+            detail.push(format!(
+                "help: the run's values went past `memory` under `[profiles.{}.limits]` in `skate.toml`, {}: {fixes}",
+                profile.name,
+                skate_config::show_size(memory.default)
+            ));
+        }
+        TrapKind::Panic
+        | TrapKind::IndexOutOfRange
+        | TrapKind::IntegerOverflow
+        | TrapKind::DivisionByZero => detail
+            .push("This is a panic: a bug in the program, not a failure it reported.".to_string()),
         _ => {}
     }
     log.write(

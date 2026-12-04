@@ -268,6 +268,25 @@ do for you.
   statement, where the request used to fail with "connection closed".
   `@skate.sql`'s page says how to keep workers × servers under
   `max_connections`, and what PgBouncer in transaction mode breaks.
+- **A request changes its own time and memory limits with
+  `setLimits`**, from `@skate.process`:
+  `setLimits(time = Duration.fromMinutes(2), memory = 512_000_000)`
+  for a report that needs them, while every other request keeps the
+  profile's default; a step does it for a group of routes. `[limits]
+  time` and `memory` take a table, `time = { default = '30s', maximum
+  = '2m' }`, and a request may raise its own as far as `maximum`;
+  one value, as before, is both, so nothing changes for a project
+  that writes one. Lowering is always allowed, the clock isn't
+  restarted, asking past `maximum` panics with the line to write, and
+  asking for more time while holding a `Lock` panics. Timers, tests
+  and scripts call it too, held to the profile's `maximum`. A request
+  stopped by its time or memory limit is logged with how to give it
+  more. E0780 checks `body` against `memory`'s `default`, and the
+  server gives up on a stuck worker after `time`'s `maximum`.
+- **Computing the top-level values may take what `[limits] shared`
+  allows**, or 512MB if that's more: it was a fixed 512MB, so a
+  `shared` raised past it couldn't be used. A load stopped by its
+  memory limit names `shared`.
 - **A path only a script's table grants is refused saying so**: when
   the program opens a file, lists or creates a folder, makes a
   temporary folder or starts a command where only

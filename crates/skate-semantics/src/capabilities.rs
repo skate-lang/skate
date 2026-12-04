@@ -341,6 +341,10 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.process.Timers.cancel",
     "@skate.process.Timers.create",
     "@skate.process.Timers.set",
+    // `setLimits` changes only the running run's own limits, and never
+    // past the maximum the deployment wrote in `skate.toml`, which is
+    // the review of what any code may take.
+    "@skate.process.setLimits",
     // @skate.qr: arithmetic on the text it's given.
     "@skate.qr.QrCode.encode",
     "@skate.qr.QrCode.toSvg",

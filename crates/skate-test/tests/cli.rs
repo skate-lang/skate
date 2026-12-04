@@ -900,3 +900,69 @@ export constant permissions = Permissions.create()
         "{stderr}"
     );
 }
+
+/// The tests of [`set_limits_in_a_test_is_held_to_the_profile`].
+const LIMITED_TESTS: &str = "import @skate.process [setLimits];
+import @skate.test [assertEqual, test];
+import @skate.timestamp [Duration];
+import index [fill];
+
+test('within the maximum', () => {
+    setLimits(memory = 4_000_000);
+    assertEqual(fill(), 2_000_000);
+});
+test('lowered', () => {
+    setLimits(memory = 1_000_000);
+    assertEqual(fill(), 2_000_000);
+});
+test('past the maximum', () => {
+    setLimits(time = Duration.fromSeconds(3));
+});
+test('only its own', () => {
+    assertEqual(fill(), 2_000_000);
+});
+";
+
+// describes: "@skate.process.sk8"
+/// Under `skate test`, `setLimits` is held to the profile's maximum as a
+/// request is, though the test started with its own generous limits:
+/// what it asks for within the maximum becomes the test's limit, asking
+/// past it fails the test with the line to write, and a limit one test
+/// set is gone by the next.
+#[test]
+fn set_limits_in_a_test_is_held_to_the_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("src")).unwrap();
+    std::fs::write(
+        dir.path().join("skate.toml"),
+        format!(
+            "[project]\nskate = '{}'\n\n[profiles.development.limits]\ntime = {{ default = '1s', maximum = '2s' }}\nmemory = {{ default = '1MB', maximum = '4MB' }}\nbody = '1MB'\n",
+            skate_config::read_current_minor()
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("src/index.sk8"),
+        "// Two million characters: two million bytes of values.\nexport constant fill = (): integer => ''.padEnd(2_000_000, '=').length;\n",
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("src/index.test.sk8"), LIMITED_TESTS).unwrap();
+    let (report, code) = run(&dir.path().join("skate.toml"), &[]);
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(
+        report,
+        "src/index.test.sk8
+  ✓ within the maximum
+  ✗ lowered
+      stopped when its values took more than 976.6 KB, the memory limit for a run
+          at fill (src/index.sk8:2:42)
+          at test('lowered') (src/index.test.sk8:12:17)
+  ✗ past the maximum
+      `setLimits` asked for 3s of time, but the `development` profile allows at most 2s: to allow it, write `time = { default = '1s', maximum = '3s' }` under `[profiles.development.limits]` in `skate.toml`. Each request still starts with 1s, and only one that calls `setLimits` gets more
+          at test('past the maximum') (src/index.test.sk8:15:5)
+  ✓ only its own
+
+4 tests in 1 file: 2 passed, 2 failed
+"
+    );
+}

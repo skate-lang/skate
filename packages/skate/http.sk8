@@ -305,6 +305,37 @@
 //!   connection's events, and a session's `guard` is still the handler's
 //!   to call.
 //!
+//! **A group of routes that needs more time or memory than the rest gets
+//! it from a step** that calls [@skate.process.setLimits] before `next`,
+//! up to the `maximum` the profile's `[limits]` gives in `skate.toml`
+//! (`time = { default = '30s', maximum = '2m' }`); every other route
+//! keeps the default:
+//!
+//! ```sk8
+//! import @skate.process [setLimits];
+//! import @skate.timestamp [Duration];
+//!
+//! type Context = {};
+//!
+//! constant allowLongReports = (
+//!     request: Request,
+//!     response: Response,
+//!     next: Handler<Context>,
+//!     context: Context,
+//! ): Result<Response, Error> => {
+//!     setLimits(time = Duration.fromMinutes(2));
+//!     return next(request, response, context);
+//! };
+//!
+//! constant showReport = (
+//!     request: Request<{ year: integer }>,
+//!     response: Response,
+//!     context: Context,
+//! ): Result<Response, Error> => ok(response.setText(`the report for {request.params.year}`));
+//!
+//! constant reports = Routes.create(Context).addStep(allowLongReports).add('GET', '/:year', showReport);
+//! ```
+//!
 //! ## Groups of routes {#route-groups}
 //!
 //! [Routes.addRoutes] adds every route of another table, each inside the

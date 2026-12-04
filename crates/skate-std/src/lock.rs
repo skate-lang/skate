@@ -122,6 +122,12 @@ pub fn release_all(log: &mut dyn FnMut(&str)) {
     TABLE.changed.notify_all();
 }
 
+/// The key of a lock the thread's current run holds, if it holds any:
+/// its lease was set from the run's deadline as it was then.
+pub(crate) fn held_key() -> Option<String> {
+    HELD.with(|held| held.borrow().first().map(|h| h.key.clone()))
+}
+
 /// Records that the current run holds `key` by `token`, to be given back
 /// by `release` or when the run ends; `remote` is what that must also do.
 pub(crate) fn hold(key: &str, token: u64, remote: Option<Remote>) {

@@ -33,6 +33,10 @@ language as currently designed; this file lists what comes after it.
   short options and abbreviations, if asked for; `--dry-run` accepted
   beside `--dryRun`; catching a signal to finish a batch first; an
   executable `.sk8r`.
+- **`skate check` reading `setLimits`** ([`setLimits`](../std/process.md#setLimits)
+  is built): a literal time or memory past a profile's `maximum`
+  reported before the program runs, against every profile, as a file
+  path past `[files]` is (E0719). Today it panics where it's called.
 - **More of `@skate.io`:** `stdin`, an in-memory buffer and the
   adapters over a `Writer` ([`@skate.io`](../std/io.md) has `stdout`,
   `stderr`, `print`, and files and folders); permissions other than

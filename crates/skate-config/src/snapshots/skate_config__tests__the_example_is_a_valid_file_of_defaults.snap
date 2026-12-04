@@ -172,10 +172,14 @@ skate = '<current minor>'
 # constants would take more than `shared` doesn't start.
 [profiles.production.limits]
 
-# Wall-clock time for running the request.
+# Wall-clock time for running the request: one value, or
+# `{ default = '30s', maximum = '2m' }` to let a request raise its own
+# up to `maximum` with `setLimits`.
 # time = '30s'
 
-# Memory for the request's Skate values (not the whole process's).
+# Memory for the request's Skate values (not the whole process's): one
+# value, or `{ default = '128MB', maximum = '512MB' }` to let a request
+# raise its own up to `maximum` with `setLimits`.
 # memory = '128MB'
 
 # Memory for the top-level constants, which every request shares instead
@@ -187,7 +191,7 @@ skate = '<current minor>'
 # The largest request body accepted. A larger one is answered with 413
 # Content Too Large, before any of it is read when its `Content-Length`
 # says so. A body is counted under `memory` too, so it can't be more
-# than `memory`, nor than `bodies`.
+# than `memory` (its `default`), nor than `bodies`.
 # body = '8MB'
 
 # Memory for the bodies of every request at once, those arriving and

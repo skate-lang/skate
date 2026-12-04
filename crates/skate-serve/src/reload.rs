@@ -37,7 +37,7 @@ use skate_program::{Compiled, LoadError};
 use skate_runtime::Current;
 use skate_semantics::Project;
 
-use crate::{Grants, LOADING, Program, Source, Versions, find, problem, start};
+use crate::{Grants, Program, Source, Versions, find, problem, start};
 
 /// The settings a running server can't change, each as `skate.toml`
 /// names it under the profile and with its value shown, from what the
@@ -91,7 +91,11 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             "server.shutdown_timeout".into(),
             duration(profile.server.shutdown_timeout),
         ),
-        ("limits.time".into(), duration(profile.limits.time)),
+        // Both parts: the I/O threads wait for a request by its maximum.
+        (
+            "limits.time".into(),
+            profile.limits.time.show(skate_config::show_duration),
+        ),
         (
             "limits.body".into(),
             format!("'{}'", skate_config::show_size(profile.limits.body)),
@@ -709,7 +713,7 @@ impl Reloader {
             compiled,
             program,
             natives,
-            LOADING,
+            crate::loading_limits(&profile),
             &profile.parameters,
             self.directory.clone(),
         )
@@ -722,7 +726,8 @@ impl Reloader {
                     files,
                 ),
                 LoadError::Trap(trap) => {
-                    let (first, detail) = problem::lines(&trap);
+                    let (first, mut detail) = problem::lines(&trap);
+                    detail.extend(crate::loading_help(&trap, &profile));
                     Failure {
                         detail,
                         ..Failure::failed(format!(

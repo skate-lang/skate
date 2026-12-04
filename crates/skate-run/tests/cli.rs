@@ -867,6 +867,104 @@ export constant main = (): void => {
     );
 }
 
+// describes: "@skate.process.sk8"
+/// A script's `setLimits` is held to the profile's maximum, as a
+/// request's is: within it, the script gets what it asks for, memory
+/// past the default and a time limit where it had none; past it, the
+/// script stops at the call with the line to write. A script out of
+/// memory under a `maximum` it hasn't asked for is told it can.
+#[test]
+fn a_script_changes_its_own_limits_up_to_the_maximum() {
+    let fill = "// Two million characters: two million bytes of values.
+constant fill = (): integer => ''.padEnd(2_000_000, '=').length;
+";
+    let dir = project(
+        "[profiles.production.limits]\ntime = '1s'\nmemory = { default = '1MB', maximum = '4MB' }\nbody = '1MB'\n",
+        &[
+            (
+                "src/scripts/raised.sk8",
+                &format!(
+                    "import @skate.io [print];
+import @skate.process [setLimits];
+
+{fill}
+export constant main = (): void => {{
+    setLimits(memory = 4_000_000);
+    print(`{{fill()}}`);
+}};
+"
+                ),
+            ),
+            (
+                "src/scripts/greedy.sk8",
+                &format!(
+                    "import @skate.io [print];
+
+{fill}
+export constant main = (): void => {{
+    print(`{{fill()}}`);
+}};
+"
+                ),
+            ),
+            (
+                "src/scripts/past.sk8",
+                "import @skate.process [setLimits];
+
+export constant main = (): void => {
+    setLimits(memory = 5_000_000);
+};
+",
+            ),
+            (
+                "src/scripts/timed.sk8",
+                "import @skate.process [setLimits];
+import @skate.timestamp [Duration, Timestamp];
+
+export constant main = (): void => {
+    setLimits(time = Duration.fromMilliseconds(200));
+    constant until = Timestamp.now() + Duration.fromMilliseconds(600);
+    mutable turns = 0;
+    while (Timestamp.now() < until) {
+        turns += 1;
+    }
+};
+",
+            ),
+        ],
+    );
+    let output = run(dir.path(), &["src/scripts/raised.sk8"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "2000000\n");
+
+    let output = run(dir.path(), &["src/scripts/greedy.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let log = messages(&stderr(&output));
+    assert_eq!(
+        log.last().unwrap().trim(),
+        "help: the run's values went past `memory` under `[profiles.production.limits]` in `skate.toml`, 1MB: have the script work in batches, raise it there, or start the script with `setLimits(memory = 4194304)`, which its `maximum` (4MB) allows",
+        "{log:?}"
+    );
+
+    let output = run(dir.path(), &["src/scripts/past.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let log = messages(&stderr(&output));
+    assert_eq!(
+        log[0],
+        "src/scripts/past.sk8 stopped: `setLimits` asked for 5000000 bytes of memory (4.8MB), but the `production` profile allows at most 4MB: to allow it, write `memory = { default = '1MB', maximum = '5MB' }` under `[profiles.production.limits]` in `skate.toml`. Each request still starts with 1MB, and only one that calls `setLimits` gets more",
+        "{log:?}"
+    );
+
+    // A script has no time limit until it gives itself one.
+    let output = run(dir.path(), &["src/scripts/timed.sk8"]);
+    assert_eq!(output.status.code(), Some(1));
+    let log = messages(&stderr(&output));
+    assert_eq!(
+        log[0], "src/scripts/timed.sk8 stopped: stopped after 200 ms, the time limit for a run",
+        "{log:?}"
+    );
+}
+
 /// A timer set during a run never fires: it's dropped as the run ends,
 /// and logged.
 #[test]
