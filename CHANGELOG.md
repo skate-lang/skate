@@ -259,6 +259,11 @@ do for you.
 
 ### Other changes
 
+- **A template's `{expr}` is called an interpolation**, in the docs,
+  the diagnostics and `skate explain`, where it was a hole; `{$name}`
+  is still a placeholder. The tree-sitter grammar's `template_hole`
+  node is `template_interpolation`, so a highlight or injection query
+  of your own that names the old node needs the new name.
 - **`decodeForm` takes `maxFields`**, the most fields a form may
   have, 1,000 unless given, where 1,000 was fixed: a form that sends
   more, such as an admin page editing many rows, raises it for that
