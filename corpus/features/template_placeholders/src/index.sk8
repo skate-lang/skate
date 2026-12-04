@@ -12,15 +12,15 @@ constant greet = (who: string): string => {
     return template.fill({ name: who });
 };
 
-// A hole and a placeholder in one template: `{count}` is filled where
-// the template is written, `{$name}` when it is filled.
+// An interpolation and a placeholder in one template: `{count}` is
+// filled where the template is written, `{$name}` when it is filled.
 constant mixed = (count: integer): string => {
     constant template = `{count} left for {$name}`;
     return template.fill({ name: 'Ada' });
 };
 
-// A placeholder takes anything a hole can show; an annotation can ask
-// for more, and then only that type will do.
+// A placeholder takes anything an interpolation can show; an annotation
+// can ask for more, and then only that type will do.
 constant counted = (): string => {
     constant template: Text<{ count: integer }> = `{$count} items`;
     return template.fill({ count: 3 });
@@ -36,10 +36,11 @@ constant joined = (): string => {
     return both.fill({ first: 'one', second: 'two' });
 };
 
-// A text template in a hole is still being built, so its placeholders
-// become the outer template's. It is the only thing a hole takes
-// unfinished, and only because it is the same language: a query or a
-// page in a hole is a finished thing being shown.
+// A text template in an interpolation is still being built, so its
+// placeholders become the outer template's. It is the only thing an
+// interpolation takes unfinished, and only because it is the same
+// language: a query or a page in an interpolation is a finished thing
+// being shown.
 constant greeting = (): Text<{ name: string }> => `hello {$name}`;
 
 constant nested = (): string => `say: {greeting()}`.fill({ name: 'Bo' });

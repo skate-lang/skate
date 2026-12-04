@@ -2309,8 +2309,9 @@ fn template_fill(
     let mut blocked = Vec::new();
     if let Value::Template(template) = target {
         // A template of the same language: its parts, placeholders and
-        // all, as a hole puts them in. Put in a selector still waiting
-        // for a value, it nests, and a loop could nest it without end.
+        // all, as an interpolation puts them in. Put in a selector still
+        // waiting for a value, it nests, and a loop could nest it without
+        // end.
         if markup && let Value::Template(other) = value {
             let mut template = heap::edit(template);
             template.splice(name, other);

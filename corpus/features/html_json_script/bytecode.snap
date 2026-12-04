@@ -1,17 +1,17 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
+description: "an interpolation that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
 ---
 fn index.schema (src/index.sk8) params=1 captures=0 frame=9
     ; (recipe: Recipe) => Html
     ; r0=recipe
-    0  LoadConst r3, "<script type=\"Application/LD+JSON\">\n  " ; 12:45
-    1  LoadConst r6, type Recipe            ; 13:4
+    0  LoadConst r3, "<script type=\"Application/LD+JSON\">\n  " ; 13:45
+    1  LoadConst r6, type Recipe            ; 14:4
     2  Move r7, r0
     3  Call r6, @skate.json.Json.encode
     4  Move r5, r6
     5  Escape r4, r5, JsonScript
-    6  ConcatStr r2, r3, r4                 ; 12:45
+    6  ConcatStr r2, r3, r4                 ; 13:45
     7  LoadConst r8, "\n</script>"
     8  ConcatStr r1, r2, r8
     9  Return r1
@@ -19,13 +19,13 @@ fn index.schema (src/index.sk8) params=1 captures=0 frame=9
 fn index.settings (src/index.sk8) params=1 captures=0 frame=9
     ; (ids: null | integer[]) => Html
     ; r0=ids
-    0  LoadConst r3, "<script type=\"application/json\" id=\"ids\">" ; 18:5
-    1  LoadConst r6, type null | integer[]  ; 18:52
+    0  LoadConst r3, "<script type=\"application/json\" id=\"ids\">" ; 19:5
+    1  LoadConst r6, type null | integer[]  ; 19:52
     2  Move r7, r0
     3  Call r6, @skate.json.Json.encode
     4  Move r5, r6
     5  Escape r4, r5, JsonScript
-    6  ConcatStr r2, r3, r4                 ; 18:5
+    6  ConcatStr r2, r3, r4                 ; 19:5
     7  LoadConst r8, "</script>"
     8  ConcatStr r1, r2, r8
     9  Return r1
@@ -33,19 +33,19 @@ fn index.settings (src/index.sk8) params=1 captures=0 frame=9
 fn index.body (src/index.sk8) params=1 captures=0 frame=20
     ; (page: Html) => string
     ; r0=page r1=arg0 r2=arg1 r3=arg2 r4=entry r5=afterTag r6=arg0 r7=arg1 r8=arg2 r9=entry
-    0  ToText r1, r0, s64                   ; 23:25
-    1  LoadConst r2, ">"                    ; 23:40
-    2  Copy r11, r1                         ; 23:25
-    3  Copy r12, r2                         ; 23:40
-    4  Call r11, @skate.string.split#default.limit ; 23:25
+    0  ToText r1, r0, s64                   ; 24:25
+    1  LoadConst r2, ">"                    ; 24:40
+    2  Copy r11, r1                         ; 24:25
+    3  Copy r12, r2                         ; 24:40
+    4  Call r11, @skate.string.split#default.limit ; 24:25
     5  Move r3, r11
     6  Move r13, r1
-    7  Move r14, r2                         ; 23:40
-    8  Move r15, r3                         ; 23:25
-    9  Call r13, @skate.string.string.split ; 23:34
+    7  Move r14, r2                         ; 24:40
+    8  Move r15, r3                         ; 24:25
+    9  Call r13, @skate.string.string.split ; 24:34
    10  Move r10, r13
-   11  LoadInt r16, 1                       ; 23:45
-   12  IndexGet r4, r10, r16                ; 23:25
+   11  LoadInt r16, 1                       ; 24:45
+   12  IndexGet r4, r10, r16                ; 24:25
    13  IsFailure r17, r4
    14  JumpIfFalse r17, -> 17
    15  LoadNull r5
@@ -53,20 +53,20 @@ fn index.body (src/index.sk8) params=1 captures=0 frame=20
    17  UnwrapOk r5, r4
    18  IsNull r18, r5
    19  JumpIfFalse r18, -> 21
-   20  LoadConst r5, ""                     ; 23:51
-   21  Move r6, r5                          ; 24:12
-   22  LoadConst r7, "<"                    ; 24:27
-   23  Copy r12, r6                         ; 24:12
-   24  Copy r13, r7                         ; 24:27
-   25  Call r12, @skate.string.split#default.limit ; 24:12
+   20  LoadConst r5, ""                     ; 24:51
+   21  Move r6, r5                          ; 25:12
+   22  LoadConst r7, "<"                    ; 25:27
+   23  Copy r12, r6                         ; 25:12
+   24  Copy r13, r7                         ; 25:27
+   25  Call r12, @skate.string.split#default.limit ; 25:12
    26  Move r8, r12
    27  Move r14, r6
-   28  Move r15, r7                         ; 24:27
-   29  Move r16, r8                         ; 24:12
-   30  Call r14, @skate.string.string.split ; 24:21
+   28  Move r15, r7                         ; 25:27
+   29  Move r16, r8                         ; 25:12
+   30  Call r14, @skate.string.string.split ; 25:21
    31  Move r11, r14
-   32  LoadInt r17, 0                       ; 24:32
-   33  IndexGet r9, r11, r17                ; 24:12
+   32  LoadInt r17, 0                       ; 25:32
+   33  IndexGet r9, r11, r17                ; 25:12
    34  IsFailure r18, r9
    35  JumpIfFalse r18, -> 38
    36  LoadNull r10
@@ -74,66 +74,66 @@ fn index.body (src/index.sk8) params=1 captures=0 frame=20
    38  UnwrapOk r10, r9
    39  IsNull r19, r10
    40  JumpIfFalse r19, -> 42
-   41  LoadConst r10, ""                    ; 24:38
+   41  LoadConst r10, ""                    ; 25:38
    42  Return r10
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=25
     ; () => { ids: Html, lines: string[], noIds: Html, readBack: boolean }
     ; r0=recipe r1=page r2=arg0 r3=arg1 r4=arg2 r5=arg3 r6=result r7=decoded r8=arg0 r9=arg1 r10=arg2
-    0  LoadConst r11, "</script><script>alert(1)</script>" ; 33:15
-    1  LoadConst r12, "<!-- & \"quoted\" 'single' \\ line\u{2028}para\u{2029}end" ; 34:16
-    2  LoadInt r13, 4                       ; 35:19
-    3  LoadConst r15, "a&b"                 ; 36:16
-    4  LoadConst r16, ">"                   ; 36:23
-    5  MakeArray r14, r15, 2                ; 36:15
-    6  MakeRecord r0, Recipe, r11           ; 32:30
-    7  Copy r11, r0                         ; 38:28
-    8  Call r11, index.schema               ; 38:21
+    0  LoadConst r11, "</script><script>alert(1)</script>" ; 34:15
+    1  LoadConst r12, "<!-- & \"quoted\" 'single' \\ line\u{2028}para\u{2029}end" ; 35:16
+    2  LoadInt r13, 4                       ; 36:19
+    3  LoadConst r15, "a&b"                 ; 37:16
+    4  LoadConst r16, ">"                   ; 37:23
+    5  MakeArray r14, r15, 2                ; 37:15
+    6  MakeRecord r0, Recipe, r11           ; 33:30
+    7  Copy r11, r0                         ; 39:28
+    8  Call r11, index.schema               ; 39:21
     9  Move r1, r11
-   10  LoadConst r2, type Recipe            ; 39:36
-   11  Copy r11, r1                         ; 39:49
-   12  Call r11, index.body                 ; 39:44
+   10  LoadConst r2, type Recipe            ; 40:36
+   11  Copy r11, r1                         ; 40:49
+   12  Call r11, index.body                 ; 40:44
    13  Move r3, r11
-   14  Copy r12, r2                         ; 39:36
-   15  Copy r13, r3                         ; 39:44
-   16  Call r12, @skate.json.Json.decode#default.maxIssues ; 39:24
+   14  Copy r12, r2                         ; 40:36
+   15  Copy r13, r3                         ; 40:44
+   16  Call r12, @skate.json.Json.decode#default.maxIssues ; 40:24
    17  Move r4, r12
-   18  Move r14, r2                         ; 39:36
-   19  Copy r15, r3                         ; 39:44
-   20  Copy r16, r4                         ; 39:24
+   18  Move r14, r2                         ; 40:36
+   19  Copy r15, r3                         ; 40:44
+   20  Copy r16, r4                         ; 40:24
    21  Call r14, @skate.json.Json.decode#default.rules
    22  Move r5, r14
-   23  LoadConst r17, type Recipe           ; 39:36
-   24  Move r18, r3                         ; 39:44
-   25  Move r19, r4                         ; 39:24
+   23  LoadConst r17, type Recipe           ; 40:36
+   24  Move r18, r3                         ; 40:44
+   25  Move r19, r4                         ; 40:24
    26  Move r20, r5
-   27  Call r17, @skate.json.Json.decode    ; 39:29
+   27  Call r17, @skate.json.Json.decode    ; 40:29
    28  Move r6, r17
-   29  IsFailure r21, r6                    ; 39:24
+   29  IsFailure r21, r6                    ; 40:24
    30  JumpIfFalse r21, -> 34
-   31  LoadConst r22, "the body is not a Recipe" ; 39:65
-   32  PanicWithCause r22, r6               ; 39:59
-   33  Jump -> 35                           ; 39:24
+   31  LoadConst r22, "the body is not a Recipe" ; 40:65
+   32  PanicWithCause r22, r6               ; 40:59
+   33  Jump -> 35                           ; 40:24
    34  UnwrapOk r7, r6
-   35  LoadInt r17, 1                       ; 41:24
-   36  LoadInt r18, 2                       ; 41:27
-   37  MakeArray r16, r17, 2                ; 41:23
-   38  Call r16, index.settings             ; 41:14
+   35  LoadInt r17, 1                       ; 42:24
+   36  LoadInt r18, 2                       ; 42:27
+   37  MakeArray r16, r17, 2                ; 42:23
+   38  Call r16, index.settings             ; 42:14
    39  Move r12, r16
-   40  ToText r8, r1, s64                   ; 42:16
-   41  LoadConst r9, "\n"                   ; 42:31
-   42  Copy r19, r8                         ; 42:16
-   43  Copy r20, r9                         ; 42:31
-   44  Call r19, @skate.string.split#default.limit ; 42:16
+   40  ToText r8, r1, s64                   ; 43:16
+   41  LoadConst r9, "\n"                   ; 43:31
+   42  Copy r19, r8                         ; 43:16
+   43  Copy r20, r9                         ; 43:31
+   44  Call r19, @skate.string.split#default.limit ; 43:16
    45  Move r10, r19
    46  Move r21, r8
-   47  Move r22, r9                         ; 42:31
-   48  Move r23, r10                        ; 42:16
-   49  Call r21, @skate.string.string.split ; 42:25
+   47  Move r22, r9                         ; 43:31
+   48  Move r23, r10                        ; 43:16
+   49  Call r21, @skate.string.string.split ; 43:25
    50  Move r13, r21
-   51  LoadNull r24                         ; 43:25
-   52  Call r24, index.settings             ; 43:16
+   51  LoadNull r24                         ; 44:25
+   52  Call r24, index.settings             ; 44:16
    53  Move r14, r24
-   54  Eq r15, r7, r0                       ; 44:19
-   55  MakeRecord r11, { ids: Html, lines: string[], noIds: Html, readBack: boolean }, r12 ; 40:12
+   54  Eq r15, r7, r0                       ; 45:19
+   55  MakeRecord r11, { ids: Html, lines: string[], noIds: Html, readBack: boolean }, r12 ; 41:12
    56  Return r11

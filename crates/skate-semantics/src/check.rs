@@ -8,7 +8,7 @@
 //! arguments, lambdas last.
 //!
 //! Constructs that later checker stages handle (`Result` and `try`,
-//! `match`, `is` tests, `self` functions, templates with holes,
+//! `match`, `is` tests, `self` functions, templates with interpolations,
 //! conversions) get the error type, which fits everything silently, and
 //! poison the function they're in so no backend runs it.
 
@@ -4419,10 +4419,13 @@ impl Checker<'_> {
         if self.is_redis_label(&label) {
             return self.redis_template(node);
         }
-        // Another name as a label: the resolver reported it; the holes'
-        // expressions are still checked.
-        for hole in node.children().filter(|c| c.kind() == TEMPLATE_HOLE) {
-            if let Some(value) = templates::hole_value(&hole) {
+        // Another name as a label: the resolver reported it; the
+        // interpolations' expressions are still checked.
+        for interpolation in node
+            .children()
+            .filter(|c| c.kind() == TEMPLATE_INTERPOLATION)
+        {
+            if let Some(value) = templates::read_interpolation_value(&interpolation) {
                 let _ = self.infer(&value);
             }
         }
@@ -7858,10 +7861,10 @@ impl Iteration {
 }
 
 /// `'n=' + x` written as a template, `` `n={x}` ``: literal text inlined
-/// (numbers too) and the other operands in holes. `None` when an operand doesn't fit
-/// on one line or the text needs escapes a template can't write.
-/// `items.enumerate()` for the array `items` as written, in parentheses
-/// when a call on it would otherwise bind to its last part.
+/// (numbers too) and the other operands in interpolations. `None` when an
+/// operand doesn't fit on one line or the text needs escapes a template
+/// can't write. `items.enumerate()` for the array `items` as written, in
+/// parentheses when a call on it would otherwise bind to its last part.
 fn enumerated(items: &SyntaxNode) -> String {
     let written = items.text().to_string().trim().to_string();
     if matches!(

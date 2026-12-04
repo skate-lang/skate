@@ -1,6 +1,7 @@
 // SQL templates: values are bound, never written into the SQL; queries
-// in holes are spliced in with their values; `"{name}"` is a quoted
-// identifier; a hole after an `ORDER BY` item is `ASC` or `DESC`.
+// in interpolations are spliced in with their values; `"{name}"` is a
+// quoted identifier; an interpolation after an `ORDER BY` item is `ASC`
+// or `DESC`.
 
 import @skate.sql [sql, Sql];
 
@@ -11,14 +12,14 @@ constant sorted = (column: string, direction: string): Sql =>
 
 constant newest: 'ASC' | 'DESC' = 'DESC';
 
-export constant holes = (): Sql[] => [
+export constant showInterpolations = (): Sql[] => [
     byName('Ada'),
     byName('x\' OR 1=1 --'),
     sql`SELECT {1}, {2.50}, {true}, {null}, {'it\'s'}`,
     sorted('name', 'asc'),
     sorted('na"me', 'DESC; DROP TABLE users'),
     sql`SELECT * FROM posts ORDER BY created {newest}`,
-    sql`SELECT 'a \{literal} brace', "col" -- \{not a hole}
+    sql`SELECT 'a \{literal} brace', "col" -- \{not an interpolation}
 FROM t`,
 ];
 
@@ -38,7 +39,7 @@ export constant composed = (): Sql[] => [
 ];
 
 export constant main = (): {
-    holes: Sql[],
+    interpolations: Sql[],
     composed: Sql[],
     open: Sql<{ since: string, limit: integer }>,
-} => ({ holes: holes(), composed: composed(), open: query });
+} => ({ interpolations: showInterpolations(), composed: composed(), open: query });

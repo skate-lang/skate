@@ -2,9 +2,9 @@
 //! crate, which takes time proportional to the text whatever the pattern.
 //!
 //! The checker has already parsed every pattern a program writes, so
-//! compiling one here only fails when a hole made it too large. A pattern
-//! is compiled once per distinct text and shared, while it's among the
-//! most recently used ([`crate::recent`]).
+//! compiling one here only fails when an interpolation made it too large. A
+//! pattern is compiled once per distinct text and shared, while it's among
+//! the most recently used ([`crate::recent`]).
 
 use std::cell::RefCell;
 use std::rc::Rc;

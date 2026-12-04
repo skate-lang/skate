@@ -1,4 +1,4 @@
-// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; holes in htmx's attributes that aren't code are escaped as any attribute
+// feature: a value for Alpine or htmx code goes in a `data-*` attribute, escaped as text, and the code reads it from there, so a hostile value stays a string; a poll's timing is fixed text, chosen between whole templates; interpolations in htmx's attributes that aren't code are escaped as any attribute
 // describes: "language/templates"
 // expect: { csrf: '<body data-token="t&#34;, &#34;X-Role&#34;: &#34;admin" hx-headers=\'js:{"X-CSRF-Token": this.dataset.token}\'></body>', greet: '<button data-name="&#39;);alert(1);(&#39;" x-on:click="greet($el.dataset.name)">Greet</button>', like: '<button hx-post="/like" data-id="1&#34;, &#34;role&#34;: &#34;admin" hx-vals=\'js:{"id": this.dataset.id}\'>Like</button>', poll: '<div hx-get="/clock" hx-trigger="every 10s" hx-target="#row-7 &lt;b&gt;"></div>' }
 
@@ -19,9 +19,9 @@ constant like = (id: string): Html =>
 constant csrf = (token: string): Html =>
     html`<body data-token="{token}" hx-headers='js:\{"X-CSRF-Token": this.dataset.token}'></body>`;
 
-// A hole anywhere in `hx-trigger` could start a filter, so the poll's
-// timing is fixed text, each one its own template; a target selector
-// isn't code.
+// An interpolation anywhere in `hx-trigger` could start a filter, so
+// the poll's timing is fixed text, each one its own template; a target
+// selector isn't code.
 constant poll = (fast: boolean, row: string): Html =>
     (fast)
         ? html`<div hx-get="/clock" hx-trigger="every 1s" hx-target="#row-{row}"></div>`

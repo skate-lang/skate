@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an SVG animation's timing takes holes, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
+description: "an SVG animation's timing takes interpolations, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
 ---
 SOURCE_FILE
-  COMMENT "// feature: an SVG animation's timing takes holes, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
+  COMMENT "// feature: an SVG animation's timing takes interpolations, escaped as any attribute, while what it sets and its values are fixed text (E0642); a `<set>` outside SVG is an unknown HTML element, whose `to` is text"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -33,9 +33,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// `dur` and `begin` say when, not what: a hole there is escaped and"
+    COMMENT "// `dur` and `begin` say when, not what: an interpolation there is"
     WHITESPACE "\n"
-    COMMENT "// stays in its attribute."
+    COMMENT "// escaped and stays in its attribute."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -86,18 +86,18 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<svg><rect width=\"10\" height=\"10\"><animate attributeName=\"opacity\" values=\"0;1\" dur=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "duration"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" begin=\"0s; "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "trigger"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT ".click\"/></rect></svg>"
         TEMPLATE_END "`"
@@ -143,11 +143,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<set to=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "value"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\"></set>"
         TEMPLATE_END "`"

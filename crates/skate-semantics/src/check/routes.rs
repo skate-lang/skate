@@ -40,10 +40,10 @@ pub(super) fn method_parts(call: &SyntaxNode) -> Option<(SyntaxNode, String)> {
 
 impl Checker<'_> {
     /// A route's path as the checker can read it: a string literal, as
-    /// [`literal_string`] reads it, or a text template whose every hole
-    /// is an embedded file's `name` or `path` (`` `/{css.name}` ``), which
-    /// is known when the program is compiled and so is folded here. A
-    /// folded template has no offsets into its text.
+    /// [`literal_string`] reads it, or a text template whose every
+    /// interpolation is an embedded file's `name` or `path`
+    /// (`` `/{css.name}` ``), which is known when the program is compiled
+    /// and so is folded here. A folded template has no offsets into its text.
     fn route_path(
         &self,
         file: FileId,
@@ -56,8 +56,8 @@ impl Checker<'_> {
         for child in node.children() {
             match child.kind() {
                 TEMPLATE_FRAGMENT => path.push_str(&templates::unescape(&child.text().to_string())),
-                TEMPLATE_HOLE => {
-                    let value = templates::hole_value(&child)?;
+                TEMPLATE_INTERPOLATION => {
+                    let value = templates::read_interpolation_value(&child)?;
                     if value.kind() != FIELD_EXPR {
                         return None;
                     }

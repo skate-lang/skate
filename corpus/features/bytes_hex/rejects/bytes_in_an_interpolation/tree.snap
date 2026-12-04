@@ -1,0 +1,61 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "bytes in an interpolation are refused, naming the two encodings that can't fail"
+---
+SOURCE_FILE
+  COMMENT "// feature: bytes in an interpolation are refused, naming the two encodings that can't fail"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/templates\""
+  WHITESPACE "\n"
+  COMMENT "// expect: error E0600"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Bytes aren't text, and the reading that would make them text is"
+    WHITESPACE "\n"
+    COMMENT "// UTF-8, which can fail. So an interpolation names the two encodings"
+    WHITESPACE "\n"
+    COMMENT "// that can't fail beside the conversion that can."
+    WHITESPACE "\n"
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "data"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "bytes"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        TEMPLATE_START "`"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "data"
+          INTERPOLATION_END "}"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n"

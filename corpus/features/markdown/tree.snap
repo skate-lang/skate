@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that goes into an `html` interpolation and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+  COMMENT "// feature: `renderMarkdown` turns Markdown into `Html` that goes into an `html` interpolation and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.markdown.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inHole: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }"
+  COMMENT "// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inInterpolation: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href=\"https://example.com\" rel=\"nofollow ugc\">a link</a> and <a href=\"/docs\">a page</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -130,11 +130,11 @@ SOURCE_FILE
         FIELD_EXPR
           TEMPLATE_LITERAL
             TEMPLATE_START "`"
-            TEMPLATE_HOLE
-              HOLE_START "{"
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
               NAME_REF
                 IDENT "markup"
-              HOLE_END "}"
+              INTERPOLATION_END "}"
             TEMPLATE_END "`"
           DOT "."
           NAME_REF
@@ -183,7 +183,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "inHole"
+              IDENT "inInterpolation"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -247,8 +247,8 @@ SOURCE_FILE
             TEMPLATE_START "`"
             TEMPLATE_FRAGMENT
               TEMPLATE_TEXT "<article>"
-            TEMPLATE_HOLE
-              HOLE_START "{"
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
               CALL_EXPR
                 NAME_REF
                   IDENT "renderMarkdown"
@@ -267,7 +267,7 @@ SOURCE_FILE
                     LITERAL
                       INT_NUMBER "2"
                   R_PAREN ")"
-              HOLE_END "}"
+              INTERPOLATION_END "}"
             TEMPLATE_FRAGMENT
               TEMPLATE_TEXT "</article>"
             TEMPLATE_END "`"
@@ -357,7 +357,7 @@ SOURCE_FILE
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
-                  IDENT "inHole"
+                  IDENT "inInterpolation"
                 COLON ":"
                 WHITESPACE " "
                 CALL_EXPR

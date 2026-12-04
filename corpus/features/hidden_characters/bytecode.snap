@@ -3,26 +3,26 @@ source: crates/skate-conformance/tests/features.rs
 description: "a hidden character is written as an escape, the direction marks are text in strings and comments"
 ---
 global g15 escaped = index.escaped
-global g16 inHole = index.inHole
+global g16 inInterpolation = index.inInterpolation
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=14
-    ; () => { escapedLength: integer, holeMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }
-    0  LoadGlobal r6, g15 escaped           ; 21:20
-    1  Call r6, @skate.string.string.length ; 21:28
+    ; () => { escapedLength: integer, interpolationMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }
+    0  LoadGlobal r6, g15 escaped           ; 22:20
+    1  Call r6, @skate.string.string.length ; 22:28
     2  Move r1, r6
-    3  LoadGlobal r7, g16 inHole            ; 22:24
-    4  LoadGlobal r8, g15 escaped           ; 22:34
-    5  Eq r2, r7, r8                        ; 22:24
-    6  LoadConst r9, "a\u{200d}b"           ; 24:19
-    7  Call r9, @skate.string.string.length ; 24:25
+    3  LoadGlobal r7, g16 inInterpolation   ; 23:33
+    4  LoadGlobal r8, g15 escaped           ; 23:52
+    5  Eq r2, r7, r8                        ; 23:33
+    6  LoadConst r9, "a\u{200d}b"           ; 25:19
+    7  Call r9, @skate.string.string.length ; 25:25
     8  Move r3, r9
-    9  LoadConst r10, "a\u{200e}b\u{61c}"   ; 25:19
-   10  LoadConst r11, "a\u{200e}b\u{61c}"   ; 25:29
-   11  Eq r4, r10, r11                      ; 25:19
-   12  LoadConst r12, "a\u{200f}b"          ; 26:21
-   13  LoadConst r13, "a\u{200f}b"          ; 26:30
-   14  Eq r5, r12, r13                      ; 26:21
-   15  MakeRecord r0, { escapedLength: integer, holeMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }, r1 ; 20:7
+    9  LoadConst r10, "a\u{200e}b\u{61c}"   ; 26:19
+   10  LoadConst r11, "a\u{200e}b\u{61c}"   ; 26:29
+   11  Eq r4, r10, r11                      ; 26:19
+   12  LoadConst r12, "a\u{200f}b"          ; 27:21
+   13  LoadConst r13, "a\u{200f}b"          ; 27:30
+   14  Eq r5, r12, r13                      ; 27:21
+   15  MakeRecord r0, { escapedLength: integer, interpolationMatchesEscape: boolean, joinerLength: integer, markInString: boolean, markInTemplate: boolean }, r1 ; 21:7
    16  Return r0
 
 fn index.escaped (src/index.sk8) params=0 captures=0 frame=1
@@ -30,11 +30,11 @@ fn index.escaped (src/index.sk8) params=0 captures=0 frame=1
     0  LoadConst r0, "x\u{202e}y"           ; 9:20
     1  Return r0
 
-fn index.inHole (src/index.sk8) params=0 captures=0 frame=5
+fn index.inInterpolation (src/index.sk8) params=0 captures=0 frame=5
     ; () => Result<string, $Error>
-    0  LoadConst r2, "x"                    ; 12:19
-    1  LoadConst r3, "\u{202e}"             ; 12:22
-    2  ConcatStr r1, r2, r3                 ; 12:19
+    0  LoadConst r2, "x"                    ; 13:28
+    1  LoadConst r3, "\u{202e}"             ; 13:31
+    2  ConcatStr r1, r2, r3                 ; 13:28
     3  LoadConst r4, "y"
     4  ConcatStr r0, r1, r4
     5  Return r0

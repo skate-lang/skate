@@ -162,8 +162,8 @@ fn every_suggested_fix_can_be_applied() {
     let mut failures: Vec<String> = Vec::new();
     // Which codes were reached, so the waiver file can't go stale.
     let mut reached: BTreeSet<String> = BTreeSet::new();
-    // Codes whose suggestion spells out a hole, counted so the number is
-    // visible rather than silently excused.
+    // Codes whose suggestion spells out an interpolation, counted so the
+    // number is visible rather than silently excused.
     let mut advisory: BTreeMap<String, usize> = BTreeMap::new();
 
     // Each project is checked, fixed and checked again on its own core,

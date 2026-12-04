@@ -1,13 +1,13 @@
 //! SQL templates: `` sql`SELECT * FROM users WHERE id = {id}` ``.
 //!
-//! `crate::sql` tokenizes the template and says where each hole sits;
-//! here each hole's value is checked for its place and lowered: a query
-//! is spliced in, a value bound, a `string` quoted as an identifier or
-//! written as a sort direction. Nothing a program computes ever becomes
-//! SQL text except through those last two, which can't change what the
-//! query does.
+//! `crate::sql` tokenizes the template and says where each interpolation
+//! sits; here each interpolation's value is checked for its place and
+//! lowered: a query is spliced in, a value bound, a `string` quoted as an
+//! identifier or written as a sort direction. Nothing a program computes
+//! ever becomes SQL text except through those last two, which can't change
+//! what the query does.
 
-use super::templates::{Language, Placeholders, Source, hole_value, place, sources};
+use super::templates::{Language, Placeholders, Source, place, read_interpolation_value, sources};
 use super::*;
 use crate::ir::SqlPart;
 use crate::sql::{Item, Place, Segment, SqlError, tokenize};
@@ -48,7 +48,7 @@ impl Checker<'_> {
             .iter()
             .map(|source| match source {
                 Source::Text { text, .. } => Segment::Text(text),
-                Source::Hole(_) => Segment::Hole,
+                Source::Interpolation(_) => Segment::Interpolation,
                 Source::Placeholder(..) => Segment::Placeholder,
             })
             .collect();
@@ -59,8 +59,8 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(diagnostic);
             }
             for source in &sources {
-                if let Source::Hole(hole) = source
-                    && let Some(value) = hole_value(hole)
+                if let Source::Interpolation(interpolation) = source
+                    && let Some(value) = read_interpolation_value(interpolation)
                 {
                     let _ = self.infer(&value);
                 }
@@ -80,11 +80,11 @@ impl Checker<'_> {
                         parts.push(SqlPart::Placeholder(name.clone()));
                     }
                 }
-                Item::Hole { segment, place } => {
-                    let Source::Hole(child) = &sources[segment] else {
+                Item::Interpolation { segment, place } => {
+                    let Source::Interpolation(child) = &sources[segment] else {
                         continue;
                     };
-                    match self.sql_hole(child, place, &mut params) {
+                    match self.check_sql_interpolation(child, place, &mut params) {
                         Some(part) => parts.push(part),
                         None => failed = true,
                     }
@@ -99,14 +99,14 @@ impl Checker<'_> {
         self.make(node, ExprKind::Sql(parts), ty)
     }
 
-    /// A hole's value, checked for its place.
-    fn sql_hole(
+    /// An interpolation's value, checked for its place.
+    fn check_sql_interpolation(
         &mut self,
         child: &SyntaxNode,
         place: Place,
         params: &mut Placeholders,
     ) -> Option<SqlPart> {
-        let node = hole_value(child)?;
+        let node = read_interpolation_value(child)?;
         let value = self.infer(&node);
         if self.sig.types.involves_error(value.ty) {
             return None;
@@ -188,9 +188,9 @@ impl Checker<'_> {
     ///
     /// Every member must be [`Checker::bindable`], which a test in this
     /// file checks: the two lists are what a placeholder *accepts* and
-    /// what a hole *can bind*, and a type added to one and not the other
-    /// would be accepted by `render` and then refused -- or worse, bound
-    /// by a driver that was never told how.
+    /// what an interpolation *can bind*, and a type added to one and not
+    /// the other would be accepted by `render` and then refused -- or
+    /// worse, bound by a driver that was never told how.
     pub(super) fn bindable_values(&mut self) -> TypeId {
         let types = &mut self.sig.types;
         let integer = types.intern(TypeKind::Int(IntKind::S64));

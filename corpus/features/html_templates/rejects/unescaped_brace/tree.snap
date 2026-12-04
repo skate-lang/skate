@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not a hole in `<style>` and an unknown name"
+description: "CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not an interpolation in `<style>` and an unknown name"
 ---
 SOURCE_FILE
-  COMMENT "// feature: CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not a hole in `<style>` and an unknown name"
+  COMMENT "// feature: CSS written with a bare `{` in a template is one error, saying a literal `{` is written `\\{`, not an interpolation in `<style>` and an unknown name"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -60,8 +60,8 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<style>body "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           WHITESPACE " "
           NAME_REF
             IDENT "margin"
@@ -70,7 +70,7 @@ SOURCE_FILE
             WHITESPACE " "
             INT_NUMBER "0"
           WHITESPACE " "
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</style>"
         TEMPLATE_END "`"

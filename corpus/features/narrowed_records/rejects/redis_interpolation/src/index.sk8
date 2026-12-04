@@ -1,0 +1,12 @@
+// feature: a record held as an anonymous record type can't go in a `redis` interpolation, so a field it holds and the type doesn't list never reaches a command
+// describes: "@skate.redis.sk8"
+// expect: error E0698
+
+import @skate.redis [redis, RedisCommand];
+
+type User = { name: string, passwordHash: string };
+
+export constant setProfile = (user: { name: string }): RedisCommand => redis`HSET profile {user}`;
+
+export constant main = (): RedisCommand =>
+    setProfile(User({ name: 'ann', passwordHash: 'SECRET' }));

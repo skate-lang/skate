@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template holes, an operator's operands, a method's receiver before its arguments, a function value before its arguments, a value before its index, and an assignment's index before its value"
+description: "expressions are evaluated left to right, in the order written: a record's fields, a constructor's, a spread's overrides, nested records, positional and named arguments, then the defaults left out, array items, a map's entries, template interpolations, an operator's operands, a method's receiver before its arguments, a function value before its arguments, a value before its index, and an assignment's index before its value"
 ---
 global g15 log: Shared<string> = index.log
 
@@ -62,7 +62,7 @@ fn index.pick(): (text: string) => string {
     return closure index.pick#1 []
 }
 
-fn index.main(): { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, holes: string, index: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string } {
+fn index.main(): { arguments: string, array: string, assignment: string, callee: string, constructor: string, defaults: string, index: string, interpolations: string, map: string, method: string, named: string, nested: string, operands: string, record: string, spread: string, values: string } {
     let record%2: { first: string, second: string } = {
         let written%0: string = call index.mark("second")
         let written%1: string = call index.mark("first")
@@ -115,8 +115,8 @@ fn index.main(): { arguments: string, array: string, assignment: string, callee:
         record { written%33, written%32 }
     }, type { first: string, second: string })
     let fromMap%35: string = call index.taken()
-    let holes%36: string = add(call index.mark("p"), call index.mark("q"))
-    let fromHoles%37: string = call index.taken()
+    let interpolations%36: string = add(call index.mark("p"), call index.mark("q"))
+    let fromInterpolations%37: string = call index.taken()
     let operands%38: string = add(call index.mark("left"), call index.mark("right"))
     let fromOperands%39: string = call index.taken()
     let opened%40: string = call index.Box.open(call index.boxed(), call index.mark("argument"))
@@ -143,7 +143,7 @@ fn index.main(): { arguments: string, array: string, assignment: string, callee:
     }, ""), or_else({
         let entry%54: Result<string, MissingKey> = get(map%34, "first")
         if(is_failure(entry%54), coerce(null to string | null), coerce(unwrap_ok(entry%54) to string | null))
-    }, ""), holes%36, operands%38, opened%40, called%42, indexed%45, or_else({
+    }, ""), interpolations%36, operands%38, opened%40, called%42, indexed%45, or_else({
         let entry%55: Result<string, IndexOutOfRange> = get(slots%51, 1: integer)
         if(is_failure(entry%55), coerce(null to string | null), coerce(unwrap_ok(entry%55) to string | null))
     }, ""), add(popped%50.a#0, to_text(call @skate.array.$Item[].length(popped%50.b#1)))]: string[], "/")
@@ -157,14 +157,14 @@ fn index.main(): { arguments: string, array: string, assignment: string, callee:
         let written%63: string = fromDefaults%29
         let written%64: string = fromArray%31
         let written%65: string = fromMap%35
-        let written%66: string = fromHoles%37
+        let written%66: string = fromInterpolations%37
         let written%67: string = fromOperands%39
         let written%68: string = fromMethod%41
         let written%69: string = fromCallee%43
         let written%70: string = fromIndex%46
         let written%71: string = fromAssignment%52
         let written%72: string = values%56
-        record { written%61, written%64, written%71, written%69, written%58, written%63, written%66, written%70, written%65, written%68, written%62, written%60, written%67, written%57, written%59, written%72 }
+        record { written%61, written%64, written%71, written%69, written%58, written%63, written%70, written%66, written%65, written%68, written%62, written%60, written%67, written%57, written%59, written%72 }
     }
 }
 

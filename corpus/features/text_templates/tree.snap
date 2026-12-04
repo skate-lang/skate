@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "what a text template's holes show, and how templates are combined"
+description: "what a text template's interpolations show, and how templates are combined"
 ---
 SOURCE_FILE
-  COMMENT "// feature: what a text template's holes show, and how templates are combined"
+  COMMENT "// feature: what a text template's interpolations show, and how templates are combined"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -98,15 +98,15 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "Money("
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           FIELD_EXPR
             NAME_REF
               IDENT "self"
             DOT "."
             NAME_REF
               IDENT "cents"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT ")"
         TEMPLATE_END "`"
@@ -186,32 +186,32 @@ SOURCE_FILE
       WHITESPACE "\n    "
       TEMPLATE_LITERAL
         TEMPLATE_START "`"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "count"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT " "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "price"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT " "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "ratio"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT " "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "ready"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -260,11 +260,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "before"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "missing"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "|after"
         TEMPLATE_END "`"
@@ -273,11 +273,13 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// The only escapes are a backtick, `\\{` and a backslash; a `}` outside"
     WHITESPACE "\n"
-    COMMENT "// a hole is literal, and so is every other backslash: `\\d` is two"
+    COMMENT "// an interpolation is literal, and so is every other backslash: `\\d` is"
     WHITESPACE "\n"
-    COMMENT "// characters. `\\n` would be too, and a warning (L0024), so a backslash"
+    COMMENT "// two characters. `\\n` would be too, and a warning (L0024), so a"
     WHITESPACE "\n"
-    COMMENT "// meant before an `n` is doubled, and a line break is a string's."
+    COMMENT "// backslash meant before an `n` is doubled, and a line break is a"
+    WHITESPACE "\n"
+    COMMENT "// string's."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -308,7 +310,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A string's `'\\n'` is a line break, so a template holds one in a hole."
+    COMMENT "// A string's `'\\n'` is a line break, so a template holds one in an"
+    WHITESPACE "\n"
+    COMMENT "// interpolation."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -336,11 +340,11 @@ SOURCE_FILE
           TEMPLATE_START "`"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "one"
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             LITERAL
               STRING "'\\n'"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "two"
           TEMPLATE_END "`"
@@ -352,7 +356,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Templates combine through holes and with `+`."
+    COMMENT "// Templates combine through interpolations and with `+`."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -400,11 +404,11 @@ SOURCE_FILE
       BIN_EXPR
         TEMPLATE_LITERAL
           TEMPLATE_START "`"
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             NAME_REF
               IDENT "first"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT " and "
           TEMPLATE_END "`"
@@ -413,20 +417,22 @@ SOURCE_FILE
         WHITESPACE " "
         TEMPLATE_LITERAL
           TEMPLATE_START "`"
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             NAME_REF
               IDENT "second"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// An array isn't shown in a hole, so the items are turned into text and"
+    COMMENT "// An array isn't shown in an interpolation, so the items are turned"
     WHITESPACE "\n"
-    COMMENT "// joined. `join` belongs to `string[]`, so items that aren't text go"
+    COMMENT "// into text and joined. `join` belongs to `string[]`, so items that"
     WHITESPACE "\n"
-    COMMENT "// through a hole of their own first -- which is what E0600 suggests."
+    COMMENT "// aren't text go through an interpolation of their own first -- which"
+    WHITESPACE "\n"
+    COMMENT "// is what E0600 suggests."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -479,8 +485,8 @@ SOURCE_FILE
       WHITESPACE "\n    "
       TEMPLATE_LITERAL
         TEMPLATE_START "`"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             FIELD_EXPR
               CALL_EXPR
@@ -505,11 +511,11 @@ SOURCE_FILE
                     WHITESPACE " "
                     TEMPLATE_LITERAL
                       TEMPLATE_START "`"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "item"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
                   R_PAREN ")"
               DOT "."
@@ -520,11 +526,11 @@ SOURCE_FILE
               LITERAL
                 STRING "', '"
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT " "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             FIELD_EXPR
               CALL_EXPR
@@ -549,11 +555,11 @@ SOURCE_FILE
                     WHITESPACE " "
                     TEMPLATE_LITERAL
                       TEMPLATE_START "`"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "item"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
                   R_PAREN ")"
               DOT "."
@@ -564,7 +570,7 @@ SOURCE_FILE
               LITERAL
                 STRING "'/'"
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -614,11 +620,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<li>"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "name"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</li>"
         TEMPLATE_END "`"
@@ -650,8 +656,8 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "row: "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             NAME_REF
               IDENT "listItem"
@@ -660,7 +666,7 @@ SOURCE_FILE
               LITERAL
                 STRING "'Ada & co'"
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -669,7 +675,7 @@ SOURCE_FILE
     WHITESPACE "\n"
     COMMENT "// finished thing yet (see `rejects/unfilled_markup`); a *text*"
     WHITESPACE "\n"
-    COMMENT "// template in a hole is the exception, and merges instead."
+    COMMENT "// template in an interpolation is the exception, and merges instead."
     WHITESPACE "\n"
     EXPORT_KW "export"
     WHITESPACE " "
@@ -850,8 +856,8 @@ SOURCE_FILE
             WHITESPACE " "
             TEMPLATE_LITERAL
               TEMPLATE_START "`"
-              TEMPLATE_HOLE
-                HOLE_START "{"
+              TEMPLATE_INTERPOLATION
+                INTERPOLATION_START "{"
                 CALL_EXPR
                   NAME_REF
                     IDENT "Money"
@@ -870,7 +876,7 @@ SOURCE_FILE
                       WHITESPACE " "
                       R_CURLY "}"
                     R_PAREN ")"
-                HOLE_END "}"
+                INTERPOLATION_END "}"
               TEMPLATE_END "`"
           COMMA ","
           WHITESPACE "\n    "

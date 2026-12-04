@@ -318,7 +318,8 @@ impl Formatter {
             }
         }
         // As written, except that the names in it (a placeholder's, or
-        // one in a hole) are written composed, as everywhere else.
+        // one in an interpolation) are written composed, as everywhere
+        // else.
         let (from, to) = (first.text_range().start(), last.text_range().end());
         let written: String = node
             .descendants_with_tokens()

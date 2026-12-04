@@ -1,6 +1,6 @@
-// HTML templates: each hole is escaped for where it is, `Html` in
-// element text is inserted as markup, and a `boolean` or `null` that is
-// a whole attribute value puts the attribute in or leaves it out.
+// HTML templates: each interpolation is escaped for where it is, `Html`
+// in element text is inserted as markup, and a `boolean` or `null` that
+// is a whole attribute value puts the attribute in or leaves it out.
 
 import @skate.html [html, Html];
 
@@ -28,7 +28,7 @@ constant users = [
     }),
 ];
 
-export constant holes = (): Html[] => [
+export constant showInterpolations = (): Html[] => [
     html`<p>{'<script>alert(1)</script>'}</p>`,
     html`<p title="{'" onmouseover="alert(1)'}">{1} + {2.50}, {true}, {null}</p>`,
     html`<a href="/search?q={'a b&c=d#e'}&page={2}">search</a>`,
@@ -57,6 +57,6 @@ export constant placeholders = (): Html[] => [
 ];
 
 export constant main = (): {
-    holes: Html[],
+    interpolations: Html[],
     placeholders: Html[],
-} => ({ holes: holes(), placeholders: placeholders() });
+} => ({ interpolations: showInterpolations(), placeholders: placeholders() });

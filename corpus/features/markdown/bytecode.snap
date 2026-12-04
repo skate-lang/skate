@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
+description: "`renderMarkdown` turns Markdown into `Html` that goes into an `html` interpolation and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel=\"nofollow ugc\"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text"
 ---
 global g15 readme = index.readme
 global g16 untrusted = index.untrusted
@@ -22,7 +22,7 @@ fn index.linesOf (src/index.sk8) params=1 captures=0 frame=10
    11  Return r4
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=76
-    ; () => { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }
+    ; () => { escapedOnce: string[], inInterpolation: string[], inPage: string[], neutralised: string[] }
     ; r0=arg0 r1=arg1 r2=arg2 r3=arg3 r4=arg4 r5=article r6=arg0 r7=arg1 r8=arg0 r9=arg1 r10=arg2 r11=arg3 r12=arg4 r13=page r14=lines r15=arg0 r16=arg1 r17=arg2 r18=arg3 r19=arg4 r20=arg0 r21=arg1 r22=arg2 r23=arg3 r24=arg4 r25=written r26=written r27=written r28=written
     0  LoadConst r30, "<article>"           ; 26:24
     1  LoadGlobal r0, g15 readme            ; 26:54
@@ -94,8 +94,8 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=76
    67  Move r29, r13                        ; 28:30
    68  Call r29, index.linesOf              ; 28:22
    69  Move r14, r29
-   70  Move r30, r5                         ; 30:25
-   71  Call r30, index.linesOf              ; 30:17
+   70  Move r30, r5                         ; 30:34
+   71  Call r30, index.linesOf              ; 30:26
    72  Move r25, r30
    73  Copy r31, r14                        ; 31:17
    74  Copy r34, r14                        ; 31:29
@@ -169,10 +169,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=76
   142  Call r56, index.linesOf              ; 34:22
   143  Move r28, r56
   144  Move r72, r27                        ; 33:22
-  145  Move r73, r25                        ; 30:17
+  145  Move r73, r25                        ; 30:26
   146  Move r74, r26                        ; 31:17
   147  Move r75, r28                        ; 34:22
-  148  MakeRecord r29, { escapedOnce: string[], inHole: string[], inPage: string[], neutralised: string[] }, r72 ; 29:12
+  148  MakeRecord r29, { escapedOnce: string[], inInterpolation: string[], inPage: string[], neutralised: string[] }, r72 ; 29:12
   149  Return r29
 
 fn index.readme (src/index.sk8) params=0 captures=0 frame=1

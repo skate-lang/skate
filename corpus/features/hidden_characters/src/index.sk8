@@ -1,6 +1,6 @@
 // feature: a hidden character is written as an escape, the direction marks are text in strings and comments
 // describes: "language/syntax"
-// expect: { escapedLength: 3, holeMatchesEscape: true, joinerLength: 3, markInString: true, markInTemplate: true }
+// expect: { escapedLength: 3, interpolationMatchesEscape: true, joinerLength: 3, markInString: true, markInTemplate: true }
 
 // A direction mark keeps right-to-left text in order, as in this
 // comment: שלום‏ means hello.
@@ -8,18 +8,19 @@
 // A direction control is written as an escape, which shows.
 constant escaped = 'x\u{202E}y';
 
-// A template has no escapes, so a hole holds a string that has one.
-constant inHole = `x{'\u{202E}'}y`;
+// A template has no escapes, so an interpolation holds a string that
+// has one.
+constant inInterpolation = `x{'\u{202E}'}y`;
 
 export constant main = (): {
     escapedLength: integer,
-    holeMatchesEscape: boolean,
+    interpolationMatchesEscape: boolean,
     joinerLength: integer,
     markInString: boolean,
     markInTemplate: boolean,
 } => ({
     escapedLength: escaped.length,
-    holeMatchesEscape: inHole == escaped,
+    interpolationMatchesEscape: inInterpolation == escaped,
     // A joiner is text in a string, and counts.
     joinerLength: 'a‍b'.length,
     markInString: 'a‎b؜' == 'a\u{200E}b\u{61C}',

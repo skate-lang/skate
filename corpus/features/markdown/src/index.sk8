@@ -1,6 +1,6 @@
-// feature: `renderMarkdown` turns Markdown into `Html` that fills an `html` hole and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel="nofollow ugc"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text
+// feature: `renderMarkdown` turns Markdown into `Html` that goes into an `html` interpolation and a `Page` body as markup, not escaped again, with `&` escaped once; a link to another site gets `rel="nofollow ugc"` and one on this site none; `topHeading` moves every heading down and stops at `<h6>`; raw HTML and a `javascript:` link come out as text
 // describes: "@skate.markdown.sk8"
-// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inHole: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href="https://example.com" rel="nofollow ugc">a link</a> and <a href="/docs">a page</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href="https://example.com" rel="nofollow ugc">a link</a> and <a href="/docs">a page</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }
+// expect: { escapedOnce: ['<p>Tom &amp; Jerry &amp; co</p>', ''], inInterpolation: ['<article><h2>Read me</h2>', '<p>Some <em>words</em> and <a href="https://example.com" rel="nofollow ugc">a link</a> and <a href="/docs">a page</a>.</p>', '<h6>Deep</h6>', '</article>'], inPage: ['<body>', '<h1>Read me</h1>', '<p>Some <em>words</em> and <a href="https://example.com" rel="nofollow ugc">a link</a> and <a href="/docs">a page</a>.</p>', '<h6>Deep</h6>', '', '</body>'], neutralised: ['<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>', '<p>x and 1 &lt; 2</p>', ''] }
 
 import @skate.html [Html, html, Page];
 import @skate.markdown [renderMarkdown];
@@ -18,7 +18,7 @@ constant linesOf = (markup: Html): string[] => `{markup}`.split('\n');
 
 export constant main = (): {
     escapedOnce: string[],
-    inHole: string[],
+    inInterpolation: string[],
     inPage: string[],
     neutralised: string[],
 } => {
@@ -27,7 +27,7 @@ export constant main = (): {
     constant page = Page.create().finish({ title: 'Read me', body: renderMarkdown(readme) });
     constant lines = linesOf(page);
     return {
-        inHole: linesOf(article),
+        inInterpolation: linesOf(article),
         inPage: lines.slice(lines.indexOf('<body>') ?? 0, lines.length - 1),
         // `&` written as itself and as an entity: each is `&amp;` once.
         escapedOnce: linesOf(renderMarkdown('Tom & Jerry &amp; co')),

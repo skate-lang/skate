@@ -19,9 +19,9 @@ constant sent = (headers: Headers): Request => Request({
     params: {},
 });
 
-// A property, so it is read without `()`. `none` for `null`, because a
-// hole renders `null` as nothing at all and the witness could then not
-// tell an unrecognised type from an empty answer.
+// A property, so it is read without `()`. `none` for `null`, because an
+// interpolation renders `null` as nothing at all and the witness could
+// then not tell an unrecognised type from an empty answer.
 constant format = (headers: Headers): string => {
     constant found: BodyFormat | null = sent(headers).bodyFormat;
     return (found == null) ? 'none' : `{found}`;

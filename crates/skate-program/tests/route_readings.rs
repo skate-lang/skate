@@ -80,8 +80,8 @@ fn routes_read_straight_from_the_path_read_what_their_regex_does() {
             let vm = run.vm_mut();
             let mut taken = 0;
             let mut refused = 0;
-            for (route, shape, holes) in &direct {
-                for path in fill(shape, *holes) {
+            for (route, shape, parameters) in &direct {
+                for path in fill(shape, *parameters) {
                     let (directly, by_regex) =
                         skate_std::read_both_ways(vm, route, &path).expect("read");
                     let Some(directly) = directly else {
@@ -102,8 +102,8 @@ fn routes_read_straight_from_the_path_read_what_their_regex_does() {
                 taken > 90 && refused > 40,
                 "{taken} taken, {refused} refused"
             );
-            for (route, shape, holes) in &matched {
-                let path = fill(shape, *holes).next().expect("a path");
+            for (route, shape, parameters) in &matched {
+                let path = fill(shape, *parameters).next().expect("a path");
                 let (directly, _) = skate_std::read_both_ways(vm, route, &path).expect("read");
                 assert!(directly.is_none(), "{shape} is read directly");
             }
@@ -113,22 +113,22 @@ fn routes_read_straight_from_the_path_read_what_their_regex_does() {
         .expect("the readings agreed");
 }
 
-/// Every path `shape` makes with each of its `holes` filled from
-/// [`TEXTS`], each hole in turn taking every text while the others
-/// take `42`, and for one hole, every text.
-fn fill(shape: &str, holes: usize) -> impl Iterator<Item = String> {
+/// Every path `shape` makes with each of its `parameters` filled from
+/// [`TEXTS`], each parameter in turn taking every text while the others
+/// take `42`, and for one parameter, every text.
+fn fill(shape: &str, parameters: usize) -> impl Iterator<Item = String> {
     let shape = shape.to_string();
     let mut paths = Vec::new();
-    if holes == 0 {
+    if parameters == 0 {
         paths.push(shape.clone());
     }
-    for hole in 0..holes {
+    for parameter in 0..parameters {
         for text in TEXTS {
             let mut path = String::new();
             let mut at = 0;
             for (i, piece) in shape.split("{}").enumerate() {
                 if i > 0 {
-                    path.push_str(if at == hole { text } else { "42" });
+                    path.push_str(if at == parameter { text } else { "42" });
                     at += 1;
                 }
                 path.push_str(piece);

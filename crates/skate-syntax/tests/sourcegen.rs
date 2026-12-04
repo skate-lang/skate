@@ -108,8 +108,14 @@ const TOKENS: &[(&str, &str)] = &[
         "TEMPLATE_TEXT",
         "Literal text inside a template; escapes kept raw.",
     ),
-    ("HOLE_START", "The `{` opening a hole in a template."),
-    ("HOLE_END", "The `}` closing a hole in a template."),
+    (
+        "INTERPOLATION_START",
+        "The `{` opening an interpolation in a template.",
+    ),
+    (
+        "INTERPOLATION_END",
+        "The `}` closing an interpolation in a template.",
+    ),
     ("PLACEHOLDER", "A deferred placeholder: `{$name}`."),
     (
         "TEMPLATE_END",

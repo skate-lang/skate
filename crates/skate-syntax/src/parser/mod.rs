@@ -180,7 +180,7 @@ impl<'t> Parser<'t> {
     }
 
     /// Whether a lexer error lies on the line before `offset`, or runs up
-    /// to it: an unclosed string, template or hole there may have
+    /// to it: an unclosed string, template or interpolation there may have
     /// swallowed what should have come next.
     pub(crate) fn lexer_error_reaches(&self, offset: usize) -> bool {
         let line_start = self.lexed.source()[..offset]

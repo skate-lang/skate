@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a hole that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
+description: "an interpolation that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a hole that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
+  COMMENT "// feature: an interpolation that is the whole body of a `<script>` typed `application/json` or `application/ld+json` takes plain data and writes it as JSON, with `<`, `>`, `&`, U+2028 and U+2029 written `\\uXXXX`, so no value can end the script and the JSON reads back as the value"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -111,9 +111,11 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// JSON-LD as it's usually written: the hole on a line of its own, under"
+    COMMENT "// JSON-LD as it's usually written: the interpolation on a line of its"
     WHITESPACE "\n"
-    COMMENT "// a type in any case. JSON's whitespace around the hole is kept."
+    COMMENT "// own, under a type in any case. JSON's whitespace around the"
+    WHITESPACE "\n"
+    COMMENT "// interpolation is kept."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -152,11 +154,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<script type=\"Application/LD+JSON\">\n  "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "recipe"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\n</script>"
         TEMPLATE_END "`"
@@ -212,11 +214,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<script type=\"application/json\" id=\"ids\">"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "ids"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</script>"
         TEMPLATE_END "`"
@@ -276,11 +278,11 @@ SOURCE_FILE
                 FIELD_EXPR
                   TEMPLATE_LITERAL
                     TEMPLATE_START "`"
-                    TEMPLATE_HOLE
-                      HOLE_START "{"
+                    TEMPLATE_INTERPOLATION
+                      INTERPOLATION_START "{"
                       NAME_REF
                         IDENT "page"
-                      HOLE_END "}"
+                      INTERPOLATION_END "}"
                     TEMPLATE_END "`"
                   DOT "."
                   NAME_REF
@@ -581,11 +583,11 @@ SOURCE_FILE
                   FIELD_EXPR
                     TEMPLATE_LITERAL
                       TEMPLATE_START "`"
-                      TEMPLATE_HOLE
-                        HOLE_START "{"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
                         NAME_REF
                           IDENT "page"
-                        HOLE_END "}"
+                        INTERPOLATION_END "}"
                       TEMPLATE_END "`"
                     DOT "."
                     NAME_REF

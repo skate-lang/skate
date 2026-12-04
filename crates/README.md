@@ -53,7 +53,7 @@ can be read side by side.
 | Crate | What it's for |
 |---|---|
 | [skate-std](skate-std/README.md) | The body of every `native` std function, the grants that limit them, and their process-wide state (pools, caches). |
-| [skate-html](skate-html/README.md) | HTML templates: the strict parser, hole contexts, escaping and the URL check. |
+| [skate-html](skate-html/README.md) | HTML templates: the strict parser, interpolation contexts, escaping and the URL check. |
 | [skate-mf2](skate-mf2/README.md) | Message catalogs (`.mf2`, MessageFormat 2) and locale data. |
 | [skate-route](skate-route/README.md) | Route patterns: parsing, matching, specificity; shared by the checker and the runtime. |
 | [skate-resp](skate-resp/README.md) | RESP3, the Redis protocol, decoded under limits. |

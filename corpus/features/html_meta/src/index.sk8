@@ -1,4 +1,4 @@
-// feature: a `<meta>` tag takes holes as any element does, escaped as attribute values, whatever its `name` or `property`; only `content` with `http-equiv` is fixed
+// feature: a `<meta>` tag takes interpolations as any element does, escaped as attribute values, whatever its `name` or `property`; only `content` with `http-equiv` is fixed
 // describes: "language/templates"
 // expect: { csrf: '<meta name="csrf-token" content="a+b/c=" />', named: '<meta name="robots" content="noindex, nofollow" />', openGraph: '<meta property="og:title" content="Tom &amp; &#34;Jerry&#34; &lt;3 �" />', refresh: '<meta http-equiv="refresh" content="300" />', themeColor: '<meta name="theme-color" content="#0a0b0c" />', twitter: '<meta content="it&#39;s &gt; here" name="twitter:title" />' }
 
@@ -17,7 +17,7 @@ constant csrf = (token: string): Html => html`<meta name="csrf-token" content="{
 constant themeColor = (colour: string): Html =>
     html`<meta name="theme-color" content="{colour}" />`;
 
-// The name may be a hole of any text too.
+// The name may be an interpolation of any text too.
 constant named = (name: string, content: string): Html =>
     html`<meta name="{name}" content="{content}" />`;
 

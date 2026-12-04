@@ -1,15 +1,15 @@
-//! Templates: `` `Hello {name}` `` with holes, and `{$name}`
+//! Templates: `` `Hello {name}` `` with interpolations, and `{$name}`
 //! placeholders filled later by `.fill({ … })`.
 //!
 //! The template languages share this: a language parses its template
-//! and decides what each hole and placeholder accepts (text here, HTML in
-//! `html.rs`); holes, `+` and `join` merge open placeholders by name, and
-//! `fill` fills them.
+//! and decides what each interpolation and placeholder accepts (text here,
+//! HTML in `html.rs`); interpolations, `+` and `join` merge open
+//! placeholders by name, and `fill` fills them.
 //!
 //! A text template with no open placeholders is a `string` (`Text<{}>`),
-//! built by joining its text and its holes' values as text. One with
-//! placeholders is a `Text<{ … }>` value the VM keeps in parts until it's
-//! rendered. HTML is the same with `Html<{ … }>`.
+//! built by joining its text and its interpolations' values as text. One
+//! with placeholders is a `Text<{ … }>` value the VM keeps in parts until
+//! it's rendered. HTML is the same with `Html<{ … }>`.
 
 use super::*;
 use crate::ir::{Filling, TemplatePart};
@@ -101,18 +101,18 @@ impl Checker<'_> {
                     failed |= !self.merge_placeholder(&mut params, &name, displayable, &child);
                     parts.push(TemplatePart::Placeholder(name, None));
                 }
-                TEMPLATE_HOLE => {
-                    let Some(value) = hole_value(&child) else {
+                TEMPLATE_INTERPOLATION => {
+                    let Some(value) = read_interpolation_value(&child) else {
                         continue;
                     };
                     let lowered = self.infer(&value);
-                    // A text template in a hole is still being built, so
-                    // its placeholders become this one's. A template of
-                    // another language isn't: it is a finished thing being
-                    // shown, so it has to be finished, and `shown_as_text`
-                    // shows it as its own text. (A query's placeholders in
-                    // particular are values it will bind, not text to
-                    // splice.)
+                    // A text template in an interpolation is still being
+                    // built, so its placeholders become this one's. A
+                    // template of another language isn't: it is a finished
+                    // thing being shown, so it has to be finished, and
+                    // `shown_as_text` shows it as its own text. (A query's
+                    // placeholders in particular are values it will bind,
+                    // not text to splice.)
                     let language = Language::of(&self.sig.types, lowered.ty).map(|(l, _)| l);
                     if language == Some(Language::Text)
                         && let Some(open) = self.open_placeholders(lowered.ty)
@@ -307,8 +307,8 @@ impl Checker<'_> {
     }
 
     /// The open placeholders of a template of `language` (for HTML, also
-    /// an array of pages, or either or `null`, as a hole takes them), or
-    /// `None` when `ty` isn't one.
+    /// an array of pages, or either or `null`, as an interpolation takes
+    /// them), or `None` when `ty` isn't one.
     fn same_language_open(&mut self, language: Language, ty: TypeId) -> Option<Vec<Field>> {
         let null = self.sig.types.null;
         let members: Vec<TypeId> = self
@@ -487,7 +487,7 @@ impl Checker<'_> {
             .unwrap_or_else(|| node.clone());
         // What's left open: what it wasn't given, and then the open
         // placeholders of any template of its own language it was given,
-        // merged by name as a hole merges them.
+        // merged by name as an interpolation merges them.
         let mut rest = Placeholders::default();
         for p in open
             .iter()
@@ -556,12 +556,12 @@ impl Checker<'_> {
                 });
                 continue;
             }
-            // A template of the same language is put in as code, as in a
-            // hole, and brings its open placeholders. What the placeholder
-            // was declared to take is checked against it as if finished:
-            // `Html` takes any page, and its placeholders stay open.
-            // (Finished text and pages are shown as they always were; a
-            // query is never a value to bind, so even a finished one is
+            // A template of the same language is put in as code, as in an
+            // interpolation, and brings its open placeholders. What the
+            // placeholder was declared to take is checked against it as if
+            // finished: `Html` takes any page, and its placeholders stay
+            // open. (Finished text and pages are shown as they always were;
+            // a query is never a value to bind, so even a finished one is
             // spliced.)
             let merging = self
                 .same_language_open(language, field.ty)
@@ -671,8 +671,8 @@ impl Checker<'_> {
         }
     }
 
-    /// A value as text, the way a template hole shows it; `None` (with a
-    /// diagnostic) when its type can't be shown.
+    /// A value as text, the way a template interpolation shows it; `None`
+    /// (with a diagnostic) when its type can't be shown.
     pub(super) fn shown_as_text(&mut self, value: Expr, node: &SyntaxNode) -> Option<Expr> {
         let span = value.span;
         let string = self.sig.types.string;
@@ -705,7 +705,7 @@ impl Checker<'_> {
             // and `boolean`'s `@toString`, since they are its own types
             // and have no file to declare a hook in. One with
             // placeholders still open is not a finished thing to show:
-            // in a hole of its own language it is merged into the
+            // in an interpolation of its own language it is merged into the
             // template being built, and anywhere else it is refused.
             TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params)
                 if params == self.sig.types.empty_record =>
@@ -774,10 +774,11 @@ impl Checker<'_> {
         None
     }
 
-    /// What to put in a hole that holds a template with placeholders
-    /// still open. Only a text template's are merged into the hole's own
-    /// (it is the same language, so it is still being built); every other
-    /// template is a finished thing being shown, and has to be finished.
+    /// What to put in an interpolation that holds a template with
+    /// placeholders still open. Only a text template's are merged into the
+    /// interpolation's own (it is the same language, so it is still being
+    /// built); every other template is a finished thing being shown, and
+    /// has to be finished.
     fn unfilled_hint(&mut self, kind: &TypeKind, params: TypeId) -> String {
         let names: Vec<String> = self
             .sig
@@ -803,8 +804,8 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether a value of this type can be shown in a hole at all: what
-    /// `shown_as_text` accepts, without lowering anything.
+    /// Whether a value of this type can be shown in an interpolation at
+    /// all: what `shown_as_text` accepts, without lowering anything.
     fn showable(&mut self, ty: TypeId) -> bool {
         match self.sig.types.kind(ty).clone() {
             TypeKind::Literal(_)
@@ -826,9 +827,9 @@ impl Checker<'_> {
         }
     }
 
-    /// What to put in a hole that holds an array. Joining the items is
-    /// the fix, but `join` belongs to `string[]` alone, so items that
-    /// aren't text have to be turned into text first -- and items that
+    /// What to put in an interpolation that holds an array. Joining the
+    /// items is the fix, but `join` belongs to `string[]` alone, so items
+    /// that aren't text have to be turned into text first -- and items that
     /// can't be shown at all leave no code to suggest.
     fn array_hint(&mut self, node: &SyntaxNode, item: TypeId) -> String {
         let written = node.text().to_string();
@@ -963,7 +964,7 @@ impl Checker<'_> {
     }
 }
 
-/// What to put in a hole instead of a value of this kind.
+/// What to put in an interpolation instead of a value of this kind.
 fn kind_hint(kind: &TypeKind, shown: &str) -> String {
     match kind {
         TypeKind::Named(..) => format!(
@@ -992,7 +993,7 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
 /// offset, and the letter. Skate's own escapes are passed over, so
 /// `\\n` is a backslash and an `n`, as meant. A string's other escapes
 /// aren't looked for: `\'` and `\"` are as often meant literally, in
-/// JSON or a shell command, and `\u{…}` would be a hole.
+/// JSON or a shell command, and `\u{…}` would be an interpolation.
 fn string_escapes(raw: &str) -> Vec<(usize, char)> {
     let mut found = Vec::new();
     let mut chars = raw.char_indices().peekable();
@@ -1040,23 +1041,24 @@ pub(super) enum Source {
         start: usize,
         escapes: Vec<usize>,
     },
-    Hole(SyntaxNode),
+    Interpolation(SyntaxNode),
     Placeholder(SyntaxNode, String),
 }
 
-/// A hole's expression, or `None` when what's in it isn't one: the parser
-/// reported it (E0154, with `\{` as the fix when it was meant as text),
-/// and checking the pieces would only add errors about names in what is
-/// likely CSS or JSON.
-pub(super) fn hole_value(hole: &SyntaxNode) -> Option<SyntaxNode> {
-    if hole.children().any(|c| c.kind() == ERROR) {
+/// An interpolation's expression, or `None` when what's in it isn't one:
+/// the parser reported it (E0154, with `\{` as the fix when it was meant as
+/// text), and checking the pieces would only add errors about names in what
+/// is likely CSS or JSON.
+pub(super) fn read_interpolation_value(interpolation: &SyntaxNode) -> Option<SyntaxNode> {
+    if interpolation.children().any(|c| c.kind() == ERROR) {
         return None;
     }
-    hole.children().find(|c| is_expr(c.kind()))
+    interpolation.children().find(|c| is_expr(c.kind()))
 }
 
-/// A labelled template's parts, with an empty text between two holes and
-/// at either end so each hole has text on both sides.
+/// A labelled template's parts, with an empty text between two
+/// interpolations and at either end so each interpolation has text on both
+/// sides.
 pub(super) fn sources(node: &SyntaxNode) -> Vec<Source> {
     let mut sources = Vec::new();
     let mut end = usize::from(node.text_range().start());
@@ -1081,9 +1083,9 @@ pub(super) fn sources(node: &SyntaxNode) -> Vec<Source> {
                     escapes,
                 });
             }
-            TEMPLATE_HOLE => {
+            TEMPLATE_INTERPOLATION => {
                 gap(&mut sources, start);
-                sources.push(Source::Hole(child.clone()));
+                sources.push(Source::Interpolation(child.clone()));
             }
             // A pattern's counted repeat written `{2,4}`: the parser
             // reported it (E0169) and it reads as the `\{2,4}` meant.
@@ -1152,7 +1154,7 @@ pub(super) fn place(sources: &[Source], segment: usize, range: &Range<usize>) ->
             }
             at(range.start)..at(end.max(range.end))
         }
-        Source::Hole(node) | Source::Placeholder(node, _) => trimmed_range(node),
+        Source::Interpolation(node) | Source::Placeholder(node, _) => trimmed_range(node),
     }
 }
 

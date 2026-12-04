@@ -9,22 +9,22 @@ fn closer(open: SyntaxKind) -> Option<SyntaxKind> {
         L_PAREN => Some(R_PAREN),
         L_BRACK => Some(R_BRACK),
         L_CURLY => Some(R_CURLY),
-        HOLE_START => Some(HOLE_END),
+        INTERPOLATION_START => Some(INTERPOLATION_END),
         _ => None,
     }
 }
 
 fn is_closer(kind: SyntaxKind) -> bool {
-    matches!(kind, R_PAREN | R_BRACK | R_CURLY | HOLE_END)
+    matches!(kind, R_PAREN | R_BRACK | R_CURLY | INTERPOLATION_END)
 }
 
 /// For each token, the index of its partner bracket, if it has one.
 ///
 /// A closer that doesn't match the innermost open bracket pairs with an
 /// open bracket further out if one matches (abandoning the ones in
-/// between, which stay unpaired); otherwise it stays unpaired itself. Holes
-/// always pair correctly, because the lexer only produces a hole's `}` when
-/// the braces inside it balance.
+/// between, which stay unpaired); otherwise it stays unpaired itself.
+/// Interpolations always pair correctly, because the lexer only produces an
+/// interpolation's `}` when the braces inside it balance.
 pub(super) fn match_brackets(kinds: &[SyntaxKind]) -> Vec<Option<usize>> {
     let mut matching = vec![None; kinds.len()];
     let mut open: Vec<usize> = Vec::new();

@@ -497,14 +497,14 @@ fn missing_annotations_are_one_error_per_function() {
     );
 }
 
-/// The class a hole in CSS should become, as its help writes it, checks
-/// clean once it's put in a template: the help once said
+/// The class an interpolation in CSS should become, as its help writes it,
+/// checks clean once it's put in a template: the help once said
 /// `{isActive ? 'active' : ''}`, which is E0112. The help is read from
 /// the diagnostic, so rewording it can't leave this behind. (The HTML
 /// template cases are in `corpus/features/html_templates`; this needs
 /// the help's text, which a corpus case doesn't assert.)
 #[test]
-fn the_class_offered_for_a_hole_in_css_compiles() {
+fn the_class_offered_for_an_interpolation_in_css_compiles() {
     let analyse_text = |text: &str| {
         let mut program = Program::new();
         program.add_file("index", "src/index.sk8", text.to_string());
@@ -551,11 +551,11 @@ fn the_class_offered_for_a_hole_in_css_compiles() {
     }
 }
 
-/// The fixed `ping` offered for a hole in one compiles in a link: the
-/// help once said to use `src`, which means nothing on a link. (The
+/// The fixed `ping` offered for an interpolation in one compiles in a link:
+/// the help once said to use `src`, which means nothing on a link. (The
 /// rendered help is in `corpus/semantic/err/html_templates`.)
 #[test]
-fn the_ping_offered_for_a_hole_in_ping_compiles() {
+fn the_ping_offered_for_an_interpolation_in_ping_compiles() {
     let analyse_text = |text: &str| {
         let mut program = Program::new();
         program.add_file("index", "src/index.sk8", text.to_string());
@@ -591,12 +591,12 @@ fn the_ping_offered_for_a_hole_in_ping_compiles() {
     );
 }
 
-/// The fixed triggers offered for a hole in `hx-trigger` keep the rest
-/// of the tag as written, and compile: the help once dropped every
+/// The fixed triggers offered for an interpolation in `hx-trigger` keep the
+/// rest of the tag as written, and compile: the help once dropped every
 /// other attribute. (The rendered help is in
 /// `corpus/semantic/err/html_templates`.)
 #[test]
-fn the_triggers_offered_for_a_hole_in_hx_trigger_keep_the_tag() {
+fn the_triggers_offered_for_an_interpolation_in_hx_trigger_keep_the_tag() {
     let analyse_text = |text: &str| {
         let mut program = Program::new();
         program.add_file("index", "src/index.sk8", text.to_string());
@@ -636,11 +636,12 @@ fn the_triggers_offered_for_a_hole_in_hx_trigger_keep_the_tag() {
 }
 
 /// CSS written with a bare `{` is one error, the parser's, leading with
-/// `\{`: it was also a hole in `<style>` (E0636) and an unknown name
-/// `margin` (E0206), and those came first. The checker and the resolver
-/// leave a hole that didn't parse alone, in any template. (The case
-/// that runs it end to end is `corpus/features/html_templates/rejects/
-/// unescaped_brace`, which can only say E0154 is among its errors.)
+/// `\{`: it was also an interpolation in `<style>` (E0636) and an unknown
+/// name `margin` (E0206), and those came first. The checker and the
+/// resolver leave an interpolation that didn't parse alone, in any
+/// template. (The case that runs it end to end is
+/// `corpus/features/html_templates/rejects/ unescaped_brace`, which can
+/// only say E0154 is among its errors.)
 #[test]
 fn a_bare_brace_in_css_is_one_error() {
     let text = "import @skate.html [Html, html];\n\n\

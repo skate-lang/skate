@@ -1,5 +1,5 @@
-//! `html_render` fills every hole context an `html` template accepts
-//! with the fuzzer's text, through the real compiler and VM (the
+//! `html_render` puts the fuzzer's text in every interpolation context
+//! an `html` template accepts, through the real compiler and VM (the
 //! program in `fuzz/html`, compiled once), and reads the page back as a
 //! browser would, with html5ever:
 //!
@@ -9,8 +9,8 @@
 //! - every URL attribute resolves to an allowed scheme (`http`, `https`,
 //!   `mailto`, `tel`) or is the blocked URL, and so does every value an
 //!   SVG animation sets a URL attribute to;
-//! - each hole reads back as the text it was given (a whole URL is only
-//!   checked for its scheme: it is written as a URL, not as text);
+//! - each interpolation reads back as the text it was given (a whole URL is
+//!   only checked for its scheme: it is written as a URL, not as text);
 //! - each JSON script body parses back to the value written into it.
 //!
 //! The input is two texts separated by U+001F (`a` and `b` in the
@@ -75,7 +75,7 @@ fn tree(html: &str) -> Handle {
 }
 
 /// Every element (namespace, name and attribute names, in order) and
-/// comment, depth first. Text isn't part of it: holes are text.
+/// comment, depth first. Text isn't part of it: interpolations are text.
 fn shape(node: &Handle) -> Vec<String> {
     fn walk(node: &Handle, depth: usize, out: &mut Vec<String>) {
         match &node.data {
@@ -291,14 +291,14 @@ fn check(page: &Page, a: &str, b: &str) {
         .strip_prefix("/users/")
         .and_then(|rest| rest.strip_suffix("/posts"))
         .unwrap_or_else(|| panic!("{parts}"));
-    // A path hole is one segment: its value adds no `/`.
+    // A path interpolation is one segment: its value adds no `/`.
     assert!(!path.contains('/'), "{parts}:\n{html}");
     assert_eq!(percent_decode(path), a, "{html}");
     let query = query
         .strip_prefix("q=")
         .unwrap_or_else(|| panic!("{parts}"));
     assert_eq!(percent_decode(query), b, "{html}");
-    // A resource the page loads stays on the site: the hole after
+    // A resource the page loads stays on the site: the interpolation after
     // `/files/` is one segment of its path.
     let data = attr(one("object", 0), "data");
     let file = data

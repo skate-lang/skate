@@ -33,9 +33,9 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A value in a hole becomes a bound parameter, never part of the SQL"
+    COMMENT "// A value in an interpolation becomes a bound parameter, never part of"
     WHITESPACE "\n"
-    COMMENT "// text, so a value that looks like SQL stays a value."
+    COMMENT "// the SQL text, so a value that looks like SQL stays a value."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -74,11 +74,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "SELECT * FROM users WHERE name = "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "name"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -112,39 +112,39 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "SELECT "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           LITERAL
             INT_NUMBER "1"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT ", "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           LITERAL
             FRACTION_NUMBER "2.50"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT ", "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           LITERAL
             TRUE_KW "true"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT ", "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           LITERAL
             NULL_KW "null"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
     COMMENT "// `\"{x}\"` is a quoted identifier, with `\"` doubled, and after an"
     WHITESPACE "\n"
-    COMMENT "// `ORDER BY` item a hole is a sort direction."
+    COMMENT "// `ORDER BY` item an interpolation is a sort direction."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -202,18 +202,18 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "SELECT * FROM users ORDER BY \""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "column"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "direction"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -254,11 +254,11 @@ SOURCE_FILE
           TEMPLATE_START "`"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "active = "
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             LITERAL
               TRUE_KW "true"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_END "`"
         COMMA ","
         WHITESPACE " "
@@ -268,11 +268,11 @@ SOURCE_FILE
           TEMPLATE_START "`"
           TEMPLATE_FRAGMENT
             TEMPLATE_TEXT "role = "
-          TEMPLATE_HOLE
-            HOLE_START "{"
+          TEMPLATE_INTERPOLATION
+            INTERPOLATION_START "{"
             LITERAL
               STRING "'admin'"
-            HOLE_END "}"
+            INTERPOLATION_END "}"
           TEMPLATE_END "`"
         R_BRACK "]"
     SEMICOLON ";"
@@ -448,8 +448,8 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "running "
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             NAME_REF
               IDENT "byName"
@@ -458,7 +458,7 @@ SOURCE_FILE
               NAME_REF
                 IDENT "name"
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -502,26 +502,28 @@ SOURCE_FILE
       WHITESPACE "\n    "
       TEMPLATE_LITERAL
         TEMPLATE_START "`"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           TEMPLATE_LITERAL
             NAME_REF
               IDENT "sql"
             TEMPLATE_START "`"
             TEMPLATE_FRAGMENT
               TEMPLATE_TEXT "SELECT * FROM users ORDER BY name "
-            TEMPLATE_HOLE
-              HOLE_START "{"
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
               NAME_REF
                 IDENT "direction"
-              HOLE_END "}"
+              INTERPOLATION_END "}"
             TEMPLATE_END "`"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A query or nothing: `null` shows as nothing, as it does in any hole."
+    COMMENT "// A query or nothing: `null` shows as nothing, as it does in any"
+    WHITESPACE "\n"
+    COMMENT "// interpolation."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -565,11 +567,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "["
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "query"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "]"
         TEMPLATE_END "`"

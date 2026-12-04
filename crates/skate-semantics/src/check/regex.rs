@@ -4,8 +4,8 @@
 //! pattern the engine would refuse is a compile error: lookaround and
 //! backreferences (the engine runs in linear time and has neither) get
 //! their own messages. Its named groups become the type's record, a
-//! group that may not take part `string | null`. Holes are values: a
-//! `string` is escaped and matches only itself, a `Regex` is spliced in
+//! group that may not take part `string | null`. Interpolations are values:
+//! a `string` is escaped and matches only itself, a `Regex` is spliced in
 //! with its groups. The pattern text is built when the expression runs
 //! and compiled then, once per distinct text.
 //!
@@ -13,7 +13,7 @@
 //! `[0-9]` (and `\D` its complement), so a pattern can't accept digits
 //! `integer.parse` then refuses. A digit in any script is `\p{Nd}`.
 
-use super::templates::{Source, hole_value, place, sources};
+use super::templates::{Source, place, read_interpolation_value, sources};
 use super::*;
 use crate::ir::TemplatePart;
 use regex_syntax::ast::{self, Ast};
@@ -23,23 +23,23 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit};
 /// A piece of the pattern as it is built when the expression runs.
 enum Piece {
     Text(String),
-    /// A `string` hole, escaped to match only itself.
+    /// A `string` interpolation, escaped to match only itself.
     Escaped(Expr),
-    /// A `Regex` hole, spliced in.
+    /// A `Regex` interpolation, spliced in.
     Spliced(Expr),
 }
 
-/// A `Regex` hole: the marker group standing for it while the pattern is
-/// parsed, and the groups it brings.
+/// A `Regex` interpolation: the marker group standing for it while the
+/// pattern is parsed, and the groups it brings.
 struct Splice {
     marker: String,
     groups: Vec<Field>,
     at: Range<usize>,
 }
 
-/// The prefix of the marker groups standing for `Regex` holes while the
-/// pattern is checked. A pattern's own group can't use it.
-const MARKER: &str = "skateHole";
+/// The prefix of the marker groups standing for `Regex` interpolations
+/// while the pattern is checked. A pattern's own group can't use it.
+const MARKER: &str = "skateInterpolation";
 
 impl Checker<'_> {
     /// Whether a template's label is `@skate.regex`'s `regex`.
@@ -127,8 +127,8 @@ impl Checker<'_> {
                     );
                     failed = true;
                 }
-                Source::Hole(child) => {
-                    let Some(value_node) = hole_value(child) else {
+                Source::Interpolation(child) => {
+                    let Some(value_node) = read_interpolation_value(child) else {
                         failed = true;
                         continue;
                     };
@@ -320,8 +320,8 @@ impl Checker<'_> {
             });
         }
         if hir.properties().minimum_len() == Some(0) && splices.is_empty() {
-            let has_text_hole = pieces.iter().any(|p| matches!(p, Piece::Escaped(_)));
-            if !has_text_hole {
+            let has_text_interpolation = pieces.iter().any(|p| matches!(p, Piece::Escaped(_)));
+            if !has_text_interpolation {
                 self.analysis.lints.push(
                     Diagnostic::warning("L0010", "this pattern can match empty text")
                         .primary(span(file, trimmed_range(node)), "matches `''`")
@@ -427,7 +427,8 @@ impl Problem {
 type Rewritten = (String, Vec<usize>, Option<(Range<usize>, Problem)>);
 
 /// A fragment's text with `\d` and `\D` written as their ASCII classes.
-/// `in_class` carries across holes: a hole can't sit inside `[…]`.
+/// `in_class` carries across interpolations: an interpolation can't sit
+/// inside `[…]`.
 fn rewrite(text: &str, in_class: &mut usize) -> Rewritten {
     let mut out = String::with_capacity(text.len());
     let mut map: Vec<usize> = Vec::with_capacity(text.len());

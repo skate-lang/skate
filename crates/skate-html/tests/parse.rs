@@ -1,15 +1,15 @@
-//! The parser on templates written with `{}` for each hole (other braces
-//! are text), shown as the output items and errors.
+//! The parser on templates written with `{}` for each interpolation (other
+//! braces are text), shown as the output items and errors.
 
 use skate_html::{HtmlError, Item, Loc, Segment, parse};
 use std::fmt::Write;
 
-/// Splits `{}` holes out of a template written as one string.
+/// Splits `{}` interpolations out of a template written as one string.
 fn segments(template: &str) -> Vec<Segment<'_>> {
     let mut out = Vec::new();
     for (i, text) in template.split("{}").enumerate() {
         if i > 0 {
-            out.push(Segment::Hole);
+            out.push(Segment::Interpolation);
         }
         out.push(Segment::Text(text));
     }
@@ -23,17 +23,17 @@ fn show(template: &str) -> String {
     for item in &parsed.items {
         match item {
             Item::Markup(text) => writeln!(out, "markup {text:?}").unwrap(),
-            Item::Hole(hole) => {
+            Item::Interpolation(interpolation) => {
                 write!(
                     out,
-                    "hole {} {:?} in <{}>",
-                    hole.segment, hole.context, hole.element
+                    "interpolation {} {:?} in <{}>",
+                    interpolation.segment, interpolation.context, interpolation.element
                 )
                 .unwrap();
-                if let Some(attribute) = &hole.attribute {
+                if let Some(attribute) = &interpolation.attribute {
                     write!(out, " {attribute}").unwrap();
                 }
-                if let Some(whole) = &hole.whole {
+                if let Some(whole) = &interpolation.whole {
                     write!(
                         out,
                         " whole {:?} {:?} {:?}",
@@ -54,7 +54,7 @@ fn show(template: &str) -> String {
 fn place(segments: &[Segment<'_>], loc: &Loc) -> String {
     match segments[loc.segment] {
         Segment::Text(text) => format!("{:?}", &text[loc.range.clone()]),
-        Segment::Hole => format!("hole {}", loc.segment),
+        Segment::Interpolation => format!("interpolation {}", loc.segment),
     }
 }
 
@@ -93,8 +93,8 @@ fn show_error(segments: &[Segment<'_>], error: &HtmlError, out: &mut String) {
             };
             writeln!(
                 out,
-                "    hole {} read from {}, replacing {replace}",
-                read.hole, read.dataset
+                "    interpolation {} read from {}, replacing {replace}",
+                read.interpolation, read.dataset
             )
             .unwrap();
         }
@@ -142,9 +142,10 @@ fn accepted() {
         "<my-button action=\"{}\" data=\"{}\"></my-button>",
         "<title>{} | Site</title><textarea name=\"bio\">{}</textarea>",
         "<textarea><b>not a tag</b> {}</textarea>",
-        // A newline the browser drops goes before a hole that starts
-        // `<pre>`, `<listing>` or `<textarea>`, so the value keeps its
-        // own; not before fixed text, or a hole that comes later.
+        // A newline the browser drops goes before an interpolation that
+        // starts `<pre>`, `<listing>` or `<textarea>`, so the value keeps
+        // its own; not before fixed text, or an interpolation that comes
+        // later.
         "<pre>{}</pre><listing>{}</listing><textarea>{}</textarea><pre>a{}</pre><svg><pre>{}</pre></svg>",
         "<script>if (a < b && c) { x('</div>'); } <!-- </script>",
         "<style>p > a { color: red; }</style>",
@@ -167,29 +168,29 @@ fn accepted() {
         "<p>{}{}</p>{}",
         "<my-element some.attr=\"1\"></my-element>",
         "<p\n  class=\"a\"\n  id=\"{}\"\n>text</p >",
-        // A fixed allowed scheme, or none, before a hole; a scheme-like
-        // word in an attribute that isn't a URL; a first hole whose `:`
-        // comes after a `/` or `?`.
+        // A fixed allowed scheme, or none, before an interpolation; a
+        // scheme-like word in an attribute that isn't a URL; a first
+        // interpolation whose `:` comes after a `/` or `?`.
         "<a href=\"mailto:{}?subject={}\">m</a><a href=\"TEL:{}\">t</a>",
         "<a href=\"/go?to=javascript:{}\">x</a>",
         "<p title=\"Note: {}\" data-icon=\"mdi:{}\"></p>",
         "<a href=\"{}/a:{}\">x</a><a href=\"{}?q=a:{}\">y</a>",
-        // A `<meta>` hole without `http-equiv` is any attribute's, in
-        // `content` or `name`, whatever the name is.
+        // A `<meta>` interpolation without `http-equiv` is any attribute's,
+        // in `content` or `name`, whatever the name is.
         "<meta name=\"description\" content=\"{}\" />",
         "<meta property=\"og:title\" content=\"{} | Site\" />",
         "<meta name=\"robots\" content=\"{}\" /><meta content=\"{}\" />",
         "<meta name=\"{}\" content=\"{}\" /><meta name=\"x-{}\" content=\"x\" />",
-        // A hole that is a JSON script's whole body, JSON's whitespace
-        // around it, the type in any case and quoted or not.
+        // An interpolation that is a JSON script's whole body, JSON's
+        // whitespace around it, the type in any case and quoted or not.
         "<script type=\"application/json\">{}</script>",
         "<script type=\"Application/LD+JSON\">\n  {}\r\n\t</script>",
         "<script id=\"data\" type=application/json>{}</script >",
-        // Fixed JSON, with or without the type, needs no hole.
+        // Fixed JSON, with or without the type, needs no interpolation.
         "<script type=\"application/json\">{\"a\": 1}</script>",
         // Beside a client library's attributes: a `data-*` attribute it
-        // reads; its attributes with no hole; names that only look like
-        // its own, `data-` before anything but `hx-` included; a fixed
+        // reads; its attributes with no interpolation; names that only look
+        // like its own, `data-` before anything but `hx-` included; a fixed
         // `hx-trigger`, its filters too, under either name; htmx's
         // attributes that aren't code.
         "<button data-name=\"{}\" x-on:click=\"greet($el.dataset.name)\" x-cloak>Greet</button>",
@@ -262,9 +263,9 @@ fn rejected() {
         "<svg><script><tspan>{}</tspan></script></svg>",
         "<math><mtext><svg><style>{}</style></svg></mtext></math>",
         "<svg><foreignObject><script>go({})</script></foreignObject></svg>",
-        // A JSON script takes a hole only as its whole body: not in part
-        // of it, not two, not with a type that has more around it, not
-        // another type, and not in SVG.
+        // A JSON script takes an interpolation only as its whole body: not
+        // in part of it, not two, not with a type that has more around it,
+        // not another type, and not in SVG.
         "<script type=\"application/json\">{\"id\": {}}</script>",
         "<script type=\"application/ld+json\">{}{}</script>",
         "<script type=\"application/json\">{} </ script></script>",
@@ -277,9 +278,9 @@ fn rejected() {
         "<svg><foreignObject><div /></foreignObject></svg>",
         // E0637, E0638
         "<button onclick=\"go({})\">x</button>",
-        // E0656: Alpine's directives and their shorthands, a hole in a
-        // string or out of one, every hole in a tag read in the help on
-        // the first; the names in any case.
+        // E0656: Alpine's directives and their shorthands, an interpolation
+        // in a string or out of one, every interpolation in a tag read in
+        // the help on the first; the names in any case.
         "<button x-on:click=\"greet('{}')\">Greet</button>",
         "<div x-data=\"{ count: {}, name: '{}' }\"></div>",
         "<a :href=\"{}\" @click.prevent=\"go('a {}')\">x</a>",
@@ -288,9 +289,10 @@ fn rejected() {
         // A character reference hides the quotes: no rewrite.
         "<button x-on:click=\"greet(&#39;{}&#39;)\">x</button>",
         // htmx: `hx-on*` in each form, `hx-vars`, JSON in `hx-vals` and
-        // `hx-headers` (code when it starts `js:` or with the hole), and
-        // every hole in `hx-trigger`: in a filter, at any depth, in a
-        // poll's too, and outside one, where a value could start one.
+        // `hx-headers` (code when it starts `js:` or with the
+        // interpolation), and every interpolation in `hx-trigger`: in a
+        // filter, at any depth, in a poll's too, and outside one, where a
+        // value could start one.
         "<button hx-on:click=\"alert('{}')\" hx-on::after-request=\"done({})\" hx-on:htmx:before-request=\"x({})\" hx-on-click=\"y({})\">x</button>",
         "<div hx-vars=\"id: {}\"></div>",
         "<button hx-post=\"/like\" hx-vals='{\"id\": \"{}\"}'>Like</button>",
@@ -335,11 +337,12 @@ fn rejected() {
         "<a href=\" {}\">x</a>",
         "<a href=\"{}{}\">x</a>",
         "<a href=\"{}-{}\">x</a>",
-        // A first hole and a `:` could make a scheme.
+        // A first interpolation and a `:` could make a scheme.
         "<a href=\"{}:{}\">x</a>",
         "<a href=\"{}x:{}/{}\">x</a>",
-        // E0649: a hole after a fixed scheme a hole can't be in, in any
-        // case, after the spaces and controls a browser strips.
+        // E0649: an interpolation after a fixed scheme an interpolation
+        // can't be in, in any case, after the spaces and controls a browser
+        // strips.
         "<a href=\"javascript:greet('{}')\">x</a>",
         "<a href=\" \u{1}JavaScript:go({}, {})\">x</a>",
         "<a href=\"java\tscript:{}\">x</a>",

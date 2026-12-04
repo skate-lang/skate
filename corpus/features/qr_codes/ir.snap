@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as a hole"
+description: "`QrCode.encode` makes the smallest code that holds the text at the correction asked for, module for module as a second encoder draws it; past the largest code it's a `QrTooLong` naming both numbers; `toSvg` draws it as an `Html` with a border, which goes into a page as an interpolation"
 ---
 global g15 helloWorld: string[] = index.helloWorld
 global g16 helloWorldSvg: string = index.helloWorldSvg
@@ -46,7 +46,7 @@ fn index.refusal(count%0: integer, correction%1: Correction): QrTooLong {
     }
 }
 
-fn index.main(): { bordered: boolean, holeInPage: boolean, largest: integer, levels: string, lowAndHigh: string, overHigh: string, overLow: string, sameAsSegno: boolean, tooLong: string, unbordered: boolean } {
+fn index.main(): { bordered: boolean, interpolationInPage: boolean, largest: integer, levels: string, lowAndHigh: string, overHigh: string, overLow: string, sameAsSegno: boolean, tooLong: string, unbordered: boolean } {
     let code%0: QrCode = call index.encode("HELLO WORLD", coerce("quartile" to Correction))
     let drawn%1: string[] = call @skate.array.$Item[].map(call @skate.qr.QrCode.modules(code%0), coerce(closure index.main#1 [] to (item: boolean[]) => string))
     let overLow%2: QrTooLong = call index.refusal(2954: integer, coerce("low" to Correction))

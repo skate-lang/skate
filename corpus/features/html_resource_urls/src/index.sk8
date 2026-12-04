@@ -1,4 +1,4 @@
-// feature: a hole that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or a hole after a fixed part, needs none
+// feature: an interpolation that starts a URL a page loads as its own takes a `ResourceUrl`, which `ResourceUrl.fromString` makes from a path on this site or an `https` URL on an origin `[html] resourceOrigins` lists, and refuses anything else, saying why; a URL written in the template, or an interpolation after a fixed part, needs none
 // describes: "@skate.html.sk8" "language/templates" "tools/skate-toml/html#resourceOrigins"
 // expect: { absent: '<script></script>', drawing: '<svg><script href="/js/map.js"></script><script xlink:href="/js/map.js"></script><a href="https://maps.example/where"><text>map</text></a></svg>', filled: '<iframe src="/embed/map"></iframe>', judged: ['/js/app.js', 'https://cdn.example/x.js', 'https://localhost:5173/@vite/client', 'it starts with two slashes, which a browser reads as another site\'s address, not a path on this one', '`https://evil.example` isn\'t listed in `skate.toml`\'s `[html] resourceOrigins`: add `\'https://evil.example\'` there to load from it', 'only a path on this site, such as `/js/app.js`, or an `https` URL can be one, and this is `javascript:`', 'a relative path depends on the page it\'s on: start it with `/`, as `/js/app.js`'], message: 'can\'t load //evil.example/x.js as part of a page: it starts with two slashes, which a browser reads as another site\'s address, not a path on this one', prefixed: '<script src="https://cdn.example/app.js"></script>', segment: '<script src="/js/app%2F..%2Fx.js"></script>', tags: '<script src="/a.js"></script><link rel="preload" href="/a.js" /><iframe src="/a.js"></iframe><object data="/a.js"></object><embed src="/a.js" /><base href="/a.js" />' }
 
@@ -15,12 +15,12 @@ constant judged = (url: string): string => match (ResourceUrl.fromString(url)) {
     found: ResourceUrl => `{found}`,
 };
 
-// A hole that starts the value chooses the host even with more after
-// it, so it takes a `ResourceUrl` too.
+// An interpolation that starts the value chooses the host even with
+// more after it, so it takes a `ResourceUrl` too.
 constant prefixed = (base: ResourceUrl): Html => html`<script src="{base}/app.js"></script>`;
 
-// After a fixed `/`, a hole is one segment of this site's path, so a
-// `string` will do.
+// After a fixed `/`, an interpolation is one segment of this site's
+// path, so a `string` will do.
 constant segment = (name: string): Html => html`<script src="/js/{name}.js"></script>`;
 
 // SVG's `<script>` loads from `href` and `xlink:href`, so they take a

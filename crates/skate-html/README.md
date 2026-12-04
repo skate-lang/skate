@@ -1,22 +1,22 @@
 # skate-html
 
-HTML templates: the strict parser, hole contexts, escaping tables and URL
+HTML templates: the strict parser, interpolation contexts, escaping tables and URL
 check behind `` html`<li>{user.name}</li>` ``.
 
 ## What it's for
 
 When the checker meets an `html` template, it hands the template's text to
-this crate as a list of literal pieces and holes. [`parse`](src/parse.rs)
+this crate as a list of literal pieces and interpolations. [`parse`](src/parse.rs)
 reads the HTML with a strict parser that follows HTML's writing rules and
-never repairs markup the way a browser does, and decides each hole's
+never repairs markup the way a browser does, and decides each interpolation's
 *context*: element text, the content of `<textarea>`/`<title>`, a quoted
 attribute value, a part of a URL, or the whole body of a JSON `<script>`.
-A hole that can't safely be anywhere (an `on…` handler, `style=`, an
+An interpolation that can't safely be anywhere (an `on…` handler, `style=`, an
 unquoted attribute, a tag name, an Alpine or htmx attribute that runs as
 code) is an error, with the help and fix the checker turns into a
 diagnostic.
 
-When the program runs, each hole's value is escaped for its context with
+When the program runs, each interpolation's value is escaped for its context with
 [`escape`](src/escape.rs). These tables are the only HTML escaping in
 Skate: everything that writes HTML (templates, translated messages,
 Markdown, the server's error page) goes through them.
@@ -27,7 +27,7 @@ all: a template is a slice of `Segment`s, and errors point into it by
 
 It is **not** responsible for:
 
-- checking a hole's *value* against its context (`Html` in element text,
+- checking an interpolation's *value* against its context (`Html` in element text,
   `ResourceUrl` in `<script src>`, `boolean` for a whole attribute), or
   mapping `HtmlError`s to diagnostics in the file: that's
   `skate-semantics` (`src/check/html.rs`);
@@ -35,7 +35,7 @@ It is **not** responsible for:
   `packages/skate/html.sk8`, with `ResourceUrl.fromString`'s check in
   `skate-std` (`src/html.rs`);
 - rendering a finished template: the VM (`skate-vm`) calls
-  `Slot::write` for each hole;
+  `Slot::write` for each interpolation;
 - Markdown: `skate-std`'s `src/markdown.rs` uses this crate's URL check
   and escaping, but the renderer is its own.
 
@@ -50,10 +50,10 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-v
 ```
 
 - **In:** a template as `&[Segment]`, literal text (with Skate's own
-  `` \` ``, `\{`, `\\` already unescaped) and holes, always alternating,
+  `` \` ``, `\{`, `\\` already unescaped) and interpolations, always alternating,
   with an empty text segment where needed.
 - **Out:** `Parsed`: the output as `Item::Markup` (literal markup, written
-  as is) and `Item::Hole` (a `Hole` with its `Context`, element and
+  as is) and `Item::Interpolation` (an `Interpolation` with its `Context`, element and
   attribute), plus any `HtmlError`s.
 - At run time: a `Slot` and a `Fill` value in, escaped text out, and
   `false` when a URL was blocked.
@@ -65,7 +65,7 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-v
 
 | crate | what for |
 |---|---|
-| `skate-semantics` | `src/check/html.rs` calls `parse`, checks each hole's value and maps `HtmlError` into diagnostics; `src/ir.rs` re-exports `Slot` for the IR and prints each `Context` in IR snapshots; `src/i18n.rs` escapes a translated message's text with `escape_text` when it's used as `Html` |
+| `skate-semantics` | `src/check/html.rs` calls `parse`, checks each interpolation's value and maps `HtmlError` into diagnostics; `src/ir.rs` re-exports `Slot` for the IR and prints each `Context` in IR snapshots; `src/i18n.rs` escapes a translated message's text with `escape_text` when it's used as `Html` |
 | `skate-bytecode` | `Code::slots` (`src/code.rs`) holds every template's `Slot`s, by `SlotId` |
 | `skate-compile` | deduplicates `Slot`s into `code.slots` (`src/lib.rs`) |
 | `skate-vm` | `write_slot` in `src/vm.rs` turns a `Value` into a `Fill` and calls `Slot::write`; a blocked URL is recorded for the host to log |
@@ -80,12 +80,12 @@ So every binary that checks or runs a program (`skate-check`, `skate-run`,
 Read in this order:
 
 1. **`src/lib.rs`**: the public types. `Segment` and `Loc` (the input and
-   where errors point), `Context` (the seven places a hole can sit),
-   `Hole`, `Slot` and `Fill`, `Slot::write` (what the VM calls; a whole
+   where errors point), `Context` (the seven places an interpolation can sit),
+   `Interpolation`, `Slot` and `Fill`, `Slot::write` (what the VM calls; a whole
    attribute is written with its name, bare for `true`, left out for
    `false` and `null`), `WholeAttribute`, `Item`, `Parsed`, and
    `HtmlError` with its `Fix`, `DataHelp` and `TriggerHelp`. The two helps
-   are data rather than text because only the caller knows each hole's
+   are data rather than text because only the caller knows each interpolation's
    expression and the tag's source text. `VOID_ELEMENTS` is here too.
 2. **`src/escape.rs`**: the tables. `escape` dispatches on `Context`;
    `escape_text` is the one table for element text and attribute values
@@ -100,7 +100,7 @@ Read in this order:
    `scheme` (exported as `url_scheme`). The module comment explains why
    nothing is decoded: the check runs on the raw value, and the attribute
    escape makes the browser decode exactly that value back.
-4. **`src/attrs.rs`**: what a hole in an attribute may be. `classify`
+4. **`src/attrs.rs`**: what an interpolation in an attribute may be. `classify`
    returns an `AttrKind`: `Plain`, `Url`, `MetaContent`, `Refused(Refusal)`
    or `Library(LibraryAttr)`. The tables of URL attributes, resource
    attributes (`is_resource_attribute`: `<script src>`, `<link href>`, …),
@@ -108,17 +108,17 @@ Read in this order:
    (`is_library_attribute`, `Library`, `Reading`) live here.
 5. **`src/parse.rs`** (about 1,900 lines): the parser, one pass over the
    template as a stream of `Unit`s (a character with its segment and
-   offset, or a hole). `Parser::run` dispatches to `start_tag`, `end_tag`,
+   offset, or an interpolation). `Parser::run` dispatches to `start_tag`, `end_tag`,
    `attribute`, `quoted_value`, `raw_text`, `comment`, `cdata` and
    `doctype`; an open-element stack (`Open`) checks nesting and closing
    tags, with SVG and MathML tracked for `<script>` and animations.
    Errors are built with `error`, then `note`, `help`, `fix` and
    `secondary`. Read `quoted_value`, `url_contexts` and `library_contexts`
-   to see how an attribute's holes get their contexts.
+   to see how an attribute's interpolations get their contexts.
 
 ## Change recipes
 
-### Refuse a hole somewhere new, or add an HTML error
+### Refuse an interpolation somewhere new, or add an HTML error
 
 1. Decide where the refusal lives: an attribute rule goes in
    `src/attrs.rs` (a `Refusal` variant and `classify`, or the library
@@ -134,7 +134,7 @@ Read in this order:
    `// E0…` comment, run `make bless` and read the new
    `tests/snapshots/parse__rejected.snap` hunk.
 5. If the checker needs to say more than the crate can (it rewrites
-   `data_help` and `trigger_help` with the hole's expressions), change
+   `data_help` and `trigger_help` with the interpolation's expressions), change
    `crates/skate-semantics/src/check/html.rs`.
 6. Add a rejection case beside the feature in `corpus/features/`
    (`html_templates/rejects/<name>/src/index.sk8` with
@@ -155,7 +155,7 @@ Read in this order:
    `html_json_script`), by hand.
 4. Update `docs/<minor>/language/templates.md` and `CHANGELOG.md`.
 
-### Add a hole context
+### Add an interpolation context
 
 1. Add the `Context` variant in `src/lib.rs` and its table in
    `src/escape.rs`; have `src/parse.rs` produce it.
@@ -175,14 +175,14 @@ Read in this order:
   `src/url.rs` (`agrees_with_the_url_parser` holds `scheme` to the `url`
   crate) and `src/attrs.rs`.
 - **`tests/parse.rs`**: two lists of templates written with `{}` for each
-  hole, `accepted` and `rejected`, each printed (items, contexts, errors
+  interpolation, `accepted` and `rejected`, each printed (items, contexts, errors
   with their notes, helps and fixes) into one snapshot,
   `tests/snapshots/parse__accepted.snap` and `parse__rejected.snap`.
   `make bless` rewrites them; read the diff.
 - **`tests/oracle.rs`**: the security oracle. Each payload in `PAYLOADS`
-  goes into a hole of each context, and html5ever (`markup5ever_rcdom`)
+  goes into an interpolation of each context, and html5ever (`markup5ever_rcdom`)
   checks that the page has exactly the template's elements and
-  attributes, that the hole reads back as the value, and that no URL
+  attributes, that the interpolation reads back as the value, and that no URL
   attribute gets a disallowed scheme. No snapshots: every expectation is
   in the code.
 - **Corpus:** the `corpus/features/html_*` cases (`html_templates`,
@@ -221,9 +221,9 @@ Read in this order:
   `skate-std`'s `src/html.rs`, Markdown images, `src/http.rs`).
 - **`escape` returns `None` for a blocked URL** and has already written
   `BLOCKED_URL`; the caller decides whether to log it (the VM records it for the host to log).
-- **Segments alternate.** A hole always has a text segment on each side
+- **Segments alternate.** An interpolation always has a text segment on each side
   (empty if need be); `parse` and the `Loc`s it returns rely on it. A
-  `Loc` with an empty range in a hole segment means the whole hole.
+  `Loc` with an empty range in an interpolation segment means the whole interpolation.
 - **The parser never repairs.** A missing closing tag, a bare `<br>` or a
   misnested tag is an error, not something the parser guesses about; a
   bare void tag gets a mechanical `Fix` (`skate check --write` applies

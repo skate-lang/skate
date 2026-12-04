@@ -98,7 +98,7 @@ fn index.joined (src/index.sk8) params=0 captures=0 frame=8
 
 fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
     ; () => Text<{ name: string }>
-    0  TemplateNew r0                       ; 43:51
+    0  TemplateNew r0                       ; 44:51
     1  TemplateText r0, "hello "
     2  TemplateSlot r0, "name", text
     3  Return r0
@@ -106,14 +106,14 @@ fn index.greeting (src/index.sk8) params=0 captures=0 frame=1
 fn index.nested (src/index.sk8) params=0 captures=0 frame=7
     ; () => string
     ; r0=values
-    0  LoadConst r2, "Bo"                   ; 45:66
-    1  MakeRecord r0, { name: string }, r2  ; 45:58
-    2  TemplateNew r3                       ; 45:33
+    0  LoadConst r2, "Bo"                   ; 46:66
+    1  MakeRecord r0, { name: string }, r2  ; 46:58
+    2  TemplateNew r3                       ; 46:33
     3  TemplateText r3, "say: "
-    4  Call r5, index.greeting              ; 45:40
+    4  Call r5, index.greeting              ; 46:40
     5  Move r4, r5
-    6  TemplateAppend r3, r4                ; 45:33
-    7  GetField r6, r0, .name, #0           ; 45:58
+    6  TemplateAppend r3, r4                ; 46:33
+    7  GetField r6, r0, .name, #0           ; 46:58
     8  TemplateFill r3, "name", r6
     9  TemplateFinish r1, r3
    10  Return r1
@@ -121,35 +121,35 @@ fn index.nested (src/index.sk8) params=0 captures=0 frame=7
 fn index.plain (src/index.sk8) params=1 captures=0 frame=2
     ; (text: string) => string
     ; r0=text
-    0  Move r1, r0                          ; 48:46
+    0  Move r1, r0                          ; 49:46
     1  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=22
     ; () => { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written
-    0  Call r8, index.nested                ; 59:13
+    0  Call r8, index.nested                ; 60:13
     1  Move r0, r8
-    2  LoadConst r9, "Bo"                   ; 60:19
-    3  Call r9, index.greet                 ; 60:13
+    2  LoadConst r9, "Bo"                   ; 61:19
+    3  Call r9, index.greet                 ; 61:13
     4  Move r1, r9
-    5  LoadInt r10, 2                       ; 61:18
-    6  Call r10, index.mixed                ; 61:12
+    5  LoadInt r10, 2                       ; 62:18
+    6  Call r10, index.mixed                ; 62:12
     7  Move r2, r10
-    8  Call r11, index.counted              ; 62:14
+    8  Call r11, index.counted              ; 63:14
     9  Move r3, r11
-   10  Call r12, index.partly               ; 63:13
+   10  Call r12, index.partly               ; 64:13
    11  Move r4, r12
-   12  Call r13, index.joined               ; 64:13
+   12  Call r13, index.joined               ; 65:13
    13  Move r5, r13
-   14  LoadConst r14, "here"                ; 65:18
-   15  Call r14, index.plain                ; 65:12
+   14  LoadConst r14, "here"                ; 66:18
+   15  Call r14, index.plain                ; 66:12
    16  Move r6, r14
-   17  Move r15, r3                         ; 62:14
-   18  Move r16, r5                         ; 64:13
-   19  Move r17, r2                         ; 61:12
-   20  Move r18, r0                         ; 59:13
-   21  Move r19, r4                         ; 63:13
-   22  Move r20, r6                         ; 65:12
-   23  Move r21, r1                         ; 60:13
-   24  MakeRecord r7, { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string }, r15 ; 58:7
+   17  Move r15, r3                         ; 63:14
+   18  Move r16, r5                         ; 65:13
+   19  Move r17, r2                         ; 62:12
+   20  Move r18, r0                         ; 60:13
+   21  Move r19, r4                         ; 64:13
+   22  Move r20, r6                         ; 66:12
+   23  Move r21, r1                         ; 61:13
+   24  MakeRecord r7, { counted: string, joined: string, mixed: string, nested: string, partly: string, plain: string, simple: string }, r15 ; 59:7
    25  Return r7

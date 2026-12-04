@@ -46,7 +46,7 @@ export constant splitByRegex = (text: string): integer => regex`,`.split(text).l
 export constant replaceByRegex = (text: string): integer =>
     regex`,`.replace(text, '0123456789abcdef').length;
 
-// A pattern built from a hole, a different one each time round.
+// A pattern built from an interpolation, a different one each time round.
 export constant buildPatterns = (count: integer): integer => {
     mutable made = 0;
     mutable matched = 0;
@@ -310,7 +310,7 @@ fn toml_decode_within_the_limit_is_read() {
 }
 
 /// A thread keeps the patterns it compiles for reuse, outside any run's
-/// count: 20,000 distinct ones, built from a hole, once held about
+/// count: 20,000 distinct ones, built from an interpolation, once held about
 /// 690MB, kept after the run. Only the most recently used stay, so the
 /// process holds a few megabytes however many there are; and each one
 /// still matches.

@@ -4,7 +4,7 @@ expression: out
 ---
 === <li>{}</li>
 markup "<li>"
-hole 1 Text in <li>
+interpolation 1 Text in <li>
 markup "</li>"
 === plain text, no tags
 markup "plain text, no tags"
@@ -12,95 +12,95 @@ markup "plain text, no tags"
 markup "<p>one</p><p>two</p> and text"
 === <ul><li><a href="/users/{}">{}</a></li></ul>
 markup "<ul><li><a href=\"/users/"
-hole 1 UrlPath in <a> href
+interpolation 1 UrlPath in <a> href
 markup "\">"
-hole 3 Text in <a>
+interpolation 3 Text in <a>
 markup "</a></li></ul>"
 === <br /><br/><hr /><img src="{}" alt="{}" /><input disabled /><wbr/>
 markup "<br /><br/><hr /><img"
-hole 1 UrlWhole in <img> src whole " src=\"" " src" "\""
-hole 3 Attribute in <img> alt whole " alt=\"" " alt" "\""
+interpolation 1 UrlWhole in <img> src whole " src=\"" " src" "\""
+interpolation 3 Attribute in <img> alt whole " alt=\"" " alt" "\""
 markup " /><input disabled /><wbr/>"
 === <input type=checkbox checked value='{}' name="x" data-empty="" />
 markup "<input type=checkbox checked"
-hole 1 Attribute in <input> value whole " value='" " value" "'"
+interpolation 1 Attribute in <input> value whole " value='" " value" "'"
 markup " name=\"x\" data-empty=\"\" />"
 === <button disabled="{}" class="btn {}">Go</button>
 markup "<button"
-hole 1 Attribute in <button> disabled whole " disabled=\"" " disabled" "\""
+interpolation 1 Attribute in <button> disabled whole " disabled=\"" " disabled" "\""
 markup " class=\"btn "
-hole 3 Attribute in <button> class
+interpolation 3 Attribute in <button> class
 markup "\">Go</button>"
 === <a href="{}">x</a><a href="{}?page=2">y</a><a href="/search?q={}&amp;p={}">z</a>
 markup "<a"
-hole 1 UrlWhole in <a> href whole " href=\"" " href" "\""
+interpolation 1 UrlWhole in <a> href whole " href=\"" " href" "\""
 markup ">x</a><a href=\""
-hole 3 UrlWhole in <a> href
+interpolation 3 UrlWhole in <a> href
 markup "?page=2\">y</a><a href=\"/search?q="
-hole 5 UrlQuery in <a> href
+interpolation 5 UrlQuery in <a> href
 markup "&amp;p="
-hole 7 UrlQuery in <a> href
+interpolation 7 UrlQuery in <a> href
 markup "\">z</a>"
 === <a href="https://{}/x/{}{}">x</a><a href="mailto:{}">m</a><a href="#{}">f</a>
 markup "<a href=\"https://"
-hole 1 UrlPath in <a> href
+interpolation 1 UrlPath in <a> href
 markup "/x/"
-hole 3 UrlPath in <a> href
-hole 5 UrlPath in <a> href
+interpolation 3 UrlPath in <a> href
+interpolation 5 UrlPath in <a> href
 markup "\">x</a><a href=\"mailto:"
-hole 7 UrlPath in <a> href
+interpolation 7 UrlPath in <a> href
 markup "\">m</a><a href=\"#"
-hole 9 UrlQuery in <a> href
+interpolation 9 UrlQuery in <a> href
 markup "\">f</a>"
 === <form action="{}"><button formaction="{}">x</button></form><object data="{}"></object>
 markup "<form"
-hole 1 UrlWhole in <form> action whole " action=\"" " action" "\""
+interpolation 1 UrlWhole in <form> action whole " action=\"" " action" "\""
 markup "><button"
-hole 3 UrlWhole in <button> formaction whole " formaction=\"" " formaction" "\""
+interpolation 3 UrlWhole in <button> formaction whole " formaction=\"" " formaction" "\""
 markup ">x</button></form><object"
-hole 5 UrlWhole in <object> data whole " data=\"" " data" "\""
+interpolation 5 UrlWhole in <object> data whole " data=\"" " data" "\""
 markup "></object>"
 === <video poster="{}"></video><q cite="{}">x</q><my-player src="{}"></my-player>
 markup "<video"
-hole 1 UrlWhole in <video> poster whole " poster=\"" " poster" "\""
+interpolation 1 UrlWhole in <video> poster whole " poster=\"" " poster" "\""
 markup "></video><q"
-hole 3 UrlWhole in <q> cite whole " cite=\"" " cite" "\""
+interpolation 3 UrlWhole in <q> cite whole " cite=\"" " cite" "\""
 markup ">x</q><my-player"
-hole 5 UrlWhole in <my-player> src whole " src=\"" " src" "\""
+interpolation 5 UrlWhole in <my-player> src whole " src=\"" " src" "\""
 markup "></my-player>"
 === <div data-avatar-url="{}" data-id="{}" data-action="{}" data-icon="{}"></div>
 markup "<div"
-hole 1 Attribute in <div> data-avatar-url whole " data-avatar-url=\"" " data-avatar-url" "\""
-hole 3 Attribute in <div> data-id whole " data-id=\"" " data-id" "\""
-hole 5 Attribute in <div> data-action whole " data-action=\"" " data-action" "\""
-hole 7 Attribute in <div> data-icon whole " data-icon=\"" " data-icon" "\""
+interpolation 1 Attribute in <div> data-avatar-url whole " data-avatar-url=\"" " data-avatar-url" "\""
+interpolation 3 Attribute in <div> data-id whole " data-id=\"" " data-id" "\""
+interpolation 5 Attribute in <div> data-action whole " data-action=\"" " data-action" "\""
+interpolation 7 Attribute in <div> data-icon whole " data-icon=\"" " data-icon" "\""
 markup "></div>"
 === <my-button action="{}" data="{}"></my-button>
 markup "<my-button"
-hole 1 Attribute in <my-button> action whole " action=\"" " action" "\""
-hole 3 Attribute in <my-button> data whole " data=\"" " data" "\""
+interpolation 1 Attribute in <my-button> action whole " action=\"" " action" "\""
+interpolation 3 Attribute in <my-button> data whole " data=\"" " data" "\""
 markup "></my-button>"
 === <title>{} | Site</title><textarea name="bio">{}</textarea>
 markup "<title>"
-hole 1 EscapableText in <title>
+interpolation 1 EscapableText in <title>
 markup " | Site</title><textarea name=\"bio\">\n"
-hole 3 EscapableText in <textarea>
+interpolation 3 EscapableText in <textarea>
 markup "</textarea>"
 === <textarea><b>not a tag</b> {}</textarea>
 markup "<textarea><b>not a tag</b> "
-hole 1 EscapableText in <textarea>
+interpolation 1 EscapableText in <textarea>
 markup "</textarea>"
 === <pre>{}</pre><listing>{}</listing><textarea>{}</textarea><pre>a{}</pre><svg><pre>{}</pre></svg>
 markup "<pre>\n"
-hole 1 Text in <pre>
+interpolation 1 Text in <pre>
 markup "</pre><listing>\n"
-hole 3 Text in <listing>
+interpolation 3 Text in <listing>
 markup "</listing><textarea>\n"
-hole 5 EscapableText in <textarea>
+interpolation 5 EscapableText in <textarea>
 markup "</textarea><pre>a"
-hole 7 Text in <pre>
+interpolation 7 Text in <pre>
 markup "</pre><svg><pre>"
-hole 9 Text in <pre>
+interpolation 9 Text in <pre>
 markup "</pre></svg>"
 === <script>if (a < b && c) { x('</div>'); } <!-- </script>
 markup "<script>if (a < b && c) { x('</div>'); } <!-- </script>"
@@ -110,48 +110,48 @@ markup "<style>p > a { color: red; }</style>"
 markup "<!-- a comment --><!doctype html><!DOCTYPE html>"
 === <p>${}, $19.99, a > b</p>
 markup "<p>$"
-hole 1 Text in <p>
+interpolation 1 Text in <p>
 markup ", $19.99, a > b</p>"
 === <div style="{color: red}"></div>
 markup "<div style=\"{color: red}\"></div>"
 === <svg viewBox="0 0 1 1"><linearGradient id="g"/><use xlink:href="{}"/><path d="M0" /></svg>
 markup "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use"
-hole 1 UrlWhole in <use> xlink:href whole " xlink:href=\"" " xlink:href" "\""
+interpolation 1 UrlWhole in <use> xlink:href whole " xlink:href=\"" " xlink:href" "\""
 markup "/><path d=\"M0\" /></svg>"
 === <math><mi>x</mi><mspace /></math>
 markup "<math><mi>x</mi><mspace /></math>"
 === <svg><animate attributeName="opacity" values="0;1" dur="{}" begin="{}s"/></svg>
 markup "<svg><animate attributeName=\"opacity\" values=\"0;1\""
-hole 1 Attribute in <animate> dur whole " dur=\"" " dur" "\""
+interpolation 1 Attribute in <animate> dur whole " dur=\"" " dur" "\""
 markup " begin=\""
-hole 3 Attribute in <animate> begin
+interpolation 3 Attribute in <animate> begin
 markup "s\"/></svg>"
 === <set to="{}"></set><svg><foreignObject><set to="{}"></set></foreignObject></svg><math><set to="{}"/></math>
 markup "<set"
-hole 1 Attribute in <set> to whole " to=\"" " to" "\""
+interpolation 1 Attribute in <set> to whole " to=\"" " to" "\""
 markup "></set><svg><foreignObject><set"
-hole 3 Attribute in <set> to whole " to=\"" " to" "\""
+interpolation 3 Attribute in <set> to whole " to=\"" " to" "\""
 markup "></set></foreignObject></svg><math><set"
-hole 5 Attribute in <set> to whole " to=\"" " to" "\""
+interpolation 5 Attribute in <set> to whole " to=\"" " to" "\""
 markup "/></math>"
 === <svg><title>{}</title><desc>{}</desc></svg>
 markup "<svg><title>"
-hole 1 Text in <title>
+interpolation 1 Text in <title>
 markup "</title><desc>"
-hole 3 Text in <desc>
+interpolation 3 Text in <desc>
 markup "</desc></svg>"
 === <svg><foreignObject><script>if (a < b) x('</div>');</script><p>{}</p></foreignObject></svg>
 markup "<svg><foreignObject><script>if (a < b) x('</div>');</script><p>"
-hole 1 Text in <p>
+interpolation 1 Text in <p>
 markup "</p></foreignObject></svg>"
 === <math><mtext><style>p > a { color: red; }</style></mtext><mtext><mglyph /></mtext></math>
 markup "<math><mtext><style>p > a { color: red; }</style></mtext><mtext><mglyph /></mtext></math>"
 === <p>{}{}</p>{}
 markup "<p>"
-hole 1 Text in <p>
-hole 3 Text in <p>
+interpolation 1 Text in <p>
+interpolation 3 Text in <p>
 markup "</p>"
-hole 5 Text in <>
+interpolation 5 Text in <>
 === <my-element some.attr="1"></my-element>
 markup "<my-element some.attr=\"1\"></my-element>"
 === <p
@@ -159,95 +159,95 @@ markup "<my-element some.attr=\"1\"></my-element>"
   id="{}"
 >text</p >
 markup "<p\n  class=\"a\""
-hole 1 Attribute in <p> id whole "\n  id=\"" "\n  id" "\""
+interpolation 1 Attribute in <p> id whole "\n  id=\"" "\n  id" "\""
 markup "\n>text</p >"
 === <a href="mailto:{}?subject={}">m</a><a href="TEL:{}">t</a>
 markup "<a href=\"mailto:"
-hole 1 UrlPath in <a> href
+interpolation 1 UrlPath in <a> href
 markup "?subject="
-hole 3 UrlQuery in <a> href
+interpolation 3 UrlQuery in <a> href
 markup "\">m</a><a href=\"TEL:"
-hole 5 UrlPath in <a> href
+interpolation 5 UrlPath in <a> href
 markup "\">t</a>"
 === <a href="/go?to=javascript:{}">x</a>
 markup "<a href=\"/go?to=javascript:"
-hole 1 UrlQuery in <a> href
+interpolation 1 UrlQuery in <a> href
 markup "\">x</a>"
 === <p title="Note: {}" data-icon="mdi:{}"></p>
 markup "<p title=\"Note: "
-hole 1 Attribute in <p> title
+interpolation 1 Attribute in <p> title
 markup "\" data-icon=\"mdi:"
-hole 3 Attribute in <p> data-icon
+interpolation 3 Attribute in <p> data-icon
 markup "\"></p>"
 === <a href="{}/a:{}">x</a><a href="{}?q=a:{}">y</a>
 markup "<a href=\""
-hole 1 UrlWhole in <a> href
+interpolation 1 UrlWhole in <a> href
 markup "/a:"
-hole 3 UrlPath in <a> href
+interpolation 3 UrlPath in <a> href
 markup "\">x</a><a href=\""
-hole 5 UrlWhole in <a> href
+interpolation 5 UrlWhole in <a> href
 markup "?q=a:"
-hole 7 UrlQuery in <a> href
+interpolation 7 UrlQuery in <a> href
 markup "\">y</a>"
 === <meta name="description" content="{}" />
 markup "<meta name=\"description\""
-hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
+interpolation 1 Attribute in <meta> content whole " content=\"" " content" "\""
 markup " />"
 === <meta property="og:title" content="{} | Site" />
 markup "<meta property=\"og:title\" content=\""
-hole 1 Attribute in <meta> content
+interpolation 1 Attribute in <meta> content
 markup " | Site\" />"
 === <meta name="robots" content="{}" /><meta content="{}" />
 markup "<meta name=\"robots\""
-hole 1 Attribute in <meta> content whole " content=\"" " content" "\""
+interpolation 1 Attribute in <meta> content whole " content=\"" " content" "\""
 markup " /><meta"
-hole 3 Attribute in <meta> content whole " content=\"" " content" "\""
+interpolation 3 Attribute in <meta> content whole " content=\"" " content" "\""
 markup " />"
 === <meta name="{}" content="{}" /><meta name="x-{}" content="x" />
 markup "<meta"
-hole 1 Attribute in <meta> name whole " name=\"" " name" "\""
-hole 3 Attribute in <meta> content whole " content=\"" " content" "\""
+interpolation 1 Attribute in <meta> name whole " name=\"" " name" "\""
+interpolation 3 Attribute in <meta> content whole " content=\"" " content" "\""
 markup " /><meta name=\"x-"
-hole 5 Attribute in <meta> name
+interpolation 5 Attribute in <meta> name
 markup "\" content=\"x\" />"
 === <script type="application/json">{}</script>
 markup "<script type=\"application/json\">"
-hole 1 JsonScript in <script>
+interpolation 1 JsonScript in <script>
 markup "</script>"
 === <script type="Application/LD+JSON">
   {}
 	</script>
 markup "<script type=\"Application/LD+JSON\">\n  "
-hole 1 JsonScript in <script>
+interpolation 1 JsonScript in <script>
 markup "\r\n\t</script>"
 === <script id="data" type=application/json>{}</script >
 markup "<script id=\"data\" type=application/json>"
-hole 1 JsonScript in <script>
+interpolation 1 JsonScript in <script>
 markup "</script >"
 === <script type="application/json">{"a": 1}</script>
 markup "<script type=\"application/json\">{\"a\": 1}</script>"
 === <button data-name="{}" x-on:click="greet($el.dataset.name)" x-cloak>Greet</button>
 markup "<button"
-hole 1 Attribute in <button> data-name whole " data-name=\"" " data-name" "\""
+interpolation 1 Attribute in <button> data-name whole " data-name=\"" " data-name" "\""
 markup " x-on:click=\"greet($el.dataset.name)\" x-cloak>Greet</button>"
 === <div x-data="{ open: false }" @click="open = !open" :class="open && 'shown'" hx-vals='{"a": 1}'></div>
 markup "<div x-data=\"{ open: false }\" @click=\"open = !open\" :class=\"open && 'shown'\" hx-vals='{\"a\": 1}'></div>"
 === <svg><a xlink:title="{}" x="{}"></a></svg><div hxfoo="{}" max="{}" data-x-on="{}"></div>
 markup "<svg><a"
-hole 1 Attribute in <a> xlink:title whole " xlink:title=\"" " xlink:title" "\""
-hole 3 Attribute in <a> x whole " x=\"" " x" "\""
+interpolation 1 Attribute in <a> xlink:title whole " xlink:title=\"" " xlink:title" "\""
+interpolation 3 Attribute in <a> x whole " x=\"" " x" "\""
 markup "></a></svg><div"
-hole 5 Attribute in <div> hxfoo whole " hxfoo=\"" " hxfoo" "\""
-hole 7 Attribute in <div> max whole " max=\"" " max" "\""
-hole 9 Attribute in <div> data-x-on whole " data-x-on=\"" " data-x-on" "\""
+interpolation 5 Attribute in <div> hxfoo whole " hxfoo=\"" " hxfoo" "\""
+interpolation 7 Attribute in <div> max whole " max=\"" " max" "\""
+interpolation 9 Attribute in <div> data-x-on whole " data-x-on=\"" " data-x-on" "\""
 markup "></div>"
 === <div data-hx="{}" data-hxfoo="{}" data-name="{}" data-hx-get="/rows/{}"></div>
 markup "<div"
-hole 1 Attribute in <div> data-hx whole " data-hx=\"" " data-hx" "\""
-hole 3 Attribute in <div> data-hxfoo whole " data-hxfoo=\"" " data-hxfoo" "\""
-hole 5 Attribute in <div> data-name whole " data-name=\"" " data-name" "\""
+interpolation 1 Attribute in <div> data-hx whole " data-hx=\"" " data-hx" "\""
+interpolation 3 Attribute in <div> data-hxfoo whole " data-hxfoo=\"" " data-hxfoo" "\""
+interpolation 5 Attribute in <div> data-name whole " data-name=\"" " data-name" "\""
 markup " data-hx-get=\"/rows/"
-hole 7 Attribute in <div> data-hx-get
+interpolation 7 Attribute in <div> data-hx-get
 markup "\"></div>"
 === <div hx-get="/poll" hx-trigger="load"></div><div hx-trigger="every 1s [ready]"></div>
 markup "<div hx-get=\"/poll\" hx-trigger=\"load\"></div><div hx-trigger=\"every 1s [ready]\"></div>"
@@ -257,9 +257,9 @@ markup "<div hx-trigger=\"keyup[key=='[' || key==']'] from:body\" data-hx-trigge
 markup "<button data-hx-on:click=\"go()\" data-hx-on::after-request=\"done()\" data-hx-on-click=\"y()\" data-hx-vars=\"n: 1\" data-hx-vals='{\"a\": 1}' data-hx-headers='{\"X-A\": \"1\"}'>x</button>"
 === <button hx-post="/rows" hx-target="#row-{}" hx-swap="{}" hx-confirm="Delete {}?">x</button>
 markup "<button hx-post=\"/rows\" hx-target=\"#row-"
-hole 1 Attribute in <button> hx-target
+interpolation 1 Attribute in <button> hx-target
 markup "\""
-hole 3 Attribute in <button> hx-swap whole " hx-swap=\"" " hx-swap" "\""
+interpolation 3 Attribute in <button> hx-swap whole " hx-swap=\"" " hx-swap" "\""
 markup " hx-confirm=\"Delete "
-hole 5 Attribute in <button> hx-confirm
+interpolation 5 Attribute in <button> hx-confirm
 markup "?\">x</button>"

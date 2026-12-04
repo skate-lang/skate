@@ -101,10 +101,10 @@ syntax_kinds! {
         TEMPLATE_START,
         #[doc = " Literal text inside a template; escapes kept raw."]
         TEMPLATE_TEXT,
-        #[doc = " The `{` opening a hole in a template."]
-        HOLE_START,
-        #[doc = " The `}` closing a hole in a template."]
-        HOLE_END,
+        #[doc = " The `{` opening an interpolation in a template."]
+        INTERPOLATION_START,
+        #[doc = " The `}` closing an interpolation in a template."]
+        INTERPOLATION_END,
         #[doc = " A deferred placeholder: `{$name}`."]
         PLACEHOLDER,
         #[doc = " The closing backtick of a template literal."]
@@ -194,7 +194,7 @@ syntax_kinds! {
         MATCH_ARM,
         OBJECT_FIELD,
         TEMPLATE_FRAGMENT,
-        TEMPLATE_HOLE,
+        TEMPLATE_INTERPOLATION,
         TEMPLATE_PLACEHOLDER,
     }
 }

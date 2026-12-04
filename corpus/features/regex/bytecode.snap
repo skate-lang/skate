@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` holes, spliced `Regex` holes, template replacement, `\\d` as `[0-9]`, and the standard constants"
+description: "`` regex`…` `` patterns: whole-text and searching matches, typed groups (absent ones `null`), escaped `string` interpolations, spliced `Regex` interpolations, template replacement, `\\d` as `[0-9]`, and the standard constants"
 ---
 global g15 isoDate = index.isoDate
 global g16 signed = index.signed
@@ -22,22 +22,22 @@ fn index.checks (src/index.sk8) params=2 captures=0 frame=9
 fn index.main (src/index.sk8) params=0 captures=0 frame=358
     ; () => { all: string[], digits: string, e164: string, email: string, escaped: string, first: string, hexColor: string, hostname: string, ipv4: string, ipv4Cidr: string, ipv6: string, ipv6Cidr: string, optional: string, rearranged: string, replaced: string, semanticVersion: string, slug: string, split: string[], splitLimit: string[], uuid: string, version: string, whole: string }
     ; r0=dots r1=first r2=absent r3=present r4=version r5=label63 r6=label64 r7=value r8=value r9=value r10=value r11=value r12=value r13=value r14=value r15=value r16=value r17=arg0 r18=arg1 r19=arg2 r20=arg3 r21=arg0 r22=arg1 r23=arg2 r24=value r25=value r26=value r27=value r28=value r29=value r30=value r31=value r32=value r33=value r34=written r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written r52=written r53=written r54=written r55=written
-    0  LoadConst r0, ".*"                   ; 42:21
-    1  LoadGlobal r56, g15 isoDate          ; 44:22
-    2  LoadConst r57, "é 2026-11-11!"      ; 44:41
-    3  Call r56, @skate.regex.Regex.matchFirst ; 44:30
+    0  LoadConst r0, ".*"                   ; 43:21
+    1  LoadGlobal r56, g15 isoDate          ; 45:22
+    2  LoadConst r57, "é 2026-11-11!"      ; 45:41
+    3  Call r56, @skate.regex.Regex.matchFirst ; 45:30
     4  Move r1, r56
-    5  LoadGlobal r56, g16 signed           ; 45:23
-    6  LoadConst r57, "42"                  ; 45:41
-    7  Call r56, @skate.regex.Regex.matchWhole ; 45:30
+    5  LoadGlobal r56, g16 signed           ; 46:23
+    6  LoadConst r57, "42"                  ; 46:41
+    7  Call r56, @skate.regex.Regex.matchWhole ; 46:30
     8  Move r2, r56
-    9  LoadGlobal r56, g16 signed           ; 46:24
-   10  LoadConst r57, "-42"                 ; 46:42
-   11  Call r56, @skate.regex.Regex.matchWhole ; 46:31
+    9  LoadGlobal r56, g16 signed           ; 47:24
+   10  LoadConst r57, "-42"                 ; 47:42
+   11  Call r56, @skate.regex.Regex.matchWhole ; 47:31
    12  Move r3, r56
-   13  LoadConst r61, "v(?:"                ; 48:24
-   14  LoadGlobal r63, g17 Regex.semanticVersion ; 48:32
-   15  Call r63, @skate.regex.Regex.source  ; 48:24
+   13  LoadConst r61, "v(?:"                ; 49:24
+   14  LoadGlobal r63, g17 Regex.semanticVersion ; 49:32
+   15  Call r63, @skate.regex.Regex.source  ; 49:24
    16  Move r62, r63
    17  ConcatStr r60, r61, r62
    18  LoadConst r64, ")"
@@ -45,30 +45,30 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    20  LoadConst r59, type { build: null | string, major: string, minor: string, patch: string, prerelease: null | string }
    21  Call r58, @skate.regex.literal
    22  Move r56, r58
-   23  LoadConst r57, "v1.0.0-beta+exp.sha.5114f85" ; 48:67
-   24  Call r56, @skate.regex.Regex.matchWhole ; 48:56
+   23  LoadConst r57, "v1.0.0-beta+exp.sha.5114f85" ; 49:67
+   24  Call r56, @skate.regex.Regex.matchWhole ; 49:56
    25  Move r4, r56
-   26  LoadConst r56, "a"                   ; 49:24
-   27  LoadInt r57, 63                      ; 49:35
-   28  LoadConst r58, "b"                   ; 49:39
-   29  Call r56, @skate.string.string.padEnd ; 49:28
+   26  LoadConst r56, "a"                   ; 50:24
+   27  LoadInt r57, 63                      ; 50:35
+   28  LoadConst r58, "b"                   ; 50:39
+   29  Call r56, @skate.string.string.padEnd ; 50:28
    30  Move r5, r56
-   31  LoadConst r56, "a"                   ; 50:24
-   32  LoadInt r57, 64                      ; 50:35
-   33  LoadConst r58, "b"                   ; 50:39
-   34  Call r56, @skate.string.string.padEnd ; 50:28
+   31  LoadConst r56, "a"                   ; 51:24
+   32  LoadInt r57, 64                      ; 51:35
+   33  LoadConst r58, "b"                   ; 51:39
+   34  Call r56, @skate.string.string.padEnd ; 51:28
    35  Move r6, r56
-   36  LoadGlobal r59, g15 isoDate          ; 53:17
-   37  LoadConst r60, "due 2026-11-11"      ; 53:36
-   38  Call r59, @skate.regex.Regex.matchWhole ; 53:25
+   36  LoadGlobal r59, g15 isoDate          ; 54:17
+   37  LoadConst r60, "due 2026-11-11"      ; 54:36
+   38  Call r59, @skate.regex.Regex.matchWhole ; 54:25
    39  Move r58, r59
-   40  LoadNull r61                         ; 53:57
-   41  Eq r57, r58, r61                     ; 53:17
-   42  JumpIfFalse r57, -> 45               ; 53:16
-   43  LoadConst r34, "none"                ; 53:65
-   44  Jump -> 46                           ; 53:16
-   45  LoadConst r34, "found"               ; 53:74
-   46  Copy r7, r1                          ; 54:18
+   40  LoadNull r61                         ; 54:57
+   41  Eq r57, r58, r61                     ; 54:17
+   42  JumpIfFalse r57, -> 45               ; 54:16
+   43  LoadConst r34, "none"                ; 54:65
+   44  Jump -> 46                           ; 54:16
+   45  LoadConst r34, "found"               ; 54:74
+   46  Copy r7, r1                          ; 55:18
    47  IsNull r66, r7
    48  JumpIfFalse r66, -> 51
    49  LoadNull r65
@@ -77,10 +77,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    52  GetField r65, r67, .text, #0
    53  IsNull r68, r65
    54  JumpIfFalse r68, -> 56
-   55  LoadConst r65, ""                    ; 54:33
-   56  LoadConst r69, " at "                ; 54:16
+   55  LoadConst r65, ""                    ; 55:33
+   56  LoadConst r69, " at "                ; 55:16
    57  ConcatStr r64, r65, r69
-   58  Copy r8, r1                          ; 54:41
+   58  Copy r8, r1                          ; 55:41
    59  IsNull r72, r8
    60  JumpIfFalse r72, -> 63
    61  LoadNull r71
@@ -89,12 +89,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    64  GetField r71, r73, .start, #1
    65  IsNull r74, r71
    66  JumpIfFalse r74, -> 68
-   67  LoadInt r71, -1                      ; 54:58
-   68  ToText r70, r71, s64                 ; 54:41
-   69  ConcatStr r63, r64, r70              ; 54:16
+   67  LoadInt r71, -1                      ; 55:58
+   68  ToText r70, r71, s64                 ; 55:41
+   69  ConcatStr r63, r64, r70              ; 55:16
    70  LoadConst r75, " year "
    71  ConcatStr r62, r63, r75
-   72  Move r9, r1                          ; 54:67
+   72  Move r9, r1                          ; 55:67
    73  IsNull r77, r9
    74  JumpIfFalse r77, -> 77
    75  LoadNull r10
@@ -109,52 +109,52 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
    84  GetField r76, r80, .year, #2
    85  IsNull r81, r76
    86  JumpIfFalse r81, -> 88
-   87  LoadConst r76, ""                    ; 54:90
-   88  ConcatStr r35, r62, r76              ; 54:16
-   89  LoadConst r91, "[0-9]+"              ; 56:19
+   87  LoadConst r76, ""                    ; 55:90
+   88  ConcatStr r35, r62, r76              ; 55:16
+   89  LoadConst r91, "[0-9]+"              ; 57:19
    90  LoadConst r92, type {}
    91  Call r91, @skate.regex.literal
    92  Move r89, r91
-   93  LoadConst r90, "١٢٣"              ; 56:38
-   94  Call r89, @skate.regex.Regex.matches ; 56:30
+   93  LoadConst r90, "١٢٣"              ; 57:38
+   94  Call r89, @skate.regex.Regex.matches ; 57:30
    95  Move r88, r89
    96  ToText r87, r88, s64
-   97  LoadConst r93, " "                   ; 56:17
+   97  LoadConst r93, " "                   ; 57:17
    98  ConcatStr r86, r87, r93
-   99  LoadConst r98, "\\p{Nd}+"            ; 56:47
+   99  LoadConst r98, "\\p{Nd}+"            ; 57:47
   100  LoadConst r99, type {}
   101  Call r98, @skate.regex.literal
   102  Move r96, r98
-  103  LoadConst r97, "١٢٣"              ; 56:71
-  104  Call r96, @skate.regex.Regex.matches ; 56:63
+  103  LoadConst r97, "١٢٣"              ; 57:71
+  104  Call r96, @skate.regex.Regex.matches ; 57:63
   105  Move r95, r96
   106  ToText r94, r95, s64
-  107  ConcatStr r85, r86, r94              ; 56:17
+  107  ConcatStr r85, r86, r94              ; 57:17
   108  LoadConst r100, " "
   109  ConcatStr r84, r85, r100
-  110  LoadConst r105, "[0-9]+"             ; 56:80
+  110  LoadConst r105, "[0-9]+"             ; 57:80
   111  LoadConst r106, type {}
   112  Call r105, @skate.regex.literal
   113  Move r103, r105
-  114  LoadConst r104, "42"                 ; 56:101
-  115  Call r103, @skate.regex.Regex.matches ; 56:93
+  114  LoadConst r104, "42"                 ; 57:101
+  115  Call r103, @skate.regex.Regex.matches ; 57:93
   116  Move r102, r103
   117  ToText r101, r102, s64
-  118  ConcatStr r83, r84, r101             ; 56:17
+  118  ConcatStr r83, r84, r101             ; 57:17
   119  LoadConst r107, " "
   120  ConcatStr r82, r83, r107
-  121  LoadConst r112, "[^0-9]+"            ; 56:109
+  121  LoadConst r112, "[^0-9]+"            ; 57:109
   122  LoadConst r113, type {}
   123  Call r112, @skate.regex.literal
   124  Move r110, r112
-  125  LoadConst r111, "١٢٣"             ; 56:128
-  126  Call r110, @skate.regex.Regex.matches ; 56:120
+  125  LoadConst r111, "١٢٣"             ; 57:128
+  126  Call r110, @skate.regex.Regex.matches ; 57:120
   127  Move r109, r110
   128  ToText r108, r109, s64
-  129  ConcatStr r36, r82, r108             ; 56:17
-  130  LoadConst r122, "a(?:"               ; 57:20
-  131  Copy r124, r0                        ; 57:28
-  132  Call r124, @skate.regex.escapeText   ; 57:20
+  129  ConcatStr r36, r82, r108             ; 57:17
+  130  LoadConst r122, "a(?:"               ; 58:20
+  131  Copy r124, r0                        ; 58:28
+  132  Call r124, @skate.regex.escapeText   ; 58:20
   133  Move r123, r124
   134  ConcatStr r121, r122, r123
   135  LoadConst r125, ")b"
@@ -162,15 +162,15 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   137  LoadConst r120, type {}
   138  Call r119, @skate.regex.literal
   139  Move r117, r119
-  140  LoadConst r118, "a.*b"               ; 57:44
-  141  Call r117, @skate.regex.Regex.matches ; 57:36
+  140  LoadConst r118, "a.*b"               ; 58:44
+  141  Call r117, @skate.regex.Regex.matches ; 58:36
   142  Move r116, r117
   143  ToText r115, r116, s64
-  144  LoadConst r126, " "                  ; 57:18
+  144  LoadConst r126, " "                  ; 58:18
   145  ConcatStr r114, r115, r126
-  146  LoadConst r134, "a(?:"               ; 57:54
-  147  Move r136, r0                        ; 57:62
-  148  Call r136, @skate.regex.escapeText   ; 57:54
+  146  LoadConst r134, "a(?:"               ; 58:54
+  147  Move r136, r0                        ; 58:62
+  148  Call r136, @skate.regex.escapeText   ; 58:54
   149  Move r135, r136
   150  ConcatStr r133, r134, r135
   151  LoadConst r137, ")b"
@@ -178,12 +178,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   153  LoadConst r132, type {}
   154  Call r131, @skate.regex.literal
   155  Move r129, r131
-  156  LoadConst r130, "axyzb"              ; 57:78
-  157  Call r129, @skate.regex.Regex.matches ; 57:70
+  156  LoadConst r130, "axyzb"              ; 58:78
+  157  Call r129, @skate.regex.Regex.matches ; 58:70
   158  Move r128, r129
   159  ToText r127, r128, s64
-  160  ConcatStr r37, r114, r127            ; 57:18
-  161  Copy r11, r2                         ; 58:21
+  160  ConcatStr r37, r114, r127            ; 58:18
+  161  Copy r11, r2                         ; 59:21
   162  IsNull r142, r11
   163  JumpIfFalse r142, -> 166
   164  LoadNull r12
@@ -198,10 +198,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   173  GetField r141, r145, .sign, #1
   174  IsNull r146, r141
   175  JumpIfFalse r146, -> 177
-  176  LoadConst r141, "null"               ; 58:45
-  177  LoadConst r147, " "                  ; 58:19
+  176  LoadConst r141, "null"               ; 59:45
+  177  LoadConst r147, " "                  ; 59:19
   178  ConcatStr r140, r141, r147
-  179  Move r13, r2                         ; 58:54
+  179  Move r13, r2                         ; 59:54
   180  IsNull r149, r13
   181  JumpIfFalse r149, -> 184
   182  LoadNull r14
@@ -216,11 +216,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   191  GetField r148, r152, .digits, #0
   192  IsNull r153, r148
   193  JumpIfFalse r153, -> 195
-  194  LoadConst r148, ""                   ; 58:80
-  195  ConcatStr r139, r140, r148           ; 58:19
+  194  LoadConst r148, ""                   ; 59:80
+  195  ConcatStr r139, r140, r148           ; 59:19
   196  LoadConst r154, " "
   197  ConcatStr r138, r139, r154
-  198  Move r15, r3                         ; 58:85
+  198  Move r15, r3                         ; 59:85
   199  IsNull r156, r15
   200  JumpIfFalse r156, -> 203
   201  LoadNull r16
@@ -235,69 +235,69 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   210  GetField r155, r159, .sign, #1
   211  IsNull r160, r155
   212  JumpIfFalse r160, -> 214
-  213  LoadConst r155, "null"               ; 58:110
-  214  ConcatStr r38, r138, r155            ; 58:19
-  215  LoadConst r161, "x"                  ; 60:19
+  213  LoadConst r155, "null"               ; 59:110
+  214  ConcatStr r38, r138, r155            ; 59:19
+  215  LoadConst r161, "x"                  ; 61:19
   216  LoadConst r162, type {}
   217  Call r161, @skate.regex.literal
   218  Move r17, r161
-  219  LoadConst r18, "axbxc"               ; 60:36
-  220  LoadConst r19, "$1\\"                ; 60:45
-  221  Copy r163, r17                       ; 60:19
-  222  Copy r164, r18                       ; 60:36
-  223  Copy r165, r19                       ; 60:45
-  224  Call r163, @skate.regex.replace#default.limit ; 60:19
+  219  LoadConst r18, "axbxc"               ; 61:36
+  220  LoadConst r19, "$1\\"                ; 61:45
+  221  Copy r163, r17                       ; 61:19
+  222  Copy r164, r18                       ; 61:36
+  223  Copy r165, r19                       ; 61:45
+  224  Call r163, @skate.regex.replace#default.limit ; 61:19
   225  Move r20, r163
   226  Move r166, r17
-  227  Move r167, r18                       ; 60:36
-  228  Move r168, r19                       ; 60:45
-  229  Move r169, r20                       ; 60:19
-  230  Call r166, @skate.regex.Regex.replace ; 60:28
+  227  Move r167, r18                       ; 61:36
+  228  Move r168, r19                       ; 61:45
+  229  Move r169, r20                       ; 61:19
+  230  Call r166, @skate.regex.Regex.replace ; 61:28
   231  Move r39, r166
-  232  LoadGlobal r170, g15 isoDate         ; 62:21
-  233  LoadConst r171, "on 2026-11-11 and 2027-01-02" ; 62:37
-  234  TemplateNew r172                     ; 62:69
+  232  LoadGlobal r170, g15 isoDate         ; 63:21
+  233  LoadConst r171, "on 2026-11-11 and 2027-01-02" ; 63:37
+  234  TemplateNew r172                     ; 63:69
   235  TemplateSlot r172, "day", text
   236  TemplateText r172, "."
   237  TemplateSlot r172, "month", text
-  238  LoadInt r173, 1                      ; 62:96
-  239  Call r170, @skate.regex.Regex.replace ; 62:29
+  238  LoadInt r173, 1                      ; 63:96
+  239  Call r170, @skate.regex.Regex.replace ; 63:29
   240  Move r40, r170
-  241  LoadConst r179, "[0-9]+"             ; 63:14
+  241  LoadConst r179, "[0-9]+"             ; 64:14
   242  LoadConst r180, type {}
   243  Call r179, @skate.regex.literal
   244  Move r176, r179
-  245  LoadConst r177, "1 22 333"           ; 63:34
-  246  LoadInt r178, 2                      ; 63:54
-  247  Call r176, @skate.regex.Regex.matchAll ; 63:25
+  245  LoadConst r177, "1 22 333"           ; 64:34
+  246  LoadInt r178, 2                      ; 64:54
+  247  Call r176, @skate.regex.Regex.matchAll ; 64:25
   248  Move r174, r176
-  249  MakeClosure r181, index.main#1       ; 63:61
+  249  MakeClosure r181, index.main#1       ; 64:61
   250  Move r175, r181
-  251  Call r174, @skate.array.$Item[].map  ; 63:57
+  251  Call r174, @skate.array.$Item[].map  ; 64:57
   252  Move r41, r174
-  253  LoadConst r182, "\\s*,\\s*"          ; 64:16
+  253  LoadConst r182, "\\s*,\\s*"          ; 65:16
   254  LoadConst r183, type {}
   255  Call r182, @skate.regex.literal
   256  Move r21, r182
-  257  LoadConst r22, "a , b,c"             ; 64:37
-  258  Copy r184, r21                       ; 64:16
-  259  Copy r185, r22                       ; 64:37
-  260  Call r184, @skate.regex.split#default.limit ; 64:16
+  257  LoadConst r22, "a , b,c"             ; 65:37
+  258  Copy r184, r21                       ; 65:16
+  259  Copy r185, r22                       ; 65:37
+  260  Call r184, @skate.regex.split#default.limit ; 65:16
   261  Move r23, r184
   262  Move r186, r21
-  263  Move r187, r22                       ; 64:37
-  264  Move r188, r23                       ; 64:16
-  265  Call r186, @skate.regex.Regex.split  ; 64:31
+  263  Move r187, r22                       ; 65:37
+  264  Move r188, r23                       ; 65:16
+  265  Call r186, @skate.regex.Regex.split  ; 65:31
   266  Move r42, r186
-  267  LoadConst r192, ","                  ; 65:21
+  267  LoadConst r192, ","                  ; 66:21
   268  LoadConst r193, type {}
   269  Call r192, @skate.regex.literal
   270  Move r189, r192
-  271  LoadConst r190, "a,b,c"              ; 65:36
-  272  LoadInt r191, 2                      ; 65:53
-  273  Call r189, @skate.regex.Regex.split  ; 65:30
+  271  LoadConst r190, "a,b,c"              ; 66:36
+  272  LoadInt r191, 2                      ; 66:53
+  273  Call r189, @skate.regex.Regex.split  ; 66:30
   274  Move r43, r189
-  275  Copy r24, r4                         ; 66:20
+  275  Copy r24, r4                         ; 67:20
   276  IsNull r202, r24
   277  JumpIfFalse r202, -> 280
   278  LoadNull r25
@@ -312,10 +312,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   287  GetField r201, r205, .major, #1
   288  IsNull r206, r201
   289  JumpIfFalse r206, -> 291
-  290  LoadConst r201, ""                   ; 66:46
-  291  LoadConst r207, "."                  ; 66:18
+  290  LoadConst r201, ""                   ; 67:46
+  291  LoadConst r207, "."                  ; 67:18
   292  ConcatStr r200, r201, r207
-  293  Copy r26, r4                         ; 66:51
+  293  Copy r26, r4                         ; 67:51
   294  IsNull r209, r26
   295  JumpIfFalse r209, -> 298
   296  LoadNull r27
@@ -330,11 +330,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   305  GetField r208, r212, .minor, #2
   306  IsNull r213, r208
   307  JumpIfFalse r213, -> 309
-  308  LoadConst r208, ""                   ; 66:77
-  309  ConcatStr r199, r200, r208           ; 66:18
+  308  LoadConst r208, ""                   ; 67:77
+  309  ConcatStr r199, r200, r208           ; 67:18
   310  LoadConst r214, "."
   311  ConcatStr r198, r199, r214
-  312  Copy r28, r4                         ; 66:82
+  312  Copy r28, r4                         ; 67:82
   313  IsNull r216, r28
   314  JumpIfFalse r216, -> 317
   315  LoadNull r29
@@ -349,11 +349,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   324  GetField r215, r219, .patch, #3
   325  IsNull r220, r215
   326  JumpIfFalse r220, -> 328
-  327  LoadConst r215, ""                   ; 66:108
-  328  ConcatStr r197, r198, r215           ; 66:18
+  327  LoadConst r215, ""                   ; 67:108
+  328  ConcatStr r197, r198, r215           ; 67:18
   329  LoadConst r221, " "
   330  ConcatStr r196, r197, r221
-  331  Copy r30, r4                         ; 66:113
+  331  Copy r30, r4                         ; 67:113
   332  IsNull r223, r30
   333  JumpIfFalse r223, -> 336
   334  LoadNull r31
@@ -368,11 +368,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   343  GetField r222, r226, .prerelease, #4
   344  IsNull r227, r222
   345  JumpIfFalse r227, -> 347
-  346  LoadConst r222, "null"               ; 66:144
-  347  ConcatStr r195, r196, r222           ; 66:18
+  346  LoadConst r222, "null"               ; 67:144
+  347  ConcatStr r195, r196, r222           ; 67:18
   348  LoadConst r228, " "
   349  ConcatStr r194, r195, r228
-  350  Move r32, r4                         ; 66:153
+  350  Move r32, r4                         ; 67:153
   351  IsNull r230, r32
   352  JumpIfFalse r230, -> 355
   353  LoadNull r33
@@ -387,154 +387,154 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=358
   362  GetField r229, r233, .build, #0
   363  IsNull r234, r229
   364  JumpIfFalse r234, -> 366
-  365  LoadConst r229, "null"               ; 66:179
-  366  ConcatStr r44, r194, r229            ; 66:18
-  367  LoadGlobal r235, g18 Regex.hostname  ; 67:26
-  368  LoadConst r237, "localhost"          ; 68:13
-  369  LoadConst r238, "xn--bcher-kva.example" ; 69:13
-  370  LoadConst r239, "1.2.3.4"            ; 70:13
-  371  Move r240, r5                        ; 71:13
-  372  Move r241, r6                        ; 72:13
-  373  LoadConst r242, "example.com."       ; 73:13
-  374  LoadConst r243, "-a.com"             ; 74:13
-  375  LoadConst r244, "under_score.example" ; 75:13
-  376  MakeArray r236, r237, 8              ; 67:42
-  377  Call r235, index.checks              ; 67:19
+  365  LoadConst r229, "null"               ; 67:179
+  366  ConcatStr r44, r194, r229            ; 67:18
+  367  LoadGlobal r235, g18 Regex.hostname  ; 68:26
+  368  LoadConst r237, "localhost"          ; 69:13
+  369  LoadConst r238, "xn--bcher-kva.example" ; 70:13
+  370  LoadConst r239, "1.2.3.4"            ; 71:13
+  371  Move r240, r5                        ; 72:13
+  372  Move r241, r6                        ; 73:13
+  373  LoadConst r242, "example.com."       ; 74:13
+  374  LoadConst r243, "-a.com"             ; 75:13
+  375  LoadConst r244, "under_score.example" ; 76:13
+  376  MakeArray r236, r237, 8              ; 68:42
+  377  Call r235, index.checks              ; 68:19
   378  Move r45, r235
-  379  LoadGlobal r245, g19 Regex.email     ; 77:23
-  380  LoadConst r247, "ann+tag@example.co.uk" ; 78:13
-  381  LoadConst r248, "o'brien@example.ie" ; 79:13
-  382  LoadConst r249, "a@b"                ; 80:13
-  383  LoadConst r250, "a..b@example.com"   ; 81:13
-  384  LoadConst r251, "ann"                ; 82:13
-  385  LoadConst r252, "ann @example.com"   ; 83:13
-  386  LoadConst r253, "josé@example.com"  ; 84:13
-  387  LoadConst r254, "ann@example.com."   ; 85:13
-  388  MakeArray r246, r247, 8              ; 77:36
-  389  Call r245, index.checks              ; 77:16
+  379  LoadGlobal r245, g19 Regex.email     ; 78:23
+  380  LoadConst r247, "ann+tag@example.co.uk" ; 79:13
+  381  LoadConst r248, "o'brien@example.ie" ; 80:13
+  382  LoadConst r249, "a@b"                ; 81:13
+  383  LoadConst r250, "a..b@example.com"   ; 82:13
+  384  LoadConst r251, "ann"                ; 83:13
+  385  LoadConst r252, "ann @example.com"   ; 84:13
+  386  LoadConst r253, "josé@example.com"  ; 85:13
+  387  LoadConst r254, "ann@example.com."   ; 86:13
+  388  MakeArray r246, r247, 8              ; 78:36
+  389  Call r245, index.checks              ; 78:16
   390  Move r46, r245
-  391  LoadGlobal r255, g20 Regex.ipv4      ; 87:22
-  392  LoadConst r257, "0.0.0.0"            ; 88:13
-  393  LoadConst r258, "255.255.255.255"    ; 89:13
-  394  LoadConst r259, "256.1.1.1"          ; 90:13
-  395  LoadConst r260, "01.2.3.4"           ; 91:13
-  396  LoadConst r261, "127.1"              ; 92:13
-  397  LoadConst r262, "1.2.3.4/24"         ; 93:13
-  398  MakeArray r256, r257, 6              ; 87:34
-  399  Call r255, index.checks              ; 87:15
+  391  LoadGlobal r255, g20 Regex.ipv4      ; 88:22
+  392  LoadConst r257, "0.0.0.0"            ; 89:13
+  393  LoadConst r258, "255.255.255.255"    ; 90:13
+  394  LoadConst r259, "256.1.1.1"          ; 91:13
+  395  LoadConst r260, "01.2.3.4"           ; 92:13
+  396  LoadConst r261, "127.1"              ; 93:13
+  397  LoadConst r262, "1.2.3.4/24"         ; 94:13
+  398  MakeArray r256, r257, 6              ; 88:34
+  399  Call r255, index.checks              ; 88:15
   400  Move r47, r255
-  401  LoadGlobal r263, g21 Regex.ipv4Cidr  ; 96:26
-  402  LoadConst r265, "10.0.0.0/8"         ; 97:13
-  403  LoadConst r266, "0.0.0.0/0"          ; 98:13
-  404  LoadConst r267, "1.2.3.4/32"         ; 99:13
-  405  LoadConst r268, "10.0.0.1/8"         ; 100:13
-  406  LoadConst r269, "1.2.3.4/33"         ; 101:13
-  407  LoadConst r270, "1.2.3.4/08"         ; 102:13
-  408  LoadConst r271, "1.2.3.4"            ; 103:13
-  409  MakeArray r264, r265, 7              ; 96:42
-  410  Call r263, index.checks              ; 96:19
+  401  LoadGlobal r263, g21 Regex.ipv4Cidr  ; 97:26
+  402  LoadConst r265, "10.0.0.0/8"         ; 98:13
+  403  LoadConst r266, "0.0.0.0/0"          ; 99:13
+  404  LoadConst r267, "1.2.3.4/32"         ; 100:13
+  405  LoadConst r268, "10.0.0.1/8"         ; 101:13
+  406  LoadConst r269, "1.2.3.4/33"         ; 102:13
+  407  LoadConst r270, "1.2.3.4/08"         ; 103:13
+  408  LoadConst r271, "1.2.3.4"            ; 104:13
+  409  MakeArray r264, r265, 7              ; 97:42
+  410  Call r263, index.checks              ; 97:19
   411  Move r48, r263
-  412  LoadGlobal r272, g24 Regex.ipv6      ; 107:22
-  413  LoadConst r274, "::"                 ; 108:13
-  414  LoadConst r275, "2001:db8::1"        ; 109:13
-  415  LoadConst r276, "2001:0db8:0000:0000:0000:ff00:0042:8329" ; 110:13
-  416  LoadConst r277, "::ffff:192.0.2.1"   ; 111:13
-  417  LoadConst r278, "FE80::1"            ; 112:13
-  418  LoadConst r279, "1:2:3:4:5:6:7::"    ; 113:13
-  419  LoadConst r280, "::2:3:4:5:6:7:8"    ; 114:13
-  420  LoadConst r281, "1:2:3:4:5:6:7:8:9"  ; 115:13
-  421  LoadConst r282, "1::2::3"            ; 116:13
-  422  LoadConst r283, "12345::"            ; 117:13
-  423  LoadConst r284, ":1"                 ; 118:13
-  424  LoadConst r285, "fe80::1%eth0"       ; 119:13
-  425  LoadConst r286, "::ffff:256.1.1.1"   ; 120:13
-  426  LoadConst r287, "1:2:3:4:5:6:7"      ; 121:13
-  427  LoadConst r288, "::1.2.3"            ; 122:13
-  428  MakeArray r273, r274, 15             ; 107:34
-  429  Call r272, index.checks              ; 107:15
+  412  LoadGlobal r272, g24 Regex.ipv6      ; 108:22
+  413  LoadConst r274, "::"                 ; 109:13
+  414  LoadConst r275, "2001:db8::1"        ; 110:13
+  415  LoadConst r276, "2001:0db8:0000:0000:0000:ff00:0042:8329" ; 111:13
+  416  LoadConst r277, "::ffff:192.0.2.1"   ; 112:13
+  417  LoadConst r278, "FE80::1"            ; 113:13
+  418  LoadConst r279, "1:2:3:4:5:6:7::"    ; 114:13
+  419  LoadConst r280, "::2:3:4:5:6:7:8"    ; 115:13
+  420  LoadConst r281, "1:2:3:4:5:6:7:8:9"  ; 116:13
+  421  LoadConst r282, "1::2::3"            ; 117:13
+  422  LoadConst r283, "12345::"            ; 118:13
+  423  LoadConst r284, ":1"                 ; 119:13
+  424  LoadConst r285, "fe80::1%eth0"       ; 120:13
+  425  LoadConst r286, "::ffff:256.1.1.1"   ; 121:13
+  426  LoadConst r287, "1:2:3:4:5:6:7"      ; 122:13
+  427  LoadConst r288, "::1.2.3"            ; 123:13
+  428  MakeArray r273, r274, 15             ; 108:34
+  429  Call r272, index.checks              ; 108:15
   430  Move r49, r272
-  431  LoadGlobal r289, g25 Regex.ipv6Cidr  ; 124:26
-  432  LoadConst r291, "2001:db8::/32"      ; 125:13
-  433  LoadConst r292, "::/0"               ; 126:13
-  434  LoadConst r293, "::1/128"            ; 127:13
-  435  LoadConst r294, "::/129"             ; 128:13
-  436  LoadConst r295, "::/032"             ; 129:13
-  437  LoadConst r296, "::"                 ; 130:13
-  438  MakeArray r290, r291, 6              ; 124:42
-  439  Call r289, index.checks              ; 124:19
+  431  LoadGlobal r289, g25 Regex.ipv6Cidr  ; 125:26
+  432  LoadConst r291, "2001:db8::/32"      ; 126:13
+  433  LoadConst r292, "::/0"               ; 127:13
+  434  LoadConst r293, "::1/128"            ; 128:13
+  435  LoadConst r294, "::/129"             ; 129:13
+  436  LoadConst r295, "::/032"             ; 130:13
+  437  LoadConst r296, "::"                 ; 131:13
+  438  MakeArray r290, r291, 6              ; 125:42
+  439  Call r289, index.checks              ; 125:19
   440  Move r50, r289
-  441  LoadGlobal r297, g26 Regex.uuid      ; 132:22
-  442  LoadConst r299, "550e8400-e29b-41d4-a716-446655440000" ; 133:13
-  443  LoadConst r300, "00000000-0000-0000-0000-000000000000" ; 134:13
-  444  LoadConst r301, "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" ; 135:13
-  445  LoadConst r302, "{550e8400-e29b-41d4-a716-446655440000}" ; 136:13
-  446  LoadConst r303, "550e8400e29b41d4a716446655440000" ; 137:13
-  447  LoadConst r304, "550e8400-e29b-41d4-a716-44665544000" ; 138:13
-  448  MakeArray r298, r299, 6              ; 132:34
-  449  Call r297, index.checks              ; 132:15
+  441  LoadGlobal r297, g26 Regex.uuid      ; 133:22
+  442  LoadConst r299, "550e8400-e29b-41d4-a716-446655440000" ; 134:13
+  443  LoadConst r300, "00000000-0000-0000-0000-000000000000" ; 135:13
+  444  LoadConst r301, "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" ; 136:13
+  445  LoadConst r302, "{550e8400-e29b-41d4-a716-446655440000}" ; 137:13
+  446  LoadConst r303, "550e8400e29b41d4a716446655440000" ; 138:13
+  447  LoadConst r304, "550e8400-e29b-41d4-a716-44665544000" ; 139:13
+  448  MakeArray r298, r299, 6              ; 133:34
+  449  Call r297, index.checks              ; 133:15
   450  Move r51, r297
-  451  LoadGlobal r305, g27 Regex.e164      ; 140:22
-  452  LoadConst r307, "+15555550123"       ; 141:13
-  453  LoadConst r308, "+123456789012345"   ; 142:13
-  454  LoadConst r309, "+1234567890123456"  ; 143:13
-  455  LoadConst r310, "15555550123"        ; 144:13
-  456  LoadConst r311, "+0123"              ; 145:13
-  457  LoadConst r312, "+1 555 555 0123"    ; 146:13
-  458  MakeArray r306, r307, 6              ; 140:34
-  459  Call r305, index.checks              ; 140:15
+  451  LoadGlobal r305, g27 Regex.e164      ; 141:22
+  452  LoadConst r307, "+15555550123"       ; 142:13
+  453  LoadConst r308, "+123456789012345"   ; 143:13
+  454  LoadConst r309, "+1234567890123456"  ; 144:13
+  455  LoadConst r310, "15555550123"        ; 145:13
+  456  LoadConst r311, "+0123"              ; 146:13
+  457  LoadConst r312, "+1 555 555 0123"    ; 147:13
+  458  MakeArray r306, r307, 6              ; 141:34
+  459  Call r305, index.checks              ; 141:15
   460  Move r52, r305
-  461  LoadGlobal r313, g28 Regex.slug      ; 148:22
-  462  LoadConst r315, "hello-world"        ; 148:35
-  463  LoadConst r316, "2026-11-11"         ; 148:50
-  464  LoadConst r317, "Hello"              ; 148:64
-  465  LoadConst r318, "a--b"               ; 148:73
-  466  LoadConst r319, "-a"                 ; 148:81
-  467  LoadConst r320, ""                   ; 148:87
-  468  MakeArray r314, r315, 6              ; 148:34
-  469  Call r313, index.checks              ; 148:15
+  461  LoadGlobal r313, g28 Regex.slug      ; 149:22
+  462  LoadConst r315, "hello-world"        ; 149:35
+  463  LoadConst r316, "2026-11-11"         ; 149:50
+  464  LoadConst r317, "Hello"              ; 149:64
+  465  LoadConst r318, "a--b"               ; 149:73
+  466  LoadConst r319, "-a"                 ; 149:81
+  467  LoadConst r320, ""                   ; 149:87
+  468  MakeArray r314, r315, 6              ; 149:34
+  469  Call r313, index.checks              ; 149:15
   470  Move r53, r313
-  471  LoadGlobal r321, g29 Regex.hexColor  ; 149:26
-  472  LoadConst r323, "#fff"               ; 149:43
-  473  LoadConst r324, "#ff00"              ; 149:51
-  474  LoadConst r325, "#1A2B3C80"          ; 149:60
-  475  LoadConst r326, "#ff"                ; 149:73
-  476  LoadConst r327, "#fffff"             ; 149:80
-  477  LoadConst r328, "fff"                ; 149:90
-  478  MakeArray r322, r323, 6              ; 149:42
-  479  Call r321, index.checks              ; 149:19
+  471  LoadGlobal r321, g29 Regex.hexColor  ; 150:26
+  472  LoadConst r323, "#fff"               ; 150:43
+  473  LoadConst r324, "#ff00"              ; 150:51
+  474  LoadConst r325, "#1A2B3C80"          ; 150:60
+  475  LoadConst r326, "#ff"                ; 150:73
+  476  LoadConst r327, "#fffff"             ; 150:80
+  477  LoadConst r328, "fff"                ; 150:90
+  478  MakeArray r322, r323, 6              ; 150:42
+  479  Call r321, index.checks              ; 150:19
   480  Move r54, r321
-  481  LoadGlobal r329, g17 Regex.semanticVersion ; 150:33
-  482  LoadConst r331, "1.2.3"              ; 151:13
-  483  LoadConst r332, "1.0.0--"            ; 152:13
-  484  LoadConst r333, "v1.2.3"             ; 153:13
-  485  LoadConst r334, "01.2.3"             ; 154:13
-  486  LoadConst r335, "1.2"                ; 155:13
-  487  MakeArray r330, r331, 5              ; 150:56
-  488  Call r329, index.checks              ; 150:26
+  481  LoadGlobal r329, g17 Regex.semanticVersion ; 151:33
+  482  LoadConst r331, "1.2.3"              ; 152:13
+  483  LoadConst r332, "1.0.0--"            ; 153:13
+  484  LoadConst r333, "v1.2.3"             ; 154:13
+  485  LoadConst r334, "01.2.3"             ; 155:13
+  486  LoadConst r335, "1.2"                ; 156:13
+  487  MakeArray r330, r331, 5              ; 151:56
+  488  Call r329, index.checks              ; 151:26
   489  Move r55, r329
-  490  Move r336, r41                       ; 63:14
-  491  Move r337, r36                       ; 56:17
-  492  Move r338, r52                       ; 140:15
-  493  Move r339, r46                       ; 77:16
-  494  Move r340, r37                       ; 57:18
-  495  Move r341, r35                       ; 54:16
-  496  Move r342, r54                       ; 149:19
-  497  Move r343, r45                       ; 67:19
-  498  Move r344, r47                       ; 87:15
-  499  Move r345, r48                       ; 96:19
-  500  Move r346, r49                       ; 107:15
-  501  Move r347, r50                       ; 124:19
-  502  Move r348, r38                       ; 58:19
-  503  Move r349, r40                       ; 62:21
-  504  Move r350, r39                       ; 60:19
-  505  Move r351, r55                       ; 150:26
-  506  Move r352, r53                       ; 148:15
-  507  Move r353, r42                       ; 64:16
-  508  Move r354, r43                       ; 65:21
-  509  Move r355, r51                       ; 132:15
-  510  Move r356, r44                       ; 66:18
-  511  Move r357, r34                       ; 53:16
-  512  MakeRecord r56, { all: string[], digits: string, e164: string, email: string, escaped: string, first: string, hexColor: string, hostname: string, ipv4: string, ipv4Cidr: string, ipv6: string, ipv6Cidr: string, optional: string, rearranged: string, replaced: string, semanticVersion: string, slug: string, split: string[], splitLimit: string[], uuid: string, version: string, whole: string }, r336 ; 51:12
+  490  Move r336, r41                       ; 64:14
+  491  Move r337, r36                       ; 57:17
+  492  Move r338, r52                       ; 141:15
+  493  Move r339, r46                       ; 78:16
+  494  Move r340, r37                       ; 58:18
+  495  Move r341, r35                       ; 55:16
+  496  Move r342, r54                       ; 150:19
+  497  Move r343, r45                       ; 68:19
+  498  Move r344, r47                       ; 88:15
+  499  Move r345, r48                       ; 97:19
+  500  Move r346, r49                       ; 108:15
+  501  Move r347, r50                       ; 125:19
+  502  Move r348, r38                       ; 59:19
+  503  Move r349, r40                       ; 63:21
+  504  Move r350, r39                       ; 61:19
+  505  Move r351, r55                       ; 151:26
+  506  Move r352, r53                       ; 149:15
+  507  Move r353, r42                       ; 65:16
+  508  Move r354, r43                       ; 66:21
+  509  Move r355, r51                       ; 133:15
+  510  Move r356, r44                       ; 67:18
+  511  Move r357, r34                       ; 54:16
+  512  MakeRecord r56, { all: string[], digits: string, e164: string, email: string, escaped: string, first: string, hexColor: string, hostname: string, ipv4: string, ipv4Cidr: string, ipv6: string, ipv6Cidr: string, optional: string, rearranged: string, replaced: string, semanticVersion: string, slug: string, split: string[], splitLimit: string[], uuid: string, version: string, whole: string }, r336 ; 52:12
   513  Return r56
 
 fn index.isoDate (src/index.sk8) params=0 captures=0 frame=3
@@ -570,5 +570,5 @@ fn index.checks#1 (src/index.sk8) params=1 captures=1 frame=6
 fn index.main#1 (src/index.sk8) params=1 captures=0 frame=2
     ; (found: Match<{}>) => string
     ; r0=found
-    0  GetField r1, r0, .text, #0           ; 63:72
+    0  GetField r1, r0, .text, #0           ; 64:72
     1  Return r1

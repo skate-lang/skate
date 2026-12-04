@@ -1,6 +1,7 @@
 // expect: E0304, E0660, E0661, E0662, E0663, E0664, E0665, E0666, E0667, E0668, E0669, E0670
-// What SQL templates reject: values where only SQL can go, holes inside
-// quotes and comments, and values that can't be bound.
+// What SQL templates reject: values where only SQL can go,
+// interpolations inside quotes and comments, and values that can't be
+// bound.
 
 import @skate.sql [sql, Sql];
 import @skate.html [html];
@@ -21,7 +22,8 @@ constant placeholderDirection = sql`SELECT * FROM users ORDER BY name {$directio
 constant unclosed = sql`SELECT * FROM users WHERE name = 'Ada`;
 constant question = sql`SELECT * FROM users WHERE id = ?`;
 // Postgres's own texts and comments, each read as Postgres reads them,
-// so a hole can't sit where it looks live and isn't, or the reverse.
+// so an interpolation can't sit where it looks live and isn't, or the
+// reverse.
 constant numbered = sql`SELECT * FROM users WHERE id = $1`;
 constant nested = sql`SELECT 1 /* outer /* inner */ "{name}" */`;
 constant escaped = sql`SELECT * FROM users WHERE name = E'it\\'s {name}'`;

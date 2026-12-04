@@ -650,7 +650,15 @@ fn empty_index(p: &mut Parser<'_>, name: Option<&str>) {
 fn ends_expression(kind: SyntaxKind) -> bool {
     matches!(
         kind,
-        SEMICOLON | R_PAREN | R_BRACK | R_CURLY | COMMA | DOT | QUESTION_DOT | HOLE_END | EOF
+        SEMICOLON
+            | R_PAREN
+            | R_BRACK
+            | R_CURLY
+            | COMMA
+            | DOT
+            | QUESTION_DOT
+            | INTERPOLATION_END
+            | EOF
     )
 }
 
@@ -695,7 +703,8 @@ fn return_type_follows(p: &Parser<'_>, mut n: usize) -> bool {
                 Some(close) => n = close,
                 None => return false,
             },
-            EOF | SEMICOLON | COMMA | COLON | QUESTION | R_PAREN | R_BRACK | R_CURLY | HOLE_END => {
+            EOF | SEMICOLON | COMMA | COLON | QUESTION | R_PAREN | R_BRACK | R_CURLY
+            | INTERPOLATION_END => {
                 return false;
             }
             _ => {}
@@ -968,9 +977,11 @@ fn ternary_follows(p: &Parser<'_>) -> bool {
     let mut n = 1;
     loop {
         match p.nth(n) {
-            EOF | SEMICOLON | R_PAREN | R_BRACK | R_CURLY | HOLE_END | COMMA => return false,
+            EOF | SEMICOLON | R_PAREN | R_BRACK | R_CURLY | INTERPOLATION_END | COMMA => {
+                return false;
+            }
             // Skip a whole group; an unclosed one ends the expression.
-            L_PAREN | L_BRACK | L_CURLY | HOLE_START => match p.matching_offset(n) {
+            L_PAREN | L_BRACK | L_CURLY | INTERPOLATION_START => match p.matching_offset(n) {
                 Some(close) => n = close,
                 None => return false,
             },
@@ -1526,9 +1537,10 @@ fn template_body(p: &mut Parser<'_>) {
     template_body_with(p, false);
 }
 
-/// A `` regex`…` `` template: as any other, except that a hole holding
-/// only a count (`{4}`, `{2,4}`, `{2,}`) is a counted repeat written the
-/// way other languages write it, and gets its own error and fix.
+/// A `` regex`…` `` template: as any other, except that an interpolation
+/// holding only a count (`{4}`, `{2,4}`, `{2,}`) is a counted repeat
+/// written the way other languages write it, and gets its own error and
+/// fix.
 fn regex_template_body(p: &mut Parser<'_>) {
     template_body_with(p, true);
 }
@@ -1547,8 +1559,8 @@ fn template_body_with(p: &mut Parser<'_>, regex: bool) {
                 p.bump(PLACEHOLDER);
                 part.complete(p, TEMPLATE_PLACEHOLDER);
             }
-            HOLE_START if regex && counted_repeat(p) => regex_count(p),
-            HOLE_START => template_hole(p),
+            INTERPOLATION_START if regex && counted_repeat(p) => regex_count(p),
+            INTERPOLATION_START => parse_template_interpolation(p),
             TEMPLATE_END => {
                 p.bump(TEMPLATE_END);
                 break;
@@ -1559,17 +1571,17 @@ fn template_body_with(p: &mut Parser<'_>, regex: bool) {
     }
 }
 
-/// Whether the hole at the cursor holds only a count: `{4}`, `{2,4}`,
-/// `{2,}`.
+/// Whether the interpolation at the cursor holds only a count: `{4}`,
+/// `{2,4}`, `{2,}`.
 fn counted_repeat(p: &Parser<'_>) -> bool {
     if p.nth(1) != INT_NUMBER {
         return false;
     }
     match p.nth(2) {
-        HOLE_END => true,
+        INTERPOLATION_END => true,
         COMMA => match p.nth(3) {
-            HOLE_END => true,
-            INT_NUMBER => p.nth(4) == HOLE_END,
+            INTERPOLATION_END => true,
+            INT_NUMBER => p.nth(4) == INTERPOLATION_END,
             _ => false,
         },
         _ => false,
@@ -1580,11 +1592,11 @@ fn counted_repeat(p: &Parser<'_>) -> bool {
 fn regex_count(p: &mut Parser<'_>) {
     let m = p.start();
     let start = p.current_range().start;
-    while !p.at(HOLE_END) {
+    while !p.at(INTERPOLATION_END) {
         p.bump_any();
     }
     let end = p.current_range().end;
-    p.bump(HOLE_END);
+    p.bump(INTERPOLATION_END);
     let count = p.text_at(start..end);
     p.error(
         SyntaxError::new(
@@ -1599,12 +1611,12 @@ fn regex_count(p: &mut Parser<'_>) {
     m.complete(p, ERROR);
 }
 
-fn template_hole(p: &mut Parser<'_>) {
+fn parse_template_interpolation(p: &mut Parser<'_>) {
     let m = p.start();
-    // An unclosed hole was already reported by the lexer.
+    // An unclosed interpolation was already reported by the lexer.
     let closed = p.matching_offset(0).is_some();
-    let hole_start = p.current_range().start;
-    p.bump(HOLE_START);
+    let interpolation_start = p.current_range().start;
+    p.bump(INTERPOLATION_START);
     let saved = (p.bindings_allowed, p.ternary_depth);
     p.bindings_allowed = false;
     p.ternary_depth = 0;
@@ -1613,9 +1625,9 @@ fn template_hole(p: &mut Parser<'_>) {
     if !had_expr && !p.at(ERROR) {
         p.error_expected("an expression in the interpolation");
     }
-    if !p.at(HOLE_END) {
-        // Skip the rest of the hole. Tokens the lexer flagged were already
-        // reported; otherwise report once.
+    if !p.at(INTERPOLATION_END) {
+        // Skip the rest of the interpolation. Tokens the lexer flagged were
+        // already reported; otherwise report once.
         // A `:` or `;` after the expression is CSS, JSON or JavaScript
         // meant as text (`{ margin: 0 }`), never Skate, so the error
         // leads with how to write a literal `{`.
@@ -1624,12 +1636,12 @@ fn template_hole(p: &mut Parser<'_>) {
             let error = SyntaxError::new(
                 "E0154",
                 "a literal `{` in a template is written `\\{`",
-                hole_start..hole_start + 1,
+                interpolation_start..interpolation_start + 1,
                 "this `{` starts an interpolation",
             )
             .secondary(found, "this isn't Skate code")
             .note("In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.")
-            .fix("write `\\{`", hole_start..hole_start, "\\", false);
+            .fix("write `\\{`", interpolation_start..interpolation_start, "\\", false);
             p.error(error);
         } else if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
             let error = SyntaxError::new(
@@ -1639,17 +1651,17 @@ fn template_hole(p: &mut Parser<'_>) {
                 "expected `}`",
             )
             .note("A `{` in a template starts an interpolation holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\\{`.")
-            .fix("make the `{` literal", hole_start..hole_start, "\\", false);
+            .fix("make the `{` literal", interpolation_start..interpolation_start, "\\", false);
             p.error(error);
         }
         let junk = p.start();
-        while !p.at_any(&[HOLE_END, TEMPLATE_END, EOF]) {
+        while !p.at_any(&[INTERPOLATION_END, TEMPLATE_END, EOF]) {
             p.bump_any();
         }
         junk.complete(p, ERROR);
     }
-    p.eat(HOLE_END);
-    m.complete(p, TEMPLATE_HOLE);
+    p.eat(INTERPOLATION_END);
+    m.complete(p, TEMPLATE_INTERPOLATION);
 }
 
 // ---------------------------------------------------------------------

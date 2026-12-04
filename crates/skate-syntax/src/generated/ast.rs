@@ -2795,7 +2795,7 @@ impl AstNode for ObjectKey {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TemplatePart {
     TemplateFragment(TemplateFragment),
-    TemplateHole(TemplateHole),
+    TemplateInterpolation(TemplateInterpolation),
     TemplatePlaceholder(TemplatePlaceholder),
 }
 
@@ -2804,13 +2804,15 @@ impl AstNode for TemplatePart {
     fn can_cast(kind: SyntaxKind) -> bool {
         matches!(
             kind,
-            TEMPLATE_FRAGMENT | TEMPLATE_HOLE | TEMPLATE_PLACEHOLDER
+            TEMPLATE_FRAGMENT | TEMPLATE_INTERPOLATION | TEMPLATE_PLACEHOLDER
         )
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         let node = match syntax.kind() {
             TEMPLATE_FRAGMENT => TemplatePart::TemplateFragment(TemplateFragment { syntax }),
-            TEMPLATE_HOLE => TemplatePart::TemplateHole(TemplateHole { syntax }),
+            TEMPLATE_INTERPOLATION => {
+                TemplatePart::TemplateInterpolation(TemplateInterpolation { syntax })
+            }
             TEMPLATE_PLACEHOLDER => {
                 TemplatePart::TemplatePlaceholder(TemplatePlaceholder { syntax })
             }
@@ -2821,7 +2823,7 @@ impl AstNode for TemplatePart {
     fn syntax(&self) -> &SyntaxNode {
         match self {
             TemplatePart::TemplateFragment(it) => &it.syntax,
-            TemplatePart::TemplateHole(it) => &it.syntax,
+            TemplatePart::TemplateInterpolation(it) => &it.syntax,
             TemplatePart::TemplatePlaceholder(it) => &it.syntax,
         }
     }
@@ -2852,14 +2854,14 @@ impl TemplateFragment {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct TemplateHole {
+pub struct TemplateInterpolation {
     pub(crate) syntax: SyntaxNode,
 }
 
-impl AstNode for TemplateHole {
+impl AstNode for TemplateInterpolation {
     type Language = SkateLanguage;
     fn can_cast(kind: SyntaxKind) -> bool {
-        kind == TEMPLATE_HOLE
+        kind == TEMPLATE_INTERPOLATION
     }
     fn cast(syntax: SyntaxNode) -> Option<Self> {
         Self::can_cast(syntax.kind()).then_some(Self { syntax })
@@ -2869,15 +2871,15 @@ impl AstNode for TemplateHole {
     }
 }
 
-impl TemplateHole {
-    pub fn hole_start_token(&self) -> Option<SyntaxToken> {
-        support::token(&self.syntax, HOLE_START)
+impl TemplateInterpolation {
+    pub fn interpolation_start_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, INTERPOLATION_START)
     }
     pub fn expr(&self) -> Option<Expr> {
         support::child(&self.syntax)
     }
-    pub fn hole_end_token(&self) -> Option<SyntaxToken> {
-        support::token(&self.syntax, HOLE_END)
+    pub fn interpolation_end_token(&self) -> Option<SyntaxToken> {
+        support::token(&self.syntax, INTERPOLATION_END)
     }
 }
 

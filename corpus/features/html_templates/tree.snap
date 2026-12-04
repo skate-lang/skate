@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`html` templates, where a hole is escaped, encoded or dropped according to where it sits"
+description: "`html` templates, where an interpolation is escaped, encoded or dropped according to where it sits"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `html` templates, where a hole is escaped, encoded or dropped according to where it sits"
+  COMMENT "// feature: `html` templates, where an interpolation is escaped, encoded or dropped according to where it sits"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
@@ -74,11 +74,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<p>"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "name"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</p>"
         TEMPLATE_END "`"
@@ -124,18 +124,18 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<p title=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "nickname"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\">ok</p>"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// After a `?`, a hole is percent-encoded rather than escaped."
+    COMMENT "// After a `?`, an interpolation is percent-encoded rather than escaped."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -174,22 +174,22 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<a href=\"/search?q="
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "query"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\">find</a>"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A hole that is a whole URL attribute has its scheme checked, and"
+    COMMENT "// An interpolation that is a whole URL attribute has its scheme"
     WHITESPACE "\n"
-    COMMENT "// anything but `http`, `https`, `mailto`, `tel` or a relative URL is"
+    COMMENT "// checked, and anything but `http`, `https`, `mailto`, `tel` or a"
     WHITESPACE "\n"
-    COMMENT "// replaced."
+    COMMENT "// relative URL is replaced."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -228,20 +228,20 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<a href=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "link"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\">x</a>"
         TEMPLATE_END "`"
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A `boolean` or `null` hole as a whole attribute value puts the"
+    COMMENT "// A `boolean` or `null` interpolation as a whole attribute value puts"
     WHITESPACE "\n"
-    COMMENT "// attribute in or leaves it out."
+    COMMENT "// the attribute in or leaves it out."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -292,18 +292,18 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<input type=\"checkbox\" checked=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "checked"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" disabled=\""
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "disabled"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "\" />"
         TEMPLATE_END "`"
@@ -312,9 +312,9 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// There are no components: a reusable piece is a function returning"
     WHITESPACE "\n"
-    COMMENT "// `Html`, called in a hole, where it goes in as markup rather than as"
+    COMMENT "// `Html`, called in an interpolation, where it goes in as markup rather"
     WHITESPACE "\n"
-    COMMENT "// escaped text."
+    COMMENT "// than as escaped text."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -353,11 +353,11 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<span class=\"badge\">"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           NAME_REF
             IDENT "name"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</span>"
         TEMPLATE_END "`"
@@ -404,8 +404,8 @@ SOURCE_FILE
         TEMPLATE_START "`"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "<ul>"
-        TEMPLATE_HOLE
-          HOLE_START "{"
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
           CALL_EXPR
             FIELD_EXPR
               NAME_REF
@@ -432,8 +432,8 @@ SOURCE_FILE
                   TEMPLATE_START "`"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "<li>"
-                  TEMPLATE_HOLE
-                    HOLE_START "{"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
                     CALL_EXPR
                       NAME_REF
                         IDENT "badge"
@@ -442,12 +442,12 @@ SOURCE_FILE
                         NAME_REF
                           IDENT "name"
                         R_PAREN ")"
-                    HOLE_END "}"
+                    INTERPOLATION_END "}"
                   TEMPLATE_FRAGMENT
                     TEMPLATE_TEXT "</li>"
                   TEMPLATE_END "`"
               R_PAREN ")"
-          HOLE_END "}"
+          INTERPOLATION_END "}"
         TEMPLATE_FRAGMENT
           TEMPLATE_TEXT "</ul>"
         TEMPLATE_END "`"
@@ -456,7 +456,7 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// A placeholder in element text also takes `Html`, with the same rules"
     WHITESPACE "\n"
-    COMMENT "// as a hole in the same place."
+    COMMENT "// as an interpolation in the same place."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
