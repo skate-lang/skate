@@ -983,10 +983,18 @@ fn message_set_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// Whether a value holds a `FormFile` anywhere in it: over a worklist,
-/// since a value can nest deeper than the stack goes.
+/// since a value can nest deeper than the stack goes, looking at a part
+/// the value holds more than once only once (`a = [a, a]` forty times
+/// is 41 arrays with 2^40 paths through them).
 fn holds_file(value: &Value, file_tag: u16) -> bool {
     let mut pending = vec![value];
+    let mut seen = std::collections::HashSet::new();
     while let Some(value) = pending.pop() {
+        if let Some(address) = value.find_shared()
+            && !seen.insert(address)
+        {
+            continue;
+        }
         match value {
             Value::Record(record) if record.tag == file_tag => return true,
             Value::Record(record) => pending.extend(record.fields.iter()),
@@ -1754,5 +1762,26 @@ mod tests {
             .join()
             .expect("the walk finished");
         assert_eq!(found, [true, false]);
+    }
+
+    /// A part the value holds many times over is looked at once: a
+    /// record whose two fields are one record, 40 levels of it, has 2^40
+    /// paths to its innermost, which a walk once per path took hours
+    /// over. A file there is still found.
+    #[test]
+    fn a_shared_part_is_looked_at_once() {
+        const FILE: u16 = 1;
+        let started = std::time::Instant::now();
+        let found = [FILE, 0].map(|last| {
+            let mut value = skate_vm::Value::record(last, Vec::new());
+            for _ in 0..40 {
+                value = skate_vm::Value::record(0, vec![value.clone(), value]);
+            }
+            super::holds_file(&value, FILE)
+        });
+        let took = started.elapsed();
+        assert_eq!(found, [true, false]);
+        // Microseconds; once per path took hours.
+        assert!(took < std::time::Duration::from_secs(1), "took {took:?}");
     }
 }

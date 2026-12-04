@@ -904,12 +904,22 @@ enum Step<'v> {
 /// only once something held is found there, from the steps taken to
 /// it: writing every part's path as the walk reached it copied each
 /// path above it, so a value `n` deep took time in proportion to `n²`.
+/// A part the value holds more than once is looked at once: once per
+/// path to it took as long as those paths (`a = [a, a]` forty times is
+/// 41 arrays with 2^40 paths through them).
 fn find_held<'v>(code: &Code, value: &'v Value, root: &str) -> Option<(String, Held)> {
     // Each step taken, with the place in `steps` of the one before it.
     let mut steps: Vec<(Option<usize>, Step<'v>)> = Vec::new();
     // Each part still to look at, with the place of the step to it.
     let mut pending: Vec<(&'v Value, Option<usize>)> = vec![(value, None)];
+    // The shared parts met, by address: one met again holds nothing.
+    let mut seen = HashSet::new();
     while let Some((value, at)) = pending.pop() {
+        if let Some(address) = value.find_shared()
+            && !seen.insert(address)
+        {
+            continue;
+        }
         let held = match value {
             Value::Resource(resource) if resource.kind == "Lock" => Held::Lock,
             Value::Handle(_) => Held::Handle,
@@ -1060,6 +1070,33 @@ mod tests {
         let took = started.elapsed();
         assert_eq!(path, format!("context{}", "[1]".repeat(DEPTH)));
         assert!(matches!(held, Held::Handle));
+        assert!(took < Duration::from_secs(1), "took {took:?}");
+    }
+
+    /// A part the value holds many times over is looked at once: a
+    /// record whose two fields are one record, 40 levels of it, is 41
+    /// records with 2^40 paths through them, which a walk once per path
+    /// took hours over. What's held at the innermost is still found, by
+    /// the path the walk took, and a value holding nothing gives nothing.
+    #[test]
+    fn a_shared_part_is_walked_once() {
+        const DEPTH: usize = 40;
+        let code = code_with_a_record();
+        let double = |innermost: Value| {
+            let mut value = innermost;
+            for _ in 0..DEPTH {
+                value = Value::record(0, vec![value.clone(), value]);
+            }
+            value
+        };
+        let started = std::time::Instant::now();
+        let (path, held) = find_held(&code, &double(Value::handle(())), "context").unwrap();
+        let nothing = find_held(&code, &double(Value::Int(0)), "context");
+        let took = started.elapsed();
+        assert_eq!(path, format!("context{}", ".lock".repeat(DEPTH)));
+        assert!(matches!(held, Held::Handle));
+        assert!(nothing.is_none());
+        // Microseconds; once per path took hours.
         assert!(took < Duration::from_secs(1), "took {took:?}");
     }
 
