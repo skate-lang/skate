@@ -174,6 +174,21 @@ pub enum HashedPathProblem {
     /// The file's name has this character, which a route can't hold as
     /// it's written.
     Name(char),
+    /// The file's name ends with `.`, so the hash would go before an
+    /// empty extension (`notes.` as `notes.3d024a6cf3d4.`).
+    NameEndsWithDot,
+}
+
+/// Checks the file's name `toHashedPath` makes a path from: only the
+/// characters a route holds as written, and not ending with `.`.
+pub fn check_hashed_name(name: &str) -> Result<(), HashedPathProblem> {
+    if let Some(character) = find_unusable_character(name) {
+        return Err(HashedPathProblem::Name(character));
+    }
+    if name.ends_with('.') {
+        return Err(HashedPathProblem::NameEndsWithDot);
+    }
+    Ok(())
 }
 
 /// Checks `toHashedPath`'s prefix.
@@ -226,9 +241,7 @@ pub fn make_hashed_path(
     hash: &[u8],
 ) -> Result<String, HashedPathProblem> {
     check_hashed_prefix(prefix).map_err(HashedPathProblem::Prefix)?;
-    if let Some(character) = find_unusable_character(name) {
-        return Err(HashedPathProblem::Name(character));
-    }
+    check_hashed_name(name)?;
     Ok(format!("{prefix}{}", insert_hash(name, hash)))
 }
 
@@ -254,7 +267,7 @@ impl HashedPathProblem {
             HashedPathProblem::Prefix(_) => {
                 format!("`toHashedPath` can't put a file under `{prefix}`: {reason}")
             }
-            HashedPathProblem::Name(_) => {
+            HashedPathProblem::Name(_) | HashedPathProblem::NameEndsWithDot => {
                 format!("`toHashedPath` can't make a path for `{name}`: {reason}")
             }
         }
@@ -323,6 +336,14 @@ impl HashedPathProblem {
                     ),
                 )
             }
+            HashedPathProblem::NameEndsWithDot => (
+                "its name ends with `.`, so the hash would go before an empty extension"
+                    .to_string(),
+                format!(
+                    "rename the file without the `.` at the end, such as `{}`",
+                    name.trim_end_matches('.')
+                ),
+            ),
         }
     }
 }
@@ -397,7 +418,6 @@ mod tests {
         assert_eq!(insert_hash("site.css", &HASH), "site.eac0e790573f.css");
         assert_eq!(insert_hash("app.min.js", &HASH), "app.min.eac0e790573f.js");
         assert_eq!(insert_hash("LICENSE", &HASH), "LICENSE.eac0e790573f");
-        assert_eq!(insert_hash("notes.", &HASH), "notes.eac0e790573f.");
     }
 
     #[test]
@@ -445,6 +465,18 @@ mod tests {
         assert_eq!(
             make_hashed_path("/", "My Font.woff2", &HASH),
             Err(HashedPathProblem::Name(' '))
+        );
+        assert_eq!(
+            make_hashed_path("/", "notes.", &HASH),
+            Err(HashedPathProblem::NameEndsWithDot)
+        );
+        assert_eq!(
+            make_hashed_path("/", "notes..txt", &HASH),
+            Ok("/notes..eac0e790573f.txt".to_string())
+        );
+        assert_eq!(
+            HashedPathProblem::NameEndsWithDot.describe("/", "notes.").1,
+            "rename the file without the `.` at the end, such as `notes`"
         );
         let problem = HashedPathProblem::Name(' ');
         assert_eq!(

@@ -462,7 +462,8 @@ impl Checker<'_> {
 
     /// `file.toHashedPath(prefix)`: a prefix written in quotes that isn't
     /// `/` or folders between `/`s (E0784), and a file traced to its
-    /// `embedFile` whose name a route can't hold (E0785), in the words
+    /// `embedFile` whose name a route can't hold or ends with `.`
+    /// (E0785), in the words
     /// the panic uses for the rest as the program runs.
     pub(super) fn check_hashed_path_call(
         &mut self,
@@ -497,11 +498,10 @@ impl Checker<'_> {
         let (Some((_, embedded_at)), Some(name)) = (traced, name) else {
             return;
         };
-        let Some(character) = skate_route::files::find_unusable_character(&name) else {
+        let Err(problem) = skate_route::files::check_hashed_name(&name) else {
             return;
         };
         let prefix = literal.unwrap_or_else(|| "/".to_string());
-        let problem = skate_route::files::HashedPathProblem::Name(character);
         let (reason, help) = problem.describe(&prefix, &name);
         let given_at = span(file, trimmed_range(receiver));
         let mut diagnostic =
@@ -511,7 +511,7 @@ impl Checker<'_> {
         }
         self.analysis.diagnostics.push(
             diagnostic
-                .note("A hashed path is a route's path as it's written, so the file's name holds only the characters a URL path never escapes and a route pattern gives no meaning.")
+                .note("A hashed path is a route's path as it's written, with the hash before the name's last `.`, so the name holds only the characters a URL path never escapes and a route pattern gives no meaning, and doesn't end with `.`.")
                 .help(help),
         );
     }

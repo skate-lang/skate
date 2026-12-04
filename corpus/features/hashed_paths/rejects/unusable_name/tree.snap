@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, is refused by `toHashedPath`, pointing at both the call and the file"
+description: "a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, or that ends with `.`, is refused by `toHashedPath`, pointing at both the call and the file"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, is refused by `toHashedPath`, pointing at both the call and the file"
+  COMMENT "// feature: a file `skate check` traces to its `embedFile` whose name a route can't hold as written, here with a space, or that ends with `.`, is refused by `toHashedPath`, pointing at both the call and the file"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.embed.sk8\""
   WHITESPACE "\n"
@@ -43,6 +43,25 @@ SOURCE_FILE
         L_PAREN "("
         LITERAL
           STRING "'assets/My Font.woff2'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notes"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      NAME_REF
+        IDENT "embedFile"
+      ARG_LIST
+        L_PAREN "("
+        LITERAL
+          STRING "'assets/notes.'"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"
@@ -87,6 +106,27 @@ SOURCE_FILE
         L_PAREN "("
         LITERAL
           STRING "'/fonts/'"
+        R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "notesPath"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    CALL_EXPR
+      FIELD_EXPR
+        NAME_REF
+          IDENT "notes"
+        DOT "."
+        NAME_REF
+          IDENT "toHashedPath"
+      ARG_LIST
+        L_PAREN "("
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"

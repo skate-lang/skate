@@ -227,7 +227,8 @@ constant head = html`<link rel="stylesheet" href="{css.toHashedPath()}" />`;
 - **The hash goes before the last `.`**: `app.min.js` becomes
   `app.min.3d024a6cf3d4.js`, and `archive.tar.gz`
   `archive.tar.3d024a6cf3d4.gz`. A name with no `.` gets it at the
-  end: `LICENSE` becomes `LICENSE.3d024a6cf3d4`.
+  end: `LICENSE` becomes `LICENSE.3d024a6cf3d4`. A name ending with
+  `.` (`notes.`) is refused, since its extension would be empty.
 - **It's made from `name`, not `path`**: the folders come from
   `prefix`, which is `/` or folders that start and end with `/`
   (`'/fonts/'`), with no empty part, `.`, or `..`. Two files with

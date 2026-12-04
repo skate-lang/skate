@@ -1,0 +1,9 @@
+// `toHashedPath` on a file `skate check` can't trace to its `embedFile`
+// (it comes through a function) whose name ends with `.`: it panics as
+// the program loads, saying how to rename it.
+import @skate.embed [EmbeddedFile, embedFile];
+
+constant notes = (): EmbeddedFile => embedFile('assets/notes.');
+constant path = notes().toHashedPath();
+
+export constant main = (): integer => 1;
