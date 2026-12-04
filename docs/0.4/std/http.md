@@ -1672,13 +1672,14 @@ route is at **exactly `path`**: a parameter, wildcard or group is
 refused (E0694), and `finish` checks the route for conflicts as a
 `GET` route, which answers `HEAD` too (any other method gets
 `MethodNotAllowed`, with `Allow: GET, HEAD`). **A path computed from
-an embedded file is fixed too**: a text template whose every hole is a
-file's `name` or `path`, `` addFile(`/{css.name}`, css) ``, is folded
-when the program is checked, so E0694 and the pattern's syntax are
-checked then, as `/app.3f9a1c.css`. **An extension not in `setFile`'s
-table, with no `contentType`, is an error, never a guess**: E0693 when
-`skate check` can trace the file to its `embedFile`, a panic when the
-table is built otherwise, so a top-level table stops the program
+an embedded file is fixed too**: a text template whose every
+interpolation is a file's `name` or `path`,
+`` addFile(`/{css.name}`, css) ``, is folded when the program is
+checked, so E0694 and the pattern's syntax are checked then, as
+`/app.3f9a1c.css`. **An extension not in `setFile`'s table, with no
+`contentType`, is an error, never a guess**: E0693 when
+`skate check` can trace the file to its `embedFile`, a panic when
+the table is built otherwise, so a top-level table stops the program
 starting rather than send the file as a download.
 
 #### addFiles {#Routes.addFiles}

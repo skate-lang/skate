@@ -7,9 +7,10 @@
 //! pattern, so no input can make one hang. That rules out lookaround and
 //! backreferences, which say what to write instead. `\d` is `[0-9]`; a
 //! digit in any script is `\p\{Nd}`. A counted repeat is written
-//! `\d\{4}`, since `{` starts a hole in a template. A hole holding a
-//! `string` matches that text exactly, never as pattern syntax; a hole
-//! holding a `Regex` splices it in, groups and all.
+//! `\d\{4}`, since `{` starts an interpolation in a template. An
+//! interpolation holding a `string` matches that text exactly, never as
+//! pattern syntax; an interpolation holding a `Regex` splices it in,
+//! groups and all.
 //!
 //! ## Matching {#matching}
 //!
@@ -54,8 +55,8 @@
 export type Regex<$Groups> = native;
 
 /// Writes a [Regex]: regex`[a-z0-9]+`, its pattern checked when the
-/// program is checked, each hole escaped (a `string`) or spliced in (a
-/// `Regex`) when the expression runs.
+/// program is checked, each interpolation escaped (a `string`) or
+/// spliced in (a `Regex`) when the expression runs.
 export constant regex = native;
 
 /// A match: the text it covers, where that starts (in characters), and
@@ -173,11 +174,12 @@ export constant Regex.hexColor = regex`#(?:[0-9a-fA-F]\{3,4}|[0-9a-fA-F]\{6}|[0-
 export constant Regex.semanticVersion = regex`(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+(?<build>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?`;
 
 // What a `regex` template compiles to: the pattern text, built when the
-// expression runs (holes are escaped or spliced), and its groups' type.
+// expression runs (interpolations are escaped or spliced), and its
+// groups' type.
 constant literal = (source: string, $Groups: type): Regex<$Groups> => native;
 
-// A `string` hole's text, escaped so it matches only itself.
+// A `string` interpolation's text, escaped so it matches only itself.
 constant escapeText = (text: string): string => native;
 
-// A `Regex` hole's pattern, as written.
+// A `Regex` interpolation's pattern, as written.
 constant source = (self: Regex<$Groups>): string => native;

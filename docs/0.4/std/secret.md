@@ -38,10 +38,10 @@ constant authorization = (): string => {
   type, never the text.
 - **Never written out.** `Json.encode` and every other encoder
   refuse a type with a `Secret` anywhere in it (E0416). A template
-  hole refuses one too, in text, `html` and SQL text alike (E0606),
-  and the fix is `{value.reveal()}` where the text is meant to hold
-  it. It is refused rather than shown as `[redacted]`: a page reading
-  `[redacted]` is a bug that passes every test.
+  interpolation refuses one too, in text, `html` and SQL text alike
+  (E0606), and the fix is `{value.reveal()}` where the text is meant
+  to hold it. It is refused rather than shown as `[redacted]`: a
+  page reading `[redacted]` is a bug that passes every test.
 - **Bound into a query as its value**:
   ``sql`…WHERE token = {secret}` `` sends what it holds as a
   parameter, never as text, and **`db.preview(query)` shows

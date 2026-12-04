@@ -136,7 +136,7 @@ constant respond = (request: Request, response: Response, context: Context): Res
     routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 ```
 
-The filled name is escaped like any hole in an `html` template, so `/?name=<b>` shows `<b>` as text. **Markup** in a message (`{#link}cookie{/link}`) marks words for the code to wrap: the catalog says where the link goes and the code what it is, so a translation can't write HTML ([*Markup*](../std/i18n.md#markup)).
+The filled name is escaped like any interpolation in an `html` template, so `/?name=<b>` shows `<b>` as text. **Markup** in a message (`{#link}cookie{/link}`) marks words for the code to wrap: the catalog says where the link goes and the code what it is, so a translation can't write HTML ([*Markup*](../std/i18n.md#markup)).
 
 ## Translate it into French {#french}
 

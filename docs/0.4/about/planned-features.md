@@ -143,7 +143,7 @@ language as currently designed; this file lists what comes after it.
 - **Beside regular expressions** (built: [`@skate.regex`](../std/regex.md)):
   `Regex.compile(text)` for a pattern whose syntax arrives at run time (a
   search box, rules kept in a database), with `InvalidRegex`; a computed
-  replacement, under its own name; a `string` hole inside `[…]`; and
+  replacement, under its own name; a `string` interpolation inside `[…]`; and
   `Url.parse` on the WHATWG URL Standard, since "is this a URL" is what a
   pattern can't answer.
 
@@ -203,7 +203,7 @@ language as currently designed; this file lists what comes after it.
   ([*Collections and lookup*](../language/collections.md)).
 - **Shaping Markdown's elements.** Like react-markdown's `components`:
   `renderMarkdown(text, elements = { link: html`<a class="x" href="{$href}">{$content}</a>` })`,
-  each element an `Html` template with typed holes (`content`, plus
+  each element an `Html` template with typed interpolations (`content`, plus
   `href`, `level`, `language`…), as i18n fills markup. Escaping and the
   URL check still apply. `topHeading` would become one case of it.
 - **A block list the program adds to**, `@skate.blocklist`:
@@ -277,7 +277,7 @@ language as currently designed; this file lists what comes after it.
   placeholders once per set of values (`Sql<$Params>` with `$Params[]`),
   preparing it once. Its name, and whether the rows run in one
   transaction, are open. Precedent: Python's `executemany`, JDBC batches.
-- **An array in a `sql` hole.** `WHERE id IN {ids}` (SQLite, as one
+- **An array in a `sql` interpolation.** `WHERE id IN {ids}` (SQLite, as one
   placeholder per item) and `= ANY({ids})` (Postgres, as one array
   parameter). Reading a Postgres array into `T[]` is already built;
   binding one waits for this, so both drivers get it at once.
@@ -412,7 +412,7 @@ language as currently designed; this file lists what comes after it.
 - **A `Url` type**, so URL values can be checked once and allowed in more
   places (for example `data:` URLs for inline images, which templates
   block today).
-- **Holes in JSON strings in `hx-vals` and `hx-headers`**, escaped for
+- **Interpolations in JSON strings in `hx-vals` and `hx-headers`**, escaped for
   a JSON string inside the attribute, so `hx-vals='\{"id": "{id}"}'`
   could be allowed. Refused by E0656 today; the value goes in a
   `data-*` attribute that a `js:` value reads

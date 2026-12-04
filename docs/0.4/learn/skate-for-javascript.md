@@ -19,7 +19,7 @@ each row here is a pointer into it, not a definition.
 | `const total = 0;` | `constant total = 0;` | |
 | `let count = 0;` | `mutable count = 0;` | |
 | `function area(c) { … }` | `constant area = (c: Circle): float => { … };` | Functions are values; parameters and results are typed. |
-| `` `Hello ${name}` `` | `` `Hello {name}` `` | A hole is `{…}`; `$` is for type variables (`$Item`). |
+| `` `Hello ${name}` `` | `` `Hello {name}` `` | An interpolation is `{…}`; `$` is for type variables (`$Item`). |
 | `!user.active` | `user.active == false` | There's no `!`: a negation is easy to miss when reading. |
 | `a === b`, `a !== b` | `a == b`, `a != b` | There's no loose equality to tell apart from. |
 | `undefined` | `null` | One absent value. |

@@ -89,13 +89,13 @@ constant renderHome = (names: string[]): Html =>
 constant renderName = (name: string): Html =>
     html`<li><a href="{helloRoute.fill({ name })}">{name}</a></li>`;
 
-// A hole in an `html` template is escaped, so a name in the URL is
-// shown as text: it can't add markup to the page.
+// An interpolation in an `html` template is escaped, so a name in the
+// URL is shown as text: it can't add markup to the page.
 constant renderHello = (name: string): Html =>
     renderPage(`Hello, {name}!`, html`<p><a href="/">Back</a></p>`);
 
-// `GET /`. A hole in an `sql` template is never part of the SQL text:
-// it's sent beside it, so a name can't change the query.
+// `GET /`. An interpolation in an `sql` template is never part of the
+// SQL text: it's sent beside it, so a name can't change the query.
 constant handleHome = (
     request: Request,
     response: Response,
@@ -196,6 +196,6 @@ Under the development profile, the server watches the stylesheet as it watches t
 ## What's new {#names}
 
 - **`page`** is built once, as a top-level constant: a document that links the stylesheet, still waiting for its title and body. **`renderPage`** finishes it for each page, around that page's content ([`Page`](../../std/html.md#Page), [`addStylesheet`](../../std/html.md#Page.addStylesheet)).
-- **A layout is a function** taking the page's parts, `title` and `content`, the content as `Html` from the page's own template. There are no special layout files: a piece of a page is a function returning `Html`, called in a hole ([*Templates*](../../language/templates.md)).
+- **A layout is a function** taking the page's parts, `title` and `content`, the content as `Html` from the page's own template. There are no special layout files: a piece of a page is a function returning `Html`, called in an interpolation ([*Templates*](../../language/templates.md)).
 - **`embedFile('assets/site.css')`** makes the file part of the program: it's read when the program is compiled, and a missing file is an error from `skate check`, not a 404 ([`embedFile`](../../std/embed.md#embedFile)).
 - **`.addFile('/site.css', …)`** serves an embedded file at that path, with a type from its extension and an `ETag`, so a browser that already has it gets a short `304 Not Modified` instead of the file ([`addFile`](../../std/http.md#Routes.addFile)).

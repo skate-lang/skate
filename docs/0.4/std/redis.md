@@ -67,28 +67,28 @@ destinations = ['rediss://cache.example.com']
   `SET`'s page in Redis's documentation. Words are split at spaces and
   line breaks. There is one entry for every command, and no function
   per command.
-- **A hole on its own is one argument, whatever it holds**, so a value
-  with a space or a line break in it can't become two arguments or a
-  second command, and `bytes` go as they are. It takes text, `bytes`,
-  any integer, `float` or `decimal` (written as a text template writes
-  them), or a `Secret` of one; **an array is one argument per item**
-  (`` redis`DEL {keys}` ``, none for an empty one); **a
-  `RedisCommand` is spliced in**, its words following as arguments of
-  their own.
-- **A hole inside a word joins it**: `page:{path}`,
+- **An interpolation on its own is one argument, whatever it
+  holds**, so a value with a space or a line break in it can't
+  become two arguments or a second command, and `bytes` go as they
+  are. It takes text, `bytes`, any integer, `float` or `decimal`
+  (written as a text template writes them), or a `Secret` of one;
+  **an array is one argument per item** (`` redis`DEL {keys}` ``,
+  none for an empty one); **a `RedisCommand` is spliced in**, its
+  words following as arguments of their own.
+- **An interpolation inside a word joins it**: `page:{path}`,
   `rate:{visitor}:{minute}`, text and whole numbers only (E0698).
   **Quotes make one argument of literal text with spaces**,
   `"hello there"` or `'it is'`: a quote starts a word and its closing
-  quote ends it, and a hole inside quotes is an error with the quotes
-  taken away as its fix (E0695).
-- **Refused in a hole, each with the conversion to write (E0698):** a
-  `boolean` (Redis says yes or no with `1` and `0`, or a word such as
-  `NX`), `null` (every argument is sent: write the command without
-  it), a `Duration` or `Timestamp` (the word before it gives the unit:
-  `{ttl.toSeconds()}` after `EX`, `{at.toMilliseconds()}` after
-  `PXAT`), and records and maps (field by field:
-  `name {profile.name} visits {profile.visits}`). A placeholder is an
-  error (E0699).
+  quote ends it, and an interpolation inside quotes is an error with
+  the quotes taken away as its fix (E0695).
+- **Refused in an interpolation, each with the conversion to write
+  (E0698):** a `boolean` (Redis says yes or no with `1` and `0`, or
+  a word such as `NX`), `null` (every argument is sent: write the
+  command without it), a `Duration` or `Timestamp` (the word before
+  it gives the unit: `{ttl.toSeconds()}` after `EX`,
+  `{at.toMilliseconds()}` after `PXAT`), and records and maps (field
+  by field: `name {profile.name} visits {profile.visits}`). A
+  placeholder is an error (E0699).
 - **The command's name is written out** (E0697), so a command that
   would change the connection for the other requests sharing it is
   refused when the program is checked, saying what to write instead
@@ -405,8 +405,8 @@ constant redis
 ```
 
 The `redis` template: `` redis`SET page:{path} {body} EX 300` `` is a
-[`RedisCommand`](#RedisCommand), in Redis's own words, each hole one argument
-([Writing a command](#commands) has the rules).
+[`RedisCommand`](#RedisCommand), in Redis's own words, each interpolation one
+argument ([Writing a command](#commands) has the rules).
 
 ## Errors {#errors}
 

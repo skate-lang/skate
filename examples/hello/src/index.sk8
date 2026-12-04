@@ -3,8 +3,8 @@ import @skate.http [Application, Request, Response, Routes];
 
 type Greeting = { greeting: string, name: string };
 
-// `GET /?name=Ada`: a page. A hole in an `html` template is escaped, so
-// a name can't add markup to it.
+// `GET /?name=Ada`: a page. An interpolation in an `html` template is
+// escaped, so a name can't add markup to it.
 constant handleHome = (request: Request, response: Response): Result<Response, Error> => {
     constant name = request.url.query.get('name') ?? 'world';
     constant body = html`<h1>Hello, {name}!</h1>`;

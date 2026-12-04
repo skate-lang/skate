@@ -1,6 +1,6 @@
 # An HTML page
 
-So far the app answers with plain text. This step makes both pages HTML, built with `html` templates. A template's holes are **escaped**: a name in the address is shown as text, so it can't add markup to the page, however it's written.
+So far the app answers with plain text. This step makes both pages HTML, built with `html` templates. A template's interpolations are **escaped**: a name in the address is shown as text, so it can't add markup to the page, however it's written.
 
 ## The code {#code}
 
@@ -18,8 +18,8 @@ constant renderHome = (): Html => Page.create().finish({
 <p>Say hello to <a href="/hello/Ada">Ada</a>.</p>`,
 });
 
-// A hole in an `html` template is escaped, so a name in the URL is
-// shown as text: it can't add markup to the page.
+// An interpolation in an `html` template is escaped, so a name in the
+// URL is shown as text: it can't add markup to the page.
 constant renderHello = (name: string): Html => Page.create().finish({
     title: `Hello, {name}`,
     body: html`<h1>Hello, {name}!</h1>
@@ -58,7 +58,7 @@ export constant app = Application.create(onRequest = respond);
 
 ## What's new {#names}
 
-- **`` html`…` ``** is an HTML template, whose value is `Html`, not text. It's checked when the program is: a tag left open is an error from `skate check`, not a broken page. A hole holding text is escaped for where it sits, and a hole holding `Html` is put in as markup, so pages are built from smaller templates ([`html`](../../std/html.md#html), [*Templates*](../../language/templates.md)).
+- **`` html`…` ``** is an HTML template, whose value is `Html`, not text. It's checked when the program is: a tag left open is an error from `skate check`, not a broken page. An interpolation holding text is escaped for where it sits, and an interpolation holding `Html` is put in as markup, so pages are built from smaller templates ([`html`](../../std/html.md#html), [*Templates*](../../language/templates.md)).
 - **`Page.create().finish({ title, body })`** is a whole document around the body: the doctype, the character set, the viewport phones need, and the title ([`Page`](../../std/html.md#Page), [`finish`](../../std/html.md#Page.finish)).
 - **`renderHome` and `renderHello`** are plain functions returning `Html`. The handlers only choose what to send, which keeps them short.
 - **`response.setHtml(…)`** sends the page with the type `text/html; charset=utf-8` ([`setHtml`](../../std/http.md#Response.setHtml)).

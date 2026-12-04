@@ -22,7 +22,7 @@
 
 - a record literal's fields, a constructor's (`Point({ y: next(), x: next() })` calls `next` for `y` first) and a spread and the fields after it, though a record keeps its fields by name (which is why `Map(record)` is ordered by name); the defaults of the fields left out come after every field written, in the type's order, and then the setters ([*Field defaults*](records.md#field-defaults));
 - a call's arguments, named ones included, whatever order the parameters are declared in (`entry(level = count(), name = read())` runs `count` first); the defaults of the parameters left out come after every argument written, in the parameters' order;
-- array items, template holes, and the two operands of an operator;
+- array items, template interpolations, and the two operands of an operator;
 - the receiver of a method call before its arguments, a function value before its arguments, and a value before its index; in `x[k] = v`, `k` before `v`.
 
 ## Operators {#operators}
