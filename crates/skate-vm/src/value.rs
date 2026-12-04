@@ -9,9 +9,10 @@
 //! payload is [`Counted`], for the memory limit.
 
 use std::cell::RefCell;
-use std::hash::{Hash, Hasher};
+use std::collections::{HashMap, HashSet};
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use indexmap::{IndexMap, IndexSet};
 use rust_decimal::Decimal;
@@ -890,42 +891,48 @@ impl Eq for Key {}
 
 impl Hash for Key {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        hash_value(&self.0, state, 0);
+        hash_value(&self.0, state, 0, &mut KnownHashes::default());
     }
+}
+
+/// Text at least this long is a part of its own ([`Value::locate`]):
+/// text a value holds many times over is hashed, compared and frozen
+/// once. Shorter text costs less to read again than to look up.
+const LONG_TEXT: usize = 64;
+
+/// The hash of each shared part a key's hash has met, by the part's
+/// address and how deep it was met. A value can hold one part many times
+/// over: `a = [a, a]` forty times is 41 arrays with 2^40 paths through
+/// them, and hashing a part once per path to it took as long as those
+/// paths, not the parts.
+#[derive(Default)]
+struct KnownHashes(HashMap<(usize, usize), u64>);
+
+/// A hasher for one part of a key, keyed once per process, so the
+/// hashes of what a client sends can't be chosen to collide.
+fn start_part_hash() -> impl Hasher {
+    static KEYS: OnceLock<RandomState> = OnceLock::new();
+    KEYS.get_or_init(RandomState::new).build_hasher()
 }
 
 /// Hashes `value`, `depth` levels into a key, as `==` compares it: what's
 /// past [`MAX_DEPTH`] isn't hashed, so values that differ only that deep
-/// hash alike, as a hash may, and the stack stays shallow.
-fn hash_value<H: Hasher>(value: &Value, state: &mut H, depth: usize) {
+/// hash alike, as a hash may, and the stack stays shallow. A part that
+/// holds others, and long text, is hashed on its own ([`hash_part`]),
+/// whether or not it's shared, so equal values hash alike however they
+/// were built.
+fn hash_value<H: Hasher>(value: &Value, state: &mut H, depth: usize, known: &mut KnownHashes) {
     std::mem::discriminant(value).hash(state);
     if depth == MAX_DEPTH {
         return;
     }
-    let depth = depth + 1;
     match value {
         Value::Null
         | Value::Closure(_)
         | Value::Iterator(_)
         | Value::Type(_)
         | Value::Handle(_) => {}
-        Value::Bytes(data) => data.hash(state),
-        Value::Json(json) => match &***json {
-            Json::Null => {}
-            Json::Bool(b) => b.hash(state),
-            Json::Number(text) | Json::String(text) => text.hash(state),
-            Json::Array(items) => items.iter().for_each(|item| hash_value(item, state, depth)),
-            Json::Object(members) => {
-                let mut sum: u64 = 0;
-                for (name, v) in members {
-                    let mut h = std::collections::hash_map::DefaultHasher::new();
-                    name.hash(&mut h);
-                    hash_value(v, &mut h, depth);
-                    sum = sum.wrapping_add(h.finish());
-                }
-                sum.hash(state);
-            }
-        },
+        Value::Bytes(data) if data.len() < LONG_TEXT => data.hash(state),
         // Each kind numbers its own handles, so the id alone doesn't
         // say which handle this is.
         Value::Resource(resource) => {
@@ -933,6 +940,80 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H, depth: usize) {
             resource.id.hash(state);
         }
         Value::Template(template) => template.hash(state),
+        Value::Bool(b) => b.hash(state),
+        Value::Int(i) => i.hash(state),
+        // `0.0 == -0.0`.
+        Value::Float(f) => (if *f == 0.0 { 0.0f64 } else { *f }).to_bits().hash(state),
+        // `1.0 == 1.00`.
+        Value::Decimal(d) => d.decimal().normalize().hash(state),
+        Value::Str(s) if s.len() < LONG_TEXT => s.hash(state),
+        _ => hash_part(value, depth, known).hash(state),
+    }
+}
+
+/// The hash of `value`'s contents, `depth` levels into a key, made once
+/// for a part the key holds more than once.
+fn hash_part(value: &Value, depth: usize, known: &mut KnownHashes) -> u64 {
+    // The key itself is hashed once, whoever else holds it.
+    let place = value
+        .find_shared()
+        .filter(|_| depth > 0)
+        .map(|at| (at, depth));
+    if let Some(hash) = place.and_then(|place| known.0.get(&place)) {
+        return *hash;
+    }
+    let hash = hash_contents(value, depth + 1, known);
+    if let Some(place) = place {
+        known.0.insert(place, hash);
+    }
+    hash
+}
+
+/// The hash of what `value` holds, its parts `depth` levels into a key.
+/// A map's or a set's is its entries' hashes added up, which doesn't
+/// depend on their order.
+fn hash_contents(value: &Value, depth: usize, known: &mut KnownHashes) -> u64 {
+    let mut add_up = |entries: &mut dyn Iterator<Item = (&Value, Option<&Value>)>| {
+        entries.fold(0u64, |sum, (key, item)| {
+            let mut h = start_part_hash();
+            hash_value(key, &mut h, depth, known);
+            if let Some(item) = item {
+                hash_value(item, &mut h, depth, known);
+            }
+            sum.wrapping_add(h.finish())
+        })
+    };
+    match value {
+        Value::Map(map) => add_up(&mut map.iter().map(|(k, v)| (&k.0, Some(v)))),
+        Value::Set(set) => add_up(&mut set.iter().map(|k| (&k.0, None))),
+        Value::Json(json) => match &***json {
+            Json::Object(members) => members.iter().fold(0u64, |sum, (name, v)| {
+                let mut h = start_part_hash();
+                name.hash(&mut h);
+                hash_value(v, &mut h, depth, known);
+                sum.wrapping_add(h.finish())
+            }),
+            _ => hash_in_order(value, depth, known),
+        },
+        _ => hash_in_order(value, depth, known),
+    }
+}
+
+/// [`hash_contents`] for a value whose parts are in an order that counts.
+fn hash_in_order(value: &Value, depth: usize, known: &mut KnownHashes) -> u64 {
+    let mut state = start_part_hash();
+    let state = &mut state;
+    match value {
+        Value::Json(json) => match &***json {
+            Json::Bool(b) => b.hash(state),
+            Json::Number(text) | Json::String(text) => text.hash(state),
+            Json::Array(items) => items
+                .iter()
+                .for_each(|item| hash_value(item, state, depth, known)),
+            Json::Null | Json::Object(_) => {}
+        },
+        Value::Str(s) => s.hash(state),
+        Value::Bytes(data) => data.hash(state),
         Value::Sql(query) => {
             for piece in &query.pieces {
                 std::mem::discriminant(piece).hash(state);
@@ -942,53 +1023,42 @@ fn hash_value<H: Hasher>(value: &Value, state: &mut H, depth: usize) {
                     | SqlPiece::Invalid(text) => text.hash(state),
                     SqlPiece::Bind(value, ty) => {
                         ty.hash(state);
-                        hash_value(value, state, depth);
+                        hash_value(value, state, depth, known);
                     }
                 }
             }
         }
-        Value::Bool(b) => b.hash(state),
-        Value::Int(i) => i.hash(state),
-        // `0.0 == -0.0`.
-        Value::Float(f) => (if *f == 0.0 { 0.0f64 } else { *f }).to_bits().hash(state),
-        // `1.0 == 1.00`.
-        Value::Decimal(d) => d.decimal().normalize().hash(state),
-        Value::Str(s) => s.hash(state),
         Value::Array(items) => {
             for item in items.iter() {
-                hash_value(item, state, depth);
+                hash_value(item, state, depth, known);
             }
         }
         Value::Record(record) => {
             record.tag.hash(state);
             for field in &record.fields {
-                hash_value(field, state, depth);
+                hash_value(field, state, depth, known);
             }
         }
-        // Order doesn't count: combine the entries' hashes commutatively.
-        Value::Map(map) => {
-            let mut sum: u64 = 0;
-            for (k, v) in map.iter() {
-                let mut h = std::collections::hash_map::DefaultHasher::new();
-                hash_value(&k.0, &mut h, depth);
-                hash_value(v, &mut h, depth);
-                sum = sum.wrapping_add(h.finish());
-            }
-            sum.hash(state);
-        }
-        Value::Set(set) => {
-            let mut sum: u64 = 0;
-            for k in set.iter() {
-                let mut h = std::collections::hash_map::DefaultHasher::new();
-                hash_value(&k.0, &mut h, depth);
-                sum = sum.wrapping_add(h.finish());
-            }
-            sum.hash(state);
-        }
-        Value::Failure(failure) => hash_value(&failure.error, state, depth),
-        Value::Ok(inner) => hash_value(inner, state, depth),
-        Value::Secret(inner) => hash_value(&inner.0, state, depth),
+        Value::Failure(failure) => hash_value(&failure.error, state, depth, known),
+        Value::Ok(inner) => hash_value(inner, state, depth, known),
+        Value::Secret(inner) => hash_value(&inner.0, state, depth, known),
+        // Hashed where they're met, by `hash_value`, or by
+        // `hash_contents`.
+        Value::Null
+        | Value::Bool(_)
+        | Value::Int(_)
+        | Value::Float(_)
+        | Value::Decimal(_)
+        | Value::Closure(_)
+        | Value::Iterator(_)
+        | Value::Type(_)
+        | Value::Resource(_)
+        | Value::Handle(_)
+        | Value::Template(_)
+        | Value::Map(_)
+        | Value::Set(_) => {}
     }
+    state.finish()
 }
 
 /// `==`: structural, records' tags included; maps and sets compare
@@ -1007,8 +1077,34 @@ pub fn equal(a: &Value, b: &Value) -> bool {
         (Value::Bool(x), Value::Bool(y)) => x == y,
         (Value::Int(x), Value::Int(y)) => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
-        (Value::Str(x), Value::Str(y)) => x.as_str() == y.as_str(),
+        (Value::Str(x), Value::Str(y)) => Rc::ptr_eq(x, y) || x.as_str() == y.as_str(),
         _ => enter_comparison(|| compare_parts(a, b)).unwrap_or(false),
+    }
+}
+
+/// The pairs of shared parts a comparison has met: each is compared
+/// once, however many paths lead to it (`a = [a, a]` forty times is 41
+/// arrays with 2^40 paths through them). A pair met again is equal or
+/// still waiting on the worklist, since the first difference ends the
+/// comparison.
+#[derive(Default)]
+struct Compared(HashSet<(usize, usize)>);
+
+impl Compared {
+    /// Whether `a` and `b` needn't be compared again: they're one
+    /// payload, or a pair of shared ones already met.
+    fn is_repeat(&mut self, a: &Value, b: &Value) -> bool {
+        let (Some((x, x_holders)), Some((y, y_holders))) = (a.locate(), b.locate()) else {
+            return false;
+        };
+        if x == y {
+            return true;
+        }
+        // A part held once is reached only through what holds it.
+        if x_holders == 1 && y_holders == 1 {
+            return false;
+        }
+        !self.0.insert((x, y))
     }
 }
 
@@ -1049,9 +1145,10 @@ impl<'a> Pending<'a> {
 /// [`equal`] for any two values, over a worklist.
 fn compare_parts(a: &Value, b: &Value) -> bool {
     let mut pending: Vec<Pending<'_>> = Vec::new();
+    let mut compared = Compared::default();
     let (mut a, mut b) = (a, b);
     loop {
-        if !compare_shallow(a, b, &mut pending) {
+        if !compared.is_repeat(a, b) && !compare_shallow(a, b, &mut pending) {
             return false;
         }
         loop {
@@ -1169,6 +1266,43 @@ fn shared<T: heap::Footprint>(value: T) -> Shared<T> {
 }
 
 impl Value {
+    /// Where this value's payload is, and how many values hold it, for
+    /// a walk that should meet a shared part once rather than once per
+    /// path to it: a part that holds others, or long text. `None` for
+    /// anything else.
+    pub fn locate(&self) -> Option<(usize, usize)> {
+        fn at<T>(shared: &Rc<T>) -> Option<(usize, usize)> {
+            Some((
+                Rc::as_ptr(shared).cast::<()>() as usize,
+                Rc::strong_count(shared),
+            ))
+        }
+        match self {
+            Value::Str(text) if text.len() >= LONG_TEXT => at(text),
+            Value::Bytes(data) if data.len() >= LONG_TEXT => at(data),
+            Value::Array(shared) => at(shared),
+            Value::Record(shared) => at(shared),
+            Value::Map(shared) => at(shared),
+            Value::Set(shared) => at(shared),
+            Value::Closure(shared) => at(shared),
+            Value::Failure(shared) => at(shared),
+            Value::Ok(shared) => at(shared),
+            Value::Template(shared) => at(shared),
+            Value::Sql(shared) => at(shared),
+            Value::Json(shared) => at(shared),
+            Value::Secret(shared) => at(shared),
+            _ => None,
+        }
+    }
+
+    /// Where this value's payload is when another value holds it too
+    /// (see [`Value::locate`]).
+    pub fn find_shared(&self) -> Option<usize> {
+        self.locate()
+            .filter(|(_, holders)| *holders > 1)
+            .map(|(at, _)| at)
+    }
+
     pub fn str(text: impl Into<String>) -> Value {
         Value::Str(shared(text.into()))
     }
@@ -1403,6 +1537,69 @@ mod tests {
             results,
             [(true, false), (false, false), (false, true), (false, true)]
         );
+    }
+
+    /// `depth` records, each holding the next in both its fields, the
+    /// innermost holding `last`: 2^`depth` paths through them.
+    fn double(depth: usize, last: i64) -> Value {
+        let mut value = Value::Int(last);
+        for _ in 0..depth {
+            value = Value::record(0, vec![value.clone(), value]);
+        }
+        value
+    }
+
+    /// The same tree as [`double`], with no part shared: each record
+    /// built on its own.
+    fn grow_apart(depth: usize, last: i64) -> Value {
+        match depth {
+            0 => Value::Int(last),
+            _ => Value::record(
+                0,
+                vec![grow_apart(depth - 1, last), grow_apart(depth - 1, last)],
+            ),
+        }
+    }
+
+    /// `==` and a key's hash meet a part the value holds many times over
+    /// once: 40 records, each holding the next twice, have 2^40 paths
+    /// through them, which each took hours over. Two built apart are
+    /// equal, and one whose innermost number differs isn't, which an
+    /// answer that skipped a part it hadn't compared would miss.
+    #[test]
+    fn shared_parts_are_compared_and_hashed_once() {
+        let started = std::time::Instant::now();
+        let same = equal(&double(40, 0), &double(40, 0));
+        let different = equal(&double(40, 0), &double(40, 1));
+        let mut set = IndexSet::new();
+        for last in [0, 0, 1] {
+            set.insert(Key(double(40, last)));
+        }
+        let took = started.elapsed();
+        assert!(same);
+        assert!(!different);
+        assert_eq!(set.len(), 2);
+        // Microseconds; once per path took hours.
+        assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+    }
+
+    /// A value hashes alike however it was built: with its parts shared,
+    /// or each made on its own, and long text shared or copied. A key
+    /// built one way is found by a value built the other.
+    #[test]
+    fn a_hash_is_the_same_with_parts_shared_or_not() {
+        let mut set = IndexSet::new();
+        set.insert(Key(double(6, 0)));
+        assert!(set.contains(&Key(grow_apart(6, 0))));
+        assert!(!set.contains(&Key(grow_apart(6, 1))));
+        let line = Value::str("x".repeat(100));
+        let copied = || Value::str("x".repeat(100));
+        set.insert(Key(Value::array(vec![line.clone(), line])));
+        assert!(set.contains(&Key(Value::array(vec![copied(), copied()]))));
+        assert!(!set.contains(&Key(Value::array(vec![
+            copied(),
+            Value::str("x".repeat(99))
+        ]))));
     }
 
     fn handle(kind: &str, id: u64) -> Value {
