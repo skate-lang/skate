@@ -172,6 +172,26 @@ fn errors_stop_loads_and_runs() {
     });
 }
 
+/// E0692 says a group's routes join the table only for `Routes`, whose
+/// related labels are the `addRoutes` a route came through. A router of
+/// an app's own over `RouteIndex` labels a line of its own beside each
+/// route (`corpus/features/route_index`'s `conflict`), and its note
+/// stops at the rule.
+#[test]
+fn only_a_conflict_across_groups_says_so() {
+    let rule = "note: A path both could take would have no clear winner: neither pattern is more specific (a literal segment beats a parameter, a parameter beats a wildcard), and two parameters of different kinds at one position conflict.";
+    let groups = " A group's routes join the table they're added to, so this holds across groups.";
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
+
+    let own = run(&root.join("features/route_index/rejects/conflict")).unwrap_err();
+    assert!(own.contains("added with its group here"), "{own}");
+    assert!(own.contains(&format!("{rule}\n")), "{own}");
+    assert!(!own.contains(groups), "{own}");
+
+    let grouped = run(&root.join("vm/err/group_conflict")).unwrap_err();
+    assert!(grouped.contains(&format!("{rule}{groups}\n")), "{grouped}");
+}
+
 #[test]
 fn limits_stop_loads_and_runs() {
     insta::glob!("../../../corpus/vm/limits", "*/src/index.sk8", |index| {

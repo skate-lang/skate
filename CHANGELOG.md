@@ -255,7 +255,8 @@ do for you.
   your own**: `RouteIndex.create(Value)`, `index.add(method, route,
   value, location)`, `index.finish()`, which refuses two routes that
   conflict as the program loads (E0692, pointing at the lines the
-  router's `add` was given), and `matcher.find(request)`, which gives
+  router's `add` was given and any `related` lines beside them, with
+  no note about `Routes`' groups), and `matcher.find(request)`, which gives
   the value of the most specific route that takes the request or fails
   with `NotFound` or `MethodNotAllowed`. A handler gets its typed
   values from `route.match(request)`, which reuses what `find` just

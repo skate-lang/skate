@@ -1760,7 +1760,8 @@ export constant finish = (self: Routes<$Given, $Inner>): Router<$Given> => {
         place += 1;
     }
     return Router({
-        matcher: index.finish(),
+        // Its routes' related labels are the groups they came through.
+        matcher: index.finishIndex(true),
         handlers,
         origins: self.routes.map((route) => route.origin),
         entries: self.routes.map((route) => route.entry),
@@ -2113,9 +2114,16 @@ export constant add = (
 /// naming each conflict and the two lines that added it (E0692), every
 /// one of them at once, for any router over it. In a top-level constant
 /// that happens as the program loads, so the server doesn't start.
-export constant finish = (self: RouteIndex<$Value>): RouteMatcher<$Value> => {
+export constant finish = (self: RouteIndex<$Value>): RouteMatcher<$Value> =>
+    self.finishIndex(false);
+
+// `finish`, for `Routes` too: `fromGroups` is true only for `Routes`,
+// whose related labels are the `addRoutes` each route came through, so
+// only its E0692 says a group's routes join the table. A router of an
+// app's own labels what it likes, and gets no note about groups.
+constant finishIndex = (self: RouteIndex<$Value>, fromGroups: boolean): RouteMatcher<$Value> => {
     constant found = findConflicts(self.methods, self.routes).map((conflict) =>
-        self.describeConflict(conflict));
+        self.describeConflict(conflict, fromGroups));
     refuse(found) if (found.length > 0);
     return RouteMatcher({ methods: self.methods, routes: self.routes, values: self.values });
 };
@@ -2141,8 +2149,13 @@ constant findConflicts = (methods: Method[], routes: Route<{}>[]): RouteConflict
 // E0692 for two routes that conflict: the later one's line is where the
 // problem is, the earlier one's is what it conflicts with, and each
 // route's related labels (for `Routes`, each `addRoutes` it came
-// through) follow its own.
-constant describeConflict = (self: RouteIndex<$Value>, conflict: RouteConflict): Diagnostic => {
+// through) follow its own. When `fromGroups`, the caller is `Routes`,
+// and a conflict with related labels gets a sentence about groups.
+constant describeConflict = (
+    self: RouteIndex<$Value>,
+    conflict: RouteConflict,
+    fromGroups: boolean,
+): Diagnostic => {
     constant method = self.methods[conflict.later] ?? panic('a route with no method');
     constant earlier = conflict.earlierPattern;
     constant later = conflict.laterPattern;
@@ -2150,7 +2163,8 @@ constant describeConflict = (self: RouteIndex<$Value>, conflict: RouteConflict):
     constant laterRelated = self.related[conflict.later] ?? [];
     constant added = self.locations[conflict.later] ?? panic('a route with no location');
     constant addedEarlier = self.locations[conflict.earlier] ?? panic('a route with no location');
-    constant acrossGroups = (earlierRelated.length > 0 || laterRelated.length > 0)
+    constant grouped = earlierRelated.length > 0 || laterRelated.length > 0;
+    constant acrossGroups = (fromGroups && grouped)
         ? ' A group\'s routes join the table they\'re added to, so this holds across groups.'
         : '';
     return Diagnostic({

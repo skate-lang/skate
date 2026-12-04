@@ -32,6 +32,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 
+use skate_bytecode::{Code, FieldId};
 use skate_log::Level;
 use skate_vm::{Args, FrozenValue, Resource, Trap, TrapKind, Value, Vm};
 
@@ -888,48 +889,105 @@ pub(crate) enum Held {
 /// Where in `value` (written from `root`) something is that only the run
 /// holding it can use, and what it is.
 pub(crate) fn held_by_run(vm: &Vm<'_>, value: &Value, root: &str) -> Option<(String, Held)> {
-    let code = vm.code();
-    let mut pending: Vec<(&Value, String)> = vec![(value, root.to_string())];
-    while let Some((value, path)) = pending.pop() {
-        match value {
-            Value::Resource(resource) if resource.kind == "Lock" => {
-                return Some((path, Held::Lock));
-            }
-            Value::Handle(_) => return Some((path, Held::Handle)),
-            Value::Iterator(_) => return Some((path, Held::Iterator)),
+    find_held(vm.code(), value, root)
+}
+
+/// One step from a value into a part of it.
+enum Step<'v> {
+    Field(FieldId),
+    Index(usize),
+    Key(&'v Value),
+}
+
+/// [`held_by_run`]'s walk, over a worklist, so a value nested as deep as
+/// a loop makes it can't overflow the stack. A part's path is written
+/// only once something held is found there, from the steps taken to
+/// it: writing every part's path as the walk reached it copied each
+/// path above it, so a value `n` deep took time in proportion to `n²`.
+fn find_held<'v>(code: &Code, value: &'v Value, root: &str) -> Option<(String, Held)> {
+    // Each step taken, with the place in `steps` of the one before it.
+    let mut steps: Vec<(Option<usize>, Step<'v>)> = Vec::new();
+    // Each part still to look at, with the place of the step to it.
+    let mut pending: Vec<(&'v Value, Option<usize>)> = vec![(value, None)];
+    while let Some((value, at)) = pending.pop() {
+        let held = match value {
+            Value::Resource(resource) if resource.kind == "Lock" => Held::Lock,
+            Value::Handle(_) => Held::Handle,
+            Value::Iterator(_) => Held::Iterator,
             Value::Record(record) => {
                 let layout = &code.layouts[usize::from(record.tag)];
                 for (field, part) in layout.fields.iter().zip(record.fields.iter()) {
-                    pending.push((
-                        part,
-                        format!("{path}.{}", code.fields[usize::from(field.0)]),
-                    ));
+                    steps.push((at, Step::Field(*field)));
+                    pending.push((part, Some(steps.len() - 1)));
                 }
+                continue;
             }
             Value::Array(items) => {
                 for (i, item) in items.iter().enumerate() {
-                    pending.push((item, format!("{path}[{i}]")));
+                    steps.push((at, Step::Index(i)));
+                    pending.push((item, Some(steps.len() - 1)));
                 }
+                continue;
             }
             Value::Map(map) => {
                 for (key, item) in map.iter() {
-                    pending.push((item, format!("{path}[{}]", vm.render(&key.0))));
+                    steps.push((at, Step::Key(&key.0)));
+                    pending.push((item, Some(steps.len() - 1)));
                 }
+                continue;
             }
             // What a function captured is kept with it: named by the
             // function, since its captures have no names of their own.
             Value::Closure(closure) => {
-                for item in closure.captures.iter() {
-                    pending.push((item, path.clone()));
-                }
+                pending.extend(closure.captures.iter().map(|item| (item, at)));
+                continue;
             }
-            Value::Ok(inner) => pending.push((inner, path)),
-            Value::Secret(inner) => pending.push((&inner.0, path)),
-            Value::Failure(failure) => pending.push((&failure.error, path)),
-            _ => {}
-        }
+            Value::Ok(inner) => {
+                pending.push((inner, at));
+                continue;
+            }
+            Value::Secret(inner) => {
+                pending.push((&inner.0, at));
+                continue;
+            }
+            Value::Failure(failure) => {
+                pending.push((&failure.error, at));
+                continue;
+            }
+            _ => continue,
+        };
+        return Some((write_path(code, root, &steps, at), held));
     }
     None
+}
+
+/// The path from `root` through the steps that end at `at`:
+/// `context.users[0]`.
+fn write_path(
+    code: &Code,
+    root: &str,
+    steps: &[(Option<usize>, Step<'_>)],
+    at: Option<usize>,
+) -> String {
+    let mut taken = Vec::new();
+    let mut at = at;
+    while let Some(place) = at {
+        let (before, step) = &steps[place];
+        taken.push(step);
+        at = *before;
+    }
+    let mut path = root.to_string();
+    for step in taken.into_iter().rev() {
+        match step {
+            Step::Field(field) => {
+                path.push('.');
+                path.push_str(&code.fields[usize::from(field.0)]);
+            }
+            Step::Index(i) => path.push_str(&format!("[{i}]")),
+            Step::Key(key) => path.push_str(&format!("[{}]", skate_vm::render(code, key))),
+        }
+    }
+    path
 }
 
 #[cfg(test)]
@@ -938,6 +996,71 @@ mod tests {
 
     fn keys(names: &[&str]) -> Vec<String> {
         names.iter().map(|n| n.to_string()).collect()
+    }
+
+    /// A program's code with one record type, `{ users, lock }`.
+    fn code_with_a_record() -> Code {
+        Code {
+            fields: keys(&["users", "lock"]),
+            layouts: vec![skate_bytecode::Layout {
+                name: "Context".to_string(),
+                fields: vec![FieldId(0), FieldId(1)],
+                ancestors: Vec::new(),
+                field_types: Vec::new(),
+                named: true,
+                opaque: None,
+                gates: Vec::new(),
+                defaults: Vec::new(),
+            }],
+            ..Code::default()
+        }
+    }
+
+    /// What's held is named by the path to it, through fields, indexes,
+    /// map keys and what a function captured, the first found when the
+    /// walk takes the last part first; a value holding nothing gives
+    /// nothing.
+    #[test]
+    fn what_a_run_holds_is_named_by_its_path() {
+        let code = code_with_a_record();
+        let mut by_name = indexmap::IndexMap::new();
+        by_name.insert(skate_vm::Key(Value::str("ada")), Value::Int(1));
+        by_name.insert(
+            skate_vm::Key(Value::str("bo")),
+            Value::closure(0, vec![Value::Int(2), Value::handle(())]),
+        );
+        let context = Value::record(
+            0,
+            vec![
+                Value::array(vec![Value::Int(0), Value::map(by_name)]),
+                Value::Int(3),
+            ],
+        );
+        let (path, held) = find_held(&code, &context, "context").unwrap();
+        assert_eq!(path, "context.users[1]['bo']");
+        assert!(matches!(held, Held::Handle));
+
+        let plain = Value::record(0, vec![Value::array(vec![Value::Int(0)]), Value::Int(3)]);
+        assert!(find_held(&code, &plain, "context").is_none());
+    }
+
+    /// The walk takes time in proportion to the value, however deep it
+    /// nests: a value 100,000 arrays deep is walked in well under a
+    /// second. Writing each part's path as the walk reached it copied
+    /// every path above it, and took about ten seconds in a debug build.
+    #[test]
+    fn a_deep_value_is_walked_in_linear_time() {
+        const DEPTH: usize = 100_000;
+        let mut value = Value::handle(());
+        for _ in 0..DEPTH {
+            value = Value::array(vec![Value::Int(0), value]);
+        }
+        let started = std::time::Instant::now();
+        let (path, held) = find_held(&Code::default(), &value, "context").unwrap();
+        let took = started.elapsed();
+        assert_eq!(path, format!("context{}", "[1]".repeat(DEPTH)));
+        assert!(matches!(held, Held::Handle));
+        assert!(took < Duration::from_secs(1), "took {took:?}");
     }
 
     /// The line names timers, then subscriptions after a semicolon, with
