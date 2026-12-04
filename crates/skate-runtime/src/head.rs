@@ -18,8 +18,11 @@ pub(crate) const HEADERS: usize = 100;
 /// past it, 414.
 pub(crate) const TARGET: usize = 8 << 10;
 
-/// The most query parameters a target may have: past it, 414.
-pub(crate) const PARAMETERS: usize = 256;
+/// The most query parameters a target may have: past it, 400. It's
+/// `decodeForm`'s default `maxFields`, so a form sent by `GET` is
+/// refused no sooner than the same form posted; 400 rather than 414,
+/// since the target fits but holds more than a form may.
+pub(crate) const PARAMETERS: usize = 1000;
 
 /// The most segments a path may have, one per `/`: past it, 414.
 pub(crate) const SEGMENTS: usize = 128;
@@ -107,7 +110,7 @@ pub(crate) fn check_head(
     let query = uri.query().unwrap_or_default();
     let pairs: Vec<&str> = query.split('&').filter(|pair| !pair.is_empty()).collect();
     if pairs.len() > PARAMETERS {
-        return Err(Refusal::too_long(format!(
+        return Err(Refusal::bad(format!(
             "its query has {} parameters, over the {PARAMETERS} allowed",
             pairs.len()
         )));
@@ -239,8 +242,9 @@ mod tests {
         );
     }
 
-    /// 256 parameters are read, 257 are 414; empty pairs between `&`s
-    /// aren't parameters.
+    /// 1,000 parameters are read, 1,001 are 400, not the 414 of a
+    /// target too long; empty pairs between `&`s aren't parameters.
+    // describes: "tools/request-lifecycle#head-limits"
     #[test]
     fn a_query_is_refused_one_parameter_past_its_limit() {
         let query = |n: usize| {
@@ -250,11 +254,12 @@ mod tests {
                 .join("&")
         };
         assert_eq!(status(get(&format!("/?{}&&", query(PARAMETERS)))), 200);
+        assert_eq!(PARAMETERS, 1000);
         let refused = get(&format!("/?{}", query(PARAMETERS + 1))).unwrap_err();
-        assert_eq!(refused.status, 414);
+        assert_eq!(refused.status, 400);
         assert_eq!(
             refused.reason,
-            "its query has 257 parameters, over the 256 allowed"
+            "its query has 1001 parameters, over the 1000 allowed"
         );
     }
 
