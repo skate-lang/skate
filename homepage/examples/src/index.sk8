@@ -54,7 +54,7 @@ export constant sumOrder = (lines: Line[], coupon: Coupon | null): decimal => {
     for (constant line in lines) {
         total += line.price * decimal(line.quantity);
     }
-    // match must cover every kind of Coupon, or skate check says which it misses.
+    // match must cover every kind of Coupon; skate check names any it misses.
     return match (coupon) {
         PercentOff => (total * (100 - coupon.percent) / 100).round(2),
         AmountOff => total - coupon.amount,
@@ -165,14 +165,15 @@ constant handleSignIn = (
     // An unknown email gives null, and the hash check runs anyway, so the
     // time taken doesn't say whether the account exists.
     constant stored = try findPasswordHash(context.db, form.email);
-    // checked is 'correct', 'outdated' (right, but due a fresh hash) or 'incorrect'.
+    // checked is 'correct', 'outdated' (right, but due a new hash), or 'incorrect'.
     constant checked = try verifyPassword(form.password, stored);
     fail Forbidden({ reason: 'wrong email or password' }) if (checked == 'incorrect');
 
     // The lock keeps two requests from changing one session at once, and
     // renew gives it a new id, so one from before sign-in can't follow.
     constant session = try context.sessions.lock(request);
-    constant saved = try session.save(response, Visitor({ email: form.email }), renew = true);
+    constant visitor = Visitor({ email: form.email });
+    constant saved = try session.save(response, visitor, renew = true);
     return ok(saved.redirect('/'));
     // end snippet
 };

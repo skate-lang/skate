@@ -92,11 +92,24 @@ describe('the homepage', () => {
             ),
         );
     });
+    test('lists what Python developers get', () => {
+        constant text = readText(get('/'));
+        assert(
+            text.contains(
+                '<h2>Why Skate over Python?</h2><ul class="instead"><li><b>Mistakes caught before anything runs</b> instead of type hints that nothing enforces',
+            ),
+        );
+        assert(
+            text.contains(
+                '<b>A language built first for the web</b>, and every decision in it was made with a web app in mind</li></ul>',
+            ),
+        );
+    });
     test('lists what TypeScript developers get, each instead of what they had', () => {
         constant text = readText(get('/'));
         assert(
             text.contains(
-                '<h2>Why Skate over TypeScript?</h2><ul class="instead"><li><b>A language designed as one piece</b> instead of types layered over JavaScript</li>',
+                '<h2>Why Skate over TypeScript?</h2><ul class="instead"><li><b>A language designed as one piece</b> instead of types layered over JavaScript, with its two kinds of nothing and two kinds of equality</li>',
             ),
         );
         assert(
@@ -218,6 +231,16 @@ describe('the homepage', () => {
                 ),
             );
             assertEqual(text.split('<script').length, 3);
+        }
+    });
+    test('carries the copyright notice and the licence on every page', () => {
+        for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
+            constant text = readText(get(path));
+            assert(
+                text.contains(
+                    `<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · MIT or Apache-2.0</span>`,
+                ),
+            );
         }
     });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {

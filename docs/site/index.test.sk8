@@ -48,6 +48,16 @@ describe('the docs site', () => {
             assertEqual(sent.headers.get('location'), null);
         }
     });
+    test('carries the copyright notice and the licence on every page', () => {
+        for (constant path in ['/0.3/', '/0.3/std/http/status']) {
+            constant text = readText(get(path));
+            assert(
+                text.contains(
+                    '<footer class="site-footer">© 2026 The Skate authors · MIT or Apache-2.0</footer>',
+                ),
+            );
+        }
+    });
     test('serves a nested page and links within the version', () => {
         constant text = readText(get('/0.3/std/http/status'));
         // `[`@skate.http`](../http.md)`, one folder up.
