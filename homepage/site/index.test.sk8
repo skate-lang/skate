@@ -9,6 +9,7 @@
 import @skate.embed [embedFile];
 import @skate.http [Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
+import @skate.timestamp [Duration, Timestamp];
 import @skate.toml [Toml];
 import index [respond, site];
 import site [Links, Site];
@@ -269,6 +270,28 @@ describe('the homepage', () => {
         assert(missing.contains('<meta property="og:title" content="Page not found" />'));
         assert(missing.contains('<title>Page not found · Skate</title>'));
         assert(missing.contains('og:url') == false);
+    });
+    test('says where to report a vulnerability, until a date a month to a year ahead', () => {
+        constant sent = get('/.well-known/security.txt');
+        assertEqual(sent.status, 200);
+        assertEqual(sent.headers.get('content-type'), 'text/plain; charset=utf-8');
+        constant text = readText(sent);
+        assert(text.contains('Contact: mailto:security@skate-lang.dev\n'));
+        assert(
+            text.contains('Policy: https://github.com/octoth0rpe/skate/blob/main/SECURITY.md\n'),
+        );
+        // RFC 9116 allows an Expires at most a year ahead. This fails a
+        // month before it passes, so it's renewed before it lapses.
+        mutable expires: Timestamp | null = null;
+        for (constant line in text.split('\n')) {
+            if (line.startsWith('Expires: ')) {
+                expires = Timestamp.parse(line.slice(9)) ?? panic('Expires is RFC 3339');
+            }
+        }
+        constant now = Timestamp.now();
+        constant written = expires ?? panic('security.txt has an Expires line');
+        assert(written > now + Duration.fromDays(30));
+        assert(written <= now + Duration.fromDays(366));
     });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
