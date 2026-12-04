@@ -9,20 +9,15 @@
 //! that name; and `Error`'s `message` is always kept, since the runtime
 //! calls it to report any failure that stops a run.
 
+use std::collections::VecDeque;
+
 use crate::ir::{Block, Expr, ExprKind, FunctionId, Module, Place, SqlPart, Stmt, TemplatePart};
 
 /// For each function, whether the program can reach it. The roots are
 /// the project's own functions, those outside `@skate`, whether or not
 /// anything calls them yet.
 pub fn reachable(module: &Module) -> Vec<bool> {
-    let mut walk = Walk {
-        module,
-        reached: vec![false; module.functions.len()],
-        pending: Vec::new(),
-        hooks: Vec::new(),
-        requirements: Vec::new(),
-        follow: None,
-    };
+    let mut walk = Walk::new(module, None);
     for (i, symbol) in module.symbols.iter().enumerate() {
         if !symbol.starts_with('@') {
             walk.reach(FunctionId(i as u32));
@@ -31,9 +26,7 @@ pub fn reachable(module: &Module) -> Vec<bool> {
     if let Some(message) = module.error_message {
         walk.requirement(message.0);
     }
-    while let Some(id) = walk.pending.pop() {
-        walk.block(&module.function(id).body);
-    }
+    walk.finish();
     walk.reached
 }
 
@@ -46,21 +39,49 @@ pub fn reachable_from(
     roots: &[FunctionId],
     follow: &dyn Fn(FunctionId) -> bool,
 ) -> Vec<bool> {
-    let mut walk = Walk {
-        module,
-        reached: vec![false; module.functions.len()],
-        pending: Vec::new(),
-        hooks: Vec::new(),
-        requirements: Vec::new(),
-        follow: Some(follow),
-    };
+    trace_from(module, roots, follow).reached
+}
+
+/// What `roots` reach, as [`reachable_from`] finds it, with the function
+/// each was first reached from.
+pub struct Trace {
+    pub reached: Vec<bool>,
+    /// For each function reached, the one whose body reached it: `None`
+    /// for a root.
+    pub callers: Vec<Option<FunctionId>>,
+}
+
+impl Trace {
+    /// The functions from a root to `id`, both included. The walk goes
+    /// breadth first, so no path from a root is shorter.
+    pub fn trace_path(&self, id: FunctionId) -> Vec<FunctionId> {
+        let mut path = vec![id];
+        let mut at = id;
+        while let Some(caller) = self.callers[at.0 as usize] {
+            path.push(caller);
+            at = caller;
+        }
+        path.reverse();
+        path
+    }
+}
+
+/// [`reachable_from`], keeping how each function was reached, for a
+/// message that shows the calls from a root to what it reached.
+pub fn trace_from(
+    module: &Module,
+    roots: &[FunctionId],
+    follow: &dyn Fn(FunctionId) -> bool,
+) -> Trace {
+    let mut walk = Walk::new(module, Some(follow));
     for &root in roots {
         walk.reach(root);
     }
-    while let Some(id) = walk.pending.pop() {
-        walk.block(&module.function(id).body);
+    walk.finish();
+    Trace {
+        reached: walk.reached,
+        callers: walk.callers,
     }
-    walk.reached
 }
 
 struct Walk<'a> {
@@ -68,18 +89,46 @@ struct Walk<'a> {
     follow: Option<&'a dyn Fn(FunctionId) -> bool>,
     module: &'a Module,
     reached: Vec<bool>,
-    pending: Vec<FunctionId>,
+    /// The function each was first reached from, as [`Trace`] keeps it.
+    callers: Vec<Option<FunctionId>>,
+    /// The function whose body is being walked.
+    current: Option<FunctionId>,
+    /// First in, first out, so the walk goes breadth first.
+    pending: VecDeque<FunctionId>,
     /// The hooks and requirements already followed.
     hooks: Vec<&'a str>,
     requirements: Vec<u32>,
 }
 
 impl<'a> Walk<'a> {
+    fn new(module: &'a Module, follow: Option<&'a dyn Fn(FunctionId) -> bool>) -> Walk<'a> {
+        Walk {
+            follow,
+            module,
+            reached: vec![false; module.functions.len()],
+            callers: vec![None; module.functions.len()],
+            current: None,
+            pending: VecDeque::new(),
+            hooks: Vec::new(),
+            requirements: Vec::new(),
+        }
+    }
+
+    /// Walks every function reached, and every one they reach.
+    fn finish(&mut self) {
+        while let Some(id) = self.pending.pop_front() {
+            self.current = Some(id);
+            let module = self.module;
+            self.block(&module.function(id).body);
+        }
+    }
+
     fn reach(&mut self, id: FunctionId) {
-        if !std::mem::replace(&mut self.reached[id.0 as usize], true)
-            && self.follow.is_none_or(|follow| follow(id))
-        {
-            self.pending.push(id);
+        if !std::mem::replace(&mut self.reached[id.0 as usize], true) {
+            self.callers[id.0 as usize] = self.current;
+            if self.follow.is_none_or(|follow| follow(id)) {
+                self.pending.push_back(id);
+            }
         }
     }
 

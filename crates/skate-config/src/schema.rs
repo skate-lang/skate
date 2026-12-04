@@ -545,7 +545,7 @@ pub(crate) const PARAMETERS: Section = Section {
 /// sections are [`SCRIPT_SECTIONS`].
 pub(crate) const SCRIPT: Section = Section {
     name: SCRIPTS,
-    doc: "A script `skate run` knows by name (`skate run prune`), built into the\n`.sk8r` with the app. Its grants add to the program's for that script\nonly. A script that isn't declared still runs from a checkout, by its\npath, with the program's grants.",
+    doc: "A script `skate run` knows by name (`skate run prune`), built into the\n`.sk8r` with the app. Its grants add to the program's for that script\nonly, from its `main` on: its top level needs none. A script that\nisn't declared still runs from a checkout, by its path, with the\nprogram's grants.",
     details: "",
     settings: &[SCRIPT_ENTRYPOINT],
 };

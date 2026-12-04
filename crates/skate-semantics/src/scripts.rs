@@ -17,7 +17,9 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 use skate_syntax::SyntaxKind::{BINDING_DECL, LAMBDA_EXPR, PARAM, PARAM_LIST};
 use skate_syntax::{SyntaxNode, trimmed_range};
 
+use crate::capabilities::classify;
 use crate::collect::span;
+use crate::ir::FunctionId;
 use crate::types::{TypeId, TypeKind};
 use crate::{Analysis, DefId, DefKind, Program};
 
@@ -221,6 +223,158 @@ pub(crate) fn check(program: &Program, analysis: &mut Analysis) {
             }
         }
     }
+    let found = top_level_problems(program, analysis);
+    analysis.diagnostics.extend(found);
+}
+
+/// The capabilities a script's table can grant beyond the program's:
+/// `[scripts.<name>.files]`, `.network` and `.commands`.
+const SCRIPT_GRANTS: &[&str] = &["files", "network", "commands"];
+
+/// E0783 for each top-level value of a project file that only scripts
+/// reach whose computation reaches a standard-library function needing
+/// what a script's table grants (decisions: *A script's top level needs
+/// no grant*). Every command that loads the project computes those
+/// values, with the program's grants; a script's own apply only from
+/// its `main` on, under `skate run`. A file the program reaches too is
+/// the program's, and its top level rightly runs with its grants.
+fn top_level_problems(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
+    if program.scripts.is_empty() {
+        return Vec::new();
+    }
+    let programs = program
+        .entrypoint
+        .map(|entry| program.reached(&[entry]))
+        .unwrap_or_default();
+    // Each file only scripts reach, with the first script, in
+    // `skate.toml`'s order, that reaches it.
+    let mut owners: Vec<(FileId, &str)> = Vec::new();
+    for (name, script) in &program.scripts {
+        for file in program.reached(&[*script]) {
+            let info = program.info(file);
+            if info.is_std || info.is_test || info.package.is_some() || programs.contains(&file) {
+                continue;
+            }
+            if !owners.iter().any(|(f, _)| *f == file) {
+                owners.push((file, name));
+            }
+        }
+    }
+    let module = &analysis.module;
+    // Another top-level value's computation is its own: each is
+    // reported where it calls, once.
+    let inits: Vec<FunctionId> = module.globals.iter().map(|g| g.init).collect();
+    let mut found = Vec::new();
+    for global in &module.globals {
+        let def = analysis.def(global.def);
+        let Some(&(_, script)) = owners.iter().find(|(f, _)| *f == def.file) else {
+            continue;
+        };
+        let root = global.init;
+        let trace =
+            crate::reach::trace_from(module, &[root], &|id| id == root || !inits.contains(&id));
+        let needing = (0..module.functions.len())
+            .map(|i| FunctionId(i as u32))
+            .filter(|&id| trace.reached[id.0 as usize] && !inits.contains(&id))
+            .filter(|&id| {
+                classify(module.symbol(id))
+                    .iter()
+                    .any(|c| SCRIPT_GRANTS.contains(c))
+            })
+            .map(|id| trace.trace_path(id))
+            .min_by_key(Vec::len);
+        let Some(path) = needing else {
+            continue;
+        };
+        found.push(top_level_problem(program, analysis, global, script, &path));
+    }
+    found
+}
+
+/// E0783 for `global`, in the file of `script`, whose value reaches a
+/// standard-library function needing a grant along `path`, from its
+/// computation to that function.
+fn top_level_problem(
+    program: &Program,
+    analysis: &Analysis,
+    global: &crate::ir::Global,
+    script: &str,
+    path: &[FunctionId],
+) -> Diagnostic {
+    let module = &analysis.module;
+    let def = analysis.def(global.def);
+    let is_std = |id: FunctionId| program.info(module.function(id).file).is_std;
+    // The calls as the reader wrote them: their own named functions, up
+    // to the first of the standard library's, which is what they called.
+    let cut = path
+        .iter()
+        .position(|&id| is_std(id))
+        .unwrap_or(path.len() - 1);
+    let called = shown_std_name(module.symbol(path[cut]));
+    let own: Vec<FunctionId> = path[1..cut]
+        .iter()
+        .copied()
+        .filter(|&id| module.function(id).def.is_some())
+        .collect();
+    let mut chain = vec![format!("`{}`", def.name)];
+    chain.extend(
+        own.iter()
+            .map(|&id| format!("`{}`", analysis.def(module.function(id).def.unwrap()).name)),
+    );
+    chain.push(format!("`{called}`"));
+    let at = span(def.file, def.name_range.clone());
+    let mut diagnostic = Diagnostic::error(
+        "E0783",
+        format!(
+            "compute `{}` inside `main`, where the `{script}` script's grants apply: at the top level it calls `{called}`",
+            def.name
+        ),
+    )
+    .primary(
+        at,
+        if own.is_empty() {
+            format!("calls `{called}` as the project loads")
+        } else {
+            format!("calls {} as the project loads", chain[1..].join(" → "))
+        },
+    );
+    for &id in &own {
+        let callee = analysis.def(module.function(id).def.unwrap());
+        diagnostic = diagnostic.secondary(
+            span(callee.file, callee.name_range.clone()),
+            format!("called at the top level, calls `{called}`"),
+        );
+    }
+    let text = &program.files.get(def.file).text;
+    let written = text
+        .get(def.range.clone())
+        .map(|t| t.trim().trim_start_matches("export ").trim_end_matches(';'))
+        .filter(|t| !t.contains('\n') && t.len() <= 100);
+    let help = match written {
+        Some(written) => format!(
+            "move the declaration into `main`'s body, `{written};`, and pass `{}` to anything else that uses it",
+            def.name
+        ),
+        None => format!(
+            "move the declaration of `{}` into `main`'s body, and pass `{}` to anything else that uses it",
+            def.name, def.name
+        ),
+    };
+    diagnostic
+        .note(format!(
+            "Every command that loads the project, `skate serve` and `skate test` too, computes each script's top-level constants with the program's grants: `[scripts.{script}]`'s apply only from `main` on, under `skate run {script}`."
+        ))
+        .help(help)
+}
+
+/// `Command.configure` for `@skate.command.Command.configure`: the name
+/// a reader writes.
+fn shown_std_name(symbol: &str) -> &str {
+    symbol
+        .trim_start_matches('@')
+        .splitn(3, '.')
+        .nth(2)
+        .unwrap_or(symbol)
 }
 
 /// What stops `skate run` running `file`: no `main` (E0738), a

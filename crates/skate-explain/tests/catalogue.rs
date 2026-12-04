@@ -929,7 +929,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
         // of the files it's given.
         let refused = matches!(&code[..], "E0692" | "E0782");
         // A declared script, against its file.
-        let scripts = matches!(&code[..], "E0737" | "E0738");
+        let scripts = matches!(&code[..], "E0737" | "E0738" | "E0783");
         // `skate init`'s, from what's on disk and what was typed.
         let init = matches!(&code[..], "E0730" | "E0731" | "E0733" | "E0734" | "E0777");
         // A message file's own, from its text alone.
