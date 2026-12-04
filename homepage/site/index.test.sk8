@@ -7,7 +7,7 @@
 // and by `make homepage-test`.
 
 import @skate.embed [embedFile];
-import @skate.http [Request, Response];
+import @skate.http [Headers, Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.toml [Toml];
@@ -249,7 +249,7 @@ describe('the homepage', () => {
         constant home = readText(get('/'));
         assert(
             home.contains(
-                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://skate-lang.dev/" />\n<meta name="twitter:card" content="summary" />',
+                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://www.skate-lang.dev/" />\n<link rel="canonical" href="/" />\n<meta name="twitter:card" content="summary" />',
             ),
         );
         constant post = readText(get('/news/skate-0.3'));
@@ -258,19 +258,23 @@ describe('the homepage', () => {
         assert(post.contains('<title>Skate 0.3 · Skate</title>'));
         assert(
             post.contains(
-                '<meta property="og:url" content="https://skate-lang.dev/news/skate-0.3" />',
+                '<meta property="og:url" content="https://www.skate-lang.dev/news/skate-0.3" />',
             ),
         );
         constant install = readText(get('/install'));
         assert(install.contains('<meta property="og:title" content="Install Skate 0.4" />'));
         assert(
-            install.contains('<meta property="og:url" content="https://skate-lang.dev/install" />'),
+            install.contains(
+                '<meta property="og:url" content="https://www.skate-lang.dev/install" />',
+            ),
         );
+        assert(post.contains('<link rel="canonical" href="/news/skate-0.3" />'));
         // A missing page has no address of its own to give.
         constant missing = readText(get('/nope'));
         assert(missing.contains('<meta property="og:title" content="Page not found" />'));
         assert(missing.contains('<title>Page not found · Skate</title>'));
         assert(missing.contains('og:url') == false);
+        assert(missing.contains('rel="canonical"') == false);
     });
     test('says where to report a vulnerability, until a date a month to a year ahead', () => {
         constant sent = get('/.well-known/security.txt');
@@ -316,6 +320,25 @@ describe('the homepage', () => {
             assert(css.contains(`url({asset.path})`));
             assertEqual(get(asset.path).status, 200);
         }
+    });
+    test('sends the bare domain on to the same path and query at www.', () => {
+        constant bare = Headers({ host: 'skate-lang.dev' });
+        for (constant path in ['/', '/news/skate-0.3?ref=a%20b', '/nope']) {
+            constant sent = respond(
+                Request.create('GET', path, headers = bare),
+                createResponse(),
+                site,
+            );
+            assertEqual(sent.status, 308);
+            assertEqual(sent.headers.get('location'), `https://www.skate-lang.dev{path}`);
+        }
+        // At www., and anywhere else the profile lets it answer, the page itself.
+        constant www = Headers({ host: 'www.skate-lang.dev' });
+        assertEqual(
+            respond(Request.create('GET', '/', headers = www), createResponse(), site).status,
+            200,
+        );
+        assertEqual(get('/').status, 200);
     });
     test('preloads both fonts on every page, so they load with the stylesheet', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {

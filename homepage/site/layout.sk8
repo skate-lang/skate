@@ -39,6 +39,20 @@ constant page = Page.create(favicon = mark.path)
 // `null`, which leaves the attribute out, for any other.
 constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
 
+// The page at `path`'s address, for a link preview and as its canonical
+// link. The preview takes it whole, as production serves it. The
+// canonical link is the path alone, which a browser and a search engine
+// read against the page's own address: `www.`, since the bare domain
+// only redirects. (A template may only start a `<link href>` with a
+// `ResourceUrl`, and one names a path on this site, or an origin the
+// pages may load from, which this isn't.)
+constant renderAddress = (path: string): Html => {
+    constant canonical = ResourceUrl.fromString(path) ?? panic('a path on this site');
+    return html`
+<meta property="og:url" content="{address}{path}" />
+<link rel="canonical" href="{canonical}" />`;
+};
+
 /// What a link preview of a page says it is: `'article'` for a news
 /// post, `'website'` for any other page.
 export type Kind = 'website' | 'article';
@@ -67,8 +81,7 @@ export constant renderPage = (
         html`<meta property="og:site_name" content="Skate" />
 <meta property="og:type" content="{kind}" />
 <meta property="og:title" content="{title}" />
-<meta property="og:description" content="{description}" />{(path == null) ? html`` : html`
-<meta property="og:url" content="{address}{path}" />`}
+<meta property="og:description" content="{description}" />{(path == null) ? html`` : renderAddress(path)}
 <meta name="twitter:card" content="summary" />`,
     )
     .finish({

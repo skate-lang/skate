@@ -152,10 +152,11 @@ on is written down as it lands. A release follows these steps in order.
     writes `docs/docs.sk8r`, and `skate build homepage/skate.toml` with
     the tag's programs writes the homepage's. Where they're deployed is
     kept outside this repository. The homepage is served at
-    `skate-lang.dev`, the docs at `docs.skate-lang.dev` and Park at
-    `packages.skate-lang.dev`; each site's `[profiles.production.http]`
-    lists its domain in `hosts` and, behind a proxy, needs
-    `trustedProxies`, `forwardedHeader` and `scheme` (commented there).
+    `www.skate-lang.dev` (the bare domain redirects there), the docs at
+    `docs.skate-lang.dev`, and Park at `packages.skate-lang.dev`; each
+    site's `[profiles.production.http]` lists its domains in `hosts`
+    and, behind a proxy, needs `trustedProxies`, `forwardedHeader`, and
+    `scheme` (commented there).
 
 ### After
 
