@@ -1,0 +1,20 @@
+// A `maxFields` below 1 is a mistake the types can't rule out, so it
+// panics, as a `maxIssues` below 1 does: a form of no fields reads
+// nothing. 1 is the nearest right value, and reads the one field sent.
+
+import @skate.http [Headers, Request];
+
+type Note = { text: string };
+
+constant limit = (n: integer): integer => n;
+
+export constant main = (): string => {
+    constant request = Request.create(
+        'POST',
+        '/notes',
+        headers = Headers({ 'content-type': 'application/x-www-form-urlencoded' }),
+        body = bytes('text=hi'),
+    );
+    constant one = request.decodeForm(Note, maxFields = limit(1)) ?? panic('one field');
+    return (request.decodeForm(Note, maxFields = limit(0)) ?? panic('readable')).text + one.text;
+};

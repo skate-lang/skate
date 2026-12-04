@@ -8,11 +8,6 @@
 //! browser writes for `"` and line breaks) turned back. Nothing else is
 //! changed: a file name of `../../etc/passwd` arrives as it was sent.
 
-/// The most parts a body may have. A part costs little to send and
-/// something to keep, so a body of nothing but empty parts is refused
-/// rather than read, as Go's reader learned to.
-pub const PARTS: usize = 1000;
-
 /// One part of a form: a field's text, or a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Part {
@@ -61,8 +56,11 @@ pub fn boundary(content_type: &str) -> Option<String> {
     })
 }
 
-/// The parts of `body`, in the order sent, delimited by `boundary`.
-pub fn parse(body: &[u8], boundary: &str) -> Result<Vec<Part>, Invalid> {
+/// The parts of `body`, in the order sent, delimited by `boundary`, and
+/// at most `max_parts` of them. A part costs little to send and
+/// something to keep, so a body of nothing but empty parts is refused
+/// rather than read, as Go's reader learned to.
+pub fn parse(body: &[u8], boundary: &str, max_parts: usize) -> Result<Vec<Part>, Invalid> {
     let delimiter = format!("--{boundary}").into_bytes();
     // The first delimiter starts the body, or a line after a preamble.
     let mut at = if body.starts_with(&delimiter) {
@@ -97,8 +95,11 @@ pub fn parse(body: &[u8], boundary: &str) -> Result<Vec<Part>, Invalid> {
             return Err(cut_short(body, at));
         }
         at += 2;
-        if parts.len() == PARTS {
-            return Err(invalid(format!("it has more than {PARTS} parts"), at));
+        if parts.len() == max_parts {
+            return Err(invalid(
+                crate::http::describe_too_many_fields(max_parts),
+                at,
+            ));
         }
         let start = at;
         // A part with no headers at all has its blank line at once.
@@ -318,6 +319,9 @@ pub fn write(parts: &[Part]) -> (Vec<u8>, String) {
 mod tests {
     use super::*;
 
+    /// `decodeForm`'s default `maxFields`.
+    const PARTS: usize = 1000;
+
     fn text(name: &str, text: &str) -> Part {
         Part::Text {
             name: name.into(),
@@ -350,7 +354,7 @@ mod tests {
         ]
         .concat();
         assert_eq!(
-            parse(&body, "XyZ"),
+            parse(&body, "XyZ", PARTS),
             Ok(vec![
                 text("caption", "A cat"),
                 file("picture", "cat.png", contents)
@@ -367,7 +371,7 @@ mod tests {
         ];
         let (body, content_type) = write(&parts);
         let boundary = boundary(&content_type).expect("a boundary");
-        assert_eq!(parse(&body, &boundary), Ok(parts));
+        assert_eq!(parse(&body, &boundary, PARTS), Ok(parts));
     }
 
     /// A browser's escapes are turned back, and nothing else is: a path
@@ -381,7 +385,7 @@ mod tests {
                 content_type,
                 ..
             },
-        ] = &parse(body, "b").expect("read")[..]
+        ] = &parse(body, "b", PARTS).expect("read")[..]
         else {
             panic!("one file");
         };
@@ -389,7 +393,8 @@ mod tests {
         assert_eq!(content_type, "application/octet-stream");
     }
 
-    /// Each refusal says which, so they can be told apart.
+    /// Each refusal says which, so they can be told apart. A body is
+    /// read with up to `max_parts` parts and refused with one more.
     #[test]
     fn a_body_that_isnt_a_form_says_why() {
         assert_eq!(boundary("multipart/form-data"), None);
@@ -397,7 +402,7 @@ mod tests {
             boundary("multipart/form-data; charset=utf-8; boundary=\"a b\""),
             Some("a b".into())
         );
-        let reason = |body: &[u8]| parse(body, "b").map_err(|e| (e.reason, e.at));
+        let reason = |body: &[u8]| parse(body, "b", PARTS).map_err(|e| (e.reason, e.at));
         assert_eq!(
             reason(b"no boundary here"),
             Err(("it doesn't start with its boundary, `--b`".into(), 0))
@@ -416,13 +421,20 @@ mod tests {
             .collect();
         assert_eq!(
             reason(&many).map_err(|(reason, _)| reason),
-            Err(format!("it has more than {PARTS} parts"))
+            Err("it has more than 1000 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2000`)".to_string())
         );
         let exactly: Vec<u8> = (0..PARTS)
             .flat_map(|_| b"--b\r\ncontent-disposition: form-data; name=\"a\"\r\n\r\n\r\n".to_vec())
             .chain(b"--b--".to_vec())
             .collect();
-        assert_eq!(parse(&exactly, "b").map(|p| p.len()), Ok(PARTS));
+        assert_eq!(parse(&exactly, "b", PARTS).map(|p| p.len()), Ok(PARTS));
+        // A raised limit reads the body refused above, and a lowered
+        // one refuses the body read above.
+        assert_eq!(parse(&many, "b", PARTS + 1).map(|p| p.len()), Ok(PARTS + 1));
+        assert_eq!(
+            parse(&exactly, "b", PARTS - 1).map_err(|e| e.reason),
+            Err("it has more than 999 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 1998`)".to_string())
+        );
         // The `\xff` is byte 49: `--b\r\n`, then 40 of headers and 4 of
         // the blank line.
         assert_eq!(

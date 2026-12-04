@@ -56,25 +56,26 @@ fn index.multipart(upload%0: Upload): string {
     }, type Avatar, coerce(upload%0 to Avatar))
     let leaked%9: boolean = call @skate.string.string.contains(call index.text(request%8), "SECRET")
     return {
-        let matched%14: Result<Avatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
+        let matched%15: Result<Avatar, UnsupportedMediaType | InvalidForm | InvalidBody> = {
             let arg0%10: Request = request%8
             let arg1%11: Avatar = type Avatar
             let arg2%12: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%10, arg1%11)
-            let arg3%13: Validator<Avatar> | null = call @skate.http.decodeForm#default.rules(arg0%10, arg1%11, arg2%12)
-            call @skate.http.Request.decodeForm(arg0%10, type Avatar, arg2%12, arg3%13)
+            let arg3%13: integer = call @skate.http.decodeForm#default.maxFields(arg0%10, arg1%11, arg2%12)
+            let arg4%14: Validator<Avatar> | null = call @skate.http.decodeForm#default.rules(arg0%10, arg1%11, arg2%12, arg3%13)
+            call @skate.http.Request.decodeForm(arg0%10, type Avatar, arg2%12, arg3%13, arg4%14)
         }
-        if(test(matched%14 is UnsupportedMediaType), {
-            let e%15: UnsupportedMediaType = downcast(matched%14 to UnsupportedMediaType)
-            call @skate.http.UnsupportedMediaType.message(e%15)
-        }, if(test(matched%14 is InvalidForm), {
-            let e%16: InvalidForm = downcast(matched%14 to InvalidForm)
-            call @skate.http.InvalidForm.message(e%16)
-        }, if(test(matched%14 is InvalidBody), {
-            let e%17: InvalidBody = downcast(matched%14 to InvalidBody)
-            call @skate.errors.DecodeError.message(coerce(e%17 to DecodeError))
-        }, if(test(matched%14 is Avatar), {
-            let read%18: Avatar = downcast(matched%14 to Avatar)
-            add(add(add(add(read%18.caption#0, "/"), read%18.picture#1.clientName#0), "/"), to_text(leaked%9))
+        if(test(matched%15 is UnsupportedMediaType), {
+            let e%16: UnsupportedMediaType = downcast(matched%15 to UnsupportedMediaType)
+            call @skate.http.UnsupportedMediaType.message(e%16)
+        }, if(test(matched%15 is InvalidForm), {
+            let e%17: InvalidForm = downcast(matched%15 to InvalidForm)
+            call @skate.http.InvalidForm.message(e%17)
+        }, if(test(matched%15 is InvalidBody), {
+            let e%18: InvalidBody = downcast(matched%15 to InvalidBody)
+            call @skate.errors.DecodeError.message(coerce(e%18 to DecodeError))
+        }, if(test(matched%15 is Avatar), {
+            let read%19: Avatar = downcast(matched%15 to Avatar)
+            add(add(add(add(read%19.caption#0, "/"), read%19.picture#1.clientName#0), "/"), to_text(leaked%9))
         }, unreachable))))
     }
 }

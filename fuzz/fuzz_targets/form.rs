@@ -10,10 +10,13 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use skate_std::http::{FIELDS, form_pairs, path_decode, query_decode};
+use skate_std::http::{form_pairs, path_decode, query_decode};
+
+/// `decodeForm`'s default `maxFields`.
+const FIELDS: usize = 1000;
 
 fuzz_target!(|data: &[u8]| {
-    match form_pairs(data) {
+    match form_pairs(data, FIELDS) {
         Ok(pairs) => {
             assert!(pairs.len() <= FIELDS);
             let theirs: Vec<(String, String)> = url::form_urlencoded::parse(data)

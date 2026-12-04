@@ -180,114 +180,120 @@ fn index.typed (src/index.sk8) params=0 captures=0 frame=19
    57  ConcatStr r7, r8, r6
    58  Return r7
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=76
+fn index.main (src/index.sk8) params=0 captures=0 frame=81
     ; () => { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }
-    ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg3 r6=arg2 r7=arg0 r8=arg1 r9=arg3 r10=arg2 r11=arg0 r12=arg1 r13=arg3 r14=arg2 r15=written r16=written r17=written r18=written r19=written r20=written
-    0  LoadConst r21, " "                   ; 61:39
-    1  LoadConst r22, ""                    ; 61:53
-    2  MakeRecord r0, NewEntry, r21         ; 61:31
-    3  LoadGlobal r25, g15 entryRules       ; 64:27
-    4  Move r26, r0                         ; 64:44
-    5  LoadConst r27, type DecodeError      ; 64:51
-    6  Call r25, @skate.errors.Validator.check ; 64:38
-    7  Move r24, r25
-    8  Call r24, index.issuesOf             ; 64:18
-    9  Move r22, r24
-   10  MakeClosure r28, index.main#1        ; 64:69
-   11  Move r23, r28
-   12  Call r22, @skate.array.$Item[].map   ; 64:65
-   13  Move r15, r22
-   14  LoadGlobal r29, g15 entryRules       ; 66:24
-   15  LoadConst r32, "Ada"                 ; 66:58
-   16  LoadConst r33, "Hi"                  ; 66:74
-   17  MakeRecord r30, NewEntry, r32        ; 66:50
-   18  LoadConst r31, type DecodeError      ; 66:83
-   19  Call r29, @skate.errors.Validator.check ; 66:35
-   20  Move r1, r29
-   21  IsFailure r35, r1                    ; 66:17
-   22  LoadBool r34, false
-   23  JumpIfFalse r35, -> 26
-   24  UnwrapFailure r36, r1
-   25  IsTag r34, r36, Error
-   26  JumpIfFalse r34, -> 32
+    ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg3 r6=arg2 r7=arg0 r8=arg1 r9=arg4 r10=arg2 r11=arg3 r12=arg0 r13=arg1 r14=arg3 r15=arg2 r16=written r17=written r18=written r19=written r20=written r21=written
+    0  LoadConst r22, " "                   ; 61:39
+    1  LoadConst r23, ""                    ; 61:53
+    2  MakeRecord r0, NewEntry, r22         ; 61:31
+    3  LoadGlobal r26, g15 entryRules       ; 64:27
+    4  Move r27, r0                         ; 64:44
+    5  LoadConst r28, type DecodeError      ; 64:51
+    6  Call r26, @skate.errors.Validator.check ; 64:38
+    7  Move r25, r26
+    8  Call r25, index.issuesOf             ; 64:18
+    9  Move r23, r25
+   10  MakeClosure r29, index.main#1        ; 64:69
+   11  Move r24, r29
+   12  Call r23, @skate.array.$Item[].map   ; 64:65
+   13  Move r16, r23
+   14  LoadGlobal r30, g15 entryRules       ; 66:24
+   15  LoadConst r33, "Ada"                 ; 66:58
+   16  LoadConst r34, "Hi"                  ; 66:74
+   17  MakeRecord r31, NewEntry, r33        ; 66:50
+   18  LoadConst r32, type DecodeError      ; 66:83
+   19  Call r30, @skate.errors.Validator.check ; 66:35
+   20  Move r1, r30
+   21  IsFailure r36, r1                    ; 66:17
+   22  LoadBool r35, false
+   23  JumpIfFalse r36, -> 26
+   24  UnwrapFailure r37, r1
+   25  IsTag r35, r37, Error
+   26  JumpIfFalse r35, -> 32
    27  UnwrapFailure r2, r1
-   28  Move r37, r2                         ; 67:30
-   29  CallRequired r37, required message, 1 ; 67:37
-   30  Move r16, r37
+   28  Move r38, r2                         ; 67:30
+   29  CallRequired r38, required message, 1 ; 67:37
+   30  Move r17, r38
    31  Jump -> 37                           ; 66:17
-   32  LoadBool r38, true
-   33  JumpIfFalse r38, -> 36
-   34  LoadConst r16, "ok"                  ; 68:21
+   32  LoadBool r39, true
+   33  JumpIfFalse r39, -> 36
+   34  LoadConst r17, "ok"                  ; 68:21
    35  Jump -> 37                           ; 66:17
    36  Unreachable
-   37  LoadConst r40, "application/json"    ; 74:17
-   38  LoadConst r41, "{\"name\": \" \", \"message\": \"\"}" ; 75:17
-   39  Call r40, index.posted               ; 73:13
-   40  Move r3, r40
+   37  LoadConst r41, "application/json"    ; 74:17
+   38  LoadConst r42, "{\"name\": \" \", \"message\": \"\"}" ; 75:17
+   39  Call r41, index.posted               ; 73:13
+   40  Move r3, r41
    41  LoadConst r4, type NewEntry          ; 76:26
    42  LoadGlobal r5, g15 entryRules        ; 76:44
-   43  Copy r42, r3                         ; 73:13
-   44  Move r43, r4                         ; 76:26
-   45  Call r42, @skate.http.decodeJson#default.maxIssues ; 73:13
-   46  Move r6, r42
-   47  Move r44, r3
-   48  LoadConst r45, type NewEntry         ; 76:26
-   49  Move r46, r6                         ; 73:13
-   50  Move r47, r5                         ; 76:44
-   51  Call r44, @skate.http.Request.decodeJson ; 76:15
-   52  Move r39, r44
-   53  Call r39, index.refused              ; 72:15
-   54  Move r17, r39
-   55  LoadConst r49, "application/x-www-form-urlencoded" ; 80:17
-   56  LoadConst r50, "name=+&message="     ; 81:17
-   57  Call r49, index.posted               ; 79:13
-   58  Move r7, r49
+   43  Copy r43, r3                         ; 73:13
+   44  Move r44, r4                         ; 76:26
+   45  Call r43, @skate.http.decodeJson#default.maxIssues ; 73:13
+   46  Move r6, r43
+   47  Move r45, r3
+   48  LoadConst r46, type NewEntry         ; 76:26
+   49  Move r47, r6                         ; 73:13
+   50  Move r48, r5                         ; 76:44
+   51  Call r45, @skate.http.Request.decodeJson ; 76:15
+   52  Move r40, r45
+   53  Call r40, index.refused              ; 72:15
+   54  Move r18, r40
+   55  LoadConst r50, "application/x-www-form-urlencoded" ; 80:17
+   56  LoadConst r51, "name=+&message="     ; 81:17
+   57  Call r50, index.posted               ; 79:13
+   58  Move r7, r50
    59  LoadConst r8, type NewEntry          ; 82:26
    60  LoadGlobal r9, g15 entryRules        ; 82:44
-   61  Copy r51, r7                         ; 79:13
-   62  Move r52, r8                         ; 82:26
-   63  Call r51, @skate.http.decodeForm#default.maxIssues ; 79:13
-   64  Move r10, r51
-   65  Move r53, r7
-   66  LoadConst r54, type NewEntry         ; 82:26
-   67  Move r55, r10                        ; 79:13
-   68  Move r56, r9                         ; 82:44
-   69  Call r53, @skate.http.Request.decodeForm ; 82:15
-   70  Move r48, r53
-   71  Call r48, index.refused              ; 78:15
-   72  Move r18, r48
-   73  LoadConst r60, "application/json"    ; 87:20
-   74  LoadConst r61, "{\"name\": \"\"}"    ; 87:40
-   75  Call r60, index.posted               ; 87:13
-   76  Move r11, r60
-   77  LoadConst r12, type NewEntry         ; 87:67
-   78  LoadGlobal r13, g15 entryRules       ; 87:85
-   79  Copy r62, r11                        ; 87:13
-   80  Move r63, r12                        ; 87:67
-   81  Call r62, @skate.http.decodeJson#default.maxIssues ; 87:13
-   82  Move r14, r62
-   83  Move r64, r11
-   84  LoadConst r65, type NewEntry         ; 87:67
-   85  Move r66, r14                        ; 87:13
-   86  Move r67, r13                        ; 87:85
-   87  Call r64, @skate.http.Request.decodeJson ; 87:56
-   88  Move r59, r64
-   89  Call r59, index.issuesOf             ; 86:21
-   90  Move r57, r59
-   91  MakeClosure r68, index.main#2        ; 88:15
-   92  Move r58, r68
-   93  Call r57, @skate.array.$Item[].map   ; 88:11
-   94  Move r19, r57
-   95  Call r69, index.typed                ; 89:16
-   96  Move r20, r69
-   97  Move r70, r15                        ; 64:18
-   98  Move r71, r18                        ; 78:15
-   99  Move r72, r17                        ; 72:15
-  100  Move r73, r16                        ; 66:17
-  101  Move r74, r19                        ; 86:21
-  102  Move r75, r20                        ; 89:16
-  103  MakeRecord r21, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r70 ; 62:12
-  104  Return r21
+   61  Copy r52, r7                         ; 79:13
+   62  Copy r53, r8                         ; 82:26
+   63  Call r52, @skate.http.decodeForm#default.maxIssues ; 79:13
+   64  Move r10, r52
+   65  Copy r54, r7
+   66  Move r55, r8                         ; 82:26
+   67  Copy r56, r10                        ; 79:13
+   68  Call r54, @skate.http.decodeForm#default.maxFields
+   69  Move r11, r54
+   70  Move r57, r7
+   71  LoadConst r58, type NewEntry         ; 82:26
+   72  Move r59, r10                        ; 79:13
+   73  Move r60, r11
+   74  Move r61, r9                         ; 82:44
+   75  Call r57, @skate.http.Request.decodeForm ; 82:15
+   76  Move r49, r57
+   77  Call r49, index.refused              ; 78:15
+   78  Move r19, r49
+   79  LoadConst r65, "application/json"    ; 87:20
+   80  LoadConst r66, "{\"name\": \"\"}"    ; 87:40
+   81  Call r65, index.posted               ; 87:13
+   82  Move r12, r65
+   83  LoadConst r13, type NewEntry         ; 87:67
+   84  LoadGlobal r14, g15 entryRules       ; 87:85
+   85  Copy r67, r12                        ; 87:13
+   86  Move r68, r13                        ; 87:67
+   87  Call r67, @skate.http.decodeJson#default.maxIssues ; 87:13
+   88  Move r15, r67
+   89  Move r69, r12
+   90  LoadConst r70, type NewEntry         ; 87:67
+   91  Move r71, r15                        ; 87:13
+   92  Move r72, r14                        ; 87:85
+   93  Call r69, @skate.http.Request.decodeJson ; 87:56
+   94  Move r64, r69
+   95  Call r64, index.issuesOf             ; 86:21
+   96  Move r62, r64
+   97  MakeClosure r73, index.main#2        ; 88:15
+   98  Move r63, r73
+   99  Call r62, @skate.array.$Item[].map   ; 88:11
+  100  Move r20, r62
+  101  Call r74, index.typed                ; 89:16
+  102  Move r21, r74
+  103  Move r75, r16                        ; 64:18
+  104  Move r76, r19                        ; 78:15
+  105  Move r77, r18                        ; 72:15
+  106  Move r78, r17                        ; 66:17
+  107  Move r79, r20                        ; 86:21
+  108  Move r80, r21                        ; 89:16
+  109  MakeRecord r22, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r75 ; 62:12
+  110  Return r22
 
 fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
     ; (entry: NewEntry) => boolean

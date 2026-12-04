@@ -20,8 +20,10 @@ A request's head is its request line and its headers. Past each limit it's refus
 | the whole head: 64KB | 431 Request Header Fields Too Large |
 | headers: 100 | 431 |
 | the target (the path and query string): 8KB | 414 URI Too Long |
-| query parameters: 256 | 414 |
 | path segments (one per `/`): 128 | 414 |
+| query parameters: 1,000 | 400 Bad Request |
+
+The query's limit is the default of [`decodeForm`](../std/http.md#Request.decodeForm)'s `maxFields`, so a form sent with `method="get"` is refused no sooner than the same form posted. Past it the answer is 400, not 414: the target fits, but it holds more parameters than a form may. Empty pairs (`a=1&&b=2`) aren't counted.
 
 The headers must arrive within 10 seconds of the connection opening or of the last answer, or the connection is closed without one.
 

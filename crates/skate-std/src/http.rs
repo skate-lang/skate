@@ -1402,6 +1402,8 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`message.form` without a type"));
     };
+    // Checked first, so a mistaken limit panics whatever the body.
+    let max_fields = read_max_fields(vm.arg(args, 3))?;
     const URLENCODED: &str = "application/x-www-form-urlencoded";
     let is_form = |content_type: &str| is_urlencoded(content_type) || is_multipart(content_type);
     if let Some(refused) = unreadable_body(vm, &message, URLENCODED, is_form) {
@@ -1416,9 +1418,9 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     // files, outside the run's count until they're made into values.
     vm.room_for(body.len())?;
     let fields = if multipart {
-        multipart_fields(vm, &content_type, &body)
+        multipart_fields(vm, &content_type, &body, max_fields)
     } else {
-        form_pairs(&body).map(|pairs| {
+        form_pairs(&body, max_fields).map(|pairs| {
             pairs
                 .into_iter()
                 .map(|(name, value)| (name, Value::json(Json::String(value))))
@@ -1440,7 +1442,7 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let shape = form_shape(fields);
     let max = crate::json::max_issues(vm.arg(args, 2))?;
-    let rules = vm.arg(args, 3).clone();
+    let rules = vm.arg(args, 4).clone();
     match crate::json::decode_form(vm, &ty, &shape, multipart, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
         Ok(value) => {
@@ -1450,18 +1452,38 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// The most fields a urlencoded body may have, as a multipart one may
-/// have [`crate::multipart::PARTS`] parts: a field costs little to send
-/// and something to keep, so a body of nothing but `a&a&a` is refused
-/// rather than read.
-pub const FIELDS: usize = 1000;
+/// `decodeForm`'s `maxFields`: the most fields a form may have, a
+/// urlencoded body's pairs or a multipart body's parts. A field costs
+/// little to send and something to keep, so a body of nothing but
+/// `a&a&a` is refused rather than read.
+fn read_max_fields(value: &Value) -> Result<usize, Trap> {
+    match value {
+        Value::Int(n) if *n >= 1 => Ok(usize::try_from(*n).unwrap_or(usize::MAX)),
+        Value::Int(n) => Err(panic(format!(
+            "`maxFields` is {n}: a form reads at least one field, so give it 1 or more"
+        ))),
+        _ => Err(wrong("`maxFields` that isn't an integer")),
+    }
+}
+
+/// Why a form with more than `max` fields, or multipart parts, is
+/// refused, and how an app reads a form that sends more.
+pub(crate) fn describe_too_many_fields(max: usize) -> String {
+    format!(
+        "it has more than {max} fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = {}`)",
+        max.saturating_mul(2)
+    )
+}
 
 /// A urlencoded body's name/value pairs, escapes undone. Strict on
 /// purpose: a `%` that isn't followed by two hex digits, or bytes that
 /// aren't UTF-8 once decoded, are refused rather than passed through
 /// mangled, which is what a lenient reader does; so is a body with more
-/// than [`FIELDS`] fields.
-pub fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (String, usize)> {
+/// than `max_fields` fields.
+pub fn form_pairs(
+    body: &[u8],
+    max_fields: usize,
+) -> Result<Vec<(String, String)>, (String, usize)> {
     let mut pairs = Vec::new();
     let mut at = 0;
     for part in body.split(|&byte| byte == b'&') {
@@ -1470,8 +1492,8 @@ pub fn form_pairs(body: &[u8]) -> Result<Vec<(String, String)>, (String, usize)>
         if part.is_empty() {
             continue;
         }
-        if pairs.len() == FIELDS {
-            return Err((format!("it has more than {FIELDS} fields"), start));
+        if pairs.len() == max_fields {
+            return Err((describe_too_many_fields(max_fields), start));
         }
         let (name, value) = match part.iter().position(|&byte| byte == b'=') {
             Some(i) => (&part[..i], &part[i + 1..]),
@@ -1525,6 +1547,7 @@ fn multipart_fields(
     vm: &Vm<'_>,
     content_type: &str,
     body: &[u8],
+    max_fields: usize,
 ) -> Result<Vec<(String, Value)>, (String, usize)> {
     let Some(boundary) = crate::multipart::boundary(content_type) else {
         return Err((
@@ -1533,7 +1556,8 @@ fn multipart_fields(
             0,
         ));
     };
-    let parts = crate::multipart::parse(body, &boundary).map_err(|e| (e.reason, e.at))?;
+    let parts =
+        crate::multipart::parse(body, &boundary, max_fields).map_err(|e| (e.reason, e.at))?;
     Ok(parts
         .into_iter()
         .filter_map(|part| match part {
@@ -1680,24 +1704,46 @@ fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, 
 
 #[cfg(test)]
 mod tests {
-    use super::{FIELDS, essence, form_pairs, is_json, is_multipart, is_urlencoded};
+    use super::{essence, form_pairs, is_json, is_multipart, is_urlencoded};
 
-    /// A urlencoded body is read with up to [`FIELDS`] fields and
+    /// `decodeForm`'s default `maxFields`.
+    const FIELDS: usize = 1000;
+
+    /// A urlencoded body is read with up to `max_fields` fields and
     /// refused with one more, at the byte where the one too many starts.
-    /// Empty fields (`a&&b`) send nothing and aren't counted.
+    /// Empty fields (`a&&b`) send nothing and aren't counted. A raised
+    /// limit reads the body refused, and a lowered one refuses the body
+    /// read.
     #[test]
-    fn a_form_holds_at_most_a_thousand_fields() {
+    fn a_form_holds_at_most_max_fields_fields() {
         let exactly = vec!["a=1"; FIELDS].join("&");
-        assert_eq!(form_pairs(exactly.as_bytes()).map(|p| p.len()), Ok(FIELDS));
+        assert_eq!(
+            form_pairs(exactly.as_bytes(), FIELDS).map(|p| p.len()),
+            Ok(FIELDS)
+        );
         let with_gaps = vec!["a=1"; FIELDS].join("&&");
         assert_eq!(
-            form_pairs(with_gaps.as_bytes()).map(|p| p.len()),
+            form_pairs(with_gaps.as_bytes(), FIELDS).map(|p| p.len()),
             Ok(FIELDS)
         );
         let many = vec!["a=1"; FIELDS + 1].join("&");
         assert_eq!(
-            form_pairs(many.as_bytes()),
-            Err((format!("it has more than {FIELDS} fields"), 4 * FIELDS))
+            form_pairs(many.as_bytes(), FIELDS),
+            Err((
+                "it has more than 1000 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2000`)".to_string(),
+                4000
+            ))
+        );
+        assert_eq!(
+            form_pairs(many.as_bytes(), FIELDS + 1).map(|p| p.len()),
+            Ok(FIELDS + 1)
+        );
+        assert_eq!(
+            form_pairs(exactly.as_bytes(), FIELDS - 1),
+            Err((
+                "it has more than 999 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 1998`)".to_string(),
+                3996
+            ))
         );
     }
 
