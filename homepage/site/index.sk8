@@ -91,20 +91,29 @@ constant routes = Routes.create(Site)
     .add('GET', '/news/:id', handlePost)
     .finish();
 
+// What every answer says about itself, a page, a file, or the missing
+// page alike. The pages load only the site's own stylesheet, scripts,
+// fonts, and pictures, with no inline script or style, and post no
+// form, so the policy allows nothing else; no other site may frame
+// them. The referrer policy is the browsers' default, written so it's
+// stated.
+constant securityPolicy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
 /// Answers one request from `context`: the site built from the embedded
 /// files when served, or one a test builds. An address with no page
 /// gets the missing page, in the layout, with a 404.
-export constant respond = (request: Request, response: Response, context: Site): Response => routes.dispatch(
-    request,
-    response,
-    context,
-).catch((error) => {
-    if (error is NotFound) {
-        return ok(
-            response.setStatus(Status.notFound).setHtml(renderNotFound(context, request.url.path)),
-        );
-    }
-    return ok(response.answer(error));
-});
+export constant respond = (request: Request, response: Response, context: Site): Response => {
+    constant headed = response.setHeader(
+        'content-security-policy',
+        securityPolicy,
+    ).setHeader('referrer-policy', 'strict-origin-when-cross-origin');
+    return routes.dispatch(request, headed, context).catch((error) => {
+        if (error is NotFound) {
+            constant missing = renderNotFound(context, request.url.path);
+            return ok(headed.setStatus(Status.notFound).setHtml(missing));
+        }
+        return ok(headed.answer(error));
+    });
+};
 
 export constant app = Application.create(onRequest = respond, context = site);
