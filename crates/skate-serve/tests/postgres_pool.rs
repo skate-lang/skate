@@ -3,10 +3,14 @@
 //! server has workers, so twenty workers busy at once reuse their twenty
 //! connections, where a pool of sixteen would open new ones each time;
 //! a connection the server closed while it sat in the pool is replaced
-//! before the request's first statement, which never sees it; and a
-//! connection lost once a statement was sent is never retried. How long
-//! an idle connection is kept is the pool's own unit test, in
-//! `skate-std`'s `postgres.rs`, which can move its clock.
+//! before the request's first statement, which never sees it; a
+//! connection lost once a statement was sent is never retried; and a
+//! connection goes back to the pool reset, so neither a plain `SET` nor
+//! a transaction left open reaches the next request. That one whose
+//! reset fails is closed, not pooled, is in `skate-test`'s
+//! `postgres.rs`, which can see the pool. How long an idle connection
+//! is kept is the pool's own unit test, in `skate-std`'s `postgres.rs`,
+//! which can move its clock.
 //!
 //! The server is a throwaway one, shared by the tests (each connects as
 //! an `application_name` of its own), as in `postgres_channels.rs`:
@@ -237,6 +241,15 @@ impl Postgres {
 /// - `/once` takes the next number from the sequence `tries` and, in the
 ///   same statement, has the server end the connection: the statement
 ///   was sent, so a retry would take a second number.
+/// - `/set` changes the session's `search_path` and `TimeZone` with a
+///   plain `SET`, and answers them as `SHOW` reads them; `/settings`
+///   only reads them.
+/// - `/panic` and `/fail` begin a transaction and insert into
+///   `left_open`, then panic, or return the query that failed after the
+///   insert, with the transaction still open.
+/// - `/fresh` answers whether its statement runs in a transaction that
+///   has written nothing (one with no transaction id yet), then begins
+///   and commits one.
 fn app(url: &str) -> String {
     "import @skate.http [Application, Request, Response];
 import @skate.sql [sql, Database];
@@ -250,6 +263,38 @@ constant said = (result: Result<string, Error>): string => match (result) {
     string => result,
 };
 
+constant set = (database: Database): Result<string, Error> => {
+    try database.execute(sql`SET search_path = elsewhere`);
+    try database.execute(sql`SET TimeZone = 'Asia/Tokyo'`);
+    return settings(database);
+};
+
+constant settings = (database: Database): Result<string, Error> => {
+    constant path = try database.fetchOne(string, sql`SHOW search_path`);
+    constant zone = try database.fetchOne(string, sql`SHOW TimeZone`);
+    return ok(`{path} | {zone}`);
+};
+
+constant panicMidTransaction = (database: Database): Result<string, Error> => {
+    try database.beginTransaction();
+    try database.execute(sql`INSERT INTO left_open VALUES (1)`);
+    panic('on purpose, mid-transaction');
+};
+
+constant failMidTransaction = (database: Database): Result<string, Error> => {
+    try database.beginTransaction();
+    try database.execute(sql`INSERT INTO left_open VALUES (2)`);
+    try database.execute(sql`SELECT 1 / 0`);
+    return ok('unreachable');
+};
+
+constant showFresh = (database: Database): Result<string, Error> => {
+    constant state = try database.fetchOne(string, sql`SELECT (pg_current_xact_id_if_assigned() IS NULL)::text`);
+    try database.beginTransaction();
+    try database.commit();
+    return ok(`{state}, begun and committed`);
+};
+
 constant respond = (request: Request, response: Response, context: Context): Response => {
     constant path = request.url.path;
     if (path == '/session') {
@@ -260,6 +305,21 @@ constant respond = (request: Request, response: Response, context: Context): Res
     }
     if (path == '/once') {
         return response.setText(said(context.db.fetchOne(string, sql`SELECT (nextval('tries') + pg_terminate_backend(pg_backend_pid())::int)::text`)));
+    }
+    if (path == '/set') {
+        return response.setText(said(set(context.db)));
+    }
+    if (path == '/settings') {
+        return response.setText(said(settings(context.db)));
+    }
+    if (path == '/panic') {
+        return response.setText(said(panicMidTransaction(context.db)));
+    }
+    if (path == '/fail') {
+        return response.setText(said(failMidTransaction(context.db)));
+    }
+    if (path == '/fresh') {
+        return response.setText(said(showFresh(context.db)));
     }
     return response.setText('not found');
 };
@@ -454,4 +514,55 @@ fn a_connection_lost_after_a_statement_was_sent_is_not_retried() {
     );
     assert_eq!(pg.psql("SELECT last_value FROM tries;"), "1\n");
     server.session("/session");
+}
+
+/// A plain `SET` is the session's, and the session is the pooled
+/// connection's: it's reset when the connection goes back to the pool,
+/// so a request after it, on the same backend, sees the defaults. The
+/// `TimeZone` default is the driver's own `UTC`, sent as the connection
+/// opened, not the server's: the reset goes back to what the connection
+/// started with, not to nothing. The statements cached on the connection
+/// survive it, as `DISCARD ALL` would not let them: `/settings` and
+/// `/session` run theirs again after it.
+// describes: "std/sql#postgres"
+#[test]
+fn a_plain_set_does_not_reach_the_next_request() {
+    let Some(pg) = postgres() else { return };
+    let project = Project::new(pg, "session_settings", 1);
+    let server = project.serve();
+    let backend = server.session("/session");
+    let defaults = "\"$user\", public | UTC";
+    assert_eq!(server.session("/settings"), defaults);
+    assert_eq!(server.session("/set"), "elsewhere | Asia/Tokyo");
+    assert_eq!(server.session("/settings"), defaults);
+    assert_eq!(server.session("/session"), backend);
+}
+
+/// A request that panics, or returns, with its transaction open leaves
+/// none open for the next request on its connection: what it inserted
+/// is gone, and the next request, on the same backend, runs outside the
+/// transaction that wrote it (inside, it would have the insert's
+/// transaction id, or after the failed query fail itself) and can begin
+/// a transaction of its own.
+// describes: "std/sql#transactions"
+#[test]
+fn a_transaction_left_open_does_not_reach_the_next_request() {
+    let Some(pg) = postgres() else { return };
+    pg.psql("CREATE TABLE left_open (n integer);");
+    let project = Project::new(pg, "left_open", 1);
+    let server = project.serve();
+    let backend = server.session("/session");
+    let fresh = "true, begun and committed";
+    let (status, _) = server.get("/panic");
+    assert_eq!(status, 500, "{}", server.log());
+    assert_eq!(server.session("/fresh"), fresh);
+    let (status, body) = server.get("/fail");
+    assert_eq!(status, 200);
+    assert!(
+        body.starts_with("failed: ") && body.contains("division by zero"),
+        "{body}"
+    );
+    assert_eq!(server.session("/fresh"), fresh);
+    assert_eq!(server.session("/session"), backend);
+    assert_eq!(pg.psql("SELECT count(*) FROM left_open;"), "0\n");
 }

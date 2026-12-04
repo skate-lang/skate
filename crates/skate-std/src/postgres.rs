@@ -69,9 +69,10 @@ const DRAIN_TURNS: usize = 8;
 /// the run that ran out of time doesn't wait for it, and a server far
 /// away still has time to hear it.
 const CANCEL_WITHIN: Duration = Duration::from_secs(5);
-/// How long tidying a connection may take before it's pooled
-/// (`ROLLBACK`, `UNLISTEN *`): slower, and it's closed instead.
-const TIDY_WITHIN: Duration = Duration::from_millis(250);
+/// How long resetting a connection may take before it's pooled
+/// (`ROLLBACK`, `UNLISTEN *`, `RESET ALL`): slower, and it's closed
+/// instead.
+const RESET_WITHIN: Duration = Duration::from_millis(250);
 /// Connecting, when neither the URL nor the request says how long.
 const CONNECT_WITHIN: Duration = Duration::from_secs(10);
 /// Microseconds from 1970 to 2000, Postgres's epoch.
@@ -361,7 +362,7 @@ thread_local! {
 type LogTo = (Arc<skate_log::Log>, Option<skate_log::Reference>);
 
 /// Ends the thread's request or test: its connections go back to the
-/// pool, any transaction rolled back first.
+/// pool, each reset first (see [`give_back`]).
 pub(crate) fn release() {
     let open: Vec<Pg> = OPEN.with(|open| open.borrow_mut().drain().map(|(_, pg)| pg).collect());
     for pg in open {
@@ -369,28 +370,34 @@ pub(crate) fn release() {
     }
 }
 
+/// Pools `pg` once what a run left on its session is undone, so none of
+/// it reaches the next run: an open transaction is rolled back,
+/// `LISTEN` undone, and every setting a plain `SET` changed put back
+/// with `RESET ALL` (to what the connection opened with, `TimeZone=UTC`
+/// included). Not `DISCARD ALL`, which would also drop the statements
+/// cached on it. One round trip, whatever it holds; a connection that
+/// can't be reset is closed.
 fn give_back(mut pg: Pg) {
     if pg.client.is_closed() {
         return;
     }
+    let mut reset = Vec::new();
     if pg.in_transaction {
-        let rolled_back = pg.runtime.block_on(async {
-            tokio::time::timeout(TIDY_WITHIN, pg.client.batch_execute("ROLLBACK")).await
-        });
-        if !matches!(rolled_back, Ok(Ok(()))) {
-            return;
-        }
-        pg.in_transaction = false;
+        reset.push("ROLLBACK");
     }
     if pg.listening {
-        let unlistened = pg.runtime.block_on(async {
-            tokio::time::timeout(TIDY_WITHIN, pg.client.batch_execute("UNLISTEN *")).await
-        });
-        if !matches!(unlistened, Ok(Ok(()))) {
-            return;
-        }
-        pg.listening = false;
+        reset.push("UNLISTEN *");
     }
+    reset.push("RESET ALL");
+    let reset = reset.join("; ");
+    let done = pg.runtime.block_on(async {
+        tokio::time::timeout(RESET_WITHIN, pg.client.batch_execute(&reset)).await
+    });
+    if !matches!(done, Ok(Ok(()))) {
+        return;
+    }
+    pg.in_transaction = false;
+    pg.listening = false;
     pg.heard.lock().unwrap_or_else(|e| e.into_inner()).clear();
     let url = pg.url.clone();
     let refused = {

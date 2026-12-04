@@ -212,6 +212,16 @@ error page and in a [`ConnectError`](errors.md#ConnectError).
   lost after a statement was sent is the request's [`QueryError`](#QueryError),
   never tried again, since the statement may have run. There are no
   settings.
+- **A connection is reset as it goes back to the pool**: a
+  transaction still open is rolled back, and every setting is put
+  back with `RESET ALL`, so one request's `SET search_path` or
+  `SET TimeZone` never reaches the next request on that connection.
+  The statements it has prepared stay, and one whose reset fails is
+  closed rather than pooled. What `RESET ALL` leaves stays with the
+  connection: a `SET ROLE`, session advisory locks and temporary
+  tables. Undo those before the request is done, or use the
+  transaction's own (`SET LOCAL ROLE`, `pg_advisory_xact_lock`,
+  `CREATE TEMPORARY TABLE … ON COMMIT DROP`).
 - **Keep workers × servers under Postgres's `max_connections`** (100
   unless the database's own settings say otherwise), with room for
   your other clients and each server's channel listener: a server

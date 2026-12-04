@@ -588,6 +588,57 @@ export constant keptBackend = (): integer =>
     );
 }
 
+/// A connection is reset as it goes back to the pool, and one whose
+/// reset fails is closed rather than pooled. Here the run's connection
+/// to `url` had its backend ended, from the run's other connection,
+/// while the run still held it: nothing has read the server's goodbye
+/// yet, so the reset is what finds it. The other connection, healthy,
+/// is pooled.
+#[test]
+fn a_connection_whose_reset_fails_is_not_pooled() {
+    let Some(server) = share_server() else { return };
+    // URLs of their own, for pools of their own (see
+    // `a_database_configured_in_every_run_reuses_one_connection`).
+    let named = |name: &str| {
+        format!(
+            "{}{}application_name={name}",
+            server.tcp,
+            if server.tcp.contains('?') { '&' } else { '?' }
+        )
+    };
+    let ended = named("reset_fails");
+    let other = named("reset_fails_other");
+    let source = format!(
+        r#"import @skate.sql [sql, Database];
+
+export constant main = (): string => {{
+    constant ended = Database.configure('{ended}') ?? panic('ended');
+    constant other = Database.configure('{other}') ?? panic('other');
+    constant pid = ended.fetchOne(integer, sql`SELECT pg_backend_pid()::bigint`) ?? panic('pid');
+    constant gone = other.fetchOne(boolean, sql`SELECT pg_terminate_backend({{pid}}::integer, 10000)`) ?? panic('terminate');
+    return `{{gone}}`;
+}};
+"#
+    );
+    let gone = run_main(&describe_grants(&ended), &source, Duration::from_secs(30))
+        .unwrap_or_else(|trap| panic!("the program stopped: {trap}"));
+    assert_eq!(gone, "true", "the backend ended within the wait");
+    assert_eq!(
+        skate_std::kept(&ended),
+        skate_std::Kept {
+            handles: 0,
+            idle: 0
+        }
+    );
+    assert_eq!(
+        skate_std::kept(&other),
+        skate_std::Kept {
+            handles: 0,
+            idle: 1
+        }
+    );
+}
+
 /// A supervised server for one test, stopped when it's dropped.
 struct Stops(Child);
 
