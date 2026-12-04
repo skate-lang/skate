@@ -35,6 +35,17 @@ pub fn text(value: &Value, w: Width) -> String {
     }
 }
 
+/// How much of a value a message shows, in bytes: a log line, an error
+/// page or a failed test has no use for more. It bounds the work too,
+/// since a value can hold one part many times over (`a = [a, a]` forty
+/// times shows 2^40 numbers), and showing each took as long as that.
+pub const MAX_RENDERED: usize = 64 * 1024;
+
+/// Whether `out` has shown as much as [`MAX_RENDERED`] allows.
+fn is_full(out: &str) -> bool {
+    out.len() >= MAX_RENDERED
+}
+
 pub fn render(code: &Code, value: &Value) -> String {
     let mut out = String::new();
     write(code, None, value, &mut out, 0);
@@ -48,9 +59,10 @@ pub fn render(code: &Code, value: &Value) -> String {
 ///
 /// `depth` is how many values `value` is inside. Past [`MAX_DEPTH`] a
 /// value shows as `…`: a message has no use for a list that long, and
-/// the stack stays shallow however deep the value goes.
+/// the stack stays shallow however deep the value goes. Past
+/// [`MAX_RENDERED`] bytes, the rest of each list shows as one `…`.
 fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String, depth: usize) {
-    if depth > MAX_DEPTH {
+    if depth > MAX_DEPTH || is_full(out) {
         out.push('…');
         return;
     }
@@ -60,6 +72,10 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String, de
             for (i, item) in items.enumerate() {
                 if i > 0 {
                     out.push_str(", ");
+                }
+                if is_full(out) {
+                    out.push('…');
+                    break;
                 }
                 write(code, item_ty, item, out, depth);
             }
@@ -126,6 +142,10 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String, de
                 if i > 0 {
                     out.push_str(", ");
                 }
+                if is_full(out) {
+                    out.push('…');
+                    break;
+                }
                 out.push_str(&code.fields[usize::from(field.0)]);
                 out.push_str(": ");
                 write(code, Some(&field_ty), value, out, depth);
@@ -145,6 +165,10 @@ fn write(code: &Code, ty: Option<&TypeDesc>, value: &Value, out: &mut String, de
             for (i, (k, v)) in map.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
+                }
+                if is_full(out) {
+                    out.push('…');
+                    break;
                 }
                 out.push_str("{ key: ");
                 write(code, None, &k.0, out, depth);
@@ -269,10 +293,10 @@ fn held<'t>(
     }
 }
 
-/// A `Json` value as compact JSON text, `…` past [`MAX_DEPTH`] as
-/// [`write`] shows it.
+/// A `Json` value as compact JSON text, `…` past [`MAX_DEPTH`] and
+/// [`MAX_RENDERED`] as [`write`] shows it.
 fn json(value: &Value, out: &mut String, depth: usize) {
-    if depth > MAX_DEPTH {
+    if depth > MAX_DEPTH || is_full(out) {
         out.push('…');
         return;
     }
@@ -296,6 +320,10 @@ fn json(value: &Value, out: &mut String, depth: usize) {
                 if i > 0 {
                     out.push(',');
                 }
+                if is_full(out) {
+                    out.push('…');
+                    break;
+                }
                 json(item, out, depth);
             }
             out.push(']');
@@ -305,6 +333,10 @@ fn json(value: &Value, out: &mut String, depth: usize) {
             for (i, (name, item)) in members.iter().enumerate() {
                 if i > 0 {
                     out.push(',');
+                }
+                if is_full(out) {
+                    out.push('…');
+                    break;
                 }
                 string(name, out);
                 out.push(':');
@@ -396,6 +428,37 @@ mod tests {
         assert_eq!(render_nested(128), around(128, "7"));
         assert_eq!(render_nested(129), around(129, "…"));
         assert_eq!(render_nested(100_000), around(129, "…"));
+    }
+
+    /// A message shows at most `MAX_RENDERED` bytes of a value, and `…`
+    /// for the rest, so a value holding one part many times over (40
+    /// arrays each holding the next twice, 2^40 numbers) is shown in a
+    /// moment rather than hours. A value within the limit shows whole.
+    #[test]
+    fn a_long_value_shows_its_start() {
+        use super::MAX_RENDERED;
+        let code = skate_bytecode::Code::default();
+        let started = std::time::Instant::now();
+        let mut value = Value::Int(7);
+        for _ in 0..40 {
+            value = Value::array(vec![value.clone(), value]);
+        }
+        let shown = render(&code, &value);
+        let took = started.elapsed();
+        assert!(shown.starts_with(&format!("{}7, 7], [7, 7]]", "[".repeat(40))));
+        assert!(shown.ends_with(", …]"), "{shown}");
+        assert!(shown.len() < MAX_RENDERED + 1000, "{}", shown.len());
+        // Milliseconds; showing every number took hours.
+        assert!(took < std::time::Duration::from_secs(2), "took {took:?}");
+
+        // 1,000 texts of 60 characters, each 64 bytes shown with its
+        // quotes and comma: within the limit, then past it.
+        let texts = |n: usize| Value::array(vec![Value::str("x".repeat(60)); n]);
+        let whole = render(&code, &texts(1000));
+        assert!(!whole.contains('…'));
+        assert_eq!(whole.len(), 1000 * 64);
+        let cut = render(&code, &texts(1100));
+        assert!(cut.ends_with(", …]"), "{cut}");
     }
 
     #[test]
