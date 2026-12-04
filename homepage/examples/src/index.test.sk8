@@ -1,25 +1,127 @@
-import @skate.http [Request];
-import @skate.test [assertEqual, createResponse, test];
-import index [app];
+import @skate.crypto [hashPassword];
+import @skate.http [Headers, Request, Response];
+import @skate.sql [sql];
+import @skate.test [assert, assertEqual, createResponse, test];
+import index [app, totalOrder, AmountOff, Line, PercentOff];
 
 // snippet: test
-test('the greeting is JSON', () => {
+test('a product page shows its price', () => {
+    app.onStart(app.context) ?? panic('the tables');
+    constant added = sql`INSERT INTO products (name, price) VALUES ('Deck', {59.90})`;
+    app.context.db.execute(added) ?? panic('the product');
     constant sent = app.onRequest(
-        Request.create('GET', '/greetings/Ada'),
+        Request.create('GET', '/products/1'),
         createResponse(),
         app.context,
     );
-    constant text = string(sent.body) ?? panic('text');
-    assertEqual(text, '{"greeting":"Hello","name":"Ada"}');
+    assertEqual(string(sent.body) ?? panic('text'), 'Deck: 59.90');
 });
 // end snippet
 
-test('a page escapes the name it was given', () => {
-    constant sent = app.onRequest(
-        Request.create('GET', '/?name=%3Cb%3EAda'),
+constant readText = (sent: Response): string => string(sent.body) ?? panic('the body is text');
+
+constant get = (path: string): Response =>
+    app.onRequest(Request.create('GET', path), createResponse(), app.context);
+
+constant post = (path: string, contentType: string, body: string): Response =>
+    app.onRequest(
+        Request.create(
+            'POST',
+            path,
+            headers = Headers({ 'content-type': contentType }),
+            body = bytes(body),
+        ),
         createResponse(),
         app.context,
     );
-    constant text = string(sent.body) ?? panic('text');
-    assertEqual(text.contains('<h1>Hello, &lt;b&gt;Ada!</h1>'), true);
+
+constant prepare = (): void => {
+    app.onStart(app.context) ?? panic('the tables');
+    app.context.db.execute(
+        sql`INSERT INTO products (name, price) VALUES ('Deck <8.25">', {59.90}), ('Wheels', {34.00})`,
+    ) ?? panic('the products');
+    app.context.db.execute(
+        sql`INSERT INTO accounts (email, passwordHash)
+            VALUES ('ada@example.com', {hashPassword(Secret.create('correct horse'))})`,
+    ) ?? panic('the account');
+};
+
+test('every test starts with an empty database', () => {
+    app.onStart(app.context) ?? panic('the tables');
+    assertEqual(get('/products/1').status, 404);
+});
+
+test('the search page escapes the term for each place it lands', () => {
+    prepare();
+    constant page = readText(get('/search?q=%3Cb%3E%26'));
+    assert(page.contains('<h1>Results for &lt;b&gt;&amp;</h1>'));
+    assert(page.contains('<a href="/search?q=%3Cb%3E%26&amp;sort=price">Cheapest first</a>'));
+    assert(page.contains('<ul></ul>'));
+});
+
+test('the search page lists what it found, as links', () => {
+    prepare();
+    constant page = readText(get('/search?q=deck'));
+    assert(page.contains('<ul><li><a href="/products/1">Deck &lt;8.25&#34;&gt;</a></li></ul>'));
+});
+
+test('a product that isn\'t there is a 404, and so is an id that isn\'t a number', () => {
+    prepare();
+    assertEqual(get('/products/2').status, 200);
+    assertEqual(get('/products/3').status, 404);
+    assertEqual(get('/products/2%20OR%201=1').status, 404);
+});
+
+test('an order of the wrong shape is refused with every problem', () => {
+    prepare();
+    constant sent = post('/orders', 'application/json', '{"productId": "1", "delivery": "drone"}');
+    assertEqual(sent.status, 422);
+    assertEqual(
+        readText(sent),
+        '`/productId` should be `integer`, but it\'s the string "1"; `/delivery` should be `\'post\' | \'pickup\'`, but it\'s the string "drone"',
+    );
+});
+
+test('an order that breaks a rule is refused', () => {
+    prepare();
+    constant sent = post(
+        '/orders',
+        'application/json',
+        '{"productId": 1, "quantity": 0, "delivery": "post"}',
+    );
+    assertEqual(sent.status, 422);
+    assertEqual(readText(sent), '`/quantity` must be at least 1');
+});
+
+test('an order with no quantity is for one', () => {
+    prepare();
+    constant sent = post('/orders', 'application/json', '{"productId": 2, "delivery": "pickup"}');
+    assertEqual(sent.status, 201);
+    assertEqual(readText(sent), '34.00');
+});
+
+test('the right password signs in, and a wrong one or an unknown email is refused alike', () => {
+    prepare();
+    constant form = 'application/x-www-form-urlencoded';
+    constant right = post('/sign-in', form, 'email=ada%40example.com&password=correct+horse');
+    assertEqual(right.status, 303);
+    assertEqual(right.headers.get('location'), '/');
+    assert((right.headers.get('set-cookie') ?? '').startsWith('session='));
+    constant wrong = post('/sign-in', form, 'email=ada%40example.com&password=battery');
+    constant unknown = post('/sign-in', form, 'email=bob%40example.com&password=correct+horse');
+    assertEqual(wrong.status, 403);
+    assertEqual(wrong.headers.get('set-cookie'), null);
+    assertEqual(readText(wrong), 'wrong email or password');
+    assertEqual(unknown.status, 403);
+    assertEqual(readText(unknown), readText(wrong));
+});
+
+test('prices add up exactly', () => {
+    constant lines = [Line({ price: 0.10, quantity: 3 }), Line({ price: 59.90, quantity: 2 })];
+    assertEqual(0.1 + 0.2, 0.3);
+    assertEqual(totalOrder([Line({ price: 0.10, quantity: 3 })], null), 0.30);
+    assertEqual(totalOrder(lines, null), 120.10);
+    assertEqual(totalOrder(lines, AmountOff({ amount: 20.10 })), 100.00);
+    assertEqual(totalOrder(lines, PercentOff({ percent: 15 })), 102.09);
+    assertEqual(`{totalOrder(lines, null)}`, '120.10');
 });
