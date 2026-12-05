@@ -83,7 +83,8 @@ type Html<$Placeholders> = native
 Markup, built by an `html` template. `$Placeholders` are the
 placeholders it still has open (`{$title}`), filled with `fill`;
 `Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
-There is no conversion between `Html` and `string` either way.
+A text template shows its markup as text, `` `{page}` ``; a `string`
+never becomes `Html`, since text is never markup.
 
 ### ResourceUrl {#ResourceUrl}
 
