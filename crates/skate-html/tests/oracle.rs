@@ -276,7 +276,13 @@ fn svg_animations_are_read_as_the_browser_reads_them() {
             let template = format!(
                 "<svg><a href=\"/\"><{written} {attribute}=\"{{}}\" begin=\"{{}}\"/></a></svg>"
             );
-            assert_eq!(interpolation_codes(&template), ["E0642"], "{template}");
+            // A name not written as SVG spells it is refused too (E0626).
+            let expected: &[&str] = if written == read {
+                &["E0642"]
+            } else {
+                &["E0626", "E0642"]
+            };
+            assert_eq!(interpolation_codes(&template), expected, "{template}");
         }
     }
 

@@ -1569,10 +1569,44 @@ impl Checker<'_> {
                 item,
             );
         }
+        // Pages join with a page between them, never with text, which
+        // would go in as markup unescaped.
         if name == "join"
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
-            && (self.open_placeholders(item).is_some()
-                || matches!(self.sig.types.kind(item), TypeKind::Html(_)))
+            && let TypeKind::Html(_) = self.sig.types.kind(item)
+            && let [separator] = args
+        {
+            let html = self
+                .sig
+                .types
+                .intern(TypeKind::Html(self.sig.types.empty_record));
+            let separator_node = separator;
+            let separator = self.infer(separator_node);
+            if separator.ty != html && !self.sig.types.involves_error(separator.ty) {
+                let shown = self.sig.types.display(separator.ty);
+                let literal = (separator_node.kind() == LITERAL)
+                    .then(|| match &separator.kind {
+                        ExprKind::Const(Const::String(text)) => Some(text.clone()),
+                        _ => None,
+                    })
+                    .flatten();
+                self.analysis.diagnostics.push(errors::html_separator(
+                    file,
+                    trimmed_range(separator_node),
+                    &shown,
+                    literal.as_deref(),
+                ));
+                return self.error_expr(node);
+            }
+            return self.make(
+                node,
+                ExprKind::PrimOp(PrimOp::TemplateJoin, vec![receiver, separator]),
+                item,
+            );
+        }
+        if name == "join"
+            && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
+            && self.open_placeholders(item).is_some()
             && let [separator] = args
         {
             let string = self.sig.types.string;

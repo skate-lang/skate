@@ -11,8 +11,11 @@
 //! [`Segment`]s, and errors point into them by [`Loc`].
 
 mod attrs;
+mod entities;
 mod escape;
+mod names;
 mod parse;
+mod references;
 mod url;
 
 pub use attrs::{is_library_attribute, is_resource_attribute};

@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an element name written in another case than its own is refused, with the fix that respells both tags: lowercase in HTML, SVG's mixed case in SVG"
+---
+error[E0626]: `<clippath>` is written `<clipPath>` in SVG
+  ╭▸ src/index.sk8:7:47
+  │
+7 │ export constant main = (): Html => html`<svg><clippath id="c"></clippath></svg>`;
+  │                                               ━━━━━━━━ SVG spells this name in mixed case
+  │
+  ╰ note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+help: write `<clipPath>` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): Html => html`<svg><clippath id="c"></clippath></svg>`;
+7 + export constant main = (): Html => html`<svg><clipPath id="c"></clipPath></svg>`;
+  ╰╴

@@ -174,6 +174,17 @@ pub(crate) enum Shape {
         text: String,
         literal: bool,
     },
+    /// An `Html` where a `string` is expected: a text template shows its
+    /// markup.
+    MarkupToText {
+        text: String,
+    },
+    /// A `string` where an `Html` is expected; `literal` when it's
+    /// written as a string literal.
+    TextToMarkup {
+        text: String,
+        literal: bool,
+    },
     /// A number where an `Ordering` is expected (JavaScript's `a - b`
     /// comparisons): `fix` replaces `x - y` with `x.compare(y)`.
     Ordering {
@@ -381,6 +392,28 @@ fn mismatch_by_shape(
         } else {
             format!("put it in a template: `` `{{{text}}}` ``")
         }),
+        Shape::MarkupToText { text } => diagnostic
+            .note("`Html` is markup, not a `string`; a text template shows it as its markup.")
+            .help(format!("show its markup as text in a template: `` `{{{text}}}` ``")),
+        Shape::TextToMarkup { text, literal } => {
+            let diagnostic = diagnostic.note(
+                "A `string` is never markup, so text can't become HTML by accident; an `html` template escapes it.",
+            );
+            // A literal's text as an `html` template, when nothing in it
+            // means something else there.
+            let written = text
+                .strip_prefix('\'')
+                .and_then(|t| t.strip_suffix('\''))
+                .filter(|t| literal && !t.contains(['\\', '{', '`', '\'']));
+            match written {
+                Some(markup) => {
+                    diagnostic.help(format!("write it as markup: `` html`{markup}` ``"))
+                }
+                None => diagnostic.help(format!(
+                    "put it in an `html` template, where it's escaped: `` html`{{{text}}}` ``"
+                )),
+            }
+        }
         Shape::Ordering { fix } => {
             let diagnostic = diagnostic.note(
                 "A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.",
@@ -4262,6 +4295,27 @@ pub(crate) fn not_a_direction(
 }
 
 /// E0670: queries joined with something other than a query.
+/// E0670: pages joined with something other than a page.
+pub(crate) fn html_separator(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    literal: Option<&str>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0670", "pages are joined with a page")
+        .primary(span(file, at.clone()), format!("this is `{ty}`"))
+        .note("The separator goes into the page as markup, so it must be an `html` template, where text is escaped, never a `string`.");
+    match literal {
+        Some(text) if !text.contains(['`', '{', '\\']) => diagnostic.suggest(
+            "write it as an `html` template",
+            [Edit::replace(span(file, at), format!("html`{text}`"))],
+            // The file may not import `html`.
+            Applicability::NeedsReview,
+        ),
+        _ => diagnostic.help("join with an `html` template: `items.join(html`<hr />`)`"),
+    }
+}
+
 pub(crate) fn sql_separator(
     file: FileId,
     at: Range<usize>,

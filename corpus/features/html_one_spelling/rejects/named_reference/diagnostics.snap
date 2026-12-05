@@ -1,0 +1,29 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a named character reference other than XML's five is refused, with the fix that writes the character itself, or a numeric reference for one that's invisible"
+---
+error[E0619]: write `—`, not the named reference `&mdash;`
+  ╭▸ src/index.sk8:7:48
+  │
+7 │ export constant main = (): Html => html`<p>Ada &mdash; Grace&nbsp;Hopper</p>`;
+  │                                                ━━━━━━━ a named character reference
+  │
+  ╰ note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+help: write `—` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): Html => html`<p>Ada &mdash; Grace&nbsp;Hopper</p>`;
+7 + export constant main = (): Html => html`<p>Ada — Grace&nbsp;Hopper</p>`;
+  ╰╴
+
+error[E0619]: write `&#160;`, not the named reference `&nbsp;`
+  ╭▸ src/index.sk8:7:61
+  │
+7 │ export constant main = (): Html => html`<p>Ada &mdash; Grace&nbsp;Hopper</p>`;
+  │                                                             ━━━━━━ a named character reference
+  │
+  ╰ note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+help: write `&#160;` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): Html => html`<p>Ada &mdash; Grace&nbsp;Hopper</p>`;
+7 + export constant main = (): Html => html`<p>Ada &mdash; Grace&#160;Hopper</p>`;
+  ╰╴

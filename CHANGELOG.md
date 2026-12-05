@@ -11,6 +11,13 @@ do for you.
 
 ### Needs doing by hand
 
+- **Pages join with a page between them** (E0670): an `Html[]`'s
+  `join` takes an `html` template, `` items.join(html`<hr />`) ``,
+  where it used to take a `string` and put it in the page unescaped,
+  so a value there could become markup. Write the separator as an
+  `html` template, showing a value in an interpolation there, where
+  it's escaped. Items that need nothing between them go in an
+  interpolation as they are, `` html`<ul>{items}</ul>` ``.
 - **A script's top level needs no grant** (E0783): a top-level
   constant in a file only declared scripts import may not open a
   file or configure a database, `Command`, `HttpClient` or `Redis`,
@@ -257,8 +264,29 @@ do for you.
   and the path, where the handler used to run with the old values.
   Answer another path with `response.redirect` instead.
 
+### Moved for you by `skate check --write`
+
+- **An `html` template has one spelling for its markup**, as XML
+  would: every attribute value is quoted, `class="card"` (an unquoted
+  one, `class=card`, is now E0632; a boolean attribute written bare,
+  `<input disabled />`, stays); names are lowercase and match exactly,
+  `<div>`, `onclick` (E0626 for `<dIv>`, `</Div>` or `onClick`), except
+  SVG's and MathML's mixed-case names, written as those specs spell
+  them on their own elements, `viewBox`, `clipPath`, `definitionURL`;
+  and the only named character references are XML's five, `&amp;`,
+  `&lt;`, `&gt;`, `&quot;` and `&apos;`, so `&mdash;` is now E0619:
+  write `—` itself, or a numeric reference, `&#160;`, for a character
+  that's invisible. `skate check --write` makes each change. A page
+  keeps its markup as written, so a test that looks for the old
+  spelling in a page must be changed by hand.
+
 ### Other changes
 
+- **`Html` where a `string` is wanted (E0304) says how to show it**:
+  a text template's interpolation writes its markup as text,
+  `` `{page}` ``, as the docs now say too, where they said there was
+  no conversion. A `string` where `Html` is wanted says how to put it
+  in an `html` template, where it's escaped.
 - **`file.toHashedPath(prefix = '/')` gives an embedded file a path
   with its hash in it**, `/site.eac0e790573f.css`, which changes
   whenever its bytes do, so a browser can keep it for good:

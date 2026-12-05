@@ -89,18 +89,82 @@ error[E0625]: `<UserCard>` looks like a component, and Skate has none
 === <DIV>x</DIV>
 markup "<DIV>x</DIV>"
 error[E0626]: element names are lowercase: `<DIV>`
-  at "DIV": written in uppercase
-  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  at "DIV": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
   fix: write `<div>`
     0@1..4 -> "div"
     0@8..11 -> "div"
 === <div>x</DIV>
 markup "<div>x</DIV>"
 error[E0626]: element names are lowercase: `</DIV>`
-  at "DIV": written in uppercase
-  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  at "DIV": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
   fix: write `</div>`
     0@8..11 -> "div"
+=== <dIv>x</dIv>
+markup "<dIv>x</dIv>"
+error[E0626]: element names are lowercase: `<dIv>`
+  at "dIv": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `<div>`
+    0@1..4 -> "div"
+    0@8..11 -> "div"
+=== <div>x</Div>
+markup "<div>x</Div>"
+error[E0626]: element names are lowercase: `</Div>`
+  at "Div": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `</div>`
+    0@8..11 -> "div"
+=== <svg><clippath></clippath><clipPath></clippath></svg>
+markup "<svg><clippath></clippath><clipPath></clippath></svg>"
+error[E0626]: `<clippath>` is written `<clipPath>` in SVG
+  at "clippath": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `<clipPath>`
+    0@6..14 -> "clipPath"
+    0@17..25 -> "clipPath"
+error[E0626]: `</clippath>` is written `</clipPath>` in SVG
+  at "clippath": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `</clipPath>`
+    0@38..46 -> "clipPath"
+=== <clipPath></clipPath>
+markup "<clipPath></clipPath>"
+error[E0626]: element names are lowercase: `<clipPath>`
+  at "clipPath": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  note: `clipPath` is SVG's spelling, which holds inside `<svg>`; here the element is HTML's.
+  fix: write `<clippath>`
+    0@1..9 -> "clippath"
+    0@12..20 -> "clippath"
+=== <button onClick="go()">x</button>
+markup "<button onClick=\"go()\">x</button>"
+error[E0626]: attribute names are lowercase: `onClick`
+  at "onClick": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `onclick`
+    0@8..15 -> "onclick"
+=== <svg viewbox="0 0 1 1"></svg><div viewBox="x"></div>
+markup "<svg viewbox=\"0 0 1 1\"></svg><div viewBox=\"x\"></div>"
+error[E0626]: `viewbox` is written `viewBox` in SVG
+  at "viewbox": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `viewBox`
+    0@5..12 -> "viewBox"
+error[E0626]: attribute names are lowercase: `viewBox`
+  at "viewBox": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  note: `viewBox` is SVG's spelling, which holds on its own elements; this element is HTML's.
+  fix: write `viewbox`
+    0@34..41 -> "viewbox"
+=== <math definitionurl="x"></math>
+markup "<math definitionurl=\"x\"></math>"
+error[E0626]: `definitionurl` is written `definitionURL` in MathML
+  at "definitionurl": MathML spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `definitionURL`
+    0@6..19 -> "definitionURL"
 === a < b
 markup "a < b"
 error[E0627]: unexpected `<` in text
@@ -142,6 +206,11 @@ error[E0629]: the comment contains `<!--`
   help: reword the comment, or write `&gt;` for `>`
 === <p class="a" id="b" CLASS="c"></p>
 markup "<p class=\"a\" id=\"b\" CLASS=\"c\"></p>"
+error[E0626]: attribute names are lowercase: `CLASS`
+  at "CLASS": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `class`
+    0@20..25 -> "class"
 error[E0630]: attribute `CLASS` is set twice
   at "CLASS": set again here
   also "class": first set here
@@ -153,6 +222,27 @@ error[E0631]: the value of `class` is never closed
   at "\"": the value starts here
   note: The value started with `"` and no closing `"` was found before the end of the template.
   help: add the closing `"`, or write `&#34;` for a literal quote
+=== <p class=x></p>
+markup "<p class=x></p>"
+error[E0632]: the value needs quotes: `class=x`
+  at "x": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `class="x"`
+    0@9..10 -> "\"x\""
+=== <p title=a"b></p>
+markup "<p title=a\"b></p>"
+error[E0632]: the value needs quotes: `title=a"b`
+  at "a\"b": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `title='a"b'`
+    0@9..12 -> "'a\"b'"
+=== <p title=a"b'c></p>
+markup "<p title=a\"b'c></p>"
+error[E0632]: the value needs quotes: `title=a"b'c`
+  at "a\"b'c": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `title="a&quot;b'c"`
+    0@9..14 -> "\"a&quot;b'c\""
 === <p class={}></p>
 markup "<p class></p>"
 error[E0632]: the interpolation needs quotes: `class={…}`
@@ -169,6 +259,84 @@ error[E0632]: the interpolation needs quotes: `class=btn-{…}`
   fix: write `class="btn-{…}"`
     0@9..9 -> "\""
     2@0..0 -> "\""
+=== <p>a &mdash; b</p>
+markup "<p>a &mdash; b</p>"
+error[E0619]: write `—`, not the named reference `&mdash;`
+  at "&mdash;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `—`
+    0@5..12 -> "—"
+=== <p>&nbsp;&shy;&acE;</p>
+markup "<p>&nbsp;&shy;&acE;</p>"
+error[E0619]: write `&#160;`, not the named reference `&nbsp;`
+  at "&nbsp;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&#160;`
+    0@3..9 -> "&#160;"
+error[E0619]: write `&#173;`, not the named reference `&shy;`
+  at "&shy;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&#173;`
+    0@9..14 -> "&#173;"
+error[E0619]: write `&#8766;&#819;`, not the named reference `&acE;`
+  at "&acE;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&#8766;&#819;`
+    0@14..19 -> "&#8766;&#819;"
+=== <p title="&hellip;"></p><title>&mdash;</title>
+markup "<p title=\"&hellip;\"></p><title>&mdash;</title>"
+error[E0619]: write `…`, not the named reference `&hellip;`
+  at "&hellip;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `…`
+    0@10..18 -> "…"
+error[E0619]: write `—`, not the named reference `&mdash;`
+  at "&mdash;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `—`
+    0@31..38 -> "—"
+=== <p>&AMP; &LT;</p>
+markup "<p>&AMP; &LT;</p>"
+error[E0619]: write `&amp;`, not the named reference `&AMP;`
+  at "&AMP;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&amp;`
+    0@3..8 -> "&amp;"
+error[E0619]: write `&lt;`, not the named reference `&LT;`
+  at "&LT;": a named character reference
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&lt;`
+    0@9..13 -> "&lt;"
+=== <p>&copy 2024, &notit;</p><a title="&copy">x</a>
+markup "<p>&copy 2024, &notit;</p><a title=\"&copy\">x</a>"
+error[E0619]: write `©`, not the named reference `&copy`
+  at "&copy": a named character reference
+  note: A browser reads `&copy` as a reference even without a `;`.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  help: or write `&amp;copy` for the text `&copy`
+  fix: write `©`
+    0@3..8 -> "©"
+error[E0619]: write `¬`, not the named reference `&not`
+  at "&not": a named character reference
+  note: A browser reads `&not` as a reference even without a `;`.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  help: or write `&amp;not` for the text `&not`
+  fix: write `¬`
+    0@15..19 -> "¬"
+error[E0619]: write `©`, not the named reference `&copy`
+  at "&copy": a named character reference
+  note: A browser reads `&copy` as a reference even without a `;`.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  help: or write `&amp;copy` for the text `&copy`
+  fix: write `©`
+    0@36..41 -> "©"
+=== <p>&bogus;</p>
+markup "<p>&bogus;</p>"
+error[E0619]: `&bogus;` isn't a character reference
+  at "&bogus;": names no character
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  fix: write `&amp;bogus;` for the text `&bogus;`
+    0@3..10 -> "&amp;bogus;"
 === <{}>x</{}>
 markup ">x>"
 error[E0633]: an interpolation can't be a tag name
@@ -369,6 +537,11 @@ error[E0656]: an interpolation in `x-bind:title` would run as JavaScript
   help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
 === <button X-On:Click="greet('{}')">x</button>
 markup "<button X-On:Click=\"greet('')\">x</button>"
+error[E0626]: attribute names are lowercase: `X-On:Click`
+  at "X-On:Click": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `x-on:click`
+    0@8..18 -> "x-on:click"
 error[E0656]: an interpolation in `X-On:Click` would run as JavaScript
   at interpolation 1: Alpine runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `'+alert(1)+'` would run.
@@ -468,6 +641,11 @@ error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScri
     interpolation 3 read from this.dataset, replacing interpolation 3..interpolation 3
 === <div HX-TRIGGER="keyup[key == '{}']"></div>
 markup "<div HX-TRIGGER=\"keyup[key == '']\"></div>"
+error[E0626]: attribute names are lowercase: `HX-TRIGGER`
+  at "HX-TRIGGER": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `hx-trigger`
+    0@5..15 -> "hx-trigger"
 error[E0656]: an interpolation in a filter in `HX-TRIGGER` would run as JavaScript
   at interpolation 1: htmx runs the filter in `[…]` as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
@@ -571,6 +749,11 @@ error[E0656]: an interpolation in a filter in `data-hx-trigger` would run as Jav
     interpolation 3 read from this.dataset, replacing interpolation 3..interpolation 3
 === <button DATA-HX-ON:CLICK="go('{}')">x</button>
 markup "<button DATA-HX-ON:CLICK=\"go('')\">x</button>"
+error[E0626]: attribute names are lowercase: `DATA-HX-ON:CLICK`
+  at "DATA-HX-ON:CLICK": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `data-hx-on:click`
+    0@8..24 -> "data-hx-on:click"
 error[E0656]: an interpolation in `DATA-HX-ON:CLICK` would run as JavaScript
   at interpolation 1: htmx runs this attribute as code
   note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
@@ -650,6 +833,11 @@ error[E0642]: an interpolation can't be in `content` when the `<meta>` tag has `
 markup "<meta content=\"0; url="
 interpolation 1 Attribute in <meta> content
 markup "\" name=\"description\" HTTP-EQUIV=\"refresh\" />"
+error[E0626]: attribute names are lowercase: `HTTP-EQUIV`
+  at "HTTP-EQUIV": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `http-equiv`
+    2@21..31 -> "http-equiv"
 error[E0642]: an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`
   at interpolation 1: this is fixed text with `http-equiv`
   also "HTTP-EQUIV": this makes the browser act on `content`
@@ -691,16 +879,36 @@ error[E0642]: an interpolation can't be in the `to` attribute of `<animateMotion
   at interpolation 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0626]: `<animatemotion>` is written `<animateMotion>` in SVG
+  at "animatemotion": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `<animateMotion>`
+    2@6..19 -> "animateMotion"
 error[E0642]: an interpolation can't be in the `values` attribute of `<animateMotion>`
   at interpolation 3: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `values`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
 === <svg><animateTransform attributename="transform" by="{}"/><animatetransform TO="{}"/></svg>
 markup "<svg><animateTransform attributename=\"transform\" by=\"\"/><animatetransform TO=\"\"/></svg>"
+error[E0626]: `attributename` is written `attributeName` in SVG
+  at "attributename": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `attributeName`
+    0@23..36 -> "attributeName"
 error[E0642]: an interpolation can't be in the `by` attribute of `<animateTransform>`
   at interpolation 1: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `by`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
   help: write the animation's values in the template, choosing between whole templates if they vary
+error[E0626]: `<animatetransform>` is written `<animateTransform>` in SVG
+  at "animatetransform": SVG spells this name in mixed case
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `<animateTransform>`
+    2@4..20 -> "animateTransform"
+error[E0626]: attribute names are lowercase: `TO`
+  at "TO": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+  fix: write `to`
+    2@21..23 -> "to"
 error[E0642]: an interpolation can't be in the `TO` attribute of `<animateTransform>`
   at interpolation 3: a value the animation sets
   note: An SVG animation sets the attribute named by `attributeName` to its `TO`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
@@ -839,8 +1047,8 @@ error[E0655]: `<img>` needs ` />` at the end
 === <BR>
 markup "<BR>"
 error[E0626]: element names are lowercase: `<BR>`
-  at "BR": written in uppercase
-  note: HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.
+  at "BR": not in lowercase
+  note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
   fix: write `<br />`
     0@1..3 -> "br"
 error[E0655]: `<BR>` needs ` />` at the end
@@ -850,15 +1058,29 @@ error[E0655]: `<BR>` needs ` />` at the end
     0@3..4 -> " />"
 === <input value=a/><input value=a />
 markup "<input value=a/><input value=a />"
+error[E0632]: the value needs quotes: `value=a/`
+  at "a/": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `value="a/"`
+    0@13..15 -> "\"a/\""
 error[E0655]: `<input>` needs ` />` at the end
   at ">": end it with ` />`
   note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
   note: The `/` in `a/` is part of the value: an unquoted value runs up to a space or `>`.
-  fix: quote the value, `"a/"`, and end the tag with ` />`
-    0@13..13 -> "\""
-    0@15..16 -> "\" />"
+  fix: end the tag with ` />`
+    0@15..16 -> " />"
+error[E0632]: the value needs quotes: `value=a`
+  at "a": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `value="a"`
+    0@29..30 -> "\"a\""
 === <input value=a>
 markup "<input value=a>"
+error[E0632]: the value needs quotes: `value=a`
+  at "a": an unquoted value
+  note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+  fix: write `value="a"`
+    0@13..14 -> "\"a\""
 error[E0655]: `<input>` needs ` />` at the end
   at ">": end it with ` />`
   note: `input` is a void element: it has no content and no end tag. Templates write every void element as `<input />`, so every tag visibly ends.
@@ -875,9 +1097,3 @@ error[E0648]: expected a value after `href=`
   at "=": no value
   note: An `=` after an attribute name starts its value.
   help: give it a value, `href="…"`, or remove the `=`
-=== <a href=a"b>x</a>
-markup "<a href=a\"b>x</a>"
-error[E0648]: `"` in an unquoted attribute value
-  at "a\"b": an unquoted value
-  note: Unquoted values can't contain `"`, `'`, `<`, `=` or `` ` ``; browsers read them differently.
-  help: quote the value, `href="…"`, writing `&#34;` for a `"` inside it

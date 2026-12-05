@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores, and an unquoted value before ` />` ends at the space"
+description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores"
 ---
 fn index.field (src/index.sk8) params=1 captures=0 frame=6
     ; (email: string) => Html
@@ -22,17 +22,15 @@ fn index.figure (src/index.sk8) params=1 captures=0 frame=6
     4  ConcatStr r1, r2, r5
     5  Return r1
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=9
-    ; () => { field: string, figure: string, unquoted: string }
-    0  LoadConst r5, "ada@example.com"      ; 18:20
-    1  Call r5, index.field                 ; 18:14
-    2  Move r4, r5
-    3  ToText r1, r4, s64                   ; 18:12
-    4  LoadConst r7, "Tom & \"Jerry\""      ; 19:22
-    5  Call r7, index.figure                ; 19:15
-    6  Move r6, r7
-    7  ToText r2, r6, s64                   ; 19:13
-    8  LoadConst r8, "<input value=a />"    ; 20:17
-    9  ToText r3, r8, s64                   ; 20:15
-   10  MakeRecord r0, { field: string, figure: string, unquoted: string }, r1 ; 17:7
-   11  Return r0
+fn index.main (src/index.sk8) params=0 captures=0 frame=7
+    ; () => { field: string, figure: string }
+    0  LoadConst r4, "ada@example.com"      ; 16:24
+    1  Call r4, index.field                 ; 16:18
+    2  Move r3, r4
+    3  ToText r1, r3, s64                   ; 16:16
+    4  LoadConst r6, "Tom & \"Jerry\""      ; 16:63
+    5  Call r6, index.figure                ; 16:56
+    6  Move r5, r6
+    7  ToText r2, r5, s64                   ; 16:54
+    8  MakeRecord r0, { field: string, figure: string }, r1 ; 16:7
+    9  Return r0

@@ -21,8 +21,8 @@ markup "<br /><br/><hr /><img"
 interpolation 1 UrlWhole in <img> src whole " src=\"" " src" "\""
 interpolation 3 Attribute in <img> alt whole " alt=\"" " alt" "\""
 markup " /><input disabled /><wbr/>"
-=== <input type=checkbox checked value='{}' name="x" data-empty="" />
-markup "<input type=checkbox checked"
+=== <input type="checkbox" checked value='{}' name="x" data-empty="" />
+markup "<input type=\"checkbox\" checked"
 interpolation 1 Attribute in <input> value whole " value='" " value" "'"
 markup " name=\"x\" data-empty=\"\" />"
 === <button disabled="{}" class="btn {}">Go</button>
@@ -120,6 +120,16 @@ interpolation 1 UrlWhole in <use> xlink:href whole " xlink:href=\"" " xlink:href
 markup "/><path d=\"M0\" /></svg>"
 === <math><mi>x</mi><mspace /></math>
 markup "<math><mi>x</mi><mspace /></math>"
+=== <svg viewBox="0 0 1 1" preserveAspectRatio="none"><clipPath id="c" clipPathUnits="x"></clipPath><foreignObject><p>{}</p></foreignObject></svg>
+markup "<svg viewBox=\"0 0 1 1\" preserveAspectRatio=\"none\"><clipPath id=\"c\" clipPathUnits=\"x\"></clipPath><foreignObject><p>"
+interpolation 1 Text in <p>
+markup "</p></foreignObject></svg>"
+=== <math definitionURL="x"><mi>x</mi></math>
+markup "<math definitionURL=\"x\"><mi>x</mi></math>"
+=== <p title="&quot;&apos;">&amp; &lt; &gt; &quot; &apos; &#160; &#xA0; AT&T, R&D, a & b</p>
+markup "<p title=\"&quot;&apos;\">&amp; &lt; &gt; &quot; &apos; &#160; &#xA0; AT&T, R&D, a & b</p>"
+=== <a href="/a?b=1&copy=2&notice=3">x</a><textarea>&amp;</textarea>
+markup "<a href=\"/a?b=1&copy=2&notice=3\">x</a><textarea>&amp;</textarea>"
 === <svg><animate attributeName="opacity" values="0;1" dur="{}" begin="{}s"/></svg>
 markup "<svg><animate attributeName=\"opacity\" values=\"0;1\""
 interpolation 1 Attribute in <animate> dur whole " dur=\"" " dur" "\""
@@ -220,8 +230,8 @@ markup "</script>"
 markup "<script type=\"Application/LD+JSON\">\n  "
 interpolation 1 JsonScript in <script>
 markup "\r\n\t</script>"
-=== <script id="data" type=application/json>{}</script >
-markup "<script id=\"data\" type=application/json>"
+=== <script id="data" type='application/json'>{}</script >
+markup "<script id=\"data\" type='application/json'>"
 interpolation 1 JsonScript in <script>
 markup "</script >"
 === <script type="application/json">{"a": 1}</script>

@@ -1,0 +1,9 @@
+// feature: a `string` where a page is wanted is refused, since text is never markup, and the help puts it in an `html` template, where it's escaped
+// describes: "language/templates" "@skate.html.sk8"
+// expect: error E0304
+
+import @skate.html [Html, html];
+
+constant heading = (title: string): Html => title;
+
+export constant main = (): Html => html`<h1>{heading('Ada')}</h1>`;

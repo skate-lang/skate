@@ -3137,6 +3137,31 @@ impl Checker<'_> {
                     literal: is_number_literal(node),
                 }
             }
+            // A page where text is wanted: a text template shows its
+            // markup.
+            (TypeKind::Html(params), _)
+                if expected == types.string && params == types.empty_record =>
+            {
+                errors::Shape::MarkupToText { text }
+            }
+            // Text where a page is wanted: never markup, but escaped in an
+            // `html` template.
+            (TypeKind::Literal(Lit::String(_)), TypeKind::Html(params))
+                if params == types.empty_record =>
+            {
+                errors::Shape::TextToMarkup {
+                    text,
+                    literal: node.kind() == LITERAL,
+                }
+            }
+            (_, TypeKind::Html(params))
+                if found == types.string && params == types.empty_record =>
+            {
+                errors::Shape::TextToMarkup {
+                    text,
+                    literal: node.kind() == LITERAL,
+                }
+            }
             // A number written where only text values fit: another
             // library's habit, such as a compression level.
             _ if is_number_literal(node) && {

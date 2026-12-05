@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an attribute value written without quotes is refused, with the fix that quotes it"
+---
+error[E0632]: the value needs quotes: `type=checkbox`
+  ╭▸ src/index.sk8:7:53
+  │
+7 │ export constant main = (): Html => html`<input type=checkbox name="agree" />`;
+  │                                                     ━━━━━━━━ an unquoted value
+  │
+  ╰ note: Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.
+help: write `type="checkbox"` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): Html => html`<input type=checkbox name="agree" />`;
+7 + export constant main = (): Html => html`<input type="checkbox" name="agree" />`;
+  ╰╴

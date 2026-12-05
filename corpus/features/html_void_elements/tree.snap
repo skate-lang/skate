@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores, and an unquoted value before ` />` ends at the space"
+description: "a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores, and an unquoted value before ` />` ends at the space"
+  COMMENT "// feature: a void element closes itself, `<br />`, and the page keeps the tag as written: the `/` is valid HTML that the browser ignores"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
-  COMMENT "// expect: { field: '<label>Email <input name=\"email\" type=\"email\" value=\"ada@example.com\" required /></label>', figure: '<figure><img src=\"/cat.png\" alt=\"Tom &amp; &#34;Jerry&#34;\" /><figcaption>one<br />two<wbr/>three</figcaption></figure><hr />', unquoted: '<input value=a />' }"
+  COMMENT "// expect: { field: '<label>Email <input name=\"email\" type=\"email\" value=\"ada@example.com\" required /></label>', figure: '<figure><img src=\"/cat.png\" alt=\"Tom &amp; &#34;Jerry&#34;\" /><figcaption>one<br />two<wbr/>three</figcaption></figure><hr />' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -170,17 +170,6 @@ SOURCE_FILE
                 NAME_REF
                   IDENT "string"
           COMMA ","
-          WHITESPACE "\n    "
-          RECORD_TYPE_FIELD
-            NAME
-              IDENT "unquoted"
-            TYPE_ANNOTATION
-              COLON ":"
-              WHITESPACE " "
-              PATH_TYPE
-                NAME_REF
-                  IDENT "string"
-          COMMA ","
           WHITESPACE "\n"
           R_CURLY "}"
       WHITESPACE " "
@@ -190,7 +179,7 @@ SOURCE_FILE
         L_PAREN "("
         OBJECT_EXPR
           L_CURLY "{"
-          WHITESPACE "\n    "
+          WHITESPACE " "
           OBJECT_FIELD
             NAME_REF
               IDENT "field"
@@ -211,7 +200,7 @@ SOURCE_FILE
                 INTERPOLATION_END "}"
               TEMPLATE_END "`"
           COMMA ","
-          WHITESPACE "\n    "
+          WHITESPACE " "
           OBJECT_FIELD
             NAME_REF
               IDENT "figure"
@@ -231,28 +220,7 @@ SOURCE_FILE
                     R_PAREN ")"
                 INTERPOLATION_END "}"
               TEMPLATE_END "`"
-          COMMA ","
-          WHITESPACE "\n    "
-          OBJECT_FIELD
-            NAME_REF
-              IDENT "unquoted"
-            COLON ":"
-            WHITESPACE " "
-            TEMPLATE_LITERAL
-              TEMPLATE_START "`"
-              TEMPLATE_INTERPOLATION
-                INTERPOLATION_START "{"
-                TEMPLATE_LITERAL
-                  NAME_REF
-                    IDENT "html"
-                  TEMPLATE_START "`"
-                  TEMPLATE_FRAGMENT
-                    TEMPLATE_TEXT "<input value=a />"
-                  TEMPLATE_END "`"
-                INTERPOLATION_END "}"
-              TEMPLATE_END "`"
-          COMMA ","
-          WHITESPACE "\n"
+          WHITESPACE " "
           R_CURLY "}"
         R_PAREN ")"
     SEMICOLON ";"
