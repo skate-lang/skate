@@ -868,8 +868,9 @@ fn a_client_that_stops_reading_is_closed_after_the_stall() {
 /// client data takes*, 10), each at the limit and one past it: 100
 /// headers are read and 101 are 431; a head of exactly 64KB is read and
 /// one byte more is 431; a target of 8KB is read and one byte more is
-/// 414; 1,000 query parameters are read and 1,001 are 400. Each refusal
-/// is logged naming its limit.
+/// 414. A query's parameters aren't counted: 1,001 of them, more than
+/// a form reads unless told to, reach the app. Each refusal is logged
+/// naming its limit.
 // describes: "tools/request-lifecycle#head-limits"
 #[test]
 fn a_head_past_its_limits_is_refused_and_logged() {
@@ -914,10 +915,11 @@ fn a_head_past_its_limits_is_refused_and_logged() {
             pairs.join("&")
         )
     };
-    assert!(exchange(&running, query_of(1000).as_bytes()).starts_with("HTTP/1.1 200"));
-    let refused = exchange(&running, query_of(1001).as_bytes());
-    assert!(refused.starts_with("HTTP/1.1 400"), "{refused}");
-    assert!(refused.ends_with("\r\n\r\nBad Request\n"), "{refused}");
+    let reached = exchange(&running, query_of(1001).as_bytes());
+    assert!(reached.starts_with("HTTP/1.1 200"), "{reached}");
+    // The handler echoes the target it was given, every parameter in it.
+    assert!(reached.contains("\r\n\r\nGET /?p0=1&p1=1&"), "{reached}");
+    assert!(reached.ends_with("&p999=1&p1000=1 "), "{reached}");
     running.stop();
 
     assert_eq!(
@@ -953,12 +955,10 @@ fn a_head_past_its_limits_is_refused_and_logged() {
         "{}",
         long[0]
     );
-    let many = lines_with(&written, " 400 ");
-    assert_eq!(many.len(), 1, "{}", written.text());
     assert!(
-        many[0].ends_with("ms: its query has 1001 parameters, over the 1000 allowed"),
+        lines_with(&written, " 400 ").is_empty(),
         "{}",
-        many[0]
+        written.text()
     );
 }
 

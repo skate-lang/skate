@@ -107,7 +107,7 @@ Read them in this order.
    over to be held), and `reply_to`/`build` (the last check of response
    headers before writing).
 3. **`src/head.rs`**: `check_head`, the fixed limits on a request's
-   head (`HEAD`, `HEADERS`, `TARGET`, `PARAMETERS`, `SEGMENTS`) and the
+   head (`HEAD`, `HEADERS`, `TARGET`, `SEGMENTS`) and the
    escapes and `Host` it accepts. There are no settings for these.
 4. **`src/pool.rs`**: the worker pool. `Pool::start`, `submit`,
    `submit_event`, `submit_task`, `grow` (a worker is added when more

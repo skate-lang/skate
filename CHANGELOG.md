@@ -306,11 +306,9 @@ do for you.
   with more is an `InvalidQuery` (400) naming `maxFields`; one that
   needs more raises it,
   `request.url.query.decode(Filters, maxFields = 5000)`. `maxFields` is
-  the last parameter, after `rules`.
-- **A query string may have 1,000 parameters, where it had 256**, the
-  same as a form's default `maxFields`, so a filter form sent with
-  `method="get"` isn't refused where the same form posted is read.
-  One with more is answered 400 Bad Request, where it was 414.
+  the last parameter, after `rules`. The server doesn't count a query's
+  parameters: a request with many reaches the app, whose
+  `request.url.query` holds every one.
 - **A server keeps one idle Postgres connection per worker**, up to
   `workers.maximum`, where it kept 16 whatever the workers: a server
   with more than 16 workers no longer closes and reopens connections
@@ -533,8 +531,8 @@ do for you.
   left of `limits.bodies` is 503 with `Retry-After`; and a body counts
   under its request's `limits.memory`.
 - **A request's head has fixed limits**, each logged naming it when
-  passed: 64KB in all and 100 headers (431), and an 8KB target, 256
-  query parameters and 128 path segments (414).
+  passed: 64KB in all and 100 headers (431), and an 8KB target and
+  128 path segments (414).
 - **A standard function stops at the memory limit before it makes a
   result that won't fit**, where it used to make the result and be
   stopped after: under a 128MB limit, `padStart(500_000_000)` took
