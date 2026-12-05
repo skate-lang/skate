@@ -1,0 +1,10 @@
+// feature: a `rel` can't be chosen by a value, so a `<link>` can't be made a naming one at run time: the interpolation in `rel` is refused
+// describes: "language/templates"
+// expect: error E0642
+
+import @skate.html [Html, html];
+
+constant linked = (kind: string, address: string): Html =>
+    html`<link rel="{kind}" href="{address}" />`;
+
+export constant main = (): Html => linked('canonical', 'https://skate.example/');

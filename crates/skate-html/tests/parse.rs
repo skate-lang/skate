@@ -1,7 +1,7 @@
 //! The parser on templates written with `{}` for each interpolation (other
 //! braces are text), shown as the output items and errors.
 
-use skate_html::{HtmlError, Item, Loc, Segment, parse};
+use skate_html::{HtmlError, Item, Loc, Resource, Segment, parse};
 use std::fmt::Write;
 
 /// Splits `{}` interpolations out of a template written as one string.
@@ -32,6 +32,9 @@ fn show(template: &str) -> String {
                 .unwrap();
                 if let Some(attribute) = &interpolation.attribute {
                     write!(out, " {attribute}").unwrap();
+                }
+                if interpolation.resource != Resource::No {
+                    write!(out, " resource {:?}", interpolation.resource).unwrap();
                 }
                 if let Some(whole) = &interpolation.whole {
                     write!(
@@ -137,6 +140,11 @@ fn accepted() {
         // URL attributes by the HTML standard's names, on the elements
         // that define them; `data-*` and every other name is text.
         "<form action=\"{}\"><button formaction=\"{}\">x</button></form><object data=\"{}\"></object>",
+        // A `<link>` loads its `href` unless every word of a fixed `rel`,
+        // before or after it, names an address; one that can't be read
+        // is assumed to load.
+        "<link rel=\"canonical\" href=\"{}\" /><link href=\"{}\" rel=\"me author\" /><link rel=\"next\" href=\"/news/{}\" />",
+        "<link href=\"{}\" rel=\"alternate stylesheet\" /><link rel=\"icon\" href=\"{}\" /><link rel=\"Canonical\" href=\"{}\" /><link rel=\"help\" href=\"{}\" /><link href=\"{}\" /><script src=\"{}\"></script>",
         "<video poster=\"{}\"></video><q cite=\"{}\">x</q><my-player src=\"{}\"></my-player>",
         "<div data-avatar-url=\"{}\" data-id=\"{}\" data-action=\"{}\" data-icon=\"{}\"></div>",
         "<my-button action=\"{}\" data=\"{}\"></my-button>",

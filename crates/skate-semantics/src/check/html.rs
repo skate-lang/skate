@@ -11,7 +11,7 @@ use super::type_args::Boundary;
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
-use skate_html::{Context, HtmlError, Item, Loc, Segment};
+use skate_html::{Context, HtmlError, Item, Loc, Resource, Segment};
 
 impl Checker<'_> {
     /// Whether a template's label is `@skate.html`'s `html`.
@@ -160,6 +160,7 @@ impl Checker<'_> {
                     &interpolation.element,
                     interpolation.attribute.as_deref().unwrap_or_default(),
                     written.trim(),
+                    interpolation.resource == Resource::Assumed,
                 ));
                 return None;
             }
@@ -193,17 +194,15 @@ impl Checker<'_> {
     }
 
     /// `ResourceUrl`, when the interpolation starts a URL the page loads as
-    /// its own (`<script src="{url}">`), which only it may fill; `None`
-    /// anywhere else.
+    /// its own (`<script src="{url}">`, a `<link href>` whose `rel` loads),
+    /// which only it may fill; `None` anywhere else.
     fn find_required_resource_url(
         &mut self,
         interpolation: &skate_html::Interpolation,
     ) -> Option<TypeId> {
         let decl = self.sig.types.resource_url_decl?;
-        let attribute = interpolation.attribute.as_deref()?;
-        (interpolation.context == Context::UrlWhole
-            && skate_html::is_resource_attribute(&interpolation.element, attribute))
-        .then(|| self.sig.types.intern(TypeKind::Named(decl, Vec::new())))
+        (interpolation.context == Context::UrlWhole && interpolation.resource != Resource::No)
+            .then(|| self.sig.types.intern(TypeKind::Named(decl, Vec::new())))
     }
 
     /// An interpolation that is a JSON `<script>`'s whole body: plain data,

@@ -1,0 +1,119 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `<link>` whose `rel` only names an address (`canonical`, `alternate`, `prev`, `next`, `author`, `license`, `me`), before or after `href`, is a link: its `href` takes a `string` and is scheme-checked as `<a href>` is, so an absolute address passes and `javascript:` is blocked; a `rel` with a word that loads still takes a `ResourceUrl`"
+---
+global g15 pending = index.pending
+
+fn index.canonical (src/index.sk8) params=1 captures=0 frame=6
+    ; (address: string) => Html
+    ; r0=address
+    0  LoadConst r3, "<link rel=\"canonical\"" ; 9:49
+    1  Escape r4, r0, UrlWhole whole "href" ; 9:83
+    2  ConcatStr r2, r3, r4                 ; 9:49
+    3  LoadConst r5, " />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.after (src/index.sk8) params=1 captures=0 frame=6
+    ; (address: string) => Html
+    ; r0=address
+    0  LoadConst r3, "<link"                ; 12:45
+    1  Escape r4, r0, UrlWhole whole "href" ; 12:63
+    2  ConcatStr r2, r3, r4                 ; 12:45
+    3  LoadConst r5, " rel=\"canonical\" />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.several (src/index.sk8) params=1 captures=0 frame=6
+    ; (profile: string) => Html
+    ; r0=profile
+    0  LoadConst r3, "<link rel=\"me author\"" ; 15:47
+    1  Escape r4, r0, UrlWhole whole "href" ; 15:81
+    2  ConcatStr r2, r3, r4                 ; 15:47
+    3  LoadConst r5, " />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.feed (src/index.sk8) params=1 captures=0 frame=6
+    ; (address: string) => Html
+    ; r0=address
+    0  LoadConst r3, "<link rel=\"alternate\" type=\"application/atom+xml\"" ; 19:5
+    1  Escape r4, r0, UrlWhole whole "href" ; 19:67
+    2  ConcatStr r2, r3, r4                 ; 19:5
+    3  LoadConst r5, " />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.next (src/index.sk8) params=1 captures=0 frame=6
+    ; (page: string) => Html
+    ; r0=page
+    0  LoadConst r3, "<link rel=\"next\""   ; 22:41
+    1  Escape r4, r0, UrlWhole whole "href" ; 22:70
+    2  ConcatStr r2, r3, r4                 ; 22:41
+    3  LoadConst r5, " />"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.loading (src/index.sk8) params=1 captures=0 frame=8
+    ; (sheet: ResourceUrl) => Html
+    ; r0=sheet
+    0  LoadConst r3, "<link rel=\"alternate stylesheet\"" ; 29:5
+    1  Move r6, r0                          ; 29:50
+    2  Call r6, @skate.html.@toString
+    3  Move r5, r6
+    4  Escape r4, r5, UrlWhole whole "href"
+    5  ConcatStr r2, r3, r4                 ; 29:5
+    6  LoadConst r7, " />"
+    7  ConcatStr r1, r2, r7
+    8  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=24
+    ; () => Result<{ after: Html, blocked: Html, canonical: Html, feed: Html, filled: Html, loading: Html, next: Html, several: Html }, Error>
+    ; r0=values r1=result
+    0  LoadConst r12, "https://skate.example/docs" ; 45:22
+    1  Call r12, index.after                ; 45:16
+    2  Move r4, r12
+    3  LoadConst r13, "javascript:alert(1)" ; 47:28
+    4  Call r13, index.canonical            ; 47:18
+    5  Move r5, r13
+    6  LoadConst r14, "https://skate.example/docs?page=2&sort=new" ; 48:30
+    7  Call r14, index.canonical            ; 48:20
+    8  Move r6, r14
+    9  LoadConst r15, "https://skate.example/news.atom" ; 49:20
+   10  Call r15, index.feed                 ; 49:15
+   11  Move r7, r15
+   12  LoadConst r16, "https://skate.example/" ; 50:41
+   13  MakeRecord r0, { address: string }, r16 ; 50:30
+   14  LoadGlobal r17, g15 pending          ; 50:17
+   15  GetField r18, r0, .address, #0       ; 50:30
+   16  TemplateFill r17, "address", r18
+   17  TemplateFinish r8, r17
+   18  LoadConst r20, "/css/print.css"      ; 51:53
+   19  Call r20, @skate.html.ResourceUrl.fromString ; 51:42
+   20  Move r1, r20
+   21  IsFailure r21, r1                    ; 51:26
+   22  JumpIfFalse r21, -> 27
+   23  Move r23, r1
+   24  AppendTrace r23, site 51:26
+   25  Return r23
+   26  Return r22
+   27  UnwrapOk r19, r1
+   28  Call r19, index.loading              ; 51:18
+   29  Move r9, r19
+   30  LoadConst r22, "/news?page=3"        ; 52:20
+   31  Call r22, index.next                 ; 52:15
+   32  Move r10, r22
+   33  LoadConst r23, "https://social.example/@ada" ; 53:26
+   34  Call r23, index.several              ; 53:18
+   35  Move r11, r23
+   36  MakeRecord r3, { after: Html, blocked: Html, canonical: Html, feed: Html, filled: Html, loading: Html, next: Html, several: Html }, r4 ; 44:15
+   37  MakeOk r2, r3                        ; 44:12
+   38  Return r2
+
+fn index.pending (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Result<Html<{ address: { @toString } }>, $Error>
+    0  TemplateNew r0                       ; 25:20
+    1  TemplateText r0, "<link rel=\"canonical\""
+    2  TemplateSlot r0, "address", UrlWhole whole "href"
+    3  TemplateText r0, " />"
+    4  Return r0

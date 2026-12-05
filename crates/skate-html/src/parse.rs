@@ -2,13 +2,16 @@
 //! over a template's segments, classifying each interpolation by the state
 //! it arrives in.
 
-use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify};
+use crate::attrs::{
+    ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify, is_resource_attribute,
+    link_resource,
+};
 use crate::names::{self, Namespace};
 use crate::references;
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
-    Context, DataHelp, DataRead, Fix, HtmlError, Interpolation, Item, Loc, Parsed, Segment,
-    TriggerHelp, VOID_ELEMENTS, WholeAttribute,
+    Context, DataHelp, DataRead, Fix, HtmlError, Interpolation, Item, Loc, Parsed, Resource,
+    Segment, TriggerHelp, VOID_ELEMENTS, WholeAttribute,
 };
 
 /// Elements the spec no longer defines that browsers still treat as
@@ -73,6 +76,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         meta_content: Vec::new(),
         data_help: PendingDataHelp::default(),
         type_value: None,
+        rel: None,
         unquoted: None,
     };
     parser.run();
@@ -130,6 +134,9 @@ struct Parser {
     /// The start tag being read: its `type` attribute, when that is
     /// fixed text, which says whether a `<script>` holds JSON.
     type_value: Option<String>,
+    /// The start tag being read: its `rel` attribute, when that is fixed
+    /// text, which says whether a `<link>` loads its `href`.
+    rel: Option<String>,
     /// The start tag being read: where its last unquoted attribute
     /// value starts and ends (units), which a `/` before `>` may end.
     unquoted: Option<(usize, usize)>,
@@ -316,11 +323,16 @@ impl Parser {
         whole: Option<WholeAttribute>,
     ) {
         self.flush();
+        let resource = match attribute.as_deref() {
+            Some(attribute) if is_resource_attribute(&element, attribute) => Resource::Loaded,
+            _ => Resource::No,
+        };
         self.items.push(Item::Interpolation(Interpolation {
             segment,
             context,
             element,
             attribute,
+            resource,
             whole,
         }));
     }
@@ -443,12 +455,15 @@ impl Parser {
         self.chunk.push_str(&written);
         self.meta_content.clear();
         self.type_value = None;
+        self.rel = None;
         self.unquoted = None;
         self.data_help = PendingDataHelp {
             name_end: name_start + written.chars().count(),
             ..PendingDataHelp::default()
         };
 
+        // Items pushed from here are this tag's, its own markup aside.
+        let first_item = self.items.len();
         let mut seen: Vec<(String, Loc)> = Vec::new();
         // The `>` of a tag that doesn't close itself, and whether a
         // space comes before it.
@@ -511,6 +526,7 @@ impl Parser {
             }
         };
         self.check_meta_content(&seen);
+        self.settle_link_href(&name, first_item);
         self.finish_data_help(lt, &name, &seen);
 
         let void = VOID_ELEMENTS.contains(&name.as_str());
@@ -819,8 +835,12 @@ impl Parser {
                 self.chunk.push_str(&written);
                 self.chunk.push_str(&between);
                 self.chunk.push_str(&value);
-                if name == "type" && self.find_interpolation_at(0).is_none() {
-                    self.type_value = Some(value.clone());
+                if self.find_interpolation_at(0).is_none() {
+                    match name.as_str() {
+                        "type" => self.type_value = Some(value.clone()),
+                        "rel" => self.rel = Some(value.clone()),
+                        _ => {}
+                    }
                 }
                 if let Some(segment) = self.find_interpolation_at(0) {
                     let e = self.error(
@@ -1004,12 +1024,17 @@ impl Parser {
         }
         let value = quote_at + 1..self.pos - 1;
 
-        if name == "type" {
-            self.type_value = match parts.as_slice() {
+        if matches!(name, "type" | "rel") {
+            let fixed = match parts.as_slice() {
                 [] => Some(String::new()),
                 [ValuePart::Literal(text)] => Some(text.clone()),
                 _ => None,
             };
+            if name == "type" {
+                self.type_value = fixed;
+            } else {
+                self.rel = fixed;
+            }
         }
         let kind = classify(element, name, svg);
         let contexts = match kind {
@@ -1207,6 +1232,25 @@ impl Parser {
 
     /// Refuses the interpolations in a `<meta content>` when the tag has
     /// `http-equiv`, which makes the browser act on the content.
+    /// After a start tag: a `<link>` whose `rel` only names an address
+    /// (`canonical`) is a link, as `<a href>` is, so its `href` takes any
+    /// URL the scheme check allows; any other keeps the `ResourceUrl`
+    /// rule. `rel` may come after `href`, so this waits for the whole
+    /// tag; the tag's interpolations are the items from `first`.
+    fn settle_link_href(&mut self, element: &str, first: usize) {
+        if element != "link" {
+            return;
+        }
+        let resource = link_resource(self.rel.as_deref());
+        for item in &mut self.items[first..] {
+            if let Item::Interpolation(interpolation) = item
+                && interpolation.resource == Resource::Loaded
+            {
+                interpolation.resource = resource;
+            }
+        }
+    }
+
     fn check_meta_content(&mut self, seen: &[(String, Loc)]) {
         let Some((_, http_equiv)) = seen.iter().find(|(name, _)| name == "http-equiv") else {
             return;

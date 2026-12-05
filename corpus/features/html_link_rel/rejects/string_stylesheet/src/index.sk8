@@ -1,0 +1,9 @@
+// feature: a `string` at the start of a stylesheet `<link href>` is refused, since a stylesheet loads as this site's own; with no note about naming `rel`s, since this one loads
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant theme = (sheet: string): Html => html`<link rel="stylesheet" href="{sheet}" />`;
+
+export constant main = (): Html => theme('/css/dark.css');

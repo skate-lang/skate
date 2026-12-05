@@ -3954,7 +3954,9 @@ pub(crate) fn markup_in_attribute(file: FileId, at: Range<usize>, attribute: &st
 }
 
 /// E0659: an interpolation at the start of a URL the page loads as its own
-/// (`<script src="{url}">`) that isn't a `ResourceUrl`.
+/// (`<script src="{url}">`) that isn't a `ResourceUrl`. `assumed` says it's
+/// a `<link>` whose `rel` doesn't say whether it loads, which a `rel`
+/// naming an address could fix.
 pub(crate) fn resource_url_needed(
     file: FileId,
     at: Range<usize>,
@@ -3962,15 +3964,23 @@ pub(crate) fn resource_url_needed(
     element: &str,
     attribute: &str,
     value: &str,
+    assumed: bool,
 ) -> Diagnostic {
-    Diagnostic::error(
+    let diagnostic = Diagnostic::error(
         "E0659",
         format!("`<{element} {attribute}>` needs a `ResourceUrl`, not `{ty}`"),
     )
     .primary(span(file, at), format!("`{ty}` at the start of `{attribute}`"))
     .note(format!("What starts `{attribute}` chooses the site `<{element}>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`."))
-    .help(format!("make one where the URL is chosen, with `ResourceUrl.fromString({value})` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else"))
-    .help(format!(
+    .help(format!("make one where the URL is chosen, with `ResourceUrl.fromString({value})` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else"));
+    // A `<link>` that may only name an address: its `rel` is the likelier
+    // fix than a stylesheet's path.
+    if assumed {
+        return diagnostic
+            .note("A `<link>` loads its `href` unless every word of its `rel`, written in the template in lowercase, names an address: `canonical`, `alternate`, `prev`, `next`, `author`, `license` or `me`.")
+            .help(format!("or, if the link only names an address, say so in its `rel`, `rel=\"canonical\"`: then `{attribute}` takes a `string`, as `<a href>` does"));
+    }
+    diagnostic.help(format!(
         "or write the URL in the template, which needs nothing: `{attribute}=\"{}\"`",
         match element {
             "script" => "/js/app.js",

@@ -1,0 +1,9 @@
+// feature: a `<link>` with no `rel` is treated as loading, so a `string` at the start of its `href` is refused
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant linked = (address: string): Html => html`<link href="{address}" />`;
+
+export constant main = (): Html => linked('https://skate.example/');
