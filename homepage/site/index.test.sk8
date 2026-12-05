@@ -168,7 +168,7 @@ describe('the homepage', () => {
         );
         assert(post.contains('<pre><code class="language-sh">skate check --write\n</code></pre>'));
     });
-    test('serves the news as an Atom feed', () => {
+    test('serves the news as an Atom feed, which every page names', () => {
         constant sent = get('/news/feed.xml');
         assertEqual(sent.status, 200);
         assertEqual(sent.headers.get('content-type'), 'application/atom+xml; charset=utf-8');
@@ -192,6 +192,22 @@ describe('the homepage', () => {
             ),
         );
         assert(text.contains('\n    <id>https://www.skate-lang.dev/news/skate-0.3</id>\n'));
+        for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
+            assert(
+                readText(
+                    get(path),
+                ).contains(
+                    '<link rel="alternate" type="application/atom+xml" title="Skate news" href="https://www.skate-lang.dev/news/feed.xml" />',
+                ),
+            );
+        }
+        assert(
+            readText(
+                get('/news'),
+            ).contains(
+                '<p><a href="/news/feed.xml">Follow the news in a feed reader</a> (Atom).</p>',
+            ),
+        );
     });
     test('answers an address with no page with a 404 in the layout', () => {
         for (constant path in [

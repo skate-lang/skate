@@ -2,6 +2,7 @@
 //! the page for an address with nothing there.
 
 import @skate.html [html, Html];
+import feed [feedPath];
 import layout [renderPage];
 import news [formatDate, Post];
 import site [repository, Site];
@@ -141,7 +142,8 @@ export constant renderNews = (site: Site): Html => {
         'News',
         'News about Skate: a post for each release.',
         html`{renderTitle('News', html`A post for each release: what’s new, and what to change.`)}
-<div class="prose"><ul class="posts">{site.posts.map(renderEntry)}</ul></div>`,
+<div class="prose"><ul class="posts">{site.posts.map(renderEntry)}</ul>
+<p><a href="{feedPath}">Follow the news in a feed reader</a> (Atom).</p></div>`,
     );
 };
 
