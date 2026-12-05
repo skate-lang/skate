@@ -30,7 +30,7 @@
 // error is the lexer's or the parser's (`E00…`, `E01…`), as the
 // tree-sitter check skips them.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +63,9 @@ function files() {
     for (const entry of readdirSync(dir)) {
       if (entry === 'node_modules' || entry === 'target') continue;
       const path = join(dir, entry);
-      if (statSync(path).isDirectory()) walk(path);
+      // lstat, not stat: the corpus holds a dangling link on purpose
+      // (file_details), which stat would throw on.
+      if (lstatSync(path).isDirectory()) walk(path);
       else if (entry.endsWith('.sk8')) found.push(path);
     }
   };
