@@ -5,8 +5,8 @@
   "fileTypes": ["sk8"],
   "patterns": [{ "include": "#code" }],
   "injections": {
-    "L:(meta.embedded.block.sql | meta.embedded.block.html) - (string.quoted.single.skate | string.quoted.double.skate | comment.line.double-slash.skate)": {
-      "comment": "Interpolations, placeholders and escapes count everywhere in sql and html templates, also inside SQL strings and HTML tags and attribute values, where the embedded grammar's own rules would otherwise hide them.",
+    "L:(meta.embedded.block.sql | meta.embedded.block.html | meta.embedded.block.xml) - (string.quoted.single.skate | string.quoted.double.skate | comment.line.double-slash.skate)": {
+      "comment": "Interpolations, placeholders and escapes count everywhere in sql, html, and xml templates, also inside SQL strings and HTML and XML tags and attribute values, where the embedded grammar's own rules would otherwise hide them.",
       "patterns": [{ "include": "#template-parts" }]
     }
   },
@@ -91,7 +91,7 @@
     },
 
     "template": {
-      "comment": "Template literals: sql`…`, html`…` and regex`…` embed SQL, HTML and a regular expression, any other label (or none) is a text template. The label may be separated from the backtick by spaces.",
+      "comment": "Template literals: sql`…`, html`…`, xml`…`, and regex`…` embed SQL, HTML, XML, and a regular expression, any other label (or none) is a text template. The label may be separated from the backtick by spaces.",
       "patterns": [
         {
           "begin": "\\b(regex)\\s*(`)",
@@ -138,6 +138,22 @@
             { "include": "#template-parts" },
             { "include": "#html-comment" },
             { "include": "text.html.basic" }
+          ]
+        },
+        {
+          "begin": "\\b(xml)\\s*(`)",
+          "end": "`",
+          "name": "meta.template.xml.skate",
+          "contentName": "meta.embedded.block.xml",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.tagged-template.skate" },
+            "2": { "name": "punctuation.definition.string.template.begin.skate" }
+          },
+          "endCaptures": { "0": { "name": "punctuation.definition.string.template.end.skate" } },
+          "patterns": [
+            { "include": "#template-parts" },
+            { "include": "#xml-comment" },
+            { "include": "text.xml" }
           ]
         },
         {
@@ -212,6 +228,15 @@
       "end": "-->|(?=`)",
       "name": "comment.block.html",
       "captures": { "0": { "name": "punctuation.definition.comment.html" } },
+      "patterns": [{ "include": "#template-parts" }]
+    },
+
+    "xml-comment": {
+      "comment": "An XML comment ends at the template's closing backtick too.",
+      "begin": "<!--",
+      "end": "-->|(?=`)",
+      "name": "comment.block.xml",
+      "captures": { "0": { "name": "punctuation.definition.comment.xml" } },
       "patterns": [{ "include": "#template-parts" }]
     },
 
