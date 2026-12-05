@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an attribute name written in another case than its own is refused, with the fix that respells it"
+---
+error[E0626]: attribute names are lowercase: `onClick`
+  ╭▸ src/index.sk8:7:49
+  │
+7 │ export constant main = (): Html => html`<button onClick="save()">Save</button>`;
+  │                                                 ━━━━━━━ not in lowercase
+  │
+  ╰ note: A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).
+help: write `onclick` (`skate check --write` can apply this)
+  ╭╴
+7 - export constant main = (): Html => html`<button onClick="save()">Save</button>`;
+7 + export constant main = (): Html => html`<button onclick="save()">Save</button>`;
+  ╰╴

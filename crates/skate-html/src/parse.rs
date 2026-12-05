@@ -3,6 +3,8 @@
 //! it arrives in.
 
 use crate::attrs::{ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify};
+use crate::names::{self, Namespace};
+use crate::references;
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
     Context, DataHelp, DataRead, Fix, HtmlError, Interpolation, Item, Loc, Parsed, Segment,
@@ -96,8 +98,11 @@ struct Open {
     foreign: bool,
     /// In SVG: foreign, under `<svg>` rather than `<math>`.
     svg: bool,
-    /// The uppercase-name error at the start tag, which the end tag's
-    /// name joins.
+    /// The name as it's written: lowercase, or SVG's mixed case.
+    spelled: String,
+    namespace: Namespace,
+    /// The error for the start tag's name in the wrong case, which the
+    /// end tag's name joins.
     uppercase: Option<usize>,
 }
 
@@ -190,6 +195,9 @@ impl Parser {
                 }
                 Unit::Char { c: '<', .. } => self.markup(),
                 Unit::Char { c, .. } => {
+                    if c == '&' {
+                        self.check_reference(false);
+                    }
                     self.chunk.push(c);
                     self.pos += 1;
                 }
@@ -416,7 +424,6 @@ impl Parser {
             self.pos += 1;
         }
         let name = written.to_ascii_lowercase();
-        let uppercase = self.name_case(&written, &name, name_loc.clone(), true);
         let parent_foreign = self.open.last().is_some_and(|o| {
             o.foreign
                 && (!INTEGRATION_POINTS.contains(&o.name.as_str())
@@ -424,6 +431,14 @@ impl Parser {
         });
         let foreign = parent_foreign || name == "svg" || name == "math";
         let svg = name == "svg" || (parent_foreign && self.open.last().is_some_and(|o| o.svg));
+        let namespace = match (svg, foreign) {
+            (true, _) => Namespace::Svg,
+            (false, true) => Namespace::MathMl,
+            (false, false) => Namespace::Html,
+        };
+        let spelled = names::spell_element(&name, namespace);
+        let uppercase =
+            self.check_element_spelling(&written, &spelled, namespace, name_loc.clone(), true);
         self.chunk.push('<');
         self.chunk.push_str(&written);
         self.meta_content.clear();
@@ -492,7 +507,7 @@ impl Parser {
                     );
                     self.note(e, "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.");
                 }
-                Some(Unit::Char { .. }) => self.attribute(&name, svg, space, &mut seen),
+                Some(Unit::Char { .. }) => self.attribute(&name, svg, namespace, space, &mut seen),
             }
         };
         self.check_meta_content(&seen);
@@ -529,6 +544,8 @@ impl Parser {
             loc: name_loc,
             foreign,
             svg,
+            spelled,
+            namespace,
             uppercase,
         });
         // A browser drops a newline straight after these start tags, so
@@ -566,32 +583,52 @@ impl Parser {
         // An unquoted value takes a `/` written straight before the `>`,
         // as in a browser, so `value=a/>` is the value `a/`: quoting it
         // keeps that value and shows where it ends.
-        match self.unquoted {
-            Some((start, end)) if end == gt && self.char_at(gt - 1) == Some('/') => {
-                let value: String = (start..end).filter_map(|i| self.char_at(i)).collect();
-                self.note(e, &format!("The `/` in `{value}` is part of the value: an unquoted value runs up to a space or `>`."));
-                self.fix(
-                    e,
-                    &format!("quote the value, `\"{value}\"`, and end the tag with ` />`"),
-                    vec![(self.before(start), "\"".into()), (at, "\" />".into())],
-                );
-            }
-            _ => {
-                let end = if spaced { "/>" } else { " />" };
-                self.fix(e, "end the tag with ` />`", vec![(at, end.into())]);
-            }
+        // (E0632 quotes it.)
+        if let Some((start, end)) = self.unquoted
+            && end == gt
+            && self.char_at(gt - 1) == Some('/')
+        {
+            let value: String = (start..end).filter_map(|i| self.char_at(i)).collect();
+            self.note(e, &format!("The `/` in `{value}` is part of the value: an unquoted value runs up to a space or `>`."));
         }
+        let end = if spaced { "/>" } else { " />" };
+        self.fix(e, "end the tag with ` />`", vec![(at, end.into())]);
     }
 
-    /// Reports a capitalised element name: a component-like name, or an
-    /// uppercase one with a lowercase fix. Returns the error's index.
-    fn name_case(&mut self, written: &str, name: &str, at: Loc, start: bool) -> Option<usize> {
-        if !written.starts_with(|c: char| c.is_ascii_uppercase()) {
+    /// Reports an element name not written as it's spelled (`spelled`,
+    /// lowercase or SVG's mixed case): a component-like name, or one in
+    /// the wrong case with the fix. Returns the error's index.
+    fn check_element_spelling(
+        &mut self,
+        written: &str,
+        spelled: &str,
+        namespace: Namespace,
+        at: Loc,
+        start: bool,
+    ) -> Option<usize> {
+        if written == spelled {
             return None;
         }
-        if written.chars().any(|c| c.is_ascii_lowercase()) {
+        let name = written.to_ascii_lowercase();
+        let mixed_case = spelled != name;
+        if !mixed_case
+            && written.starts_with(|c: char| c.is_ascii_uppercase())
+            && written.chars().any(|c| c.is_ascii_lowercase())
+        {
             if !start {
-                return None;
+                let e = self.error(
+                    "E0626",
+                    format!("element names are lowercase: `</{written}>`"),
+                    at.clone(),
+                    "not in lowercase",
+                );
+                self.note_spelling(e);
+                self.fix(
+                    e,
+                    &format!("write `</{spelled}>`"),
+                    vec![(at, spelled.to_string())],
+                );
+                return Some(e);
             }
             let e = self.error(
                 "E0625",
@@ -604,26 +641,90 @@ impl Parser {
             self.help(e, &format!("write `{{{function}(…)}}` and define `constant {function} = (…): Html => html`…`;`"));
             return Some(e);
         }
-        let shown = if start {
-            format!("<{written}>")
-        } else {
-            format!("</{written}>")
+        let shown = |name: &str| {
+            if start {
+                format!("<{name}>")
+            } else {
+                format!("</{name}>")
+            }
         };
-        let e = self.error(
-            "E0626",
-            format!("element names are lowercase: `{shown}`"),
-            at.clone(),
-            "written in uppercase",
-        );
-        self.note(e, "HTML names are case-insensitive, and Skate keeps them lowercase so a capitalised name can mean a component later.");
+        let e = if mixed_case {
+            let space = namespace.name();
+            self.error(
+                "E0626",
+                format!(
+                    "`{}` is written `{}` in {space}",
+                    shown(written),
+                    shown(spelled)
+                ),
+                at.clone(),
+                &format!("{space} spells this name in mixed case"),
+            )
+        } else {
+            self.error(
+                "E0626",
+                format!("element names are lowercase: `{}`", shown(written)),
+                at.clone(),
+                "not in lowercase",
+            )
+        };
+        self.note_spelling(e);
+        if let Some((home, proper)) = names::find_mixed_case_home(&name, true)
+            && !mixed_case
+            && written == proper
+        {
+            self.note(e, &format!("`{proper}` is {}'s spelling, which holds inside `<svg>`; here the element is {}'s.", home.name(), namespace.name()));
+        }
         // A void element's start tag also closes itself (E0655).
-        let lower = if start && VOID_ELEMENTS.contains(&name) {
-            format!("<{name} />")
+        let fixed = if start && crate::VOID_ELEMENTS.contains(&spelled) {
+            format!("<{spelled} />")
         } else {
-            shown.to_ascii_lowercase()
+            shown(spelled)
         };
-        self.fix(e, &format!("write `{lower}`"), vec![(at, name.to_string())]);
+        self.fix(
+            e,
+            &format!("write `{fixed}`"),
+            vec![(at, spelled.to_string())],
+        );
         Some(e)
+    }
+
+    fn note_spelling(&mut self, error: usize) {
+        self.note(error, "A browser reads a name in any case, but a template writes each one way: lowercase, or as SVG and MathML spell their mixed-case names (`viewBox`, `clipPath`).");
+    }
+
+    /// Reports an attribute name not written as it's spelled on an element
+    /// in `namespace`.
+    fn check_attribute_spelling(&mut self, written: &str, namespace: Namespace, at: Loc) {
+        let name = written.to_ascii_lowercase();
+        let spelled = names::spell_attribute(&name, namespace);
+        if written == spelled {
+            return;
+        }
+        let e = if spelled != name {
+            let space = namespace.name();
+            self.error(
+                "E0626",
+                format!("`{written}` is written `{spelled}` in {space}"),
+                at.clone(),
+                &format!("{space} spells this name in mixed case"),
+            )
+        } else {
+            self.error(
+                "E0626",
+                format!("attribute names are lowercase: `{written}`"),
+                at.clone(),
+                "not in lowercase",
+            )
+        };
+        self.note_spelling(e);
+        if let Some((home, proper)) = names::find_mixed_case_home(&name, false)
+            && spelled == name
+            && written == proper
+        {
+            self.note(e, &format!("`{proper}` is {}'s spelling, which holds on its own elements; this element is {}'s.", home.name(), namespace.name()));
+        }
+        self.fix(e, &format!("write `{spelled}`"), vec![(at, spelled)]);
     }
 
     fn report_attribute_name_interpolation(&mut self, segment: usize) {
@@ -642,6 +743,7 @@ impl Parser {
         &mut self,
         element: &str,
         svg: bool,
+        namespace: Namespace,
         space: String,
         seen: &mut Vec<(String, Loc)>,
     ) {
@@ -652,6 +754,7 @@ impl Parser {
             self.report_attribute_name_interpolation(segment);
             self.pos += 1;
         }
+        self.check_attribute_spelling(&written, namespace, name_loc.clone());
         let name = written.to_ascii_lowercase();
         if let Some((_, first)) = seen.iter().find(|(n, _)| *n == name) {
             let first = first.clone();
@@ -738,16 +841,8 @@ impl Parser {
                         vec![(before, "\"".into()), (after, "\"".into())],
                     );
                     self.pos += 1;
-                } else if let Some(bad) = value.chars().find(|c| "\"'<=`".contains(*c)) {
-                    let at = self.loc(value_start, self.pos);
-                    let e = self.error(
-                        "E0648",
-                        format!("`{}` in an unquoted attribute value", bad),
-                        at,
-                        "an unquoted value",
-                    );
-                    self.note(e, "Unquoted values can't contain `\"`, `'`, `<`, `=` or `` ` ``; browsers read them differently.");
-                    self.help(e, &format!("quote the value, `{written}=\"…\"`, writing `&#34;` for a `\"` inside it"));
+                } else {
+                    self.report_unquoted(&written, &value, value_start);
                 }
             }
             _ => {
@@ -766,6 +861,88 @@ impl Parser {
                 self.chunk.push_str(&space);
                 self.chunk.push_str(&written);
             }
+        }
+    }
+
+    /// Reports an attribute's fixed value written without quotes,
+    /// `value` from unit `start` up to here.
+    fn report_unquoted(&mut self, written: &str, value: &str, start: usize) {
+        let at = self.loc(start, self.pos);
+        let e = self.error(
+            "E0632",
+            format!("the value needs quotes: `{written}={value}`"),
+            at.clone(),
+            "an unquoted value",
+        );
+        self.note(e, "Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.");
+        // A `"` in the value takes the other quote, or a reference if it
+        // has both.
+        let quoted = match (value.contains('"'), value.contains('\'')) {
+            (true, false) => format!("'{value}'"),
+            (true, true) => format!("\"{}\"", value.replace('"', "&quot;")),
+            _ => format!("\"{value}\""),
+        };
+        self.fix(
+            e,
+            &format!("write `{written}={quoted}`"),
+            vec![(at, quoted)],
+        );
+    }
+
+    /// At an `&` in text or a quoted attribute value: reports a named
+    /// reference a template can't have, with the fix that writes what it
+    /// stands for.
+    fn check_reference(&mut self, in_attribute: bool) {
+        let Some(refused) = references::find_refused(|i| self.char(1 + i), in_attribute) else {
+            return;
+        };
+        let written = format!("&{}", refused.written);
+        let at = self.loc(self.pos, self.pos + written.chars().count());
+        let general = "A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.";
+        let Some(text) = refused.text else {
+            let e = self.error(
+                "E0619",
+                format!("`{written}` isn't a character reference"),
+                at.clone(),
+                "names no character",
+            );
+            self.note(e, general);
+            let literal = format!("&amp;{}", refused.written);
+            self.fix(
+                e,
+                &format!("write `{literal}` for the text `{written}`"),
+                vec![(at, literal)],
+            );
+            return;
+        };
+        let replacement = references::write_replacement(text);
+        let e = self.error(
+            "E0619",
+            format!("write `{replacement}`, not the named reference `{written}`"),
+            at.clone(),
+            "a named character reference",
+        );
+        let semicolon = refused.written.ends_with(';');
+        if !semicolon {
+            self.note(
+                e,
+                &format!("A browser reads `{written}` as a reference even without a `;`."),
+            );
+        }
+        self.note(e, general);
+        self.fix(
+            e,
+            &format!("write `{replacement}`"),
+            vec![(at, replacement.clone())],
+        );
+        if !semicolon {
+            self.help(
+                e,
+                &format!(
+                    "or write `&amp;{}` for the text `{written}`",
+                    refused.written
+                ),
+            );
         }
     }
 
@@ -810,6 +987,9 @@ impl Parser {
                     break;
                 }
                 Some(Unit::Char { c, .. }) => {
+                    if c == '&' {
+                        self.check_reference(true);
+                    }
                     match parts.last_mut() {
                         Some(ValuePart::Literal(text)) => text.push(c),
                         _ => parts.push(ValuePart::Literal(c.to_string())),
@@ -1502,6 +1682,9 @@ impl Parser {
                     );
                 }
                 Some(Unit::Char { c, .. }) => {
+                    if c == '&' && escapable {
+                        self.check_reference(false);
+                    }
                     self.chunk.push(c);
                     self.pos += 1;
                 }
@@ -1751,12 +1934,18 @@ impl Parser {
         match open.uppercase {
             Some(e) if self.errors[e].code == "E0626" => {
                 if let Some(fix) = &mut self.errors[e].fix {
-                    fix.edits.push((name_loc, name));
+                    fix.edits.push((name_loc, open.spelled));
                 }
             }
             Some(_) => {}
             None => {
-                self.name_case(&written, &name, name_loc, false);
+                self.check_element_spelling(
+                    &written,
+                    &open.spelled,
+                    open.namespace,
+                    name_loc,
+                    false,
+                );
             }
         }
     }

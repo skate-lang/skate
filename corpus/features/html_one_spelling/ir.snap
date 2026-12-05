@@ -1,0 +1,23 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `html` template has one spelling for its markup: every attribute value quoted but a bare boolean attribute, names in lowercase but SVG's and MathML's mixed-case ones as those specs write them, and only XML's five named references beside numeric ones, all kept as written"
+---
+fn index.form(): Html {
+    return "<form method=\"post\"><input type=\"checkbox\" name='agree' checked disabled /></form>"
+}
+
+fn index.icon(): Html {
+    return "<svg viewBox=\"0 0 10 10\" preserveAspectRatio=\"none\"><clipPath id=\"c\" clipPathUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\"></rect></clipPath><linearGradient id=\"g\"></linearGradient></svg>"
+}
+
+fn index.math(): Html {
+    return "<math><mi definitionURL=\"/sets\">x</mi></math>"
+}
+
+fn index.text(): Html {
+    return "<p title=\"&quot;quoted&apos;\">Tom &amp; Jerry &lt;3 &gt; — a&#160;b&#xA0;c, R&D, ©</p>"
+}
+
+fn index.main(): { form: Html, icon: Html, math: Html, text: Html } {
+    return record { call index.form(), call index.icon(), call index.math(), call index.text() }
+}

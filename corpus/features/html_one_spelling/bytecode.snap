@@ -1,0 +1,36 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `html` template has one spelling for its markup: every attribute value quoted but a bare boolean attribute, names in lowercase but SVG's and MathML's mixed-case ones as those specs write them, and only XML's five named references beside numeric ones, all kept as written"
+---
+fn index.form (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Html
+    0  LoadConst r0, "<form method=\"post\"><input type=\"checkbox\" name='agree' checked disabled /></form>" ; 9:5
+    1  Return r0
+
+fn index.icon (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Html
+    0  LoadConst r0, "<svg viewBox=\"0 0 10 10\" preserveAspectRatio=\"none\"><clipPath id=\"c\" clipPathUnits=\"userSpaceOnUse\"><rect width=\"5\" height=\"5\"></rect></clipPath><linearGradient id=\"g\"></linearGradient></svg>" ; 13:5
+    1  Return r0
+
+fn index.math (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Html
+    0  LoadConst r0, "<math><mi definitionURL=\"/sets\">x</mi></math>" ; 15:29
+    1  Return r0
+
+fn index.text (src/index.sk8) params=0 captures=0 frame=1
+    ; () => Html
+    0  LoadConst r0, "<p title=\"&quot;quoted&apos;\">Tom &amp; Jerry &lt;3 &gt; — a&#160;b&#xA0;c, R&D, ©</p>" ; 21:5
+    1  Return r0
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=9
+    ; () => { form: Html, icon: Html, math: Html, text: Html }
+    0  Call r5, index.form                  ; 28:15
+    1  Move r1, r5
+    2  Call r6, index.icon                  ; 28:29
+    3  Move r2, r6
+    4  Call r7, index.math                  ; 28:43
+    5  Move r3, r7
+    6  Call r8, index.text                  ; 28:57
+    7  Move r4, r8
+    8  MakeRecord r0, { form: Html, icon: Html, math: Html, text: Html }, r1 ; 28:7
+    9  Return r0

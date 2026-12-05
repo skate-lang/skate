@@ -257,6 +257,22 @@ do for you.
   and the path, where the handler used to run with the old values.
   Answer another path with `response.redirect` instead.
 
+### Moved for you by `skate check --write`
+
+- **An `html` template has one spelling for its markup**, as XML
+  would: every attribute value is quoted, `class="card"` (an unquoted
+  one, `class=card`, is now E0632; a boolean attribute written bare,
+  `<input disabled />`, stays); names are lowercase and match exactly,
+  `<div>`, `onclick` (E0626 for `<dIv>`, `</Div>` or `onClick`), except
+  SVG's and MathML's mixed-case names, written as those specs spell
+  them on their own elements, `viewBox`, `clipPath`, `definitionURL`;
+  and the only named character references are XML's five, `&amp;`,
+  `&lt;`, `&gt;`, `&quot;` and `&apos;`, so `&mdash;` is now E0619:
+  write `—` itself, or a numeric reference, `&#160;`, for a character
+  that's invisible. `skate check --write` makes each change. A page
+  keeps its markup as written, so a test that looks for the old
+  spelling in a page must be changed by hand.
+
 ### Other changes
 
 - **`file.toHashedPath(prefix = '/')` gives an embedded file a path

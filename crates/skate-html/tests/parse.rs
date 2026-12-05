@@ -130,7 +130,7 @@ fn accepted() {
         "<p>one</p><p>two</p> and text",
         "<ul><li><a href=\"/users/{}\">{}</a></li></ul>",
         "<br /><br/><hr /><img src=\"{}\" alt=\"{}\" /><input disabled /><wbr/>",
-        "<input type=checkbox checked value='{}' name=\"x\" data-empty=\"\" />",
+        "<input type=\"checkbox\" checked value='{}' name=\"x\" data-empty=\"\" />",
         "<button disabled=\"{}\" class=\"btn {}\">Go</button>",
         "<a href=\"{}\">x</a><a href=\"{}?page=2\">y</a><a href=\"/search?q={}&amp;p={}\">z</a>",
         "<a href=\"https://{}/x/{}{}\">x</a><a href=\"mailto:{}\">m</a><a href=\"#{}\">f</a>",
@@ -154,6 +154,15 @@ fn accepted() {
         "<div style=\"{color: red}\"></div>",
         "<svg viewBox=\"0 0 1 1\"><linearGradient id=\"g\"/><use xlink:href=\"{}\"/><path d=\"M0\" /></svg>",
         "<math><mi>x</mi><mspace /></math>",
+        // SVG's and MathML's mixed-case names, as those specs spell
+        // them, on their own elements.
+        "<svg viewBox=\"0 0 1 1\" preserveAspectRatio=\"none\"><clipPath id=\"c\" clipPathUnits=\"x\"></clipPath><foreignObject><p>{}</p></foreignObject></svg>",
+        "<math definitionURL=\"x\"><mi>x</mi></math>",
+        // XML's five named references and numeric ones; a bare `&`; a
+        // name a browser leaves alone in an attribute, before `=` or a
+        // letter.
+        "<p title=\"&quot;&apos;\">&amp; &lt; &gt; &quot; &apos; &#160; &#xA0; AT&T, R&D, a & b</p>",
+        "<a href=\"/a?b=1&copy=2&notice=3\">x</a><textarea>&amp;</textarea>",
         // An SVG animation's timing is text; so are the values of a
         // `<set>` that isn't SVG's: in HTML, under `<foreignObject>`, or
         // in MathML.
@@ -185,7 +194,7 @@ fn accepted() {
         // whitespace around it, the type in any case and quoted or not.
         "<script type=\"application/json\">{}</script>",
         "<script type=\"Application/LD+JSON\">\n  {}\r\n\t</script>",
-        "<script id=\"data\" type=application/json>{}</script >",
+        "<script id=\"data\" type='application/json'>{}</script >",
         // Fixed JSON, with or without the type, needs no interpolation.
         "<script type=\"application/json\">{\"a\": 1}</script>",
         // Beside a client library's attributes: a `data-*` attribute it
@@ -229,9 +238,18 @@ fn rejected() {
         "<div />",
         // E0625
         "<UserCard user=\"{}\"></UserCard>",
-        // E0626
+        // E0626: element names in any case but their own, start and end
+        // tags apart or together; SVG's mixed-case names in lowercase in
+        // SVG, and in mixed case outside it; attribute names likewise.
         "<DIV>x</DIV>",
         "<div>x</DIV>",
+        "<dIv>x</dIv>",
+        "<div>x</Div>",
+        "<svg><clippath></clippath><clipPath></clippath></svg>",
+        "<clipPath></clipPath>",
+        "<button onClick=\"go()\">x</button>",
+        "<svg viewbox=\"0 0 1 1\"></svg><div viewBox=\"x\"></div>",
+        "<math definitionurl=\"x\"></math>",
         // E0627
         "a < b",
         "<p>1 <= 2</p>",
@@ -244,9 +262,24 @@ fn rejected() {
         "<p class=\"a\" id=\"b\" CLASS=\"c\"></p>",
         // E0631
         "<p class=\"a {} b></p>",
-        // E0632
+        // E0632: an unquoted value, fixed or with an interpolation; a
+        // `"` in it takes the other quote, or a reference beside a `'`.
+        "<p class=x></p>",
+        "<p title=a\"b></p>",
+        "<p title=a\"b'c></p>",
         "<p class={}></p>",
         "<p class=btn-{}></p>",
+        // E0619: a named reference other than XML's five, in text, an
+        // attribute value or `<title>`; an invisible character's fix is a
+        // numeric reference, and one of XML's five characters its own
+        // name; a name a browser reads without `;`; a name that names
+        // nothing.
+        "<p>a &mdash; b</p>",
+        "<p>&nbsp;&shy;&acE;</p>",
+        "<p title=\"&hellip;\"></p><title>&mdash;</title>",
+        "<p>&AMP; &LT;</p>",
+        "<p>&copy 2024, &notit;</p><a title=\"&copy\">x</a>",
+        "<p>&bogus;</p>",
         // E0633
         "<{}>x</{}>",
         "<div{}></div>",
@@ -370,7 +403,6 @@ fn rejected() {
         // E0648
         "<div \"x\"></div>",
         "<a href=>x</a>",
-        "<a href=a\"b>x</a>",
     ];
     let mut out = String::new();
     for case in cases {
