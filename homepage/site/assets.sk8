@@ -2,18 +2,25 @@
 //! it's served at, so the routes in `index.sk8` and the pages in
 //! `layout.sk8` name a file once and can't disagree.
 //!
-//! Three of these are also named inside `site.css`, by `url(…)`: the
-//! two fonts and the top band's drawing. The stylesheet can't read
-//! these constants, so its paths are written out again there, and a
-//! test checks that the two agree.
+//! The stylesheet and the two scripts are served at paths with their
+//! hash in them (`toHashedPath`), so a browser keeps each for good and
+//! still asks for a new one when its bytes change. Three files are named
+//! inside `site.css`, by `url(…)`: the two fonts and the top band's
+//! drawing. The stylesheet can't read these constants, so they keep the
+//! paths written there, and a test checks that the two agree.
 
 import @skate.embed [EmbeddedFile, embedFile];
 
-/// A file the homepage serves, and the path it's served at.
-export type Asset = { path: string, file: EmbeddedFile };
+/// A file the homepage serves, the path it's served at, and whether a
+/// browser may keep it for good (`addFile`'s `immutable`).
+export type Asset = { path: string, file: EmbeddedFile, immutable: boolean = false };
+
+// An asset at the path with its hash in it, kept for good.
+constant createHashedAsset = (file: EmbeddedFile): Asset =>
+    Asset({ path: `{file.toHashedPath()}`, file, immutable: true });
 
 /// The stylesheet every page loads.
-export constant stylesheet = Asset({ path: '/site.css', file: embedFile('assets/site.css') });
+export constant stylesheet = createHashedAsset(embedFile('assets/site.css'));
 
 /// The mark: the tab's icon, and the picture beside the name in the top
 /// bar.
@@ -26,11 +33,8 @@ export constant drawing = Asset({ path: '/hero.svg', file: embedFile('assets/her
 /// after it. The grammar is the copy frozen into the release's docs
 /// (`docs/<minor>/prism-skate.js`), and Prism itself `docs/site/prism.js`:
 /// a test of the repository checks that both are the same bytes.
-export constant prism = Asset({ path: '/prism.js', file: embedFile('assets/prism.js') });
-export constant grammar = Asset({
-    path: '/prism-skate.js',
-    file: embedFile('assets/prism-skate.js'),
-});
+export constant prism = createHashedAsset(embedFile('assets/prism.js'));
+export constant grammar = createHashedAsset(embedFile('assets/prism-skate.js'));
 
 /// The headings' font, Archivo ExtraBold, and its licence.
 export constant headingFont = Asset({
