@@ -1,0 +1,42 @@
+---
+source: crates/skate-html/tests/parse.rs
+expression: out
+---
+=== <entry><title>{}</title><link href="{}/news/{}" /></entry>
+markup "<entry><title>"
+interpolation 1 XmlText in <title>
+markup "</title><link href=\""
+interpolation 3 XmlAttribute in <link> href
+markup "/news/"
+interpolation 5 XmlAttribute in <link> href
+markup "\" /></entry>"
+=== <a /><b></b> text {}
+markup "<a /><b></b> text "
+interpolation 1 XmlText in <>
+=== <Entry><br/><feed-item.x_y /><dc:creator>{}</dc:creator><名前 /></Entry>
+markup "<Entry><br/><feed-item.x_y /><dc:creator>"
+interpolation 1 XmlText in <dc:creator>
+markup "</dc:creator><名前 /></Entry>"
+=== <feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><link rel="{}" /></feed>
+markup "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\"><link"
+interpolation 1 XmlAttribute in <link> rel whole " rel=\"" " rel" "\""
+markup " /></feed>"
+=== <script>{}</script><a href="{}" onclick="{}" style="{}" x-on:click="{}">{}</a>
+markup "<script>"
+interpolation 1 XmlText in <script>
+markup "</script><a"
+interpolation 3 XmlAttribute in <a> href whole " href=\"" " href" "\""
+interpolation 5 XmlAttribute in <a> onclick whole " onclick=\"" " onclick" "\""
+interpolation 7 XmlAttribute in <a> style whole " style=\"" " style" "\""
+interpolation 9 XmlAttribute in <a> x-on:click whole " x-on:click=\"" " x-on:click" "\""
+markup ">"
+interpolation 11 XmlText in <a>
+markup "</a>"
+=== <!-- c --><?xml-stylesheet href="/feed.xsl"?><a><![CDATA[<b> & ]] ]]></a> a > b ]] c
+markup "<!-- c --><?xml-stylesheet href=\"/feed.xsl\"?><a><![CDATA[<b> & ]] ]]></a> a > b ]] c"
+=== <a title="&lt;b&gt; &amp; c" />
+markup "<a title=\"&lt;b&gt; &amp; c\" />"
+=== <a
+	b="1"
+/>
+markup "<a\n\tb=\"1\"\r\n/>"

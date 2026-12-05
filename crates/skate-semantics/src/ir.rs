@@ -789,7 +789,7 @@ impl Printer<'_> {
         }
     }
 
-    /// Where an HTML value goes: ` @attribute`, or with a whole
+    /// Where an HTML or XML value goes: ` @attribute`, or with a whole
     /// attribute ` @attribute whole " disabled"`.
     fn slot(&mut self, slot: &Slot) {
         let context = match slot.context {
@@ -800,6 +800,8 @@ impl Printer<'_> {
             skate_html::Context::UrlPath => "url_path",
             skate_html::Context::UrlQuery => "url_query",
             skate_html::Context::JsonScript => "json_script",
+            skate_html::Context::XmlText => "xml_text",
+            skate_html::Context::XmlAttribute => "xml_attribute",
         };
         let _ = write!(self.out, " @{context}");
         if let Some(whole) = &slot.whole {

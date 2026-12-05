@@ -73,7 +73,7 @@ pub(crate) fn find_refused(
     })
 }
 
-fn find_named(name: &str) -> Option<&'static str> {
+pub(crate) fn find_named(name: &str) -> Option<&'static str> {
     NAMED
         .binary_search_by(|(named, _)| (*named).cmp(name))
         .ok()

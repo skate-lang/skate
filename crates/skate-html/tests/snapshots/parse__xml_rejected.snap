@@ -1,0 +1,184 @@
+---
+source: crates/skate-html/tests/parse.rs
+expression: out
+---
+=== <p>Fish & chips</p>
+markup "<p>Fish & chips</p>"
+error[E0607]: a `&` that doesn't start a reference
+  at "&": write `&amp;` for the character
+  note: In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.
+  fix: write `&amp;`
+    0@8..9 -> "&amp;"
+=== <a href="/?a=1&b=2" />
+markup "<a href=\"/?a=1&b=2\" />"
+error[E0607]: a `&` that doesn't start a reference
+  at "&": write `&amp;` for the character
+  note: In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.
+  fix: write `&amp;`
+    0@14..15 -> "&amp;"
+=== <p>&copy 2024 &#; &#x;</p>
+markup "<p>&copy 2024 &#; &#x;</p>"
+error[E0607]: a `&` that doesn't start a reference
+  at "&": write `&amp;` for the character
+  note: In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.
+  fix: write `&amp;`
+    0@3..4 -> "&amp;"
+error[E0607]: a `&` that doesn't start a reference
+  at "&": write `&amp;` for the character
+  note: In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.
+  fix: write `&amp;`
+    0@14..15 -> "&amp;"
+error[E0607]: a `&` that doesn't start a reference
+  at "&": write `&amp;` for the character
+  note: In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.
+  fix: write `&amp;`
+    0@18..19 -> "&amp;"
+=== <p>a]]>b</p>
+markup "<p>a]]>b</p>"
+error[E0608]: `]]>` in text
+  at "]]>": this ends a CDATA section
+  note: In XML, `]]>` only ends a CDATA section, so in text its `>` is written `&gt;`.
+  fix: write `]]&gt;`
+    0@6..7 -> "&gt;"
+=== <!DOCTYPE feed [<!ENTITY x "y">]><feed />
+markup "<feed />"
+error[E0609]: an `xml` template can't have a `<!DOCTYPE>`
+  at "<!DOCTYPE": a document type declaration
+  note: A document type can declare entities, which whoever reads the document would expand, so Skate writes XML without one.
+  help: remove the `<!DOCTYPE …>`: `toBytes` writes the XML declaration, and a document needs nothing else before its root element
+=== <!doctype html><feed />
+markup "<feed />"
+error[E0609]: an `xml` template can't have a `<!DOCTYPE>`
+  at "<!doctype": a document type declaration
+  note: A document type can declare entities, which whoever reads the document would expand, so Skate writes XML without one.
+  help: remove the `<!DOCTYPE …>`: `toBytes` writes the XML declaration, and a document needs nothing else before its root element
+=== <?xml version="1.0"?><feed />
+markup "<feed />"
+error[E0610]: an `xml` template can't have an XML declaration
+  at "<?xml version=\"1.0\"?>": `toBytes` writes this
+  note: `toBytes` writes `<?xml version="1.0" encoding="UTF-8"?>` at the start of the document, so a declaration in a template would come twice, or in the middle of it.
+  fix: remove the declaration
+    0@0..21 -> ""
+=== <?XML version="1.0"?><feed />
+markup "<feed />"
+error[E0610]: an `xml` template can't have an XML declaration
+  at "<?XML version=\"1.0\"?>": `toBytes` writes this
+  note: `toBytes` writes `<?xml version="1.0" encoding="UTF-8"?>` at the start of the document, so a declaration in a template would come twice, or in the middle of it.
+  fix: remove the declaration
+    0@0..21 -> ""
+=== <feed xmlns="{}" />
+markup "<feed xmlns=\"\" />"
+error[E0611]: an interpolation can't be in `xmlns`
+  at interpolation 1: this would choose what the names under it mean
+  note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
+  help: write the namespace in the template, `xmlns="https://…"`, choosing between whole templates if it varies
+=== <feed xmlns:media="http://{}/mrss/" />
+markup "<feed xmlns:media=\"http:///mrss/\" />"
+error[E0611]: an interpolation can't be in `xmlns:media`
+  at interpolation 1: this would choose what the names under it mean
+  note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
+  help: write the namespace in the template, `xmlns:media="https://…"`, choosing between whole templates if it varies
+=== <input disabled />
+markup "<input disabled />"
+error[E0612]: attribute `disabled` needs a value
+  at "disabled": no value
+  note: XML has no attribute without a value. One that's there or not is an interpolation that is its whole value: `null` leaves it out.
+  help: give it a value, `disabled="…"`, or remove it
+=== <p>ab</p><p title="￾" />
+markup "<p>a\u{1}b</p><p title=\"\u{fffe}\" />"
+error[E0613]: U+0001 is a character XML can't hold
+  at "\u{1}": no XML document may hold this
+  note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  help: remove it
+error[E0613]: U+FFFE is a character XML can't hold
+  at "\u{fffe}": no XML document may hold this
+  note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  help: remove it
+=== <p>&#0;&#x1F;&#xFFFF;</p>
+markup "<p>&#0;&#x1F;&#xFFFF;</p>"
+error[E0613]: `&#0;` is a character XML can't hold
+  at "&#0;": no XML document may hold this
+  note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  help: remove `&#0;`
+error[E0613]: `&#x1F;` is a character XML can't hold
+  at "&#x1F;": no XML document may hold this
+  note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  help: remove `&#x1F;`
+error[E0613]: `&#xFFFF;` is a character XML can't hold
+  at "&#xFFFF;": no XML document may hold this
+  note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  help: remove `&#xFFFF;`
+=== <br>
+markup "<br>"
+error[E0620]: `<br>` is never closed
+  at "br": opened here
+  note: Every element needs its end tag in the same template, or closes itself: `<br />`.
+  fix: add `</br>` at the end
+    0@4..4 -> "</br>"
+=== <Entry></entry>
+markup "<Entry></entry>"
+error[E0622]: `</entry>` has no open `<entry>`
+  at "</entry>": nothing to close
+  also "Entry": `<Entry>` opened here
+  note: XML names are case-sensitive, so an end tag is spelled exactly as its start tag.
+  fix: write `</Entry>`
+    0@9..14 -> "Entry"
+=== <a><Entry></a>
+markup "<a><Entry></a>"
+error[E0621]: `</a>` closes `<a>` while `<Entry>` is open
+  at "a": expected `</Entry>`
+  also "Entry": `<Entry>` opened here
+  note: Elements must close in the order they were opened.
+  help: close `<Entry>` first, or move `</a>` after its end
+=== <a title="<b>" />
+markup "<a title=\"<b>\" />"
+error[E0627]: unexpected `<` in the value of `title`
+  at "<": write `&lt;` for the character
+  note: In XML, `<` is never written as itself in an attribute value; it's `&lt;`.
+  fix: write `&lt;`
+    0@10..11 -> "&lt;"
+=== <p>a <? b</p>
+markup "<p>a <? b</p>"
+error[E0627]: unexpected `<` in text
+  at "<": this starts a tag
+  note: In text, `<` must be written `&lt;` so it can't be read as a tag.
+  fix: write `&lt;`
+    0@5..6 -> "&lt;"
+=== <!-- a -- b --><p />
+markup "<!-- a -- b --><p />"
+error[E0629]: the comment contains `--`
+  at " a -- b -->": in this comment
+  note: An XML comment can't contain `--` or end with `-`: a parser refuses the document.
+  help: reword the comment, with `-` written once at a time and not last
+=== <!--x---><p />
+markup "<!--x---><p />"
+error[E0629]: the comment ends with `-`, which makes `--->`
+  at "x--->": in this comment
+  note: An XML comment can't contain `--` or end with `-`: a parser refuses the document.
+  help: reword the comment, with `-` written once at a time and not last
+=== <?style {}?><p><![CDATA[{}]]></p>
+markup "<?style ?><p><![CDATA[]]></p>"
+error[E0639]: an interpolation can't be inside a processing instruction
+  at interpolation 1: inside `<? … ?>`
+  note: A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.
+  help: remove the interpolation, or move it into an element's text or an attribute value
+error[E0639]: an interpolation can't be inside a CDATA section
+  at interpolation 3: inside `<![CDATA[ … ]]>`
+  note: A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.
+  help: move the interpolation out of the CDATA section, into the element's text, where it's escaped
+=== <p><![CDATA[x</p>
+markup "<p><![CDATA[x</p>"
+error[E0647]: the CDATA section is never finished
+  at "<![CDATA[": opened here
+  note: A CDATA section ends at `]]>`; the template ended first.
+  help: end it with `]]>`
+=== <?style x
+error[E0647]: `<?style` is never finished
+  at "<?style": opened here
+  note: A processing instruction ends at `?>`; the template ended first.
+  help: end it with `?>`
+=== <a -b="1" />
+markup "<ab=\"1\" />"
+error[E0648]: expected an attribute or `>`, found `-`
+  at "-": unexpected here
+  note: An attribute name starts with a letter or `_`, and holds letters, digits, `-`, `.`, `_`, and `:`; a tag ends at `>` or `/>`.

@@ -48,7 +48,7 @@ impl Checker<'_> {
                 _ => Segment::Interpolation,
             })
             .collect();
-        let parsed = skate_html::parse(&segments);
+        let parsed = skate_html::parse(&segments, skate_html::Grammar::Html);
         if !parsed.errors.is_empty() {
             // An interpolation that isn't one expression has its own error,
             // whose fix (`\{`) is usually what was meant: `<style>p { … }`

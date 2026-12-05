@@ -1,7 +1,8 @@
 //! The parser on templates written with `{}` for each interpolation (other
-//! braces are text), shown as the output items and errors.
+//! braces are text), shown as the output items and errors: HTML's, XML's,
+//! and the core both grammars share, run against each.
 
-use skate_html::{HtmlError, Item, Loc, Resource, Segment, parse};
+use skate_html::{Context, Grammar, HtmlError, Item, Loc, Resource, Segment, parse};
 use std::fmt::Write;
 
 /// Splits `{}` interpolations out of a template written as one string.
@@ -16,9 +17,9 @@ fn segments(template: &str) -> Vec<Segment<'_>> {
     out
 }
 
-fn show(template: &str) -> String {
+fn show_in(template: &str, grammar: Grammar) -> String {
     let segments = segments(template);
-    let parsed = parse(&segments);
+    let parsed = parse(&segments, grammar);
     let mut out = String::new();
     for item in &parsed.items {
         match item {
@@ -114,13 +115,21 @@ fn show_error(segments: &[Segment<'_>], error: &HtmlError, out: &mut String) {
 }
 
 fn ok(template: &str) -> String {
-    let shown = show(template);
+    ok_in(template, Grammar::Html)
+}
+
+fn err(template: &str) -> String {
+    err_in(template, Grammar::Html)
+}
+
+fn ok_in(template: &str, grammar: Grammar) -> String {
+    let shown = show_in(template, grammar);
     assert!(!shown.contains("error["), "{template}\n{shown}");
     shown
 }
 
-fn err(template: &str) -> String {
-    let shown = show(template);
+fn err_in(template: &str, grammar: Grammar) -> String {
+    let shown = show_in(template, grammar);
     assert!(shown.contains("error["), "{template}\n{shown}");
     shown
 }
@@ -416,6 +425,168 @@ fn rejected() {
     for case in cases {
         writeln!(out, "=== {case}").unwrap();
         out.push_str(&err(case));
+    }
+    insta::assert_snapshot!(out);
+}
+
+/// The core both grammars share, XML's: each template, read as HTML and
+/// as XML, gives the same markup, interpolations in the same places, and
+/// the same errors with the same fixes, each with the codes written here.
+/// A rule of the core changed for one grammar alone fails here.
+#[test]
+fn the_core_is_the_same_in_both_grammars() {
+    let cases: &[(&str, &[&str])] = &[
+        // Elements, text, attributes, and where interpolations go.
+        ("<p>{}</p>", &[]),
+        ("<ul><li class=\"a {}\" id='{}'>{} and {}</li></ul>", &[]),
+        ("<p title=\"{}\">x</p>", &[]),
+        ("<p>one</p><p>two</p> and text", &[]),
+        ("<!-- a comment --><p>x</p>", &[]),
+        ("<p>&amp; &lt; &gt; &quot; &apos; &#160; &#xA0;</p>", &[]),
+        ("<p title=\"&amp;&#34;\">a &gt; b</p>", &[]),
+        // E0619: a named reference other than XML's five.
+        ("<p>&mdash;</p>", &["E0619"]),
+        ("<p title=\"&nbsp;\">x</p>", &["E0619"]),
+        ("<p>&bogus;</p>", &["E0619"]),
+        // E0620, E0621, E0622: elements close in order, in the template.
+        ("<p>text", &["E0620"]),
+        ("<div><p>text</div>", &["E0621"]),
+        ("<div><p></div></p>", &["E0621", "E0622"]),
+        ("text</span>", &["E0622"]),
+        // E0627: a `<` that starts nothing.
+        ("<p>1 < 2</p>", &["E0627"]),
+        ("<p>1 <{}</p>", &["E0633"]),
+        // E0628, E0631, E0647: never finished.
+        ("<p>x</p><!-- open", &["E0628"]),
+        ("<p title=\"x>y", &["E0631"]),
+        ("<p title=\"x\"", &["E0647"]),
+        ("<p>x</p", &["E0647"]),
+        // E0630: an attribute set twice.
+        ("<p id=\"a\" id=\"b\">x</p>", &["E0630"]),
+        // E0632: every value quoted.
+        ("<p id=a>x</p>", &["E0632"]),
+        ("<p id={}>x</p>", &["E0632"]),
+        // E0633, E0634, E0639: an interpolation in a name or a comment.
+        ("<{}>x", &["E0633"]),
+        ("<p {}>y</p>", &["E0634"]),
+        ("<!-- {} --><p>x</p>", &["E0639"]),
+        // E0648: what a tag can't hold.
+        ("<p \"x\">y</p>", &["E0648"]),
+        ("<p id=>y</p>", &["E0648"]),
+    ];
+    for (template, codes) in cases {
+        let segments = segments(template);
+        let html = parse(&segments, Grammar::Html);
+        let xml = parse(&segments, Grammar::Xml);
+        let found: Vec<&str> = html.errors.iter().map(|e| e.code).collect();
+        assert_eq!(&found, codes, "{template} as HTML");
+        let found: Vec<&str> = xml.errors.iter().map(|e| e.code).collect();
+        assert_eq!(&found, codes, "{template} as XML");
+        for (html, xml) in html.errors.iter().zip(&xml.errors) {
+            assert_eq!(
+                (&html.message, &html.primary, &html.label, &html.fix),
+                (&xml.message, &xml.primary, &xml.label, &xml.fix),
+                "{template}"
+            );
+        }
+        // The same markup, and each interpolation in the same place: XML's
+        // contexts are HTML's text and attribute.
+        let shape = |items: &[Item]| -> Vec<String> {
+            items
+                .iter()
+                .map(|item| match item {
+                    Item::Markup(text) => format!("markup {text:?}"),
+                    Item::Interpolation(i) => {
+                        let context = match i.context {
+                            Context::XmlText => Context::Text,
+                            Context::XmlAttribute => Context::Attribute,
+                            other => other,
+                        };
+                        format!("{} {context:?} {:?} {:?}", i.segment, i.attribute, i.whole)
+                    }
+                })
+                .collect()
+        };
+        assert_eq!(shape(&html.items), shape(&xml.items), "{template}");
+    }
+}
+
+#[test]
+fn xml_accepted() {
+    let cases = [
+        "<entry><title>{}</title><link href=\"{}/news/{}\" /></entry>",
+        // Several elements, and text around them.
+        "<a /><b></b> text {}",
+        // Any element closes itself; names keep their case, and may hold
+        // `-`, `.`, `_`, `:`, and letters past ASCII.
+        "<Entry><br/><feed-item.x_y /><dc:creator>{}</dc:creator><名前 /></Entry>",
+        // A whole value, which `null` leaves out; `xmlns` written out.
+        "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\"><link rel=\"{}\" /></feed>",
+        // No URL places, raw text, or client-library attributes: each is
+        // an attribute or text like any other.
+        "<script>{}</script><a href=\"{}\" onclick=\"{}\" style=\"{}\" x-on:click=\"{}\">{}</a>",
+        // Comments, processing instructions, and CDATA, written as they
+        // are; a `>` and `]]` in text.
+        "<!-- c --><?xml-stylesheet href=\"/feed.xsl\"?><a><![CDATA[<b> & ]] ]]></a> a > b ]] c",
+        // `<` and `&` in an attribute only as references.
+        "<a title=\"&lt;b&gt; &amp; c\" />",
+        // Whitespace in a tag is XML's own.
+        "<a\n\tb=\"1\"\r\n/>",
+    ];
+    let mut out = String::new();
+    for case in cases {
+        writeln!(out, "=== {case}").unwrap();
+        out.push_str(&ok_in(case, Grammar::Xml));
+    }
+    insta::assert_snapshot!(out);
+}
+
+#[test]
+fn xml_rejected() {
+    let cases = [
+        // E0607
+        "<p>Fish & chips</p>",
+        "<a href=\"/?a=1&b=2\" />",
+        "<p>&copy 2024 &#; &#x;</p>",
+        // E0608
+        "<p>a]]>b</p>",
+        // E0609
+        "<!DOCTYPE feed [<!ENTITY x \"y\">]><feed />",
+        "<!doctype html><feed />",
+        // E0610
+        "<?xml version=\"1.0\"?><feed />",
+        "<?XML version=\"1.0\"?><feed />",
+        // E0611
+        "<feed xmlns=\"{}\" />",
+        "<feed xmlns:media=\"http://{}/mrss/\" />",
+        // E0612
+        "<input disabled />",
+        // E0613: in text, an attribute, and as a reference.
+        "<p>a\u{1}b</p><p title=\"\u{FFFE}\" />",
+        "<p>&#0;&#x1F;&#xFFFF;</p>",
+        // E0620: no void elements.
+        "<br>",
+        // E0622: names are case-sensitive.
+        "<Entry></entry>",
+        "<a><Entry></a>",
+        // E0627: `<` in an attribute value, and `<?` with no target.
+        "<a title=\"<b>\" />",
+        "<p>a <? b</p>",
+        // E0629: XML's comment rules.
+        "<!-- a -- b --><p />",
+        "<!--x---><p />",
+        // E0639: an interpolation in an instruction or CDATA section.
+        "<?style {}?><p><![CDATA[{}]]></p>",
+        // E0647: an instruction or CDATA section never finished.
+        "<p><![CDATA[x</p>",
+        "<?style x",
+        // E0648: an attribute's name starts with a letter or `_`.
+        "<a -b=\"1\" />",
+    ];
+    let mut out = String::new();
+    for case in cases {
+        writeln!(out, "=== {case}").unwrap();
+        out.push_str(&err_in(case, Grammar::Xml));
     }
     insta::assert_snapshot!(out);
 }
