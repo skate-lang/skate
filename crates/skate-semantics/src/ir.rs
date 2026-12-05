@@ -273,7 +273,8 @@ pub enum PrimOp {
     /// what a template interpolation shows. `null` shows as nothing.
     ToText,
     /// `templates.join(separator)` on text templates with open
-    /// placeholders: one template, the separator between them.
+    /// placeholders, or on pages with a page between them: one template,
+    /// the separator between them.
     TemplateJoin,
     /// `queries.join(separator)`: one query, the separator (a query too)
     /// between them.

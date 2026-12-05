@@ -84,7 +84,8 @@ Markup, built by an `html` template. `$Placeholders` are the
 placeholders it still has open (`{$title}`), filled with `fill`;
 `Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
 A text template shows its markup as text, `` `{page}` ``; a `string`
-never becomes `Html`, since text is never markup.
+never becomes `Html`, since text is never markup. An array of them
+joins with a page between them: `` items.join(html`<hr />`) ``.
 
 ### ResourceUrl {#ResourceUrl}
 

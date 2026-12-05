@@ -1,0 +1,10 @@
+// feature: pages don't join with a `string` between them, which would go in as markup unescaped; the fix writes the separator as an `html` template
+// describes: "language/templates"
+// expect: error E0670
+
+import @skate.html [Html, html];
+
+constant paragraphs = (texts: string[]): Html =>
+    texts.map((text) => html`<p>{text}</p>`).join('<hr />');
+
+export constant main = (): Html => paragraphs(['a', 'b']);

@@ -1,0 +1,26 @@
+// feature: pages join with a page between them, whose markup goes in as markup while what its interpolations hold is escaped; no items join to nothing, and one to itself
+// describes: "language/templates" "@skate.html.sk8"
+// expect: { empty: '', one: '<li>Ada</li>', ruled: '<p>Ada &amp; Grace</p><hr /><p>&lt;b&gt;</p>', spaced: '<b>a</b><span> &amp;&lt; </span><b>b</b><span> &amp;&lt; </span><b>c</b>' }
+
+import @skate.html [Html, html];
+
+constant paragraphs = (texts: string[]): Html =>
+    texts.map((text) => html`<p>{text}</p>`).join(html`<hr />`);
+
+constant spaced = (names: string[], between: string): Html =>
+    names.map((name) => html`<b>{name}</b>`).join(html`<span> {between} </span>`);
+
+constant items = (names: string[]): Html =>
+    names.map((name) => html`<li>{name}</li>`).join(html`<hr />`);
+
+export constant main = (): {
+    ruled: Html,
+    spaced: Html,
+    one: Html,
+    empty: Html,
+} => ({
+    ruled: paragraphs(['Ada & Grace', '<b>']),
+    spaced: spaced(['a', 'b', 'c'], '&<'),
+    one: items(['Ada']),
+    empty: items([]),
+});

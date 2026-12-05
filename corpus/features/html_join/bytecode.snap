@@ -1,0 +1,105 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "pages join with a page between them, whose markup goes in as markup while what its interpolations hold is escaped; no items join to nothing, and one to itself"
+---
+fn index.paragraphs (src/index.sk8) params=1 captures=0 frame=7
+    ; (texts: string[]) => Html
+    ; r0=texts
+    0  Move r4, r0                          ; 8:5
+    1  MakeClosure r6, index.paragraphs#1   ; 8:15
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 8:11
+    4  Move r2, r4
+    5  LoadConst r3, "<hr />"               ; 8:51
+    6  CallNative r2, native template_join, 2 ; 8:5
+    7  Move r1, r2
+    8  Return r1
+
+fn index.spaced (src/index.sk8) params=2 captures=0 frame=12
+    ; (names: string[], between: string) => Html
+    ; r0=names r1=between
+    0  Move r5, r0                          ; 11:5
+    1  MakeClosure r7, index.spaced#1       ; 11:15
+    2  Move r6, r7
+    3  Call r5, @skate.array.$Item[].map    ; 11:11
+    4  Move r3, r5
+    5  LoadConst r9, "<span> "              ; 11:51
+    6  Escape r10, r1, Text                 ; 11:64
+    7  ConcatStr r8, r9, r10                ; 11:51
+    8  LoadConst r11, " </span>"
+    9  ConcatStr r4, r8, r11
+   10  CallNative r3, native template_join, 2 ; 11:5
+   11  Move r2, r3
+   12  Return r2
+
+fn index.items (src/index.sk8) params=1 captures=0 frame=7
+    ; (names: string[]) => Html
+    ; r0=names
+    0  Move r4, r0                          ; 14:5
+    1  MakeClosure r6, index.items#1        ; 14:15
+    2  Move r5, r6
+    3  Call r4, @skate.array.$Item[].map    ; 14:11
+    4  Move r2, r4
+    5  LoadConst r3, "<hr />"               ; 14:53
+    6  CallNative r2, native template_join, 2 ; 14:5
+    7  Move r1, r2
+    8  Return r1
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=21
+    ; () => { empty: Html, one: Html, ruled: Html, spaced: Html }
+    ; r0=written r1=written r2=written r3=written
+    0  LoadConst r6, "Ada & Grace"          ; 22:24
+    1  LoadConst r7, "<b>"                  ; 22:39
+    2  MakeArray r5, r6, 2                  ; 22:23
+    3  Call r5, index.paragraphs            ; 22:12
+    4  Move r0, r5
+    5  LoadConst r10, "a"                   ; 23:21
+    6  LoadConst r11, "b"                   ; 23:26
+    7  LoadConst r12, "c"                   ; 23:31
+    8  MakeArray r8, r10, 3                 ; 23:20
+    9  LoadConst r9, "&<"                   ; 23:37
+   10  Call r8, index.spaced                ; 23:13
+   11  Move r1, r8
+   12  LoadConst r14, "Ada"                 ; 24:17
+   13  MakeArray r13, r14, 1                ; 24:16
+   14  Call r13, index.items                ; 24:10
+   15  Move r2, r13
+   16  MakeArray r15, r16, 0                ; 25:18
+   17  Call r15, index.items                ; 25:12
+   18  Move r3, r15
+   19  Move r17, r3
+   20  Move r18, r2                         ; 24:10
+   21  Move r19, r0                         ; 22:12
+   22  Move r20, r1                         ; 23:13
+   23  MakeRecord r4, { empty: Html, one: Html, ruled: Html, spaced: Html }, r17 ; 21:7
+   24  Return r4
+
+fn index.paragraphs#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (text: string) => Html
+    ; r0=text
+    0  LoadConst r3, "<p>"                  ; 8:25
+    1  Escape r4, r0, Text                  ; 8:34
+    2  ConcatStr r2, r3, r4                 ; 8:25
+    3  LoadConst r5, "</p>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.spaced#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
+    ; r0=name
+    0  LoadConst r3, "<b>"                  ; 11:25
+    1  Escape r4, r0, Text                  ; 11:34
+    2  ConcatStr r2, r3, r4                 ; 11:25
+    3  LoadConst r5, "</b>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1
+
+fn index.items#1 (src/index.sk8) params=1 captures=0 frame=6
+    ; (name: string) => Html
+    ; r0=name
+    0  LoadConst r3, "<li>"                 ; 14:25
+    1  Escape r4, r0, Text                  ; 14:35
+    2  ConcatStr r2, r3, r4                 ; 14:25
+    3  LoadConst r5, "</li>"
+    4  ConcatStr r1, r2, r5
+    5  Return r1

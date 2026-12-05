@@ -4262,6 +4262,27 @@ pub(crate) fn not_a_direction(
 }
 
 /// E0670: queries joined with something other than a query.
+/// E0670: pages joined with something other than a page.
+pub(crate) fn html_separator(
+    file: FileId,
+    at: Range<usize>,
+    ty: &str,
+    literal: Option<&str>,
+) -> Diagnostic {
+    let diagnostic = Diagnostic::error("E0670", "pages are joined with a page")
+        .primary(span(file, at.clone()), format!("this is `{ty}`"))
+        .note("The separator goes into the page as markup, so it must be an `html` template, where text is escaped, never a `string`.");
+    match literal {
+        Some(text) if !text.contains(['`', '{', '\\']) => diagnostic.suggest(
+            "write it as an `html` template",
+            [Edit::replace(span(file, at), format!("html`{text}`"))],
+            // The file may not import `html`.
+            Applicability::NeedsReview,
+        ),
+        _ => diagnostic.help("join with an `html` template: `items.join(html`<hr />`)`"),
+    }
+}
+
 pub(crate) fn sql_separator(
     file: FileId,
     at: Range<usize>,

@@ -1,0 +1,37 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "pages join with a page between them, whose markup goes in as markup while what its interpolations hold is escaped; no items join to nothing, and one to itself"
+---
+fn index.paragraphs(texts%0: string[]): Html {
+    return template_join(call @skate.array.$Item[].map(texts%0, coerce(closure index.paragraphs#1 [] to (item: string) => Html)), "<hr />")
+}
+
+fn index.spaced(names%0: string[], between%1: string): Html {
+    return template_join(call @skate.array.$Item[].map(names%0, coerce(closure index.spaced#1 [] to (item: string) => Html)), add(add("<span> ", escape(between%1 @text)), " </span>"))
+}
+
+fn index.items(names%0: string[]): Html {
+    return template_join(call @skate.array.$Item[].map(names%0, coerce(closure index.items#1 [] to (item: string) => Html)), "<hr />")
+}
+
+fn index.main(): { empty: Html, one: Html, ruled: Html, spaced: Html } {
+    return {
+        let written%0: Html = call index.paragraphs(["Ada & Grace", "<b>"]: string[])
+        let written%1: Html = call index.spaced(["a", "b", "c"]: string[], "&<")
+        let written%2: Html = call index.items(["Ada"]: string[])
+        let written%3: Html = call index.items([]: string[])
+        record { written%3, written%2, written%0, written%1 }
+    }
+}
+
+fn index.paragraphs#1(text%0: string): Html {
+    return add(add("<p>", escape(text%0 @text)), "</p>")
+}
+
+fn index.spaced#1(name%0: string): Html {
+    return add(add("<b>", escape(name%0 @text)), "</b>")
+}
+
+fn index.items#1(name%0: string): Html {
+    return add(add("<li>", escape(name%0 @text)), "</li>")
+}

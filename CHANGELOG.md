@@ -11,6 +11,13 @@ do for you.
 
 ### Needs doing by hand
 
+- **Pages join with a page between them** (E0670): an `Html[]`'s
+  `join` takes an `html` template, `` items.join(html`<hr />`) ``,
+  where it used to take a `string` and put it in the page unescaped,
+  so a value there could become markup. Write the separator as an
+  `html` template, showing a value in an interpolation there, where
+  it's escaped. Items that need nothing between them go in an
+  interpolation as they are, `` html`<ul>{items}</ul>` ``.
 - **A script's top level needs no grant** (E0783): a top-level
   constant in a file only declared scripts import may not open a
   file or configure a database, `Command`, `HttpClient` or `Redis`,
