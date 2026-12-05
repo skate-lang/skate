@@ -53,8 +53,8 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-b
     literal settings against it (`destinations.rs`, `file_grants.rs`,
     `commands.rs`, `parameters.rs`, `scripts.rs`, `capabilities.rs`);
   - `skate-lock` — `skate.lock`, to find a project's dependencies;
-  - `skate-html` — parses `html` templates so each interpolation is checked
-    against its context (`check/html.rs`);
+  - `skate-html` — parses `html` and `xml` templates so each interpolation
+    is checked against its context (`check/html.rs`, one checker for both);
   - `skate-mf2` — reads message catalogs (`i18n.rs`, `check/i18n.rs`);
   - `skate-route` — checks route patterns written as literals
     (`check/routes.rs`);
