@@ -174,16 +174,19 @@ pub(crate) enum Shape {
         text: String,
         literal: bool,
     },
-    /// An `Html` where a `string` is expected: a text template shows its
-    /// markup.
+    /// An `Html` or `Xml` (`label` names it) where a `string` is
+    /// expected: a text template shows its markup.
     MarkupToText {
         text: String,
+        label: &'static str,
     },
-    /// A `string` where an `Html` is expected; `literal` when it's
-    /// written as a string literal.
+    /// A `string` where an `Html` or `Xml` is expected; `literal` when
+    /// it's written as a string literal; `label` is the template's label,
+    /// `html` or `xml`.
     TextToMarkup {
         text: String,
         literal: bool,
+        label: &'static str,
     },
     /// A number where an `Ordering` is expected (JavaScript's `a - b`
     /// comparisons): `fix` replaces `x - y` with `x.compare(y)`.
@@ -392,13 +395,25 @@ fn mismatch_by_shape(
         } else {
             format!("put it in a template: `` `{{{text}}}` ``")
         }),
-        Shape::MarkupToText { text } => diagnostic
-            .note("`Html` is markup, not a `string`; a text template shows it as its markup.")
-            .help(format!("show its markup as text in a template: `` `{{{text}}}` ``")),
-        Shape::TextToMarkup { text, literal } => {
-            let diagnostic = diagnostic.note(
-                "A `string` is never markup, so text can't become HTML by accident; an `html` template escapes it.",
-            );
+        Shape::MarkupToText { text, label } => {
+            let ty = markup_type(label);
+            diagnostic
+                .note(format!(
+                    "`{ty}` is markup, not a `string`; a text template shows it as its markup."
+                ))
+                .help(format!(
+                    "show its markup as text in a template: `` `{{{text}}}` ``"
+                ))
+        }
+        Shape::TextToMarkup {
+            text,
+            literal,
+            label,
+        } => {
+            let language = if label == "xml" { "XML" } else { "HTML" };
+            let diagnostic = diagnostic.note(format!(
+                "A `string` is never markup, so text can't become {language} by accident; an `{label}` template escapes it.",
+            ));
             // A literal's text as an `html` template, when nothing in it
             // means something else there.
             let written = text
@@ -407,10 +422,10 @@ fn mismatch_by_shape(
                 .filter(|t| literal && !t.contains(['\\', '{', '`', '\'']));
             match written {
                 Some(markup) => {
-                    diagnostic.help(format!("write it as markup: `` html`{markup}` ``"))
+                    diagnostic.help(format!("write it as markup: `` {label}`{markup}` ``"))
                 }
                 None => diagnostic.help(format!(
-                    "put it in an `html` template, where it's escaped: `` html`{{{text}}}` ``"
+                    "put it in an `{label}` template, where it's escaped: `` {label}`{{{text}}}` ``"
                 )),
             }
         }
@@ -3945,9 +3960,14 @@ pub(crate) fn unrendered(
     }
 }
 
-/// E0644: `Html` in an attribute's value.
-pub(crate) fn markup_in_attribute(file: FileId, at: Range<usize>, attribute: &str) -> Diagnostic {
-    Diagnostic::error("E0644", "`Html` can't go in an attribute")
+/// E0644: `Html` or `Xml` (`ty`) in an attribute's value.
+pub(crate) fn markup_in_attribute(
+    file: FileId,
+    at: Range<usize>,
+    attribute: &str,
+    ty: &str,
+) -> Diagnostic {
+    Diagnostic::error("E0644", format!("`{ty}` can't go in an attribute"))
         .primary(span(file, at), format!("markup in `{attribute}`"))
         .note("An attribute holds text; markup there would be shown with its tags escaped.")
         .help("pass a `string` with the text you need")
@@ -3992,16 +4012,27 @@ pub(crate) fn resource_url_needed(
     ))
 }
 
-/// E0644: `Html` given to a placeholder that holds text.
+/// E0644: `Html` or `Xml` given to a placeholder that holds text; `xml`
+/// when the template is an `xml` one.
 pub(crate) fn markup_in_placeholder(
     file: FileId,
     at: Range<usize>,
     ty: &str,
     name: &str,
+    xml: bool,
 ) -> Diagnostic {
+    let note = if xml {
+        format!(
+            "`{{${name}}}` is in an attribute, which holds text: markup there would be shown with its tags escaped."
+        )
+    } else {
+        format!(
+            "`{{${name}}}` is in an attribute, or in `<textarea>` or `<title>`, which hold text: markup there would be shown with its tags escaped."
+        )
+    };
     Diagnostic::error("E0644", format!("`{ty}` can't fill `{{${name}}}`"))
         .primary(span(file, at), format!("`{{${name}}}` holds text"))
-        .note(format!("`{{${name}}}` is in an attribute, or in `<textarea>` or `<title>`, which hold text: markup there would be shown with its tags escaped."))
+        .note(note)
         .help("pass a `string` with the text you need")
 }
 
@@ -4304,28 +4335,37 @@ pub(crate) fn not_a_direction(
         .help("give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`")
 }
 
-/// E0670: queries joined with something other than a query.
-/// E0670: pages joined with something other than a page.
-pub(crate) fn html_separator(
+/// E0670: pages (`label` `html`) or XML (`xml`) joined with something
+/// other than their own markup.
+pub(crate) fn markup_separator(
     file: FileId,
     at: Range<usize>,
     ty: &str,
     literal: Option<&str>,
+    label: &str,
 ) -> Diagnostic {
-    let diagnostic = Diagnostic::error("E0670", "pages are joined with a page")
+    let (message, what, example) = if label == "xml" {
+        ("XML is joined with XML", "the XML", "xml` `")
+    } else {
+        ("pages are joined with a page", "the page", "html`<hr />`")
+    };
+    let diagnostic = Diagnostic::error("E0670", message)
         .primary(span(file, at.clone()), format!("this is `{ty}`"))
-        .note("The separator goes into the page as markup, so it must be an `html` template, where text is escaped, never a `string`.");
+        .note(format!("The separator goes into {what} as markup, so it must be an `{label}` template, where text is escaped, never a `string`."));
     match literal {
         Some(text) if !text.contains(['`', '{', '\\']) => diagnostic.suggest(
-            "write it as an `html` template",
-            [Edit::replace(span(file, at), format!("html`{text}`"))],
-            // The file may not import `html`.
+            format!("write it as an `{label}` template"),
+            [Edit::replace(span(file, at), format!("{label}`{text}`"))],
+            // The file may not import the label.
             Applicability::NeedsReview,
         ),
-        _ => diagnostic.help("join with an `html` template: `items.join(html`<hr />`)`"),
+        _ => diagnostic.help(format!(
+            "join with an `{label}` template: `items.join({example})`"
+        )),
     }
 }
 
+/// E0670: queries joined with something other than a query.
 pub(crate) fn sql_separator(
     file: FileId,
     at: Range<usize>,
@@ -4431,6 +4471,7 @@ pub(crate) fn already_finished(
     // Text is finished as text; a page or a query is a finished one.
     let what = match noun {
         "text" => "text".to_string(),
+        "XML" => "finished XML".to_string(),
         other => format!("a finished {other}"),
     };
     Diagnostic::error("E0605", format!("this has no placeholders to fill: it's already {what}"))
@@ -4913,4 +4954,9 @@ pub(crate) fn message_kind_handler(
         ),
         None => diagnostic.help(fix),
     }
+}
+
+/// The type an `html` or `xml` template makes.
+fn markup_type(label: &str) -> &'static str {
+    if label == "xml" { "Xml" } else { "Html" }
 }

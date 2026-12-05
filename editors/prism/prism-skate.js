@@ -2,10 +2,10 @@
 // alias. Load it after Prism, as a script or with `require`.
 //
 // Text templates (`` `…{interpolation}…` ``) are tokenized here. A
-// template labelled `html`, `sql` or `regex` is tokenized as markup, SQL
-// or a regular expression when that Prism language is loaded, with its
-// interpolations, `{$name}` placeholders and escapes put back as Skate
-// tokens: see `embedTemplates` below.
+// template labelled `html` or `xml`, `sql`, or `regex` is tokenized as
+// markup, SQL, or a regular expression when that Prism language is
+// loaded, with its interpolations, `{$name}` placeholders and escapes put
+// back as Skate tokens: see `embedTemplates` below.
 (function (Prism) {
 	// A name: letters from any script, or emoji only. Letters follow
 	// UAX #31 (`XID_Start`, `XID_Continue`), approximated as Unicode
@@ -273,7 +273,7 @@
 	Prism.languages.sk8 = skate;
 
 	// The languages embedded in labelled templates, by label.
-	var EMBEDDED = { html: 'markup', sql: 'sql', regex: 'regex' };
+	var EMBEDDED = { html: 'markup', xml: 'markup', sql: 'sql', regex: 'regex' };
 
 	function text(token) {
 		if (typeof token === 'string') return token;

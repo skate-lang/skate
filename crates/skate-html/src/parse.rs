@@ -1,17 +1,25 @@
 //! The strict parser: a tokenizer and an open-element stack in one pass
 //! over a template's segments, classifying each interpolation by the state
 //! it arrives in.
+//!
+//! One parser reads both grammars. What both share, XML's grammar, runs
+//! for each; where HTML differs (void elements, attributes without a
+//! value, raw-text elements, names in one case, the places a browser reads
+//! a URL or runs a script) the code says `Grammar::Html`, and where XML
+//! adds its own forms (processing instructions, CDATA sections, `xmlns`
+//! values) it says `Grammar::Xml`.
 
 use crate::attrs::{
     ANIMATION_ELEMENTS, AttrKind, LibraryAttr, Reading, Refusal, classify, is_resource_attribute,
     link_resource,
 };
+use crate::escape::is_xml_char;
 use crate::names::{self, Namespace};
 use crate::references;
 use crate::url::{self, SCRIPT_SCHEMES};
 use crate::{
-    Context, DataHelp, DataRead, Fix, HtmlError, Interpolation, Item, Loc, Parsed, Resource,
-    Segment, TriggerHelp, VOID_ELEMENTS, WholeAttribute,
+    Context, DataHelp, DataRead, Fix, Grammar, HtmlError, Interpolation, Item, Loc, Parsed,
+    Resource, Segment, TriggerHelp, VOID_ELEMENTS, WholeAttribute,
 };
 
 /// Elements the spec no longer defines that browsers still treat as
@@ -35,8 +43,8 @@ const INTEGRATION_POINTS: [&str; 8] = [
     "mtext",
 ];
 
-/// Parses a template's HTML.
-pub fn parse(segments: &[Segment<'_>]) -> Parsed {
+/// Parses a template's markup in `grammar`.
+pub fn parse(segments: &[Segment<'_>], grammar: Grammar) -> Parsed {
     let mut units = Vec::new();
     for (segment, part) in segments.iter().enumerate() {
         match part {
@@ -65,6 +73,7 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
             range: 0..0,
         });
     let mut parser = Parser {
+        grammar,
         units,
         pos: 0,
         items: Vec::new(),
@@ -79,6 +88,9 @@ pub fn parse(segments: &[Segment<'_>]) -> Parsed {
         rel: None,
         unquoted: None,
     };
+    if grammar == Grammar::Xml {
+        parser.refuse_non_xml_characters();
+    }
     parser.run();
     parser.flush();
     Parsed {
@@ -117,6 +129,7 @@ enum ValuePart {
 }
 
 struct Parser {
+    grammar: Grammar,
     units: Vec<Unit>,
     pos: usize,
     items: Vec<Item>,
@@ -198,12 +211,19 @@ impl Parser {
                         continue;
                     }
                     let element = self.open.last().map(|o| o.name.clone()).unwrap_or_default();
-                    self.add_interpolation(segment, Context::Text, element, None, None);
+                    let context = match self.grammar {
+                        Grammar::Html => Context::Text,
+                        Grammar::Xml => Context::XmlText,
+                    };
+                    self.add_interpolation(segment, context, element, None, None);
                 }
                 Unit::Char { c: '<', .. } => self.markup(),
                 Unit::Char { c, .. } => {
                     if c == '&' {
                         self.check_reference(false);
+                    }
+                    if c == ']' && self.grammar == Grammar::Xml && self.looking_at("]]>") {
+                        self.refuse_cdata_end();
                     }
                     self.chunk.push(c);
                     self.pos += 1;
@@ -324,7 +344,11 @@ impl Parser {
     ) {
         self.flush();
         let resource = match attribute.as_deref() {
-            Some(attribute) if is_resource_attribute(&element, attribute) => Resource::Loaded,
+            Some(attribute)
+                if self.grammar == Grammar::Html && is_resource_attribute(&element, attribute) =>
+            {
+                Resource::Loaded
+            }
             _ => Resource::No,
         };
         self.items.push(Item::Interpolation(Interpolation {
@@ -385,9 +409,12 @@ impl Parser {
         if self.looking_at("<!doctype") {
             return self.doctype();
         }
+        if self.grammar == Grammar::Xml && self.char(1) == Some('?') {
+            return self.processing_instruction();
+        }
         match (self.char(1), self.unit(1)) {
             (Some('/'), _) => self.end_tag(),
-            (Some(c), _) if c.is_ascii_alphabetic() => self.start_tag(),
+            (Some(c), _) if self.starts_name(c) => self.start_tag(),
             (_, Some(Unit::Interpolation(segment))) => {
                 self.report_tag_name_interpolation(segment);
                 self.pos += 2;
@@ -422,35 +449,57 @@ impl Parser {
             e,
             "Element names are part of the template's structure, which is checked at compile time.",
         );
-        self.help(e, "choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`");
+        let help = match self.grammar {
+            Grammar::Html => {
+                "choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`"
+            }
+            Grammar::Xml => {
+                "choose between whole templates instead: `match (kind) { 'video' => xml`<video>…</video>`, else => xml`<image>…</image>` }`"
+            }
+        };
+        self.help(e, help);
     }
 
     fn start_tag(&mut self) {
+        let html = self.grammar == Grammar::Html;
         let lt = self.pos;
         self.pos += 1;
         let name_start = self.pos;
-        let written = self.take_while(is_name_char);
+        let written = self.take_while(self.name_char());
         let name_loc = self.loc(name_start, self.pos);
         if let Some(segment) = self.find_interpolation_at(0) {
             self.report_tag_name_interpolation(segment);
             self.pos += 1;
         }
-        let name = written.to_ascii_lowercase();
-        let parent_foreign = self.open.last().is_some_and(|o| {
-            o.foreign
-                && (!INTEGRATION_POINTS.contains(&o.name.as_str())
-                    || matches!(name.as_str(), "mglyph" | "malignmark"))
-        });
-        let foreign = parent_foreign || name == "svg" || name == "math";
-        let svg = name == "svg" || (parent_foreign && self.open.last().is_some_and(|o| o.svg));
+        // HTML's names are read in any case and written one way; XML's
+        // are exactly as written.
+        let name = if html {
+            written.to_ascii_lowercase()
+        } else {
+            written.clone()
+        };
+        let parent_foreign = html
+            && self.open.last().is_some_and(|o| {
+                o.foreign
+                    && (!INTEGRATION_POINTS.contains(&o.name.as_str())
+                        || matches!(name.as_str(), "mglyph" | "malignmark"))
+            });
+        let foreign = html && (parent_foreign || name == "svg" || name == "math");
+        let svg =
+            html && (name == "svg" || (parent_foreign && self.open.last().is_some_and(|o| o.svg)));
         let namespace = match (svg, foreign) {
             (true, _) => Namespace::Svg,
             (false, true) => Namespace::MathMl,
             (false, false) => Namespace::Html,
         };
-        let spelled = names::spell_element(&name, namespace);
-        let uppercase =
-            self.check_element_spelling(&written, &spelled, namespace, name_loc.clone(), true);
+        let (spelled, uppercase) = if html {
+            let spelled = names::spell_element(&name, namespace);
+            let uppercase =
+                self.check_element_spelling(&written, &spelled, namespace, name_loc.clone(), true);
+            (spelled, uppercase)
+        } else {
+            (written.clone(), None)
+        };
         self.chunk.push('<');
         self.chunk.push_str(&written);
         self.meta_content.clear();
@@ -470,7 +519,7 @@ impl Parser {
         let mut bare_end = None;
         let self_closing = loop {
             let space_start = self.pos;
-            let space = self.take_while(|c| c.is_whitespace());
+            let space = self.take_while(self.space());
             match self.unit(0) {
                 None if self.cut_short => return,
                 None => {
@@ -503,7 +552,7 @@ impl Parser {
                     self.report_attribute_name_interpolation(segment);
                     self.pos += 1;
                 }
-                Some(Unit::Char { c, .. }) if !is_attribute_name_char(c) => {
+                Some(Unit::Char { c, .. }) if !self.starts_attribute_name(c) => {
                     let start = self.pos;
                     self.pos += 1;
                     // A stray quoted string goes as a whole.
@@ -520,18 +569,29 @@ impl Parser {
                         at,
                         "unexpected here",
                     );
-                    self.note(e, "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.");
+                    let note = match self.grammar {
+                        Grammar::Html => {
+                            "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`."
+                        }
+                        Grammar::Xml => {
+                            "An attribute name starts with a letter or `_`, and holds letters, digits, `-`, `.`, `_`, and `:`; a tag ends at `>` or `/>`."
+                        }
+                    };
+                    self.note(e, note);
                 }
                 Some(Unit::Char { .. }) => self.attribute(&name, svg, namespace, space, &mut seen),
             }
         };
-        self.check_meta_content(&seen);
-        self.settle_link_href(&name, first_item);
-        self.finish_data_help(lt, &name, &seen);
+        if html {
+            self.check_meta_content(&seen);
+            self.settle_link_href(&name, first_item);
+            self.finish_data_help(lt, &name, &seen);
+        }
 
-        let void = VOID_ELEMENTS.contains(&name.as_str());
+        // XML has no void elements, and any element may close itself.
+        let void = html && VOID_ELEMENTS.contains(&name.as_str());
         if let Some(space_start) = self_closing {
-            if !void && !foreign {
+            if html && !void && !foreign {
                 let at = self.loc(self.pos - 2, self.pos);
                 let e = self.error(
                     "E0624",
@@ -568,6 +628,9 @@ impl Parser {
         // an interpolation there that starts with one would lose it: a
         // newline of the template's own goes first, for the browser to
         // drop.
+        if !html {
+            return;
+        }
         if matches!(name.as_str(), "pre" | "listing" | "textarea")
             && !foreign
             && self.find_interpolation_at(0).is_some()
@@ -750,8 +813,16 @@ impl Parser {
             locate_interpolation(segment),
             "this would choose the attribute",
         );
-        self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
-        self.help(e, "put each interpolation inside a quoted attribute value: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+        match self.grammar {
+            Grammar::Html => {
+                self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
+                self.help(e, "put each interpolation inside a quoted attribute value: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+            }
+            Grammar::Xml => {
+                self.note(e, "Attribute names are part of the document's structure, which is checked at compile time.");
+                self.help(e, "put each interpolation inside a quoted attribute value: `id=\"{id}\"`; for an attribute that's there or not, make its value `null` to leave it out: `rel=\"{rel}\"`");
+            }
+        }
     }
 
     /// One attribute, after the space before it.
@@ -763,15 +834,23 @@ impl Parser {
         space: String,
         seen: &mut Vec<(String, Loc)>,
     ) {
+        let html = self.grammar == Grammar::Html;
         let name_start = self.pos;
-        let written = self.take_while(is_attribute_name_char);
+        let written = match self.grammar {
+            Grammar::Html => self.take_while(is_attribute_name_char),
+            Grammar::Xml => self.take_while(is_xml_name_char),
+        };
         let name_loc = self.loc(name_start, self.pos);
         if let Some(segment) = self.find_interpolation_at(0) {
             self.report_attribute_name_interpolation(segment);
             self.pos += 1;
         }
-        self.check_attribute_spelling(&written, namespace, name_loc.clone());
-        let name = written.to_ascii_lowercase();
+        let name = if html {
+            self.check_attribute_spelling(&written, namespace, name_loc.clone());
+            written.to_ascii_lowercase()
+        } else {
+            written.clone()
+        };
         if let Some((_, first)) = seen.iter().find(|(n, _)| *n == name) {
             let first = first.clone();
             let e = self.error(
@@ -781,22 +860,29 @@ impl Parser {
                 "set again here",
             );
             self.secondary(e, first, "first set here");
-            self.note(e, "A browser keeps the first value and drops the second.");
+            let note = match self.grammar {
+                Grammar::Html => "A browser keeps the first value and drops the second.",
+                Grammar::Xml => "An XML parser refuses a document with an attribute set twice.",
+            };
+            self.note(e, note);
             self.errors[e].helps.push("remove one of them".into());
         }
-        seen.push((name.clone(), name_loc));
+        seen.push((name.clone(), name_loc.clone()));
 
         // `=` and the value, if there is one.
         let after_name = self.pos;
-        let between_space = self.take_while(|c| c.is_whitespace());
+        let between_space = self.take_while(self.space());
         if self.char(0) != Some('=') {
             self.pos = after_name;
             self.chunk.push_str(&space);
             self.chunk.push_str(&written);
+            if !html {
+                self.refuse_bare_attribute(&written, name_loc);
+            }
             return;
         }
         self.pos += 1;
-        let after_space = self.take_while(|c| c.is_whitespace());
+        let after_space = self.take_while(self.space());
         let between = format!("{between_space}={after_space}");
         match self.unit(0) {
             Some(Unit::Char {
@@ -829,7 +915,8 @@ impl Parser {
             }
             Some(Unit::Char { c, .. }) if c != '>' => {
                 let value_start = self.pos;
-                let value = self.take_while(|c| !c.is_whitespace() && c != '>');
+                let is_space = self.space();
+                let value = self.take_while(|c| !is_space(c) && c != '>');
                 self.unquoted = Some((value_start, self.pos));
                 self.chunk.push_str(&space);
                 self.chunk.push_str(&written);
@@ -894,7 +981,15 @@ impl Parser {
             at.clone(),
             "an unquoted value",
         );
-        self.note(e, "Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none.");
+        let note = match self.grammar {
+            Grammar::Html => {
+                "Templates quote every attribute value, so a value visibly ends at its closing quote. An attribute written without a value, as `disabled` is, needs none."
+            }
+            Grammar::Xml => {
+                "XML quotes every attribute value, so a value visibly ends at its closing quote."
+            }
+        };
+        self.note(e, note);
         // A `"` in the value takes the other quote, or a reference if it
         // has both.
         let quoted = match (value.contains('"'), value.contains('\'')) {
@@ -913,6 +1008,9 @@ impl Parser {
     /// reference a template can't have, with the fix that writes what it
     /// stands for.
     fn check_reference(&mut self, in_attribute: bool) {
+        if self.grammar == Grammar::Xml {
+            return self.check_xml_reference();
+        }
         let Some(refused) = references::find_refused(|i| self.char(1 + i), in_attribute) else {
             return;
         };
@@ -1010,6 +1108,17 @@ impl Parser {
                     if c == '&' {
                         self.check_reference(true);
                     }
+                    if c == '<' && self.grammar == Grammar::Xml {
+                        let at = self.loc(self.pos, self.pos + 1);
+                        let e = self.error(
+                            "E0627",
+                            format!("unexpected `<` in the value of `{written}`"),
+                            at.clone(),
+                            "write `&lt;` for the character",
+                        );
+                        self.note(e, "In XML, `<` is never written as itself in an attribute value; it's `&lt;`.");
+                        self.fix(e, "write `&lt;`", vec![(at, "&lt;".into())]);
+                    }
                     match parts.last_mut() {
                         Some(ValuePart::Literal(text)) => text.push(c),
                         _ => parts.push(ValuePart::Literal(c.to_string())),
@@ -1024,42 +1133,9 @@ impl Parser {
         }
         let value = quote_at + 1..self.pos - 1;
 
-        if matches!(name, "type" | "rel") {
-            let fixed = match parts.as_slice() {
-                [] => Some(String::new()),
-                [ValuePart::Literal(text)] => Some(text.clone()),
-                _ => None,
-            };
-            if name == "type" {
-                self.type_value = fixed;
-            } else {
-                self.rel = fixed;
-            }
-        }
-        let kind = classify(element, name, svg);
-        let contexts = match kind {
-            AttrKind::Refused(refusal) => {
-                for part in &parts {
-                    if let ValuePart::Interpolation(segment) = part {
-                        self.refused(refusal, *segment, element, written);
-                    }
-                }
-                None
-            }
-            AttrKind::Library(library) => {
-                self.library_contexts(library, value, parts.len(), element, written)
-            }
-            _ if self.scheme_refused(kind == AttrKind::Url, &parts, written) => None,
-            AttrKind::Url => self.url_contexts(&parts, written),
-            AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
-            AttrKind::MetaContent => {
-                self.meta_content
-                    .extend(parts.iter().filter_map(|part| match part {
-                        ValuePart::Interpolation(segment) => Some(*segment),
-                        ValuePart::Literal(_) => None,
-                    }));
-                Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>())
-            }
+        let contexts = match self.grammar {
+            Grammar::Html => self.html_contexts(element, svg, written, name, &parts, value),
+            Grammar::Xml => self.xml_contexts(written, &parts),
         };
         let whole = matches!(parts.as_slice(), [ValuePart::Interpolation(_)]);
         if let (true, Some(contexts), [ValuePart::Interpolation(segment)]) =
@@ -1099,6 +1175,84 @@ impl Parser {
             }
         }
         self.chunk.push(quote);
+    }
+
+    /// Each part's context in an XML attribute's value (`written`): a
+    /// namespace declaration is fixed text, and anything else is escaped
+    /// as an attribute value. `None` after refusing its interpolations.
+    fn xml_contexts(&mut self, written: &str, parts: &[ValuePart]) -> Option<Vec<Context>> {
+        if written != "xmlns" && !written.starts_with("xmlns:") {
+            return Some(vec![Context::XmlAttribute; parts.len()]);
+        }
+        let mut refused = false;
+        for part in parts {
+            if let ValuePart::Interpolation(segment) = part {
+                refused = true;
+                let e = self.error(
+                    "E0611",
+                    format!("an interpolation can't be in `{written}`"),
+                    locate_interpolation(*segment),
+                    "this would choose what the names under it mean",
+                );
+                self.note(e, "A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.");
+                self.help(
+                    e,
+                    &format!("write the namespace in the template, `{written}=\"https://…\"`, choosing between whole templates if it varies"),
+                );
+            }
+        }
+        (!refused).then(|| vec![Context::XmlAttribute; parts.len()])
+    }
+
+    /// Each part's context in an HTML attribute's value (units `value`):
+    /// by what the attribute is, on this element. `None` after refusing
+    /// its interpolations.
+    fn html_contexts(
+        &mut self,
+        element: &str,
+        svg: bool,
+        written: &str,
+        name: &str,
+        parts: &[ValuePart],
+        value: std::ops::Range<usize>,
+    ) -> Option<Vec<Context>> {
+        if matches!(name, "type" | "rel") {
+            let fixed = match parts {
+                [] => Some(String::new()),
+                [ValuePart::Literal(text)] => Some(text.clone()),
+                _ => None,
+            };
+            if name == "type" {
+                self.type_value = fixed;
+            } else {
+                self.rel = fixed;
+            }
+        }
+        let kind = classify(element, name, svg);
+        match kind {
+            AttrKind::Refused(refusal) => {
+                for part in parts {
+                    if let ValuePart::Interpolation(segment) = part {
+                        self.refused(refusal, *segment, element, written);
+                    }
+                }
+                None
+            }
+            AttrKind::Library(library) => {
+                self.library_contexts(library, value, parts.len(), element, written)
+            }
+            _ if self.scheme_refused(kind == AttrKind::Url, parts, written) => None,
+            AttrKind::Url => self.url_contexts(parts, written),
+            AttrKind::Plain => Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>()),
+            AttrKind::MetaContent => {
+                self.meta_content
+                    .extend(parts.iter().filter_map(|part| match part {
+                        ValuePart::Interpolation(segment) => Some(*segment),
+                        ValuePart::Literal(_) => None,
+                    }));
+                Some(parts.iter().map(|_| Context::Attribute).collect::<Vec<_>>())
+            }
+        }
     }
 
     /// Refuses the interpolations in a value that starts with a fixed
@@ -1861,6 +2015,7 @@ impl Parser {
     }
 
     fn end_tag(&mut self) {
+        let html = self.grammar == Grammar::Html;
         let lt = self.pos;
         self.pos += 2;
         if let Some(segment) = self.find_interpolation_at(0) {
@@ -1870,7 +2025,7 @@ impl Parser {
             return;
         }
         let name_start = self.pos;
-        let written = self.take_while(is_name_char);
+        let written = self.take_while(self.name_char());
         if written.is_empty() {
             let at = self.loc(lt, lt + 2);
             let e = self.error(
@@ -1892,7 +2047,7 @@ impl Parser {
             self.report_tag_name_interpolation(segment);
             self.pos += 1;
         }
-        let space = self.take_while(|c| c.is_whitespace());
+        let space = self.take_while(self.space());
         match self.unit(0) {
             Some(Unit::Char { c: '>', .. }) => self.pos += 1,
             None => {
@@ -1922,9 +2077,13 @@ impl Parser {
             }
         }
         let whole = self.loc(lt, self.pos);
-        let name = written.to_ascii_lowercase();
+        let name = if html {
+            written.to_ascii_lowercase()
+        } else {
+            written.clone()
+        };
 
-        if VOID_ELEMENTS.contains(&name.as_str()) {
+        if html && VOID_ELEMENTS.contains(&name.as_str()) {
             let e = self.error(
                 "E0623",
                 format!("`<{name}>` is a void element and has no end tag"),
@@ -1946,6 +2105,26 @@ impl Parser {
                 whole.clone(),
                 "nothing to close",
             );
+            // XML's names are case-sensitive: `<Entry>` isn't closed by
+            // `</entry>`, and the fix is the start tag's spelling.
+            let other_case = (!html)
+                .then(|| {
+                    self.open
+                        .last()
+                        .filter(|o| o.name.eq_ignore_ascii_case(&name))
+                        .map(|o| (o.name.clone(), o.loc.clone()))
+                })
+                .flatten();
+            if let Some((open, open_loc)) = other_case {
+                self.secondary(e, open_loc, &format!("`<{open}>` opened here"));
+                self.note(e, "XML names are case-sensitive, so an end tag is spelled exactly as its start tag.");
+                self.fix(e, &format!("write `</{open}>`"), vec![(name_loc, open)]);
+                // Closed, as the fix spells it, so it isn't reported as
+                // never closed too.
+                self.open.pop();
+                self.chunk.push_str(&format!("</{written}{space}>"));
+                return;
+            }
             self.note(e, "Every end tag needs a start tag earlier in the same template; a template can't close an element opened in another.");
             self.fix(
                 e,
@@ -1975,6 +2154,9 @@ impl Parser {
             );
         }
         let open = self.open.drain(index..).next().expect("the element");
+        if !html {
+            return;
+        }
         match open.uppercase {
             Some(e) if self.errors[e].code == "E0626" => {
                 if let Some(fix) = &mut self.errors[e].fix {
@@ -2041,6 +2223,30 @@ impl Parser {
             }
         }
         self.chunk.push_str("-->");
+        if self.grammar == Grammar::Xml {
+            let problem = if content.contains("--") {
+                Some("contains `--`")
+            } else if content.ends_with('-') {
+                Some("ends with `-`, which makes `--->`")
+            } else {
+                None
+            };
+            if let Some(problem) = problem {
+                let at = self.loc(content_start.min(self.pos - 3), self.pos);
+                let e = self.error(
+                    "E0629",
+                    format!("the comment {problem}"),
+                    at,
+                    "in this comment",
+                );
+                self.note(e, "An XML comment can't contain `--` or end with `-`: a parser refuses the document.");
+                self.help(
+                    e,
+                    "reword the comment, with `-` written once at a time and not last",
+                );
+            }
+            return;
+        }
         let problem = if content.starts_with('>') || content.starts_with("->") {
             Some("starts with `>` or `->`, which ends it at once")
         } else if content.contains("<!--") {
@@ -2066,6 +2272,9 @@ impl Parser {
     }
 
     fn cdata(&mut self) {
+        if self.grammar == Grammar::Xml {
+            return self.xml_cdata();
+        }
         let start = self.pos;
         let at = self.loc(start, start + 9);
         let e = self.error(
@@ -2086,6 +2295,9 @@ impl Parser {
     }
 
     fn doctype(&mut self) {
+        if self.grammar == Grammar::Xml {
+            return self.refuse_doctype();
+        }
         loop {
             match self.unit(0) {
                 None => {
@@ -2122,6 +2334,351 @@ impl Parser {
         }
     }
 
+    // ---- the grammars ----
+
+    /// Whether `c` after `<` starts an element's name.
+    fn starts_name(&self, c: char) -> bool {
+        match self.grammar {
+            Grammar::Html => c.is_ascii_alphabetic(),
+            Grammar::Xml => is_xml_name_start(c),
+        }
+    }
+
+    /// What an element's name is made of, after its first character.
+    fn name_char(&self) -> fn(char) -> bool {
+        match self.grammar {
+            Grammar::Html => is_name_char,
+            Grammar::Xml => is_xml_name_char,
+        }
+    }
+
+    /// Whether `c` starts an attribute's name in a start tag.
+    fn starts_attribute_name(&self, c: char) -> bool {
+        match self.grammar {
+            Grammar::Html => is_attribute_name_char(c),
+            Grammar::Xml => is_xml_name_start(c),
+        }
+    }
+
+    /// The white space between a tag's parts: XML's is a space, tab,
+    /// line feed, and carriage return only.
+    fn space(&self) -> fn(char) -> bool {
+        match self.grammar {
+            Grammar::Html => char::is_whitespace,
+            Grammar::Xml => is_xml_space,
+        }
+    }
+
+    /// In XML, at an `&` in text or an attribute value: reports one that
+    /// doesn't start one of XML's references. A name other than XML's
+    /// five is refused as HTML's are, with the character it stands for.
+    fn check_xml_reference(&mut self) {
+        let mut name = String::new();
+        let mut length = 1;
+        while let Some(c) = self.char(length) {
+            if c == ';' || !(is_xml_name_char(c) || (length == 1 && c == '#')) {
+                break;
+            }
+            name.push(c);
+            length += 1;
+        }
+        let closed = self.char(length) == Some(';');
+        if closed && let Some(number) = name.strip_prefix('#') {
+            let value = match number.strip_prefix('x') {
+                Some(hex) if !hex.is_empty() && hex.chars().all(|c| c.is_ascii_hexdigit()) => {
+                    u32::from_str_radix(hex, 16).ok()
+                }
+                Some(_) => None,
+                None if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) => {
+                    number.parse().ok()
+                }
+                None => None,
+            };
+            match value.map(char::from_u32) {
+                Some(Some(c)) if is_xml_char(c) => return,
+                Some(_) => {
+                    let at = self.loc(self.pos, self.pos + length + 1);
+                    let e = self.error(
+                        "E0613",
+                        format!("`&{name};` is a character XML can't hold"),
+                        at,
+                        "no XML document may hold this",
+                    );
+                    self.note_non_xml_character(e);
+                    self.help(e, &format!("remove `&{name};`"));
+                    return;
+                }
+                // `&#x;` and the like aren't references: a bare `&`.
+                None => {}
+            }
+        }
+        if closed && !name.starts_with('#') && !name.is_empty() {
+            if references::XML_ENTITIES.iter().any(|(xml, _)| *xml == name) {
+                return;
+            }
+            let written = format!("&{name};");
+            let at = self.loc(self.pos, self.pos + length + 1);
+            let general = "XML's only named references are its five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`. A template is UTF-8, so a character is written as itself, and a numeric reference, `&#160;`, writes one that's invisible or hard to type.";
+            match references::find_named(&name) {
+                Some(text) => {
+                    let replacement = references::write_replacement(text);
+                    let e = self.error(
+                        "E0619",
+                        format!("write `{replacement}`, not the named reference `{written}`"),
+                        at.clone(),
+                        "a named character reference",
+                    );
+                    self.note(e, general);
+                    self.fix(
+                        e,
+                        &format!("write `{replacement}`"),
+                        vec![(at, replacement.clone())],
+                    );
+                }
+                None => {
+                    let e = self.error(
+                        "E0619",
+                        format!("`{written}` isn't a character reference"),
+                        at.clone(),
+                        "names no character",
+                    );
+                    self.note(e, general);
+                    let literal = format!("&amp;{name};");
+                    self.fix(
+                        e,
+                        &format!("write `{literal}` for the text `{written}`"),
+                        vec![(at, literal)],
+                    );
+                }
+            }
+            return;
+        }
+        let at = self.loc(self.pos, self.pos + 1);
+        let e = self.error(
+            "E0607",
+            "a `&` that doesn't start a reference".into(),
+            at.clone(),
+            "write `&amp;` for the character",
+        );
+        self.note(e, "In XML, `&` always starts a reference such as `&amp;` or `&#160;`, so the character itself is written `&amp;`.");
+        self.fix(e, "write `&amp;`", vec![(at, "&amp;".into())]);
+    }
+
+    /// At `]]>` in XML text.
+    fn refuse_cdata_end(&mut self) {
+        let at = self.loc(self.pos, self.pos + 3);
+        let gt = self.loc(self.pos + 2, self.pos + 3);
+        let e = self.error(
+            "E0608",
+            "`]]>` in text".into(),
+            at,
+            "this ends a CDATA section",
+        );
+        self.note(
+            e,
+            "In XML, `]]>` only ends a CDATA section, so in text its `>` is written `&gt;`.",
+        );
+        self.fix(e, "write `]]&gt;`", vec![(gt, "&gt;".into())]);
+    }
+
+    /// Reports each character in the template's text that XML can't hold.
+    fn refuse_non_xml_characters(&mut self) {
+        for i in 0..self.units.len() {
+            if let Unit::Char { c, .. } = self.units[i]
+                && !is_xml_char(c)
+            {
+                let at = self.loc(i, i + 1);
+                let e = self.error(
+                    "E0613",
+                    format!("U+{:04X} is a character XML can't hold", c as u32),
+                    at,
+                    "no XML document may hold this",
+                );
+                self.note_non_xml_character(e);
+                self.help(e, "remove it");
+            }
+        }
+    }
+
+    fn note_non_xml_character(&mut self, error: usize) {
+        self.note(error, "XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.");
+    }
+
+    /// In XML, an attribute written without a value, `<a b>`.
+    fn refuse_bare_attribute(&mut self, written: &str, at: Loc) {
+        let e = self.error(
+            "E0612",
+            format!("attribute `{written}` needs a value"),
+            at,
+            "no value",
+        );
+        self.note(e, "XML has no attribute without a value. One that's there or not is an interpolation that is its whole value: `null` leaves it out.");
+        self.help(
+            e,
+            &format!("give it a value, `{written}=\"…\"`, or remove it"),
+        );
+    }
+
+    /// In XML, at `<?`: a processing instruction, written as it is,
+    /// unless it's the XML declaration, which `toBytes` writes.
+    fn processing_instruction(&mut self) {
+        let start = self.pos;
+        let target: String = (2..)
+            .map_while(|i| self.char(i).filter(|&c| is_xml_name_char(c)))
+            .collect();
+        if target.is_empty() {
+            // Not an instruction: a `<` to write `&lt;`.
+            let at = self.loc(start, start + 1);
+            let e = self.error(
+                "E0627",
+                "unexpected `<` in text".into(),
+                at.clone(),
+                "this starts a tag",
+            );
+            self.note(
+                e,
+                "In text, `<` must be written `&lt;` so it can't be read as a tag.",
+            );
+            self.fix(e, "write `&lt;`", vec![(at, "&lt;".into())]);
+            self.chunk.push('<');
+            self.pos += 1;
+            return;
+        }
+        let declaration = target.eq_ignore_ascii_case("xml");
+        let mut text = String::new();
+        loop {
+            if self.looking_at("?>") {
+                self.pos += 2;
+                text.push_str("?>");
+                break;
+            }
+            match self.unit(0) {
+                None => {
+                    self.cut_short = true;
+                    let at = self.loc(start, start + 2 + target.chars().count());
+                    let e = self.error(
+                        "E0647",
+                        format!("`<?{target}` is never finished"),
+                        at,
+                        "opened here",
+                    );
+                    self.note(
+                        e,
+                        "A processing instruction ends at `?>`; the template ended first.",
+                    );
+                    self.help(e, "end it with `?>`");
+                    return;
+                }
+                Some(Unit::Interpolation(segment)) => {
+                    let e = self.error(
+                        "E0639",
+                        "an interpolation can't be inside a processing instruction".into(),
+                        locate_interpolation(segment),
+                        "inside `<? … ?>`",
+                    );
+                    self.note(e, "A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.");
+                    self.help(
+                        e,
+                        "remove the interpolation, or move it into an element's text or an attribute value",
+                    );
+                    self.pos += 1;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    text.push(c);
+                    self.pos += 1;
+                }
+            }
+        }
+        if declaration {
+            let at = self.loc(start, self.pos);
+            let e = self.error(
+                "E0610",
+                "an `xml` template can't have an XML declaration".into(),
+                at.clone(),
+                "`toBytes` writes this",
+            );
+            self.note(e, "`toBytes` writes `<?xml version=\"1.0\" encoding=\"UTF-8\"?>` at the start of the document, so a declaration in a template would come twice, or in the middle of it.");
+            self.fix(e, "remove the declaration", vec![(at, String::new())]);
+            return;
+        }
+        self.chunk.push_str(&text);
+    }
+
+    /// In XML, at `<![CDATA[`: a section of text written as it is, up to
+    /// `]]>`.
+    fn xml_cdata(&mut self) {
+        let start = self.pos;
+        self.pos += 9;
+        self.chunk.push_str("<![CDATA[");
+        loop {
+            if self.looking_at("]]>") {
+                self.pos += 3;
+                self.chunk.push_str("]]>");
+                return;
+            }
+            match self.unit(0) {
+                None => {
+                    self.cut_short = true;
+                    let at = self.loc(start, start + 9);
+                    let e = self.error(
+                        "E0647",
+                        "the CDATA section is never finished".into(),
+                        at,
+                        "opened here",
+                    );
+                    self.note(
+                        e,
+                        "A CDATA section ends at `]]>`; the template ended first.",
+                    );
+                    self.help(e, "end it with `]]>`");
+                    return;
+                }
+                Some(Unit::Interpolation(segment)) => {
+                    let e = self.error(
+                        "E0639",
+                        "an interpolation can't be inside a CDATA section".into(),
+                        locate_interpolation(segment),
+                        "inside `<![CDATA[ … ]]>`",
+                    );
+                    self.note(e, "A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.");
+                    self.help(
+                        e,
+                        "move the interpolation out of the CDATA section, into the element's text, where it's escaped",
+                    );
+                    self.pos += 1;
+                }
+                Some(Unit::Char { c, .. }) => {
+                    self.chunk.push(c);
+                    self.pos += 1;
+                }
+            }
+        }
+    }
+
+    /// In XML, at `<!DOCTYPE`: refused, and read past, `[…]` and all.
+    fn refuse_doctype(&mut self) {
+        let start = self.pos;
+        let mut depth = 0usize;
+        while let Some(unit) = self.unit(0) {
+            self.pos += 1;
+            match unit {
+                Unit::Char { c: '[', .. } => depth += 1,
+                Unit::Char { c: ']', .. } => depth = depth.saturating_sub(1),
+                Unit::Char { c: '>', .. } if depth == 0 => break,
+                _ => {}
+            }
+        }
+        let at = self.loc(start, start + 9);
+        let e = self.error(
+            "E0609",
+            "an `xml` template can't have a `<!DOCTYPE>`".into(),
+            at,
+            "a document type declaration",
+        );
+        self.note(e, "A document type can declare entities, which whoever reads the document would expand, so Skate writes XML without one.");
+        self.help(e, "remove the `<!DOCTYPE …>`: `toBytes` writes the XML declaration, and a document needs nothing else before its root element");
+    }
+
     /// Elements still open at the end of the template.
     fn unclosed(&mut self) {
         if self.cut_short {
@@ -2136,7 +2693,9 @@ impl Parser {
                 open.loc,
                 "opened here",
             );
-            if OBSOLETE_VOID.contains(&name.as_str()) {
+            if self.grammar == Grammar::Xml {
+                self.note(e, &format!("Every element needs its end tag in the same template, or closes itself: `<{name} />`."));
+            } else if OBSOLETE_VOID.contains(&name.as_str()) {
                 self.note(e, &format!("`<{name}>` is obsolete: current HTML has no such element, so it isn't void here and needs an end tag."));
             } else {
                 self.note(e, "Every element except the void elements (`br`, `img`, `input`, …) needs its end tag in the same template; Skate never infers one.");
@@ -2189,6 +2748,39 @@ fn locate_interpolation(segment: usize) -> Loc {
         segment,
         range: 0..0,
     }
+}
+
+/// XML's `NameStartChar`, but `:`: a name that starts with one has an
+/// empty prefix, which namespaces don't allow.
+fn is_xml_name_start(c: char) -> bool {
+    matches!(c,
+        'A'..='Z'
+        | '_'
+        | 'a'..='z'
+        | '\u{C0}'..='\u{D6}'
+        | '\u{D8}'..='\u{F6}'
+        | '\u{F8}'..='\u{2FF}'
+        | '\u{370}'..='\u{37D}'
+        | '\u{37F}'..='\u{1FFF}'
+        | '\u{200C}'..='\u{200D}'
+        | '\u{2070}'..='\u{218F}'
+        | '\u{2C00}'..='\u{2FEF}'
+        | '\u{3001}'..='\u{D7FF}'
+        | '\u{F900}'..='\u{FDCF}'
+        | '\u{FDF0}'..='\u{FFFD}'
+        | '\u{10000}'..='\u{EFFFF}')
+}
+
+/// XML's `NameChar`.
+fn is_xml_name_char(c: char) -> bool {
+    is_xml_name_start(c)
+        || matches!(c,
+            ':' | '-' | '.' | '0'..='9' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')
+}
+
+/// XML's white space, `S`.
+fn is_xml_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
 }
 
 fn is_name_char(c: char) -> bool {

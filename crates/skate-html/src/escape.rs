@@ -1,5 +1,6 @@
 //! The escaping tables: one per interpolation context, applied when a
-//! template is built or rendered. Nothing else in Skate escapes HTML.
+//! template is built or rendered. Nothing else in Skate escapes HTML or
+//! XML.
 
 use crate::Context;
 use crate::url::is_safe_url;
@@ -31,8 +32,42 @@ pub fn escape(context: Context, value: &str, out: &mut String) -> Option<()> {
             escape_text(&part, out);
         }
         Context::JsonScript => escape_json(value, out),
+        Context::XmlText => escape_xml(value, false, out),
+        Context::XmlAttribute => escape_xml(value, true, out),
     }
     Some(())
+}
+
+/// XML element content (`in_attribute` false) and quoted attribute
+/// values: [`escape_text`]'s table, and also a carriage return as
+/// `&#13;`, which a parser would otherwise read as a line feed, and in an
+/// attribute a tab and a line feed as `&#9;` and `&#10;`, which it would
+/// otherwise read as spaces. A character XML 1.0 can't hold in any
+/// spelling (a control character other than tab, line feed, and carriage
+/// return; U+FFFE; U+FFFF) becomes U+FFFD.
+fn escape_xml(value: &str, in_attribute: bool, out: &mut String) {
+    for c in value.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&#34;"),
+            '\'' => out.push_str("&#39;"),
+            '\r' => out.push_str("&#13;"),
+            '\t' if in_attribute => out.push_str("&#9;"),
+            '\n' if in_attribute => out.push_str("&#10;"),
+            c if !is_xml_char(c) => out.push('\u{FFFD}'),
+            c => out.push(c),
+        }
+    }
+}
+
+/// Whether XML 1.0 can hold `c` at all: its `Char` production. A Rust
+/// `char` is never a surrogate, so what's left out is the control
+/// characters but tab, line feed, and carriage return, and U+FFFE and
+/// U+FFFF.
+pub(crate) fn is_xml_char(c: char) -> bool {
+    matches!(c, '\t' | '\n' | '\r' | '\u{20}'..='\u{FFFD}' | '\u{10000}'..)
 }
 
 /// JSON text for a `<script>`'s body: `<`, `>` and `&` (so nothing in it
@@ -129,6 +164,37 @@ mod tests {
         assert_eq!(run(Context::Text, "a\u{2028}é€"), "a\u{2028}é€");
         // Not idempotent, deliberately: escaped twice is shown escaped.
         assert_eq!(run(Context::Text, "&amp;"), "&amp;amp;");
+    }
+
+    #[test]
+    fn xml_tables() {
+        // Every character either table changes, between text both leave
+        // alone: the content table keeps a tab and a line feed, which the
+        // attribute table writes as references.
+        let all = "a&<>\"'\t\n\r\0\u{B}\u{1F}\u{FFFE}\u{FFFF}\u{7F}\u{FFFD}\u{10000}é]]>";
+        assert_eq!(
+            run(Context::XmlText, all),
+            "a&amp;&lt;&gt;&#34;&#39;\t\n&#13;\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{7F}\u{FFFD}\u{10000}é]]&gt;"
+        );
+        assert_eq!(
+            run(Context::XmlAttribute, all),
+            "a&amp;&lt;&gt;&#34;&#39;&#9;&#10;&#13;\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{FFFD}\u{7F}\u{FFFD}\u{10000}é]]&gt;"
+        );
+        // Not idempotent, as HTML's isn't.
+        assert_eq!(run(Context::XmlText, "&amp;"), "&amp;amp;");
+    }
+
+    /// The five characters both languages escape are written alike, so a
+    /// value means the same in either.
+    #[test]
+    fn xml_shares_htmls_table() {
+        for (html, xml) in [
+            (Context::Text, Context::XmlText),
+            (Context::Attribute, Context::XmlAttribute),
+        ] {
+            let shared = "Fish & <chips> \"said\" 'she' é";
+            assert_eq!(run(html, shared), run(xml, shared));
+        }
     }
 
     #[test]

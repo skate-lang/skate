@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `xml` template has no void elements: `<br>` needs an end tag, or closes itself"
+---
+error[E0620]: `<br>` is never closed
+  ╭▸ src/index.sk8:7:22
+  │
+7 │ constant line = xml`<br>`;
+  │                      ━━ opened here
+  │
+  ╰ note: Every element needs its end tag in the same template, or closes itself: `<br />`.
+help: add `</br>` at the end
+  ╭╴
+7 │ constant line = xml`<br></br>`;
+  ╰╴                        +++++

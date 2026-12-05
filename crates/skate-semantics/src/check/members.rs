@@ -583,13 +583,13 @@ impl Checker<'_> {
         ));
     }
 
-    /// Whether a value is a template of any language: text, a query or a
-    /// page, with or without open placeholders.
+    /// Whether a value is a template of any language: text, a query, a
+    /// page, or XML, with or without open placeholders.
     fn is_template(&self, ty: TypeId) -> bool {
         ty == self.sig.types.string
             || matches!(
                 self.sig.types.kind(ty),
-                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Sql(_)
+                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Xml(_) | TypeKind::Sql(_)
             )
     }
 
@@ -1496,6 +1496,7 @@ impl Checker<'_> {
             // would only get in the way here.
             let type_name = match self.sig.types.kind(receiver_ty) {
                 TypeKind::Html(_) => "Html",
+                TypeKind::Xml(_) => "Xml",
                 TypeKind::Sql(_) => "Sql",
                 _ => "Text",
             };
@@ -1569,20 +1570,19 @@ impl Checker<'_> {
                 item,
             );
         }
-        // Pages join with a page between them, never with text, which
-        // would go in as markup unescaped.
+        // Pages join with a page between them, and XML with XML, never
+        // with text, which would go in as markup unescaped.
         if name == "join"
             && let TypeKind::Array(item) = *self.sig.types.kind(receiver_ty)
-            && let TypeKind::Html(_) = self.sig.types.kind(item)
+            && let Some((language @ (Language::Html | Language::Xml), _)) =
+                Language::of(&self.sig.types, item)
             && let [separator] = args
         {
-            let html = self
-                .sig
-                .types
-                .intern(TypeKind::Html(self.sig.types.empty_record));
+            let empty = self.sig.types.empty_record;
+            let markup = language.ty(&mut self.sig.types, empty);
             let separator_node = separator;
             let separator = self.infer(separator_node);
-            if separator.ty != html && !self.sig.types.involves_error(separator.ty) {
+            if separator.ty != markup && !self.sig.types.involves_error(separator.ty) {
                 let shown = self.sig.types.display(separator.ty);
                 let literal = (separator_node.kind() == LITERAL)
                     .then(|| match &separator.kind {
@@ -1590,11 +1590,12 @@ impl Checker<'_> {
                         _ => None,
                     })
                     .flatten();
-                self.analysis.diagnostics.push(errors::html_separator(
+                self.analysis.diagnostics.push(errors::markup_separator(
                     file,
                     trimmed_range(separator_node),
                     &shown,
                     literal.as_deref(),
+                    language.label(),
                 ));
                 return self.error_expr(node);
             }

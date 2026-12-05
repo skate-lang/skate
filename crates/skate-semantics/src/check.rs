@@ -3139,27 +3139,32 @@ impl Checker<'_> {
             }
             // A page where text is wanted: a text template shows its
             // markup.
-            (TypeKind::Html(params), _)
+            (TypeKind::Html(params) | TypeKind::Xml(params), _)
                 if expected == types.string && params == types.empty_record =>
             {
-                errors::Shape::MarkupToText { text }
+                errors::Shape::MarkupToText {
+                    text,
+                    label: markup_label(types.kind(found)),
+                }
             }
-            // Text where a page is wanted: never markup, but escaped in an
-            // `html` template.
-            (TypeKind::Literal(Lit::String(_)), TypeKind::Html(params))
+            // Text where markup is wanted: never markup, but escaped in an
+            // `html` or `xml` template.
+            (TypeKind::Literal(Lit::String(_)), TypeKind::Html(params) | TypeKind::Xml(params))
                 if params == types.empty_record =>
             {
                 errors::Shape::TextToMarkup {
                     text,
                     literal: node.kind() == LITERAL,
+                    label: markup_label(types.kind(expected)),
                 }
             }
-            (_, TypeKind::Html(params))
+            (_, TypeKind::Html(params) | TypeKind::Xml(params))
                 if found == types.string && params == types.empty_record =>
             {
                 errors::Shape::TextToMarkup {
                     text,
                     literal: node.kind() == LITERAL,
+                    label: markup_label(types.kind(expected)),
                 }
             }
             // A number written where only text values fit: another
@@ -4175,7 +4180,7 @@ impl Checker<'_> {
             && op == PLUS
             && matches!(
                 types.kind(lt),
-                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Bytes
+                TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Xml(_) | TypeKind::Bytes
             )
         {
             lt
@@ -4432,8 +4437,8 @@ impl Checker<'_> {
         let Some(label) = node.children().find(|c| c.kind() == NAME_REF) else {
             return self.text_template(node);
         };
-        if self.is_html_label(&label) {
-            return self.html_template(node);
+        if let Some(language) = self.find_markup_label(&label) {
+            return self.markup_template(node, language);
         }
         if self.is_sql_label(&label) {
             return self.sql_template(node);
@@ -7164,6 +7169,7 @@ impl Checker<'_> {
             TypeKind::Param(p) | TypeKind::TypeArg(p) => *p == param,
             TypeKind::Text(t)
             | TypeKind::Html(t)
+            | TypeKind::Xml(t)
             | TypeKind::Sql(t)
             | TypeKind::Array(t)
             | TypeKind::Set(t)
@@ -7369,6 +7375,7 @@ impl Checker<'_> {
             | (TypeKind::Iterator(p), TypeKind::Iterator(a))
             | (TypeKind::Text(p), TypeKind::Text(a))
             | (TypeKind::Html(p), TypeKind::Html(a))
+            | (TypeKind::Xml(p), TypeKind::Xml(a))
             | (TypeKind::Sql(p), TypeKind::Sql(a)) => self.bind(p, a, bound),
             (TypeKind::Map(pk, pv), TypeKind::Map(ak, av))
             | (TypeKind::Result(pk, pv), TypeKind::Result(ak, av)) => {
@@ -8302,6 +8309,16 @@ fn settled(value: &Expr) -> bool {
             | ExprKind::TypeArg(_)
             | ExprKind::EmbeddedFile(_)
     )
+}
+
+/// The label of the template that makes a markup type: `xml` for `Xml`,
+/// `html` otherwise.
+fn markup_label(kind: &TypeKind) -> &'static str {
+    if matches!(kind, TypeKind::Xml(_)) {
+        "xml"
+    } else {
+        "html"
+    }
 }
 
 #[cfg(test)]

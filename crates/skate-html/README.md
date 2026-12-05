@@ -1,13 +1,26 @@
 # skate-html
 
-HTML templates: the strict parser, interpolation contexts, escaping tables and URL
-check behind `` html`<li>{user.name}</li>` ``.
+Markup templates: the strict parser for both grammars, interpolation
+contexts, escaping tables, URL check, and the XML document check behind
+`` html`<li>{user.name}</li>` `` and `` xml`<loc>{url}</loc>` ``.
+
+One engine reads two grammars ([`Grammar`](src/lib.rs)). XML's is the
+core both share: elements that close in order, quoted attributes set
+once, XML's five named references, interpolations in element content and
+attribute values. HTML's is that core plus void elements, attributes
+without a value, raw-text elements, names in one case, and the places a
+browser reads a URL or runs a script; XML adds processing instructions,
+CDATA sections, and its own refusals. In `src/parse.rs` the HTML-only
+paths say `Grammar::Html` and the XML-only ones `Grammar::Xml`;
+everything else runs for both, and `tests/parse.rs`'s
+`the_core_is_the_same_in_both_grammars` (with `skate-program`'s
+`tests/markup_core.rs`, end to end) holds the two to the same core.
 
 ## What it's for
 
-When the checker meets an `html` template, it hands the template's text to
-this crate as a list of literal pieces and interpolations. [`parse`](src/parse.rs)
-reads the HTML with a strict parser that follows HTML's writing rules and
+When the checker meets an `html` or `xml` template, it hands the template's text to
+this crate as a list of literal pieces and interpolations, with the grammar. [`parse`](src/parse.rs)
+reads the markup with a strict parser that follows HTML's writing rules and
 never repairs markup the way a browser does, and decides each interpolation's
 *context*: element text, the content of `<textarea>`/`<title>`, a quoted
 attribute value, a part of a URL, or the whole body of a JSON `<script>`.
@@ -17,9 +30,12 @@ code) is an error, with the help and fix the checker turns into a
 diagnostic.
 
 When the program runs, each interpolation's value is escaped for its context with
-[`escape`](src/escape.rs). These tables are the only HTML escaping in
+[`escape`](src/escape.rs). These tables are the only HTML and XML escaping in
 Skate: everything that writes HTML (templates, translated messages,
-Markdown, the server's error page) goes through them.
+Markdown, the server's error page) goes through them. An XML document's
+own rules (one root element, every namespace prefix declared around its
+use) are checked by [`check_document`](src/document.rs) when
+`@skate.xml`'s `toBytes` makes the document.
 
 The crate knows nothing else about Skate. It has no Skate dependency at
 all: a template is a slice of `Segment`s, and errors point into it by
@@ -69,7 +85,7 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-v
 | `skate-bytecode` | `Code::slots` (`src/code.rs`) holds every template's `Slot`s, by `SlotId` |
 | `skate-compile` | deduplicates `Slot`s into `code.slots` (`src/lib.rs`) |
 | `skate-vm` | `write_slot` in `src/vm.rs` turns a `Value` into a `Fill` and calls `Slot::write`; a blocked URL is recorded for the host to log |
-| `skate-std` | `src/html.rs` (`ResourceUrl.fromString`) and `src/http.rs` use `url_scheme` and `names_other_site`; `src/markdown.rs` escapes link and image URLs and text with `escape` and `escape_text` |
+| `skate-std` | `src/html.rs` (`ResourceUrl.fromString`) and `src/http.rs` use `url_scheme` and `names_other_site`; `src/markdown.rs` escapes link and image URLs and text with `escape` and `escape_text`; `src/xml.rs` (`toBytes`) calls `check_document` |
 | `skate-serve` | `src/problem.rs` escapes the text of the error page it writes with `escape_text` |
 
 So every binary that checks or runs a program (`skate-check`, `skate-run`,
@@ -88,6 +104,9 @@ Read in this order:
    are data rather than text because only the caller knows each interpolation's
    expression and the tag's source text. `VOID_ELEMENTS` is here too.
 2. **`src/escape.rs`**: the tables. `escape` dispatches on `Context`;
+   `escape_xml` is XML's content and attribute tables (HTML's five, a
+   carriage return as `&#13;`, in an attribute a tab and a line feed as
+   `&#9;` and `&#10;`, and a character XML can't hold as U+FFFD);
    `escape_text` is the one table for element text and attribute values
    (`& < > " '`, and NUL to U+FFFD); a whole URL is scheme-checked by
    `is_safe_url` and written as `BLOCKED_URL` (`about:invalid#blocked`)
@@ -170,15 +189,23 @@ Read in this order:
 
 ## Testing it
 
-- **Unit tests** in `src/escape.rs` (with the snapshot
+- **`tests/xml_oracle.rs`**: XML's oracle. Payloads go into content and
+  attribute values, and `roxmltree` (a dev-dependency) reads the result
+  back: the same elements, each value as written (U+FFFD for what XML
+  can't hold). `check_document` is held to the same parser on documents
+  both accept and both refuse.
+- **Unit tests** in `src/document.rs`, `src/escape.rs` (with the snapshot
   `src/snapshots/skate_html__escape__tests__text_table.snap`),
   `src/url.rs` (`agrees_with_the_url_parser` holds `scheme` to the `url`
   crate) and `src/attrs.rs`.
 - **`tests/parse.rs`**: two lists of templates written with `{}` for each
   interpolation, `accepted` and `rejected`, each printed (items, contexts, errors
   with their notes, helps and fixes) into one snapshot,
-  `tests/snapshots/parse__accepted.snap` and `parse__rejected.snap`.
-  `make bless` rewrites them; read the diff.
+  `tests/snapshots/parse__accepted.snap` and `parse__rejected.snap`;
+  `xml_accepted` and `xml_rejected` are XML's, and
+  `the_core_is_the_same_in_both_grammars` runs one list in both grammars,
+  with each case's codes written by hand. `make bless` rewrites the
+  snapshots; read the diff.
 - **`tests/oracle.rs`**: the security oracle. Each payload in `PAYLOADS`
   goes into an interpolation of each context, and html5ever (`markup5ever_rcdom`)
   checks that the page has exactly the template's elements and

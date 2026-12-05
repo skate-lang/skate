@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `xml` template can't have a `<!DOCTYPE>`, so no entity is ever declared"
+---
+error[E0609]: an `xml` template can't have a `<!DOCTYPE>`
+  ╭▸ src/index.sk8:7:21
+  │
+7 │ constant feed = xml`<!DOCTYPE feed [<!ENTITY x "y">]><feed>x</feed>`;
+  │                     ━━━━━━━━━ a document type declaration
+  │
+  ├ note: A document type can declare entities, which whoever reads the document would expand, so Skate writes XML without one.
+  ╰ help: remove the `<!DOCTYPE …>`: `toBytes` writes the XML declaration, and a document needs nothing else before its root element

@@ -1,0 +1,46 @@
+// feature: `toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked
+// describes: "std/xml#Xml.toBytes" "std/xml#InvalidDocument" "std/xml#guarantees"
+// expect: { around: 'ok: 65 bytes', declaredAround: 'ok: 128 bytes', noRoot: 'give the document a root element, such as `<feed>…</feed>`: it has none, and a document is one element with everything else inside it', outside: 'move the text `Fish &amp; chips` inside the root element: a document has nothing but the root element, comments, and processing instructions at its top level', shown: '<entry /><entry />', twoRoots: 'wrap the root elements in one element: a document has one, and this has `<entry>` and then `<entry>`', undeclared: 'add `xmlns:media="…"` to `<media:thumbnail>` or an element around it: `media:` in `media:thumbnail` isn\'t declared', undeclaredOnSibling: 'add `xmlns:m="…"` to `<m:b>` or an element around it: `m:` in `m:b` isn\'t declared' }
+
+import @skate.xml [Xml, xml];
+
+// `try` passes the refusal on as an `Error`.
+constant measure = (document: Xml): Result<integer, Error> => ok((try document.toBytes()).length);
+
+constant send = (document: Xml): string => match (measure(document)) {
+    refused: Error => refused.message,
+    length: integer => `ok: {length} bytes`,
+};
+
+export constant main = (): {
+    twoRoots: string,
+    noRoot: string,
+    outside: string,
+    undeclared: string,
+    undeclaredOnSibling: string,
+    declaredAround: string,
+    around: string,
+    shown: string,
+} => {
+    constant entry = xml`<entry />`;
+    constant thumbnail = xml`<media:thumbnail url="/a.png" />`;
+    return {
+        twoRoots: send(entry + entry),
+        noRoot: send(xml`<!-- only a comment -->`),
+        outside: send(xml`Fish &amp; chips <entry />`),
+        undeclared: send(xml`<feed>{thumbnail}</feed>`),
+        undeclaredOnSibling: send(xml`<r><a xmlns:m="urn:m" /><m:b /></r>`),
+        // The fragment's prefix is declared by the element it's put in.
+        declaredAround: send(
+            xml`<feed xmlns:media="http://search.yahoo.com/mrss/">{thumbnail}</feed>`,
+        ),
+        // Space, a comment, and an instruction around the root are allowed.
+        around: send(
+            xml`<!-- a -->
+<?pi x?>
+<a />
+`,
+        ),
+        shown: `{entry + entry}`,
+    };
+};

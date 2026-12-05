@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a character XML can't hold, written as a reference in an `xml` template, is refused"
+---
+error[E0613]: `&#7;` is a character XML can't hold
+  ╭▸ src/index.sk8:7:27
+  │
+7 │ constant bell = xml`<note>&#7;</note>`;
+  │                           ━━━━ no XML document may hold this
+  │
+  ├ note: XML 1.0 has no way to write a control character other than tab, line feed, and carriage return, or U+FFFE and U+FFFF, not even as a reference. A value in an interpolation that holds one gets U+FFFD in its place.
+  ╰ help: remove `&#7;`

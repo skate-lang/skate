@@ -1,0 +1,555 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked"
+---
+SOURCE_FILE
+  COMMENT "// feature: `toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"std/xml#Xml.toBytes\" \"std/xml#InvalidDocument\" \"std/xml#guarantees\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { around: 'ok: 65 bytes', declaredAround: 'ok: 128 bytes', noRoot: 'give the document a root element, such as `<feed>…</feed>`: it has none, and a document is one element with everything else inside it', outside: 'move the text `Fish &amp; chips` inside the root element: a document has nothing but the root element, comments, and processing instructions at its top level', shown: '<entry /><entry />', twoRoots: 'wrap the root elements in one element: a document has one, and this has `<entry>` and then `<entry>`', undeclared: 'add `xmlns:media=\"…\"` to `<media:thumbnail>` or an element around it: `media:` in `media:thumbnail` isn\\'t declared', undeclaredOnSibling: 'add `xmlns:m=\"…\"` to `<m:b>` or an element around it: `m:` in `m:b` isn\\'t declared' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "xml"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Xml"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "xml"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `try` passes the refusal on as an `Error`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "measure"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "document"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Xml"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+            COMMA ","
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          FIELD_EXPR
+            PAREN_EXPR
+              L_PAREN "("
+              PREFIX_EXPR
+                TRY_KW "try"
+                WHITESPACE " "
+                CALL_EXPR
+                  FIELD_EXPR
+                    NAME_REF
+                      IDENT "document"
+                    DOT "."
+                    NAME_REF
+                      IDENT "toBytes"
+                  ARG_LIST
+                    L_PAREN "("
+                    R_PAREN ")"
+              R_PAREN ")"
+            DOT "."
+            NAME_REF
+              IDENT "length"
+          R_PAREN ")"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "send"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "document"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Xml"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "string"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      MATCH_EXPR
+        MATCH_KW "match"
+        WHITESPACE " "
+        L_PAREN "("
+        CALL_EXPR
+          NAME_REF
+            IDENT "measure"
+          ARG_LIST
+            L_PAREN "("
+            NAME_REF
+              IDENT "document"
+            R_PAREN ")"
+        R_PAREN ")"
+        WHITESPACE " "
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "refused"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          FIELD_EXPR
+            NAME_REF
+              IDENT "refused"
+            DOT "."
+            NAME_REF
+              IDENT "message"
+        COMMA ","
+        WHITESPACE "\n    "
+        MATCH_ARM
+          BINDING_PAT
+            NAME
+              IDENT "length"
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "integer"
+          WHITESPACE " "
+          FAT_ARROW "=>"
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "ok: "
+            TEMPLATE_INTERPOLATION
+              INTERPOLATION_START "{"
+              NAME_REF
+                IDENT "length"
+              INTERPOLATION_END "}"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT " bytes"
+            TEMPLATE_END "`"
+        COMMA ","
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        RECORD_TYPE
+          L_CURLY "{"
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "twoRoots"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "noRoot"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "outside"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "undeclared"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "undeclaredOnSibling"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "declaredAround"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "around"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n    "
+          RECORD_TYPE_FIELD
+            NAME
+              IDENT "shown"
+            TYPE_ANNOTATION
+              COLON ":"
+              WHITESPACE " "
+              PATH_TYPE
+                NAME_REF
+                  IDENT "string"
+          COMMA ","
+          WHITESPACE "\n"
+          R_CURLY "}"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "entry"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            NAME_REF
+              IDENT "xml"
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "<entry />"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        BINDING_DECL
+          CONSTANT_KW "constant"
+          WHITESPACE " "
+          IDENT_PAT
+            NAME
+              IDENT "thumbnail"
+          WHITESPACE " "
+          EQ "="
+          WHITESPACE " "
+          TEMPLATE_LITERAL
+            NAME_REF
+              IDENT "xml"
+            TEMPLATE_START "`"
+            TEMPLATE_FRAGMENT
+              TEMPLATE_TEXT "<media:thumbnail url=\"/a.png\" />"
+            TEMPLATE_END "`"
+          SEMICOLON ";"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            OBJECT_EXPR
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "twoRoots"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "entry"
+                      WHITESPACE " "
+                      PLUS "+"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "entry"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "noRoot"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<!-- only a comment -->"
+                      TEMPLATE_END "`"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "outside"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "Fish &amp; chips <entry />"
+                      TEMPLATE_END "`"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "undeclared"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<feed>"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
+                        NAME_REF
+                          IDENT "thumbnail"
+                        INTERPOLATION_END "}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "</feed>"
+                      TEMPLATE_END "`"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "undeclaredOnSibling"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<r><a xmlns:m=\"urn:m\" /><m:b /></r>"
+                      TEMPLATE_END "`"
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// The fragment's prefix is declared by the element it's put in."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "declaredAround"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<feed xmlns:media=\"http://search.yahoo.com/mrss/\">"
+                      TEMPLATE_INTERPOLATION
+                        INTERPOLATION_START "{"
+                        NAME_REF
+                          IDENT "thumbnail"
+                        INTERPOLATION_END "}"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "</feed>"
+                      TEMPLATE_END "`"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                COMMENT "// Space, a comment, and an instruction around the root are allowed."
+                WHITESPACE "\n        "
+                NAME_REF
+                  IDENT "around"
+                COLON ":"
+                WHITESPACE " "
+                CALL_EXPR
+                  NAME_REF
+                    IDENT "send"
+                  ARG_LIST
+                    L_PAREN "("
+                    WHITESPACE "\n            "
+                    TEMPLATE_LITERAL
+                      NAME_REF
+                        IDENT "xml"
+                      TEMPLATE_START "`"
+                      TEMPLATE_FRAGMENT
+                        TEMPLATE_TEXT "<!-- a -->\n<?pi x?>\n<a />\n"
+                      TEMPLATE_END "`"
+                    COMMA ","
+                    WHITESPACE "\n        "
+                    R_PAREN ")"
+              COMMA ","
+              WHITESPACE "\n        "
+              OBJECT_FIELD
+                NAME_REF
+                  IDENT "shown"
+                COLON ":"
+                WHITESPACE " "
+                TEMPLATE_LITERAL
+                  TEMPLATE_START "`"
+                  TEMPLATE_INTERPOLATION
+                    INTERPOLATION_START "{"
+                    BIN_EXPR
+                      NAME_REF
+                        IDENT "entry"
+                      WHITESPACE " "
+                      PLUS "+"
+                      WHITESPACE " "
+                      NAME_REF
+                        IDENT "entry"
+                    INTERPOLATION_END "}"
+                  TEMPLATE_END "`"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

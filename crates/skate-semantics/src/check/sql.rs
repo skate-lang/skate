@@ -282,6 +282,12 @@ impl Checker<'_> {
         }
         if members
             .iter()
+            .any(|&m| matches!(types.kind(m), TypeKind::Xml(_)))
+        {
+            return "`Xml` isn't a value: bind the text you mean".to_string();
+        }
+        if members
+            .iter()
             .any(|&m| matches!(types.kind(m), TypeKind::Array(_)))
         {
             return "bind each value in its own interpolation; `IN {list}` isn't supported yet"

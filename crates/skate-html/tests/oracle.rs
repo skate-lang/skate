@@ -6,7 +6,7 @@
 use html5ever::tendril::TendrilSink;
 use html5ever::{ParseOpts, QualName, local_name, namespace_url, ns, parse_fragment};
 use markup5ever_rcdom::{Handle, NodeData, RcDom};
-use skate_html::{Fill, Item, Segment, is_safe_url, parse};
+use skate_html::{Fill, Grammar, Item, Segment, is_safe_url, parse};
 
 /// Injection attempts and awkward text.
 const PAYLOADS: &[&str] = &[
@@ -50,7 +50,7 @@ fn render(template: &str, value: &str) -> String {
         }
         segments.push(Segment::Text(text));
     }
-    let parsed = parse(&segments);
+    let parsed = parse(&segments, Grammar::Html);
     assert!(parsed.errors.is_empty(), "{template}: {:?}", parsed.errors);
     let mut out = String::new();
     for item in parsed.items {
@@ -246,7 +246,11 @@ fn interpolation_codes(template: &str) -> Vec<&'static str> {
                 .chain([Segment::Text(text)])
         })
         .collect();
-    parse(&segments).errors.iter().map(|e| e.code).collect()
+    parse(&segments, Grammar::Html)
+        .errors
+        .iter()
+        .map(|e| e.code)
+        .collect()
 }
 
 /// Why interpolations in an SVG animation's `to`, `from`, `by`, `values`
@@ -416,7 +420,7 @@ fn whole_attributes_from_booleans_and_null() {
             Segment::Interpolation,
             Segment::Text("\">"),
         ];
-        match &parse(&segments).items[1] {
+        match &parse(&segments, Grammar::Html).items[1] {
             Item::Interpolation(interpolation) => interpolation.slot(),
             other => panic!("{other:?}"),
         }

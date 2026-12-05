@@ -1,16 +1,22 @@
-//! HTML templates: `` html`<li>{user.name}</li>` ``.
+//! Markup templates: `` html`<li>{user.name}</li>` `` and
+//! `` xml`<loc>{url}</loc>` ``.
 //!
-//! The compiler parses each template's HTML with [`parse`]: a strict
-//! parser that follows HTML's writing rules and never repairs markup the
-//! way browsers do. It decides every interpolation's context (element text,
-//! an attribute value, a part of a URL) or reports why the interpolation
-//! can't be there. The renderer escapes each interpolation with [`escape`]
-//! for its context, so the tables here are the only ones.
+//! The compiler parses each template's markup with [`parse`]: a strict
+//! parser that never repairs markup the way browsers do. One engine reads
+//! both [`Grammar`]s: XML's is the core, and HTML's is that core plus void
+//! elements, attributes without a value, raw-text elements, and the places
+//! where HTML reads a URL or runs a script. It decides every
+//! interpolation's context (element text, an attribute value, a part of a
+//! URL) or reports why the interpolation can't be there. The renderer
+//! escapes each interpolation with [`escape`] for its context, so the
+//! tables here are the only ones, and [`check_document`] checks a whole
+//! XML document before it's sent.
 //!
 //! This crate knows nothing else about Skate: a template is a list of
 //! [`Segment`]s, and errors point into them by [`Loc`].
 
 mod attrs;
+mod document;
 mod entities;
 mod escape;
 mod names;
@@ -19,6 +25,7 @@ mod references;
 mod url;
 
 pub use attrs::is_library_attribute;
+pub use document::check_document;
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
 pub use url::{is_safe_url, names_other_site, scheme as url_scheme};
@@ -33,6 +40,14 @@ use std::ops::Range;
 pub enum Segment<'a> {
     Text(&'a str),
     Interpolation,
+}
+
+/// The language a template is written in. XML's grammar is the core
+/// both share; HTML adds its own forms to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grammar {
+    Html,
+    Xml,
 }
 
 /// A place in a template: a byte range in a text segment, or (with an
@@ -64,6 +79,26 @@ pub enum Context {
     /// from the value before it gets here, with what could end the
     /// script or confuse a browser written as `\uXXXX`.
     JsonScript,
+    /// XML element content: text is escaped, with a carriage return as
+    /// a reference; `Xml` is inserted as markup.
+    XmlText,
+    /// Part of a quoted XML attribute value, or all of it: escaped, with
+    /// a tab, line feed, and carriage return as references.
+    XmlAttribute,
+}
+
+impl Context {
+    /// Whether the interpolation is in element content, where its own
+    /// language's markup goes in as markup.
+    pub fn is_content(self) -> bool {
+        matches!(self, Context::Text | Context::XmlText)
+    }
+
+    /// Whether it's XML's: a `boolean` is written as `true` or `false`
+    /// there, since XML has no attribute without a value.
+    pub fn is_xml(self) -> bool {
+        matches!(self, Context::XmlText | Context::XmlAttribute)
+    }
 }
 
 /// An interpolation or placeholder, and how its value is written.
@@ -129,10 +164,17 @@ pub enum Fill<'a> {
 
 impl Slot {
     /// Writes `value`, escaped for the slot's context. A whole attribute
-    /// is written with its name: bare for `true`, left out for `false`
-    /// and `null`. Returns `false` when a URL was blocked (it's written
-    /// as [`BLOCKED_URL`]).
+    /// is written with its name: in HTML bare for `true`, left out for
+    /// `false` and `null`; in XML left out for `null`, and with `true`
+    /// or `false` as its value. Returns `false` when a URL was blocked
+    /// (it's written as [`BLOCKED_URL`]).
     pub fn write(&self, value: Fill<'_>, out: &mut String) -> bool {
+        let value = match value {
+            Fill::Bool(value) if self.context.is_xml() => {
+                Fill::Text(if value { "true" } else { "false" })
+            }
+            value => value,
+        };
         let text = match (&self.whole, value) {
             (Some(attribute), Fill::Bool(true)) => {
                 out.push_str(&attribute.bare);

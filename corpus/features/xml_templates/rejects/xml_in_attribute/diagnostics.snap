@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Xml` in an attribute of an `xml` template is refused: an attribute holds text"
+---
+error[E0644]: `Xml` can't go in an attribute
+  ╭▸ src/index.sk8:7:56
+  │
+7 │ constant link = (label: Xml): Xml => xml`<link title="{label}" />`;
+  │                                                        ━━━━━ markup in `title`
+  │
+  ├ note: An attribute holds text; markup there would be shown with its tags escaped.
+  ╰ help: pass a `string` with the text you need

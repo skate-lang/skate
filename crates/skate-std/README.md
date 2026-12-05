@@ -158,7 +158,7 @@ name; the exceptions are listed.
 | Area | Files | `.sk8` file |
 |---|---|---|
 | Values | `array.rs`, `bytes.rs`, `string.rs`, `number.rs`, `collections.rs` (map, set, iterator), `timestamp.rs`, `network.rs`, `secret.rs`, `errors.rs` (each error's `message`), `shapes.rs` | one each |
-| Text formats | `json.rs`, `toml.rs`, `markdown.rs`, `multipart.rs` (form bodies), `regex.rs`, `qr.rs`, `image.rs`, `compression.rs` | one each |
+| Text formats | `json.rs`, `toml.rs`, `markdown.rs`, `xml.rs` (`toBytes`'s document check), `multipart.rs` (form bodies), `regex.rs`, `qr.rs`, `image.rs`, `compression.rs` | one each |
 | HTTP | `http.rs`, `route.rs` + `route/tree.rs` (the route index), `client.rs`, `event_stream.rs`, `websocket.rs`, `groups.rs`, `html.rs` (resource URLs) | `http.sk8`, `http/websocket.sk8`, `http/groups.sk8`, `html.sk8` |
 | Storage | `sql.rs` (SQLite), `postgres.rs`, `redis.rs` + `redis/` (pool, replies, locks), `tls.rs` (verified TLS for Postgres and Redis) | `sql.sk8`, `redis.sk8` |
 | Files and output | `files.rs` (the gate), `io_files.rs` (`FileReader`, `FileWriter`, `File`), `io.rs` (stdout, stderr), `embed.rs` | `io.sk8`, `embed.sk8` |

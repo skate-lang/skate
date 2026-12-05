@@ -1,0 +1,9 @@
+// feature: an interpolation can't be inside a CDATA section or a processing instruction, which are sent as written
+// describes: "language/templates#xml"
+// expect: error E0639
+
+import @skate.xml [Xml, xml];
+
+constant note = (text: string): Xml => xml`<?style {text}?><note><![CDATA[{text}]]></note>`;
+
+export constant main = (): void => {};

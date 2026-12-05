@@ -1,0 +1,99 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked"
+---
+fn index.measure (src/index.sk8) params=1 captures=0 frame=9
+    ; (document: Xml) => Result<integer, Error>
+    ; r0=document r1=result
+    0  Move r5, r0                          ; 8:71
+    1  Call r5, @skate.xml.Xml.toBytes      ; 8:80
+    2  Move r1, r5
+    3  IsFailure r6, r1                     ; 8:67
+    4  JumpIfFalse r6, -> 9
+    5  Move r8, r1
+    6  AppendTrace r8, site 8:67
+    7  Return r8
+    8  Return r7
+    9  UnwrapOk r4, r1
+   10  Call r4, @skate.bytes.bytes.length   ; 8:91
+   11  Move r3, r4
+   12  MakeOk r2, r3                        ; 8:63
+   13  Return r2
+
+fn index.send (src/index.sk8) params=1 captures=0 frame=17
+    ; (document: Xml) => string
+    ; r0=document r1=matched r2=refused r3=length
+    0  Move r5, r0                          ; 10:59
+    1  Call r5, index.measure               ; 10:51
+    2  Move r1, r5
+    3  IsFailure r7, r1                     ; 10:44
+    4  LoadBool r6, false
+    5  JumpIfFalse r7, -> 8
+    6  UnwrapFailure r8, r1
+    7  IsTag r6, r8, Error
+    8  JumpIfFalse r6, -> 14
+    9  UnwrapFailure r2, r1
+   10  Move r9, r2                          ; 11:23
+   11  CallRequired r9, required message, 1 ; 11:31
+   12  Move r4, r9
+   13  Jump -> 28                           ; 10:44
+   14  IsFailure r11, r1
+   15  LoadBool r10, false
+   16  JumpIfTrue r11, -> 19
+   17  UnwrapOk r12, r1
+   18  IsKind r10, r12, int
+   19  JumpIfFalse r10, -> 27
+   20  UnwrapOk r3, r1
+   21  LoadConst r14, "ok: "                ; 12:24
+   22  ToText r15, r3, s64                  ; 12:30
+   23  ConcatStr r13, r14, r15              ; 12:24
+   24  LoadConst r16, " bytes"
+   25  ConcatStr r4, r13, r16
+   26  Jump -> 28                           ; 10:44
+   27  Unreachable
+   28  Return r4
+
+fn index.main (src/index.sk8) params=0 captures=0 frame=33
+    ; () => { around: string, declaredAround: string, noRoot: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }
+    ; r0=entry r1=thumbnail r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written
+    0  LoadConst r0, "<entry />"            ; 25:22
+    1  LoadConst r1, "<media:thumbnail url=\"/a.png\" />" ; 26:26
+    2  ConcatStr r11, r0, r0                ; 28:24
+    3  Call r11, index.send                 ; 28:19
+    4  Move r2, r11
+    5  LoadConst r12, "<!-- only a comment -->" ; 29:22
+    6  Call r12, index.send                 ; 29:17
+    7  Move r3, r12
+    8  LoadConst r13, "Fish &amp; chips <entry />" ; 30:23
+    9  Call r13, index.send                 ; 30:18
+   10  Move r4, r13
+   11  LoadConst r16, "<feed>"              ; 31:26
+   12  ConcatStr r15, r16, r1
+   13  LoadConst r17, "</feed>"
+   14  ConcatStr r14, r15, r17
+   15  Call r14, index.send                 ; 31:21
+   16  Move r5, r14
+   17  LoadConst r18, "<r><a xmlns:m=\"urn:m\" /><m:b /></r>" ; 32:35
+   18  Call r18, index.send                 ; 32:30
+   19  Move r6, r18
+   20  LoadConst r21, "<feed xmlns:media=\"http://search.yahoo.com/mrss/\">" ; 35:13
+   21  ConcatStr r20, r21, r1
+   22  LoadConst r22, "</feed>"
+   23  ConcatStr r19, r20, r22
+   24  Call r19, index.send                 ; 34:25
+   25  Move r7, r19
+   26  LoadConst r23, "<!-- a -->\n<?pi x?>\n<a />\n" ; 39:13
+   27  Call r23, index.send                 ; 38:17
+   28  Move r8, r23
+   29  ConcatStr r24, r0, r0                ; 44:18
+   30  ToText r9, r24, s64                  ; 44:16
+   31  Move r25, r8                         ; 38:17
+   32  Move r26, r7                         ; 34:25
+   33  Move r27, r3                         ; 29:17
+   34  Move r28, r4                         ; 30:18
+   35  Move r29, r9                         ; 44:16
+   36  Move r30, r2                         ; 28:19
+   37  Move r31, r5                         ; 31:21
+   38  Move r32, r6                         ; 32:30
+   39  MakeRecord r10, { around: string, declaredAround: string, noRoot: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }, r25 ; 27:12
+   40  Return r10

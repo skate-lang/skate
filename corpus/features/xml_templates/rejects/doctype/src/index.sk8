@@ -1,0 +1,9 @@
+// feature: an `xml` template can't have a `<!DOCTYPE>`, so no entity is ever declared
+// describes: "language/templates#xml"
+// expect: error E0609
+
+import @skate.xml [Xml, xml];
+
+constant feed = xml`<!DOCTYPE feed [<!ENTITY x "y">]><feed>x</feed>`;
+
+export constant main = (): void => {};

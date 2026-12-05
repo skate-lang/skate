@@ -20,7 +20,7 @@
 // after a `#`. Neither file exists, because nothing is waived.
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,7 +35,9 @@ function cases() {
   const walk = (dir) => {
     for (const entry of readdirSync(dir)) {
       const path = join(dir, entry);
-      if (statSync(path).isDirectory()) walk(path);
+      // lstat, not stat: the corpus holds a dangling link on purpose
+      // (file_details), which stat would throw on.
+      if (lstatSync(path).isDirectory()) walk(path);
       else if (entry === 'index.sk8') found.push(path);
     }
   };
