@@ -1,32 +1,47 @@
-//! HTML templates: `` html`<li>{user.name}</li>` ``.
+//! Markup templates: `` html`<li>{user.name}</li>` `` and
+//! `` xml`<loc>{url}</loc>` ``, one checker for both.
 //!
-//! `skate_html` parses the template and says where each interpolation and
-//! placeholder sits. Here each interpolation's value is checked against
-//! what its place accepts and lowered: `Html` in element text is inserted
-//! as markup; anything else is shown as text and escaped for its place
-//! (`Escape`). The parser's errors are mapped back into the file.
+//! `skate_html` parses the template in its grammar and says where each
+//! interpolation and placeholder sits. Here each interpolation's value is
+//! checked against what its place accepts and lowered: the template's own
+//! markup (`Html` in an `html` template, `Xml` in an `xml` one) in element
+//! content is inserted as markup; anything else, the other's markup
+//! included, is shown as text and escaped for its place (`Escape`). The
+//! parser's errors are mapped back into the file.
 
 use super::templates::{Language, Placeholders, Source, place, read_interpolation_value, sources};
 use super::type_args::Boundary;
 use super::*;
 use crate::ir::{TemplatePart, Test};
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
-use skate_html::{Context, HtmlError, Item, Loc, Resource, Segment};
+use skate_html::{Context, Grammar, HtmlError, Item, Loc, Resource, Segment};
 
 impl Checker<'_> {
-    /// Whether a template's label is `@skate.html`'s `html`.
-    pub(super) fn is_html_label(&self, label: &SyntaxNode) -> bool {
+    /// The markup language a template's label names: `@skate.html`'s
+    /// `html` or `@skate.xml`'s `xml`.
+    pub(super) fn find_markup_label(&self, label: &SyntaxNode) -> Option<Language> {
         let file = self.file();
-        match self.analysis.resolution(file, name_range(label).start) {
-            Some(Resolution::Def(def)) => {
-                let def = self.analysis.def(*def);
-                def.name == "html" && self.program.info(def.file).module == "@skate.html"
-            }
-            _ => false,
+        let Some(Resolution::Def(def)) = self.analysis.resolution(file, name_range(label).start)
+        else {
+            return None;
+        };
+        let def = self.analysis.def(*def);
+        match (
+            def.name.as_str(),
+            self.program.info(def.file).module.as_str(),
+        ) {
+            ("html", "@skate.html") => Some(Language::Html),
+            ("xml", "@skate.xml") => Some(Language::Xml),
+            _ => None,
         }
     }
 
-    pub(super) fn html_template(&mut self, node: &SyntaxNode) -> Expr {
+    /// An `html` or `xml` template (`language`).
+    pub(super) fn markup_template(&mut self, node: &SyntaxNode, language: Language) -> Expr {
+        let grammar = match language {
+            Language::Xml => Grammar::Xml,
+            _ => Grammar::Html,
+        };
         let sources = sources(node);
         // Each interpolation's value is checked whatever the HTML around
         // it, so its own mistakes are reported alongside the template's.
@@ -48,7 +63,7 @@ impl Checker<'_> {
                 _ => Segment::Interpolation,
             })
             .collect();
-        let parsed = skate_html::parse(&segments, skate_html::Grammar::Html);
+        let parsed = skate_html::parse(&segments, grammar);
         if !parsed.errors.is_empty() {
             // An interpolation that isn't one expression has its own error,
             // whose fix (`\{`) is usually what was meant: `<style>p { … }`
@@ -85,6 +100,7 @@ impl Checker<'_> {
                         expr,
                         &interpolation,
                         &mut params,
+                        language,
                     ) {
                         Some(part) => parts.push(part),
                         None => failed = true,
@@ -105,8 +121,8 @@ impl Checker<'_> {
                     failed = true;
                 }
                 Source::Placeholder(child, name) => {
-                    let ty = if interpolation.context == Context::Text {
-                        self.markup_or_text()
+                    let ty = if interpolation.context.is_content() {
+                        self.markup_or_text(language)
                     } else if let Some(resource) = self.find_required_resource_url(&interpolation) {
                         resource
                     } else {
@@ -125,7 +141,7 @@ impl Checker<'_> {
             return self.error_expr(node);
         }
         let record = self.sig.types.intern(TypeKind::Record(params.sorted()));
-        let ty = Language::Html.ty(&mut self.sig.types, record);
+        let ty = language.ty(&mut self.sig.types, record);
         if record == self.sig.types.empty_record {
             return self.joined(node, parts, span, ty);
         }
@@ -139,6 +155,7 @@ impl Checker<'_> {
         value: Expr,
         interpolation: &skate_html::Interpolation,
         params: &mut Placeholders,
+        language: Language,
     ) -> Option<TemplatePart> {
         if self.sig.types.involves_error(value.ty) {
             return None;
@@ -165,8 +182,8 @@ impl Checker<'_> {
                 return None;
             }
         }
-        let in_text = interpolation.context == Context::Text;
-        match self.as_markup(value) {
+        let in_text = interpolation.context.is_content();
+        match self.as_markup(value, language) {
             Ok((markup, open)) if in_text => {
                 for field in self.sig.types.fields(open).unwrap_or_default() {
                     if !self.merge_placeholder(params, &field.name, field.ty, node) {
@@ -176,7 +193,7 @@ impl Checker<'_> {
                 Some(TemplatePart::Value(markup))
             }
             Ok(_) => {
-                self.markup_misplaced(node, interpolation);
+                self.markup_misplaced(node, interpolation, language);
                 None
             }
             Err(value) => {
@@ -259,10 +276,15 @@ impl Checker<'_> {
         }))
     }
 
-    /// A value given to an HTML placeholder by `render`/`fill`, and
-    /// whether it's markup.
-    pub(super) fn html_filling(&mut self, value: Expr, node: &SyntaxNode) -> Option<(Expr, bool)> {
-        match self.as_markup(value) {
+    /// A value given to an HTML or XML placeholder by `fill`, and whether
+    /// it's markup.
+    pub(super) fn html_filling(
+        &mut self,
+        value: Expr,
+        node: &SyntaxNode,
+        language: Language,
+    ) -> Option<(Expr, bool)> {
+        match self.as_markup(value, language) {
             Ok((markup, _)) => Some((markup, true)),
             // The slot decides at render whether a `boolean` or `null`
             // leaves out an attribute.
@@ -270,9 +292,10 @@ impl Checker<'_> {
         }
     }
 
-    /// `Html` (or an array of it, or either or `null`) as markup with its
-    /// open placeholders; any other value back.
-    fn as_markup(&mut self, value: Expr) -> Result<(Expr, TypeId), Expr> {
+    /// `language`'s markup (`Html` or `Xml`, or an array of it, or either
+    /// or `null`) as markup with its open placeholders; any other value
+    /// back, the other language's markup included.
+    fn as_markup(&mut self, value: Expr, language: Language) -> Result<(Expr, TypeId), Expr> {
         let span = value.span;
         let null = self.sig.types.null;
         let members = self.sig.types.members(value.ty);
@@ -281,15 +304,15 @@ impl Checker<'_> {
             return Err(value);
         };
         let (html, joined) = match self.sig.types.kind(*only).clone() {
-            TypeKind::Html(_) => (*only, false),
-            TypeKind::Array(item) if matches!(self.sig.types.kind(item), TypeKind::Html(_)) => {
-                (item, true)
-            }
-            _ => return Err(value),
+            TypeKind::Array(item) => (item, true),
+            _ => (*only, false),
         };
-        let Some((_, open)) = Language::of(&self.sig.types, html) else {
+        let Some((found, open)) = Language::of(&self.sig.types, html) else {
             return Err(value);
         };
+        if found != language || !language.is_markup() {
+            return Err(value);
+        }
         let join = |checker: &mut Self, value: Expr| -> Expr {
             if !joined {
                 return value;
@@ -414,15 +437,13 @@ impl Checker<'_> {
         }
     }
 
-    /// What an HTML placeholder in element text accepts: markup, or
-    /// anything shown as text.
-    pub(super) fn markup_or_text(&mut self) -> TypeId {
-        let html = self
-            .sig
-            .types
-            .intern(TypeKind::Html(self.sig.types.empty_record));
+    /// What an HTML or XML placeholder in element content accepts: its
+    /// language's markup, or anything shown as text.
+    pub(super) fn markup_or_text(&mut self, language: Language) -> TypeId {
+        let empty = self.sig.types.empty_record;
+        let markup = language.ty(&mut self.sig.types, empty);
         let displayable = self.displayable();
-        self.sig.types.union([html, displayable])
+        self.sig.types.union([markup, displayable])
     }
 
     /// Whether a placeholder of this type takes markup.
@@ -431,19 +452,26 @@ impl Checker<'_> {
             .types
             .members(ty)
             .iter()
-            .any(|&m| matches!(self.sig.types.kind(m), TypeKind::Html(_)))
+            .any(|&m| matches!(self.sig.types.kind(m), TypeKind::Html(_) | TypeKind::Xml(_)))
     }
 
-    /// `Html` given to a placeholder that holds text: reported. Returns
-    /// whether it reported.
+    /// `language`'s markup given to a placeholder of its template that
+    /// holds text: reported. Returns whether it reported.
     pub(super) fn markup_refused(
         &mut self,
         given: TypeId,
         wanted: TypeId,
         arg: &SyntaxNode,
         name: &str,
+        language: Language,
     ) -> bool {
-        if !self.takes_markup(given) || self.takes_markup(wanted) {
+        let own =
+            |checker: &Self, ty: TypeId| {
+                checker.sig.types.members(ty).iter().any(|&m| {
+                    Language::of(&checker.sig.types, m).is_some_and(|(l, _)| l == language)
+                })
+            };
+        if !own(self, given) || own(self, wanted) {
             return false;
         }
         let file = self.file();
@@ -455,16 +483,28 @@ impl Checker<'_> {
                 trimmed_range(arg),
                 &shown,
                 name,
+                language == Language::Xml,
             ));
         true
     }
 
-    /// `Html` in an interpolation that holds text.
-    fn markup_misplaced(&mut self, node: &SyntaxNode, interpolation: &skate_html::Interpolation) {
+    /// `Html` or `Xml` in an interpolation of its own template that holds
+    /// text.
+    fn markup_misplaced(
+        &mut self,
+        node: &SyntaxNode,
+        interpolation: &skate_html::Interpolation,
+        language: Language,
+    ) {
         let file = self.file();
         let at = trimmed_range(node);
+        let ty = if language == Language::Xml {
+            "Xml"
+        } else {
+            "Html"
+        };
         let diagnostic = match &interpolation.attribute {
-            Some(attribute) => errors::markup_in_attribute(file, at, attribute),
+            Some(attribute) => errors::markup_in_attribute(file, at, attribute, ty),
             None => errors::markup_in_text_only(file, at, &interpolation.element),
         };
         self.analysis.diagnostics.push(diagnostic);

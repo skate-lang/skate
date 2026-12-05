@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an `xml` template can't have the XML declaration, which `toBytes` writes"
+---
+error[E0610]: an `xml` template can't have an XML declaration
+  ╭▸ src/index.sk8:7:21
+  │
+7 │ constant feed = xml`<?xml version="1.0"?><feed />`;
+  │                     ━━━━━━━━━━━━━━━━━━━━━ `toBytes` writes this
+  │
+  ╰ note: `toBytes` writes `<?xml version="1.0" encoding="UTF-8"?>` at the start of the document, so a declaration in a template would come twice, or in the middle of it.
+help: remove the declaration (`skate check --write` can apply this)
+  ╭╴
+7 - constant feed = xml`<?xml version="1.0"?><feed />`;
+7 + constant feed = xml`<feed />`;
+  ╰╴

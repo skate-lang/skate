@@ -285,6 +285,22 @@ do for you.
 
 ### Other changes
 
+- **`@skate.xml`: an `xml` template label**, `` xml`<loc>{url}</loc>` ``,
+  for Atom feeds, sitemaps, and XML request bodies. It's written as
+  `html` is, read by the same parser with XML's grammar: an `Xml` is
+  well-formed whatever its interpolations hold, a value is escaped by
+  where it sits (with a carriage return, and in an attribute a tab and
+  a line feed, as references, and a character XML can't hold as
+  U+FFFD), and fragments combine with `+`, `Xml[]`, and placeholders.
+  `feed.toBytes()` checks the whole document (one root element, every
+  namespace prefix declared) and gives it in UTF-8 after the XML
+  declaration, or an `InvalidDocument` saying what to change: send it
+  with `` response.setBody(try feed.toBytes(), 'application/atom+xml') ``.
+  A literal refuses what XML can't hold, with new codes for a bare `&`
+  (E0607), `]]>` in text (E0608), a `<!DOCTYPE>` (E0609), an XML
+  declaration (E0610), an interpolation in `xmlns` (E0611), an
+  attribute without a value (E0612), and a character XML can't hold
+  (E0613); the rules it shares with `html` give `html`'s codes.
 - **`Html` where a `string` is wanted (E0304) says how to show it**:
   a text template's interpolation writes its markup as text,
   `` `{page}` ``, as the docs now say too, where they said there was

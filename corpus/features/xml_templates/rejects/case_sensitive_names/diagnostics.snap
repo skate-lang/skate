@@ -1,0 +1,18 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "names in an `xml` template are case-sensitive: `</entry>` doesn't close `<Entry>`"
+---
+error[E0622]: `</entry>` has no open `<entry>`
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant entry = xml`<Entry></entry>`;
+  │                       ┬──── ━━━━━━━━ nothing to close
+  │                       │
+  │                       `<Entry>` opened here
+  │
+  ╰ note: XML names are case-sensitive, so an end tag is spelled exactly as its start tag.
+help: write `</Entry>` (`skate check --write` can apply this)
+  ╭╴
+7 - constant entry = xml`<Entry></entry>`;
+7 + constant entry = xml`<Entry></Entry>`;
+  ╰╴

@@ -143,6 +143,12 @@ const VALUES: &[Value] = &[
         expr: "html`<p>x</p>`",
     },
     Value {
+        kind: "Xml",
+        decls: "import @skate.xml [Xml, xml];\n",
+        ty: "Xml<{}>",
+        expr: "xml`<p>x</p>`",
+    },
+    Value {
         kind: "Sql",
         decls: "import @skate.sql [Sql, sql];\n",
         ty: "Sql",

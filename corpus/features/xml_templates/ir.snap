@@ -1,0 +1,86 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`xml` templates: an Atom feed built from fragments, each interpolation escaped for XML by where it sits, and `toBytes` writing the declaration, a line break, and the document in UTF-8"
+---
+fn index.renderEntry(post%0: Post): Xml {
+    return add(add(add(add(add(add(add(add("<entry><title>", escape(post%0.title#1 @xml_text)), "</title><link href=\"/news/"), escape(post%0.id#0 @xml_attribute)), "\" /><media:thumbnail url=\"/i/"), escape(post%0.id#0 @xml_attribute)), ".png\" /><content type=\"html\">"), escape(to_text(post%0.body#2) @xml_text)), "</content></entry>")
+}
+
+fn index.renderFeed(posts%0: Post[]): Xml {
+    return add(add("<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:media=\"http://search.yahoo.com/mrss/\"><title>News</title>", template_join(call @skate.array.$Item[].map(posts%0, coerce(index.renderEntry to (item: Post) => Xml)), "")), "</feed>")
+}
+
+fn index.showSpaces(markup%0: Xml): string {
+    return {
+        let arg0%5: string = {
+            let arg0%1: string = to_text(markup%0)
+            let arg1%2: string = "\t"
+            let arg2%3: string = "→"
+            let arg3%4: integer | null = call @skate.string.replace#default.limit(arg0%1, arg1%2, arg2%3)
+            call @skate.string.string.replace(arg0%1, arg1%2, arg2%3, arg3%4)
+        }
+        let arg1%6: string = "\n"
+        let arg2%7: string = "↵"
+        let arg3%8: integer | null = call @skate.string.replace#default.limit(arg0%5, arg1%6, arg2%7)
+        call @skate.string.string.replace(arg0%5, arg1%6, arg2%7, arg3%8)
+    }
+}
+
+fn index.readDocument(document%0: Xml): string {
+    return {
+        let matched%1: Result<bytes, InvalidDocument> = call @skate.xml.Xml.toBytes(document%0)
+        if(test(matched%1 is InvalidDocument), {
+            let invalid%2: InvalidDocument = downcast(matched%1 to InvalidDocument)
+            call @skate.xml.InvalidDocument.message(invalid%2)
+        }, if(test(matched%1 is bytes), {
+            let data%3: bytes = downcast(matched%1 to bytes)
+            {
+                let arg0%5: string = {
+                    let result%4: Result<string, InvalidUtf8> = text_from_bytes(data%3)
+                    if(is_failure(result%4), panic("toBytes writes UTF-8", cause: result%4), unwrap_ok(result%4))
+                }
+                let arg1%6: string = "\n"
+                let arg2%7: string = "↵"
+                let arg3%8: integer | null = call @skate.string.replace#default.limit(arg0%5, arg1%6, arg2%7)
+                call @skate.string.string.replace(arg0%5, arg1%6, arg2%7, arg3%8)
+            }
+        }, unreachable))
+    }
+}
+
+fn index.main(): { absent: Xml, added: Xml, declared: string, document: string, filled: Xml, flags: Xml, inHtml: Html, joined: Xml, markupOrText: Xml, quotes: Xml, replaced: Xml, spaces: string } {
+    let posts%0: Post[] = [Post { "1", "Fish & <chips> ]]>", "<p>Tom &amp; Jerry</p>" }, Post { "2", "café", "<p>b</p>" }]: Post[]
+    let marks%1: string = "\"'&<>"
+    let spacing%2: string = "a\tb\nc\rd"
+    let unheld%3: string = "a\0b\u{b}c\u{fffe}d�e"
+    let missing%4: string | null = coerce(null to string | null)
+    let layout%5: Xml<{ body: Xml | { @toString }, title: Xml | { @toString } }> = template("<doc><title>", $title @xml_text, "</title>", $body @xml_text, "</doc>")
+    return {
+        let written%9: string = call index.readDocument(call index.renderFeed(posts%0))
+        let written%10: string = call @skate.bytes.bytes.toHex({
+            let result%6: Result<bytes, InvalidDocument> = call @skate.xml.Xml.toBytes("<a>é</a>")
+            if(is_failure(result%6), panic("one root", cause: result%6), unwrap_ok(result%6))
+        })
+        let written%11: Xml = add(add(add(add(add("<q", escape(marks%1 @xml_attribute whole " a")), escape(marks%1 @xml_attribute whole " b")), ">"), escape(marks%1 @xml_text)), "</q>")
+        let written%12: string = call index.showSpaces(add(add(add(add("<s", escape(spacing%2 @xml_attribute whole " v")), ">"), escape(spacing%2 @xml_text)), "</s>"))
+        let written%13: Xml = add(add(add(add("<r", escape(unheld%3 @xml_attribute whole " v")), ">"), escape(unheld%3 @xml_text)), "</r>")
+        let written%14: Xml = add(add(add("<m>", escape("<b>x</b>" @xml_text)), "<b>x</b>"), "</m>")
+        let written%15: Xml = add(add(add(add(add(add("<n", escape({
+            let value%7: string | null = missing%4
+            if(test(value%7 is null), null, downcast(value%7 to string))
+        } @xml_attribute whole " a")), " b=\"x"), escape(to_text(missing%4) @xml_attribute)), "y\">"), escape(to_text(missing%4) @xml_text)), "</n>")
+        let written%16: Xml = add(add(add(add(add(add(add("<f", escape(true @xml_attribute whole " on")), escape(false @xml_attribute whole " off")), ">"), escape(to_text(true) @xml_text)), " "), escape(to_text(false) @xml_text)), "</f>")
+        let written%17: Html = add(add("<p>", escape(to_text("<b>x</b>") @text)), "</p>")
+        let written%18: Xml = template_join(call @skate.array.$Item[].map(["a", "b"]: string[], coerce(closure index.main#1 [] to (item: string) => Xml)), "<sep />")
+        let written%19: Xml = add("<a />", "<b />")
+        let written%20: Xml = {
+            let values%8: { body: Xml, title: string } = record { "<p />", "A & B" }
+            render(layout%5, body: markup values%8.body#0, title: values%8.title#1)
+        }
+        record { written%15, written%19, written%10, written%9, written%20, written%16, written%17, written%18, written%14, written%11, written%13, written%12 }
+    }
+}
+
+fn index.main#1(name%0: string): Xml {
+    return add(add("<i>", escape(name%0 @xml_text)), "</i>")
+}

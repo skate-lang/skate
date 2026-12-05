@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `<` in an `xml` template's attribute value is refused, with `&lt;` as the fix"
+---
+error[E0627]: unexpected `<` in the value of `title`
+  ╭▸ src/index.sk8:7:35
+  │
+7 │ constant link = xml`<link title="a<b" />`;
+  │                                   ━ write `&lt;` for the character
+  │
+  ╰ note: In XML, `<` is never written as itself in an attribute value; it's `&lt;`.
+help: write `&lt;` (`skate check --write` can apply this)
+  ╭╴
+7 - constant link = xml`<link title="a<b" />`;
+7 + constant link = xml`<link title="a&lt;b" />`;
+  ╰╴

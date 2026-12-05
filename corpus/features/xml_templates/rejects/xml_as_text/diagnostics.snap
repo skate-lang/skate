@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`Xml` is never a `string`: a text template shows its markup"
+---
+error[E0304]: expected `string`, found `Xml`
+  ╭▸ src/index.sk8:7:43
+  │
+7 │ constant feed = (entries: Xml): string => entries;
+  │                                 ┬─────    ━━━━━━━ this is `Xml`
+  │                                 │
+  │                                 the return type is `string`
+  │
+  ├ note: `Xml` is markup, not a `string`; a text template shows it as its markup.
+  ╰ help: show its markup as text in a template: `` `{entries}` ``

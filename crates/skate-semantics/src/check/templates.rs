@@ -9,19 +9,22 @@
 //! A text template with no open placeholders is a `string` (`Text<{}>`),
 //! built by joining its text and its interpolations' values as text. One
 //! with placeholders is a `Text<{ … }>` value the VM keeps in parts until
-//! it's rendered. HTML is the same with `Html<{ … }>`.
+//! it's rendered. HTML is the same with `Html<{ … }>`, and XML with
+//! `Xml<{ … }>`.
 
 use super::*;
 use crate::ir::{Filling, TemplatePart};
 use crate::types::Types;
 use skate_syntax::names;
 
-/// The template languages the compiler knows: bare backticks, and
-/// `@skate.html`'s `html`.
+/// The template languages the compiler knows: bare backticks,
+/// `@skate.html`'s `html`, `@skate.xml`'s `xml`, and `@skate.sql`'s
+/// `sql`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Language {
     Text,
     Html,
+    Xml,
     Sql,
 }
 
@@ -31,6 +34,7 @@ impl Language {
         match types.kind(ty) {
             TypeKind::Text(params) => Some((Language::Text, *params)),
             TypeKind::Html(params) => Some((Language::Html, *params)),
+            TypeKind::Xml(params) => Some((Language::Xml, *params)),
             TypeKind::Sql(params) => Some((Language::Sql, *params)),
             _ => None,
         }
@@ -41,7 +45,25 @@ impl Language {
         match self {
             Language::Text => types.intern(TypeKind::Text(params)),
             Language::Html => types.intern(TypeKind::Html(params)),
+            Language::Xml => types.intern(TypeKind::Xml(params)),
             Language::Sql => types.intern(TypeKind::Sql(params)),
+        }
+    }
+
+    /// Whether its templates are markup, whose own language goes in as
+    /// markup and every other is shown as text and escaped.
+    pub(super) fn is_markup(self) -> bool {
+        matches!(self, Language::Html | Language::Xml)
+    }
+
+    /// The label its templates are written with (`html`), or `` for
+    /// bare backticks.
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Language::Text => "",
+            Language::Html => "html",
+            Language::Xml => "xml",
+            Language::Sql => "sql",
         }
     }
 
@@ -50,6 +72,7 @@ impl Language {
         match self {
             Language::Text => "text",
             Language::Html => "page",
+            Language::Xml => "XML",
             Language::Sql => "query",
         }
     }
@@ -303,7 +326,10 @@ impl Checker<'_> {
     /// Whether a placeholder's type is the one no annotation gave: what
     /// its language accepts in general.
     fn general_placeholder(&mut self, ty: TypeId) -> bool {
-        ty == self.displayable() || ty == self.markup_or_text() || ty == self.bindable_values()
+        ty == self.displayable()
+            || ty == self.markup_or_text(Language::Html)
+            || ty == self.markup_or_text(Language::Xml)
+            || ty == self.bindable_values()
     }
 
     /// The open placeholders of a template of `language` (for HTML, also
@@ -322,7 +348,7 @@ impl Checker<'_> {
             return None;
         };
         let template = match (language, self.sig.types.kind(*only).clone()) {
-            (Language::Html, TypeKind::Array(item)) => item,
+            (Language::Html | Language::Xml, TypeKind::Array(item)) => item,
             _ => *only,
         };
         match Language::of(&self.sig.types, template) {
@@ -509,9 +535,9 @@ impl Checker<'_> {
                 })
                 .and_then(|f| f.children().filter(|c| super::is_expr(c.kind())).last())
                 .unwrap_or(arg.clone());
-            if language == Language::Html
+            if language.is_markup()
                 && let Some(wanted) = wanted
-                && self.markup_refused(field.ty, wanted, &at, &field.name)
+                && self.markup_refused(field.ty, wanted, &at, &field.name, language)
             {
                 failed = true;
                 continue;
@@ -611,12 +637,13 @@ impl Checker<'_> {
                 span,
             };
             let filling = match (language, &merging) {
-                (Language::Html, _) => {
-                    self.html_filling(read, arg).map(|(value, markup)| Filling {
-                        name: field.name.clone(),
-                        value,
-                        markup,
-                    })
+                (Language::Html | Language::Xml, _) => {
+                    self.html_filling(read, arg, language)
+                        .map(|(value, markup)| Filling {
+                            name: field.name.clone(),
+                            value,
+                            markup,
+                        })
                 }
                 // Text or a query of its own language, spliced in.
                 (_, Some(_)) => Some(Filling {
@@ -707,7 +734,10 @@ impl Checker<'_> {
             // placeholders still open is not a finished thing to show:
             // in an interpolation of its own language it is merged into the
             // template being built, and anywhere else it is refused.
-            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params)
+            TypeKind::Text(params)
+            | TypeKind::Sql(params)
+            | TypeKind::Html(params)
+            | TypeKind::Xml(params)
                 if params == self.sig.types.empty_record =>
             {
                 return Some(Expr {
@@ -759,9 +789,10 @@ impl Checker<'_> {
         };
         let hint = match kind {
             TypeKind::Array(item) => self.array_hint(node, item),
-            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
-                self.unfilled_hint(&kind, params)
-            }
+            TypeKind::Text(params)
+            | TypeKind::Sql(params)
+            | TypeKind::Html(params)
+            | TypeKind::Xml(params) => self.unfilled_hint(&kind, params),
             _ => kind_hint(&kind, &shown),
         };
         self.analysis.diagnostics.push(errors::not_shown(
@@ -795,7 +826,7 @@ impl Checker<'_> {
             TypeKind::Sql(_) => format!(
                 "a query binds the values its placeholders name, so fill them on the query: `{{query.fill({{ {names} }})}}`"
             ),
-            TypeKind::Html(_) => {
+            TypeKind::Html(_) | TypeKind::Xml(_) => {
                 format!("fill its placeholders before showing it: `{{markup.fill({{ {names} }})}}`")
             }
             _ => {
@@ -814,9 +845,10 @@ impl Checker<'_> {
             | TypeKind::Decimal
             | TypeKind::Bool
             | TypeKind::Null => true,
-            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
-                params == self.sig.types.empty_record
-            }
+            TypeKind::Text(params)
+            | TypeKind::Sql(params)
+            | TypeKind::Html(params)
+            | TypeKind::Xml(params) => params == self.sig.types.empty_record,
             TypeKind::Named(..) => self.own_hook("@toString", ty).is_some(),
             TypeKind::Param(param) => self.bound_hooks(param).iter().any(|h| h == "@toString"),
             TypeKind::Union(_) => {
@@ -885,9 +917,10 @@ impl Checker<'_> {
             // so `Sql | null` needs no test of its own. An unfinished
             // one falls to the member-by-member path, where
             // `shown_as_text` refuses it with the `fill` it needs.
-            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params) => {
-                *params == empty
-            }
+            TypeKind::Text(params)
+            | TypeKind::Sql(params)
+            | TypeKind::Html(params)
+            | TypeKind::Xml(params) => *params == empty,
             _ => false,
         });
         if builtin {

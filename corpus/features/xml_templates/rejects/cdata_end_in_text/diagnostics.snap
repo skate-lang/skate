@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`]]>` in an `xml` template's text is refused, with `]]&gt;` as the fix"
+---
+error[E0608]: `]]>` in text
+  ╭▸ src/index.sk8:7:28
+  │
+7 │ constant note = xml`<note>a]]>b</note>`;
+  │                            ━━━ this ends a CDATA section
+  │
+  ╰ note: In XML, `]]>` only ends a CDATA section, so in text its `>` is written `&gt;`.
+help: write `]]&gt;` (`skate check --write` can apply this)
+  ╭╴
+7 - constant note = xml`<note>a]]>b</note>`;
+7 + constant note = xml`<note>a]]&gt;b</note>`;
+  ╰╴

@@ -131,6 +131,8 @@ pub(crate) struct Signatures {
     pub error_decl: Option<TypeDeclId>,
     /// `@skate.html`'s `Html`, which is `TypeKind::Html`.
     html_decl: Option<TypeDeclId>,
+    /// `@skate.xml`'s `Xml`, which is `TypeKind::Xml`.
+    xml_decl: Option<TypeDeclId>,
     /// `@skate.sql`'s `Sql`, which is `TypeKind::Sql`.
     sql_decl: Option<TypeDeclId>,
     /// `@skate.typing`'s `opaque`, by definition identity rather than by
@@ -1100,6 +1102,10 @@ impl Signatures {
                 let params = args.first().copied().unwrap_or(self.types.empty_record);
                 self.types.intern(TypeKind::Html(params))
             }
+            Some(TypeEntry::Decl(decl)) if Some(decl) == self.xml_decl && args.len() <= 1 => {
+                let params = args.first().copied().unwrap_or(self.types.empty_record);
+                self.types.intern(TypeKind::Xml(params))
+            }
             Some(TypeEntry::Decl(decl)) if Some(decl) == self.sql_decl && args.len() <= 1 => {
                 let params = args.first().copied().unwrap_or(self.types.empty_record);
                 self.types.intern(TypeKind::Sql(params))
@@ -1546,6 +1552,7 @@ impl Signatures {
             current_self: None,
             error_decl: None,
             html_decl: None,
+            xml_decl: None,
             opaque_def: None,
             sql_decl: None,
         }
@@ -1567,6 +1574,7 @@ impl Signatures {
             current_self,
             error_decl,
             html_decl,
+            xml_decl,
             sql_decl,
             opaque_def,
         } = self;
@@ -1585,6 +1593,7 @@ impl Signatures {
             def_keys,
             error_decl,
             html_decl,
+            xml_decl,
             sql_decl,
             opaque_def,
         }
@@ -1606,6 +1615,7 @@ impl Signatures {
             def_keys,
             error_decl,
             html_decl,
+            xml_decl,
             sql_decl,
             opaque_def,
         } = saved;
@@ -1638,6 +1648,7 @@ impl Signatures {
             current_self: None,
             error_decl,
             html_decl,
+            xml_decl,
             opaque_def,
             sql_decl,
         }
@@ -1659,6 +1670,7 @@ pub(crate) struct Saved {
     def_keys: HashMap<DefId, DeclKey>,
     error_decl: Option<TypeDeclId>,
     html_decl: Option<TypeDeclId>,
+    xml_decl: Option<TypeDeclId>,
     sql_decl: Option<TypeDeclId>,
     opaque_def: Option<DefId>,
 }
@@ -1755,6 +1767,11 @@ pub(crate) fn find_known(
         .into_iter()
         .map(|k| ("Html", k))
         .chain(
+            keys(analysis, "Xml", "@skate.xml")
+                .into_iter()
+                .map(|k| ("Xml", k)),
+        )
+        .chain(
             keys(analysis, "Sql", "@skate.sql")
                 .into_iter()
                 .map(|k| ("Sql", k)),
@@ -1783,6 +1800,7 @@ pub(crate) fn find_known(
         {
             match name {
                 "Html" => signatures.html_decl = Some(decl),
+                "Xml" => signatures.xml_decl = Some(decl),
                 "Json" => signatures.types.json_decl = Some(decl),
                 "Timestamp" => signatures.types.timestamp_decl = Some(decl),
                 "Duration" => signatures.types.duration_decl = Some(decl),

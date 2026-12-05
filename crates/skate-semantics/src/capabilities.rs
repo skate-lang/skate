@@ -468,6 +468,8 @@ pub const NEEDS_NONE: &[&str] = &[
     // already read from wherever it came from.
     "@skate.toml.InvalidToml.message",
     "@skate.toml.Toml.decode",
+    // @skate.xml: checking markup the program built is a whole document.
+    "@skate.xml.findDocumentProblem",
     // The language's own.
     "bytes_from_text",
     "map_from_record",

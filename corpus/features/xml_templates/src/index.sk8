@@ -1,0 +1,68 @@
+// feature: `xml` templates: an Atom feed built from fragments, each interpolation escaped for XML by where it sits, and `toBytes` writing the declaration, a line break, and the document in UTF-8
+// describes: "language/templates#xml" "@skate.xml.sk8" "std/xml#feed" "std/xml#guarantees" "std/xml#Xml"
+// expect: { absent: '<n b="xy"></n>', added: '<a /><b />', declared: '3c3f786d6c2076657273696f6e3d22312e302220656e636f64696e673d225554462d38223f3e0a3c613ec3a93c2f613e', document: '<?xml version="1.0" encoding="UTF-8"?>↵<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>News</title><entry><title>Fish &amp; &lt;chips&gt; ]]&gt;</title><link href="/news/1" /><media:thumbnail url="/i/1.png" /><content type="html">&lt;p&gt;Tom &amp;amp; Jerry&lt;/p&gt;</content></entry><entry><title>café</title><link href="/news/2" /><media:thumbnail url="/i/2.png" /><content type="html">&lt;p&gt;b&lt;/p&gt;</content></entry></feed>', filled: '<doc><title>A &amp; B</title><p /></doc>', flags: '<f on="true" off="false">true false</f>', inHtml: '<p>&lt;b&gt;x&lt;/b&gt;</p>', joined: '<i>a</i><sep /><i>b</i>', markupOrText: '<m>&lt;b&gt;x&lt;/b&gt;<b>x</b></m>', quotes: '<q a="&#34;&#39;&amp;&lt;&gt;" b=\'&#34;&#39;&amp;&lt;&gt;\'>&#34;&#39;&amp;&lt;&gt;</q>', replaced: '<r v="a�b�c�d�e">a�b�c�d�e</r>', spaces: '<s v="a&#9;b&#10;c&#13;d">a→b↵c&#13;d</s>' }
+
+import @skate.html [Html, html];
+import @skate.xml [InvalidDocument, Xml, xml];
+
+type Post = { id: string, title: string, body: Html };
+
+constant renderEntry = (post: Post): Xml =>
+    xml`<entry><title>{post.title}</title><link href="/news/{post.id}" /><media:thumbnail url="/i/{post.id}.png" /><content type="html">{post.body}</content></entry>`;
+
+// The entries use the prefix the feed declares: a fragment needn't
+// declare it again.
+constant renderFeed = (posts: Post[]): Xml =>
+    xml`<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>News</title>{posts.map(renderEntry)}</feed>`;
+
+// A tab and a line feed as arrows, so they can be read in one line.
+constant showSpaces = (markup: Xml): string => `{markup}`.replace('\t', '→').replace('\n', '↵');
+
+constant readDocument = (document: Xml): string => match (document.toBytes()) {
+    invalid: InvalidDocument => invalid.message,
+    data: bytes => (string(data) ?? panic('toBytes writes UTF-8')).replace('\n', '↵'),
+};
+
+export constant main = (): {
+    document: string,
+    declared: string,
+    quotes: Xml,
+    spaces: string,
+    replaced: Xml,
+    markupOrText: Xml,
+    absent: Xml,
+    flags: Xml,
+    inHtml: Html,
+    joined: Xml,
+    added: Xml,
+    filled: Xml,
+} => {
+    constant posts = [
+        Post({ id: '1', title: 'Fish & <chips> ]]>', body: html`<p>Tom &amp; Jerry</p>` }),
+        Post({ id: '2', title: 'café', body: html`<p>b</p>` }),
+    ];
+    // Every character both tables escape, in content and in each quote.
+    constant marks = '"\'&<>';
+    // A tab, a line feed, and a carriage return: kept as written in
+    // content but the last, and written as references in an attribute.
+    constant spacing = 'a\tb\nc\rd';
+    // Characters XML can't hold become U+FFFD; U+FFFD itself stays.
+    constant unheld = 'a\u{0}b\u{b}c\u{fffe}d\u{fffd}e';
+    constant missing: string | null = null;
+    constant layout = xml`<doc><title>{$title}</title>{$body}</doc>`;
+    return {
+        document: readDocument(renderFeed(posts)),
+        declared: (xml`<a>é</a>`.toBytes() ?? panic('one root')).toHex(),
+        quotes: xml`<q a="{marks}" b='{marks}'>{marks}</q>`,
+        spaces: showSpaces(xml`<s v="{spacing}">{spacing}</s>`),
+        replaced: xml`<r v="{unheld}">{unheld}</r>`,
+        markupOrText: xml`<m>{'<b>x</b>'}{xml`<b>x</b>`}</m>`,
+        absent: xml`<n a="{missing}" b="x{missing}y">{missing}</n>`,
+        flags: xml`<f on="{true}" off="{false}">{true} {false}</f>`,
+        // Each label shows the other's markup as text, escaped.
+        inHtml: html`<p>{xml`<b>x</b>`}</p>`,
+        joined: ['a', 'b'].map((name) => xml`<i>{name}</i>`).join(xml`<sep />`),
+        added: xml`<a />` + xml`<b />`,
+        filled: layout.fill({ title: 'A & B', body: xml`<p />` }),
+    };
+};

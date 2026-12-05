@@ -320,7 +320,10 @@ impl Checker<'_> {
             // show, which is what `shown_as_text` shows. `Text`'s other
             // hooks are not restricted this way: `+` joins templates
             // whose placeholders are still open.
-            TypeKind::Text(params) | TypeKind::Sql(params) | TypeKind::Html(params)
+            TypeKind::Text(params)
+            | TypeKind::Sql(params)
+            | TypeKind::Html(params)
+            | TypeKind::Xml(params)
                 if hook == "@toString" =>
             {
                 params == self.sig.types.empty_record

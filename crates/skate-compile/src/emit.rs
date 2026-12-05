@@ -923,7 +923,7 @@ impl Emitter<'_, '_> {
                 // Every placeholder filled: text or markup. (`fill` may
                 // leave some.)
                 let finished = match self.c.types.kind(expr.ty) {
-                    TypeKind::Text(params) | TypeKind::Html(params) => {
+                    TypeKind::Text(params) | TypeKind::Html(params) | TypeKind::Xml(params) => {
                         *params == self.c.types.empty_record
                     }
                     _ => false,
@@ -1208,7 +1208,10 @@ impl Emitter<'_, '_> {
             TypeKind::Float(k) => Num::Width(float_width(*k)),
             TypeKind::Decimal => Num::Dec,
             TypeKind::Literal(Lit::Int { .. }) => Num::S64,
-            TypeKind::Text(_) | TypeKind::Html(_) | TypeKind::Literal(Lit::String(_)) => Num::Str,
+            TypeKind::Text(_)
+            | TypeKind::Html(_)
+            | TypeKind::Xml(_)
+            | TypeKind::Literal(Lit::String(_)) => Num::Str,
             TypeKind::Bytes => Num::Bytes,
             _ => Num::Other,
         }

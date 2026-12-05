@@ -170,6 +170,9 @@ pub enum TypeKind {
     /// An HTML template with open placeholders `P` (an anonymous record),
     /// from `@skate.html`. `Html` alone is `Html<{}>`.
     Html(TypeId),
+    /// An XML template with open placeholders `P`, from `@skate.xml`.
+    /// `Xml` alone is `Xml<{}>`.
+    Xml(TypeId),
     /// A SQL query with open placeholders `P`, from `@skate.sql`. `Sql`
     /// alone is `Sql<{}>`.
     Sql(TypeId),
@@ -648,6 +651,7 @@ impl Types {
                 }
                 TypeKind::Text(inner)
                 | TypeKind::Html(inner)
+                | TypeKind::Xml(inner)
                 | TypeKind::Sql(inner)
                 | TypeKind::Array(inner)
                 | TypeKind::Set(inner)
@@ -792,6 +796,7 @@ impl Types {
             TypeKind::Param(_) | TypeKind::TypeArg(_) => Some(ty),
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Xml(inner)
             | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner)
@@ -815,6 +820,7 @@ impl Types {
         match self.kind(ty) {
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Xml(inner)
             | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner)
@@ -856,6 +862,7 @@ impl Types {
             TypeKind::Error => true,
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Xml(inner)
             | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner)
@@ -933,6 +940,7 @@ impl Types {
             TypeKind::Named(decl, _) if Some(decl) == self.secret_decl => Some(ty),
             TypeKind::Text(inner)
             | TypeKind::Html(inner)
+            | TypeKind::Xml(inner)
             | TypeKind::Sql(inner)
             | TypeKind::Array(inner)
             | TypeKind::Set(inner) => self.incomparable(inner, seen, in_value),
@@ -1061,6 +1069,7 @@ impl Types {
             TypeKind::Param(param) => return map.get(&param).copied().unwrap_or(ty),
             TypeKind::Text(inner) => TypeKind::Text(self.substitute(inner, map)),
             TypeKind::Html(inner) => TypeKind::Html(self.substitute(inner, map)),
+            TypeKind::Xml(inner) => TypeKind::Xml(self.substitute(inner, map)),
             TypeKind::Sql(inner) => TypeKind::Sql(self.substitute(inner, map)),
             TypeKind::Array(inner) => TypeKind::Array(self.substitute(inner, map)),
             TypeKind::Set(inner) => TypeKind::Set(self.substitute(inner, map)),
@@ -1183,7 +1192,9 @@ impl Types {
             // The same placeholders, each accepting what the wanted one
             // is given: `Html<{ name: { @toString } }>` fits
             // `Html<{ name: string }>`.
-            (TypeKind::Html(a), TypeKind::Html(b)) | (TypeKind::Sql(a), TypeKind::Sql(b)) => {
+            (TypeKind::Html(a), TypeKind::Html(b))
+            | (TypeKind::Xml(a), TypeKind::Xml(b))
+            | (TypeKind::Sql(a), TypeKind::Sql(b)) => {
                 let (Some(have), Some(wanted)) = (self.fields(*a), self.fields(*b)) else {
                     return false;
                 };
@@ -1377,6 +1388,7 @@ impl Types {
                 out.push('>');
             }
             TypeKind::Html(params) if *params == self.empty_record => out.push_str("Html"),
+            TypeKind::Xml(params) if *params == self.empty_record => out.push_str("Xml"),
             TypeKind::Sql(params) if *params == self.empty_record => out.push_str("Sql"),
             TypeKind::Sql(params) => {
                 out.push_str("Sql<");
@@ -1385,6 +1397,11 @@ impl Types {
             }
             TypeKind::Html(params) => {
                 out.push_str("Html<");
+                self.write(out, *params, false);
+                out.push('>');
+            }
+            TypeKind::Xml(params) => {
+                out.push_str("Xml<");
                 self.write(out, *params, false);
                 out.push('>');
             }

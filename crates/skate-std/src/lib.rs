@@ -60,6 +60,7 @@ mod timestamp;
 mod tls;
 pub mod toml;
 pub mod websocket;
+mod xml;
 
 /// Whether `text` is an instant as a decoder reads one into a `Timestamp`
 /// (RFC 3339, or a database's own form): for checking a value before it
@@ -116,6 +117,7 @@ pub fn natives() -> NativeTable {
         .chain(shared::NATIVES)
         .chain(timers::NATIVES)
         .chain(websocket::NATIVES)
+        .chain(xml::NATIVES)
         .chain(event_stream::NATIVES)
     {
         table.register(name, *native);

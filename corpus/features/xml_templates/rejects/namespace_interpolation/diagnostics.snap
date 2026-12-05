@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in an `xmlns` declaration, which says what every name under it means"
+---
+error[E0611]: an interpolation can't be in `xmlns:media`
+  ╭▸ src/index.sk8:7:64
+  │
+7 │ constant feed = (space: string): Xml => xml`<feed xmlns:media="{space}" />`;
+  │                                                                ━━━━━━━ this would choose what the names under it mean
+  │
+  ├ note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
+  ╰ help: write the namespace in the template, `xmlns:media="https://…"`, choosing between whole templates if it varies

@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an array of `Xml` joins with `Xml` between the items, not a `string`"
+---
+error[E0670]: XML is joined with XML
+  ╭▸ src/index.sk8:7:88
+  │
+7 │ constant list = (names: string[]): Xml => names.map((name) => xml`<i>{name}</i>`).join(', ');
+  │                                                                                        ━━━━ this is `string`
+  │
+  ╰ note: The separator goes into the XML as markup, so it must be an `xml` template, where text is escaped, never a `string`.
+help: write it as an `xml` template
+  ╭╴
+7 - constant list = (names: string[]): Xml => names.map((name) => xml`<i>{name}</i>`).join(', ');
+7 + constant list = (names: string[]): Xml => names.map((name) => xml`<i>{name}</i>`).join(xml`, `);
+  ╰╴
