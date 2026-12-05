@@ -187,6 +187,10 @@ language as currently designed; this file lists what comes after it.
   table of contents. To come: footnotes, syntax highlighting, a base
   URL for a README's relative links, a plain-text excerpt, front
   matter, and rendering doc comments with it.
+- **Reading XML** (built: writing it, [`@skate.xml`](../std/xml.md)):
+  decoding a document into the program's own types, as `Json.decode`
+  does, with document types refused outright. A reader never makes an
+  `Xml`, which only a literal builds.
 - **More for a library's startup check** (built:
   [`refuse`](../std/diagnostics.md#refuse)): a fix as edits a tool
   applies, beside the `help` text; explain pages a package ships for
