@@ -42,9 +42,9 @@ this file, as any function returning `Html` could be.
 #### What a page loads {#resource-urls}
 
 A URL a page loads as its own, a script (SVG's `<script href>` and
-`xlink:href` too), a stylesheet or any other `<link>`, a frame, a
-plugin or the page's `<base>`, can't be chosen by a value: an
-interpolation that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
+`xlink:href` too), a stylesheet or any other `<link>` that loads, a
+frame, a plugin or the page's `<base>`, can't be chosen by a value:
+an interpolation that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
 a path on this site or an `https` URL on an origin `skate.toml`
 lists (E0659 otherwise). A URL written in the template needs nothing,
 and neither does an interpolation after a fixed part, which holds
@@ -59,6 +59,15 @@ constant widget = (src: ResourceUrl, version: string): Html => html`
 constant embedded = (src: string): Result<Html, Error> =>
     ok(widget(try ResourceUrl.fromString(src), '2'));
 ```
+
+**A `<link>` that only names an address doesn't load it**: one
+whose `rel` is only `canonical`, `alternate`, `prev`, `next`,
+`author`, `license` or `me`, written as fixed lowercase text, takes
+any URL `<a href>` takes, so a page can give its own absolute
+address, `<link rel="canonical" href="{address}" />` with `address`
+a `string`. A `rel` with any other word, a word that loads among
+them (`rel="alternate stylesheet"`), or no `rel`, needs a
+`ResourceUrl`.
 
 **A path on this site isn't proof of safety**: files people upload,
 served from the site's own origin, pass as `'/uploads/' + name`.
@@ -97,8 +106,8 @@ A URL a page may load as its own: a path on this site (`/js/app.js`),
 or an `https` URL on an origin listed in `skate.toml`'s `[html]
 resourceOrigins`. Only [`ResourceUrl.fromString`](#ResourceUrl.fromString) makes one, and only a
 `ResourceUrl` may start `<script src>` (and SVG's `<script href>` and
-`xlink:href`), `<link href>`, `<base href>`, `<iframe src>`,
-`<object data>` or `<embed src>` in a template. It
+`xlink:href`), the `href` of a `<link>` that loads, `<base href>`,
+`<iframe src>`, `<object data>` or `<embed src>` in a template. It
 shows as the URL it holds.
 
 #### ResourceUrl.fromString {#ResourceUrl.fromString}
