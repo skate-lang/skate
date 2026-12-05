@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `string` at the start of a stylesheet `<link href>` is refused, since a stylesheet loads as this site's own; with no note about naming `rel`s, since this one loads"
+---
+error[E0659]: `<link href>` needs a `ResourceUrl`, not `string`
+  ╭▸ src/index.sk8:7:78
+  │
+7 │ constant theme = (sheet: string): Html => html`<link rel="stylesheet" href="{sheet}" />`;
+  │                                                                              ━━━━━ `string` at the start of `href`
+  │
+  ├ note: What starts `href` chooses the site `<link>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
+  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(sheet)` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else
+  ╰ help: or write the URL in the template, which needs nothing: `href="/css/site.css"`

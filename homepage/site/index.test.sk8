@@ -250,7 +250,7 @@ describe('the homepage', () => {
         constant home = readText(get('/'));
         assert(
             home.contains(
-                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://www.skate-lang.dev/" />\n<link rel="canonical" href="/" />\n<meta name="twitter:card" content="summary" />',
+                '<meta property="og:site_name" content="Skate" />\n<meta property="og:type" content="website" />\n<meta property="og:title" content="Skate, a familiar language that’s fun to write and safe by default" />\n<meta property="og:description" content="Skate is a familiar, strictly typed language for web apps and APIs, small on purpose and safe by default." />\n<meta property="og:url" content="https://www.skate-lang.dev/" />\n<link rel="canonical" href="https://www.skate-lang.dev/" />\n<meta name="twitter:card" content="summary" />',
             ),
         );
         constant post = readText(get('/news/skate-0.3'));
@@ -269,7 +269,11 @@ describe('the homepage', () => {
                 '<meta property="og:url" content="https://www.skate-lang.dev/install" />',
             ),
         );
-        assert(post.contains('<link rel="canonical" href="/news/skate-0.3" />'));
+        assert(
+            post.contains(
+                '<link rel="canonical" href="https://www.skate-lang.dev/news/skate-0.3" />',
+            ),
+        );
         // A missing page has no address of its own to give.
         constant missing = readText(get('/nope'));
         assert(missing.contains('<meta property="og:title" content="Page not found" />'));

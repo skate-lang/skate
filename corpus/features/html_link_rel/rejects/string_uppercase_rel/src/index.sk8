@@ -1,0 +1,9 @@
+// feature: a naming `rel` counts only in lowercase: `Canonical` is treated as loading, so a `string` at the start of its `href` is refused
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant canonical = (address: string): Html => html`<link rel="Canonical" href="{address}" />`;
+
+export constant main = (): Html => canonical('https://skate.example/');

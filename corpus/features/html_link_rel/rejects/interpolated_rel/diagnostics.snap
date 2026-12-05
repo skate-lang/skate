@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `rel` can't be chosen by a value, so a `<link>` can't be made a naming one at run time: the interpolation in `rel` is refused"
+---
+error[E0642]: an interpolation can't be in the `rel` attribute of `<link>`
+  ╭▸ src/index.sk8:8:21
+  │
+8 │     html`<link rel="{kind}" href="{address}" />`;
+  │                     ━━━━━━ this attribute is fixed text
+  │
+  ├ note: On `<link>`, `rel` chooses how content is loaded or run, so it is fixed text.
+  ╰ help: write the value in the template, or choose between whole templates

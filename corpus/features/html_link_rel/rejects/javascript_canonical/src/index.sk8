@@ -1,0 +1,10 @@
+// feature: an interpolation after a fixed `javascript:` in a canonical `<link href>` is refused, as in `<a href>`
+// describes: "language/templates"
+// expect: error E0649
+
+import @skate.html [Html, html];
+
+constant canonical = (code: string): Html =>
+    html`<link rel="canonical" href="javascript:{code}" />`;
+
+export constant main = (): Html => canonical('alert(1)');

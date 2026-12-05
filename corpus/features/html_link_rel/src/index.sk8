@@ -1,0 +1,55 @@
+// feature: a `<link>` whose `rel` only names an address (`canonical`, `alternate`, `prev`, `next`, `author`, `license`, `me`), before or after `href`, is a link: its `href` takes a `string` and is scheme-checked as `<a href>` is, so an absolute address passes and `javascript:` is blocked; a `rel` with a word that loads still takes a `ResourceUrl`
+// describes: "language/templates" "@skate.html.sk8"
+// expect: { after: '<link href="https://skate.example/docs" rel="canonical" />', blocked: '<link rel="canonical" href="about:invalid#blocked" />', canonical: '<link rel="canonical" href="https://skate.example/docs?page=2&amp;sort=new" />', feed: '<link rel="alternate" type="application/atom+xml" href="https://skate.example/news.atom" />', filled: '<link rel="canonical" href="https://skate.example/" />', loading: '<link rel="alternate stylesheet" href="/css/print.css" />', next: '<link rel="next" href="/news?page=3" />', several: '<link rel="me author" href="https://social.example/@ada" />' }
+
+import @skate.html [Html, html, ResourceUrl];
+
+// The page's own absolute address, which a `ResourceUrl` couldn't hold
+// unless the site listed itself as an origin to load scripts from.
+constant canonical = (address: string): Html => html`<link rel="canonical" href="{address}" />`;
+
+// `rel` may come after `href`: the whole tag decides.
+constant after = (address: string): Html => html`<link href="{address}" rel="canonical" />`;
+
+// Every word naming an address, so still a link.
+constant several = (profile: string): Html => html`<link rel="me author" href="{profile}" />`;
+
+// A feed's discovery link, with the `type` it names.
+constant feed = (address: string): Html =>
+    html`<link rel="alternate" type="application/atom+xml" href="{address}" />`;
+
+// A relative URL passes, as in `<a href>`.
+constant next = (page: string): Html => html`<link rel="next" href="{page}" />`;
+
+// A placeholder there takes a `string` too.
+constant pending = html`<link rel="canonical" href="{$address}" />`;
+
+// One word that loads makes the link load: a `ResourceUrl`.
+constant loading = (sheet: ResourceUrl): Html =>
+    html`<link rel="alternate stylesheet" href="{sheet}" />`;
+
+export constant main = (): Result<
+    {
+        after: Html,
+        blocked: Html,
+        canonical: Html,
+        feed: Html,
+        filled: Html,
+        loading: Html,
+        next: Html,
+        several: Html,
+    },
+    Error,
+> => {
+    return ok({
+        after: after('https://skate.example/docs'),
+        // Scheme-checked as `<a href>` is: replaced, and logged.
+        blocked: canonical('javascript:alert(1)'),
+        canonical: canonical('https://skate.example/docs?page=2&sort=new'),
+        feed: feed('https://skate.example/news.atom'),
+        filled: pending.fill({ address: 'https://skate.example/' }),
+        loading: loading(try ResourceUrl.fromString('/css/print.css')),
+        next: next('/news?page=3'),
+        several: several('https://social.example/@ada'),
+    });
+};

@@ -40,16 +40,13 @@ constant page = Page.create(favicon = mark.path)
 constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
 
 // The page at `path`'s address, for a link preview and as its canonical
-// link. The preview takes it whole, as production serves it. The
-// canonical link is the path alone, which a browser and a search engine
-// read against the page's own address: `www.`, since the bare domain
-// only redirects. (A template may only start a `<link href>` with a
-// `ResourceUrl`, and one names a path on this site, or an origin the
-// pages may load from, which this isn't.)
+// link, whole, as production serves it: `www.`, since the bare domain
+// only redirects. A canonical link only names the address, so it takes
+// a `string` as `<a href>` does.
 constant renderAddress = (path: string): Html => {
-    constant canonical = ResourceUrl.fromString(path) ?? panic('a path on this site');
+    constant canonical = `{address}{path}`;
     return html`
-<meta property="og:url" content="{address}{path}" />
+<meta property="og:url" content="{canonical}" />
 <link rel="canonical" href="{canonical}" />`;
 };
 

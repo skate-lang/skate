@@ -1,0 +1,10 @@
+// feature: a `rel` with a word that names an address and one that loads (`alternate stylesheet`) loads, so a `string` at the start of its `href` is refused
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant printed = (sheet: string): Html =>
+    html`<link href="{sheet}" rel="alternate stylesheet" title="Print" />`;
+
+export constant main = (): Html => printed('/css/print.css');

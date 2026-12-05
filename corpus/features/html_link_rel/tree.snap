@@ -1,0 +1,663 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `<link>` whose `rel` only names an address (`canonical`, `alternate`, `prev`, `next`, `author`, `license`, `me`), before or after `href`, is a link: its `href` takes a `string` and is scheme-checked as `<a href>` is, so an absolute address passes and `javascript:` is blocked; a `rel` with a word that loads still takes a `ResourceUrl`"
+---
+SOURCE_FILE
+  COMMENT "// feature: a `<link>` whose `rel` only names an address (`canonical`, `alternate`, `prev`, `next`, `author`, `license`, `me`), before or after `href`, is a link: its `href` takes a `string` and is scheme-checked as `<a href>` is, so an absolute address passes and `javascript:` is blocked; a `rel` with a word that loads still takes a `ResourceUrl`"
+  WHITESPACE "\n"
+  COMMENT "// describes: \"language/templates\" \"@skate.html.sk8\""
+  WHITESPACE "\n"
+  COMMENT "// expect: { after: '<link href=\"https://skate.example/docs\" rel=\"canonical\" />', blocked: '<link rel=\"canonical\" href=\"about:invalid#blocked\" />', canonical: '<link rel=\"canonical\" href=\"https://skate.example/docs?page=2&amp;sort=new\" />', feed: '<link rel=\"alternate\" type=\"application/atom+xml\" href=\"https://skate.example/news.atom\" />', filled: '<link rel=\"canonical\" href=\"https://skate.example/\" />', loading: '<link rel=\"alternate stylesheet\" href=\"/css/print.css\" />', next: '<link rel=\"next\" href=\"/news?page=3\" />', several: '<link rel=\"me author\" href=\"https://social.example/@ada\" />' }"
+  WHITESPACE "\n\n"
+  IMPORT_DECL
+    IMPORT_KW "import"
+    WHITESPACE " "
+    IMPORT_PATH
+      NAME
+        HOOK_NAME "@skate"
+      DOT "."
+      NAME
+        IDENT "html"
+    WHITESPACE " "
+    IMPORT_LIST
+      L_BRACK "["
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "Html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "html"
+      COMMA ","
+      WHITESPACE " "
+      IMPORT_ITEM
+        NAME_REF
+          IDENT "ResourceUrl"
+      R_BRACK "]"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// The page's own absolute address, which a `ResourceUrl` couldn't hold"
+    WHITESPACE "\n"
+    COMMENT "// unless the site listed itself as an origin to load scripts from."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "canonical"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "address"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link rel=\"canonical\" href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "address"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// `rel` may come after `href`: the whole tag decides."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "after"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "address"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "address"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" rel=\"canonical\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// Every word naming an address, so still a link."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "several"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "profile"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link rel=\"me author\" href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "profile"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A feed's discovery link, with the `type` it names."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "feed"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "address"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link rel=\"alternate\" type=\"application/atom+xml\" href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "address"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A relative URL passes, as in `<a href>`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "next"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "page"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "string"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link rel=\"next\" href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "page"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// A placeholder there takes a `string` too."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "pending"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    TEMPLATE_LITERAL
+      NAME_REF
+        IDENT "html"
+      TEMPLATE_START "`"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "<link rel=\"canonical\" href=\""
+      TEMPLATE_PLACEHOLDER
+        PLACEHOLDER "{$address}"
+      TEMPLATE_FRAGMENT
+        TEMPLATE_TEXT "\" />"
+      TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    COMMENT "// One word that loads makes the link load: a `ResourceUrl`."
+    WHITESPACE "\n"
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "loading"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        PARAM
+          IDENT_PAT
+            NAME
+              IDENT "sheet"
+          TYPE_ANNOTATION
+            COLON ":"
+            WHITESPACE " "
+            PATH_TYPE
+              NAME_REF
+                IDENT "ResourceUrl"
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Html"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE "\n    "
+      TEMPLATE_LITERAL
+        NAME_REF
+          IDENT "html"
+        TEMPLATE_START "`"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "<link rel=\"alternate stylesheet\" href=\""
+        TEMPLATE_INTERPOLATION
+          INTERPOLATION_START "{"
+          NAME_REF
+            IDENT "sheet"
+          INTERPOLATION_END "}"
+        TEMPLATE_FRAGMENT
+          TEMPLATE_TEXT "\" />"
+        TEMPLATE_END "`"
+    SEMICOLON ";"
+  WHITESPACE "\n\n"
+  BINDING_DECL
+    EXPORT_KW "export"
+    WHITESPACE " "
+    CONSTANT_KW "constant"
+    WHITESPACE " "
+    IDENT_PAT
+      NAME
+        IDENT "main"
+    WHITESPACE " "
+    EQ "="
+    WHITESPACE " "
+    LAMBDA_EXPR
+      PARAM_LIST
+        L_PAREN "("
+        R_PAREN ")"
+      RET_TYPE
+        COLON ":"
+        WHITESPACE " "
+        PATH_TYPE
+          NAME_REF
+            IDENT "Result"
+          GENERIC_ARG_LIST
+            LT "<"
+            WHITESPACE "\n    "
+            RECORD_TYPE
+              L_CURLY "{"
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "after"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "blocked"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "canonical"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "feed"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "filled"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "loading"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "next"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n        "
+              RECORD_TYPE_FIELD
+                NAME
+                  IDENT "several"
+                TYPE_ANNOTATION
+                  COLON ":"
+                  WHITESPACE " "
+                  PATH_TYPE
+                    NAME_REF
+                      IDENT "Html"
+              COMMA ","
+              WHITESPACE "\n    "
+              R_CURLY "}"
+            COMMA ","
+            WHITESPACE "\n    "
+            PATH_TYPE
+              NAME_REF
+                IDENT "Error"
+            COMMA ","
+            WHITESPACE "\n"
+            GT ">"
+      WHITESPACE " "
+      FAT_ARROW "=>"
+      WHITESPACE " "
+      BLOCK_EXPR
+        L_CURLY "{"
+        WHITESPACE "\n    "
+        EXPR_STMT
+          RETURN_EXPR
+            RETURN_KW "return"
+            WHITESPACE " "
+            CALL_EXPR
+              NAME_REF
+                IDENT "ok"
+              ARG_LIST
+                L_PAREN "("
+                OBJECT_EXPR
+                  L_CURLY "{"
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "after"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "after"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'https://skate.example/docs'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    COMMENT "// Scheme-checked as `<a href>` is: replaced, and logged."
+                    WHITESPACE "\n        "
+                    NAME_REF
+                      IDENT "blocked"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "canonical"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'javascript:alert(1)'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "canonical"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "canonical"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'https://skate.example/docs?page=2&sort=new'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "feed"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "feed"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'https://skate.example/news.atom'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "filled"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      FIELD_EXPR
+                        NAME_REF
+                          IDENT "pending"
+                        DOT "."
+                        NAME_REF
+                          IDENT "fill"
+                      ARG_LIST
+                        L_PAREN "("
+                        OBJECT_EXPR
+                          L_CURLY "{"
+                          WHITESPACE " "
+                          OBJECT_FIELD
+                            NAME_REF
+                              IDENT "address"
+                            COLON ":"
+                            WHITESPACE " "
+                            LITERAL
+                              STRING "'https://skate.example/'"
+                          WHITESPACE " "
+                          R_CURLY "}"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "loading"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "loading"
+                      ARG_LIST
+                        L_PAREN "("
+                        PREFIX_EXPR
+                          TRY_KW "try"
+                          WHITESPACE " "
+                          CALL_EXPR
+                            FIELD_EXPR
+                              NAME_REF
+                                IDENT "ResourceUrl"
+                              DOT "."
+                              NAME_REF
+                                IDENT "fromString"
+                            ARG_LIST
+                              L_PAREN "("
+                              LITERAL
+                                STRING "'/css/print.css'"
+                              R_PAREN ")"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "next"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "next"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'/news?page=3'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n        "
+                  OBJECT_FIELD
+                    NAME_REF
+                      IDENT "several"
+                    COLON ":"
+                    WHITESPACE " "
+                    CALL_EXPR
+                      NAME_REF
+                        IDENT "several"
+                      ARG_LIST
+                        L_PAREN "("
+                        LITERAL
+                          STRING "'https://social.example/@ada'"
+                        R_PAREN ")"
+                  COMMA ","
+                  WHITESPACE "\n    "
+                  R_CURLY "}"
+                R_PAREN ")"
+          SEMICOLON ";"
+        WHITESPACE "\n"
+        R_CURLY "}"
+    SEMICOLON ";"
+  WHITESPACE "\n"

@@ -131,8 +131,11 @@ do for you.
   whole value instead: `href="{path}"`, where its scheme is checked.
 - **A hole that starts the URL of something a page loads as its own
   takes a `ResourceUrl`, not a `string`** (E0659): `<script src>`,
-  `<link href>` (any `rel`), `<base href>`, `<iframe src>`,
-  `<object data>` and `<embed src>`. `ResourceUrl.fromString(url)`,
+  `<link href>`, `<base href>`, `<iframe src>`, `<object data>` and
+  `<embed src>`. A `<link>` whose `rel` only names an address
+  (`canonical`, `alternate`, `prev`, `next`, `author`, `license` or
+  `me`, in lowercase) is a link instead, and its `href` takes a
+  `string` as `<a href>` does; any other `rel`, or none, loads. `ResourceUrl.fromString(url)`,
   from `@skate.html`, makes one from a path on this site or an `https`
   URL whose origin `skate.toml` lists in the new `[html]
   resourceOrigins` (a profile's `[profiles.<name>.html]

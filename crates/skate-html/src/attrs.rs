@@ -1,6 +1,8 @@
 //! What an interpolation in an attribute's value may be: plain text, a URL,
 //! or nothing at all.
 
+use crate::Resource;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AttrKind {
     /// Escaped as text.
@@ -167,11 +169,58 @@ const RESOURCE_ATTRIBUTES: [(&str, &str); 8] = [
 /// Whether `attribute` on `element` (lowercase) is a URL the page loads
 /// as its own: where an interpolation that starts the value must be a
 /// `ResourceUrl`, which can only name this site or an origin
-/// `skate.toml` lists.
-pub fn is_resource_attribute(element: &str, attribute: &str) -> bool {
+/// `skate.toml` lists. A `<link>`'s `href` is one unless its `rel` only
+/// names an address, which [`link_resource`] decides once the whole tag
+/// has been read.
+pub(crate) fn is_resource_attribute(element: &str, attribute: &str) -> bool {
     RESOURCE_ATTRIBUTES
         .iter()
         .any(|(e, a)| *e == element && attribute.eq_ignore_ascii_case(a))
+}
+
+/// The `rel` tokens that name an address without loading it: a `<link>`
+/// with only these is a link, as `<a href>` is. (`help` and `search`
+/// aren't settled, so they count as loading.)
+const NAMING_RELS: [&str; 7] = [
+    "canonical",
+    "alternate",
+    "prev",
+    "next",
+    "author",
+    "license",
+    "me",
+];
+
+/// The `rel` tokens that make a `<link>` load its `href`.
+const LOADING_RELS: [&str; 8] = [
+    "stylesheet",
+    "preload",
+    "modulepreload",
+    "prefetch",
+    "icon",
+    "manifest",
+    "dns-prefetch",
+    "preconnect",
+];
+
+/// Whether a `<link>` loads its `href`, from its `rel` when that is
+/// fixed text. One or more tokens, each naming an address, make it a
+/// link; a token that loads makes it load (`alternate stylesheet`).
+/// Anything else, an empty or missing `rel`, one with an interpolation,
+/// or a token in another case (`Canonical`), is assumed to load: strict,
+/// since the checker would rather ask for a `ResourceUrl` than guess.
+pub(crate) fn link_resource(rel: Option<&str>) -> Resource {
+    let Some(rel) = rel else {
+        return Resource::Assumed;
+    };
+    let tokens: Vec<&str> = rel.split_ascii_whitespace().collect();
+    if tokens.iter().any(|token| LOADING_RELS.contains(token)) {
+        Resource::Loaded
+    } else if !tokens.is_empty() && tokens.iter().all(|token| NAMING_RELS.contains(token)) {
+        Resource::No
+    } else {
+        Resource::Assumed
+    }
 }
 
 /// Whether a client library reads `attribute` (lowercase) as code or
@@ -217,6 +266,28 @@ pub(crate) fn classify(element: &str, attribute: &str, svg: bool) -> AttrKind {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn link_rels() {
+        // Only naming words: a link.
+        assert_eq!(link_resource(Some("canonical")), Resource::No);
+        assert_eq!(link_resource(Some(" me  author\t")), Resource::No);
+        // A word that loads, beside naming ones or not.
+        assert_eq!(link_resource(Some("stylesheet")), Resource::Loaded);
+        assert_eq!(
+            link_resource(Some("alternate stylesheet")),
+            Resource::Loaded
+        );
+        assert_eq!(link_resource(Some("dns-prefetch")), Resource::Loaded);
+        // Anything the checker can't read as either: assumed to load.
+        assert_eq!(link_resource(None), Resource::Assumed);
+        assert_eq!(link_resource(Some("")), Resource::Assumed);
+        assert_eq!(link_resource(Some("  ")), Resource::Assumed);
+        assert_eq!(link_resource(Some("Canonical")), Resource::Assumed);
+        assert_eq!(link_resource(Some("canonical pingback")), Resource::Assumed);
+        assert_eq!(link_resource(Some("help")), Resource::Assumed);
+        assert_eq!(link_resource(Some("search")), Resource::Assumed);
+    }
 
     #[test]
     fn classes() {

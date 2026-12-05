@@ -18,7 +18,7 @@ mod parse;
 mod references;
 mod url;
 
-pub use attrs::{is_library_attribute, is_resource_attribute};
+pub use attrs::is_library_attribute;
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
 pub use url::{is_safe_url, names_other_site, scheme as url_scheme};
@@ -76,6 +76,9 @@ pub struct Interpolation {
     pub element: String,
     /// The attribute it's in, as written.
     pub attribute: Option<String>,
+    /// Whether a value starting this URL is loaded as the page's own, so
+    /// must be a `ResourceUrl`.
+    pub resource: Resource,
     /// Set when the interpolation is an attribute's whole quoted value: the
     /// attribute's text is then the interpolation's to write (a `boolean`
     /// or `null` value can leave it out), not the surrounding text's.
@@ -91,6 +94,19 @@ impl Interpolation {
             attribute: self.attribute.clone(),
         }
     }
+}
+
+/// Whether an attribute's URL is loaded as the page's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resource {
+    /// A link, or not a URL: `<a href>`, `<link rel="canonical" href>`.
+    No,
+    /// Loaded: `<script src>`, `<link rel="stylesheet" href>`.
+    Loaded,
+    /// A `<link href>` whose `rel` is missing, has an interpolation, or
+    /// holds a token neither loading nor naming an address: treated as
+    /// loading, since the checker can't tell.
+    Assumed,
 }
 
 /// Where a value goes in a template, which decides how it's written.

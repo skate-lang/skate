@@ -1,0 +1,9 @@
+// feature: a `rel` neither loading nor naming an address (`help`, not settled) is treated as loading, so a `string` at the start of its `href` is refused, and the error explains which `rel`s name an address
+// describes: "language/templates"
+// expect: error E0659
+
+import @skate.html [Html, html];
+
+constant guide = (address: string): Html => html`<link rel="help" href="{address}" />`;
+
+export constant main = (): Html => guide('https://skate.example/help');
