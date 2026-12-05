@@ -11,7 +11,7 @@ import @skate.http [Headers, Request, Response];
 import @skate.test [assert, assertEqual, createResponse, describe, test];
 import @skate.timestamp [Duration, Timestamp];
 import @skate.toml [Toml];
-import assets [codeFont, drawing, headingFont];
+import assets [codeFont, drawing, grammar, headingFont, prism, stylesheet];
 import index [respond, site];
 import site [Links, Site];
 
@@ -187,7 +187,7 @@ describe('the homepage', () => {
     });
     test('serves its stylesheet, mark, drawing, Prism and fonts', () => {
         constant files = [
-            { path: '/site.css', type: 'text/css; charset=utf-8', file: 'assets/site.css' },
+            { path: stylesheet.path, type: 'text/css; charset=utf-8', file: 'assets/site.css' },
             { path: '/favicon.svg', type: 'image/svg+xml', file: 'assets/favicon.svg' },
             { path: '/hero.svg', type: 'image/svg+xml', file: 'assets/hero.svg' },
         ];
@@ -196,16 +196,16 @@ describe('the homepage', () => {
             assertEqual(sent.status, 200);
             assertEqual(sent.headers.get('content-type'), file.type);
         }
-        assertEqual(get('/site.css').body, embedFile('assets/site.css').contents);
+        assertEqual(get(stylesheet.path).body, embedFile('assets/site.css').contents);
         assertEqual(get('/favicon.svg').body, embedFile('assets/favicon.svg').contents);
         assertEqual(get('/hero.svg').body, embedFile('assets/hero.svg').contents);
-        for (constant path in ['/prism.js', '/prism-skate.js']) {
+        for (constant path in [prism.path, grammar.path]) {
             constant sent = get(path);
             assertEqual(sent.status, 200);
             assertEqual(sent.headers.get('content-type'), 'text/javascript; charset=utf-8');
         }
-        assertEqual(get('/prism.js').body, embedFile('assets/prism.js').contents);
-        assertEqual(get('/prism-skate.js').body, embedFile('assets/prism-skate.js').contents);
+        assertEqual(get(prism.path).body, embedFile('assets/prism.js').contents);
+        assertEqual(get(grammar.path).body, embedFile('assets/prism-skate.js').contents);
         for (constant path in [
             '/fonts/archivo/Archivo-ExtraBold.woff2',
             '/fonts/myna/Myna-Regular.woff2',
@@ -219,17 +219,18 @@ describe('the homepage', () => {
         }
         // Body text is the system's sans-serif: nothing to download.
         assertEqual(get('/fonts/inter/InterVariable.woff2').status, 404);
-        assert(readText(get('/site.css')).contains('font: 16px/1.5 system-ui, '));
+        assert(readText(get(stylesheet.path)).contains('font: 16px/1.5 system-ui, '));
         assert(readText(get('/')).contains('InterVariable') == false);
     });
     test('loads the stylesheet, Prism and the grammar on every page, with no inline script', () => {
         for (constant path in ['/', '/install', '/news', '/news/skate-0.3', '/nope']) {
             constant text = readText(get(path));
             assert(text.contains('<link rel="icon" href="/favicon.svg" />'));
-            assert(text.contains('<link rel="stylesheet" href="/site.css" />'));
+            assert(text.contains(`<link rel="stylesheet" href="{stylesheet.path}" />`));
             assert(
                 text.contains(
-                    '<script src="/prism.js" defer></script>\n<script src="/prism-skate.js" defer></script>',
+                    `<script src="{prism.path}" defer></script>` + '\n' +
+                        `<script src="{grammar.path}" defer></script>`,
                 ),
             );
             assertEqual(text.split('<script').length, 3);
@@ -302,7 +303,7 @@ describe('the homepage', () => {
         for (constant path in [
             '/',
             '/news/skate-0.3',
-            '/site.css',
+            stylesheet.path,
             '/fonts/myna/Myna-Regular.woff2',
             '/nope',
         ]) {
@@ -315,10 +316,33 @@ describe('the homepage', () => {
         }
     });
     test('names the fonts and the drawing in site.css where they are served', () => {
-        constant css = readText(get('/site.css'));
+        constant css = readText(get(stylesheet.path));
         for (constant asset in [headingFont, codeFont, drawing]) {
             assert(css.contains(`url({asset.path})`));
             assertEqual(get(asset.path).status, 200);
+        }
+    });
+    test('serves the stylesheet and scripts at paths with their hash, kept for good', () => {
+        for (constant file in [
+            { asset: stylesheet, name: '/site', extension: 'css', old: '/site.css' },
+            { asset: prism, name: '/prism', extension: 'js', old: '/prism.js' },
+            { asset: grammar, name: '/prism-skate', extension: 'js', old: '/prism-skate.js' },
+        ]) {
+            // `/site.3d024a6cf3d4.css`: the name, 12 hex digits, the extension.
+            constant parts = file.asset.path.split('.');
+            assertEqual(parts.length, 3);
+            assertEqual(parts[0], file.name);
+            assertEqual((parts[1] ?? '').length, 12);
+            assertEqual(parts[2], file.extension);
+            assertEqual(
+                get(file.asset.path).headers.get('cache-control'),
+                'public, max-age=31536000, immutable',
+            );
+            assertEqual(get(file.old).status, 404);
+        }
+        // Named by path inside site.css, so a browser asks again each time.
+        for (constant path in ['/hero.svg', '/fonts/myna/Myna-Regular.woff2', '/favicon.svg']) {
+            assertEqual(get(path).headers.get('cache-control'), 'no-cache');
         }
     });
     test('sends the bare domain on to the same path and query at www.', () => {
