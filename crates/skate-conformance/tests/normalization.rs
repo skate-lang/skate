@@ -42,11 +42,14 @@ fn decompose_names(text: &str) -> String {
 }
 
 /// A copy of the case's project with its names decomposed, or `None`
-/// when that changes nothing.
-fn copy_decomposed(case: &Case) -> Option<PathBuf> {
+/// when that changes nothing. Each test copies into a folder named for
+/// it, `test`: nextest runs the tests at once, and two copying one case
+/// into one folder would delete each other's files.
+fn copy_decomposed(case: &Case, test: &str) -> Option<PathBuf> {
     let from = &case.directory;
     let to = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("decomposed")
+        .join(test)
         .join(&case.name);
     let _ = std::fs::remove_dir_all(&to);
     let changed = copy(from, &to);
@@ -129,7 +132,8 @@ fn make_decomposed_case(case: &Case, directory: PathBuf) -> Case {
 fn decomposed_names_mean_what_composed_ones_do() {
     let mut compared = Vec::new();
     for case in list_cases() {
-        let Some(folder) = copy_decomposed(&case) else {
+        let Some(folder) = copy_decomposed(&case, "decomposed_names_mean_what_composed_ones_do")
+        else {
             continue;
         };
         let other = make_decomposed_case(&case, folder);
@@ -250,7 +254,8 @@ fn the_bytecode_holds_the_composed_name() {
         .into_iter()
         .find(|case| case.name == "unicode_names")
         .expect("the unicode_names case");
-    let folder = copy_decomposed(&case).expect("the case has names to decompose");
+    let folder = copy_decomposed(&case, "the_bytecode_holds_the_composed_name")
+        .expect("the case has names to decompose");
     let source = std::fs::read_to_string(folder.join("src/index.sk8")).unwrap();
     // `e` then U+0301 COMBINING ACUTE ACCENT, as the copy spells it.
     assert!(source.contains("cafe\u{301}"), "the copy is decomposed");
@@ -273,7 +278,8 @@ fn the_bytecode_holds_the_full_emoji() {
         .into_iter()
         .find(|case| case.name == "emoji_names")
         .expect("the emoji_names case");
-    let folder = copy_decomposed(&case).expect("the case has an emoji to write short");
+    let folder = copy_decomposed(&case, "the_bytecode_holds_the_full_emoji")
+        .expect("the case has an emoji to write short");
     let source = std::fs::read_to_string(folder.join("src/index.sk8")).unwrap();
     // The heart, U+2764, with no U+FE0F after it, as the copy spells it.
     assert!(source.contains("constant \u{2764} = "), "the copy is short");
