@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a page where a `string` is wanted is refused, and the help shows its markup as text with a text template's interpolation"
+---
+error[E0304]: expected `string`, found `Html`
+  ╭▸ src/index.sk8:9:38
+  │
+9 │ export constant main = (): string => listItem('Ada');
+  │                            ┬─────    ━━━━━━━━━━━━━━━ this is `Html`
+  │                            │
+  │                            the return type is `string`
+  │
+  ├ note: `Html` is markup, not a `string`; a text template shows it as its markup.
+  ╰ help: show its markup as text in a template: `` `{listItem('Ada')}` ``

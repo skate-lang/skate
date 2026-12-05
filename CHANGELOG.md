@@ -282,6 +282,11 @@ do for you.
 
 ### Other changes
 
+- **`Html` where a `string` is wanted (E0304) says how to show it**:
+  a text template's interpolation writes its markup as text,
+  `` `{page}` ``, as the docs now say too, where they said there was
+  no conversion. A `string` where `Html` is wanted says how to put it
+  in an `html` template, where it's escaped.
 - **`file.toHashedPath(prefix = '/')` gives an embedded file a path
   with its hash in it**, `/site.eac0e790573f.css`, which changes
   whenever its bytes do, so a browser can keep it for good:

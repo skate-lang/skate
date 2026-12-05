@@ -174,6 +174,17 @@ pub(crate) enum Shape {
         text: String,
         literal: bool,
     },
+    /// An `Html` where a `string` is expected: a text template shows its
+    /// markup.
+    MarkupToText {
+        text: String,
+    },
+    /// A `string` where an `Html` is expected; `literal` when it's
+    /// written as a string literal.
+    TextToMarkup {
+        text: String,
+        literal: bool,
+    },
     /// A number where an `Ordering` is expected (JavaScript's `a - b`
     /// comparisons): `fix` replaces `x - y` with `x.compare(y)`.
     Ordering {
@@ -381,6 +392,28 @@ fn mismatch_by_shape(
         } else {
             format!("put it in a template: `` `{{{text}}}` ``")
         }),
+        Shape::MarkupToText { text } => diagnostic
+            .note("`Html` is markup, not a `string`; a text template shows it as its markup.")
+            .help(format!("show its markup as text in a template: `` `{{{text}}}` ``")),
+        Shape::TextToMarkup { text, literal } => {
+            let diagnostic = diagnostic.note(
+                "A `string` is never markup, so text can't become HTML by accident; an `html` template escapes it.",
+            );
+            // A literal's text as an `html` template, when nothing in it
+            // means something else there.
+            let written = text
+                .strip_prefix('\'')
+                .and_then(|t| t.strip_suffix('\''))
+                .filter(|t| literal && !t.contains(['\\', '{', '`', '\'']));
+            match written {
+                Some(markup) => {
+                    diagnostic.help(format!("write it as markup: `` html`{markup}` ``"))
+                }
+                None => diagnostic.help(format!(
+                    "put it in an `html` template, where it's escaped: `` html`{{{text}}}` ``"
+                )),
+            }
+        }
         Shape::Ordering { fix } => {
             let diagnostic = diagnostic.note(
                 "A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.",
