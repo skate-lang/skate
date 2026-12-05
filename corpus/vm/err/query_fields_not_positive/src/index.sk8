@@ -1,0 +1,16 @@
+// A query's `maxFields` below 1 panics, as a form's does: a query of no
+// fields reads nothing. 1 is the nearest right value, and reads the one
+// field sent.
+// describes: "std/http#Query.decode"
+
+import @skate.http [Request];
+
+type Note = { text: string };
+
+constant limit = (n: integer): integer => n;
+
+export constant main = (): string => {
+    constant query = Request.create('GET', '/notes?text=hi').url.query;
+    constant one = query.decode(Note, maxFields = limit(1)) ?? panic('one field');
+    return (query.decode(Note, maxFields = limit(0)) ?? panic('readable')).text + one.text;
+};

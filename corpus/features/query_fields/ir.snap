@@ -1,0 +1,96 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "`query.decode(Type)` reads a query of up to `maxFields` fields, 1,000 unless given, and one with more is an `InvalidQuery` (400) whose message names `maxFields`"
+---
+fn index.makeTarget(count%0: integer): string {
+    let mutable target%1: string = "/search?&tag=a"
+    let mutable made%2: integer = 1: integer
+    loop {
+        if less(made%2, count%0) {
+        } else {
+            break
+        }
+        target%1 = add(target%1, "&tag=a")
+        made%2 = add(made%2, 1: integer)
+    }
+    return add(target%1, "&&")
+}
+
+fn index.describe(decoded%0: Result<Filters, InvalidQuery>): string {
+    return {
+        let matched%1: Result<Filters, InvalidQuery> = decoded%0
+        if(test(matched%1 is InvalidQuery), {
+            let failed%2: InvalidQuery = downcast(matched%1 to InvalidQuery)
+            add(add(add(add(to_text(call @skate.http.InvalidQuery.status(failed%2)), ", path \""), call @skate.array.string[].join(call @skate.array.$Item[].map(failed%2.issues#0, coerce(closure index.describe#1 [] to (item: Issue) => string)), ",")), "\": "), call @skate.errors.DecodeError.message(coerce(failed%2 to DecodeError)))
+        }, if(test(matched%1 is Filters), {
+            let found%3: Filters = downcast(matched%1 to Filters)
+            add(to_text(call @skate.array.$Item[].length(found%3.tag#0)), " tags")
+        }, unreachable))
+    }
+}
+
+fn index.countTags(count%0: integer): string {
+    return call index.describe({
+        let arg0%8: Query = {
+            let arg0%1: Method = coerce("GET" to Method)
+            let arg1%2: string = call index.makeTarget(count%0)
+            let arg2%3: Query = call @skate.http.Request.create#default.query(arg0%1, arg1%2)
+            let arg3%4: Headers = call @skate.http.Request.create#default.headers(arg0%1, arg1%2, arg2%3)
+            let arg4%5: bytes = call @skate.http.Request.create#default.body(arg0%1, arg1%2, arg2%3, arg3%4)
+            let arg5%6: {} = call @skate.http.Request.create#default.params(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5)
+            let arg6%7: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6)
+            call @skate.http.Request.create(arg0%1, arg1%2, arg2%3, arg3%4, arg4%5, arg5%6, arg6%7, type {})
+        }.url#3.query#5
+        let arg1%9: Filters = type Filters
+        let arg2%10: integer | null = call @skate.http.decode#default.maxIssues(arg0%8, arg1%9)
+        let arg3%11: Validator<Filters> | null = call @skate.http.decode#default.rules(arg0%8, arg1%9, arg2%10)
+        let arg4%12: integer = call @skate.http.decode#default.maxFields(arg0%8, arg1%9, arg2%10, arg3%11)
+        call @skate.http.Query.decode(arg0%8, type Filters, arg2%10, arg3%11, arg4%12)
+    })
+}
+
+fn index.countTagsWithin(count%0: integer, maxFields%1: integer): string {
+    return call index.describe({
+        let arg0%9: Query = {
+            let arg0%2: Method = coerce("GET" to Method)
+            let arg1%3: string = call index.makeTarget(count%0)
+            let arg2%4: Query = call @skate.http.Request.create#default.query(arg0%2, arg1%3)
+            let arg3%5: Headers = call @skate.http.Request.create#default.headers(arg0%2, arg1%3, arg2%4)
+            let arg4%6: bytes = call @skate.http.Request.create#default.body(arg0%2, arg1%3, arg2%4, arg3%5)
+            let arg5%7: {} = call @skate.http.Request.create#default.params(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6)
+            let arg6%8: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7)
+            call @skate.http.Request.create(arg0%2, arg1%3, arg2%4, arg3%5, arg4%6, arg5%7, arg6%8, type {})
+        }.url#3.query#5
+        let arg1%10: Filters = type Filters
+        let arg4%11: integer = maxFields%1
+        let arg2%12: integer | null = call @skate.http.decode#default.maxIssues(arg0%9, arg1%10)
+        let arg3%13: Validator<Filters> | null = call @skate.http.decode#default.rules(arg0%9, arg1%10, arg2%12)
+        call @skate.http.Query.decode(arg0%9, type Filters, arg2%12, arg3%13, arg4%11)
+    })
+}
+
+fn index.main(): { byPosition: string, fieldsUpToALowerCap: string, fieldsUpToARaisedCap: string, fieldsUpToTheCap: string, oneFieldOver: string, oneFieldOverALowerCap: string, oneFieldOverARaisedCap: string } {
+    return {
+        let written%7: string = call index.countTags(1000: integer)
+        let written%8: string = call index.countTags(1001: integer)
+        let written%9: string = call index.countTagsWithin(1001: integer, 1001: integer)
+        let written%10: string = call index.countTagsWithin(1002: integer, 1001: integer)
+        let written%11: string = call index.countTagsWithin(3: integer, 3: integer)
+        let written%12: string = call index.countTagsWithin(4: integer, 3: integer)
+        let written%13: string = call index.describe(call @skate.http.Query.decode({
+            let arg0%0: Method = coerce("GET" to Method)
+            let arg1%1: string = call index.makeTarget(1001: integer)
+            let arg2%2: Query = call @skate.http.Request.create#default.query(arg0%0, arg1%1)
+            let arg3%3: Headers = call @skate.http.Request.create#default.headers(arg0%0, arg1%1, arg2%2)
+            let arg4%4: bytes = call @skate.http.Request.create#default.body(arg0%0, arg1%1, arg2%2, arg3%3)
+            let arg5%5: {} = call @skate.http.Request.create#default.params(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4)
+            let arg6%6: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5)
+            call @skate.http.Request.create(arg0%0, arg1%1, arg2%2, arg3%3, arg4%4, arg5%5, arg6%6, type {})
+        }.url#3.query#5, type Filters, coerce(100: integer to integer | null), coerce(null to Validator<Filters> | null), 1001: integer))
+        record { written%13, written%11, written%9, written%7, written%8, written%12, written%10 }
+    }
+}
+
+fn index.describe#1(issue%0: Issue): string {
+    return issue%0.path#0
+}

@@ -93,8 +93,8 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
             let arg0%23: Request = posted%22
             let arg1%24: Product = type Product
             let arg2%25: integer | null = call @skate.http.decodeForm#default.maxIssues(arg0%23, arg1%24)
-            let arg3%26: integer = call @skate.http.decodeForm#default.maxFields(arg0%23, arg1%24, arg2%25)
-            let arg4%27: Validator<Product> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25, arg3%26)
+            let arg3%26: Validator<Product> | null = call @skate.http.decodeForm#default.rules(arg0%23, arg1%24, arg2%25)
+            let arg4%27: integer = call @skate.http.decodeForm#default.maxFields(arg0%23, arg1%24, arg2%25, arg3%26)
             call @skate.http.Request.decodeForm(arg0%23, type Product, arg2%25, arg3%26, arg4%27)
         }
         if(is_failure(result%28), panic("a form", cause: result%28), unwrap_ok(result%28))
@@ -109,40 +109,41 @@ fn index.main(): { array: string, assigned: string, built: string, compound: str
         let arg6%36: IpAddress | null = call @skate.http.Request.create#default.clientAddress(arg0%30, arg1%31, arg2%32, arg3%33, arg4%34, arg5%35)
         call @skate.http.Request.create(arg0%30, arg1%31, arg2%32, arg3%33, arg4%34, arg5%35, arg6%36, type {})
     }
-    let cup%43: Product = {
-        let result%42: Result<Product, InvalidQuery> = {
+    let cup%44: Product = {
+        let result%43: Result<Product, InvalidQuery> = {
             let arg0%38: Query = asked%37.url#3.query#5
             let arg1%39: Product = type Product
             let arg2%40: integer | null = call @skate.http.decode#default.maxIssues(arg0%38, arg1%39)
             let arg3%41: Validator<Product> | null = call @skate.http.decode#default.rules(arg0%38, arg1%39, arg2%40)
-            call @skate.http.Query.decode(arg0%38, type Product, arg2%40, arg3%41)
+            let arg4%42: integer = call @skate.http.decode#default.maxFields(arg0%38, arg1%39, arg2%40, arg3%41)
+            call @skate.http.Query.decode(arg0%38, type Product, arg2%40, arg3%41, arg4%42)
         }
-        if(is_failure(result%42), panic("a query", cause: result%42), unwrap_ok(result%42))
+        if(is_failure(result%43), panic("a query", cause: result%43), unwrap_ok(result%43))
     }
-    let set%49: Product = {
-        let result%48: Result<Product, DecodeError> = {
-            let arg0%44: Product = type Product
-            let arg1%45: Map<string, string> = map_from_record(record { "3", " e-7", "Env" }, type { cents: string, sku: string, title: string })
-            let arg2%46: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%44, arg1%45)
-            let arg3%47: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%44, arg1%45, arg2%46)
-            call @skate.process.Environment.decode(type Product, arg1%45, arg2%46, arg3%47)
+    let set%50: Product = {
+        let result%49: Result<Product, DecodeError> = {
+            let arg0%45: Product = type Product
+            let arg1%46: Map<string, string> = map_from_record(record { "3", " e-7", "Env" }, type { cents: string, sku: string, title: string })
+            let arg2%47: integer | null = call @skate.process.Environment.decode#default.maxIssues(arg0%45, arg1%46)
+            let arg3%48: Validator<Product> | null = call @skate.process.Environment.decode#default.rules(arg0%45, arg1%46, arg2%47)
+            call @skate.process.Environment.decode(type Product, arg1%46, arg2%47, arg3%48)
         }
-        if(is_failure(result%48), panic("the environment", cause: result%48), unwrap_ok(result%48))
+        if(is_failure(result%49), panic("the environment", cause: result%49), unwrap_ok(result%49))
     }
-    let account%50: Account = Account { "ada@example.com", 3: integer }
+    let account%51: Account = Account { "ada@example.com", 3: integer }
     return record { or_else({
-        let value%52: Product | null = {
-            let entry%51: Result<Product, IndexOutOfRange> = get(listed%14, 0: integer)
-            if(is_failure(entry%51), coerce(null to Product | null), coerce(unwrap_ok(entry%51) to Product | null))
+        let value%53: Product | null = {
+            let entry%52: Result<Product, IndexOutOfRange> = get(listed%14, 0: integer)
+            if(is_failure(entry%52), coerce(null to Product | null), coerce(unwrap_ok(entry%52) to Product | null))
         }
-        if(test(value%52 is null), coerce(null to string | null), coerce(downcast(value%52 to Product).sku#1 to string | null))
-    }, "none"), assigned%2, built%1, lamp%0.sku#1, add(add(to_text(lamp%0.cents#2), " "), to_text(call index.Product.price(lamp%0))), desk%8.sku#1, set%49.sku#1, fan%29.sku#1, Featured { "Vase", call index.sku(" f-6"), 1: integer, "new" }.sku#1, account%50.logins#1, call index.labelOf(coerce(Tag { "news" } to Named)), cup%43.sku#1, {
-        let result%53: Result<string, Error> = call index.stored()
-        if(is_failure(result%53), panic("the database case failed", cause: result%53), unwrap_ok(result%53))
+        if(test(value%53 is null), coerce(null to string | null), coerce(downcast(value%53 to Product).sku#1 to string | null))
+    }, "none"), assigned%2, built%1, lamp%0.sku#1, add(add(to_text(lamp%0.cents#2), " "), to_text(call index.Product.price(lamp%0))), desk%8.sku#1, set%50.sku#1, fan%29.sku#1, Featured { "Vase", call index.sku(" f-6"), 1: integer, "new" }.sku#1, account%51.logins#1, call index.labelOf(coerce(Tag { "news" } to Named)), cup%44.sku#1, {
+        let result%54: Result<string, Error> = call index.stored()
+        if(is_failure(result%54), panic("the database case failed", cause: result%54), unwrap_ok(result%54))
     }, {
-        let spread%54: Product = lamp%0
-        let sku%55: string = " s-5"
-        Product { spread%54.title#0, call index.sku(sku%55), spread%54.cents#2 }
+        let spread%55: Product = lamp%0
+        let sku%56: string = " s-5"
+        Product { spread%55.title#0, call index.sku(sku%56), spread%55.cents#2 }
     }.sku#1 }
 }
 

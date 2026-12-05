@@ -228,7 +228,8 @@ fn query_from(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 /// `query.decode(Type)`: the query's parameters as a form's are read,
 /// one value as text and several as an array, then decoded with every
-/// issue named by its parameter.
+/// issue named by its parameter. A query of more than `maxFields`
+/// fields, counted as a urlencoded body's are, is refused first.
 fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Map(by_name) = vm.arg(args, 0).clone() else {
         return Err(wrong("decoded a query that isn't a multi-map"));
@@ -236,8 +237,27 @@ fn query_into(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Type(ty) = vm.arg(args, 1).clone() else {
         return Err(wrong("`query.decode` without a type"));
     };
+    // Checked first, so a mistaken limit panics whatever the query.
+    let max_fields = read_max_fields(vm.arg(args, 4))?;
     let max = crate::json::max_issues(vm.arg(args, 2))?;
     let rules = vm.arg(args, 3).clone();
+    // The query was split into pairs as it was read, empty ones left
+    // out, so its fields are its values.
+    let fields: usize = by_name
+        .iter()
+        .map(|(_, values)| match values {
+            Value::Array(items) => items.len(),
+            _ => 1,
+        })
+        .sum();
+    if fields > max_fields {
+        let mut issues = crate::json::Issues::new(max);
+        issues.push(
+            "",
+            format!("is a query with {}", describe_fields_over(max_fields)),
+        );
+        return Ok(crate::json::issues_failure(vm, "InvalidQuery", issues));
+    }
     let object = by_name
         .iter()
         .map(|(name, values)| {
@@ -1403,7 +1423,7 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(wrong("`message.form` without a type"));
     };
     // Checked first, so a mistaken limit panics whatever the body.
-    let max_fields = read_max_fields(vm.arg(args, 3))?;
+    let max_fields = read_max_fields(vm.arg(args, 4))?;
     const URLENCODED: &str = "application/x-www-form-urlencoded";
     let is_form = |content_type: &str| is_urlencoded(content_type) || is_multipart(content_type);
     if let Some(refused) = unreadable_body(vm, &message, URLENCODED, is_form) {
@@ -1442,7 +1462,7 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     };
     let shape = form_shape(fields);
     let max = crate::json::max_issues(vm.arg(args, 2))?;
-    let rules = vm.arg(args, 4).clone();
+    let rules = vm.arg(args, 3).clone();
     match crate::json::decode_form(vm, &ty, &shape, multipart, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "InvalidBody", issues)),
         Ok(value) => {
@@ -1452,10 +1472,11 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// `decodeForm`'s `maxFields`: the most fields a form may have, a
-/// urlencoded body's pairs or a multipart body's parts. A field costs
-/// little to send and something to keep, so a body of nothing but
-/// `a&a&a` is refused rather than read.
+/// `decodeForm`'s and `query.decode`'s `maxFields`: the most fields a
+/// form may have, a urlencoded body's or a query's pairs, or a
+/// multipart body's parts. A field costs little to send and something
+/// to keep, so a body of nothing but `a&a&a` is refused rather than
+/// read.
 fn read_max_fields(value: &Value) -> Result<usize, Trap> {
     match value {
         Value::Int(n) if *n >= 1 => Ok(usize::try_from(*n).unwrap_or(usize::MAX)),
@@ -1469,8 +1490,14 @@ fn read_max_fields(value: &Value) -> Result<usize, Trap> {
 /// Why a form with more than `max` fields, or multipart parts, is
 /// refused, and how an app reads a form that sends more.
 pub(crate) fn describe_too_many_fields(max: usize) -> String {
+    format!("it has {}", describe_fields_over(max))
+}
+
+/// The limit a form passed, and how to raise it: the end of a sentence
+/// a body's refusal and a query's each begin their own way.
+fn describe_fields_over(max: usize) -> String {
     format!(
-        "it has more than {max} fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = {}`)",
+        "more than {max} fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = {}`)",
         max.saturating_mul(2)
     )
 }

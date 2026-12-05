@@ -1,0 +1,56 @@
+// feature: `query.decode(Type)` reads a query of up to `maxFields` fields, 1,000 unless given, and one with more is an `InvalidQuery` (400) whose message names `maxFields`
+// describes: "@skate.http.sk8" "std/http#Query.decode"
+// expect: { byPosition: '1001 tags', fieldsUpToALowerCap: '3 tags', fieldsUpToARaisedCap: '1001 tags', fieldsUpToTheCap: '1000 tags', oneFieldOver: '400, path "": the value is a query with more than 1000 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2000`)', oneFieldOverALowerCap: '400, path "": the value is a query with more than 3 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 6`)', oneFieldOverARaisedCap: '400, path "": the value is a query with more than 1001 fields, the `maxFields` it was read with (for a form that sends more, raise it: `maxFields = 2002`)' }
+
+import @skate.http [InvalidQuery, Request];
+
+type Filters = { tag: string[] };
+
+// A target whose query has `count` fields, each `tag=a`, with empty
+// pairs at each end, which aren't fields.
+constant makeTarget = (count: integer): string => {
+    mutable target = '/search?&tag=a';
+    mutable made = 1;
+    while (made < count) {
+        target = target + '&tag=a';
+        made += 1;
+    }
+    return target + '&&';
+};
+
+// How many tags the query gave, or the refusal's status, where its
+// issue is and its message.
+constant describe = (decoded: Result<Filters, InvalidQuery>): string => match (decoded) {
+    failed: InvalidQuery => `{failed.status}, path "{failed.issues.map((issue) => issue.path).join(',')}": {failed.message}`,
+    found: Filters => `{found.tag.length} tags`,
+};
+
+constant countTags = (count: integer): string =>
+    describe(Request.create('GET', makeTarget(count)).url.query.decode(Filters));
+
+// As `countTags`, with a limit of `maxFields` in place of the default.
+constant countTagsWithin = (count: integer, maxFields: integer): string =>
+    describe(
+        Request.create('GET', makeTarget(count)).url.query.decode(Filters, maxFields = maxFields),
+    );
+
+export constant main = (): {
+    byPosition: string,
+    fieldsUpToALowerCap: string,
+    fieldsUpToARaisedCap: string,
+    fieldsUpToTheCap: string,
+    oneFieldOver: string,
+    oneFieldOverALowerCap: string,
+    oneFieldOverARaisedCap: string,
+} => ({
+    fieldsUpToTheCap: countTags(1000),
+    oneFieldOver: countTags(1001),
+    fieldsUpToARaisedCap: countTagsWithin(1001, 1001),
+    oneFieldOverARaisedCap: countTagsWithin(1002, 1001),
+    fieldsUpToALowerCap: countTagsWithin(3, 3),
+    oneFieldOverALowerCap: countTagsWithin(4, 3),
+    // `maxFields` comes last, after `rules`, as it does for `decodeForm`.
+    byPosition: describe(
+        Request.create('GET', makeTarget(1001)).url.query.decode(Filters, 100, null, 1001),
+    ),
+});

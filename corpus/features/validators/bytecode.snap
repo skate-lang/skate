@@ -180,9 +180,9 @@ fn index.typed (src/index.sk8) params=0 captures=0 frame=19
    57  ConcatStr r7, r8, r6
    58  Return r7
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=81
+fn index.main (src/index.sk8) params=0 captures=0 frame=82
     ; () => { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }
-    ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg3 r6=arg2 r7=arg0 r8=arg1 r9=arg4 r10=arg2 r11=arg3 r12=arg0 r13=arg1 r14=arg3 r15=arg2 r16=written r17=written r18=written r19=written r20=written r21=written
+    ; r0=blank r1=matched r2=failed r3=arg0 r4=arg1 r5=arg3 r6=arg2 r7=arg0 r8=arg1 r9=arg3 r10=arg2 r11=arg4 r12=arg0 r13=arg1 r14=arg3 r15=arg2 r16=written r17=written r18=written r19=written r20=written r21=written
     0  LoadConst r22, " "                   ; 61:39
     1  LoadConst r23, ""                    ; 61:53
     2  MakeRecord r0, NewEntry, r22         ; 61:31
@@ -251,49 +251,50 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=81
    65  Copy r54, r7
    66  Move r55, r8                         ; 82:26
    67  Copy r56, r10                        ; 79:13
-   68  Call r54, @skate.http.decodeForm#default.maxFields
-   69  Move r11, r54
-   70  Move r57, r7
-   71  LoadConst r58, type NewEntry         ; 82:26
-   72  Move r59, r10                        ; 79:13
-   73  Move r60, r11
+   68  Copy r57, r9                         ; 82:44
+   69  Call r54, @skate.http.decodeForm#default.maxFields ; 79:13
+   70  Move r11, r54
+   71  Move r58, r7
+   72  LoadConst r59, type NewEntry         ; 82:26
+   73  Move r60, r10                        ; 79:13
    74  Move r61, r9                         ; 82:44
-   75  Call r57, @skate.http.Request.decodeForm ; 82:15
-   76  Move r49, r57
-   77  Call r49, index.refused              ; 78:15
-   78  Move r19, r49
-   79  LoadConst r65, "application/json"    ; 87:20
-   80  LoadConst r66, "{\"name\": \"\"}"    ; 87:40
-   81  Call r65, index.posted               ; 87:13
-   82  Move r12, r65
-   83  LoadConst r13, type NewEntry         ; 87:67
-   84  LoadGlobal r14, g15 entryRules       ; 87:85
-   85  Copy r67, r12                        ; 87:13
-   86  Move r68, r13                        ; 87:67
-   87  Call r67, @skate.http.decodeJson#default.maxIssues ; 87:13
-   88  Move r15, r67
-   89  Move r69, r12
-   90  LoadConst r70, type NewEntry         ; 87:67
-   91  Move r71, r15                        ; 87:13
-   92  Move r72, r14                        ; 87:85
-   93  Call r69, @skate.http.Request.decodeJson ; 87:56
-   94  Move r64, r69
-   95  Call r64, index.issuesOf             ; 86:21
-   96  Move r62, r64
-   97  MakeClosure r73, index.main#2        ; 88:15
-   98  Move r63, r73
-   99  Call r62, @skate.array.$Item[].map   ; 88:11
-  100  Move r20, r62
-  101  Call r74, index.typed                ; 89:16
-  102  Move r21, r74
-  103  Move r75, r16                        ; 64:18
-  104  Move r76, r19                        ; 78:15
-  105  Move r77, r18                        ; 72:15
-  106  Move r78, r17                        ; 66:17
-  107  Move r79, r20                        ; 86:21
-  108  Move r80, r21                        ; 89:16
-  109  MakeRecord r22, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r75 ; 62:12
-  110  Return r22
+   75  Move r62, r11                        ; 79:13
+   76  Call r58, @skate.http.Request.decodeForm ; 82:15
+   77  Move r49, r58
+   78  Call r49, index.refused              ; 78:15
+   79  Move r19, r49
+   80  LoadConst r66, "application/json"    ; 87:20
+   81  LoadConst r67, "{\"name\": \"\"}"    ; 87:40
+   82  Call r66, index.posted               ; 87:13
+   83  Move r12, r66
+   84  LoadConst r13, type NewEntry         ; 87:67
+   85  LoadGlobal r14, g15 entryRules       ; 87:85
+   86  Copy r68, r12                        ; 87:13
+   87  Move r69, r13                        ; 87:67
+   88  Call r68, @skate.http.decodeJson#default.maxIssues ; 87:13
+   89  Move r15, r68
+   90  Move r70, r12
+   91  LoadConst r71, type NewEntry         ; 87:67
+   92  Move r72, r15                        ; 87:13
+   93  Move r73, r14                        ; 87:85
+   94  Call r70, @skate.http.Request.decodeJson ; 87:56
+   95  Move r65, r70
+   96  Call r65, index.issuesOf             ; 86:21
+   97  Move r63, r65
+   98  MakeClosure r74, index.main#2        ; 88:15
+   99  Move r64, r74
+  100  Call r63, @skate.array.$Item[].map   ; 88:11
+  101  Move r20, r63
+  102  Call r75, index.typed                ; 89:16
+  103  Move r21, r75
+  104  Move r76, r16                        ; 64:18
+  105  Move r77, r19                        ; 78:15
+  106  Move r78, r18                        ; 72:15
+  107  Move r79, r17                        ; 66:17
+  108  Move r80, r20                        ; 86:21
+  109  Move r81, r21                        ; 89:16
+  110  MakeRecord r22, { checked: string[], form: string, json: string, passes: string, shapeFirst: string[], typed: string }, r76 ; 62:12
+  111  Return r22
 
 fn index.entryRules#1 (src/index.sk8) params=1 captures=0 frame=6
     ; (entry: NewEntry) => boolean
