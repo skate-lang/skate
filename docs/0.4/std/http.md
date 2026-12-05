@@ -846,7 +846,7 @@ Every name it holds, in the order it first arrived.
 #### decode {#Query.decode}
 
 ```sk8
-constant decode = (self: Query, $Params: type extends Data, maxIssues: integer | null = 100, rules: Validator<$Params> | null = null): Result<$Params, InvalidQuery>
+constant decode = (self: Query, $Params: type extends Data, maxIssues: integer | null = 100, rules: Validator<$Params> | null = null, maxFields: integer = 1000): Result<$Params, InvalidQuery>
 ```
 
 The query read into a `$Params`, as a form is: text read as the
@@ -856,6 +856,17 @@ An `integer` has one spelling, as in a route's path: `?page=2`, not
 (a `float` field takes any number). Every parameter that doesn't fit is reported at once, up to
 `maxIssues`, in an `InvalidQuery` (400) whose issues name the
 parameters: `request.url.query.decode(type { page: integer })`.
+
+**A form has at most `maxFields` fields, whether it's sent by `GET`
+or `POST`**: 1,000 unless given, counted here as the query's
+name/value pairs (an empty one, as in `a=1&&b=2`, isn't a field). A
+query with more is an `InvalidQuery` (400) naming `maxFields`, before
+any of it is read into the type, as [`Request.decodeForm`](#Request.decodeForm) refuses a
+body with more. A search form with many filters raises it for that
+query alone: `request.url.query.decode(Filters, maxFields = 5000)`.
+It must be 1 or more, or the call panics. The server checks only the
+query's length, as part of an 8KB target
+([*The request's head*](../tools/request-lifecycle.md#head-limits)).
 
 ### Url {#Url}
 
@@ -1110,7 +1121,7 @@ A client sending the request doesn't send it.
 #### decodeForm {#Request.decodeForm}
 
 ```sk8
-constant decodeForm = (self: Request<$Params>, $Form: type extends Data, maxIssues: integer | null = 100, maxFields: integer = 1000, rules: Validator<$Form> | null = null): Result<$Form, UnsupportedMediaType | InvalidForm | InvalidBody>
+constant decodeForm = (self: Request<$Params>, $Form: type extends Data, maxIssues: integer | null = 100, rules: Validator<$Form> | null = null, maxFields: integer = 1000): Result<$Form, UnsupportedMediaType | InvalidForm | InvalidBody>
 ```
 
 The body read as an HTML form into a `$Form`. The request must say
@@ -1141,9 +1152,8 @@ server something to keep, so a body with more is an `InvalidForm`
 (400) before any of it is read into the type. A form that sends more,
 such as an admin page editing many rows at once, raises it for that
 form alone: `request.decodeForm(Prices, maxFields = 5000)`. It must be
-1 or more, or the call panics. A query string has a fixed limit of
-its own, 1,000 parameters, which the server checks before the app
-runs ([*The request's head*](../tools/request-lifecycle.md#head-limits)).
+1 or more, or the call panics. A form sent by `GET` arrives in the
+query instead, and [`Query.decode`](#Query.decode) takes the same `maxFields`.
 
 #### decodeJson {#Request.decodeJson}
 
@@ -2295,7 +2305,9 @@ type InvalidQuery extends DecodeError, HttpError = {
 
 A URL's query that doesn't fit the type it's read into: a 400, the
 address being wrong rather than a body. Each issue's `path` is the
-parameter's name (`page`), since a query is no document to point into.
+parameter's name (`page`), since a query is no document to point into;
+a query with more fields than [`Query.decode`](#Query.decode)'s `maxFields` is one
+issue with an empty `path`, the whole query.
 
 ### BadRequest {#BadRequest}
 

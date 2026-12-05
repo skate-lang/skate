@@ -300,14 +300,13 @@ do for you.
   is still a placeholder. The tree-sitter grammar's `template_hole`
   node is `template_interpolation`, so a highlight or injection query
   of your own that names the old node needs the new name.
-- **`decodeForm` takes `maxFields`**, the most fields a form may
-  have, 1,000 unless given, where 1,000 was fixed: a form that sends
-  more, such as an admin page editing many rows, raises it for that
-  form alone, `request.decodeForm(Prices, maxFields = 5000)`. It counts
-  a urlencoded body's fields and a multipart body's parts alike, and
-  a form over it is still an `InvalidForm` (400), whose message now
-  names `maxFields`. It comes after `maxIssues`, so a call passing
-  `rules` third without its name has to name it (`rules = …`).
+- **`query.decode` reads at most 1,000 fields unless given
+  `maxFields`**, as `decodeForm` does, so a filter form sent with
+  `method="get"` follows the rule the same form posted does. A query
+  with more is an `InvalidQuery` (400) naming `maxFields`; one that
+  needs more raises it,
+  `request.url.query.decode(Filters, maxFields = 5000)`. `maxFields` is
+  the last parameter, after `rules`.
 - **A query string may have 1,000 parameters, where it had 256**, the
   same as a form's default `maxFields`, so a filter form sent with
   `method="get"` isn't refused where the same form posted is read.
@@ -551,6 +550,14 @@ do for you.
   integer past 64 bits, a float past `float`'s range such as `1e400`)
   as an `InvalidToml` where it starts, as the TOML standard says; it
   used to pass the text on, to be read or ignored by the type.
+- **`decodeForm` takes `maxFields`**, the most fields a form may
+  have, 1,000 unless given, where 1,000 was fixed: a form that sends
+  more, such as an admin page editing many rows, raises it for that
+  form alone, `request.decodeForm(Prices, maxFields = 5000)`. It counts
+  a urlencoded body's fields and a multipart body's parts alike, and
+  a form over it is still an `InvalidForm` (400), whose message now
+  names `maxFields`. It's the last parameter, after `rules`, so a call
+  that worked before still does.
 - **A urlencoded form of more than 1,000 fields is an `InvalidForm`**,
   as a multipart one of more than 1,000 parts is.
 - **Compiled regexes and routes are kept for the 256 used most
