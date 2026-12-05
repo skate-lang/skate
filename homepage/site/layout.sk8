@@ -6,6 +6,7 @@
 
 import @skate.html [html, Html, Page, ResourceUrl];
 import assets [Asset, codeFont, grammar, headingFont, mark, prism, stylesheet];
+import feed [feedAddress, feedTitle];
 import site [address, repository, Site];
 
 /// The page of the top bar a page is, which it marks; `'other'` for one
@@ -27,11 +28,16 @@ constant preloadFont = (font: Asset): Html => {
 // with the Skate grammar after it. Both scripts are deferred and run in
 // order; Prism then colours every code block marked with a language.
 // No script is written inline, so a strict Content-Security-Policy can
-// let them run by their address.
+// let them run by their address. The news feed is named too, so a feed
+// reader given any page's address finds it; like the canonical link,
+// it names an address, so it takes a `string` and is written whole.
 constant page = Page.create(favicon = mark.path)
     .addStylesheet(stylesheet.path)
     .addToHead(preloadFont(headingFont))
     .addToHead(preloadFont(codeFont))
+    .addToHead(
+        html`<link rel="alternate" type="application/atom+xml" title="{feedTitle}" href="{feedAddress}" />`,
+    )
     .addScript(prism.path)
     .addScript(grammar.path);
 

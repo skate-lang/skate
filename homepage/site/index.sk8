@@ -1,10 +1,10 @@
 // Skate's homepage. Everything it serves is embedded, so a built
 // `.sk8r` is the whole site: the stylesheet, the fonts, the mark and
-// the top band's drawing from `assets/`, the news from `news/`, and the
-// code snippets from the examples app in `examples/` and the code
-// `skate check` refuses, in `examples/refused/`. It's built once, as
-// the program loads; each request finds its page and puts it in the
-// layout.
+// the top band's drawing from `assets/`, the news and its feed from
+// `news/`, and the code snippets from the examples app in `examples/`
+// and the code `skate check` refuses, in `examples/refused/`. It's
+// built once, as the program loads; each request finds its page and
+// puts it in the layout.
 
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
@@ -22,6 +22,7 @@ import assets [
     securityContact,
     stylesheet,
 ];
+import feed [buildFeed, feedPath];
 import news [buildNews, PostFile];
 import pages [renderHome, renderInstall, renderNews, renderNotFound, renderPost];
 import site [address, bareHost, Links, readRelease, Site];
@@ -48,6 +49,11 @@ constant snippets = try buildSnippets(
         ExampleFile({ path: file.path.slice('examples/'.length), text: readText(file) })),
 );
 
+// The news as an Atom feed, made once, here, as the posts are: a
+// mistake in it stops the program loading rather than a reader's
+// request.
+constant feed = try buildFeed(posts);
+
 /// The site as it's served.
 export constant site = Site({ release, links, posts, snippets });
 
@@ -68,6 +74,18 @@ constant handleNews = (
     response: Response,
     context: Site,
 ): Result<Response, Error> => ok(response.setHtml(renderNews(context)));
+
+// The feed is the served site's, whatever `context` a test gives. It
+// has no ETag, which only an embedded file gets, so a reader fetches
+// it whole each time it asks.
+constant handleFeed = (
+    request: Request,
+    response: Response,
+    context: Site,
+): Result<Response, Error> => {
+    constant fresh = response.setHeader('cache-control', 'no-cache');
+    return ok(fresh.setBody(feed, 'application/atom+xml; charset=utf-8'));
+};
 
 constant handlePost = (
     request: Request<{ id: string }>,
@@ -94,6 +112,7 @@ constant routes = Routes.create(Site)
     .add('GET', '/', handleHome)
     .add('GET', '/install', handleInstall)
     .add('GET', '/news', handleNews)
+    .add('GET', feedPath, handleFeed)
     .add('GET', '/news/:id', handlePost)
     .finish();
 

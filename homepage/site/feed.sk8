@@ -1,0 +1,62 @@
+//! The news as an Atom feed (RFC 4287), for feed readers: one entry for
+//! each post, newest first, each with its text. `index.sk8` makes it
+//! once, as the program loads, and serves it at `feedPath`; every page
+//! names it in its head, so a reader finds it from any of them.
+
+import @skate.xml [Xml, xml];
+import news [Post];
+import site [address];
+
+/// Where the feed is served on the site.
+export constant feedPath = '/news/feed.xml';
+
+/// The feed's whole address, as production serves it, which is also its
+/// id.
+export constant feedAddress = `{address}{feedPath}`;
+
+/// The feed's title, which a reader lists it by.
+export constant feedTitle = 'Skate news';
+
+/// News with no post, which has no day to say it was last updated.
+export type FeedEmpty extends Error = {
+    getter message: string = (self) =>
+        `news/posts.toml lists no posts, but the feed's updated date is its newest post's day: add a post`,
+};
+
+// A post's day as Atom writes a time: midnight, in UTC.
+constant toAtomTime = (date: string): string => `{date}T00:00:00Z`;
+
+// One post. Its id is its address, which never changes. Its text is
+// HTML, which an `xml` template shows escaped, as `type="html"` wants;
+// a reader resolves a link in it such as `/install` against the feed's
+// own address, as a browser does on the post's page.
+constant renderEntry = (post: Post): Xml => xml`
+  <entry>
+    <id>{address}/news/{post.id}</id>
+    <link rel="alternate" type="text/html" href="{address}/news/{post.id}" />
+    <title>{post.title}</title>
+    <published>{toAtomTime(post.date)}</published>
+    <updated>{toAtomTime(post.date)}</updated>
+    <summary>{post.summary}</summary>
+    <content type="html">{post.body}</content>
+  </entry>`;
+
+/// The feed of `posts`, newest first as `buildNews` gives them, as the
+/// bytes to serve: its `id` and `self` link are its own address, its
+/// `alternate` link the News page, and it was last updated on the
+/// newest post's day. A `FeedEmpty` when there's no post.
+export constant buildFeed = (posts: Post[]): Result<bytes, Error> => {
+    constant newest = posts[0] ?? fail FeedEmpty({});
+    constant feed = xml`<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <id>{feedAddress}</id>
+  <link rel="self" type="application/atom+xml" href="{feedAddress}" />
+  <link rel="alternate" type="text/html" href="{address}/news" />
+  <title>{feedTitle}</title>
+  <updated>{toAtomTime(newest.date)}</updated>
+  <author>
+    <name>Skate</name>
+  </author>{posts.map(renderEntry)}
+</feed>
+`;
+    return ok(try feed.toBytes());
+};

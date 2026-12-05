@@ -1,0 +1,102 @@
+// The news feed from posts written here: the whole document, and a
+// post's text and title escaped once more inside it. That every page
+// names the feed, and that it's served, is in `index.test.sk8`.
+
+import @skate.html [html];
+import @skate.test [assert, assertEqual, describe, test];
+import feed [buildFeed];
+import news [Post];
+
+// The feed's text.
+constant readFeed = (posts: Post[]): string =>
+    string(buildFeed(posts) ?? panic('the feed builds')) ?? panic('the feed is UTF-8');
+
+describe('the news feed', () => {
+    test('writes the whole document, the newest post first', () => {
+        constant posts = [
+            Post({
+                id: 'two',
+                title: 'Two',
+                date: '2026-12-01',
+                summary: 'About two.',
+                body: html`<p>Two.</p>`,
+            }),
+            Post({
+                id: 'one',
+                title: 'One',
+                date: '2026-11-26',
+                summary: 'About one.',
+                body: html`<p>One.</p>`,
+            }),
+        ];
+        assertEqual(
+            readFeed(posts),
+            [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">',
+                '  <id>https://www.skate-lang.dev/news/feed.xml</id>',
+                '  <link rel="self" type="application/atom+xml" href="https://www.skate-lang.dev/news/feed.xml" />',
+                '  <link rel="alternate" type="text/html" href="https://www.skate-lang.dev/news" />',
+                '  <title>Skate news</title>',
+                '  <updated>2026-12-01T00:00:00Z</updated>',
+                '  <author>',
+                '    <name>Skate</name>',
+                '  </author>',
+                '  <entry>',
+                '    <id>https://www.skate-lang.dev/news/two</id>',
+                '    <link rel="alternate" type="text/html" href="https://www.skate-lang.dev/news/two" />',
+                '    <title>Two</title>',
+                '    <published>2026-12-01T00:00:00Z</published>',
+                '    <updated>2026-12-01T00:00:00Z</updated>',
+                '    <summary>About two.</summary>',
+                '    <content type="html">&lt;p&gt;Two.&lt;/p&gt;</content>',
+                '  </entry>',
+                '  <entry>',
+                '    <id>https://www.skate-lang.dev/news/one</id>',
+                '    <link rel="alternate" type="text/html" href="https://www.skate-lang.dev/news/one" />',
+                '    <title>One</title>',
+                '    <published>2026-11-26T00:00:00Z</published>',
+                '    <updated>2026-11-26T00:00:00Z</updated>',
+                '    <summary>About one.</summary>',
+                '    <content type="html">&lt;p&gt;One.&lt;/p&gt;</content>',
+                '  </entry>',
+                '</feed>',
+                '',
+            ].join('\n'),
+        );
+    });
+    test('escapes a post\'s HTML as text, its references escaped again', () => {
+        // The HTML is `<p class="dish">Fish &amp; &#34;chips&#34; &lt; 5</p>`:
+        // the feed escapes it all again, its quotes, its `<`, and the
+        // `&` of each reference, so a reader unescapes one layer and has
+        // that markup back.
+        constant text = 'Fish & "chips" < 5';
+        constant posts = [
+            Post({
+                id: 'fish',
+                title: 'Fish & "chips" < 5',
+                date: '2026-12-01',
+                summary: 'Fish & "chips" < 5.',
+                body: html`<p class="dish">{text}</p>`,
+            }),
+        ];
+        constant feed = readFeed(posts);
+        assert(
+            feed.contains(
+                '<content type="html">&lt;p class=&#34;dish&#34;&gt;Fish &amp;amp; &amp;#34;chips&amp;#34; &amp;lt; 5&lt;/p&gt;</content>',
+            ),
+        );
+        assert(feed.contains('<title>Fish &amp; &#34;chips&#34; &lt; 5</title>'));
+        assert(feed.contains('<summary>Fish &amp; &#34;chips&#34; &lt; 5.</summary>'));
+    });
+    test('refuses news with no post, which has no day to be updated on', () => {
+        constant message = match (buildFeed([])) {
+            built: bytes => panic(`built {built.length} bytes`),
+            failed: Error => failed.message,
+        };
+        assertEqual(
+            message,
+            'news/posts.toml lists no posts, but the feed\'s updated date is its newest post\'s day: add a post',
+        );
+    });
+});
