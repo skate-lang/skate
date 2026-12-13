@@ -94,8 +94,8 @@ skate-semantics ──(Analysis.module: ir::Module, Types)──► skate-compil
    `src/vm.rs`); the match is exhaustive, so the build tells you.
 4. Add a feature case in `corpus/features/` that compiles to it and
    runs: `skate-conformance`'s coverage test fails for any `Op::NAMES`
-   entry no corpus emits, and an instruction only a feature case emits
-   is one a test executes.
+   entry no feature case emits, since an instruction a feature case
+   emits is one a test executes.
 
 ### Compile a new IR node
 
@@ -104,10 +104,11 @@ skate-semantics ──(Analysis.module: ir::Module, Types)──► skate-compil
 2. Handle it in `Emitter::expr` or `Emitter::stmt` in `src/emit.rs`.
    If it reads or writes locals, handle it in `src/liveness.rs` too, or
    a value may be moved out from under a later read.
-3. Add it to the exhaustive match in `tests/compile.rs`
-   (`the_corpus_covers_every_ir_node`) **and** to the list of names that
-   test requires, then make a project in `corpus/semantic/ok/` reach it.
-4. Add a feature case that runs it.
+3. Name it in `skate-conformance`'s `src/lib.rs` (`name_forms!`, whose
+   matches are exhaustive, so the build tells you), and walk its
+   children there: a named form is one the coverage test requires.
+4. Add a feature case that lowers to it and runs, which the coverage
+   test asks of every form.
 
 ### Change how something is emitted
 
