@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation that is a whole `'…'` SQL text is refused, with the fix that removes the quotes"
+---
+error[E0660]: the interpolation `{name}` can't be inside a `'…'` SQL text
+  ╭▸ src/index.sk8:7:79
+  │
+7 │ constant named = (name: string): Sql => sql`SELECT * FROM users WHERE name = '{name}'`;
+  │                                                                               ━━━━━━ inside quotes
+  │
+  ╰ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+help: remove the quotes (`skate check --write` can apply this)
+  ╭╴
+7 - constant named = (name: string): Sql => sql`SELECT * FROM users WHERE name = '{name}'`;
+7 + constant named = (name: string): Sql => sql`SELECT * FROM users WHERE name = {name}`;
+  ╰╴

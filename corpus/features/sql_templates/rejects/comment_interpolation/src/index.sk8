@@ -1,0 +1,9 @@
+// feature: an interpolation can't be inside a SQL comment, which never runs; the help names it
+// describes: "language/templates"
+// expect: error E0664
+
+import @skate.sql [Sql, sql];
+
+constant users = (asker: string): Sql => sql`SELECT * FROM users /* for {asker} */`;
+
+export constant main = (): void => {};

@@ -1,0 +1,9 @@
+// feature: an interpolation that is a whole `'…'` SQL text is refused, with the fix that removes the quotes
+// describes: "language/templates"
+// expect: error E0660
+
+import @skate.sql [Sql, sql];
+
+constant named = (name: string): Sql => sql`SELECT * FROM users WHERE name = '{name}'`;
+
+export constant main = (): void => {};

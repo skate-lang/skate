@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be inside a SQL comment either; the error and the help name it as a placeholder"
+---
+error[E0664]: the placeholder `{$asker}` can't be inside a SQL comment
+  ╭▸ src/index.sk8:7:49
+  │
+7 │ constant users = sql`SELECT * FROM users /* for {$asker} */`;
+  │                                                 ━━━━━━━━ inside a comment
+  │
+  ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
+  ╰ help: move `{$asker}` out of the comment, or remove it

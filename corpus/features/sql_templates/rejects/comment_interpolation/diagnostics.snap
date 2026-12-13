@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be inside a SQL comment, which never runs; the help names it"
+---
+error[E0664]: the interpolation `{asker}` can't be inside a SQL comment
+  ╭▸ src/index.sk8:7:73
+  │
+7 │ constant users = (asker: string): Sql => sql`SELECT * FROM users /* for {asker} */`;
+  │                                                                         ━━━━━━━ inside a comment
+  │
+  ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
+  ╰ help: move `{asker}` out of the comment, or remove it

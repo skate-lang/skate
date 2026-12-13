@@ -10,14 +10,20 @@
 
 use std::ops::Range;
 
-/// A template's parts: unescaped text, interpolations and placeholders. An
-/// interpolation or placeholder always has a text segment on each side.
+/// A template's parts: unescaped text, interpolations, and placeholders.
+/// An interpolation or placeholder always has a text segment on each side,
+/// and is kept as written, braces included, for the errors that name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Segment<'a> {
     Text(&'a str),
-    Interpolation,
-    Placeholder,
+    /// `{id}`.
+    Interpolation(&'a str),
+    /// `{$id}`.
+    Placeholder(&'a str),
 }
+
+/// The longest interpolation an error quotes; a longer one is `{…}`.
+const QUOTED_LENGTH: usize = 30;
 
 /// A byte range in a text segment, or (empty) a whole interpolation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,10 +126,17 @@ pub(crate) fn tokenize(segments: &[Segment<'_>]) -> (Vec<Item>, Vec<SqlError>) {
                         .map(|(at, c)| Unit::Char { c, segment, at }),
                 )
             }
-            Segment::Interpolation => units.push(Unit::Interpolation(segment)),
-            Segment::Placeholder => units.push(Unit::Placeholder(segment)),
+            Segment::Interpolation(_) => units.push(Unit::Interpolation(segment)),
+            Segment::Placeholder(_) => units.push(Unit::Placeholder(segment)),
         }
     }
+    let written = segments
+        .iter()
+        .map(|part| match *part {
+            Segment::Text(_) => String::new(),
+            Segment::Interpolation(text) | Segment::Placeholder(text) => text.to_string(),
+        })
+        .collect();
     let mut t = Tokenizer {
         units,
         pos: 0,
@@ -137,6 +150,7 @@ pub(crate) fn tokenize(segments: &[Segment<'_>]) -> (Vec<Item>, Vec<SqlError>) {
         last: Last::Nothing,
         word: String::new(),
         previous_word: String::new(),
+        written,
     };
     t.run();
     (t.items, t.errors)
@@ -158,6 +172,9 @@ struct Tokenizer {
     /// The word being read, and the one before it.
     word: String,
     previous_word: String,
+    /// Each segment's interpolation or placeholder as written, empty for
+    /// text.
+    written: Vec<String>,
 }
 
 impl Tokenizer {
@@ -499,28 +516,72 @@ impl Tokenizer {
         self.previous_word = word;
     }
 
+    /// The interpolation or placeholder as written, braces included, or
+    /// `{…}` for an interpolation too long to quote.
+    fn show_slot(&self, segment: usize, placeholder: bool) -> String {
+        let written = &self.written[segment];
+        if placeholder || (written.chars().count() <= QUOTED_LENGTH && !written.contains('\n')) {
+            written.clone()
+        } else {
+            "{…}".to_string()
+        }
+    }
+
+    /// What a help calls the value: a placeholder's name, or an
+    /// interpolation's expression when it's a name or a field path.
+    fn find_slot_name(&self, segment: usize, placeholder: bool) -> Option<String> {
+        let inner = self.written[segment]
+            .strip_prefix('{')?
+            .strip_suffix('}')?
+            .trim();
+        let inner = if placeholder {
+            inner.strip_prefix('$')?.trim()
+        } else {
+            inner
+        };
+        let is_path = inner.split('.').all(|part| {
+            part.starts_with(|c: char| c.is_alphabetic() || c == '_')
+                && part.chars().all(|c| c.is_alphanumeric() || c == '_')
+        });
+        is_path.then(|| inner.to_string())
+    }
+
     fn read_value(&mut self, segment: usize, placeholder: bool) {
         self.end_word();
-        let what = if placeholder {
-            "placeholder"
+        let shown = self.show_slot(segment, placeholder);
+        let described = if placeholder {
+            format!("the placeholder `{shown}`")
         } else {
-            "interpolation"
+            format!("the interpolation `{shown}`")
         };
-        let a_what = if placeholder {
-            "a placeholder"
-        } else {
-            "an interpolation"
+        // The help that builds a text value whole, in Skate: in the
+        // interpolation, or in the `fill` that gives the placeholder its
+        // value.
+        let build_whole = |checker: &Self| {
+            match checker.find_slot_name(segment, placeholder) {
+            Some(name) if placeholder => format!("make the placeholder the whole value, `LIKE {{${name}}}`, and fill it with the text built in Skate: `.fill({{ {name}: `%{{term}}%` }})`"),
+            None if placeholder => "make the placeholder the whole value and fill it with the text built in Skate: `LIKE {$pattern}` and `.fill({ pattern: `%{term}%` })`".to_string(),
+            name => {
+                let term = name.unwrap_or_else(|| "term".to_string());
+                format!("put the whole value in the interpolation, built in Skate: `LIKE {{`%{{{term}}}%`}}`")
+            }
+        }
         };
         match self.state {
             State::Plain => {
                 if self.text.ends_with('$') && self.pos > 0 {
                     let dollar = self.loc(self.pos - 1);
+                    let note = if placeholder {
+                        "In SQL a `$` before a value is never valid; a placeholder is written `{$name}`, with its `$` inside the braces."
+                    } else {
+                        "In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax)."
+                    };
                     self.error(
                         "E0661",
-                        format!("`$` before {a_what} in a SQL template"),
+                        format!("`$` before {described} in a SQL template"),
                         dollar.clone(),
                         "this `$`",
-                        "In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax).",
+                        note,
                         None,
                         Some(("remove the `$`".into(), vec![(dollar, String::new())])),
                     );
@@ -531,7 +592,7 @@ impl Tokenizer {
                     if direction {
                         self.error(
                             "E0665",
-                            "a placeholder can't be a sort direction".into(),
+                            format!("{described} can't be a sort direction"),
                             locate_interpolation(segment),
                             "after an `ORDER BY` item",
                             "A placeholder's value is bound as a parameter, and a parameter can't be `ASC` or `DESC`.",
@@ -556,7 +617,9 @@ impl Tokenizer {
                 let quote = self.loc(open);
                 let closes = self.peek(1) == Some('\'');
                 let whole = closes && open + 1 == self.pos;
-                let (fix, help) = if whole && !placeholder {
+                // A value bound as a parameter, from an interpolation or a
+                // placeholder alike, is text to SQL without the quotes.
+                let (fix, help) = if whole {
                     let close = self.loc(self.pos + 1);
                     (
                         Some((
@@ -566,17 +629,11 @@ impl Tokenizer {
                         None,
                     )
                 } else {
-                    (
-                        None,
-                        Some(
-                            "put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`"
-                                .to_string(),
-                        ),
-                    )
+                    (None, Some(build_whole(self)))
                 };
                 self.error(
                     "E0660",
-                    format!("{a_what} can't be inside a `'…'` SQL text"),
+                    format!("{described} can't be inside a `'…'` SQL text"),
                     locate_interpolation(segment),
                     "inside quotes",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
@@ -585,17 +642,27 @@ impl Tokenizer {
                 );
             }
             State::Quoted(_) => {
-                let (message, help) = if placeholder {
+                let (message, note, help) = if placeholder {
+                    let name = self
+                        .find_slot_name(segment, true)
+                        .unwrap_or_else(|| "column".to_string());
                     (
-                        "a placeholder can't be an identifier".to_string(),
-                        "use an interpolation for a name chosen when the query is built: `\"{column}\"`"
-                            .to_string(),
+                        format!("{described} can't be an identifier"),
+                        "A placeholder's value is bound as a parameter, and a parameter can't name a table or a column. A name chosen when the query is built goes in an interpolation, quoted as a whole.",
+                        format!(
+                            "use an interpolation for a name chosen when the query is built: `\"{{{name}}}\"`"
+                        ),
                     )
                 } else {
+                    let name = self
+                        .find_slot_name(segment, false)
+                        .unwrap_or_else(|| "name".to_string());
                     (
-                        "an interpolation is only part of a `\"…\"` identifier".to_string(),
-                        "make the interpolation the whole identifier, built in Skate: `\"{prefix + name}\"`"
-                            .to_string(),
+                        format!("{described} is only part of a `\"…\"` identifier"),
+                        "An identifier from an interpolation is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
+                        format!(
+                            "make the interpolation the whole identifier, built in Skate: `\"{{prefix + {name}}}\"`"
+                        ),
                     )
                 };
                 self.error(
@@ -603,30 +670,35 @@ impl Tokenizer {
                     message,
                     locate_interpolation(segment),
                     "inside `\"…\"`",
-                    "An identifier from an interpolation is quoted as a whole, with any `\"` in it doubled, so it can only ever be one name.",
+                    note,
                     Some(help),
                     None,
                 );
             }
             State::EscapedText(_) | State::DollarText(_) => {
+                let help = if placeholder {
+                    "make the placeholder the whole value and fill it with the text built in Skate"
+                } else {
+                    "put the whole value in the interpolation, built in Skate"
+                };
                 self.error(
                     "E0660",
-                    format!("{a_what} can't be inside a SQL text"),
+                    format!("{described} can't be inside a SQL text"),
                     locate_interpolation(segment),
                     "inside a text",
                     "Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.",
-                    Some("put the whole value in the interpolation, built in Skate".into()),
+                    Some(help.into()),
                     None,
                 );
             }
             State::LineComment | State::BlockComment(..) => {
                 self.error(
                     "E0664",
-                    format!("{a_what} can't be inside a SQL comment"),
+                    format!("{described} can't be inside a SQL comment"),
                     locate_interpolation(segment),
                     "inside a comment",
                     "A comment is never run, so a value there does nothing; it would only look as if it did.",
-                    Some(format!("move the {what} out of the comment, or remove it")),
+                    Some(format!("move `{shown}` out of the comment, or remove it")),
                     None,
                 );
             }
@@ -669,10 +741,10 @@ mod tests {
             let Some(at) = next else { break };
             segments.push(Segment::Text(&rest[..at]));
             if rest[at..].starts_with("{$}") {
-                segments.push(Segment::Placeholder);
+                segments.push(Segment::Placeholder("{$value}"));
                 rest = &rest[at + 3..];
             } else {
-                segments.push(Segment::Interpolation);
+                segments.push(Segment::Interpolation("{value}"));
                 rest = &rest[at + 2..];
             }
         }
