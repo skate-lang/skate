@@ -35,6 +35,7 @@ use skate_semantics::Project;
 use skate_vm::Limits;
 
 use problem::Problem;
+use rotate::Clock as _;
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -693,7 +694,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             // period is rotated first, so it holds only its own.
             if let Some(rotation) = profile.daemon.rotation
                 && let Err(error) =
-                    rotate::rotate_stale(&path, rotation.every, rotate::clock().now())
+                    rotate::rotate_stale(&path, rotation.every, rotate::SystemClock.now())
             {
                 log.line(
                     Level::Warning,
@@ -1077,7 +1078,7 @@ fn run(
             background.log_file.clone(),
             profile.daemon.rotation,
             Arc::clone(&log),
-            rotate::clock(),
+            Box::new(rotate::SystemClock),
             daemon::reopen_log,
         )
         .map_err(|error| {

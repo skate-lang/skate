@@ -19,14 +19,14 @@ use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
 use skate_config::{LogInterval, LogRotation};
 use skate_log::{Level, Log};
 
-/// Where the rotation reads the time: the system's, or for tests, a file.
+/// Where the rotation reads the time: the system's, or in a test, one
+/// the test moves.
 pub trait Clock: Send + 'static {
     /// Seconds since 1 January 1970, UTC.
     fn now(&self) -> i64;
@@ -46,46 +46,6 @@ impl Clock for SystemClock {
 
     fn patience(&self) -> Duration {
         Duration::from_secs(60)
-    }
-}
-
-/// Names a file holding the time as RFC 3339 (`2026-11-16T09:30:00Z`),
-/// which the rotation reads instead of the system's clock. For tests
-/// only, which can't wait an hour for a boundary.
-const TEST_CLOCK: &str = "SKATE_SERVE_TEST_CLOCK";
-
-/// A clock read from a file, for tests: see [`TEST_CLOCK`]. A file that
-/// can't be read leaves the time as it was.
-struct FileClock {
-    path: PathBuf,
-    last: AtomicI64,
-}
-
-impl Clock for FileClock {
-    fn now(&self) -> i64 {
-        let read = std::fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|text| text.trim().parse::<jiff::Timestamp>().ok());
-        if let Some(time) = read {
-            self.last.store(time.as_second(), Ordering::SeqCst);
-        }
-        self.last.load(Ordering::SeqCst)
-    }
-
-    fn patience(&self) -> Duration {
-        Duration::from_millis(20)
-    }
-}
-
-/// The clock the rotation runs on: the system's, unless a test names a
-/// file.
-pub fn clock() -> Box<dyn Clock> {
-    match std::env::var_os(TEST_CLOCK) {
-        Some(path) => Box::new(FileClock {
-            path: PathBuf::from(path),
-            last: AtomicI64::new(SystemClock.now()),
-        }),
-        None => Box::new(SystemClock),
     }
 }
 
@@ -563,6 +523,7 @@ fn trimmed(log: &Log, log_file: &Path, keep: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicI64, Ordering};
 
     /// Seconds since 1970 of an RFC 3339 time.
     fn at(text: &str) -> i64 {
