@@ -285,6 +285,12 @@ do for you.
 
 ### Other changes
 
+- **A save the development server's watcher had no notification for
+  is picked up.** macOS drops file notifications without a word while
+  the disk is busy, as it is during a large build, and the save was
+  never rebuilt for. The watcher now also checks each watched file's
+  size and modification time every second, and looks at the files
+  when one has changed.
 - **`skate keys --format json` is refused** (exit status 2), where
   it printed the key as text as if the flag weren't there: a script
   asking for JSON is told, rather than handed a PEM. Leave the flag
