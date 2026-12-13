@@ -1,8 +1,9 @@
 # Skate for VS Code
 
 A VS Code extension for Skate: syntax highlighting (from a TextMate
-grammar, including SQL and HTML inside `sql` and `html` templates), and
-live diagnostics, formatting and go-to-definition from `skate lsp`.
+grammar, including SQL, HTML, and XML inside `sql`, `html`, and `xml`
+templates), and live diagnostics, formatting and go-to-definition from
+`skate lsp`.
 
 Installing it and its settings: [`docs/0.4/tools/editors.md`](../../docs/0.4/tools/editors.md).
 
@@ -11,10 +12,10 @@ says so once and offers to open the settings.
 
 ## Templates
 
-`sql` and `html` templates are highlighted as SQL and HTML, using the SQL
-and HTML grammars that ship with VS Code, so nothing else needs
+`sql`, `html`, and `xml` templates are highlighted as SQL, HTML, and XML,
+using the grammars that ship with VS Code, so nothing else needs
 installing. Interpolations (`{expr}`) are highlighted as Skate, also inside SQL
-strings and HTML attribute values; placeholders (`{$name}`) and escapes
+strings and HTML and XML attribute values; placeholders (`{$name}`) and escapes
 (`` \` ``, `\{`, `\\`) have their own colours. Bare backticks and any other
 label are text templates.
 
@@ -24,8 +25,8 @@ label are text templates.
   `test/grammar` with `vscode-tmgrammar-test`. Each test file is Skate
   code with `^` lines asserting the scopes of the line above. The files
   end in `.sk8test`, not `.sk8`, because they aren't all valid Skate (the
-  commit hook checks `.sk8` files). The SQL and HTML grammars for the
-  tests come from the `tm-grammars` package.
+  commit hook checks `.sk8` files). The SQL, HTML, and XML grammars for
+  the tests come from the `tm-grammars` package.
 - `Developer: Inspect Editor Tokens and Scopes` shows the scopes under the
   cursor in VS Code.
 - To try changes without packaging, run `npm run compile` and then
