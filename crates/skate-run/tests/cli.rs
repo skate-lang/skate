@@ -1081,13 +1081,12 @@ fn what_cant_be_run_is_refused() {
 
 const BACKFILL: &str = "import @skate.errors [SimpleError];
 import @skate.io [print];
-import @skate.timestamp [Duration, Timestamp];
 
-/// Fills `batches` batches, taking about `seconds` to do it.
-export constant main = (batches: integer, seconds: integer = 0, fails: boolean = false): Result<void, Error> => {
-    constant until = Timestamp.now() + Duration.fromSeconds(seconds);
+/// Fills `batches` batches; with `--holds`, first runs until a signal
+/// stops it.
+export constant main = (batches: integer, holds: boolean = false, fails: boolean = false): Result<void, Error> => {
     mutable turns = 0;
-    while (Timestamp.now() < until) {
+    while (holds) {
         turns += 1;
     }
     mutable done = 0;
@@ -1110,12 +1109,16 @@ pidFile = 'backfill.pid'
 ";
 
 /// What the log at `path` holds once its last line says how the run
-/// ended: `ended: …`, or a failure's entry and its lines.
+/// ended: `ended: …`, a failure's entry and its lines, or
+/// `interrupted by …`.
 fn finished_log(path: &Path) -> String {
     let started = std::time::Instant::now();
     loop {
         let text = std::fs::read_to_string(path).unwrap_or_default();
-        if text.contains(" ended: ") || text.contains("help: `main` returned") {
+        if text.contains(" ended: ")
+            || text.contains("help: `main` returned")
+            || text.contains(" interrupted by ")
+        {
             return text;
         }
         assert!(
@@ -1236,15 +1239,28 @@ fn a_script_that_cant_start_says_so_in_the_terminal() {
     assert!(log.contains("wasn't run"), "{log}");
 }
 
+/// Sends SIGTERM to the process it names when it's dropped: a script
+/// that runs until it's stopped is stopped however its test ends.
+struct Stopping(String);
+
+impl Drop for Stopping {
+    fn drop(&mut self) {
+        let _ = Command::new("kill").args(["-TERM", &self.0]).status();
+    }
+}
+
 /// A table's `pidFile` means one at a time: a second launch while the
-/// first runs is refused, naming the first's process id.
+/// first runs is refused, naming the first's process id. The first
+/// runs until the test stops it, so it's still running however slowly
+/// the second launch comes.
 #[test]
 fn a_held_pid_file_refuses_a_second_launch() {
     let dir = project(BACKGROUND, &[("src/scripts/backfill.sk8", BACKFILL)]);
-    let output = run(dir.path(), &["-d", "backfill", "1", "--seconds", "3"]);
+    let output = run(dir.path(), &["-d", "backfill", "1", "--holds"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let pid = std::fs::read_to_string(dir.path().join("backfill.pid")).unwrap();
     let pid = pid.trim();
+    let holding = Stopping(pid.to_string());
     let output = run(dir.path(), &["-d", "backfill", "1"]);
     assert_eq!(output.status.code(), Some(1));
     assert_eq!(
@@ -1258,10 +1274,15 @@ fn a_held_pid_file_refuses_a_second_launch() {
                 .display()
         )
     );
+    drop(holding);
     let log = finished_log(&dir.path().join("backfill.log"));
     assert_eq!(
         log.matches(" started in the background").count(),
         1,
+        "{log}"
+    );
+    assert!(
+        log.contains("src/scripts/backfill.sk8 interrupted by SIGTERM"),
         "{log}"
     );
     assert!(!dir.path().join("backfill.pid").exists());
