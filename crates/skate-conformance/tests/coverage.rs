@@ -156,14 +156,15 @@ fn read_allowlist() -> BTreeMap<(String, String), String> {
 }
 
 /// The gate is the feature corpus, because a case there is run through
-/// all four stages: if it reaches every node kind, then every kind is
-/// parsed, checked, compiled and executed. The other corpora exist for
+/// all four stages: if it reaches every node kind and keyword, then each
+/// is parsed, checked, compiled, and executed. The other corpora exist for
 /// their own stage's purpose and are reported, not gated — demanding
 /// that the checker's diagnostic corpus also contain every form would
 /// be busywork, and it was never the hole.
 fn check_node_kinds(measured: &Measured) {
     let names: Vec<String> = skate_syntax::SyntaxKind::NODES
         .iter()
+        .chain(skate_syntax::SyntaxKind::KEYWORDS)
         .map(|kind| format!("{kind:?}"))
         .collect();
     let seen = measured.kinds.get("features").expect("the feature corpus");
@@ -286,6 +287,15 @@ fn snapshot_matrix(measured: &Measured) {
             .filter(|kind| seen.contains(format!("{kind:?}").as_str()))
             .count();
         let _ = writeln!(out, "{stage}: {reached}/{total} node kinds");
+    }
+    let keywords = skate_syntax::SyntaxKind::KEYWORDS.len();
+    let _ = writeln!(out);
+    for (stage, seen) in &measured.kinds {
+        let reached = skate_syntax::SyntaxKind::KEYWORDS
+            .iter()
+            .filter(|kind| seen.contains(format!("{kind:?}").as_str()))
+            .count();
+        let _ = writeln!(out, "{stage}: {reached}/{keywords} keywords");
     }
     let forms: Vec<&str> = list_ir_node_names()
         .into_iter()

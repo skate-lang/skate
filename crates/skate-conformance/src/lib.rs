@@ -778,22 +778,16 @@ pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
     found
 }
 
-/// The node kinds a file's tree contains.
+/// The node kinds a file's tree contains, and its keywords.
 pub fn list_node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
-    fn walk(node: &skate_syntax::SyntaxNode, seen: &mut std::collections::BTreeSet<&'static str>) {
-        if let Some(name) = find_kind_name(node.kind()) {
-            seen.insert(name);
-        }
-        for child in node.children() {
-            walk(&child, seen);
-        }
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    walk(&skate_syntax::parse(text).syntax_node(), &mut seen);
-    seen
+    skate_syntax::parse(text)
+        .syntax_node()
+        .descendants_with_tokens()
+        .filter_map(|element| find_kind_name(element.kind()))
+        .collect()
 }
 
-/// A node kind's name, from the grammar's own table.
+/// A node kind's or keyword's name, from the grammar's own tables.
 pub fn find_kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
     NODE_NAMES
         .iter()
@@ -801,11 +795,13 @@ pub fn find_kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
-/// Every node kind with its name, built once from the generated table.
+/// Every node kind and keyword with its name, built once from the
+/// generated tables.
 static NODE_NAMES: std::sync::LazyLock<Vec<(skate_syntax::SyntaxKind, &'static str)>> =
     std::sync::LazyLock::new(|| {
         skate_syntax::SyntaxKind::NODES
             .iter()
+            .chain(skate_syntax::SyntaxKind::KEYWORDS)
             .map(|&kind| (kind, &*Box::leak(format!("{kind:?}").into_boxed_str())))
             .collect()
     });

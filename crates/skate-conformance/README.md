@@ -44,7 +44,8 @@ Nothing in the workspace depends on it.
 It sits beside the pipeline, not in it. It depends on every pipeline
 crate to drive the stages itself:
 
-- `skate-syntax` — `parse`, and `SyntaxKind::NODES` for coverage;
+- `skate-syntax` — `parse`, and `SyntaxKind::NODES` and `KEYWORDS`
+  for coverage;
 - `skate-semantics` — `Project::load_case`, `Program::load`,
   `analyze`, `ir::pretty_files`, `STD_FILES` and `docs::file_id`;
 - `skate-compile` — `compile`;
@@ -162,7 +163,8 @@ one (absent today, which means no waivers).
    expectation), `the_formatter_leaves_every_case_as_it_found_it`, and
    `a_case_without_a_skate_toml_runs_at_every_stage`.
 3. **`tests/coverage.rs`** — `the_corpora_reach_every_element`: every
-   node kind in `SyntaxKind::NODES`, every form of IR node, and every
+   node kind and keyword in `SyntaxKind::NODES` and `KEYWORDS`, every
+   form of IR node, and every
    `Op` name is reached by a feature case that runs (rejections and
    refused cases don't count); no waiver in `not-covered.txt` is stale;
    and the coverage matrix

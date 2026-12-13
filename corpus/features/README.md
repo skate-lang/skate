@@ -118,17 +118,18 @@ matching defect in the compiler.
 ## Coverage
 
 How much of the language the corpus reaches is measured, not asserted,
-against tables that can't leave anything out: the node kinds of the
-grammar (`SyntaxKind::NODES`), the forms of IR node (named by exhaustive
-matches over the IR's enums in `skate-conformance`, so a new variant
-doesn't compile until it's named), and the instructions of the bytecode
+against tables that can't leave anything out: the node kinds and
+keywords of the grammar (`SyntaxKind::NODES` and `KEYWORDS`), the forms
+of IR node (named by exhaustive matches over the IR's enums in
+`skate-conformance`, so a new variant doesn't compile until it's
+named), and the instructions of the bytecode
 (`Op::NAMES`). A form the compiler emits two ways is two forms: the IR's
 `If` as a statement and as a value, `return` with and without one. Three
 gates, all on this corpus, because a case here is run through all four
 stages:
 
-- **every node kind needs a case here** -- if a case reaches a kind,
-  that kind is parsed, checked, compiled, and executed;
+- **every node kind and keyword needs a case here** -- if a case
+  reaches one, it's parsed, checked, compiled, and executed;
 - **every form of IR node needs a case here**, so it's emitted and run,
   not only lowered;
 - **every instruction needs a case here** that compiles to it.
