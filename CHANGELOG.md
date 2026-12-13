@@ -285,6 +285,16 @@ do for you.
 
 ### Other changes
 
+- **An error at a value in the wrong place in an `html`, `xml` or
+  `sql` template names what you wrote**: "the interpolation
+  `{user.id}` can't be inside `<script>`", or "the placeholder
+  `{$userId}`" for a placeholder, where both were "an interpolation".
+  The help is written for that kind, with your own names: a
+  placeholder's `data-*` attribute is named after it,
+  `data-user-id="{$userId}"`, and a placeholder that would choose a tag
+  is filled with the whole element instead. A placeholder that is a
+  whole `'…'` SQL text now gets the fix that removes the quotes, as an
+  interpolation does.
 - **`@skate.xml`: an `xml` template label**, `` xml`<loc>{url}</loc>` ``,
   for Atom feeds, sitemaps, and XML request bodies. It's written as
   `html` is, read by the same parser with XML's grammar: an `Xml` is
