@@ -73,8 +73,8 @@ Project ──► skate-program ── skate-compile (compile) ──► Compile
   - `skate-build` (`analyze`, `compile`) — `skate build`;
   - `skate-check` (`Compiled`, `validate`, `inspect`) — `skate check
     app.sk8r`;
-  - `skate-conformance`, the `html_render` fuzz target, and
-    `skate-explain`'s tests.
+  - `skate-conformance`, the `html_render` and `xml_render` fuzz
+    targets, and `skate-explain`'s tests.
 
 ## Important pieces
 

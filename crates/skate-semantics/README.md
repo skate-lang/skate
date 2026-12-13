@@ -62,8 +62,8 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-b
 - **Called by:** `skate-compile` and `skate-program` (the pipeline);
   the programs `skate-check`, `skate-build`, `skate-run`, `skate-serve`,
   `skate-test`, `skate-doc`, `skate-package` and `skate-lsp`;
-  `skate-lint`; `skate-conformance`; the `check` and `html_render` fuzz
-  targets; `skate-explain`'s tests.
+  `skate-lint`; `skate-conformance`; the `check`, `html_render`, and
+  `xml_render` fuzz targets; `skate-explain`'s tests.
 
 ## Important pieces
 

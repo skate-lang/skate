@@ -28,9 +28,10 @@
 #   make bench-vm                    runs the VM benchmarks (crates/skate-program/benches)
 #   make fuzz [FUZZ=decompress] [FUZZ_TIME=600]
 #                                    fuzzes the compression natives, the
-#                                    RESP3 codec, HTML templates, the
-#                                    parser, formatter and checker, and
-#                                    the readers of what a client sends (fuzz/)
+#                                    RESP3 codec, HTML and XML templates,
+#                                    the parser, formatter, and checker,
+#                                    and the readers of what a client
+#                                    sends (fuzz/)
 
 PREFIX ?= /usr/local
 # Expand a leading ~ here: shells don't always expand it in PREFIX=~/...
@@ -252,7 +253,7 @@ bench-vm:
 # in its targets), so a block that size means a limit was escaped. The
 # image decoders have their own target, run from crates/skate-std (see
 # its fuzz/Cargo.toml).
-FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip html_render parse format check \
+FUZZ ?= decompress round_trip resp_decode resp_split resp_round_trip html_render xml_render parse format check \
 	json_parse multipart form toml_build url_parse host websocket_handshake
 # The targets that read `.sk8` text start from every file in corpus/.
 FUZZ_SK8 := parse format check

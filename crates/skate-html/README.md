@@ -183,7 +183,8 @@ Read in this order:
    `crates/skate-semantics/src/check/html.rs` what values it accepts.
 3. Cover it in `tests/oracle.rs` and in `fuzz/fuzz_targets/html_render.rs`
    (whose template, in `fuzz/html/src/index.sk8`, fills every context),
-   and add a corpus feature that runs it.
+   or for XML in `tests/xml_oracle.rs` and `fuzz/fuzz_targets/xml_render.rs`
+   (`fuzz/xml/src/index.sk8`), and add a corpus feature that runs it.
 4. Editing `src/lib.rs` changes the bytecode format's fingerprint (see
    below): compiled `.sk8r` files from before are refused, as intended.
 
@@ -223,7 +224,10 @@ Read in this order:
   back with html5ever. Seeds are in `fuzz/seeds/html_render`, written by
   `fuzz/seeds/html_render.py`. Run it with
   `make fuzz FUZZ=html_render` (nightly and cargo-fuzz; see the `fuzz`
-  target in the `Makefile`).
+  target in the `Makefile`). `xml_render` is XML's: it fills every
+  place an `xml` template takes an interpolation, makes the bytes with
+  `toBytes`, and reads them back with `roxmltree`; its seeds are in
+  `fuzz/seeds/xml_render`, written by `fuzz/seeds/xml_render.py`.
 - Run just this crate with `cargo nextest run -p skate-html`, or one
   target with `--test parse` or `--test oracle`. Nothing here is in
   `.config/nextest.toml`'s run-alone list, and there are no benches.
