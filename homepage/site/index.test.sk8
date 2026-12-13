@@ -182,9 +182,6 @@ describe('the homepage', () => {
                 'sandbox',
             ],
         );
-        // Made when the program loads, not embedded, so it has no ETag
-        // to answer a 304 with.
-        assertEqual(sent.headers.get('etag'), null);
         constant text = readText(sent);
         assert(
             text.startsWith(
@@ -208,6 +205,37 @@ describe('the homepage', () => {
                 '<p><a href="/news/feed.xml">Follow the news in a feed reader</a> (Atom).</p>',
             ),
         );
+    });
+    test('answers a feed reader that has the feed already with a 304', () => {
+        constant sent = get('/news/feed.xml');
+        constant tag = sent.headers.get('etag') ?? panic('the feed has an ETag');
+        // The first 16 bytes of a SHA-256, in hexadecimal and quotes.
+        assertEqual(tag.length, 34);
+        assert(tag.startsWith('"') && tag.endsWith('"'));
+        constant askFeed = (holding: string): Response =>
+            respond(
+                Request.create(
+                    'GET',
+                    '/news/feed.xml',
+                    headers = Headers({ 'if-none-match': holding }),
+                ),
+                createResponse(),
+                site,
+            );
+        for (constant holding in [tag, `W/{tag}`, `"other", {tag}`, '*']) {
+            constant again = askFeed(holding);
+            assertEqual(again.status, 304);
+            assertEqual(again.headers.get('etag'), tag);
+            assertEqual(again.headers.get('cache-control'), 'no-cache');
+            assertEqual(again.body.length, 0);
+        }
+        // Another version's tag, or this one's cut short, gets the whole
+        // feed.
+        for (constant holding in ['"0123456789abcdef0123456789abcdef"', `"{tag.slice(1, 32)}"`]) {
+            constant whole = askFeed(holding);
+            assertEqual(whole.status, 200);
+            assertEqual(readText(whole), readText(sent));
+        }
     });
     test('answers an address with no page with a 404 in the layout', () => {
         for (constant path in [

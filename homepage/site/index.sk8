@@ -6,6 +6,7 @@
 // built once, as the program loads; each request finds its page and
 // puts it in the layout.
 
+import @skate.crypto [hash];
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
 import @skate.http [Application, NotFound, Request, Response, Routes];
 import @skate.http.status [Status];
@@ -54,6 +55,27 @@ constant snippets = try buildSnippets(
 // request.
 constant feed = try buildFeed(posts);
 
+// The feed's ETag, worked out as `setFile` works out an embedded file's
+// (which only an embedded file gets): the first 16 bytes of its
+// SHA-256, in hexadecimal and quotes, so a reader that has this version
+// is told so with a 304 rather than sent it again.
+constant feedTag = `"{hash(feed, 'sha256').slice(0, 16).toHex()}"`;
+
+// Whether an `If-None-Match` header names `tag`, compared as RFC 9110
+// says (weakly: a `W/` in front doesn't matter), or is `*`.
+constant namesTag = (header: string | null, tag: string): boolean => {
+    if (header == null) {
+        return false;
+    }
+    for (constant part in header.split(',')) {
+        constant named = part.trim();
+        if (named == '*' || named == tag || named == `W/{tag}`) {
+            return true;
+        }
+    }
+    return false;
+};
+
 /// The site as it's served.
 export constant site = Site({ release, links, posts, snippets });
 
@@ -75,15 +97,18 @@ constant handleNews = (
     context: Site,
 ): Result<Response, Error> => ok(response.setHtml(renderNews(context)));
 
-// The feed is the served site's, whatever `context` a test gives. It
-// has no ETag, which only an embedded file gets, so a reader fetches
-// it whole each time it asks.
+// The feed is the served site's, whatever `context` a test gives. A
+// reader asks again each time (`no-cache`), and one whose copy carries
+// the feed's ETag gets `304 Not Modified` with no body.
 constant handleFeed = (
     request: Request,
     response: Response,
     context: Site,
 ): Result<Response, Error> => {
-    constant fresh = response.setHeader('cache-control', 'no-cache');
+    constant fresh = response.setHeader('cache-control', 'no-cache').setHeader('etag', feedTag);
+    if (namesTag(request.headers.get('if-none-match'), feedTag)) {
+        return ok(fresh.setStatus(Status.notModified));
+    }
     return ok(fresh.setBody(feed, 'application/atom+xml; charset=utf-8'));
 };
 
