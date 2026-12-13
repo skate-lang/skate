@@ -48,7 +48,7 @@ keepLogs = 14
 
 ## keepLogs {#keepLogs}
 
-How many compressed logs `rotateLog` keeps beside `logFile`: older ones are deleted after each rotation. Required with `rotateLog`.
+How many compressed logs `rotateLog` keeps beside `logFile`: older ones are deleted after each rotation, and as the server starts. Required with `rotateLog`.
 
 - **Value:** A whole number, at least 1: `256`.
 - **Where:** `[profiles.<name>.daemon]`. Optional in a profile you declare.

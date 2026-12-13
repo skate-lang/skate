@@ -221,7 +221,7 @@ const QUEUE: &[Setting] = &[
         kind: Kind::Duration,
         default: Some("'10s'"),
         development: None,
-        doc: "How long a request may wait for a worker. One that waited\nlonger is answered with 503 without running.",
+        doc: "How long a request may wait for a worker. One that waited\nlonger is answered with 503 without running. A timer that falls due\nand a channel's delivery to a subscriber wait in the same queue for\nas long as it takes: neither is refused, since each has to run.",
         details: "",
     },
 ];
@@ -878,7 +878,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Count,
                 default: None,
                 development: None,
-                doc: "How many compressed logs `rotateLog` keeps beside `logFile`: older\nones are deleted after each rotation. Required with `rotateLog`.",
+                doc: "How many compressed logs `rotateLog` keeps beside `logFile`: older\nones are deleted after each rotation, and as the server starts.\nRequired with `rotateLog`.",
                 details: "",
             },
         ],

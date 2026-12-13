@@ -149,7 +149,9 @@ skate = '<current minor>'
 #   capacity: How many requests may wait for a worker. When the queue is
 #     full, a new request is answered at once with 503 Service Unavailable.
 #   wait: How long a request may wait for a worker. One that waited
-#     longer is answered with 503 without running.
+#     longer is answered with 503 without running. A timer that falls due
+#     and a channel's delivery to a subscriber wait in the same queue for
+#     as long as it takes: neither is refused, since each has to run.
 # queue = { capacity = 256, wait = '10s' }
 
 # The connections clients hold open.
@@ -338,7 +340,8 @@ skate = '<current minor>'
 # rotateLog = '1d'
 
 # How many compressed logs `rotateLog` keeps beside `logFile`: older
-# ones are deleted after each rotation. Required with `rotateLog`.
+# ones are deleted after each rotation, and as the server starts.
+# Required with `rotateLog`.
 # keepLogs = 14
 
 # Where this profile may also connect, such as a local mock in

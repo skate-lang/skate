@@ -71,7 +71,7 @@ queue.capacity = 256
 
 ### queue.wait {#queue.wait}
 
-How long a request may wait for a worker. One that waited longer is answered with 503 without running.
+How long a request may wait for a worker. One that waited longer is answered with 503 without running. A timer that falls due and a channel's delivery to a subscriber wait in the same queue for as long as it takes: neither is refused, since each has to run.
 
 - **Value:** Text: a length of time with its unit, more than zero, in the two forms a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'` or `'PT1H'`.
 - **Default:** `'10s'`
