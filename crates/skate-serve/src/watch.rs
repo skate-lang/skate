@@ -17,6 +17,12 @@
 //! temporary file and renames it over the old one, or deletes the file
 //! and writes it again, is seen as a change to the name.
 //!
+//! The system's notifications aren't reliable: FSEvents drops some,
+//! and says nothing, while the disk is busy (a build elsewhere on the
+//! machine is enough). So every [`CHECK`] the watcher also reads each
+//! file's metadata, and looks when a file's size or modification time
+//! has changed, or a new file matches a pattern.
+//!
 //! A notification only says to look. Once the files have been quiet for
 //! [`SETTLE`], the watcher reads them and compares what they hold with
 //! what the last build read: a burst of saves makes one rebuild, and a
@@ -44,13 +50,57 @@ use crate::reload::Reloader;
 /// change, and short enough not to be waited for.
 pub(crate) const SETTLE: Duration = Duration::from_millis(150);
 
+/// How often the watcher reads the files' metadata for a change no
+/// notification came for: often enough that a lost notification costs
+/// a second, and rarely enough that an idle server does next to nothing.
+pub(crate) const CHECK: Duration = Duration::from_secs(1);
+
+/// What a file's metadata says of it, which a write changes: its size,
+/// when it was modified and, on Unix, its inode and when its status
+/// changed, which a save by rename changes too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Stamp {
+    len: u64,
+    modified: Option<std::time::SystemTime>,
+    #[cfg(unix)]
+    inode: (u64, u64, i64, i64),
+}
+
+/// `path`'s [`Stamp`], or `None` if it isn't there.
+fn read_stamp(path: &Path) -> Option<Stamp> {
+    let metadata = std::fs::metadata(path).ok()?;
+    #[cfg(unix)]
+    let inode = {
+        use std::os::unix::fs::MetadataExt;
+        (
+            metadata.dev(),
+            metadata.ino(),
+            metadata.ctime(),
+            metadata.ctime_nsec(),
+        )
+    };
+    Some(Stamp {
+        len: metadata.len(),
+        modified: metadata.modified().ok(),
+        #[cfg(unix)]
+        inode,
+    })
+}
+
 /// What each watched file held when a build last read it, by path: a
 /// hash of its bytes, or `None` for a file that wasn't there.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct Snapshot(BTreeMap<PathBuf, Option<u64>>);
+pub(crate) struct Snapshot(
+    BTreeMap<PathBuf, Option<u64>>,
+    /// Each file's [`Stamp`], read before its bytes, so a write after
+    /// they were read changes it. A file with none is looked at by the
+    /// next check.
+    BTreeMap<PathBuf, Option<Stamp>>,
+);
 
 impl Snapshot {
     fn add(&mut self, path: &Path) {
+        self.1.insert(path.to_path_buf(), read_stamp(path));
         self.0.insert(path.to_path_buf(), fingerprint(path));
     }
 
@@ -58,13 +108,29 @@ impl Snapshot {
     /// rather than as it is now: a save after the build read the file,
     /// before the watcher looks, is then a change still to come instead
     /// of one taken as seen, which the program would never be rebuilt
-    /// for.
+    /// for. Its stamp is left unknown, for the next check to look at:
+    /// the build read it some time before.
     fn add_built(&mut self, path: &Path, embedded: &Embedded) {
-        let read = embedded.read.get(path).copied().map(Some);
-        self.0.insert(
-            path.to_path_buf(),
-            read.unwrap_or_else(|| fingerprint(path)),
-        );
+        match embedded.read.get(path) {
+            Some(&read) => {
+                self.0.insert(path.to_path_buf(), Some(read));
+                self.1.remove(path);
+            }
+            None => self.add(path),
+        }
+    }
+
+    /// Whether a file's stamp differs from what it was as its bytes were
+    /// read, or isn't known, or a file in `matching` isn't one of
+    /// `self`'s: a change, perhaps, that no notification came for.
+    fn has_new_stamps(&self, matching: &[PathBuf]) -> bool {
+        self.0
+            .keys()
+            .chain(matching)
+            .any(|path| match self.1.get(path) {
+                Some(stamp) => *stamp != read_stamp(path),
+                None => true,
+            })
     }
 
     /// The paths whose contents differ between `self` and `now`, or that
@@ -528,6 +594,27 @@ impl Watching {
         }
     }
 
+    /// Waits for the first notification that may matter, or a check
+    /// that finds a change none came for; `false` once no more
+    /// notifications can come.
+    fn wait_for_change(&self, events: &Receiver<notify::Result<notify::Event>>) -> bool {
+        let mut check = Instant::now() + CHECK;
+        loop {
+            let left = check.saturating_duration_since(Instant::now());
+            match events.recv_timeout(left) {
+                Ok(event) if self.matters(&event) => return true,
+                Ok(_) => {}
+                Err(RecvTimeoutError::Timeout) => {
+                    if self.snapshot.has_new_stamps(&self.embedded.matching()) {
+                        return true;
+                    }
+                    check = Instant::now() + CHECK;
+                }
+                Err(RecvTimeoutError::Disconnected) => return false,
+            }
+        }
+    }
+
     fn run(
         mut self,
         mut watcher: impl Watcher,
@@ -540,14 +627,10 @@ impl Watching {
         // the watches were being set up may have come with none.
         let mut look = true;
         loop {
-            // The first notification that may matter, then quiet.
-            if !look {
-                loop {
-                    let Ok(event) = events.recv() else { return };
-                    if self.matters(&event) {
-                        break;
-                    }
-                }
+            // The first notification that may matter, or a check that
+            // finds a change none came for, then quiet.
+            if !look && !self.wait_for_change(events) {
+                return;
             }
             look = false;
             // Only another notification that may matter waits longer: a
@@ -570,6 +653,9 @@ impl Watching {
             let now = self.sources.scan(&self.embedded);
             let changed = self.snapshot.changed(&now);
             if changed.is_empty() {
+                // The same bytes: their stamps, read before them, are the
+                // ones the next check compares with.
+                self.snapshot.1 = now.1;
                 continue;
             }
             self.snapshot = now;
@@ -672,6 +758,68 @@ mod tests {
         now.add(&css);
         now.add(&unread);
         assert_eq!(built.changed(&now), [css]);
+    }
+
+    /// A file written, a file a pattern comes to match and a file whose
+    /// stamp isn't known each have new stamps; a file left alone
+    /// doesn't. This is how a change is seen whose notification the
+    /// system dropped.
+    #[test]
+    fn a_change_has_new_stamps_with_no_notification() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = |name: &str| dir.path().join(name);
+        std::fs::write(file("kept.txt"), "a").unwrap();
+        std::fs::write(file("edited.txt"), "one").unwrap();
+        let mut snapshot = Snapshot::default();
+        snapshot.add(&file("kept.txt"));
+        snapshot.add(&file("edited.txt"));
+        assert!(!snapshot.has_new_stamps(&[file("kept.txt")]));
+        assert!(snapshot.has_new_stamps(&[file("added.txt")]));
+        // Same length, other bytes.
+        std::fs::write(file("edited.txt"), "two").unwrap();
+        assert!(snapshot.has_new_stamps(&[]));
+
+        let mut built = Snapshot::default();
+        built.add(&file("kept.txt"));
+        let embedded = Embedded {
+            files: vec![file("edited.txt")],
+            patterns: Vec::new(),
+            read: BTreeMap::from([(file("edited.txt"), hash(b"two"))]),
+        };
+        built.add_built(&file("edited.txt"), &embedded);
+        assert!(built.has_new_stamps(&[]));
+    }
+
+    /// A save no notification comes for is still seen: the watcher, its
+    /// notifications never coming, checks the files and stops waiting.
+    #[test]
+    fn a_save_with_no_notification_is_seen_by_the_check() {
+        let dir = tempfile::tempdir().unwrap();
+        let css = dir.path().join("site.css");
+        std::fs::write(&css, "p {}\n").unwrap();
+        let mut snapshot = Snapshot::default();
+        snapshot.add(&css);
+        let watching = Watching {
+            sources: Sources {
+                config: dir.path().join("skate.toml"),
+                root: dir.path().to_path_buf(),
+                source_root: dir.path().join("src"),
+            },
+            snapshot,
+            embedded: Embedded::default(),
+            patterns: Vec::new(),
+            folders: BTreeMap::new(),
+            names: BTreeSet::new(),
+            source_root: dir.path().join("src"),
+        };
+        // Kept, so the channel stays open with nothing on it.
+        let (_sender, events) = channel();
+        std::fs::write(&css, "a {}\n").unwrap();
+        let (done, waited) = channel();
+        std::thread::spawn(move || done.send(watching.wait_for_change(&events)));
+        // Many checks' time, for a watcher that never checks to fail
+        // rather than hang.
+        assert_eq!(waited.recv_timeout(CHECK * 30), Ok(true));
     }
 
     /// A file the project embeds is watched in the project's folder, one
