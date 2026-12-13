@@ -267,7 +267,7 @@ fn old_enough(published: &str, minimum: std::time::Duration) -> bool {
 /// Resolves `text`'s dependencies and, if everything is acceptable,
 /// writes it to `skate.toml` and the lock to `skate.lock`.
 fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
-    let mut config = parse(text)?;
+    let config = parse(text)?;
     let old = Lock::read(root)?.unwrap_or_default();
     let resolve::Resolution {
         packages: resolved,
@@ -508,8 +508,10 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
             skate: package.config.project.skate.to_string(),
         });
     }
-    config = parse(&text)?;
-    let _ = config;
+    // Only `[dependencies]` lines were rewritten (the grants above), but
+    // a broken edit must never reach the disk: the new text has to read
+    // back without errors.
+    parse(&text)?;
     let path = root.join(skate_config::FILE_NAME);
     std::fs::write(&path, &text)
         .map_err(|error| format!("couldn't write {}: {error}", path.display()))?;
