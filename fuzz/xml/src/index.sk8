@@ -1,0 +1,29 @@
+// The document the `xml_render` fuzz target renders: an interpolation
+// in every place an `xml` template accepts one, each holding the
+// fuzzer's text, and the bytes `toBytes` makes of it. The target reads
+// them back with roxmltree and checks that only this template's own
+// elements, attributes, comments, and instructions are there, and each
+// interpolation's text as it was given.
+
+import @skate.html [html];
+import @skate.xml [InvalidDocument, Xml, xml];
+
+constant renderItem = (text: string): Xml => xml`<item key="{text}">{text}</item>`;
+
+export constant render = (a: string, b: string): Result<bytes, InvalidDocument> => {
+    constant layout = xml`<section><heading>{$title}</heading>{$body}</section>`;
+    constant document = xml`<?xml-stylesheet href="feed.xsl"?>
+<!-- the feed -->
+<feed xmlns="urn:feed" xmlns:m="urn:media">
+<title>{a}</title>
+<entry id="{a}" m:caption='{b}' label="x {a} y {b} z"><summary>{a}{b}</summary><m:thumb url="/i/{b}.png" /></entry>
+<content type="html">{html`<p title="{a}">{b}</p>`}</content>
+<list>{[renderItem(a), renderItem(b)]}</list>
+<joined>{[a, b].map(renderItem).join(xml`<sep />`)}</joined>
+{layout.fill({ title: a, body: renderItem(b) })}
+<raw><![CDATA[x & <b>]]>{b}</raw>
+</feed>
+<!-- the end -->
+`;
+    return document.toBytes();
+};

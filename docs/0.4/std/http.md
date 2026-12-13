@@ -1239,6 +1239,9 @@ constant setBody = (self: Response, body: bytes, contentType: string): Response
 
 Binary content as the body, with the content type given: an image, a
 PDF, a download. `response.setBody(thumbnail.toJpeg(), 'image/jpeg')`.
+An XML document's bytes come from [`@skate.xml.Xml.toBytes`](xml.md#Xml.toBytes), sent with
+the type of what it is, or `application/xml` when it has none of its
+own: `response.setBody(try feed.toBytes(), 'application/atom+xml')`.
 A content type holding a control character panics, as a header's
 value does in [`Message.setHeader`](#Message.setHeader).
 

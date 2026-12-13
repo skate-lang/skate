@@ -59,8 +59,8 @@ skate-program ──load──► Vm::loading ─compute_globals─► FrozenGlo
   - `skate-program`, which loads and runs programs;
   - the programs `skate-serve`, `skate-test` and `skate-run` directly
     (limits, traps, `interrupt`);
-  - `skate-conformance`, the `json_parse`, `toml_build` and
-    `html_render` fuzz targets, and `skate-explain`'s tests.
+  - `skate-conformance`, the `json_parse`, `toml_build`, `html_render`,
+    and `xml_render` fuzz targets, and `skate-explain`'s tests.
 
 ## Important pieces
 
@@ -173,8 +173,9 @@ the checker and compiler to reach the VM:
 - **`skate-program`'s other targets** cover sharing between threads
   (`shared_constants.rs`, `shared_memory.rs`, `shared_bytes.rs`) and
   stack traces (`traces.rs`).
-- **Fuzzing:** `json_parse`, `toml_build` and `html_render` in
-  `fuzz/fuzz_targets/` reach the VM's values and rendering.
+- **Fuzzing:** `json_parse`, `toml_build`, `html_render`, and
+  `xml_render` in `fuzz/fuzz_targets/` reach the VM's values and
+  rendering.
 - **Benchmarks:** `make bench-vm` runs `skate-program`'s `benches/vm.rs`
   over the small programs in `crates/skate-program/benches/programs/`.
 

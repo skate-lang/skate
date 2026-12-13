@@ -75,6 +75,44 @@ constant h = html`<ul>{items.map((i) => html`<li>{i}</li>`)}</ul>`;
         (template_fragment)))))
 
 ================================================================================
+nested xml templates
+================================================================================
+
+constant f = xml`<?pi x?><feed>{entries.map((e) => xml`<m:entry id="{e.id}"><![CDATA[a]]></m:entry>`)}</feed>`;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (binding_declaration
+    (identifier)
+    (template_literal
+      (identifier)
+      (template_start)
+      (template_content
+        (template_fragment)
+        (template_interpolation
+          (call_expression
+            (member_expression
+              (identifier)
+              (property_identifier))
+            (arguments
+              (lambda_expression
+                (parameter_list
+                  (parameter
+                    (identifier)))
+                (template_literal
+                  (identifier)
+                  (template_start)
+                  (template_content
+                    (template_fragment)
+                    (template_interpolation
+                      (member_expression
+                        (identifier)
+                        (property_identifier)))
+                    (template_fragment)))))))
+        (template_fragment)))))
+
+================================================================================
 whitespace and slashes in template text
 ================================================================================
 
