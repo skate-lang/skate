@@ -1,8 +1,9 @@
 //! The clock a held connection's timers run on: when to ping a silent
 //! client, when to give up on one, how long to wait for a client's
-//! close. The system's, or for tests one they move by hand, as
-//! `SKATE_SERVE_TEST_CLOCK` does for log rotation: a test can't wait
-//! thirty seconds for a ping, and shouldn't guess at a shorter one.
+//! close. The system's, or for a test one it moves by hand, passed in
+//! by the test's own process: a test can't wait thirty seconds for a
+//! ping, and shouldn't guess at a shorter one. Nothing in a server
+//! chooses the manual one.
 
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};

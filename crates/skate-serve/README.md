@@ -275,9 +275,11 @@ here; the web benchmarks are `make bench` (see `bench/README.md`).
   request limits.
 - `development` on a non-loopback address is a loud warning: error pages
   show source and values.
-- `rotate.rs` reads the time from the file `SKATE_SERVE_TEST_CLOCK`
-  names when it's set, so the tests can cross a boundary without
-  waiting. It's read in the real binary.
+- `rotate.rs` reads the time through a `Clock` it's passed: the server
+  passes the system's, and the `Rotator`'s in-process test a manual one
+  it moves, so it crosses a boundary without waiting. Nothing in the
+  binary sets the time: the daemon tests run on the real clock, and
+  test what rotation does as the server starts.
 - `status` reads counts from a file, not from the server: a killed
   server's file can be stale. Whether the server runs is decided by the
   pid file's lock.

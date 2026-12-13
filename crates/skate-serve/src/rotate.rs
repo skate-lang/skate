@@ -19,14 +19,14 @@ use std::io::{Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, SystemTime};
 
 use skate_config::{LogInterval, LogRotation};
 use skate_log::{Level, Log};
 
-/// Where the rotation reads the time: the system's, or for tests, a file.
+/// Where the rotation reads the time: the system's, or in a test, one
+/// the test moves.
 pub trait Clock: Send + 'static {
     /// Seconds since 1 January 1970, UTC.
     fn now(&self) -> i64;
@@ -46,46 +46,6 @@ impl Clock for SystemClock {
 
     fn patience(&self) -> Duration {
         Duration::from_secs(60)
-    }
-}
-
-/// Names a file holding the time as RFC 3339 (`2026-11-16T09:30:00Z`),
-/// which the rotation reads instead of the system's clock. For tests
-/// only, which can't wait an hour for a boundary.
-const TEST_CLOCK: &str = "SKATE_SERVE_TEST_CLOCK";
-
-/// A clock read from a file, for tests: see [`TEST_CLOCK`]. A file that
-/// can't be read leaves the time as it was.
-struct FileClock {
-    path: PathBuf,
-    last: AtomicI64,
-}
-
-impl Clock for FileClock {
-    fn now(&self) -> i64 {
-        let read = std::fs::read_to_string(&self.path)
-            .ok()
-            .and_then(|text| text.trim().parse::<jiff::Timestamp>().ok());
-        if let Some(time) = read {
-            self.last.store(time.as_second(), Ordering::SeqCst);
-        }
-        self.last.load(Ordering::SeqCst)
-    }
-
-    fn patience(&self) -> Duration {
-        Duration::from_millis(20)
-    }
-}
-
-/// The clock the rotation runs on: the system's, unless a test names a
-/// file.
-pub fn clock() -> Box<dyn Clock> {
-    match std::env::var_os(TEST_CLOCK) {
-        Some(path) => Box::new(FileClock {
-            path: PathBuf::from(path),
-            last: AtomicI64::new(SystemClock.now()),
-        }),
-        None => Box::new(SystemClock),
     }
 }
 
@@ -563,6 +523,7 @@ fn trimmed(log: &Log, log_file: &Path, keep: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicI64, Ordering};
 
     /// Seconds since 1970 of an RFC 3339 time.
     fn at(text: &str) -> i64 {
@@ -918,29 +879,51 @@ mod tests {
 
     /// The rotation's thread on a clock the test moves: what an earlier
     /// run left is compressed first; at each boundary the log is renamed
-    /// for its period, compressed, and the oldest beyond `keepLogs`
-    /// deleted; a reload's new interval takes over at its next boundary.
+    /// for its period, a new one started with the rotation's line first,
+    /// the old compressed with the log's permissions, and the oldest
+    /// beyond `keepLogs` deleted, leaving a name it doesn't write alone; a
+    /// reload's new interval or `keepLogs` takes over at its next
+    /// boundary. The server runs this same thread on the system's clock.
     #[test]
     fn the_rotation_renames_compresses_and_trims_at_each_boundary() {
+        use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().unwrap();
         let log_file = folder.path().join("app.log");
         std::fs::write(&log_file, "nine\n").unwrap();
+        // As `daemon::open_log` makes it: readable by its owner and group.
+        std::fs::set_permissions(&log_file, std::fs::Permissions::from_mode(0o640)).unwrap();
         std::fs::write(folder.path().join("app.log.2026-11-15"), "the fifteenth\n").unwrap();
+        std::fs::write(folder.path().join("app.log.old.gz"), "not the rotation's\n").unwrap();
         let time = Arc::new(AtomicI64::new(at("2026-11-16T09:30:00Z")));
-        // The log of what the rotation says, which in the server is the
-        // log file itself.
+        // What the rotation says goes to the file at the log's path, as
+        // in the server, where the log is the log file itself; and it's
+        // kept here too, in order.
         let said = Arc::new(std::sync::Mutex::new(Vec::new()));
-        struct Shared(Arc<std::sync::Mutex<Vec<u8>>>);
+        struct Shared {
+            log_file: PathBuf,
+            said: Arc<std::sync::Mutex<Vec<u8>>>,
+        }
         impl Write for Shared {
             fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().unwrap().extend_from_slice(bytes);
+                self.said.lock().unwrap().extend_from_slice(bytes);
+                std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(&self.log_file)?
+                    .write_all(bytes)?;
                 Ok(bytes.len())
             }
             fn flush(&mut self) -> std::io::Result<()> {
                 Ok(())
             }
         }
-        let log = Arc::new(Log::to(Box::new(Shared(Arc::clone(&said))), Level::Info));
+        let log = Arc::new(Log::to(
+            Box::new(Shared {
+                log_file: log_file.clone(),
+                said: Arc::clone(&said),
+            }),
+            Level::Info,
+        ));
         let rotator = Rotator::start(
             log_file.clone(),
             Some(LogRotation {
@@ -949,32 +932,89 @@ mod tests {
             }),
             log,
             Box::new(Manual(Arc::clone(&time))),
-            |path| std::fs::File::create(path).map(|_| ()),
+            // As `daemon::reopen_log` does, without moving standard error.
+            |path| {
+                std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .mode(0o640)
+                    .open(path)
+                    .map(|_| ())
+            },
         )
         .unwrap();
         let gz = |name: &str| folder.path().join(format!("app.log.{name}.gz"));
-        eventually("the leftover compressed", || gz("2026-11-15").exists());
+        let shown = |name: &str| folder.path().join(name).display().to_string();
+        // The messages of the lines in `text`, after their time and level;
+        // a line the test wrote is kept whole.
+        let messages = |text: &str| -> Vec<String> {
+            text.lines()
+                .map(|line| line.get(46..).filter(|_| line.len() > 46).unwrap_or(line))
+                .map(str::to_string)
+                .collect()
+        };
+        let says = |message: &str| {
+            messages(&String::from_utf8_lossy(&said.lock().unwrap()))
+                .iter()
+                .any(|line| line == message)
+        };
+        let compressed =
+            |name: &str| format!("compressed {}, a rotated log that wasn't yet", shown(name));
+        let rotated = |every: &str, name: &str| {
+            format!(
+                "rotated the log file (rotateLog = '{every}'): the entries before this one are in {}, compressed next to {}",
+                shown(name),
+                shown(&format!("{name}.gz"))
+            )
+        };
+        let deleted = |name: &str, keep: usize| {
+            format!(
+                "deleted {}, older than the {keep} rotated logs keepLogs keeps",
+                shown(name)
+            )
+        };
+        let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        eventually("the leftover compressed", || {
+            says(&compressed("app.log.2026-11-15"))
+        });
         assert_eq!(gunzip(&gz("2026-11-15")), "the fifteenth\n");
 
         // A second before the boundary, nothing; at it, a rotation.
         time.store(at("2026-11-16T09:59:59Z"), Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(50));
-        assert_eq!(names(folder.path()), ["app.log", "app.log.2026-11-15.gz"]);
+        assert_eq!(
+            names(folder.path()),
+            ["app.log", "app.log.2026-11-15.gz", "app.log.old.gz"]
+        );
         time.store(at("2026-11-16T10:00:00Z"), Ordering::SeqCst);
         eventually("the first rotation", || gz("2026-11-16T09").exists());
-        assert_eq!(gunzip(&gz("2026-11-16T09")), "nine\n");
-        assert_eq!(std::fs::read_to_string(&log_file).unwrap(), "");
+        // The entries before the boundary, the rotation's own included,
+        // are in the file for the hour; the new log starts with the line
+        // saying where they went.
+        assert_eq!(
+            messages(&gunzip(&gz("2026-11-16T09"))),
+            ["nine".to_string(), compressed("app.log.2026-11-15")]
+        );
+        assert_eq!(
+            messages(&std::fs::read_to_string(&log_file).unwrap()),
+            [rotated("1h", "app.log.2026-11-16T09")]
+        );
+        assert_eq!(mode(&gz("2026-11-16T09")), 0o640);
 
         std::fs::write(&log_file, "ten\n").unwrap();
         time.store(at("2026-11-16T11:00:00Z"), Ordering::SeqCst);
         eventually("the second rotation, trimmed", || {
-            names(folder.path())
-                == [
-                    "app.log",
-                    "app.log.2026-11-16T09.gz",
-                    "app.log.2026-11-16T10.gz",
-                ]
+            says(&deleted("app.log.2026-11-15.gz", 2))
         });
+        assert_eq!(
+            names(folder.path()),
+            [
+                "app.log",
+                "app.log.2026-11-16T09.gz",
+                "app.log.2026-11-16T10.gz",
+                "app.log.old.gz",
+            ]
+        );
         assert_eq!(gunzip(&gz("2026-11-16T10")), "ten\n");
 
         // A reload to one a day: the file begun at 11:00 is rotated at
@@ -989,17 +1029,40 @@ mod tests {
         assert!(!gz("2026-11-16T11").exists());
         time.store(at("2026-11-17T00:00:00Z"), Ordering::SeqCst);
         eventually("the day's rotation, trimmed", || {
-            names(folder.path())
-                == [
-                    "app.log",
-                    "app.log.2026-11-16T10.gz",
-                    "app.log.2026-11-16T11.gz",
-                ]
+            says(&deleted("app.log.2026-11-16T09.gz", 2))
         });
+        assert_eq!(
+            names(folder.path()),
+            [
+                "app.log",
+                "app.log.2026-11-16T10.gz",
+                "app.log.2026-11-16T11.gz",
+                "app.log.old.gz",
+            ]
+        );
         assert_eq!(gunzip(&gz("2026-11-16T11")), "eleven on\n");
+
+        // A reload to keep one: from the next boundary, two are deleted.
         std::fs::write(&log_file, "the seventeenth\n").unwrap();
+        rotator.set(Some(LogRotation {
+            every: LogInterval::Days(1),
+            keep: 1,
+        }));
+        // Read before the boundary, or it would count from after it.
+        std::thread::sleep(Duration::from_millis(50));
         time.store(at("2026-11-18T00:00:00Z"), Ordering::SeqCst);
-        eventually("named for the day", || gz("2026-11-17").exists());
+        eventually("named for the day, trimmed to one", || {
+            says(&deleted("app.log.2026-11-16T11.gz", 1))
+        });
+        assert_eq!(
+            names(folder.path()),
+            ["app.log", "app.log.2026-11-17.gz", "app.log.old.gz"]
+        );
+        assert_eq!(gunzip(&gz("2026-11-17")), "the seventeenth\n");
+        assert_eq!(
+            std::fs::read_to_string(folder.path().join("app.log.old.gz")).unwrap(),
+            "not the rotation's\n"
+        );
 
         // Turned off by a reload: no more rotation.
         rotator.set(None);
@@ -1009,30 +1072,18 @@ mod tests {
         std::thread::sleep(Duration::from_millis(50));
         assert_eq!(std::fs::read_to_string(&log_file).unwrap(), "kept\n");
 
-        let said = String::from_utf8(said.lock().unwrap().clone()).unwrap();
-        let messages: Vec<&str> = said.lines().map(|line| line.get(46..).unwrap()).collect();
-        let shown = |name: &str| folder.path().join(name).display().to_string();
         assert_eq!(
-            messages[..4],
+            messages(&String::from_utf8(said.lock().unwrap().clone()).unwrap()),
             [
-                format!(
-                    "compressed {}, a rotated log that wasn't yet",
-                    shown("app.log.2026-11-15")
-                ),
-                format!(
-                    "rotated the log file (rotateLog = '1h'): the entries before this one are in {}, compressed next to {}",
-                    shown("app.log.2026-11-16T09"),
-                    shown("app.log.2026-11-16T09.gz")
-                ),
-                format!(
-                    "rotated the log file (rotateLog = '1h'): the entries before this one are in {}, compressed next to {}",
-                    shown("app.log.2026-11-16T10"),
-                    shown("app.log.2026-11-16T10.gz")
-                ),
-                format!(
-                    "deleted {}, older than the 2 rotated logs keepLogs keeps",
-                    shown("app.log.2026-11-15.gz")
-                ),
+                compressed("app.log.2026-11-15"),
+                rotated("1h", "app.log.2026-11-16T09"),
+                rotated("1h", "app.log.2026-11-16T10"),
+                deleted("app.log.2026-11-15.gz", 2),
+                rotated("1d", "app.log.2026-11-16T11"),
+                deleted("app.log.2026-11-16T09.gz", 2),
+                rotated("1d", "app.log.2026-11-17"),
+                deleted("app.log.2026-11-16T10.gz", 1),
+                deleted("app.log.2026-11-16T11.gz", 1),
             ]
         );
     }
