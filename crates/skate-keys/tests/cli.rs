@@ -52,3 +52,27 @@ fn a_kind_is_required() {
         "{err}"
     );
 }
+
+// describes: "tools/keys"
+#[test]
+fn json_is_refused_rather_than_ignored() {
+    for kind in ["encryption", "signing"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_skate-keys"))
+            .args([kind, "--format", "json"])
+            .output()
+            .expect("skate-keys runs");
+        let (out, err) = (
+            String::from_utf8(output.stdout).expect("text"),
+            String::from_utf8(output.stderr).expect("text"),
+        );
+        // A usage error, and no key made: a script asking for JSON never
+        // gets a PEM it would have to tell from a JSON document.
+        assert_eq!(output.status.code(), Some(2), "{kind}: {err}");
+        assert_eq!(out, "", "{kind}");
+        assert_eq!(
+            err,
+            "error: `skate keys` prints a key as text and has no JSON form: leave out `--format json`\n",
+            "{kind}"
+        );
+    }
+}
