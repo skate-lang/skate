@@ -5,9 +5,10 @@ documentation and other pages that show Skate code. It registers the
 language `skate`, with `sk8` as an alias, so a block marked
 `language-skate` or `language-sk8` is highlighted.
 
-`html`, `sql` and `regex` templates are highlighted as HTML (with the
-CSS and JavaScript inside `<style>` and `<script>`), SQL and regular
-expressions, when Prism has those languages loaded; their interpolations
+`html`, `xml`, `sql`, and `regex` templates are highlighted as HTML (with
+the CSS and JavaScript inside `<style>` and `<script>`), XML, SQL, and
+regular expressions, when Prism has those languages loaded (Prism's
+`markup` is both HTML and XML); their interpolations
 (`{expr}`) are highlighted as Skate, also inside attribute values and SQL
 strings, and so are placeholders (`{$name}`) and escapes (`` \` ``, `\{`,
 `\\`). Without the language, or with any other label, a template is a
@@ -66,7 +67,7 @@ each aliased to one of those, let a theme go further:
 | `method`, `hook` | `function` | `.name(…)`; `@iterate` |
 | `type-definition`, `type-variable` | `class-name` | `type Name`; `$Item` |
 | `template-string` | | a template; inside it `template-label` (`function`), `template-punctuation` (`string`), `string`, `escape`, `placeholder` (`variable`) and `interpolation` |
-| `embedded` | `language-markup`, `language-sql`, `language-regex` | an `html`, `sql` or `regex` template's text |
+| `embedded` | `language-markup`, `language-sql`, `language-regex` | an `html`, `xml`, `sql`, or `regex` template's text |
 
 Types are told from values by capitalisation (`User`, `Élève`), as Skate
 code is written, and the built-in types (`string`, `integer`, `s8`,
@@ -92,7 +93,7 @@ the repository's `corpus/` and `examples/` and fails on anything left
 untokenized but names, on a keyword from the lexer's table
 (`crates/skate-syntax/src/generated/kinds.rs`) that isn't a keyword, on a
 string, template or comment that doesn't end where it should, and on an
-`html`, `sql` or `regex` template not highlighted as its language; then
+`html`, `xml`, `sql`, or `regex` template not highlighted as its language; then
 `test/expect.mjs`, hand-written expectations for the hardest cases; then
 builds `prism-skate.min.js` and checks it highlights the examples the
 same; and last, that `docs/site/prism.js` and the homepage's copy,

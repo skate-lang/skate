@@ -20,9 +20,9 @@
 //      closing backtick;
 //   4. a comment starts with `//` (a hashbang with `#!`, as the file's
 //      first line);
-//   5. a template labelled `html`, `sql` or `regex` is tokenized as that
-//      language, with every interpolation, placeholder and escape put
-//      back;
+//   5. a template labelled `html`, `xml`, `sql`, or `regex` is tokenized
+//      as that language, with every interpolation, placeholder, and
+//      escape put back;
 //   6. the tokens spell the file exactly.
 //
 // A file that the lexer or parser refuses on purpose is skipped: the
@@ -55,7 +55,7 @@ const { keywords, reserved } = lexerWords();
 const lexed = new Set([...keywords, ...reserved]);
 const contextual = new Set(['property', 'getter', 'setter']);
 const NAME = /^(?:[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}]*|[\p{Extended_Pictographic}\p{Regional_Indicator}][\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}️]*)$/u;
-const EMBEDDED = new Set(['html', 'sql', 'regex']);
+const EMBEDDED = new Set(['html', 'xml', 'sql', 'regex']);
 
 function files() {
   const found = [];
