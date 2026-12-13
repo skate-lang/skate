@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in an `on…` attribute either; the help moves it to a `data-*` attribute named after it"
+---
+error[E0637]: the placeholder `{$itemId}` can't be in an `onclick` attribute
+  ╭▸ src/index.sk8:7:49
+  │
+7 │ constant remove = html`<button onclick="remove('{$itemId}')">Remove</button>`;
+  │                                                 ━━━━━━━━━ inside an event handler
+  │
+  ├ note: Event-handler attributes are JavaScript; escaping can't make data safe there.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$itemId}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: put the value in a `data-*` attribute, `data-item-id="{$itemId}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.itemId`

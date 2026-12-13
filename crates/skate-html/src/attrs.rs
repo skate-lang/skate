@@ -230,6 +230,41 @@ pub fn is_library_attribute(attribute: &str) -> bool {
     library_attribute(attribute).is_some()
 }
 
+/// A `data-*` attribute's name for a Skate name: `firstName` is
+/// `data-first-name`.
+pub fn to_data_attribute(name: &str) -> String {
+    let mut out = String::from("data-");
+    for (i, c) in name.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('-');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// What `dataset` calls a `data-*` attribute, from the name after
+/// `data-`, as the HTML standard says: a `-` before a lowercase letter
+/// is dropped and the letter uppercased (`first-name` is `firstName`).
+pub fn to_dataset_key(name: &str) -> String {
+    let mut out = String::new();
+    let mut chars = name.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.peek() {
+            Some(next) if c == '-' && next.is_ascii_lowercase() => {
+                out.push(next.to_ascii_uppercase());
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 /// How interpolations in `attribute`'s value on `element` are treated (both
 /// lowercase); `svg` says the element is in SVG.
 pub(crate) fn classify(element: &str, attribute: &str, svg: bool) -> AttrKind {

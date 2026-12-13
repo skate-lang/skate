@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder in a `<meta>` tag's `content` is refused when the tag has `http-equiv`, as an interpolation is"
+---
+error[E0642]: the placeholder `{$next}` can't be in `content` when the `<meta>` tag has `http-equiv`
+  ╭▸ src/index.sk8:7:48
+  │
+7 │ constant redirect = html`<meta content="0; url={$next}" http-equiv="refresh" />`;
+  │                                                ┯━━━━━━  ────────── this makes the browser act on `content`
+  │                                                │
+  │                                                this is fixed text with `http-equiv`
+  │
+  ├ note: With `http-equiv`, `content` tells the browser what to do with the page (`refresh` can send the visitor elsewhere), so it is fixed text.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$next}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: write the value in the template, `<meta http-equiv="refresh" content="300" />`, choosing between whole templates if it varies

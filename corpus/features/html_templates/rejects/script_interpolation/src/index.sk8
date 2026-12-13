@@ -1,0 +1,9 @@
+// feature: an interpolation can't be inside `<script>`; the help moves it to a `data-*` attribute named after it
+// describes: "language/templates"
+// expect: error E0635
+
+import @skate.html [Html, html];
+
+constant start = (user: { id: string }): Html => html`<script>start('{user.id}');</script>`;
+
+export constant main = (): void => {};

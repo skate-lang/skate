@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be inside `<script>` either; the error names it as a placeholder and the help moves it to a `data-*` attribute named after it"
+---
+error[E0635]: the placeholder `{$userId}` can't be inside `<script>`
+  ╭▸ src/index.sk8:7:38
+  │
+7 │ constant start = html`<script>start('{$userId}');</script>`;
+  │                        ┬─────        ━━━━━━━━━ inside JavaScript
+  │                        │
+  │                        `<script>` opened here
+  │
+  ├ note: Escaping can't make data safe inside JavaScript, so no value goes in `<script>` yet.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$userId}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{$userId}"></div>` and `element.dataset.userId`

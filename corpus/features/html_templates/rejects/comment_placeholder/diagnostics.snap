@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be inside a comment either; the error and the help name it as a placeholder"
+---
+error[E0639]: the placeholder `{$version}` can't be inside a comment
+  ╭▸ src/index.sk8:7:33
+  │
+7 │ constant page = html`<!-- build {$version} --><p>Hi</p>`;
+  │                                 ━━━━━━━━━━ inside `<!-- … -->`
+  │
+  ├ note: Comments are sent to the browser as written; data in them has no escaping that works for every browser.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$version}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: remove `{$version}`, or move it outside the comment

@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in an `on…` attribute; the help moves it to a `data-*` attribute named after it"
+---
+error[E0637]: the interpolation `{item.id}` can't be in an `onclick` attribute
+  ╭▸ src/index.sk8:8:35
+  │
+8 │     html`<button onclick="remove('{item.id}')">Remove</button>`;
+  │                                   ━━━━━━━━━ inside an event handler
+  │
+  ├ note: Event-handler attributes are JavaScript; escaping can't make data safe there.
+  ╰ help: put the value in a `data-*` attribute, `data-id="{item.id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`

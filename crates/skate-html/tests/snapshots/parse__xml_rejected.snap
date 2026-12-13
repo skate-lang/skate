@@ -68,13 +68,20 @@ error[E0610]: an `xml` template can't have an XML declaration
     0@0..21 -> ""
 === <feed xmlns="{}" />
 markup "<feed xmlns=\"\" />"
-error[E0611]: an interpolation can't be in `xmlns`
+error[E0611]: the interpolation `{value}` can't be in `xmlns`
   at interpolation 1: this would choose what the names under it mean
   note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
   help: write the namespace in the template, `xmlns="https://…"`, choosing between whole templates if it varies
+=== <feed xmlns="{$}" />
+markup "<feed xmlns=\"\" />"
+error[E0611]: the placeholder `{$value}` can't be in `xmlns`
+  at placeholder 1: this would choose what the names under it mean
+  note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
+  note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
+  help: write the namespace in the template, `xmlns="https://…"`, choosing between whole templates if it varies
 === <feed xmlns:media="http://{}/mrss/" />
 markup "<feed xmlns:media=\"http:///mrss/\" />"
-error[E0611]: an interpolation can't be in `xmlns:media`
+error[E0611]: the interpolation `{value}` can't be in `xmlns:media`
   at interpolation 1: this would choose what the names under it mean
   note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
   help: write the namespace in the template, `xmlns:media="https://…"`, choosing between whole templates if it varies
@@ -158,14 +165,26 @@ error[E0629]: the comment ends with `-`, which makes `--->`
   help: reword the comment, with `-` written once at a time and not last
 === <?style {}?><p><![CDATA[{}]]></p>
 markup "<?style ?><p><![CDATA[]]></p>"
-error[E0639]: an interpolation can't be inside a processing instruction
+error[E0639]: the interpolation `{value}` can't be inside a processing instruction
   at interpolation 1: inside `<? … ?>`
   note: A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.
-  help: remove the interpolation, or move it into an element's text or an attribute value
-error[E0639]: an interpolation can't be inside a CDATA section
+  help: remove `{value}`, or move it into an element's text or an attribute value
+error[E0639]: the interpolation `{value}` can't be inside a CDATA section
   at interpolation 3: inside `<![CDATA[ … ]]>`
   note: A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.
-  help: move the interpolation out of the CDATA section, into the element's text, where it's escaped
+  help: move `{value}` out of the CDATA section, into the element's text, where it's escaped
+=== <?style {$}?><p><![CDATA[{$}]]></p>
+markup "<?style ?><p><![CDATA[]]></p>"
+error[E0639]: the placeholder `{$value}` can't be inside a processing instruction
+  at placeholder 1: inside `<? … ?>`
+  note: A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.
+  note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
+  help: remove `{$value}`, or move it into an element's text or an attribute value
+error[E0639]: the placeholder `{$value}` can't be inside a CDATA section
+  at placeholder 3: inside `<![CDATA[ … ]]>`
+  note: A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.
+  note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
+  help: move `{$value}` out of the CDATA section, into the element's text, where it's escaped
 === <p><![CDATA[x</p>
 markup "<p><![CDATA[x</p>"
 error[E0647]: the CDATA section is never finished

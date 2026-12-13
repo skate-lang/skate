@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in a `javascript:` URL, as an interpolation can't; the help moves it to a `data-*` attribute named after it"
+---
+error[E0649]: the placeholder `{$name}` can't be in this `javascript:` URL
+  ╭▸ src/index.sk8:7:54
+  │
+7 │ constant greeting = html`<a href=" JavaScript:greet('{$name}')">Hello</a>`;
+  │                                                      ━━━━━━━ after the fixed scheme `javascript:`
+  │
+  ├ note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$name}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: put the value in a `data-*` attribute, `data-name="{$name}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.name`

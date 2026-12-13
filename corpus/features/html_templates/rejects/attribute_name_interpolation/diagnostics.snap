@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be an attribute name; the error names it as written"
+---
+error[E0634]: the interpolation `{attribute}` can't be an attribute name
+  ╭▸ src/index.sk8:7:59
+  │
+7 │ constant field = (attribute: string): Html => html`<input {attribute} />`;
+  │                                                           ━━━━━━━━━━━ this would choose the attribute
+  │
+  ├ note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
+  ╰ help: put each interpolation inside a quoted attribute value: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`

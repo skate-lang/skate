@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be inside `<style>` either; the help fills a class name instead"
+---
+error[E0636]: the placeholder `{$color}` can't be inside `<style>`
+  ╭▸ src/index.sk8:7:42
+  │
+7 │ constant theme = html`<style>p \{ color: {$color}; }</style>`;
+  │                        ┬────             ━━━━━━━━ inside CSS
+  │                        │
+  │                        `<style>` opened here
+  │
+  ├ note: Escaping can't make data safe inside CSS, so no value goes in `<style>` yet.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$color}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: choose a class instead, `class="{$color}"`, filled with the class's name, and put the rule in the stylesheet

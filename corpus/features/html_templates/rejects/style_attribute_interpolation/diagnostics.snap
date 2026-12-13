@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in a `style` attribute; the help chooses a class by a condition"
+---
+error[E0638]: the interpolation `{color}` can't be in a `style` attribute
+  ╭▸ src/index.sk8:7:64
+  │
+7 │ constant note = (color: string): Html => html`<p style="color: {color}">Hi</p>`;
+  │                                                                ━━━━━━━ inside CSS
+  │
+  ├ note: A `style` attribute is CSS; escaping can't make data safe there.
+  ╰ help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet

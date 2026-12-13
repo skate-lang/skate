@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be inside a comment, which is sent as written; the help names it"
+---
+error[E0639]: the interpolation `{version}` can't be inside a comment
+  ╭▸ src/index.sk8:7:60
+  │
+7 │ constant page = (version: string): Html => html`<!-- build {version} --><p>Hi</p>`;
+  │                                                            ━━━━━━━━━ inside `<!-- … -->`
+  │
+  ├ note: Comments are sent to the browser as written; data in them has no escaping that works for every browser.
+  ╰ help: remove `{version}`, or move it outside the comment

@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder in part of a JSON `<script>`'s body is refused; the help makes an interpolation of the whole value the body"
+---
+error[E0635]: the placeholder `{$first}` can't be in a JSON `<script>`
+  ╭▸ src/index.sk8:7:54
+  │
+7 │ constant ids = html`<script type="application/json">[{$first}, 2]</script>`;
+  │                      ┬─────                          ━━━━━━━━ inside the script
+  │                      │
+  │                      `<script type="application/json">` opened here
+  │
+  ├ note: Only an interpolation that is the whole body goes in a JSON `<script>`: it's written as JSON from its value as the template is built. A placeholder is filled later, with text.
+  ╰ help: build the whole value in Skate, as a record or an array, and make an interpolation of it the body: `<script type="application/json">{first}</script>`

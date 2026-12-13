@@ -3077,10 +3077,15 @@ pub(crate) fn not_data_in_json_script(
 }
 
 /// E0635: a placeholder as a JSON `<script>`'s body.
-pub(crate) fn placeholder_in_json_script(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
+pub(crate) fn placeholder_in_json_script(
+    file: FileId,
+    at: Range<usize>,
+    written: &str,
+    name: &str,
+) -> Diagnostic {
     Diagnostic::error(
         "E0635",
-        format!("`{{${name}}}` can't be the body of a JSON `<script>`"),
+        format!("the placeholder `{written}` can't be the body of a JSON `<script>`"),
     )
     .primary(span(file, at), "a placeholder, filled later")
     .note("The body is JSON written from a value of plain data, which an interpolation holds as the template is built; a placeholder is filled later, with text.")

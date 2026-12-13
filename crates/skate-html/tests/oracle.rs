@@ -46,7 +46,7 @@ fn render(template: &str, value: &str) -> String {
     let mut segments = Vec::new();
     for (i, text) in template.split("{}").enumerate() {
         if i > 0 {
-            segments.push(Segment::Interpolation);
+            segments.push(Segment::Interpolation("{value}"));
         }
         segments.push(Segment::Text(text));
     }
@@ -241,7 +241,7 @@ fn interpolation_codes(template: &str) -> Vec<&'static str> {
         .enumerate()
         .flat_map(|(i, text)| {
             (i > 0)
-                .then_some(Segment::Interpolation)
+                .then_some(Segment::Interpolation("{value}"))
                 .into_iter()
                 .chain([Segment::Text(text)])
         })
@@ -417,7 +417,7 @@ fn whole_attributes_from_booleans_and_null() {
     let slot = |template: &str| {
         let segments = [
             Segment::Text(template),
-            Segment::Interpolation,
+            Segment::Interpolation("{value}"),
             Segment::Text("\">"),
         ];
         match &parse(&segments, Grammar::Html).items[1] {

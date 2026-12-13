@@ -1,0 +1,15 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation as an unquoted attribute value is refused, with the fix that quotes it as written"
+---
+error[E0632]: the interpolation `{kind}` needs quotes: `class={kind}`
+  ╭▸ src/index.sk8:7:55
+  │
+7 │ constant note = (kind: string): Html => html`<p class={kind}>Hi</p>`;
+  │                                                       ━━━━━━ an unquoted value
+  │
+  ╰ note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+help: write `class="{kind}"` (`skate check --write` can apply this)
+  ╭╴
+7 │ constant note = (kind: string): Html => html`<p class="{kind}">Hi</p>`;
+  ╰╴                                                      +      +

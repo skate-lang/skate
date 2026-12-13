@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an interpolation in part of a JSON `<script>`'s body is refused, since it would need escaping for whatever JSON is around it; the help shows the whole-body form"
 ---
-error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
+error[E0635]: the interpolation `{first}` can only be in a JSON `<script>` as its whole body
   ╭▸ src/index.sk8:8:43
   │
 8 │     html`<script type="application/json">[{first}, 2]</script>`;
@@ -11,4 +11,4 @@ error[E0635]: an interpolation can only be the whole body of a JSON `<script>`
   │           `<script type="application/json">` opened here
   │
   ├ note: An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.
-  ╰ help: build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type="application/json">{data}</script>`
+  ╰ help: build the whole value in Skate, as a record or an array, and make an interpolation of it the body: `<script type="application/json">{data}</script>`
