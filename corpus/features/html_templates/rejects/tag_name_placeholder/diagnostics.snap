@@ -1,0 +1,23 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be a tag name; the error names it as a placeholder and the help fills it with the whole element"
+---
+error[E0633]: the placeholder `{$tag}` can't be a tag name
+  ╭▸ src/index.sk8:7:26
+  │
+7 │ constant heading = html`<{$tag}>Hello</{$tag}>`;
+  │                          ━━━━━━ this would choose the element
+  │
+  ├ note: Element names are part of the template's structure, which is checked at compile time.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$tag}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: make the placeholder the whole element, `{$tag}`, and fill it with one: `.fill({ tag: html`<a>…</a>` })`
+
+error[E0633]: the placeholder `{$tag}` can't be a tag name
+  ╭▸ src/index.sk8:7:40
+  │
+7 │ constant heading = html`<{$tag}>Hello</{$tag}>`;
+  │                                        ━━━━━━ this would choose the element
+  │
+  ├ note: Element names are part of the template's structure, which is checked at compile time.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$tag}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: make the placeholder the whole element, `{$tag}`, and fill it with one: `.fill({ tag: html`<a>…</a>` })`

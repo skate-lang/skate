@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an interpolation after a fixed `javascript:` in a canonical `<link href>` is refused, as in `<a href>`"
 ---
-error[E0649]: an interpolation can't be in this `javascript:` URL
+error[E0649]: the interpolation `{code}` can't be in this `javascript:` URL
   ╭▸ src/index.sk8:8:49
   │
 8 │     html`<link rel="canonical" href="javascript:{code}" />`;
   │                                                 ━━━━━━ after the fixed scheme `javascript:`
   │
   ├ note: A `javascript:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there.
-  ╰ help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+  ╰ help: put the value in a `data-*` attribute, `data-code="{code}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.code`

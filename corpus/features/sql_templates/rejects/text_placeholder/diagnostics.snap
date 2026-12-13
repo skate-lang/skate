@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in part of a `'…'` SQL text; the help makes it the whole value and builds that in the `fill`"
+---
+error[E0660]: the placeholder `{$term}` can't be inside a `'…'` SQL text
+  ╭▸ src/index.sk8:7:61
+  │
+7 │ constant search = sql`SELECT * FROM users WHERE name LIKE '%{$term}%'`;
+  │                                                             ━━━━━━━ inside quotes
+  │
+  ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+  ╰ help: make the placeholder the whole value, `LIKE {$term}`, and fill it with the text built in Skate: `.fill({ term: `%{term}%` })`

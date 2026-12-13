@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in part of a `'…'` SQL text; the help builds the whole value in the interpolation"
+---
+error[E0660]: the interpolation `{term}` can't be inside a `'…'` SQL text
+  ╭▸ src/index.sk8:7:84
+  │
+7 │ constant search = (term: string): Sql => sql`SELECT * FROM users WHERE name LIKE '%{term}%'`;
+  │                                                                                    ━━━━━━ inside quotes
+  │
+  ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+  ╰ help: put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`

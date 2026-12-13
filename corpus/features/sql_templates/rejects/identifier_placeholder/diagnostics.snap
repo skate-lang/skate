@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be a `\"…\"` identifier, since its value is bound as a parameter; the help uses an interpolation"
+---
+error[E0665]: the placeholder `{$table}` can't be an identifier
+  ╭▸ src/index.sk8:7:36
+  │
+7 │ constant rows = sql`SELECT * FROM "{$table}"`;
+  │                                    ━━━━━━━━ inside `"…"`
+  │
+  ├ note: A placeholder's value is bound as a parameter, and a parameter can't name a table or a column. A name chosen when the query is built goes in an interpolation, quoted as a whole.
+  ╰ help: use an interpolation for a name chosen when the query is built: `"{table}"`

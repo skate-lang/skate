@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in an `xmlns` declaration, as an interpolation can't"
+---
+error[E0611]: the placeholder `{$space}` can't be in `xmlns:media`
+  ╭▸ src/index.sk8:7:40
+  │
+7 │ constant feed = xml`<feed xmlns:media="{$space}" />`;
+  │                                        ━━━━━━━━ this would choose what the names under it mean
+  │
+  ├ note: A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$space}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: write the namespace in the template, `xmlns:media="https://…"`, choosing between whole templates if it varies

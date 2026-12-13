@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: two interpolations side by side at the start of a URL could make a scheme together; the help joins them in one
+---
+error[E0643]: the interpolation `{site.path}` could change this URL's scheme: `href="{site.host}{site.path}"`
+  ╭▸ src/index.sk8:8:30
+  │
+8 │     html`<a href="{site.host}{site.path}">Home</a>`;
+  │                              ━━━━━━━━━━━ joined to what comes before it
+  │
+  ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  ╰ help: join the parts in one interpolation, which is then checked as a whole: `href="{site.host + site.path}"`

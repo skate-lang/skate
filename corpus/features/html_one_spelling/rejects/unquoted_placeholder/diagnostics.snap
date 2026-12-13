@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder as an unquoted attribute value is refused, with the fix that quotes it as written"
+---
+error[E0632]: the placeholder `{$kind}` needs quotes: `class={$kind}`
+  ╭▸ src/index.sk8:7:31
+  │
+7 │ constant note = html`<p class={$kind}>Hi</p>`;
+  │                               ━━━━━━━ an unquoted value
+  │
+  ├ note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  ╰ note: A placeholder's value is given later, by `fill`, and written where `{$kind}` stands, so the rules for an interpolation there hold for it too.
+help: write `class="{$kind}"` (`skate check --write` can apply this)
+  ╭╴
+7 │ constant note = html`<p class="{$kind}">Hi</p>`;
+  ╰╴                              +       +

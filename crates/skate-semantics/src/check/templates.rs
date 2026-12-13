@@ -1078,6 +1078,20 @@ pub(super) enum Source {
     Placeholder(SyntaxNode, String),
 }
 
+impl Source {
+    /// An interpolation or placeholder as written, braces included
+    /// (`{user.name}`, `{$name}`), for the errors that name it; empty
+    /// for text.
+    pub(super) fn written(&self) -> String {
+        match self {
+            Source::Text { .. } => String::new(),
+            Source::Interpolation(node) | Source::Placeholder(node, _) => {
+                node.text().to_string().trim().to_string()
+            }
+        }
+    }
+}
+
 /// An interpolation's expression, or `None` when what's in it isn't one:
 /// the parser reported it (E0154, with `\{` as the fix when it was meant as
 /// text), and checking the pieces would only add errors about names in what

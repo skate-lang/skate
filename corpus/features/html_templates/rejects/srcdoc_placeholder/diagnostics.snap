@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in `srcdoc` either; the error names it as a placeholder"
+---
+error[E0641]: the placeholder `{$page}` can't be in a `srcdoc` attribute
+  ╭▸ src/index.sk8:7:39
+  │
+7 │ constant frame = html`<iframe srcdoc="{$page}"></iframe>`;
+  │                                       ━━━━━━━ inside a document in an attribute
+  │
+  ├ note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$page}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: give the iframe a `src` URL instead

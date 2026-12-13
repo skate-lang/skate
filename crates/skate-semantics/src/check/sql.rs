@@ -44,12 +44,14 @@ impl Checker<'_> {
 
     pub(super) fn sql_template(&mut self, node: &SyntaxNode) -> Expr {
         let sources = sources(node);
+        let written: Vec<String> = sources.iter().map(Source::written).collect();
         let segments: Vec<Segment<'_>> = sources
             .iter()
-            .map(|source| match source {
+            .zip(&written)
+            .map(|(source, written)| match source {
                 Source::Text { text, .. } => Segment::Text(text),
-                Source::Interpolation(_) => Segment::Interpolation,
-                Source::Placeholder(..) => Segment::Placeholder,
+                Source::Interpolation(_) => Segment::Interpolation(written),
+                Source::Placeholder(..) => Segment::Placeholder(written),
             })
             .collect();
         let (items, errors) = tokenize(&segments);

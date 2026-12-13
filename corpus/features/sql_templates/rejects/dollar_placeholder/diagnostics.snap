@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `$` before a placeholder is refused, with the fix that removes it and a note on how a placeholder is written"
+---
+error[E0661]: `$` before the placeholder `{$id}` in a SQL template
+  ╭▸ src/index.sk8:7:52
+  │
+7 │ constant user = sql`SELECT * FROM users WHERE id = ${$id}`;
+  │                                                    ━ this `$`
+  │
+  ╰ note: In SQL a `$` before a value is never valid; a placeholder is written `{$name}`, with its `$` inside the braces.
+help: remove the `$` (`skate check --write` can apply this)
+  ╭╴
+7 - constant user = sql`SELECT * FROM users WHERE id = ${$id}`;
+7 + constant user = sql`SELECT * FROM users WHERE id = {$id}`;
+  ╰╴

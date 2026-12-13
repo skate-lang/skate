@@ -1,0 +1,9 @@
+// feature: an interpolation can't be in part of a `'…'` SQL text; the help builds the whole value in the interpolation
+// describes: "language/templates"
+// expect: error E0660
+
+import @skate.sql [Sql, sql];
+
+constant search = (term: string): Sql => sql`SELECT * FROM users WHERE name LIKE '%{term}%'`;
+
+export constant main = (): void => {};

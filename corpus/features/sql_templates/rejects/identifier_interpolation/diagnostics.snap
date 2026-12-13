@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation in part of a `\"…\"` identifier is refused; the help makes it the whole identifier, built from its own name"
+---
+error[E0663]: the interpolation `{table}` is only part of a `"…"` identifier
+  ╭▸ src/index.sk8:7:62
+  │
+7 │ constant rows = (table: string): Sql => sql`SELECT * FROM "t_{table}"`;
+  │                                                              ━━━━━━━ inside `"…"`
+  │
+  ├ note: An identifier from an interpolation is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
+  ╰ help: make the interpolation the whole identifier, built in Skate: `"{prefix + table}"`

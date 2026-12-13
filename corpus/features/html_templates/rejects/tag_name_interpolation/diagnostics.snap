@@ -1,0 +1,21 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be a tag name; the error names it as written and the help chooses between whole templates by its value"
+---
+error[E0633]: the interpolation `{tag}` can't be a tag name
+  ╭▸ src/index.sk8:7:49
+  │
+7 │ constant heading = (tag: string): Html => html`<{tag}>Hello</{tag}>`;
+  │                                                 ━━━━━ this would choose the element
+  │
+  ├ note: Element names are part of the template's structure, which is checked at compile time.
+  ╰ help: choose between whole templates instead: `match (tag) { 'a' => html`<a>…</a>`, else => html`<span>…</span>` }`
+
+error[E0633]: the interpolation `{tag}` can't be a tag name
+  ╭▸ src/index.sk8:7:62
+  │
+7 │ constant heading = (tag: string): Html => html`<{tag}>Hello</{tag}>`;
+  │                                                              ━━━━━ this would choose the element
+  │
+  ├ note: Element names are part of the template's structure, which is checked at compile time.
+  ╰ help: choose between whole templates instead: `match (tag) { 'a' => html`<a>…</a>`, else => html`<span>…</span>` }`

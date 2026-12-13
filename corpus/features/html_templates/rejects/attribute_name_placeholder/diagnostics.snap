@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be an attribute name; the error names it as a placeholder and the help writes placeholders"
+---
+error[E0634]: the placeholder `{$attribute}` can't be an attribute name
+  ╭▸ src/index.sk8:7:30
+  │
+7 │ constant field = html`<input {$attribute} />`;
+  │                              ━━━━━━━━━━━━ this would choose the attribute
+  │
+  ├ note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$attribute}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: put the placeholder inside a quoted attribute value: `data-id="{$id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{$isDisabled}"`

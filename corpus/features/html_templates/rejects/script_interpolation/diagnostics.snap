@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be inside `<script>`; the help moves it to a `data-*` attribute named after it"
+---
+error[E0635]: the interpolation `{user.id}` can't be inside `<script>`
+  ╭▸ src/index.sk8:7:70
+  │
+7 │ constant start = (user: { id: string }): Html => html`<script>start('{user.id}');</script>`;
+  │                                                        ┬─────        ━━━━━━━━━ inside JavaScript
+  │                                                        │
+  │                                                        `<script>` opened here
+  │
+  ├ note: Escaping can't make data safe inside JavaScript, so no value goes in `<script>` yet.
+  ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-id="{user.id}"></div>` and `element.dataset.id`

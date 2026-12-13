@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in `srcdoc`, a document inside an attribute"
+---
+error[E0641]: the interpolation `{page}` can't be in a `srcdoc` attribute
+  ╭▸ src/index.sk8:7:63
+  │
+7 │ constant frame = (page: string): Html => html`<iframe srcdoc="{page}"></iframe>`;
+  │                                                               ━━━━━━ inside a document in an attribute
+  │
+  ├ note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
+  ╰ help: give the iframe a `src` URL instead

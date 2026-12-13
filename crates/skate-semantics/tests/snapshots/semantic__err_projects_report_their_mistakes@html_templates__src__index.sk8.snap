@@ -265,28 +265,28 @@ help: write it as an `html` template
 39 + constant joinedWithText = [markup].join(html`<hr />`);
    ╰╴
 
-error[E0632]: the interpolation needs quotes: `class={…}`
+error[E0632]: the interpolation `{x}` needs quotes: `class={x}`
    ╭▸ src/index.sk8:42:35
    │
 42 │ constant unquoted = html`<p class={x}></p>`;
    │                                   ━━━ an unquoted value
    │
    ╰ note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
-help: write `class="{…}"` (`skate check --write` can apply this)
+help: write `class="{x}"` (`skate check --write` can apply this)
    ╭╴
 42 │ constant unquoted = html`<p class="{x}"></p>`;
    ╰╴                                  +   +
 
-error[E0633]: an interpolation can't be a tag name
+error[E0633]: the interpolation `{x}` can't be a tag name
    ╭▸ src/index.sk8:43:26
    │
 43 │ constant tagName = html`<{x}>text`;
    │                          ━━━ this would choose the element
    │
    ├ note: Element names are part of the template's structure, which is checked at compile time.
-   ╰ help: choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`
+   ╰ help: choose between whole templates instead: `match (x) { 'a' => html`<a>…</a>`, else => html`<span>…</span>` }`
 
-error[E0634]: an interpolation can't be an attribute name
+error[E0634]: the interpolation `{x}` can't be an attribute name
    ╭▸ src/index.sk8:44:38
    │
 44 │ constant attributeName = html`<input {x} />`;
@@ -295,7 +295,7 @@ error[E0634]: an interpolation can't be an attribute name
    ├ note: Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.
    ╰ help: put each interpolation inside a quoted attribute value: `data-id="{id}"`; for an attribute that's there or not, use a `boolean`: `disabled="{isDisabled}"`
 
-error[E0635]: an interpolation can't be inside `<script>`
+error[E0635]: the interpolation `{x}` can't be inside `<script>`
    ╭▸ src/index.sk8:45:42
    │
 45 │ constant inScript = html`<script>let a = {x};</script>`;
@@ -303,10 +303,10 @@ error[E0635]: an interpolation can't be inside `<script>`
    │                           │
    │                           `<script>` opened here
    │
-   ├ note: Escaping can't make data safe inside JavaScript, so interpolations aren't allowed in `<script>` yet.
-   ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id="{user.id}"></div>` and `element.dataset.userId`
+   ├ note: Escaping can't make data safe inside JavaScript, so no value goes in `<script>` yet.
+   ╰ help: put the value in a `data-*` attribute on an element and read it from the script: `<div data-x="{x}"></div>` and `element.dataset.x`
 
-error[E0636]: an interpolation can't be inside `<style>`
+error[E0636]: the interpolation `{x}` can't be inside `<style>`
    ╭▸ src/index.sk8:46:44
    │
 46 │ constant inStyle = html`<style>p \{ color: {x}; }</style>`;
@@ -314,19 +314,19 @@ error[E0636]: an interpolation can't be inside `<style>`
    │                          │
    │                          `<style>` opened here
    │
-   ├ note: Escaping can't make data safe inside CSS, so interpolations aren't allowed in `<style>` yet.
+   ├ note: Escaping can't make data safe inside CSS, so no value goes in `<style>` yet.
    ╰ help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 
-error[E0637]: an interpolation can't be in an `onclick` attribute
+error[E0637]: the interpolation `{x}` can't be in an `onclick` attribute
    ╭▸ src/index.sk8:47:45
    │
 47 │ constant handler = html`<button onclick="go({x})">go</button>`;
    │                                             ━━━ inside an event handler
    │
    ├ note: Event-handler attributes are JavaScript; escaping can't make data safe there.
-   ╰ help: put the value in a `data-*` attribute, `data-id="{id}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`
+   ╰ help: put the value in a `data-*` attribute, `data-x="{x}"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.x`
 
-error[E0638]: an interpolation can't be in a `style` attribute
+error[E0638]: the interpolation `{x}` can't be in a `style` attribute
    ╭▸ src/index.sk8:48:46
    │
 48 │ constant inlineStyle = html`<p style="color: {x}"></p>`;
@@ -335,34 +335,34 @@ error[E0638]: an interpolation can't be in a `style` attribute
    ├ note: A `style` attribute is CSS; escaping can't make data safe there.
    ╰ help: choose a class instead, `class="{(isActive) ? 'active' : ''}"`, and put the rule in the stylesheet
 
-error[E0639]: an interpolation can't be inside a comment
+error[E0639]: the interpolation `{x}` can't be inside a comment
    ╭▸ src/index.sk8:49:32
    │
 49 │ constant inComment = html`<!-- {x} -->`;
    │                                ━━━ inside `<!-- … -->`
    │
    ├ note: Comments are sent to the browser as written; data in them has no escaping that works for every browser.
-   ╰ help: remove the interpolation, or move it outside the comment
+   ╰ help: remove `{x}`, or move it outside the comment
 
-error[E0640]: an interpolation can't be in the `srcset` attribute
+error[E0640]: the interpolation `{x}` can't be in the `srcset` attribute
    ╭▸ src/index.sk8:50:38
    │
 50 │ constant urlList = html`<img srcset="{x} 2x" />`;
    │                                      ━━━ inside a list of URLs
    │
-   ├ note: `srcset` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
+   ├ note: `srcset` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
    ╰ help: use one URL in `src="{url}"`, or write the list from fixed URLs
 
-error[E0640]: an interpolation can't be in the `ping` attribute
+error[E0640]: the interpolation `{x}` can't be in the `ping` attribute
    ╭▸ src/index.sk8:51:42
    │
 51 │ constant pinged = html`<a href="/" ping="{x}">link</a>`;
    │                                          ━━━ inside a list of URLs
    │
-   ├ note: `ping` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet.
+   ├ note: `ping` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
    ╰ help: write the URLs in the template, `ping="/track"`, or drop `ping`
 
-error[E0641]: an interpolation can't be in a `srcdoc` attribute
+error[E0641]: the interpolation `{x}` can't be in a `srcdoc` attribute
    ╭▸ src/index.sk8:52:42
    │
 52 │ constant document = html`<iframe srcdoc="{x}"></iframe>`;
@@ -371,7 +371,7 @@ error[E0641]: an interpolation can't be in a `srcdoc` attribute
    ├ note: `srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.
    ╰ help: give the iframe a `src` URL instead
 
-error[E0642]: an interpolation can't be in an `http-equiv` attribute
+error[E0642]: the interpolation `{x}` can't be in an `http-equiv` attribute
    ╭▸ src/index.sk8:53:44
    │
 53 │ constant decoding = html`<meta http-equiv="{x}" />`;
@@ -380,7 +380,7 @@ error[E0642]: an interpolation can't be in an `http-equiv` attribute
    ├ note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
    ╰ help: write the value in the template
 
-error[E0642]: an interpolation can't be in the `to` attribute of `<set>`
+error[E0642]: the interpolation `{x}` can't be in the `to` attribute of `<set>`
    ╭▸ src/index.sk8:54:73
    │
 54 │ constant animated = html`<svg><a href="/"><set attributeName="href" to="{x}"/></a></svg>`;
@@ -389,25 +389,25 @@ error[E0642]: an interpolation can't be in the `to` attribute of `<set>`
    ├ note: An SVG animation sets the attribute named by `attributeName` to its `to`, so a value here could make a link's `href` a `javascript:` URL, which escaping doesn't stop.
    ╰ help: write the animation's values in the template, choosing between whole templates if they vary
 
-error[E0643]: an interpolation in a URL where it could change the scheme: `href="java{…}"`
+error[E0643]: the interpolation `{x}` could change this URL's scheme: `href="java{x}"`
    ╭▸ src/index.sk8:55:37
    │
 55 │ constant scheme = html`<a href="java{x}">link</a>`;
    │                                     ━━━ joined to what comes before it
    │
-   ├ note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-   ╰ help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{path}"`
+   ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+   ╰ help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{x}"`
 
-error[E0643]: an interpolation in a URL where it could change the scheme: `href="{…}{…}"`
+error[E0643]: the interpolation `{x}` could change this URL's scheme: `href="{x}{x}"`
    ╭▸ src/index.sk8:56:39
    │
 56 │ constant joinedUrl = html`<a href="{x}{x}">link</a>`;
    │                                       ━━━ joined to what comes before it
    │
-   ├ note: A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.
-   ╰ help: join the parts in one interpolation, which is then checked as a whole: `href="{a + b}"`
+   ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+   ╰ help: join the parts in one interpolation, which is then checked as a whole: `href="{x + x}"`
 
-error[E0656]: an interpolation in `x-on:click` would run as JavaScript
+error[E0656]: the interpolation `{x}` in `x-on:click` would run as JavaScript
    ╭▸ src/index.sk8:68:51
    │
 68 │ constant alpine = html`<button x-on:click="greet('{x}')">Greet</button>`;
@@ -417,7 +417,7 @@ error[E0656]: an interpolation in `x-on:click` would run as JavaScript
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <button data-x="{x}" x-on:click="greet($el.dataset.x)">
 
-error[E0656]: an interpolation in `x-data` would run as JavaScript
+error[E0656]: the interpolation `{user.firstName}` in `x-data` would run as JavaScript
    ╭▸ src/index.sk8:69:49
    │
 69 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
@@ -427,16 +427,16 @@ error[E0656]: an interpolation in `x-data` would run as JavaScript
    ╰ help: pass each value in a `data-*` attribute and read it there:
            <p data-first-name="{user.firstName}" data-age="{user.age}" x-data="\{ name: $el.dataset.firstName, age: Number($el.dataset.age) }">
 
-error[E0656]: an interpolation in `x-data` would run as JavaScript
+error[E0656]: the interpolation `{user.age}` in `x-data` would run as JavaScript
    ╭▸ src/index.sk8:69:73
    │
 69 │ constant alpinePath = html`<p x-data="\{ name: '{user.firstName}', age: {user.age} }"></p>`;
    │                                                                         ━━━━━━━━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
-   ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+   ╰ help: pass the value in a `data-*` attribute, `data-age="{user.age}"`, and read it there as `$el.dataset.age`
 
-error[E0656]: an interpolation in `hx-on:click` would run as JavaScript
+error[E0656]: the interpolation `{user.firstName}` in `hx-on:click` would run as JavaScript
    ╭▸ src/index.sk8:70:57
    │
 70 │ constant htmxHandler = html`<button hx-on:click="alert('{user.firstName}')">x</button>`;
@@ -446,7 +446,7 @@ error[E0656]: an interpolation in `hx-on:click` would run as JavaScript
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <button data-first-name="{user.firstName}" hx-on:click="alert(this.dataset.firstName)">
 
-error[E0656]: an interpolation in `hx-vals` could rewrite its JSON
+error[E0656]: the interpolation `{x}` in `hx-vals` could rewrite its JSON
    ╭▸ src/index.sk8:71:70
    │
 71 │ constant htmxValues = html`<button hx-post="/like" hx-vals='\{"id": "{x}"}'>Like</button>`;
@@ -456,7 +456,7 @@ error[E0656]: an interpolation in `hx-vals` could rewrite its JSON
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <button data-x="{x}" hx-post="/like" hx-vals='js:\{"id": this.dataset.x}'>
 
-error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScript
+error[E0656]: the interpolation `{x}` in a filter in `hx-trigger` would run as JavaScript
    ╭▸ src/index.sk8:72:59
    │
 72 │ constant htmxFilter = html`<div hx-trigger="keyup[key == '{x}']"></div>`;
@@ -466,7 +466,7 @@ error[E0656]: an interpolation in a filter in `hx-trigger` would run as JavaScri
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <div data-x="{x}" hx-trigger="keyup[key == this.dataset.x]">
 
-error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as JavaScript
+error[E0656]: the interpolation `{x}` in `hx-trigger` could add a filter that runs as JavaScript
    ╭▸ src/index.sk8:73:64
    │
 73 │ constant htmxPoll = html`<div hx-get="/poll" hx-trigger="every {x}s"></div>`;
@@ -476,7 +476,7 @@ error[E0656]: an interpolation in `hx-trigger` could add a filter that runs as J
    ╰ help: write the trigger as fixed text, choosing between whole templates if it varies:
            (isFast) ? html`<div hx-get="/poll" hx-trigger="every 1s">…</div>` : html`<div hx-get="/poll" hx-trigger="every 10s">…</div>`
 
-error[E0656]: an interpolation in `data-hx-on:click` would run as JavaScript
+error[E0656]: the interpolation `{user.firstName}` in `data-hx-on:click` would run as JavaScript
    ╭▸ src/index.sk8:74:59
    │
 74 │ constant htmxData = html`<button data-hx-on:click="alert('{user.firstName}')">x</button>`;
@@ -486,23 +486,23 @@ error[E0656]: an interpolation in `data-hx-on:click` would run as JavaScript
    ╰ help: pass the value in a `data-*` attribute and read it there:
            <button data-first-name="{user.firstName}" data-hx-on:click="alert(this.dataset.firstName)">
 
-error[E0656]: an interpolation in `hx-on:click` would run as JavaScript
+error[E0656]: the interpolation `{hxVals}` in `hx-on:click` would run as JavaScript
    ╭▸ src/index.sk8:75:54
    │
 75 │ constant htmxClash = html`<button hx-on:click="send('{hxVals}')">x</button>`;
    │                                                      ━━━━━━━━ htmx runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before htmx runs it, so a value like `'+alert(1)+'` would run.
-   ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `this.dataset.id`
+   ╰ help: pass the value in a `data-*` attribute, `data-value="{hxVals}"`, and read it there as `this.dataset.value`
 
-error[E0656]: an interpolation in `x-text` would run as JavaScript
+error[E0656]: the interpolation `{x.toUpperCase()}` in `x-text` would run as JavaScript
    ╭▸ src/index.sk8:76:40
    │
 76 │ constant notAPath = html`<span x-text="{x.toUpperCase()}"></span>`;
    │                                        ━━━━━━━━━━━━━━━━━ Alpine runs this attribute as code
    │
    ├ note: Escaping keeps the value inside the attribute, but the browser decodes it before Alpine runs it, so a value like `alert(1)` would run.
-   ╰ help: pass the value in a `data-*` attribute, `data-id="{id}"`, and read it there as `$el.dataset.id`
+   ╰ help: pass the value in a `data-*` attribute, `data-value="{x.toUpperCase()}"`, and read it there as `$el.dataset.value`
 
 error[E0644]: `Html` can't go in an attribute
    ╭▸ src/index.sk8:79:40

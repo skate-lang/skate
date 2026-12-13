@@ -1,0 +1,13 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be in `srcset` either; the help uses one URL in a placeholder"
+---
+error[E0640]: the placeholder `{$large}` can't be in the `srcset` attribute
+  ╭▸ src/index.sk8:7:49
+  │
+7 │ constant photo = html`<img src="/a.png" srcset="{$large} 2x" alt="" />`;
+  │                                                 ━━━━━━━━ inside a list of URLs
+  │
+  ├ note: `srcset` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$large}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: use one URL in `src="{$url}"`, or write the list from fixed URLs

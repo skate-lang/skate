@@ -1,0 +1,9 @@
+// feature: an interpolation in part of a `"…"` identifier is refused; the help makes it the whole identifier, built from its own name
+// describes: "language/templates"
+// expect: error E0663
+
+import @skate.sql [Sql, sql];
+
+constant rows = (table: string): Sql => sql`SELECT * FROM "t_{table}"`;
+
+export constant main = (): void => {};

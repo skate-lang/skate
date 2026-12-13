@@ -1,0 +1,23 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be inside a CDATA section or a processing instruction, as an interpolation can't; the help names it"
+---
+error[E0639]: the placeholder `{$text}` can't be inside a processing instruction
+  ╭▸ src/index.sk8:7:29
+  │
+7 │ constant note = xml`<?style {$text}?><note><![CDATA[{$text}]]></note>`;
+  │                             ━━━━━━━ inside `<? … ?>`
+  │
+  ├ note: A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$text}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: remove `{$text}`, or move it into an element's text or an attribute value
+
+error[E0639]: the placeholder `{$text}` can't be inside a CDATA section
+  ╭▸ src/index.sk8:7:53
+  │
+7 │ constant note = xml`<?style {$text}?><note><![CDATA[{$text}]]></note>`;
+  │                                                     ━━━━━━━ inside `<![CDATA[ … ]]>`
+  │
+  ├ note: A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.
+  ├ note: A placeholder's value is given later, by `fill`, and written where `{$text}` stands, so the rules for an interpolation there hold for it too.
+  ╰ help: move `{$text}` out of the CDATA section, into the element's text, where it's escaped

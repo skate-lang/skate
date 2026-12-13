@@ -1,0 +1,9 @@
+// feature: a placeholder that is a whole `'…'` SQL text is refused, with the fix that removes the quotes, since its value is bound as an interpolation's is
+// describes: "language/templates"
+// expect: error E0660
+
+import @skate.sql [Sql, sql];
+
+constant named = sql`SELECT * FROM users WHERE name = '{$name}'`;
+
+export constant main = (): void => {};

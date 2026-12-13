@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a `$` before an interpolation is refused, with the fix that removes it"
+---
+error[E0661]: `$` before the interpolation `{id}` in a SQL template
+  ╭▸ src/index.sk8:7:74
+  │
+7 │ constant user = (id: integer): Sql => sql`SELECT * FROM users WHERE id = ${id}`;
+  │                                                                          ━ this `$`
+  │
+  ╰ note: In SQL a `$` before a value is never valid; an interpolation is written `{value}`, without `$` (which is JavaScript's template syntax).
+help: remove the `$` (`skate check --write` can apply this)
+  ╭╴
+7 - constant user = (id: integer): Sql => sql`SELECT * FROM users WHERE id = ${id}`;
+7 + constant user = (id: integer): Sql => sql`SELECT * FROM users WHERE id = {id}`;
+  ╰╴

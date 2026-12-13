@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder can't be a sort direction, since its value is bound as a parameter; the help uses an interpolation"
+---
+error[E0665]: the placeholder `{$direction}` can't be a sort direction
+  ╭▸ src/index.sk8:7:57
+  │
+7 │ constant sorted = sql`SELECT * FROM users ORDER BY name {$direction}`;
+  │                                                         ━━━━━━━━━━━━ after an `ORDER BY` item
+  │
+  ├ note: A placeholder's value is bound as a parameter, and a parameter can't be `ASC` or `DESC`.
+  ╰ help: use an interpolation with the direction: `ORDER BY name {direction}`, where `direction` is `'ASC' | 'DESC'`

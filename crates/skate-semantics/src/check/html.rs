@@ -56,11 +56,14 @@ impl Checker<'_> {
                 _ => None,
             })
             .collect();
+        let written: Vec<String> = sources.iter().map(Source::written).collect();
         let segments: Vec<Segment<'_>> = sources
             .iter()
-            .map(|source| match source {
+            .zip(&written)
+            .map(|(source, written)| match source {
                 Source::Text { text, .. } => Segment::Text(text),
-                _ => Segment::Interpolation,
+                Source::Interpolation(_) => Segment::Interpolation(written),
+                Source::Placeholder(..) => Segment::Placeholder(written),
             })
             .collect();
         let parsed = skate_html::parse(&segments, grammar);
@@ -116,6 +119,7 @@ impl Checker<'_> {
                         .push(errors::placeholder_in_json_script(
                             file,
                             trimmed_range(child),
+                            &written[interpolation.segment],
                             name,
                         ));
                     failed = true;
@@ -590,7 +594,7 @@ impl Checker<'_> {
             let written = source
                 .get(place(sources, read.interpolation, &(0..0)))?
                 .to_string();
-            let attribute = data_attribute(&name);
+            let attribute = skate_html::to_data_attribute(&name);
             match attributes.iter().find(|(a, _)| *a == attribute) {
                 Some((_, other)) if *other != written => return None,
                 Some(_) => {}
@@ -603,7 +607,7 @@ impl Checker<'_> {
                 }
                 None => attributes.push((attribute.clone(), written)),
             }
-            let key = dataset_key(&attribute["data-".len()..]);
+            let key = skate_html::to_dataset_key(&attribute["data-".len()..]);
             let read_text = format!("{}.{key}", read.dataset);
             let read_text = if expr.ty == types.string {
                 read_text
@@ -690,39 +694,4 @@ fn path_end(value: &SyntaxNode) -> Option<String> {
         }
         _ => None,
     }
-}
-
-/// A `data-*` attribute's name for a Skate name: `firstName` is
-/// `data-first-name`.
-fn data_attribute(name: &str) -> String {
-    let mut out = String::from("data-");
-    for (i, c) in name.chars().enumerate() {
-        if c.is_ascii_uppercase() {
-            if i > 0 {
-                out.push('-');
-            }
-            out.push(c.to_ascii_lowercase());
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-/// What `dataset` calls a `data-*` attribute, from the name after
-/// `data-`, as the HTML standard says: a `-` before a lowercase letter
-/// is dropped and the letter uppercased (`first-name` is `firstName`).
-fn dataset_key(name: &str) -> String {
-    let mut out = String::new();
-    let mut chars = name.chars().peekable();
-    while let Some(c) = chars.next() {
-        match chars.peek() {
-            Some(next) if c == '-' && next.is_ascii_lowercase() => {
-                out.push(next.to_ascii_uppercase());
-                chars.next();
-            }
-            _ => out.push(c),
-        }
-    }
-    out
 }

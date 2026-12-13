@@ -24,7 +24,7 @@ mod parse;
 mod references;
 mod url;
 
-pub use attrs::is_library_attribute;
+pub use attrs::{is_library_attribute, to_data_attribute, to_dataset_key};
 pub use document::check_document;
 pub use escape::{BLOCKED_URL, escape, escape_text};
 pub use parse::parse;
@@ -33,13 +33,17 @@ pub use url::{is_safe_url, names_other_site, scheme as url_scheme};
 use std::ops::Range;
 
 /// A template's parts in order: literal text (already unescaped from
-/// Skate's `` \` ``, `\{`, `\\`) and interpolations (interpolations and
-/// placeholders alike). An interpolation always has a text segment on each
-/// side, empty if need be.
+/// Skate's `` \` ``, `\{`, `\\`), interpolations, and placeholders. An
+/// interpolation or placeholder always has a text segment on each side,
+/// empty if need be. Both are placed and escaped alike; errors name each
+/// as written, so the reader sees which one they wrote.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Segment<'a> {
     Text(&'a str),
-    Interpolation,
+    /// An interpolation as written, braces included: `{user.name}`.
+    Interpolation(&'a str),
+    /// A placeholder as written, braces included: `{$name}`.
+    Placeholder(&'a str),
 }
 
 /// The language a template is written in. XML's grammar is the core

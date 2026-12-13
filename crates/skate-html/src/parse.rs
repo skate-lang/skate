@@ -54,9 +54,25 @@ pub fn parse(segments: &[Segment<'_>], grammar: Grammar) -> Parsed {
                         .map(|(at, c)| Unit::Char { c, segment, at }),
                 )
             }
-            Segment::Interpolation => units.push(Unit::Interpolation(segment)),
+            Segment::Interpolation(_) | Segment::Placeholder(_) => {
+                units.push(Unit::Interpolation(segment))
+            }
         }
     }
+    let slots = segments
+        .iter()
+        .map(|part| match *part {
+            Segment::Text(_) => None,
+            Segment::Interpolation(text) => Some(Written {
+                placeholder: false,
+                text: text.to_string(),
+            }),
+            Segment::Placeholder(text) => Some(Written {
+                placeholder: true,
+                text: text.to_string(),
+            }),
+        })
+        .collect();
     let end = segments
         .iter()
         .enumerate()
@@ -66,7 +82,7 @@ pub fn parse(segments: &[Segment<'_>], grammar: Grammar) -> Parsed {
                 segment,
                 range: text.len()..text.len(),
             }),
-            Segment::Interpolation => None,
+            Segment::Interpolation(_) | Segment::Placeholder(_) => None,
         })
         .unwrap_or(Loc {
             segment: 0,
@@ -87,17 +103,31 @@ pub fn parse(segments: &[Segment<'_>], grammar: Grammar) -> Parsed {
         type_value: None,
         rel: None,
         unquoted: None,
+        slots,
+        placeholder_errors: Vec::new(),
     };
     if grammar == Grammar::Xml {
         parser.refuse_non_xml_characters();
     }
     parser.run();
     parser.flush();
+    parser.explain_placeholders();
     Parsed {
         items: parser.items,
         errors: parser.errors,
     }
 }
+
+/// An interpolation or placeholder as written, for the errors that name
+/// it.
+struct Written {
+    placeholder: bool,
+    /// Braces included: `{user.name}`, `{$name}`.
+    text: String,
+}
+
+/// The longest interpolation an error quotes; a longer one is `{…}`.
+const QUOTED_LENGTH: usize = 30;
 
 #[derive(Debug, Clone, Copy)]
 enum Unit {
@@ -156,6 +186,12 @@ struct Parser {
     /// The start tag being read: the interpolations a client library would
     /// run, for a help that rewrites the whole tag once it has been read.
     data_help: PendingDataHelp,
+    /// Each segment's interpolation or placeholder as written, `None` for
+    /// text.
+    slots: Vec<Option<Written>>,
+    /// The errors at a placeholder, and its segment, which end with a note
+    /// saying why an interpolation's rule holds for it.
+    placeholder_errors: Vec<(usize, usize)>,
 }
 
 /// The start tag being read, for a [`DataHelp`]: places by unit index.
@@ -377,6 +413,118 @@ impl Parser {
         self.errors.len() - 1
     }
 
+    /// An error at the interpolation or placeholder in `segment`, whose
+    /// message names it as written and goes on with `rest`: "the
+    /// placeholder `{$tag}` can't be a tag name".
+    fn slot_error(&mut self, code: &'static str, segment: usize, rest: &str, label: &str) -> usize {
+        let message = format!("{} {rest}", self.describe_slot(segment));
+        let e = self.error(code, message, locate_interpolation(segment), label);
+        if self.is_placeholder(segment) {
+            self.placeholder_errors.push((e, segment));
+        }
+        e
+    }
+
+    /// Ends each error at a placeholder with why the rule holds for it:
+    /// the reader may think a placeholder isn't an interpolation.
+    fn explain_placeholders(&mut self) {
+        for (e, segment) in std::mem::take(&mut self.placeholder_errors) {
+            let note = format!(
+                "A placeholder's value is given later, by `fill`, and written where `{}` stands, so the rules for an interpolation there hold for it too.",
+                self.show_slot(segment)
+            );
+            self.note(e, &note);
+        }
+    }
+
+    /// Whether the segment is a placeholder, `{$name}`, rather than an
+    /// interpolation, `{user.name}`.
+    fn is_placeholder(&self, segment: usize) -> bool {
+        matches!(&self.slots[segment], Some(written) if written.placeholder)
+    }
+
+    /// The interpolation or placeholder as written, braces included, or
+    /// `{…}` for an interpolation too long to quote.
+    fn show_slot(&self, segment: usize) -> String {
+        match &self.slots[segment] {
+            Some(written)
+                if written.placeholder
+                    || (written.text.chars().count() <= QUOTED_LENGTH
+                        && !written.text.contains('\n')) =>
+            {
+                written.text.clone()
+            }
+            _ => "{…}".to_string(),
+        }
+    }
+
+    /// "the interpolation `{user.name}`" or "the placeholder `{$name}`".
+    fn describe_slot(&self, segment: usize) -> String {
+        let kind = if self.is_placeholder(segment) {
+            "placeholder"
+        } else {
+            "interpolation"
+        };
+        format!("the {kind} `{}`", self.show_slot(segment))
+    }
+
+    /// What a help calls the value: a placeholder's name, or the last name
+    /// of an interpolation that is a name or a field path
+    /// (`user.firstName` is `firstName`); `None` for any other expression.
+    fn find_slot_name(&self, segment: usize) -> Option<String> {
+        let written = self.slots[segment].as_ref()?;
+        let inner = written
+            .text
+            .strip_prefix('{')?
+            .strip_suffix('}')?
+            .trim()
+            .trim_start_matches('$');
+        let last = inner.rsplit('.').next()?.trim();
+        let is_name = |part: &str| {
+            part.trim()
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphabetic() || c == '_')
+                && part.trim().chars().all(|c| c.is_alphanumeric() || c == '_')
+        };
+        inner.split('.').all(is_name).then(|| last.to_string())
+    }
+
+    /// A `data-*` attribute for a help that moves the value there, with
+    /// the slot to write in it: `data-first-name="{user.firstName}"` and
+    /// `firstName`, what `dataset` calls it. `data-value` when the slot
+    /// has no name to give it, or one a client library reads as code.
+    fn name_data_attribute(&self, segment: usize) -> (String, String) {
+        // A name htmx reads as code (`hxVals` would be `data-hx-vals`)
+        // can't carry data.
+        let attribute = self
+            .find_slot_name(segment)
+            .map(|name| crate::attrs::to_data_attribute(&name))
+            .filter(|attribute| !crate::attrs::is_library_attribute(attribute))
+            .unwrap_or_else(|| "data-value".to_string());
+        let key = crate::attrs::to_dataset_key(&attribute["data-".len()..]);
+        (format!("{attribute}=\"{}\"", self.show_slot(segment)), key)
+    }
+
+    /// The interpolation's expression as written, when it's short enough
+    /// to quote in a help's code; `None` for a placeholder.
+    fn find_short_expression(&self, segment: usize) -> Option<String> {
+        let written = self.slots[segment].as_ref()?;
+        if written.placeholder {
+            return None;
+        }
+        let shown = self.show_slot(segment);
+        let inner = shown.strip_prefix('{')?.strip_suffix('}')?.trim();
+        (inner != "…" && !inner.is_empty()).then(|| inner.to_string())
+    }
+
+    /// A placeholder's name as written, `name` in `{$name}`.
+    fn find_placeholder_name(&self, segment: usize) -> Option<String> {
+        let written = self.slots[segment].as_ref().filter(|w| w.placeholder)?;
+        let inner = written.text.strip_prefix("{$")?.strip_suffix('}')?;
+        Some(inner.trim().to_string())
+    }
+
     fn note(&mut self, error: usize, note: &str) {
         self.errors[error].notes.push(note.to_string());
     }
@@ -439,25 +587,37 @@ impl Parser {
     }
 
     fn report_tag_name_interpolation(&mut self, segment: usize) {
-        let e = self.error(
+        let e = self.slot_error(
             "E0633",
-            "an interpolation can't be a tag name".into(),
-            locate_interpolation(segment),
+            segment,
+            "can't be a tag name",
             "this would choose the element",
         );
         self.note(
             e,
             "Element names are part of the template's structure, which is checked at compile time.",
         );
-        let help = match self.grammar {
-            Grammar::Html => {
-                "choose between whole templates instead: `match (kind) { 'link' => html`<a>…</a>`, else => html`<span>…</span>` }`"
-            }
-            Grammar::Xml => {
-                "choose between whole templates instead: `match (kind) { 'video' => xml`<video>…</video>`, else => xml`<image>…</image>` }`"
+        let (label, first, other) = match self.grammar {
+            Grammar::Html => ("html", "<a>…</a>", "<span>…</span>"),
+            Grammar::Xml => ("xml", "<video>…</video>", "<image>…</image>"),
+        };
+        let help = match self.find_placeholder_name(segment) {
+            // A placeholder in element text takes markup, so the whole
+            // element can be what fills it.
+            Some(name) => format!(
+                "make the placeholder the whole element, `{{${name}}}`, and fill it with one: `.fill({{ {name}: {label}`{first}` }})`"
+            ),
+            None => {
+                let kind = self
+                    .find_short_expression(segment)
+                    .unwrap_or_else(|| "kind".to_string());
+                let (tag, _) = first[1..].split_once('>').unwrap_or_default();
+                format!(
+                    "choose between whole templates instead: `match ({kind}) {{ '{tag}' => {label}`{first}`, else => {label}`{other}` }}`"
+                )
             }
         };
-        self.help(e, help);
+        self.help(e, &help);
     }
 
     fn start_tag(&mut self) {
@@ -807,20 +967,26 @@ impl Parser {
     }
 
     fn report_attribute_name_interpolation(&mut self, segment: usize) {
-        let e = self.error(
+        let e = self.slot_error(
             "E0634",
-            "an interpolation can't be an attribute name".into(),
-            locate_interpolation(segment),
+            segment,
+            "can't be an attribute name",
             "this would choose the attribute",
         );
+        // The help's slots are written as the reader wrote theirs.
+        let (what, slot) = if self.is_placeholder(segment) {
+            ("the placeholder", "$")
+        } else {
+            ("each interpolation", "")
+        };
         match self.grammar {
             Grammar::Html => {
                 self.note(e, "Attribute names decide how the browser reads the value (`onclick` runs it, `href` navigates), so they're part of the structure.");
-                self.help(e, "put each interpolation inside a quoted attribute value: `data-id=\"{id}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{isDisabled}\"`");
+                self.help(e, &format!("put {what} inside a quoted attribute value: `data-id=\"{{{slot}id}}\"`; for an attribute that's there or not, use a `boolean`: `disabled=\"{{{slot}isDisabled}}\"`"));
             }
             Grammar::Xml => {
                 self.note(e, "Attribute names are part of the document's structure, which is checked at compile time.");
-                self.help(e, "put each interpolation inside a quoted attribute value: `id=\"{id}\"`; for an attribute that's there or not, make its value `null` to leave it out: `rel=\"{rel}\"`");
+                self.help(e, &format!("put {what} inside a quoted attribute value: `id=\"{{{slot}id}}\"`; for an attribute that's there or not, make its value `null` to leave it out: `rel=\"{{{slot}rel}}\"`"));
             }
         }
     }
@@ -892,10 +1058,11 @@ impl Parser {
                 self.quoted_value(element, svg, &written, &name, space, &between, quote);
             }
             Some(Unit::Interpolation(segment)) => {
-                let e = self.error(
+                let shown = self.show_slot(segment);
+                let e = self.slot_error(
                     "E0632",
-                    format!("the interpolation needs quotes: `{written}={{…}}`"),
-                    locate_interpolation(segment),
+                    segment,
+                    &format!("needs quotes: `{written}={shown}`"),
                     "an unquoted value",
                 );
                 self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
@@ -906,7 +1073,7 @@ impl Parser {
                 };
                 self.fix(
                     e,
-                    &format!("write `{written}=\"{{…}}\"`"),
+                    &format!("write `{written}=\"{shown}\"`"),
                     vec![(before, "\"".into()), (after, "\"".into())],
                 );
                 self.pos += 1;
@@ -930,10 +1097,11 @@ impl Parser {
                     }
                 }
                 if let Some(segment) = self.find_interpolation_at(0) {
-                    let e = self.error(
+                    let shown = self.show_slot(segment);
+                    let e = self.slot_error(
                         "E0632",
-                        format!("the interpolation needs quotes: `{written}={value}{{…}}`"),
-                        locate_interpolation(segment),
+                        segment,
+                        &format!("needs quotes: `{written}={value}{shown}`"),
                         "part of an unquoted value",
                     );
                     self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
@@ -944,7 +1112,7 @@ impl Parser {
                     };
                     self.fix(
                         e,
-                        &format!("write `{written}=\"{value}{{…}}\"`"),
+                        &format!("write `{written}=\"{value}{shown}\"`"),
                         vec![(before, "\"".into()), (after, "\"".into())],
                     );
                     self.pos += 1;
@@ -1188,10 +1356,10 @@ impl Parser {
         for part in parts {
             if let ValuePart::Interpolation(segment) = part {
                 refused = true;
-                let e = self.error(
+                let e = self.slot_error(
                     "E0611",
-                    format!("an interpolation can't be in `{written}`"),
-                    locate_interpolation(*segment),
+                    *segment,
+                    &format!("can't be in `{written}`"),
                     "this would choose what the names under it mean",
                 );
                 self.note(e, "A namespace declaration says what every name inside its element means, so it is fixed text, checked when the program is.");
@@ -1278,20 +1446,24 @@ impl Parser {
             })
             .collect();
         for &segment in &interpolations {
-            let e = self.error(
+            let e = self.slot_error(
                 "E0649",
-                format!("an interpolation can't be in this `{scheme}:` URL"),
-                locate_interpolation(segment),
+                segment,
+                &format!("can't be in this `{scheme}:` URL"),
                 &format!("after the fixed scheme `{scheme}:`"),
             );
             if script {
                 self.note(e, &format!("A `{scheme}:` URL is code, and the browser decodes it, percent-encoding included, before running it; escaping can't make data safe there."));
-                self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
+                let (data, key) = self.name_data_attribute(segment);
+                self.help(e, &format!("put the value in a `data-*` attribute, `{data}`, and attach the handler with `addEventListener` in a script that reads `element.dataset.{key}`"));
             } else {
-                self.note(e, &format!("An interpolation may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                self.note(e, &format!("A value may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                let shown = self.show_slot(segment);
                 self.help(
                     e,
-                    &format!("serve the content from a URL of your own: `{attribute}=\"/files/{{name}}\"`"),
+                    &format!(
+                        "serve the content from a URL of your own: `{attribute}=\"/files/{shown}\"`"
+                    ),
                 );
             }
         }
@@ -1309,11 +1481,19 @@ impl Parser {
         // could make a scheme of their own, which the check on the first
         // interpolation alone never sees, with every later interpolation
         // inside it.
-        let scheme_from_interpolation = matches!(
-            parts,
-            [ValuePart::Interpolation(_), ValuePart::Literal(text), ..]
-                if text.find([':', '/', '?', '#']).is_some_and(|at| text[at..].starts_with(':'))
-        );
+        let scheme_from_interpolation = match parts {
+            [
+                ValuePart::Interpolation(first),
+                ValuePart::Literal(text),
+                ..,
+            ] if text
+                .find([':', '/', '?', '#'])
+                .is_some_and(|at| text[at..].starts_with(':')) =>
+            {
+                Some(*first)
+            }
+            _ => None,
+        };
         for (i, part) in parts.iter().enumerate() {
             let context = match part {
                 ValuePart::Literal(text) => {
@@ -1321,13 +1501,19 @@ impl Parser {
                     Context::Attribute
                 }
                 ValuePart::Interpolation(_) if i == 0 => Context::UrlWhole,
-                ValuePart::Interpolation(segment) if scheme_from_interpolation => {
-                    self.report_scheme_after_interpolation(*segment, attribute, &prefix);
+                ValuePart::Interpolation(segment)
+                    if let Some(first) = scheme_from_interpolation =>
+                {
+                    self.report_scheme_after_interpolation(first, *segment, attribute, &prefix);
                     ok = false;
                     Context::Attribute
                 }
                 ValuePart::Interpolation(segment) => {
-                    let after_interpolation = matches!(parts[i - 1], ValuePart::Interpolation(_));
+                    let previous = match parts[i - 1] {
+                        ValuePart::Interpolation(previous) => Some(previous),
+                        ValuePart::Literal(_) => None,
+                    };
+                    let after_interpolation = previous.is_some();
                     let earlier = contexts.last().copied();
                     if prefix.contains(['?', '#']) {
                         Context::UrlQuery
@@ -1336,7 +1522,7 @@ impl Parser {
                     {
                         Context::UrlPath
                     } else {
-                        self.ambiguous_url(*segment, attribute, &prefix, after_interpolation);
+                        self.ambiguous_url(*segment, attribute, &prefix, previous);
                         ok = false;
                         Context::Attribute
                     }
@@ -1347,41 +1533,92 @@ impl Parser {
         ok.then_some(contexts)
     }
 
+    /// Reports a slot joined to what's before it in a URL, where its
+    /// value could change the scheme: after fixed text with no `/`, `:`,
+    /// `?` or `#`, or straight after the slot `previous`.
     fn ambiguous_url(
         &mut self,
         segment: usize,
         attribute: &str,
         prefix: &str,
-        after_interpolation: bool,
+        previous: Option<usize>,
     ) {
-        let shape = if after_interpolation {
-            format!("{attribute}=\"{prefix}{{…}}{{…}}\"")
-        } else {
-            format!("{attribute}=\"{prefix}{{…}}\"")
-        };
-        let e = self.error(
+        let shown = self.show_slot(segment);
+        let before = previous.map(|p| self.show_slot(p)).unwrap_or_default();
+        let e = self.slot_error(
             "E0643",
-            format!("an interpolation in a URL where it could change the scheme: `{shape}`"),
-            locate_interpolation(segment),
+            segment,
+            &format!("could change this URL's scheme: `{attribute}=\"{prefix}{before}{shown}\"`"),
             "joined to what comes before it",
         );
-        self.note(e, "A URL interpolation has its scheme checked only when it starts the value, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here its value would be joined to what's before it before the browser reads the scheme.");
-        if after_interpolation {
-            self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + b}}\"`"));
-        } else {
-            self.help(e, &format!("put the whole URL in one interpolation, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{{path}}\"`"));
-        }
+        self.note(e, "A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.");
+        let help = match previous {
+            Some(previous) => self.write_joined_help(previous, segment, attribute, " + "),
+            None if self.is_placeholder(segment) => format!(
+                "fill one placeholder with the whole URL, `{attribute}=\"{{$url}}\"`, or start with a fixed part: `{attribute}=\"/{shown}\"`"
+            ),
+            None => format!(
+                "put the whole URL in one interpolation, `{attribute}=\"{{url}}\"`, or start with a fixed part: `{attribute}=\"/{shown}\"`"
+            ),
+        };
+        self.help(e, &help);
     }
 
-    fn report_scheme_after_interpolation(&mut self, segment: usize, attribute: &str, prefix: &str) {
-        let e = self.error(
+    /// Reports a slot in a URL after the slot `first` and a `:`, which
+    /// together could make a scheme.
+    fn report_scheme_after_interpolation(
+        &mut self,
+        first: usize,
+        segment: usize,
+        attribute: &str,
+        prefix: &str,
+    ) {
+        let (before, shown) = (self.show_slot(first), self.show_slot(segment));
+        let e = self.slot_error(
             "E0643",
-            format!("an interpolation in a URL where it could change the scheme: `{attribute}=\"{{…}}{prefix}{{…}}\"`"),
-            locate_interpolation(segment),
-            "the first interpolation and the `:` after it could make a scheme",
+            segment,
+            &format!("could change this URL's scheme: `{attribute}=\"{before}{prefix}{shown}\"`"),
+            &format!("`{before}` and the `:` after it could make a scheme"),
         );
-        self.note(e, "A URL interpolation has only its own text checked for a scheme. Here the first interpolation and the `:` after it could still make one (`javascript` and `:`), and this interpolation's text would be inside it.");
-        self.help(e, &format!("join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{a + ':' + b}}\"`"));
+        self.note(e, &format!("Only a value's own text is checked for a scheme. Here `{before}` and the `:` after it could still make one (`javascript` and `:`), and `{shown}` would be inside it."));
+        let help = self.write_joined_help(first, segment, attribute, " + ':' + ");
+        self.help(e, &help);
+    }
+
+    /// The help for two slots in a URL that should be one, checked as a
+    /// whole: two interpolations join in one, `{a + b}` (`joiner` between
+    /// them); with a placeholder, one placeholder takes the whole URL.
+    fn write_joined_help(
+        &self,
+        first: usize,
+        second: usize,
+        attribute: &str,
+        joiner: &str,
+    ) -> String {
+        if self.is_placeholder(second) {
+            return format!(
+                "fill one placeholder with the whole URL, which is then checked as a whole: `{attribute}=\"{{$url}}\"`"
+            );
+        }
+        if self.is_placeholder(first) {
+            return format!(
+                "put the whole URL in one interpolation, which is then checked as a whole: `{attribute}=\"{{url}}\"`"
+            );
+        }
+        // An expression is joined as written only when it's a name or a
+        // field path, which `+` can't split.
+        let path = |segment: usize, or: &str| {
+            self.find_short_expression(segment)
+                .filter(|e| {
+                    e.chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                })
+                .unwrap_or_else(|| or.to_string())
+        };
+        let (a, b) = (path(first, "a"), path(second, "b"));
+        format!(
+            "join the parts in one interpolation, which is then checked as a whole: `{attribute}=\"{{{a}{joiner}{b}}}\"`"
+        )
     }
 
     /// Refuses the interpolations in a `<meta content>` when the tag has
@@ -1411,11 +1648,10 @@ impl Parser {
         };
         let http_equiv = http_equiv.clone();
         for segment in std::mem::take(&mut self.meta_content) {
-            let e = self.error(
+            let e = self.slot_error(
                 "E0642",
-                "an interpolation can't be in `content` when the `<meta>` tag has `http-equiv`"
-                    .into(),
-                locate_interpolation(segment),
+                segment,
+                "can't be in `content` when the `<meta>` tag has `http-equiv`",
                 "this is fixed text with `http-equiv`",
             );
             self.secondary(
@@ -1583,10 +1819,10 @@ impl Parser {
         attribute: &str,
     ) -> usize {
         let library = attr.library.name();
-        let e = self.error(
+        let e = self.slot_error(
             "E0656",
-            format!("an interpolation in `{attribute}` could add a filter that runs as JavaScript"),
-            locate_interpolation(segment),
+            segment,
+            &format!("in `{attribute}` could add a filter that runs as JavaScript"),
             &format!("a value with `[` here would start a filter {library} runs as code"),
         );
         self.note(e, &format!("Escaping leaves `[` and `]` alone, and {library} runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run."));
@@ -1626,26 +1862,26 @@ impl Parser {
         let dataset = attr.library.dataset();
         let (message, label) = if json {
             (
-                format!("an interpolation in `{attribute}` could rewrite its JSON"),
+                format!("in `{attribute}` could rewrite its JSON"),
                 format!("{library} reads this attribute as JSON"),
             )
         } else if attr.reading == Reading::Trigger {
             (
-                format!("an interpolation in a filter in `{attribute}` would run as JavaScript"),
+                format!("in a filter in `{attribute}` would run as JavaScript"),
                 format!("{library} runs the filter in `[…]` as code"),
             )
         } else if leading {
             (
-                format!("an interpolation in `{attribute}` would run as JavaScript"),
+                format!("in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code when it starts with `js:`"),
             )
         } else {
             (
-                format!("an interpolation in `{attribute}` would run as JavaScript"),
+                format!("in `{attribute}` would run as JavaScript"),
                 format!("{library} runs this attribute as code"),
             )
         };
-        let e = self.error("E0656", message, locate_interpolation(segment), &label);
+        let e = self.slot_error("E0656", segment, &message, &label);
         let note = if json {
             let (key, sends) = if attribute.to_ascii_lowercase().ends_with("hx-headers") {
                 ("X-Role", "a header")
@@ -1675,13 +1911,14 @@ impl Parser {
             )
         };
         self.note(e, &note);
+        let (data, key) = self.name_data_attribute(segment);
         let help = if json || leading {
             format!(
-                "pass the value in a `data-*` attribute, `data-id=\"{{id}}\"`, and read it with `js:`: `{attribute}='js:\\{{\"id\": this.dataset.id}}'`"
+                "pass the value in a `data-*` attribute, `{data}`, and read it with `js:`: `{attribute}='js:\\{{\"{key}\": this.dataset.{key}}}'`"
             )
         } else {
             format!(
-                "pass the value in a `data-*` attribute, `data-id=\"{{id}}\"`, and read it there as `{dataset}.id`"
+                "pass the value in a `data-*` attribute, `{data}`, and read it there as `{dataset}.{key}`"
             )
         };
         self.help(e, &help);
@@ -1734,52 +1971,60 @@ impl Parser {
     }
 
     fn refused(&mut self, refusal: Refusal, segment: usize, element: &str, attribute: &str) {
-        let at = locate_interpolation(segment);
         match refusal {
             Refusal::Handler => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0637",
-                    format!("an interpolation can't be in an `{attribute}` attribute"),
-                    at,
+                    segment,
+                    &format!("can't be in an `{attribute}` attribute"),
                     "inside an event handler",
                 );
                 self.note(
                     e,
                     "Event-handler attributes are JavaScript; escaping can't make data safe there.",
                 );
-                self.help(e, "put the value in a `data-*` attribute, `data-id=\"{id}\"`, and attach the handler with `addEventListener` in a script that reads `element.dataset.id`");
+                let (data, key) = self.name_data_attribute(segment);
+                self.help(e, &format!("put the value in a `data-*` attribute, `{data}`, and attach the handler with `addEventListener` in a script that reads `element.dataset.{key}`"));
             }
             Refusal::Style => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0638",
-                    "an interpolation can't be in a `style` attribute".into(),
-                    at,
+                    segment,
+                    "can't be in a `style` attribute",
                     "inside CSS",
                 );
                 self.note(
                     e,
                     "A `style` attribute is CSS; escaping can't make data safe there.",
                 );
-                self.help(e, "choose a class instead, `class=\"{(isActive) ? 'active' : ''}\"`, and put the rule in the stylesheet");
+                let help = self.write_class_help(segment);
+                self.help(e, &help);
             }
             Refusal::UrlList => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0640",
-                    format!("an interpolation can't be in the `{attribute}` attribute"),
-                    at,
+                    segment,
+                    &format!("can't be in the `{attribute}` attribute"),
                     "inside a list of URLs",
                 );
-                self.note(e, &format!("`{attribute}` holds a list of URLs, and one interpolation could hold several; each URL needs its own scheme check. Not supported yet."));
+                self.note(e, &format!("`{attribute}` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet."));
                 if attribute.eq_ignore_ascii_case("ping") {
                     // A link has no single-URL attribute to ping one.
                     self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
                 } else {
                     // A `<link>` loads its `href` as the page's own, so
-                    // an interpolation starting it takes a `ResourceUrl`.
-                    let single = if element == "link" {
-                        "`href=\"{url}\"`, `url` a `ResourceUrl`"
+                    // a value starting it takes a `ResourceUrl`.
+                    // What the slot holds is a list, so the help names
+                    // the one URL afresh, in the slot's kind.
+                    let shown = if self.is_placeholder(segment) {
+                        "{$url}"
                     } else {
-                        "`src=\"{url}\"`"
+                        "{url}"
+                    };
+                    let single = if element == "link" {
+                        format!("`href=\"{shown}\"`, holding a `ResourceUrl`")
+                    } else {
+                        format!("`src=\"{shown}\"`")
                     };
                     self.help(
                         e,
@@ -1788,32 +2033,30 @@ impl Parser {
                 }
             }
             Refusal::Srcdoc => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0641",
-                    "an interpolation can't be in a `srcdoc` attribute".into(),
-                    at,
+                    segment,
+                    "can't be in a `srcdoc` attribute",
                     "inside a document in an attribute",
                 );
                 self.note(e, "`srcdoc` is a whole HTML document inside an attribute; markup inside an attribute isn't supported.");
                 self.help(e, "give the iframe a `src` URL instead");
             }
             Refusal::Decoding => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0642",
-                    format!("an interpolation can't be in an `{attribute}` attribute"),
-                    at,
+                    segment,
+                    &format!("can't be in an `{attribute}` attribute"),
                     "this attribute is fixed text",
                 );
                 self.note(e, "`http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.");
                 self.help(e, "write the value in the template");
             }
             Refusal::Interpreter => {
-                let e = self.error(
+                let e = self.slot_error(
                     "E0642",
-                    format!(
-                        "an interpolation can't be in the `{attribute}` attribute of `<{element}>`"
-                    ),
-                    at,
+                    segment,
+                    &format!("can't be in the `{attribute}` attribute of `<{element}>`"),
                     "this attribute is fixed text",
                 );
                 self.note(e, &format!("On `<{element}>`, `{attribute}` chooses how content is loaded or run, so it is fixed text."));
@@ -1828,12 +2071,10 @@ impl Parser {
                     .find(|(name, _)| *name == element)
                     .map_or(element, |(_, svg_name)| *svg_name);
                 let target = attribute.eq_ignore_ascii_case("attributename");
-                let e = self.error(
+                let e = self.slot_error(
                     "E0642",
-                    format!(
-                        "an interpolation can't be in the `{attribute}` attribute of `<{svg_name}>`"
-                    ),
-                    at,
+                    segment,
+                    &format!("can't be in the `{attribute}` attribute of `<{svg_name}>`"),
                     if target {
                         "this chooses what the animation sets"
                     } else {
@@ -1850,6 +2091,15 @@ impl Parser {
                     "write the animation's values in the template, choosing between whole templates if they vary",
                 );
             }
+        }
+    }
+
+    /// The help that moves a value out of CSS into a class: a condition
+    /// choosing it for an interpolation, the class's name for a placeholder.
+    fn write_class_help(&self, segment: usize) -> String {
+        match self.find_placeholder_name(segment) {
+            Some(name) => format!("choose a class instead, `class=\"{{${name}}}\"`, filled with the class's name, and put the rule in the stylesheet"),
+            None => "choose a class instead, `class=\"{(isActive) ? 'active' : ''}\"`, and put the rule in the stylesheet".to_string(),
         }
     }
 
@@ -1938,20 +2188,37 @@ impl Parser {
     /// body, or whose `type` has more than the JSON type in it.
     fn refuse_json_interpolation(&mut self, json: &JsonType, segment: usize, open: Option<Loc>) {
         let (written, named) = (&json.written, json.named);
-        let e = if json.exact {
-            let e = self.error(
+        let e = if self.is_placeholder(segment) {
+            // A placeholder can't be the body either: it's filled with
+            // text, not written as JSON.
+            let e = self.slot_error(
                 "E0635",
-                "an interpolation can only be the whole body of a JSON `<script>`".into(),
-                locate_interpolation(segment),
+                segment,
+                "can't be in a JSON `<script>`",
+                "inside the script",
+            );
+            self.note(e, "Only an interpolation that is the whole body goes in a JSON `<script>`: it's written as JSON from its value as the template is built. A placeholder is filled later, with text.");
+            // That note says why, so the one saying an interpolation's
+            // rules hold for a placeholder, which they don't here, isn't
+            // added.
+            self.placeholder_errors.retain(|&(error, _)| error != e);
+            e
+        } else if json.exact {
+            let e = self.slot_error(
+                "E0635",
+                segment,
+                "can only be in a JSON `<script>` as its whole body",
                 "part of the JSON",
             );
             self.note(e, "An interpolation that is the whole body is written as JSON from its value. In part of the body it would need escaping for whatever JSON is around it, which the template can't tell.");
             e
         } else {
-            let e = self.error(
+            let e = self.slot_error(
                 "E0635",
-                format!("an interpolation can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"),
-                locate_interpolation(segment),
+                segment,
+                &format!(
+                    "can be the body of a JSON `<script>` only when its `type` is exactly `{named}`"
+                ),
                 "inside the script",
             );
             self.note(e, &format!("`type=\"{written}\"` has more than the type in it, and an interpolation is taken as JSON only under the type alone."));
@@ -1964,29 +2231,31 @@ impl Parser {
                 &format!("`<script type=\"{written}\">` opened here"),
             );
         }
-        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make the interpolation the body: `<script type=\"{named}\">{{data}}</script>`"));
+        let data = self
+            .find_placeholder_name(segment)
+            .unwrap_or_else(|| "data".to_string());
+        self.help(e, &format!("build the whole value in Skate, as a record or an array, and make an interpolation of it the body: `<script type=\"{named}\">{{{data}}}</script>`"));
     }
 
-    /// Refuses an interpolation inside `<script>` or `<style>`, opened at
-    /// `open`.
+    /// Refuses an interpolation or placeholder inside `<script>` or
+    /// `<style>`, opened at `open`.
     fn refuse_code_interpolation(&mut self, name: &str, segment: usize, open: Option<Loc>) {
         let (code, what, help) = if name == "script" {
+            let (data, key) = self.name_data_attribute(segment);
             (
                 "E0635",
                 "JavaScript",
-                "put the value in a `data-*` attribute on an element and read it from the script: `<div data-user-id=\"{user.id}\"></div>` and `element.dataset.userId`",
+                format!(
+                    "put the value in a `data-*` attribute on an element and read it from the script: `<div {data}></div>` and `element.dataset.{key}`"
+                ),
             )
         } else {
-            (
-                "E0636",
-                "CSS",
-                "choose a class instead, `class=\"{(isActive) ? 'active' : ''}\"`, and put the rule in the stylesheet",
-            )
+            ("E0636", "CSS", self.write_class_help(segment))
         };
-        let e = self.error(
+        let e = self.slot_error(
             code,
-            format!("an interpolation can't be inside `<{name}>`"),
-            locate_interpolation(segment),
+            segment,
+            &format!("can't be inside `<{name}>`"),
             &format!("inside {what}"),
         );
         if let Some(open) = open {
@@ -1995,10 +2264,10 @@ impl Parser {
         self.note(
             e,
             &format!(
-                "Escaping can't make data safe inside {what}, so interpolations aren't allowed in `<{name}>` yet."
+                "Escaping can't make data safe inside {what}, so no value goes in `<{name}>` yet."
             ),
         );
-        self.help(e, help);
+        self.help(e, &help);
     }
 
     /// At `</`, `ahead` units on: whether `name` follows, then a space,
@@ -2201,16 +2470,17 @@ impl Parser {
                     return;
                 }
                 Some(Unit::Interpolation(segment)) => {
-                    let e = self.error(
+                    let e = self.slot_error(
                         "E0639",
-                        "an interpolation can't be inside a comment".into(),
-                        locate_interpolation(segment),
+                        segment,
+                        "can't be inside a comment",
                         "inside `<!-- … -->`",
                     );
                     self.note(e, "Comments are sent to the browser as written; data in them has no escaping that works for every browser.");
+                    let shown = self.show_slot(segment);
                     self.help(
                         e,
-                        "remove the interpolation, or move it outside the comment",
+                        &format!("remove `{shown}`, or move it outside the comment"),
                     );
                     self.pos += 1;
                     content_start = self.pos;
@@ -2320,10 +2590,10 @@ impl Parser {
                     }
                 }
                 Some(Unit::Interpolation(segment)) => {
-                    let e = self.error(
+                    let e = self.slot_error(
                         "E0639",
-                        "an interpolation can't be inside a doctype".into(),
-                        locate_interpolation(segment),
+                        segment,
+                        "can't be inside a doctype",
                         "inside `<!doctype …>`",
                     );
                     self.note(e, "The doctype is fixed text.");
@@ -2570,16 +2840,17 @@ impl Parser {
                     return;
                 }
                 Some(Unit::Interpolation(segment)) => {
-                    let e = self.error(
+                    let e = self.slot_error(
                         "E0639",
-                        "an interpolation can't be inside a processing instruction".into(),
-                        locate_interpolation(segment),
+                        segment,
+                        "can't be inside a processing instruction",
                         "inside `<? … ?>`",
                     );
                     self.note(e, "A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.");
+                    let shown = self.show_slot(segment);
                     self.help(
                         e,
-                        "remove the interpolation, or move it into an element's text or an attribute value",
+                        &format!("remove `{shown}`, or move it into an element's text or an attribute value"),
                     );
                     self.pos += 1;
                 }
@@ -2634,16 +2905,17 @@ impl Parser {
                     return;
                 }
                 Some(Unit::Interpolation(segment)) => {
-                    let e = self.error(
+                    let e = self.slot_error(
                         "E0639",
-                        "an interpolation can't be inside a CDATA section".into(),
-                        locate_interpolation(segment),
+                        segment,
+                        "can't be inside a CDATA section",
                         "inside `<![CDATA[ … ]]>`",
                     );
                     self.note(e, "A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.");
+                    let shown = self.show_slot(segment);
                     self.help(
                         e,
-                        "move the interpolation out of the CDATA section, into the element's text, where it's escaped",
+                        &format!("move `{shown}` out of the CDATA section, into the element's text, where it's escaped"),
                     );
                     self.pos += 1;
                 }

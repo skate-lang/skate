@@ -2,20 +2,20 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an interpolation can't be inside a CDATA section or a processing instruction, which are sent as written"
 ---
-error[E0639]: an interpolation can't be inside a processing instruction
+error[E0639]: the interpolation `{text}` can't be inside a processing instruction
   ╭▸ src/index.sk8:7:52
   │
 7 │ constant note = (text: string): Xml => xml`<?style {text}?><note><![CDATA[{text}]]></note>`;
   │                                                    ━━━━━━ inside `<? … ?>`
   │
   ├ note: A processing instruction is sent as written; nothing in it is escaped, so a value holding `?>` would end it.
-  ╰ help: remove the interpolation, or move it into an element's text or an attribute value
+  ╰ help: remove `{text}`, or move it into an element's text or an attribute value
 
-error[E0639]: an interpolation can't be inside a CDATA section
+error[E0639]: the interpolation `{text}` can't be inside a CDATA section
   ╭▸ src/index.sk8:7:75
   │
 7 │ constant note = (text: string): Xml => xml`<?style {text}?><note><![CDATA[{text}]]></note>`;
   │                                                                           ━━━━━━ inside `<![CDATA[ … ]]>`
   │
   ├ note: A CDATA section is sent as written; nothing in it is escaped, so a value holding `]]>` would end it.
-  ╰ help: move the interpolation out of the CDATA section, into the element's text, where it's escaped
+  ╰ help: move `{text}` out of the CDATA section, into the element's text, where it's escaped

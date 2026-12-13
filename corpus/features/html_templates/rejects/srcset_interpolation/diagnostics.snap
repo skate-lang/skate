@@ -1,0 +1,12 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "an interpolation can't be in `srcset`, a list of URLs; the help uses one URL in an interpolation"
+---
+error[E0640]: the interpolation `{large}` can't be in the `srcset` attribute
+  ╭▸ src/index.sk8:7:74
+  │
+7 │ constant photo = (large: string): Html => html`<img src="/a.png" srcset="{large} 2x" alt="" />`;
+  │                                                                          ━━━━━━━ inside a list of URLs
+  │
+  ├ note: `srcset` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
+  ╰ help: use one URL in `src="{url}"`, or write the list from fixed URLs

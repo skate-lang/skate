@@ -5,15 +5,28 @@
 use skate_html::{Context, Grammar, HtmlError, Item, Loc, Resource, Segment, parse};
 use std::fmt::Write;
 
-/// Splits `{}` interpolations out of a template written as one string.
+/// Splits `{}` interpolations and `{$}` placeholders out of a template
+/// written as one string. Each is named `{value}` or `{$value}`, as an
+/// error quotes it.
 fn segments(template: &str) -> Vec<Segment<'_>> {
     let mut out = Vec::new();
-    for (i, text) in template.split("{}").enumerate() {
-        if i > 0 {
-            out.push(Segment::Interpolation);
+    let mut rest = template;
+    loop {
+        let next = [rest.find("{}"), rest.find("{$}")]
+            .into_iter()
+            .flatten()
+            .min();
+        let Some(at) = next else { break };
+        out.push(Segment::Text(&rest[..at]));
+        if rest[at..].starts_with("{$}") {
+            out.push(Segment::Placeholder("{$value}"));
+            rest = &rest[at + 3..];
+        } else {
+            out.push(Segment::Interpolation("{value}"));
+            rest = &rest[at + 2..];
         }
-        out.push(Segment::Text(text));
     }
+    out.push(Segment::Text(rest));
     out
 }
 
@@ -58,7 +71,8 @@ fn show_in(template: &str, grammar: Grammar) -> String {
 fn place(segments: &[Segment<'_>], loc: &Loc) -> String {
     match segments[loc.segment] {
         Segment::Text(text) => format!("{:?}", &text[loc.range.clone()]),
-        Segment::Interpolation => format!("interpolation {}", loc.segment),
+        Segment::Interpolation(_) => format!("interpolation {}", loc.segment),
+        Segment::Placeholder(_) => format!("placeholder {}", loc.segment),
     }
 }
 
@@ -286,6 +300,8 @@ fn rejected() {
         "<p title=a\"b'c></p>",
         "<p class={}></p>",
         "<p class=btn-{}></p>",
+        // A placeholder, named as one.
+        "<p class={$}></p>",
         // E0619: a named reference other than XML's five, in text, an
         // attribute value or `<title>`; an invisible character's fix is a
         // numeric reference, and one of XML's five characters its own
@@ -300,12 +316,16 @@ fn rejected() {
         // E0633
         "<{}>x</{}>",
         "<div{}></div>",
+        "<{$}>x</{$}>",
         // E0634
         "<input {} />",
         "<div data-{}=\"x\"></div>",
+        "<input {$} />",
         // E0635, E0636
         "<script>let x = {};</script>",
         "<style>p { color: {}; }</style>",
+        "<script>let x = {$};</script>",
+        "<style>p { color: {$}; }</style>",
         // In SVG and MathML too, where their text is decoded, at any
         // depth; and in HTML's raw text under `<foreignObject>`.
         "<svg><script>var a = \"{}\";</script></svg>",
@@ -324,14 +344,19 @@ fn rejected() {
         "<script type=\"text/json\">{}</script>",
         "<script type=\"module\">{}</script>",
         "<svg><script type=\"application/json\">{}</script></svg>",
+        // A placeholder in part of the body or under a longer type.
+        "<script type=\"application/json\">{\"id\": {$}}</script>",
+        "<script type=\"application/json; charset=utf-8\">{$}</script>",
         // E0624 under `<foreignObject>`, which is HTML again.
         "<svg><foreignObject><div /></foreignObject></svg>",
         // E0637, E0638
         "<button onclick=\"go({})\">x</button>",
+        "<button onclick=\"go({$})\">x</button>",
         // E0656: Alpine's directives and their shorthands, an interpolation
         // in a string or out of one, every interpolation in a tag read in
         // the help on the first; the names in any case.
         "<button x-on:click=\"greet('{}')\">Greet</button>",
+        "<button x-on:click=\"greet('{$}')\">Greet</button>",
         "<div x-data=\"{ count: {}, name: '{}' }\"></div>",
         "<a :href=\"{}\" @click.prevent=\"go('a {}')\">x</a>",
         "<p x-text=\"{}\" x-bind:title=\"`{}`\"></p>",
@@ -358,11 +383,14 @@ fn rejected() {
         "<div data-hx-trigger=\"every {}s\"></div><div data-hx-trigger=\"click[{}]\"></div>",
         "<button DATA-HX-ON:CLICK=\"go('{}')\">x</button>",
         "<p style=\"color: {}\"></p>",
+        "<p style=\"color: {$}\"></p>",
         // E0639
         "<!-- {} -->",
+        "<!-- {$} -->",
         "<!doctype {}>",
         // E0640, E0641, E0642
         "<img srcset=\"{} 2x\" />",
+        "<img srcset=\"{$} 2x\" />",
         "<link rel=\"preload\" as=\"image\" imagesrcset=\"{} 2x\" />",
         "<a ping=\"{}\">x</a>",
         "<area href=\"/a\" ping=\"/track {}\" />",
@@ -387,13 +415,18 @@ fn rejected() {
         "<a href=\" {}\">x</a>",
         "<a href=\"{}{}\">x</a>",
         "<a href=\"{}-{}\">x</a>",
+        "<a href=\"java{$}\">x</a>",
+        "<a href=\"{}{$}\">x</a>",
         // A first interpolation and a `:` could make a scheme.
         "<a href=\"{}:{}\">x</a>",
         "<a href=\"{}x:{}/{}\">x</a>",
+        "<a href=\"{}:{$}\">x</a>",
+        "<a href=\"{$}:{}\">x</a>",
         // E0649: an interpolation after a fixed scheme an interpolation
         // can't be in, in any case, after the spaces and controls a browser
         // strips.
         "<a href=\"javascript:greet('{}')\">x</a>",
+        "<a href=\"javascript:greet('{$}')\">x</a>",
         "<a href=\" \u{1}JavaScript:go({}, {})\">x</a>",
         "<a href=\"java\tscript:{}\">x</a>",
         "<iframe src=\"data:text/html,{}\"></iframe>",
@@ -558,6 +591,7 @@ fn xml_rejected() {
         "<?XML version=\"1.0\"?><feed />",
         // E0611
         "<feed xmlns=\"{}\" />",
+        "<feed xmlns=\"{$}\" />",
         "<feed xmlns:media=\"http://{}/mrss/\" />",
         // E0612
         "<input disabled />",
@@ -577,6 +611,7 @@ fn xml_rejected() {
         "<!--x---><p />",
         // E0639: an interpolation in an instruction or CDATA section.
         "<?style {}?><p><![CDATA[{}]]></p>",
+        "<?style {$}?><p><![CDATA[{$}]]></p>",
         // E0647: an instruction or CDATA section never finished.
         "<p><![CDATA[x</p>",
         "<?style x",

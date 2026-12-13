@@ -1,0 +1,16 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a placeholder that is a whole `'…'` SQL text is refused, with the fix that removes the quotes, since its value is bound as an interpolation's is"
+---
+error[E0660]: the placeholder `{$name}` can't be inside a `'…'` SQL text
+  ╭▸ src/index.sk8:7:56
+  │
+7 │ constant named = sql`SELECT * FROM users WHERE name = '{$name}'`;
+  │                                                        ━━━━━━━ inside quotes
+  │
+  ╰ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
+help: remove the quotes (`skate check --write` can apply this)
+  ╭╴
+7 - constant named = sql`SELECT * FROM users WHERE name = '{$name}'`;
+7 + constant named = sql`SELECT * FROM users WHERE name = {$name}`;
+  ╰╴

@@ -1,0 +1,9 @@
+// feature: a `$` before an interpolation is refused, with the fix that removes it
+// describes: "language/templates"
+// expect: error E0661
+
+import @skate.sql [Sql, sql];
+
+constant user = (id: integer): Sql => sql`SELECT * FROM users WHERE id = ${id}`;
+
+export constant main = (): void => {};

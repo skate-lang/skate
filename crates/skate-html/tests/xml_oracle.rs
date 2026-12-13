@@ -28,7 +28,7 @@ fn render(template: &str, value: &str) -> String {
     let mut segments = Vec::new();
     for (i, text) in template.split("{}").enumerate() {
         if i > 0 {
-            segments.push(Segment::Interpolation);
+            segments.push(Segment::Interpolation("{value}"));
         }
         segments.push(Segment::Text(text));
     }
@@ -110,7 +110,7 @@ fn a_whole_attribute_is_left_out_for_null_and_shows_a_boolean() {
     let mut segments = Vec::new();
     for (i, text) in template.split("{}").enumerate() {
         if i > 0 {
-            segments.push(Segment::Interpolation);
+            segments.push(Segment::Interpolation("{value}"));
         }
         segments.push(Segment::Text(text));
     }

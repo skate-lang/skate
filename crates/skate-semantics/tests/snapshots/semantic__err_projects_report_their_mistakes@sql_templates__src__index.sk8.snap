@@ -3,7 +3,7 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/sql_templates/src/index.sk8
 ---
-error[E0660]: an interpolation can't be inside a `'…'` SQL text
+error[E0660]: the interpolation `{name}` can't be inside a `'…'` SQL text
    ╭▸ src/index.sk8:15:57
    │
 15 │ constant quoted = sql`SELECT * FROM users WHERE name = '{name}'`;
@@ -16,16 +16,16 @@ help: remove the quotes (`skate check --write` can apply this)
 15 + constant quoted = sql`SELECT * FROM users WHERE name = {name}`;
    ╰╴
 
-error[E0660]: an interpolation can't be inside a `'…'` SQL text
+error[E0660]: the interpolation `{name}` can't be inside a `'…'` SQL text
    ╭▸ src/index.sk8:16:59
    │
 16 │ constant like = sql`SELECT * FROM users WHERE name LIKE '%{name}%'`;
    │                                                           ━━━━━━ inside quotes
    │
    ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
-   ╰ help: put the whole value in the interpolation, built in Skate: `LIKE {`%{term}%`}`
+   ╰ help: put the whole value in the interpolation, built in Skate: `LIKE {`%{name}%`}`
 
-error[E0661]: `$` before an interpolation in a SQL template
+error[E0661]: `$` before the interpolation `{name}` in a SQL template
    ╭▸ src/index.sk8:17:56
    │
 17 │ constant dollar = sql`SELECT * FROM users WHERE name = ${name}`;
@@ -38,7 +38,7 @@ help: remove the `$` (`skate check --write` can apply this)
 17 + constant dollar = sql`SELECT * FROM users WHERE name = {name}`;
    ╰╴
 
-error[E0663]: an interpolation is only part of a `"…"` identifier
+error[E0663]: the interpolation `{name}` is only part of a `"…"` identifier
    ╭▸ src/index.sk8:18:37
    │
 18 │ constant partial = sql`SELECT "user_{name}" FROM users`;
@@ -47,25 +47,25 @@ error[E0663]: an interpolation is only part of a `"…"` identifier
    ├ note: An identifier from an interpolation is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
    ╰ help: make the interpolation the whole identifier, built in Skate: `"{prefix + name}"`
 
-error[E0664]: an interpolation can't be inside a SQL comment
+error[E0664]: the interpolation `{name}` can't be inside a SQL comment
    ╭▸ src/index.sk8:19:36
    │
 19 │ constant comment = sql`SELECT 1 -- {name}`;
    │                                    ━━━━━━ inside a comment
    │
    ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
-   ╰ help: move the interpolation out of the comment, or remove it
+   ╰ help: move `{name}` out of the comment, or remove it
 
-error[E0665]: a placeholder can't be an identifier
+error[E0665]: the placeholder `{$column}` can't be an identifier
    ╭▸ src/index.sk8:20:40
    │
 20 │ constant placeholderName = sql`SELECT "{$column}" FROM users`;
    │                                        ━━━━━━━━━ inside `"…"`
    │
-   ├ note: An identifier from an interpolation is quoted as a whole, with any `"` in it doubled, so it can only ever be one name.
+   ├ note: A placeholder's value is bound as a parameter, and a parameter can't name a table or a column. A name chosen when the query is built goes in an interpolation, quoted as a whole.
    ╰ help: use an interpolation for a name chosen when the query is built: `"{column}"`
 
-error[E0665]: a placeholder can't be a sort direction
+error[E0665]: the placeholder `{$direction}` can't be a sort direction
    ╭▸ src/index.sk8:21:71
    │
 21 │ constant placeholderDirection = sql`SELECT * FROM users ORDER BY name {$direction}`;
@@ -101,16 +101,16 @@ error[E0668]: `$1` in a SQL template
    ├ note: Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.
    ╰ help: put the value in an interpolation: `WHERE id = {id}`
 
-error[E0664]: an interpolation can't be inside a SQL comment
+error[E0664]: the interpolation `{name}` can't be inside a SQL comment
    ╭▸ src/index.sk8:28:54
    │
 28 │ constant nested = sql`SELECT 1 /* outer /* inner */ "{name}" */`;
    │                                                      ━━━━━━ inside a comment
    │
    ├ note: A comment is never run, so a value there does nothing; it would only look as if it did.
-   ╰ help: move the interpolation out of the comment, or remove it
+   ╰ help: move `{name}` out of the comment, or remove it
 
-error[E0660]: an interpolation can't be inside a SQL text
+error[E0660]: the interpolation `{name}` can't be inside a SQL text
    ╭▸ src/index.sk8:29:66
    │
 29 │ constant escaped = sql`SELECT * FROM users WHERE name = E'it\\'s {name}'`;
@@ -119,7 +119,7 @@ error[E0660]: an interpolation can't be inside a SQL text
    ├ note: Values are bound as parameters, never written into the SQL text, so a value can't break out of the quotes. A bound value is already text to SQL: it needs no quotes.
    ╰ help: put the whole value in the interpolation, built in Skate
 
-error[E0660]: an interpolation can't be inside a SQL text
+error[E0660]: the interpolation `{name}` can't be inside a SQL text
    ╭▸ src/index.sk8:30:39
    │
 30 │ constant dollarQuoted = sql`SELECT $$ {name} $$`;
