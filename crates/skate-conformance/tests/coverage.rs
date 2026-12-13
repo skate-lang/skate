@@ -9,42 +9,60 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use skate_conformance::{list_corpora, list_emitted_ops, list_node_kinds};
+use skate_conformance::{
+    UNRUNNABLE_IR_NODES, list_corpora, list_emitted_ops, list_ir_node_names, list_ir_nodes,
+    list_node_kinds,
+};
 
-/// Node kinds reached per stage, and instructions emitted per stage.
+/// What each stage's corpus reaches: node kinds of the grammar, forms of
+/// IR node, and instructions emitted.
 ///
 /// Instructions are counted per stage for a reason: an instruction a
 /// *feature* case compiles to is one that case also runs, because a
 /// feature case is executed as its fourth stage. So emitted-by-features
 /// is executed-by-a-test, and the fourth coverage set needs no counter
-/// in the interpreter loop.
-type Measured = (
-    BTreeMap<&'static str, BTreeSet<&'static str>>,
-    BTreeMap<&'static str, BTreeSet<String>>,
-);
+/// in the interpreter loop. The same holds for an IR node.
+#[derive(Default)]
+struct Measured {
+    kinds: BTreeMap<&'static str, BTreeSet<&'static str>>,
+    ir: BTreeMap<&'static str, BTreeSet<&'static str>>,
+    ops: BTreeMap<&'static str, BTreeSet<String>>,
+}
+
+/// What one project or file reaches.
+#[derive(Default)]
+struct Reached {
+    kinds: BTreeSet<&'static str>,
+    ir: BTreeSet<&'static str>,
+    ops: BTreeSet<String>,
+}
 
 /// One of the checks over a measurement, which panics when it fails.
 type Check = fn(&Measured);
 
-///
 /// Measured once, a project per core, for every check below.
 fn measure() -> Measured {
-    let mut kinds: BTreeMap<&'static str, BTreeSet<&'static str>> = BTreeMap::new();
-    let mut ops: BTreeMap<&'static str, BTreeSet<String>> = BTreeMap::new();
+    let mut measured = Measured::default();
     let mut projects: Vec<(&'static str, PathBuf)> = Vec::new();
     for (stage, paths) in list_corpora() {
-        kinds.entry(stage).or_default();
-        ops.entry(stage).or_default();
+        measured.kinds.entry(stage).or_default();
+        measured.ir.entry(stage).or_default();
+        measured.ops.entry(stage).or_default();
         projects.extend(paths.into_iter().map(|path| (stage, path)));
     }
-    let measured = skate_conformance::run_on_every_core(&projects, |(_, path)| measure_one(path));
-    for ((stage, path), reached) in projects.iter().zip(measured) {
-        let (seen, emitted) =
+    let reached = skate_conformance::run_on_every_core(&projects, |(_, path)| measure_one(path));
+    for ((stage, path), reached) in projects.iter().zip(reached) {
+        let reached =
             reached.unwrap_or_else(|| panic!("{}: measuring it panicked", path.display()));
-        kinds.entry(stage).or_default().extend(seen);
-        ops.entry(stage).or_default().extend(emitted);
+        measured
+            .kinds
+            .entry(stage)
+            .or_default()
+            .extend(reached.kinds);
+        measured.ir.entry(stage).or_default().extend(reached.ir);
+        measured.ops.entry(stage).or_default().extend(reached.ops);
     }
-    (kinds, ops)
+    measured
 }
 
 /// Every check over one measurement, each reporting its own failure so
@@ -52,13 +70,14 @@ fn measure() -> Measured {
 ///
 /// One test rather than one per check because a runner that gives each
 /// test its own process (cargo-nextest) would measure the corpora once
-/// per test: four times the suite's costliest work.
+/// per test: five times the suite's costliest work.
 #[test]
 fn the_corpora_reach_every_element() {
     let measured = measure();
-    let checks: [(&str, Check); 4] = [
+    let checks: [(&str, Check); 5] = [
         ("every node kind has a feature case", check_node_kinds),
-        ("every instruction is emitted", check_instructions),
+        ("every IR node has a feature case", check_ir_nodes),
+        ("every instruction has a feature case", check_instructions),
         ("no waiver is stale", check_waivers),
         ("the coverage matrix", snapshot_matrix),
     ];
@@ -77,22 +96,25 @@ fn the_corpora_reach_every_element() {
     );
 }
 
-/// The node kinds one project or file reaches, and the instructions it
-/// compiles to: none for a project that doesn't load or check cleanly.
-fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
-    let mut seen = BTreeSet::new();
+/// The node kinds one project or file reaches, and the IR nodes and
+/// instructions it compiles to: none of those for a project that
+/// doesn't load or check cleanly.
+fn measure_one(path: &Path) -> Reached {
+    let mut reached = Reached::default();
     if path.extension().is_some_and(|e| e == "sk8") {
         let text = std::fs::read_to_string(path).unwrap();
-        seen.extend(list_node_kinds(&text));
-        return (seen, BTreeSet::new());
+        reached.kinds.extend(list_node_kinds(&text));
+        return reached;
     }
     let project = skate_semantics::Project::load_case(path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     let Ok(program) = skate_semantics::Program::load(&project) else {
-        return (seen, BTreeSet::new());
+        return reached;
     };
     for info in program.infos.iter().filter(|info| !info.is_std) {
-        seen.extend(list_node_kinds(&program.files.get(info.id).text));
+        reached
+            .kinds
+            .extend(list_node_kinds(&program.files.get(info.id).text));
     }
     let analysis = skate_semantics::analyze(&program);
     if analysis
@@ -100,9 +122,11 @@ fn measure_one(path: &Path) -> (BTreeSet<&'static str>, BTreeSet<String>) {
         .iter()
         .any(|d| d.level == skate_diagnostics::Level::Error)
     {
-        return (seen, BTreeSet::new());
+        return reached;
     }
-    (seen, list_emitted_ops(&program, &analysis))
+    reached.ir = list_ir_nodes(&program, &analysis);
+    reached.ops = list_emitted_ops(&program, &analysis);
+    reached
 }
 
 /// One line per waiver: `<stage> <element> -- <reason>`.
@@ -132,20 +156,21 @@ fn read_allowlist() -> BTreeMap<(String, String), String> {
 }
 
 /// The gate is the feature corpus, because a case there is run through
-/// all four stages: if it reaches every node kind, then every kind is
-/// parsed, checked, compiled and executed. The other corpora exist for
+/// all four stages: if it reaches every node kind and keyword, then each
+/// is parsed, checked, compiled, and executed. The other corpora exist for
 /// their own stage's purpose and are reported, not gated — demanding
 /// that the checker's diagnostic corpus also contain every form would
 /// be busywork, and it was never the hole.
-fn check_node_kinds((kinds, _): &Measured) {
-    let seen = kinds.get("features").expect("the feature corpus");
-    let waived = read_allowlist();
-    let gaps: Vec<String> = skate_syntax::SyntaxKind::NODES
+fn check_node_kinds(measured: &Measured) {
+    let names: Vec<String> = skate_syntax::SyntaxKind::NODES
         .iter()
+        .chain(skate_syntax::SyntaxKind::KEYWORDS)
         .map(|kind| format!("{kind:?}"))
-        .filter(|name| !seen.contains(name.as_str()))
-        .filter(|name| !waived.contains_key(&("features".to_string(), name.clone())))
         .collect();
+    let seen = measured.kinds.get("features").expect("the feature corpus");
+    let gaps = find_gaps("features", names.iter().map(String::as_str), |name| {
+        seen.contains(name)
+    });
     assert!(
         gaps.is_empty(),
         "no case in corpus/features reaches these, so nothing proves they \
@@ -155,40 +180,87 @@ fn check_node_kinds((kinds, _): &Measured) {
     );
 }
 
-fn check_instructions((_, ops): &Measured) {
-    let all: BTreeSet<&String> = ops.values().flatten().collect();
-    let waived = read_allowlist();
-    let gaps: Vec<&str> = skate_bytecode::Op::NAMES
+/// Gated on the feature corpus for the same reason as the node kinds: a
+/// form of IR node a feature case lowers to is one it emits and runs,
+/// where one only `corpus/semantic/ok` reaches is emitted and never run.
+fn check_ir_nodes(measured: &Measured) {
+    let names = list_ir_node_names();
+    let mut repeated: Vec<&str> = names
         .iter()
         .copied()
-        .filter(|name| !all.contains(&name.to_string()))
-        .filter(|name| !waived.contains_key(&("emit".to_string(), (*name).to_string())))
+        .filter(|name| names.iter().filter(|other| *other == name).count() > 1)
         .collect();
+    repeated.dedup();
+    assert!(
+        repeated.is_empty(),
+        "these name more than one form of IR node, so a case reaching \
+         either would cover both: {repeated:?}"
+    );
+    let seen = measured.ir.get("features").expect("the feature corpus");
+    let gaps = find_gaps(
+        "ir",
+        names
+            .iter()
+            .copied()
+            .filter(|name| !UNRUNNABLE_IR_NODES.contains(name)),
+        |name| seen.contains(name),
+    );
     assert!(
         gaps.is_empty(),
-        "the compiler never emits these in any corpus project: {gaps:?}\n\n\
+        "no case in corpus/features lowers to these, so nothing proves \
+         they're emitted and run:\n{}\n\nWrite a case, or waive it in \
+         corpus/features/not-covered.txt with a reason.",
+        gaps.join("\n")
+    );
+}
+
+/// Gated on the feature corpus too: an instruction a feature case emits
+/// is one it runs, where one only another corpus emits is never run.
+fn check_instructions(measured: &Measured) {
+    let seen = measured.ops.get("features").expect("the feature corpus");
+    let gaps = find_gaps("emit", skate_bytecode::Op::NAMES.iter().copied(), |name| {
+        seen.contains(name)
+    });
+    assert!(
+        gaps.is_empty(),
+        "no case in corpus/features compiles to these, so nothing proves \
+         they run: {gaps:?}\n\n\
          Write a case, or waive it in corpus/features/not-covered.txt with a reason."
     );
+}
+
+/// The names `covered` refuses and the allowlist doesn't waive for
+/// `stage`.
+fn find_gaps<'a>(
+    stage: &str,
+    names: impl Iterator<Item = &'a str>,
+    covered: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let waived = read_allowlist();
+    names
+        .filter(|name| !covered(name))
+        .filter(|name| !waived.contains_key(&(stage.to_string(), (*name).to_string())))
+        .map(str::to_string)
+        .collect()
 }
 
 /// A waiver that is no longer needed has to go, so the list can only
 /// shrink: without this, a gap recorded once would outlive the feature
 /// being covered and the suite would stay green while the hole closed
 /// invisibly.
-fn check_waivers((kinds, ops): &Measured) {
+fn check_waivers(measured: &Measured) {
+    let features = "features";
     let mut stale: Vec<String> = Vec::new();
     for ((stage, element), _) in read_allowlist() {
-        let covered = if stage == "emit" {
-            ops.values().any(|seen| seen.contains(&element))
-        } else {
-            kinds
-                .get(stage.as_str())
-                .is_some_and(|seen| seen.contains(element.as_str()))
+        let covered = match stage.as_str() {
+            "features" => measured.kinds[features].contains(element.as_str()),
+            "ir" => measured.ir[features].contains(element.as_str()),
+            "emit" => measured.ops[features].contains(&element),
+            _ => panic!(
+                "corpus/features/not-covered.txt: `{stage} {element}` names no \
+                 gated stage: `features`, `ir` or `emit`"
+            ),
         };
-        // Only the gated stages can go stale; the rest are reported.
-        if stage != "emit" && stage != "features" {
-            continue;
-        }
         if covered {
             stale.push(format!("{stage} {element}"));
         }
@@ -202,21 +274,42 @@ fn check_waivers((kinds, ops): &Measured) {
 }
 
 /// The readable answer to "how much of the language is tested": kinds
-/// reached per stage, instructions emitted, and what is waived.
-fn snapshot_matrix((kinds, ops): &Measured) {
+/// and IR nodes reached per stage, instructions emitted, and what is
+/// waived.
+fn snapshot_matrix(measured: &Measured) {
     use std::fmt::Write as _;
     let waived = read_allowlist();
     let total = skate_syntax::SyntaxKind::NODES.len();
     let mut out = String::new();
-    for (stage, seen) in kinds {
+    for (stage, seen) in &measured.kinds {
         let reached = skate_syntax::SyntaxKind::NODES
             .iter()
             .filter(|kind| seen.contains(format!("{kind:?}").as_str()))
             .count();
         let _ = writeln!(out, "{stage}: {reached}/{total} node kinds");
     }
+    let keywords = skate_syntax::SyntaxKind::KEYWORDS.len();
+    let _ = writeln!(out);
+    for (stage, seen) in &measured.kinds {
+        let reached = skate_syntax::SyntaxKind::KEYWORDS
+            .iter()
+            .filter(|kind| seen.contains(format!("{kind:?}").as_str()))
+            .count();
+        let _ = writeln!(out, "{stage}: {reached}/{keywords} keywords");
+    }
+    let forms: Vec<&str> = list_ir_node_names()
+        .into_iter()
+        .filter(|name| !UNRUNNABLE_IR_NODES.contains(name))
+        .collect();
+    let _ = writeln!(out);
+    // A file of the parse corpus is never lowered: only the stages of
+    // projects have IR to count.
+    for (stage, seen) in measured.ir.iter().filter(|(_, seen)| !seen.is_empty()) {
+        let reached = forms.iter().filter(|name| seen.contains(*name)).count();
+        let _ = writeln!(out, "{stage}: {reached}/{} IR nodes", forms.len());
+    }
     let instructions = skate_bytecode::Op::NAMES.len();
-    let all: BTreeSet<&String> = ops.values().flatten().collect();
+    let all: BTreeSet<&String> = measured.ops.values().flatten().collect();
     let _ = writeln!(
         out,
         "\nevery corpus: {}/{instructions} instructions",
@@ -227,7 +320,7 @@ fn snapshot_matrix((kinds, ops): &Measured) {
     let _ = writeln!(
         out,
         "run by a feature case: {}/{instructions} instructions",
-        ops.get("features").map_or(0, BTreeSet::len)
+        measured.ops.get("features").map_or(0, BTreeSet::len)
     );
     let _ = writeln!(out, "\nwaived ({}):", waived.len());
     for ((stage, element), reason) in &waived {

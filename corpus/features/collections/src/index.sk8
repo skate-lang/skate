@@ -1,6 +1,6 @@
-// feature: arrays, maps and sets: transforming, searching, growing, shrinking and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order
+// feature: arrays, maps, and sets: transforming, searching, growing, shrinking, and sorting, and a map's `keys` and `values` and a set's `values`, properties a `for` goes through in insertion order, as it goes through a set itself
 // describes: "language/collections"
-// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/9,2,1/1,2,9/b9,a2,c2,d1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba' }
+// expect: { grown: '1,2,3/3/1,2', maps: '2/1.75/true/false', searched: '4/1/null/true', sets: '3/true/4/1/true', setsCompare: 'true/false', sorted: 'ada,bo,cy/9,2,1/1,2,9/b9,a2,c2,d1', transformed: '2,4,6/2/12', walked: 'tea;cake;/4.00/ba/cab' }
 
 // `join` is a `self` function of `string[]`, so numbers are shown
 // first: an interpolation shows one number, not a list of them.
@@ -104,7 +104,9 @@ constant setsCompare = (): string => {
 // `keys` and `values` are properties, each an `Iterator` that a `for`
 // goes through in insertion order: the keys in the order they were
 // first set (not sorted, which would put `cake` first), and the values
-// as they are now (`tea`'s second price, not its first).
+// as they are now (`tea`'s second price, not its first). A `for` goes
+// through a set itself the same way, each value once, in the order it
+// was first added: not sorted (`abc`), and not with the repeat (`cacb`).
 constant walked = (): string => {
     mutable prices = Map({ tea: 1.50 });
     prices.set('cake', 2.25);
@@ -121,7 +123,11 @@ constant walked = (): string => {
     for (constant tag in Set(['b', 'a', 'b']).values) {
         tags = tags + tag;
     }
-    return `{keys}/{total}/{tags}`;
+    mutable letters = '';
+    for (constant letter in Set(['c', 'a', 'c', 'b'])) {
+        letters = letters + letter;
+    }
+    return `{keys}/{total}/{tags}/{letters}`;
 };
 
 export constant main = (): {

@@ -98,7 +98,16 @@ fn index.walked(): string {
         let tag%9: string = iterator_next(iterator%8)
         tags%7 = add(tags%7, tag%9)
     }
-    return add(add(add(add(keys%1, "/"), to_text(total%4)), "/"), tags%7)
+    let mutable letters%10: string = ""
+    let iterator%11: Iterator<string> = iterate(set_from(["c", "a", "c", "b"]: string[]))
+    loop {
+        if iterator_done(iterator%11) {
+            break
+        }
+        let letter%12: string = iterator_next(iterator%11)
+        letters%10 = add(letters%10, letter%12)
+    }
+    return add(add(add(add(add(add(keys%1, "/"), to_text(total%4)), "/"), tags%7), "/"), letters%10)
 }
 
 fn index.main(): { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string } {

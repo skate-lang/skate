@@ -44,7 +44,8 @@ Nothing in the workspace depends on it.
 It sits beside the pipeline, not in it. It depends on every pipeline
 crate to drive the stages itself:
 
-- `skate-syntax` — `parse`, and `SyntaxKind::NODES` for coverage;
+- `skate-syntax` — `parse`, and `SyntaxKind::NODES` and `KEYWORDS`
+  for coverage;
 - `skate-semantics` — `Project::load_case`, `Program::load`,
   `analyze`, `ir::pretty_files`, `STD_FILES` and `docs::file_id`;
 - `skate-compile` — `compile`;
@@ -70,7 +71,7 @@ Which harness reads which part:
 |---|---|---|---|
 | `corpus/ok/` | loose `.sk8` files | `skate-syntax` `tests/corpus.rs`; `skate-format` (`src/tests.rs`); `skate-check` `tests/check.rs` and `tests/format.rs`; coverage's `parse` stage | parses with no errors (tree snapshotted); formatter is stable and keeps comments |
 | `corpus/err/` | loose `.sk8` files | `skate-syntax` `tests/corpus.rs`; `skate-check` `tests/check.rs` | the parser's diagnostics and tree, snapshotted |
-| `corpus/semantic/ok/<project>/` | projects | `skate-semantics` `tests/semantic.rs`; `skate-compile` `tests/compile.rs`; coverage's `check` stage | no errors, nothing poisoned, IR snapshotted; compiles, verifies, disassembly snapshotted; every IR node reached |
+| `corpus/semantic/ok/<project>/` | projects | `skate-semantics` `tests/semantic.rs`; `skate-compile` `tests/compile.rs`; coverage's `check` stage | no errors, nothing poisoned, IR snapshotted; compiles, verifies, disassembly snapshotted |
 | `corpus/semantic/err/<project>/` | projects, first line `// expect: E0304, E0402` | `skate-semantics` `tests/semantic.rs` | exactly the declared codes; diagnostics snapshotted |
 | `corpus/vm/ok/<case>/` | projects with `expect.txt` | `skate-program` `tests/programs.rs`; coverage's `run` stage | `main` renders exactly `expect.txt`, from source and from a `.sk8r` |
 | `corpus/vm/err/<case>/`, `corpus/vm/limits/<case>/` | projects | `skate-program` `tests/programs.rs` | the error that stops the load or run (under small limits for `limits/`), snapshotted |
@@ -149,7 +150,10 @@ one (absent today, which means no waivers).
      `read_contents` (`contents.toml`), `read_pages`, `Page`,
      `Heading`, `list_documented_ids`, `list_generated_pages`;
    - coverage: `list_corpora`, `list_node_kinds`, `find_kind_name`,
-     `list_emitted_ops`.
+     `list_emitted_ops`, `list_ir_nodes`, `list_ir_node_names`
+     (the forms of IR node, named by exhaustive matches in
+     `name_forms!`, so a new IR variant doesn't build until it's
+     named), and `UNRUNNABLE_IR_NODES`.
 2. **`tests/features.rs`** — the four stages. `cases_parse_to_their_tree`
    and `cases_check_compile_and_run` (one test for the three later
    stages, so each case is analysed once). `check_cases` collects every
@@ -159,10 +163,12 @@ one (absent today, which means no waivers).
    expectation), `the_formatter_leaves_every_case_as_it_found_it`, and
    `a_case_without_a_skate_toml_runs_at_every_stage`.
 3. **`tests/coverage.rs`** — `the_corpora_reach_every_element`: every
-   node kind in `SyntaxKind::NODES` is reached by a feature case that
-   runs (rejections don't count); every `Op` name is emitted by some
-   corpus; no waiver in `not-covered.txt` is stale; and the coverage
-   matrix (`tests/snapshots/coverage__the_coverage_matrix.snap`).
+   node kind and keyword in `SyntaxKind::NODES` and `KEYWORDS`, every
+   form of IR node, and every
+   `Op` name is reached by a feature case that runs (rejections and
+   refused cases don't count); no waiver in `not-covered.txt` is stale;
+   and the coverage matrix
+   (`tests/snapshots/coverage__the_coverage_matrix.snap`).
 4. **The property sweeps**, which need no hand-written expected values:
    - `tests/sweep.rs` — every guarded operation against every kind of
      type, both axes derived from the checker's source (`TypeKind`

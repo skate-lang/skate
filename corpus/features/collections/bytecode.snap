@@ -369,118 +369,140 @@ fn index.setsCompare (src/index.sk8) params=0 captures=0 frame=10
    26  ConcatStr r2, r3, r6                 ; 101:12
    27  Return r2
 
-fn index.walked (src/index.sk8) params=0 captures=0 frame=17
+fn index.walked (src/index.sk8) params=0 captures=0 frame=23
     ; () => string
-    ; r0=prices r1=keys r2=iterator r3=key r4=total r5=iterator r6=price r7=tags r8=iterator r9=tag
-    0  LoadConst r12, 1.50d                 ; 109:33
-    1  MakeRecord r10, { tea: decimal }, r12 ; 109:26
-    2  LoadConst r11, type { tea: decimal }
-    3  CallNative r10, native map_from_record, 2 ; 109:22
-    4  Move r0, r10
-    5  LoadConst r12, "cake"                ; 110:16
-    6  LoadConst r13, 2.25d                 ; 110:24
-    7  Move r11, r0                         ; 110:5
-    8  Call r11, @skate.map.Map.set         ; 110:12
-    9  Move r0, r12
-   10  Move r10, r11
-   11  LoadConst r12, "tea"                 ; 111:16
-   12  LoadConst r13, 1.75d                 ; 111:23
-   13  Move r11, r0                         ; 111:5
-   14  Call r11, @skate.map.Map.set         ; 111:12
-   15  Move r0, r12
-   16  Move r10, r11
-   17  LoadConst r1, ""                     ; 112:20
-   18  Copy r10, r0                         ; 113:26
-   19  Call r10, @skate.map.Map.keys        ; 113:33
-   20  Move r2, r10
-   21  Copy r11, r2                         ; 113:5
-   22  CallNative r11, native iterator_done, 1
-   23  Move r10, r11
-   24  JumpIfTrue r10, -> 32
-   25  Copy r10, r2
-   26  CallNative r10, native iterator_next, 1
-   27  Move r3, r10
-   28  ConcatStr r10, r1, r3                ; 114:16
-   29  LoadConst r11, ";"                   ; 114:29
-   30  ConcatStr r1, r10, r11               ; 114:16
+    ; r0=prices r1=keys r2=iterator r3=key r4=total r5=iterator r6=price r7=tags r8=iterator r9=tag r10=letters r11=iterator r12=letter
+    0  LoadConst r15, 1.50d                 ; 111:33
+    1  MakeRecord r13, { tea: decimal }, r15 ; 111:26
+    2  LoadConst r14, type { tea: decimal }
+    3  CallNative r13, native map_from_record, 2 ; 111:22
+    4  Move r0, r13
+    5  LoadConst r15, "cake"                ; 112:16
+    6  LoadConst r16, 2.25d                 ; 112:24
+    7  Move r14, r0                         ; 112:5
+    8  Call r14, @skate.map.Map.set         ; 112:12
+    9  Move r0, r15
+   10  Move r13, r14
+   11  LoadConst r15, "tea"                 ; 113:16
+   12  LoadConst r16, 1.75d                 ; 113:23
+   13  Move r14, r0                         ; 113:5
+   14  Call r14, @skate.map.Map.set         ; 113:12
+   15  Move r0, r15
+   16  Move r13, r14
+   17  LoadConst r1, ""                     ; 114:20
+   18  Copy r13, r0                         ; 115:26
+   19  Call r13, @skate.map.Map.keys        ; 115:33
+   20  Move r2, r13
+   21  Copy r14, r2                         ; 115:5
+   22  CallNative r14, native iterator_done, 1
+   23  Move r13, r14
+   24  JumpIfTrue r13, -> 32
+   25  Copy r13, r2
+   26  CallNative r13, native iterator_next, 1
+   27  Move r3, r13
+   28  ConcatStr r13, r1, r3                ; 116:16
+   29  LoadConst r14, ";"                   ; 116:29
+   30  ConcatStr r1, r13, r14               ; 116:16
    31  Jump -> 21
-   32  LoadConst r4, 0.00d                  ; 116:21
-   33  Move r10, r0                         ; 117:28
-   34  Call r10, @skate.map.Map.values      ; 117:35
-   35  Move r5, r10
-   36  Copy r11, r5                         ; 117:5
-   37  CallNative r11, native iterator_done, 1
-   38  Move r10, r11
-   39  JumpIfTrue r10, -> 45
-   40  Copy r10, r5
-   41  CallNative r10, native iterator_next, 1
-   42  Move r6, r10
-   43  AddDec r4, r4, r6                    ; 118:17
+   32  LoadConst r4, 0.00d                  ; 118:21
+   33  Move r13, r0                         ; 119:28
+   34  Call r13, @skate.map.Map.values      ; 119:35
+   35  Move r5, r13
+   36  Copy r14, r5                         ; 119:5
+   37  CallNative r14, native iterator_done, 1
+   38  Move r13, r14
+   39  JumpIfTrue r13, -> 45
+   40  Copy r13, r5
+   41  CallNative r13, native iterator_next, 1
+   42  Move r6, r13
+   43  AddDec r4, r4, r6                    ; 120:17
    44  Jump -> 36
-   45  LoadConst r7, ""                     ; 120:20
-   46  LoadConst r12, "b"                   ; 121:31
-   47  LoadConst r13, "a"                   ; 121:36
-   48  LoadConst r14, "b"                   ; 121:41
-   49  MakeArray r11, r12, 3                ; 121:30
-   50  CallNative r11, native set_from, 1   ; 121:26
-   51  Move r10, r11
-   52  Call r10, @skate.set.Set.values      ; 121:47
-   53  Move r8, r10
-   54  Copy r11, r8                         ; 121:5
-   55  CallNative r11, native iterator_done, 1
-   56  Move r10, r11
-   57  JumpIfTrue r10, -> 63
-   58  Copy r10, r8
-   59  CallNative r10, native iterator_next, 1
-   60  Move r9, r10
-   61  ConcatStr r7, r7, r9                 ; 122:16
+   45  LoadConst r7, ""                     ; 122:20
+   46  LoadConst r15, "b"                   ; 123:31
+   47  LoadConst r16, "a"                   ; 123:36
+   48  LoadConst r17, "b"                   ; 123:41
+   49  MakeArray r14, r15, 3                ; 123:30
+   50  CallNative r14, native set_from, 1   ; 123:26
+   51  Move r13, r14
+   52  Call r13, @skate.set.Set.values      ; 123:47
+   53  Move r8, r13
+   54  Copy r14, r8                         ; 123:5
+   55  CallNative r14, native iterator_done, 1
+   56  Move r13, r14
+   57  JumpIfTrue r13, -> 63
+   58  Copy r13, r8
+   59  CallNative r13, native iterator_next, 1
+   60  Move r9, r13
+   61  ConcatStr r7, r7, r9                 ; 124:16
    62  Jump -> 54
-   63  LoadConst r14, "/"                   ; 124:12
-   64  ConcatStr r13, r1, r14
-   65  ToText r15, r4, decimal              ; 124:21
-   66  ConcatStr r12, r13, r15              ; 124:12
-   67  LoadConst r16, "/"
-   68  ConcatStr r11, r12, r16
-   69  ConcatStr r10, r11, r7
-   70  Return r10
+   63  LoadConst r10, ""                    ; 126:23
+   64  LoadConst r15, "c"                   ; 127:34
+   65  LoadConst r16, "a"                   ; 127:39
+   66  LoadConst r17, "c"                   ; 127:44
+   67  LoadConst r18, "b"                   ; 127:49
+   68  MakeArray r14, r15, 4                ; 127:33
+   69  CallNative r14, native set_from, 1   ; 127:29
+   70  Move r13, r14
+   71  CallNative r13, native iterate, 1    ; 127:5
+   72  Move r11, r13
+   73  Copy r14, r11
+   74  CallNative r14, native iterator_done, 1
+   75  Move r13, r14
+   76  JumpIfTrue r13, -> 82
+   77  Copy r13, r11
+   78  CallNative r13, native iterator_next, 1
+   79  Move r12, r13
+   80  ConcatStr r10, r10, r12              ; 128:19
+   81  Jump -> 73
+   82  LoadConst r19, "/"                   ; 130:12
+   83  ConcatStr r18, r1, r19
+   84  ToText r20, r4, decimal              ; 130:21
+   85  ConcatStr r17, r18, r20              ; 130:12
+   86  LoadConst r21, "/"
+   87  ConcatStr r16, r17, r21
+   88  ConcatStr r15, r16, r7
+   89  LoadConst r22, "/"
+   90  ConcatStr r14, r15, r22
+   91  ConcatStr r13, r14, r10
+   92  Return r13
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=32
     ; () => { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string }
     ; r0=written r1=written r2=written r3=written r4=written r5=written r6=written r7=written
-    0  LoadInt r10, 1                       ; 137:31
-    1  LoadInt r11, 2                       ; 137:34
-    2  LoadInt r12, 3                       ; 137:37
-    3  MakeArray r9, r10, 3                 ; 137:30
-    4  Call r9, index.transformed           ; 137:18
+    0  LoadInt r10, 1                       ; 143:31
+    1  LoadInt r11, 2                       ; 143:34
+    2  LoadInt r12, 3                       ; 143:37
+    3  MakeArray r9, r10, 3                 ; 143:30
+    4  Call r9, index.transformed           ; 143:18
     5  Move r0, r9
-    6  LoadInt r14, 1                       ; 138:25
-    7  LoadInt r15, 2                       ; 138:28
-    8  LoadInt r16, 3                       ; 138:31
-    9  LoadInt r17, 4                       ; 138:34
-   10  MakeArray r13, r14, 4                ; 138:24
-   11  Call r13, index.searched             ; 138:15
+    6  LoadInt r14, 1                       ; 144:25
+    7  LoadInt r15, 2                       ; 144:28
+    8  LoadInt r16, 3                       ; 144:31
+    9  LoadInt r17, 4                       ; 144:34
+   10  MakeArray r13, r14, 4                ; 144:24
+   11  Call r13, index.searched             ; 144:15
    12  Move r1, r13
-   13  Call r18, index.grown                ; 139:12
+   13  Call r18, index.grown                ; 145:12
    14  Move r2, r18
-   15  Call r19, index.sorted               ; 140:13
+   15  Call r19, index.sorted               ; 146:13
    16  Move r3, r19
-   17  Call r20, index.maps                 ; 141:11
+   17  Call r20, index.maps                 ; 147:11
    18  Move r4, r20
-   19  Call r21, index.sets                 ; 142:11
+   19  Call r21, index.sets                 ; 148:11
    20  Move r5, r21
-   21  Call r22, index.setsCompare          ; 143:18
+   21  Call r22, index.setsCompare          ; 149:18
    22  Move r6, r22
-   23  Call r23, index.walked               ; 144:13
+   23  Call r23, index.walked               ; 150:13
    24  Move r7, r23
-   25  Move r24, r2                         ; 139:12
-   26  Move r25, r4                         ; 141:11
-   27  Move r26, r1                         ; 138:15
-   28  Move r27, r5                         ; 142:11
-   29  Move r28, r6                         ; 143:18
-   30  Move r29, r3                         ; 140:13
-   31  Move r30, r0                         ; 137:18
-   32  Move r31, r7                         ; 144:13
-   33  MakeRecord r8, { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string }, r24 ; 136:7
+   25  Move r24, r2                         ; 145:12
+   26  Move r25, r4                         ; 147:11
+   27  Move r26, r1                         ; 144:15
+   28  Move r27, r5                         ; 148:11
+   29  Move r28, r6                         ; 149:18
+   30  Move r29, r3                         ; 146:13
+   31  Move r30, r0                         ; 143:18
+   32  Move r31, r7                         ; 150:13
+   33  MakeRecord r8, { grown: string, maps: string, searched: string, sets: string, setsCompare: string, sorted: string, transformed: string, walked: string }, r24 ; 142:7
    34  Return r8
 
 fn index.shown#1 (src/index.sk8) params=1 captures=0 frame=2

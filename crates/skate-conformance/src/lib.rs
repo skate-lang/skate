@@ -757,17 +757,20 @@ pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
         ("run", "corpus/vm/ok"),
         ("features", "corpus/features"),
     ] {
-        // A rejection is parsed and checked, never run, so it can't
-        // honour what the `features` gate promises: that a kind a case
-        // reaches is parsed, checked, compiled *and* executed. Counting
-        // one would let a waiver go stale on a case that never runs.
-        let folders = list_case_folders(&root.join(dir))
+        // A rejection is parsed and checked, never run, and a refused
+        // case is compiled but stops as it loads, so neither can honour
+        // what the `features` gate promises: that a kind a case reaches
+        // is parsed, checked, compiled, *and* executed. Counting one
+        // would let a waiver go stale on a case that never runs.
+        let features = root.join(dir);
+        let folders = list_case_folders(&features)
             .into_iter()
             .filter(|path| {
                 dir != "corpus/features"
-                    || !path
-                        .components()
-                        .any(|c| c.as_os_str() == std::ffi::OsStr::new("rejects"))
+                    || matches!(read_case(&features, path.clone()).expect, Expect::Value(_))
+                        && !path
+                            .components()
+                            .any(|c| c.as_os_str() == std::ffi::OsStr::new("rejects"))
             })
             .collect();
         found.push((name, folders));
@@ -775,22 +778,16 @@ pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
     found
 }
 
-/// The node kinds a file's tree contains.
+/// The node kinds a file's tree contains, and its keywords.
 pub fn list_node_kinds(text: &str) -> std::collections::BTreeSet<&'static str> {
-    fn walk(node: &skate_syntax::SyntaxNode, seen: &mut std::collections::BTreeSet<&'static str>) {
-        if let Some(name) = find_kind_name(node.kind()) {
-            seen.insert(name);
-        }
-        for child in node.children() {
-            walk(&child, seen);
-        }
-    }
-    let mut seen = std::collections::BTreeSet::new();
-    walk(&skate_syntax::parse(text).syntax_node(), &mut seen);
-    seen
+    skate_syntax::parse(text)
+        .syntax_node()
+        .descendants_with_tokens()
+        .filter_map(|element| find_kind_name(element.kind()))
+        .collect()
 }
 
-/// A node kind's name, from the grammar's own table.
+/// A node kind's or keyword's name, from the grammar's own tables.
 pub fn find_kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
     NODE_NAMES
         .iter()
@@ -798,11 +795,13 @@ pub fn find_kind_name(kind: skate_syntax::SyntaxKind) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
-/// Every node kind with its name, built once from the generated table.
+/// Every node kind and keyword with its name, built once from the
+/// generated tables.
 static NODE_NAMES: std::sync::LazyLock<Vec<(skate_syntax::SyntaxKind, &'static str)>> =
     std::sync::LazyLock::new(|| {
         skate_syntax::SyntaxKind::NODES
             .iter()
+            .chain(skate_syntax::SyntaxKind::KEYWORDS)
             .map(|&kind| (kind, &*Box::leak(format!("{kind:?}").into_boxed_str())))
             .collect()
     });
@@ -831,4 +830,341 @@ pub fn list_emitted_ops(
         }
     }
     seen
+}
+
+/// The IR nodes a checked program's own code lowers to, by the names
+/// [`list_ir_node_names`] lists: every node of every function outside
+/// the standard library that a backend runs, so not a poisoned one.
+pub fn list_ir_nodes(
+    program: &Program,
+    analysis: &Analysis,
+) -> std::collections::BTreeSet<&'static str> {
+    let mut seen = std::collections::BTreeSet::new();
+    for function in &analysis.module.functions {
+        if !program.info(function.file).is_std && !function.poisoned {
+            ir_nodes::block(&function.body, &mut seen);
+        }
+    }
+    seen
+}
+
+/// Every form of IR node a program can lower to, each once.
+///
+/// The list is the exhaustive matches in `ir_nodes` that name the
+/// forms, not a copy of them, so a variant added to the IR fails to
+/// compile there until it's named, and is then a form the corpus has to
+/// reach. A variant the compiler emits two ways (`return` with and
+/// without a value) is two forms, and the IR's `If` is one form as a
+/// statement and another as a value.
+pub fn list_ir_node_names() -> Vec<&'static str> {
+    ir_nodes::ALL.iter().copied().flatten().copied().collect()
+}
+
+/// The forms no run can reach, by what they are: [`list_ir_nodes`]
+/// leaves out the poisoned functions they're confined to.
+pub const UNRUNNABLE_IR_NODES: &[&str] = &["ExprKind::Error"];
+
+mod ir_nodes {
+    use skate_semantics::ir::{
+        Block, Const, Expr, ExprKind, Place, PrimOp, SqlPart, Stmt, TemplatePart, Test,
+    };
+    use std::collections::BTreeSet;
+
+    /// For each IR enum, a function naming a node's form, and the list of
+    /// every name it gives: one match is both, so they can't drift.
+    macro_rules! name_forms {
+        ($( fn $name:ident($ty:ty) -> $all:ident { $($form:pat => $text:literal,)* } )*) => {
+            $(
+                const $all: &[&str] = &[$($text,)*];
+                fn $name(node: &$ty) -> &'static str {
+                    match node {
+                        $($form => $text,)*
+                    }
+                }
+            )*
+            pub(super) const ALL: &[&[&str]] = &[$($all,)*];
+        };
+    }
+
+    name_forms! {
+        fn name_stmt(Stmt) -> STMTS {
+            Stmt::Let(..) => "Stmt::Let",
+            Stmt::Assign(..) => "Stmt::Assign",
+            Stmt::Expr(_) => "Stmt::Expr",
+            Stmt::If(..) => "Stmt::If",
+            Stmt::Loop(_) => "Stmt::Loop",
+            Stmt::Break => "Stmt::Break",
+            Stmt::Continue => "Stmt::Continue",
+            Stmt::Return(None) => "Stmt::Return",
+            Stmt::Return(Some(_)) => "Stmt::Return(value)",
+            Stmt::Defer(_) => "Stmt::Defer",
+        }
+        fn name_place(Place) -> PLACES {
+            Place::Local(_) => "Place::Local",
+            Place::Field(..) => "Place::Field",
+            Place::Index(..) => "Place::Index",
+        }
+        fn name_expr(ExprKind) -> EXPRS {
+            ExprKind::Const(_) => "ExprKind::Const",
+            ExprKind::Null => "ExprKind::Null",
+            ExprKind::Local(_) => "ExprKind::Local",
+            ExprKind::Global(_) => "ExprKind::Global",
+            ExprKind::Function(_) => "ExprKind::Function",
+            ExprKind::MakeRecord { .. } => "ExprKind::MakeRecord",
+            ExprKind::GetField(..) => "ExprKind::GetField",
+            ExprKind::MakeArray(_) => "ExprKind::MakeArray",
+            ExprKind::Call { .. } => "ExprKind::Call",
+            ExprKind::CallMutating { .. } => "ExprKind::CallMutating",
+            ExprKind::CallRequired { place: None, .. } => "ExprKind::CallRequired",
+            ExprKind::CallRequired { place: Some(_), .. } => "ExprKind::CallRequired(mutable)",
+            ExprKind::CallHook { .. } => "ExprKind::CallHook",
+            ExprKind::TypeArg(_) => "ExprKind::TypeArg",
+            ExprKind::EmbeddedFile(_) => "ExprKind::EmbeddedFile",
+            ExprKind::CallValue { .. } => "ExprKind::CallValue",
+            ExprKind::MakeClosure { .. } => "ExprKind::MakeClosure",
+            ExprKind::PrimOp(..) => "ExprKind::PrimOp",
+            ExprKind::Coerce(_) => "ExprKind::Coerce",
+            ExprKind::If(..) => "ExprKind::If",
+            ExprKind::OrElse(..) => "ExprKind::OrElse",
+            ExprKind::Block(..) => "ExprKind::Block",
+            ExprKind::Panic(_, None) => "ExprKind::Panic",
+            ExprKind::Panic(_, Some(_)) => "ExprKind::Panic(cause)",
+            ExprKind::TypeTest(..) => "ExprKind::TypeTest",
+            ExprKind::Downcast(_) => "ExprKind::Downcast",
+            ExprKind::MakeOk(_) => "ExprKind::MakeOk",
+            ExprKind::MakeFailure(..) => "ExprKind::MakeFailure",
+            ExprKind::IsFailure(_) => "ExprKind::IsFailure",
+            ExprKind::UnwrapOk(_) => "ExprKind::UnwrapOk",
+            ExprKind::UnwrapFailure(_) => "ExprKind::UnwrapFailure",
+            ExprKind::Propagate(..) => "ExprKind::Propagate",
+            ExprKind::ContinueTrace(..) => "ExprKind::ContinueTrace",
+            ExprKind::Template(_) => "ExprKind::Template",
+            ExprKind::Render(..) => "ExprKind::Render",
+            ExprKind::Sql(_) => "ExprKind::Sql",
+            ExprKind::Escape(..) => "ExprKind::Escape",
+            ExprKind::Unreachable => "ExprKind::Unreachable",
+            ExprKind::Error => "ExprKind::Error",
+        }
+        fn name_const(Const) -> CONSTS {
+            Const::Int { .. } => "Const::Int",
+            Const::Fraction(_) => "Const::Fraction",
+            Const::String(_) => "Const::String",
+            Const::Bool(_) => "Const::Bool",
+        }
+        fn name_prim_op(PrimOp) -> PRIM_OPS {
+            PrimOp::Add => "PrimOp::Add",
+            PrimOp::Subtract => "PrimOp::Subtract",
+            PrimOp::Multiply => "PrimOp::Multiply",
+            PrimOp::Divide => "PrimOp::Divide",
+            PrimOp::Remainder => "PrimOp::Remainder",
+            PrimOp::Negate => "PrimOp::Negate",
+            PrimOp::Less => "PrimOp::Less",
+            PrimOp::LessEqual => "PrimOp::LessEqual",
+            PrimOp::Greater => "PrimOp::Greater",
+            PrimOp::GreaterEqual => "PrimOp::GreaterEqual",
+            PrimOp::Equal => "PrimOp::Equal",
+            PrimOp::NotEqual => "PrimOp::NotEqual",
+            PrimOp::And => "PrimOp::And",
+            PrimOp::Or => "PrimOp::Or",
+            PrimOp::Convert => "PrimOp::Convert",
+            PrimOp::MapFromRecord => "PrimOp::MapFromRecord",
+            PrimOp::BytesFromText => "PrimOp::BytesFromText",
+            PrimOp::TextFromBytes => "PrimOp::TextFromBytes",
+            PrimOp::MapEntries => "PrimOp::MapEntries",
+            PrimOp::SetFrom => "PrimOp::SetFrom",
+            PrimOp::Get => "PrimOp::Get",
+            PrimOp::Length => "PrimOp::Length",
+            PrimOp::Element => "PrimOp::Element",
+            PrimOp::Iterate => "PrimOp::Iterate",
+            PrimOp::IteratorDone => "PrimOp::IteratorDone",
+            PrimOp::IteratorNext => "PrimOp::IteratorNext",
+            PrimOp::ToText => "PrimOp::ToText",
+            PrimOp::TemplateJoin => "PrimOp::TemplateJoin",
+            PrimOp::SqlJoin => "PrimOp::SqlJoin",
+        }
+        fn name_test(Test) -> TESTS {
+            Test::Tag(_) => "Test::Tag",
+            Test::Kind(_) => "Test::Kind",
+            Test::Null => "Test::Null",
+            Test::NotNull => "Test::NotNull",
+            Test::Shape(_) => "Test::Shape",
+        }
+        fn name_template_part(TemplatePart) -> TEMPLATE_PARTS {
+            TemplatePart::Text(_) => "TemplatePart::Text",
+            TemplatePart::Value(_) => "TemplatePart::Value",
+            TemplatePart::Placeholder(..) => "TemplatePart::Placeholder",
+            TemplatePart::Select(_) => "TemplatePart::Select",
+            TemplatePart::Format { .. } => "TemplatePart::Format",
+            TemplatePart::Wrap(..) => "TemplatePart::Wrap",
+        }
+        fn name_sql_part(SqlPart) -> SQL_PARTS {
+            SqlPart::Text(_) => "SqlPart::Text",
+            SqlPart::Bind(_) => "SqlPart::Bind",
+            SqlPart::Fragment(_) => "SqlPart::Fragment",
+            SqlPart::Identifier(_) => "SqlPart::Identifier",
+            SqlPart::Direction(_) => "SqlPart::Direction",
+            SqlPart::Placeholder(_) => "SqlPart::Placeholder",
+        }
+    }
+
+    // The walk below matches every variant by name, with no `_` arm, so
+    // a variant added with children can't be passed over: a skipped
+    // child is a node the corpus is never asked to reach.
+
+    pub(super) fn block(block: &Block, seen: &mut BTreeSet<&'static str>) {
+        for stmt in &block.stmts {
+            seen.insert(name_stmt(stmt));
+            match stmt {
+                Stmt::Let(_, value) | Stmt::Expr(value) | Stmt::Return(Some(value)) => {
+                    expr(value, seen);
+                }
+                Stmt::Assign(target, value) => {
+                    place(target, seen);
+                    expr(value, seen);
+                }
+                Stmt::If(cond, then, otherwise) => {
+                    expr(cond, seen);
+                    self::block(then, seen);
+                    self::block(otherwise, seen);
+                }
+                Stmt::Loop(body) | Stmt::Defer(body) => self::block(body, seen),
+                Stmt::Break | Stmt::Continue | Stmt::Return(None) => {}
+            }
+        }
+    }
+
+    fn place(target: &Place, seen: &mut BTreeSet<&'static str>) {
+        seen.insert(name_place(target));
+        match target {
+            Place::Local(_) => {}
+            Place::Field(base, _) => place(base, seen),
+            Place::Index(base, key) => {
+                place(base, seen);
+                expr(key, seen);
+            }
+        }
+    }
+
+    fn expr(e: &Expr, seen: &mut BTreeSet<&'static str>) {
+        seen.insert(name_expr(&e.kind));
+        match &e.kind {
+            ExprKind::Const(constant) => {
+                seen.insert(name_const(constant));
+            }
+            ExprKind::Null
+            | ExprKind::Local(_)
+            | ExprKind::Global(_)
+            | ExprKind::Function(_)
+            | ExprKind::TypeArg(_)
+            | ExprKind::EmbeddedFile(_)
+            | ExprKind::Unreachable
+            | ExprKind::Error => {}
+            ExprKind::MakeRecord { fields: items, .. }
+            | ExprKind::MakeArray(items)
+            | ExprKind::Call { args: items, .. }
+            | ExprKind::CallHook { args: items, .. }
+            | ExprKind::MakeClosure {
+                captures: items, ..
+            } => exprs(items, seen),
+            ExprKind::CallMutating {
+                place: target,
+                args,
+                ..
+            } => {
+                place(target, seen);
+                exprs(args, seen);
+            }
+            ExprKind::CallRequired {
+                args,
+                place: target,
+                ..
+            } => {
+                if let Some(target) = target {
+                    place(target, seen);
+                }
+                exprs(args, seen);
+            }
+            ExprKind::PrimOp(op, args) => {
+                seen.insert(name_prim_op(op));
+                exprs(args, seen);
+            }
+            ExprKind::CallValue { callee, args } => {
+                expr(callee, seen);
+                exprs(args, seen);
+            }
+            ExprKind::TypeTest(value, test) => {
+                seen.insert(name_test(test));
+                expr(value, seen);
+            }
+            ExprKind::GetField(value, _)
+            | ExprKind::Coerce(value)
+            | ExprKind::Panic(value, None)
+            | ExprKind::Downcast(value)
+            | ExprKind::MakeOk(value)
+            | ExprKind::MakeFailure(value, _)
+            | ExprKind::IsFailure(value)
+            | ExprKind::UnwrapOk(value)
+            | ExprKind::UnwrapFailure(value)
+            | ExprKind::Propagate(value, _)
+            | ExprKind::Escape(value, _) => expr(value, seen),
+            ExprKind::Panic(a, Some(b))
+            | ExprKind::OrElse(a, b)
+            | ExprKind::ContinueTrace(a, b) => {
+                expr(a, seen);
+                expr(b, seen);
+            }
+            ExprKind::If(cond, then, otherwise) => {
+                expr(cond, seen);
+                expr(then, seen);
+                expr(otherwise, seen);
+            }
+            ExprKind::Block(body, value) => {
+                block(body, seen);
+                expr(value, seen);
+            }
+            ExprKind::Template(parts) => template_parts(parts, seen),
+            ExprKind::Render(template, fillings) => {
+                expr(template, seen);
+                for filling in fillings {
+                    expr(&filling.value, seen);
+                }
+            }
+            ExprKind::Sql(parts) => {
+                for part in parts {
+                    seen.insert(name_sql_part(part));
+                    match part {
+                        SqlPart::Bind(value)
+                        | SqlPart::Fragment(value)
+                        | SqlPart::Identifier(value)
+                        | SqlPart::Direction(value) => expr(value, seen),
+                        SqlPart::Text(_) | SqlPart::Placeholder(_) => {}
+                    }
+                }
+            }
+        }
+    }
+
+    fn exprs(items: &[Expr], seen: &mut BTreeSet<&'static str>) {
+        for item in items {
+            expr(item, seen);
+        }
+    }
+
+    fn template_parts(parts: &[TemplatePart], seen: &mut BTreeSet<&'static str>) {
+        for part in parts {
+            seen.insert(name_template_part(part));
+            match part {
+                TemplatePart::Value(value) => expr(value, seen),
+                TemplatePart::Wrap(_, inner) => template_parts(inner, seen),
+                TemplatePart::Select(selection) => {
+                    for variant in &selection.variants {
+                        template_parts(&variant.parts, seen);
+                    }
+                }
+                TemplatePart::Text(_)
+                | TemplatePart::Placeholder(..)
+                | TemplatePart::Format { .. } => {}
+            }
+        }
+    }
 }

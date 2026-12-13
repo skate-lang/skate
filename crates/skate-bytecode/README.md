@@ -121,7 +121,7 @@ skate-compile ──writes──► Code ──verify──► skate-vm runs it
    `skate-vm` (`Vm::run` in `src/vm.rs`; the match is exhaustive).
 5. Make a feature case in `corpus/features/` compile to it:
    `skate-conformance`'s coverage test checks that every `Op::NAMES`
-   entry is emitted by some corpus project and run by a feature case.
+   entry is emitted, and so run, by a feature case.
 6. `make bless` and read the bytecode snapshots that changed.
 
 Every `.sk8r` built before the change is now refused (see below); that

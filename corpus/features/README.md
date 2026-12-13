@@ -118,18 +118,27 @@ matching defect in the compiler.
 ## Coverage
 
 How much of the language the corpus reaches is measured, not asserted,
-against the tables the compiler generates anyway: the node kinds of the
-grammar (`SyntaxKind::NODES`) and the instructions of the bytecode
-(`Op::NAMES`). Two gates:
+against tables that can't leave anything out: the node kinds and
+keywords of the grammar (`SyntaxKind::NODES` and `KEYWORDS`), the forms
+of IR node (named by exhaustive matches over the IR's enums in
+`skate-conformance`, so a new variant doesn't compile until it's
+named), and the instructions of the bytecode
+(`Op::NAMES`). A form the compiler emits two ways is two forms: the IR's
+`If` as a statement and as a value, `return` with and without one. Three
+gates, all on this corpus, because a case here is run through all four
+stages:
 
-- **every node kind needs a case here**, because a case here is run
-  through all four stages — if it reaches a kind, that kind is parsed,
-  checked, compiled and executed;
-- **every instruction must be emitted** by some project in some corpus.
+- **every node kind and keyword needs a case here** -- if a case
+  reaches one, it's parsed, checked, compiled, and executed;
+- **every form of IR node needs a case here**, so it's emitted and run,
+  not only lowered;
+- **every instruction needs a case here** that compiles to it.
 
-What a feature case compiles to, a feature case runs, so "instructions a
-test actually executes" needs no counter in the interpreter: it's the
-instructions the feature corpus emits, and the matrix reports it.
+Only a case whose `main` runs counts: a rejection and a refused case
+never run, so they don't. What a feature case compiles to, a feature
+case runs, so "instructions a test actually executes" needs no counter
+in the interpreter: it's the instructions the feature corpus emits, and
+the matrix reports it beside what the other corpora reach.
 
 Gaps live in `not-covered.txt`, one line each with a reason. A waiver
 that is no longer needed **fails** the suite, so the list can only
