@@ -285,6 +285,10 @@ do for you.
 
 ### Other changes
 
+- **`skate keys --format json` is refused** (exit status 2), where
+  it printed the key as text as if the flag weren't there: a script
+  asking for JSON is told, rather than handed a PEM. Leave the flag
+  out; the key is text either way.
 - **An error at a value in the wrong place in an `html`, `xml` or
   `sql` template names what you wrote**: "the interpolation
   `{user.id}` can't be inside `<script>`", or "the placeholder

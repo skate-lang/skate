@@ -9,7 +9,7 @@
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
-use skate_cli::{CommonArgs, exit};
+use skate_cli::{CommonArgs, Format, exit};
 
 /// Make a new key for `@skate.crypto`
 ///
@@ -44,6 +44,14 @@ enum Kind {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    // A key is text a person copies into a secret store: refused, not
+    // ignored, so a script asking for JSON isn't handed a PEM.
+    if args.common.format == Format::Json {
+        eprintln!(
+            "error: `skate keys` prints a key as text and has no JSON form: leave out `--format json`"
+        );
+        return ExitCode::from(exit::USAGE);
+    }
     let made = match args.kind {
         Kind::Encryption => skate_std::new_encryption_key().map(|key| format!("{key}\n")),
         Kind::Signing => {
