@@ -1,0 +1,75 @@
+# Runs the test suite on Linux, where the programs are served: the git
+# hooks run it only on the machine that pushes. YAML because GitHub reads
+# nothing else.
+name: Test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The job reads the code and nothing more.
+permissions:
+  contents: read
+
+# A newer push replaces a run that hasn't finished.
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test on Linux arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      # Enough to name a line in a backtrace; full debug information for
+      # every test program could fill the runner's disk.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+      # Without a server these tests skip themselves. Here that's a
+      # failure.
+      SKATE_TEST_REDIS: required
+      SKATE_TEST_POSTGRES: required
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Redis and Postgres
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends redis-server postgresql
+          echo "SKATE_TEST_POSTGRES_BIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy
+          rustup default 1.99.1
+
+      - name: Install cargo-nextest
+        env:
+          VERSION: 0.9.152
+          SHA256: ca1f81a5b86533eb45ab97e0064aa88e925e53aab9a698ca6331a7cad1f85f07
+        run: |
+          file="cargo-nextest-$VERSION-aarch64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --output "$file" \
+            "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$VERSION/$file"
+          echo "$SHA256  $file" | sha256sum --check
+          tar -xzf "$file" -C "$HOME/.cargo/bin"
+          rm "$file"
+
+      # Every failure, not only the first.
+      - name: Run the tests
+        run: cargo nextest run --workspace --lib --bins --tests --examples --locked --no-fail-fast
+
+      # These two run even when the tests fail, so one run reports it all.
+      - name: Run the doc tests
+        if: ${{ !cancelled() }}
+        run: cargo test --workspace --doc --locked
+
+      # Code under `cfg(target_os = "linux")` is compiled nowhere else.
+      - name: Check the code
+        if: ${{ !cancelled() }}
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
