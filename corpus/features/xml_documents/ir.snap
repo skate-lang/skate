@@ -1,12 +1,12 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked"
+description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, every namespace prefix declared on an element around its use, and XML's own namespace named by no prefix but `xml`; what it refuses says what to change, and a text template shows the markup unchecked"
 ---
 fn index.measure(document%0: Xml): Result<integer, Error> {
     return ok(call @skate.bytes.bytes.length({
         let result%1: Result<bytes, InvalidDocument> = call @skate.xml.Xml.toBytes(document%0)
         if is_failure(result%1) {
-            return propagate(result%1) @1302
+            return propagate(result%1) @1524
         }
         unwrap_ok(result%1)
     }))
@@ -25,7 +25,7 @@ fn index.send(document%0: Xml): string {
     }
 }
 
-fn index.main(): { around: string, declaredAround: string, noRoot: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string } {
+fn index.main(): { around: string, declaredAround: string, noRoot: string, otherPrefix: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string } {
     let entry%0: Xml = "<entry />"
     let thumbnail%1: Xml = "<media:thumbnail url=\"/a.png\" />"
     return {
@@ -35,8 +35,9 @@ fn index.main(): { around: string, declaredAround: string, noRoot: string, outsi
         let written%5: string = call index.send(add(add("<feed>", thumbnail%1), "</feed>"))
         let written%6: string = call index.send("<r><a xmlns:m=\"urn:m\" /><m:b /></r>")
         let written%7: string = call index.send(add(add("<feed xmlns:media=\"http://search.yahoo.com/mrss/\">", thumbnail%1), "</feed>"))
-        let written%8: string = call index.send("<!-- a -->\n<?pi x?>\n<a />\n")
-        let written%9: string = to_text(add(entry%0, entry%0))
-        record { written%8, written%7, written%3, written%4, written%9, written%2, written%5, written%6 }
+        let written%8: string = call index.send("<a xmlns:x=\"http://www.w3.org/XML/1998/namespace\" x:lang=\"en\" />")
+        let written%9: string = call index.send("<!-- a -->\n<?pi x?>\n<a />\n")
+        let written%10: string = to_text(add(entry%0, entry%0))
+        record { written%9, written%7, written%3, written%8, written%4, written%10, written%2, written%5, written%6 }
     }
 }

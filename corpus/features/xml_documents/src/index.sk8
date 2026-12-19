@@ -1,6 +1,6 @@
-// feature: `toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked
+// feature: `toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, every namespace prefix declared on an element around its use, and XML's own namespace named by no prefix but `xml`; what it refuses says what to change, and a text template shows the markup unchecked
 // describes: "std/xml#Xml.toBytes" "std/xml#InvalidDocument" "std/xml#guarantees"
-// expect: { around: 'ok: 65 bytes', declaredAround: 'ok: 128 bytes', noRoot: 'give the document a root element, such as `<feed>…</feed>`: it has none, and a document is one element with everything else inside it', outside: 'move the text `Fish &amp; chips` inside the root element: a document has nothing but the root element, comments, and processing instructions at its top level', shown: '<entry /><entry />', twoRoots: 'wrap the root elements in one element: a document has one, and this has `<entry>` and then `<entry>`', undeclared: 'add `xmlns:media="…"` to `<media:thumbnail>` or an element around it: `media:` in `media:thumbnail` isn\'t declared', undeclaredOnSibling: 'add `xmlns:m="…"` to `<m:b>` or an element around it: `m:` in `m:b` isn\'t declared' }
+// expect: { around: 'ok: 65 bytes', declaredAround: 'ok: 128 bytes', noRoot: 'give the document a root element, such as `<feed>…</feed>`: it has none, and a document is one element with everything else inside it', otherPrefix: 'remove `xmlns:x`, and write `xml:` where `x:` is used: `http://www.w3.org/XML/1998/namespace` is XML\'s own namespace, which only the prefix `xml` can name', outside: 'move the text `Fish &amp; chips` inside the root element: a document has nothing but the root element, comments, and processing instructions at its top level', shown: '<entry /><entry />', twoRoots: 'wrap the root elements in one element: a document has one, and this has `<entry>` and then `<entry>`', undeclared: 'add `xmlns:media="…"` to `<media:thumbnail>` or an element around it: `media:` in `media:thumbnail` isn\'t declared', undeclaredOnSibling: 'add `xmlns:m="…"` to `<m:b>` or an element around it: `m:` in `m:b` isn\'t declared' }
 
 import @skate.xml [Xml, xml];
 
@@ -19,6 +19,7 @@ export constant main = (): {
     undeclared: string,
     undeclaredOnSibling: string,
     declaredAround: string,
+    otherPrefix: string,
     around: string,
     shown: string,
 } => {
@@ -34,6 +35,8 @@ export constant main = (): {
         declaredAround: send(
             xml`<feed xmlns:media="http://search.yahoo.com/mrss/">{thumbnail}</feed>`,
         ),
+        // XML's own namespace has one prefix, which needs no declaration.
+        otherPrefix: send(xml`<a xmlns:x="http://www.w3.org/XML/1998/namespace" x:lang="en" />`),
         // Space, a comment, and an instruction around the root are allowed.
         around: send(
             xml`<!-- a -->

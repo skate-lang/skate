@@ -138,6 +138,8 @@ fn the_document_check_agrees_with_a_parser() {
         "<!-- c -->\n<?pi x?>\n<a><b/></a>\n<!-- d -->",
         "<f xmlns=\"urn:f\" xmlns:m=\"urn:m\"><m:t m:u=\"1\"/></f>",
         "<a xml:lang=\"en\"><b xmlns:p=\"urn:p\"><p:c/></b></a>",
+        "<a xmlns:xml=\"http://www.w3.org/XML/1998/namespace\"/>",
+        "<a xmlns:p=\"http://www.w3.org/XML/1998/namespaces\"/>",
     ];
     for document in accepted {
         assert_eq!(check_document(document), Ok(()), "{document}");
@@ -154,6 +156,12 @@ fn the_document_check_agrees_with_a_parser() {
         "<a m:b=\"1\"/>",
         "<a><b xmlns:p=\"urn:p\"/><p:c/></a>",
         "<a xmlns:p=\"urn:x\" xmlns:q=\"urn:x\" p:b=\"1\" q:b=\"2\"/>",
+        "<a xmlns:p=\"urn:x\" xmlns:q=\"urn:&#x78;\" p:b=\"1\" q:b=\"2\"/>",
+        "<a xmlns:p=\"http://www.w3.org/XML/1998/namespace\"/>",
+        "<a xmlns:p=\"http://www.w3.org/XML/1998&#47;namespace\"/>",
+        "<a xmlns=\"http://www.w3.org/XML/1998/namespace\"/>",
+        "<a xmlns:p=\"http://www.w3.org/2000/xmlns/\"/>",
+        "<a xmlns=\"http://www.w3.org/2000/xmlns/\"/>",
     ];
     for document in refused {
         assert!(check_document(document).is_err(), "{document}");

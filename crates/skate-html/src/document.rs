@@ -1,13 +1,26 @@
 //! The checks on a whole XML document that no one literal can make:
-//! exactly one root element, no text outside it, and every namespace
-//! prefix declared on an element around the name that uses it. A literal
+//! exactly one root element, no text outside it, every namespace prefix
+//! declared on an element around the name that uses it, and XML's own
+//! namespaces declared under no other name. A literal
 //! is checked when the program is, and its interpolations are escaped,
 //! so the markup read here is always well-formed as a fragment; these
 //! are the rules a fragment may still break when it's sent on its own.
 
+use std::borrow::Cow;
+
+use crate::references::XML_ENTITIES;
+
 /// The XML namespace, which the `xml` prefix is bound to without a
-/// declaration.
+/// declaration, and which no other prefix may name.
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
+
+/// The namespace of `xmlns` declarations themselves, which nothing may
+/// be declared as.
+const XMLNS_NAMESPACE: &str = "http://www.w3.org/2000/xmlns/";
+
+/// An open element's name, and the prefixes its start tag declares with
+/// their namespaces.
+type Open<'a> = (&'a str, Vec<(&'a str, Cow<'a, str>)>);
 
 /// Checks `markup`, an `xml` template's output, as a whole document.
 /// Returns what's wrong, as a message that leads with the fix.
@@ -16,8 +29,7 @@ pub fn check_document(markup: &str) -> Result<(), String> {
         text: markup,
         at: 0,
     };
-    // Each open element's name, and the prefixes its start tag declares.
-    let mut open: Vec<(&str, Vec<(&str, &str)>)> = Vec::new();
+    let mut open: Vec<Open<'_>> = Vec::new();
     let mut root: Option<&str> = None;
     while reader.at < markup.len() {
         let rest = &markup[reader.at..];
@@ -108,10 +120,24 @@ fn outside_root(text: &str) -> String {
 /// namespaces.
 fn read_declarations<'a>(
     attributes: &[(&'a str, &'a str)],
-) -> Result<Vec<(&'a str, &'a str)>, String> {
+) -> Result<Vec<(&'a str, Cow<'a, str>)>, String> {
     let mut declared = Vec::new();
     for (attribute, value) in attributes {
+        if *attribute != "xmlns" && !attribute.starts_with("xmlns:") {
+            continue;
+        }
+        let namespace = read_references(value);
+        if namespace == XMLNS_NAMESPACE {
+            return Err(format!(
+                "remove `{attribute}`: `{XMLNS_NAMESPACE}` is the namespace of `xmlns` declarations themselves, and nothing can be declared as it"
+            ));
+        }
         let Some(prefix) = attribute.strip_prefix("xmlns:") else {
+            if namespace == XML_NAMESPACE {
+                return Err(format!(
+                    "remove `xmlns`, and write the prefix `xml:` on a name from `{XML_NAMESPACE}`: it's XML's own namespace, which only the prefix `xml` can name"
+                ));
+            }
             continue;
         };
         if prefix == "xmlns" {
@@ -120,9 +146,14 @@ fn read_declarations<'a>(
                     .to_string(),
             );
         }
-        if prefix == "xml" && *value != XML_NAMESPACE {
+        if prefix == "xml" && namespace != XML_NAMESPACE {
             return Err(format!(
                 "remove `xmlns:xml`: the prefix `xml` always names `{XML_NAMESPACE}` and needs no declaration"
+            ));
+        }
+        if prefix != "xml" && namespace == XML_NAMESPACE {
+            return Err(format!(
+                "remove `xmlns:{prefix}`, and write `xml:` where `{prefix}:` is used: `{XML_NAMESPACE}` is XML's own namespace, which only the prefix `xml` can name"
             ));
         }
         if value.is_empty() {
@@ -130,18 +161,52 @@ fn read_declarations<'a>(
                 "give `xmlns:{prefix}` its namespace, `xmlns:{prefix}=\"…\"`, or remove it: a prefix can't be declared empty"
             ));
         }
-        declared.push((prefix, *value));
+        declared.push((prefix, namespace));
     }
     Ok(declared)
 }
 
+/// An attribute's value with its references read as the characters they
+/// stand for, so a namespace is compared as a parser would read it
+/// however it's written.
+fn read_references(value: &str) -> Cow<'_, str> {
+    if !value.contains('&') {
+        return Cow::Borrowed(value);
+    }
+    let mut out = String::new();
+    let mut rest = value;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let read = rest.find(';').and_then(|end| {
+            let name = &rest[1..end];
+            let text = match name.strip_prefix('#') {
+                Some(number) => {
+                    let code = match number.strip_prefix('x') {
+                        Some(hex) => u32::from_str_radix(hex, 16),
+                        None => number.parse(),
+                    };
+                    char::from_u32(code.ok()?)?.to_string()
+                }
+                None => XML_ENTITIES
+                    .iter()
+                    .find(|(entity, _)| *entity == name)
+                    .map(|(_, text)| text.to_string())?,
+            };
+            Some((text, end + 1))
+        });
+        // A checked template has no `&` that isn't a reference.
+        let (text, length) = read.unwrap_or_else(|| ("&".to_string(), 1));
+        out.push_str(&text);
+        rest = &rest[length..];
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
 /// Checks that `name`'s prefix, if it has one, is declared on an element
 /// around it; `element` is the start tag it's on.
-fn check_prefix(
-    name: &str,
-    element: &str,
-    open: &[(&str, Vec<(&str, &str)>)],
-) -> Result<(), String> {
+fn check_prefix(name: &str, element: &str, open: &[Open<'_>]) -> Result<(), String> {
     let Some((prefix, local)) = name.split_once(':') else {
         return Ok(());
     };
@@ -164,14 +229,14 @@ fn check_prefix(
 }
 
 /// The namespace `prefix` names where the innermost open element is.
-fn find_namespace<'a>(prefix: &str, open: &[(&str, Vec<(&str, &'a str)>)]) -> Option<&'a str> {
+fn find_namespace<'a>(prefix: &str, open: &'a [Open<'_>]) -> Option<&'a str> {
     if prefix == "xml" {
         return Some(XML_NAMESPACE);
     }
     open.iter()
         .rev()
         .find_map(|(_, declared)| declared.iter().find(|(p, _)| *p == prefix))
-        .map(|(_, uri)| *uri)
+        .map(|(_, uri)| uri.as_ref())
 }
 
 struct Reader<'a> {
@@ -332,5 +397,62 @@ mod tests {
             .unwrap_err(),
             "remove `a:href` or `b:href` from `<e>`: both prefixes name the namespace `urn:x`, so the element sets its `href` twice"
         );
+        // The same namespace written two ways is still the same one.
+        assert!(
+            check_document(
+                "<r xmlns:a=\"urn:x\" xmlns:b=\"urn:&#x78;\"><e a:href=\"1\" b:href=\"2\" /></r>"
+            )
+            .unwrap_err()
+            .starts_with("remove `a:href` or `b:href`")
+        );
+    }
+
+    #[test]
+    fn only_the_xml_prefix_names_xmls_namespace() {
+        assert_eq!(
+            check_document("<a xmlns:x=\"http://www.w3.org/XML/1998/namespace\" x:lang=\"en\" />")
+                .unwrap_err(),
+            "remove `xmlns:x`, and write `xml:` where `x:` is used: `http://www.w3.org/XML/1998/namespace` is XML's own namespace, which only the prefix `xml` can name"
+        );
+        assert_eq!(
+            check_document("<a xmlns=\"http://www.w3.org/XML/1998/namespace\" />").unwrap_err(),
+            "remove `xmlns`, and write the prefix `xml:` on a name from `http://www.w3.org/XML/1998/namespace`: it's XML's own namespace, which only the prefix `xml` can name"
+        );
+        for attribute in ["xmlns", "xmlns:x"] {
+            assert_eq!(
+                check_document(&format!(
+                    "<a {attribute}=\"http://www.w3.org/2000/xmlns/\" />"
+                ))
+                .unwrap_err(),
+                format!(
+                    "remove `{attribute}`: `http://www.w3.org/2000/xmlns/` is the namespace of `xmlns` declarations themselves, and nothing can be declared as it"
+                )
+            );
+        }
+        // Written with a reference, in hexadecimal and in decimal.
+        for slash in ["&#x2F;", "&#47;"] {
+            let hidden = format!("<a xmlns:x=\"http://www.w3.org/XML/1998{slash}namespace\" />");
+            assert!(
+                check_document(&hidden)
+                    .unwrap_err()
+                    .starts_with("remove `xmlns:x`"),
+                "{hidden}"
+            );
+        }
+        // A namespace that only starts the same is another one.
+        assert_eq!(
+            check_document("<a xmlns:x=\"http://www.w3.org/XML/1998/namespaces\" />"),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn references_are_read_as_their_characters() {
+        assert_eq!(
+            read_references("a&amp;b&lt;&gt;&quot;&apos;&#65;&#x42;c"),
+            "a&b<>\"'ABc"
+        );
+        // Read once: what `&amp;` makes isn't read again.
+        assert_eq!(read_references("&amp;#65;"), "&#65;");
     }
 }

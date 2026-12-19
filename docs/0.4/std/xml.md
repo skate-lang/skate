@@ -103,7 +103,9 @@ The document: `<?xml version="1.0" encoding="UTF-8"?>`, a line
 break, and the markup, in UTF-8. An [`InvalidDocument`](#InvalidDocument) if it isn't one
 document: it has more than one root element, or none, or text outside
 its root, or a namespace prefix that no element around its use
-declares (`xmlns:media="…"`).
+declares (`xmlns:media="…"`), or it declares XML's own namespace,
+`http://www.w3.org/XML/1998/namespace`, which only the prefix `xml`
+can name, and without a declaration (`xml:lang="en"`).
 
 ## Functions and constants {#functions-and-constants}
 

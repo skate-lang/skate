@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, and every namespace prefix declared on an element around its use; what it refuses says what to change, and a text template shows the markup unchecked"
+description: "`toBytes` checks the whole document, which no one fragment can: one root element, nothing but space, comments, and instructions around it, every namespace prefix declared on an element around its use, and XML's own namespace named by no prefix but `xml`; what it refuses says what to change, and a text template shows the markup unchecked"
 ---
 fn index.measure (src/index.sk8) params=1 captures=0 frame=9
     ; (document: Xml) => Result<integer, Error>
@@ -53,47 +53,51 @@ fn index.send (src/index.sk8) params=1 captures=0 frame=17
    27  Unreachable
    28  Return r4
 
-fn index.main (src/index.sk8) params=0 captures=0 frame=33
-    ; () => { around: string, declaredAround: string, noRoot: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }
-    ; r0=entry r1=thumbnail r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written
-    0  LoadConst r0, "<entry />"            ; 25:22
-    1  LoadConst r1, "<media:thumbnail url=\"/a.png\" />" ; 26:26
-    2  ConcatStr r11, r0, r0                ; 28:24
-    3  Call r11, index.send                 ; 28:19
-    4  Move r2, r11
-    5  LoadConst r12, "<!-- only a comment -->" ; 29:22
-    6  Call r12, index.send                 ; 29:17
-    7  Move r3, r12
-    8  LoadConst r13, "Fish &amp; chips <entry />" ; 30:23
-    9  Call r13, index.send                 ; 30:18
-   10  Move r4, r13
-   11  LoadConst r16, "<feed>"              ; 31:26
-   12  ConcatStr r15, r16, r1
-   13  LoadConst r17, "</feed>"
-   14  ConcatStr r14, r15, r17
-   15  Call r14, index.send                 ; 31:21
-   16  Move r5, r14
-   17  LoadConst r18, "<r><a xmlns:m=\"urn:m\" /><m:b /></r>" ; 32:35
-   18  Call r18, index.send                 ; 32:30
-   19  Move r6, r18
-   20  LoadConst r21, "<feed xmlns:media=\"http://search.yahoo.com/mrss/\">" ; 35:13
-   21  ConcatStr r20, r21, r1
-   22  LoadConst r22, "</feed>"
-   23  ConcatStr r19, r20, r22
-   24  Call r19, index.send                 ; 34:25
-   25  Move r7, r19
-   26  LoadConst r23, "<!-- a -->\n<?pi x?>\n<a />\n" ; 39:13
-   27  Call r23, index.send                 ; 38:17
-   28  Move r8, r23
-   29  ConcatStr r24, r0, r0                ; 44:18
-   30  ToText r9, r24, s64                  ; 44:16
-   31  Move r25, r8                         ; 38:17
-   32  Move r26, r7                         ; 34:25
-   33  Move r27, r3                         ; 29:17
-   34  Move r28, r4                         ; 30:18
-   35  Move r29, r9                         ; 44:16
-   36  Move r30, r2                         ; 28:19
-   37  Move r31, r5                         ; 31:21
-   38  Move r32, r6                         ; 32:30
-   39  MakeRecord r10, { around: string, declaredAround: string, noRoot: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }, r25 ; 27:12
-   40  Return r10
+fn index.main (src/index.sk8) params=0 captures=0 frame=36
+    ; () => { around: string, declaredAround: string, noRoot: string, otherPrefix: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }
+    ; r0=entry r1=thumbnail r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written
+    0  LoadConst r0, "<entry />"            ; 26:22
+    1  LoadConst r1, "<media:thumbnail url=\"/a.png\" />" ; 27:26
+    2  ConcatStr r12, r0, r0                ; 29:24
+    3  Call r12, index.send                 ; 29:19
+    4  Move r2, r12
+    5  LoadConst r13, "<!-- only a comment -->" ; 30:22
+    6  Call r13, index.send                 ; 30:17
+    7  Move r3, r13
+    8  LoadConst r14, "Fish &amp; chips <entry />" ; 31:23
+    9  Call r14, index.send                 ; 31:18
+   10  Move r4, r14
+   11  LoadConst r17, "<feed>"              ; 32:26
+   12  ConcatStr r16, r17, r1
+   13  LoadConst r18, "</feed>"
+   14  ConcatStr r15, r16, r18
+   15  Call r15, index.send                 ; 32:21
+   16  Move r5, r15
+   17  LoadConst r19, "<r><a xmlns:m=\"urn:m\" /><m:b /></r>" ; 33:35
+   18  Call r19, index.send                 ; 33:30
+   19  Move r6, r19
+   20  LoadConst r22, "<feed xmlns:media=\"http://search.yahoo.com/mrss/\">" ; 36:13
+   21  ConcatStr r21, r22, r1
+   22  LoadConst r23, "</feed>"
+   23  ConcatStr r20, r21, r23
+   24  Call r20, index.send                 ; 35:25
+   25  Move r7, r20
+   26  LoadConst r24, "<a xmlns:x=\"http://www.w3.org/XML/1998/namespace\" x:lang=\"en\" />" ; 39:27
+   27  Call r24, index.send                 ; 39:22
+   28  Move r8, r24
+   29  LoadConst r25, "<!-- a -->\n<?pi x?>\n<a />\n" ; 42:13
+   30  Call r25, index.send                 ; 41:17
+   31  Move r9, r25
+   32  ConcatStr r26, r0, r0                ; 47:18
+   33  ToText r10, r26, s64                 ; 47:16
+   34  Move r27, r9                         ; 41:17
+   35  Move r28, r7                         ; 35:25
+   36  Move r29, r3                         ; 30:17
+   37  Move r30, r8                         ; 39:22
+   38  Move r31, r4                         ; 31:18
+   39  Move r32, r10                        ; 47:16
+   40  Move r33, r2                         ; 29:19
+   41  Move r34, r5                         ; 32:21
+   42  Move r35, r6                         ; 33:30
+   43  MakeRecord r11, { around: string, declaredAround: string, noRoot: string, otherPrefix: string, outside: string, shown: string, twoRoots: string, undeclared: string, undeclaredOnSibling: string }, r27 ; 28:12
+   44  Return r11
