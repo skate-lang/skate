@@ -127,7 +127,7 @@ pub fn add(
         ));
     }
     let revision = match at {
-        Some(text) if text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit()) => {
+        Some(text) if skate_config::is_commit_id(text) => {
             format!("commit = '{}'", text.to_ascii_lowercase())
         }
         Some(text) => {

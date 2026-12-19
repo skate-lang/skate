@@ -241,7 +241,10 @@ fn fetch(
             })?;
             (Some(*version), tag.commit.clone(), tag.published.clone())
         }
-        Revision::Commit(commit) => (None, commit.clone(), mirror.commit_time(commit)?),
+        Revision::Commit(commit) => {
+            mirror.check_whole(git, commit)?;
+            (None, commit.clone(), mirror.commit_time(commit)?)
+        }
     };
     let dir = skate_lock::cached(name, &commit)?;
     mirror.export(&commit, &dir)?;

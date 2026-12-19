@@ -39,7 +39,7 @@ pub use commands::{
 };
 pub use packages::{
     CAPABILITIES, Dependency, LOCAL, PackagePolicy, PackageSettings, Revision, Source, Version,
-    is_package_name, normalize_path,
+    is_commit_id, is_package_name, normalize_path,
 };
 pub use proxies::{ForwardedHeader, Proxies, ProxyKind, Scheme, TrustedProxy};
 

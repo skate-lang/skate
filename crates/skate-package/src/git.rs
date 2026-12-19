@@ -127,6 +127,24 @@ impl Mirror {
         Ok(found)
     }
 
+    /// Checks that `commit` is a whole id in this repository, `url`. Git
+    /// reads the first 40 digits of a SHA-256 repository's 64 as a short
+    /// id, which another commit could come to share.
+    pub fn check_whole(&self, url: &str, commit: &str) -> Result<(), String> {
+        let mut command = git(Some(&self.dir));
+        command.args(["rev-parse", "--verify", "--quiet", commit]);
+        let found = run(command, &format!("find commit {commit} in {url}"))
+            .map_err(|_| format!("{url} has no commit {commit}"))?;
+        let found = found.trim();
+        if found != commit {
+            return Err(format!(
+                "`{commit}` is only the start of a commit id in {url}, whose ids have {} digits: write the whole id, `{found}`",
+                found.len()
+            ));
+        }
+        Ok(())
+    }
+
     /// The time of a commit, RFC 3339.
     pub fn commit_time(&self, commit: &str) -> Result<String, String> {
         let mut command = git(Some(&self.dir));

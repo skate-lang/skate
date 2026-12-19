@@ -168,6 +168,14 @@ pub enum Revision {
     Commit(String),
 }
 
+/// Whether `text` is as long as a whole commit id: 40 hexadecimal
+/// digits, or 64 in a repository that uses SHA-256. Which of the two a
+/// repository uses is only known once it's fetched, and `skate package`
+/// checks the id against it then.
+pub fn is_commit_id(text: &str) -> bool {
+    matches!(text.len(), 40 | 64) && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 impl std::fmt::Display for Revision {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -397,12 +405,12 @@ impl Reader {
                         ),
                     },
                     ("commit", DeValue::String(text)) => {
-                        if text.len() == 40 && text.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        if is_commit_id(text) {
                             commit = Some(text.to_ascii_lowercase());
                         } else {
                             self.dependency_problem(
                                 span,
-                                "`commit` is a full commit, 40 hexadecimal digits",
+                                "`commit` is a full commit, 40 hexadecimal digits (64 in a SHA-256 repository)",
                                 "copy the whole commit id from `git log`; a branch or short id could move",
                             );
                         }

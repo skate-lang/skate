@@ -251,6 +251,69 @@ fn a_pure_package_is_added_and_locked() {
     .unwrap();
 }
 
+/// A package is pinned by its commit, and by a version's tag, from a
+/// repository of either kind: 40-digit ids (SHA-1) or 64 (SHA-256). The
+/// first 40 digits of a 64-digit id are a short id, and are refused with
+/// the whole one.
+#[test]
+fn a_package_is_added_by_commit_from_a_sha1_or_sha256_repository() {
+    for (format, digits) in [("sha1", 40), ("sha256", 64)] {
+        let world = World::new();
+        let repo = world.repos.join("acme.math");
+        std::fs::create_dir_all(&repo).unwrap();
+        let object_format = format!("--object-format={format}");
+        git(
+            &repo,
+            &["init", "--quiet", "-b", "main", &object_format],
+            OLD,
+        );
+        let url = world.publish("@acme.math", "1.0.0", OLD, &[("index.sk8", PURE)], "");
+        let commit = rev_parse(&repo, "v1.0.0");
+        assert_eq!(commit.len(), digits, "{format}");
+
+        if format == "sha256" {
+            let short = &commit[..40];
+            let output = world.run(&["add", "@acme.math", &url, short]);
+            assert!(!output.status.success(), "a short id was accepted");
+            let said = stderr(&output);
+            assert!(
+                said.contains(&format!(
+                    "`{short}` is only the start of a commit id in {url}, whose ids have 64 digits: write the whole id, `{commit}`"
+                )),
+                "{said}"
+            );
+            assert!(!world.manifest().contains("@acme.math"));
+        }
+
+        // An id no commit has.
+        let missing = "0123456789abcdef".repeat(4)[..digits].to_string();
+        let output = world.run(&["add", "@acme.math", &url, &missing]);
+        assert!(
+            !output.status.success(),
+            "{format}: a missing commit was accepted"
+        );
+
+        let output = world.run(&["add", "@acme.math", &url, &commit]);
+        assert!(output.status.success(), "{format}: {}", stderr(&output));
+        assert!(
+            world.manifest().contains(&format!(
+                "'@acme.math' = {{ git = '{url}', commit = '{commit}' }}"
+            )),
+            "{}",
+            world.manifest()
+        );
+        let locked = format!("\"commit\": \"{commit}\"");
+        assert!(world.lock().contains(&locked), "{}", world.lock());
+        let output = world.run(&["fetch"]);
+        assert!(output.status.success(), "{format}: {}", stderr(&output));
+
+        // By its version, the tag's commit is locked.
+        let output = world.run(&["add", "@acme.math", &url, "1.0.0"]);
+        assert!(output.status.success(), "{format}: {}", stderr(&output));
+        assert!(world.lock().contains(&locked), "{}", world.lock());
+    }
+}
+
 /// The witness pair: opening a database needs `network` and `files`,
 /// refused without a grant (the evidence named) and accepted with one;
 /// using a database handed in needs nothing.

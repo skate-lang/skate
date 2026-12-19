@@ -34,7 +34,7 @@ With `git`: the one exact version to fetch, from the tag `v1.4.0`. No ranges and
 
 With `git`: the one commit to fetch, in place of a version. It's the whole commit id, since a branch or a short id could move.
 
-- **Value:** Text: 40 hexadecimal digits, as `git log` shows them.
+- **Value:** Text: 40 hexadecimal digits, or 64 from a SHA-256 repository, as `git log` shows them.
 
 ## allow {#allow}
 

@@ -85,6 +85,22 @@ fn a_minimum_release_age_of_nothing_accepts_any_age() {
     );
 }
 
+/// A commit is named by its whole id: 40 digits, or 64 from a SHA-256
+/// repository, and no length beside or between them.
+// describes: "tools/skate-toml/dependencies#commit"
+#[test]
+fn a_commit_is_40_or_64_digits() {
+    for length in [39, 40, 41, 63, 64, 65] {
+        let id = "a1".repeat(33)[..length].to_string();
+        let (_, problems) = check(&format!(
+            "[dependencies]\n'@acme.tax' = {{ git = 'https://x.test/t.git', commit = '{id}' }}\n"
+        ));
+        let whole = length == 40 || length == 64;
+        assert_eq!(problems.is_empty(), whole, "{length} digits");
+    }
+    assert!(!crate::is_commit_id(&"g".repeat(64)));
+}
+
 /// Each mistake gets its own message: a range instead of a version, the
 /// standard library as a dependency, no source, a branch for a commit, an
 /// unknown capability, a package without exports, and `@skate` as a
@@ -107,7 +123,7 @@ fn package_mistakes_are_refused() {
         ),
         (
             "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', commit = 'main' }\n",
-            "`commit` is a full commit, 40 hexadecimal digits",
+            "`commit` is a full commit, 40 hexadecimal digits (64 in a SHA-256 repository)",
         ),
         (
             "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', version = '1.0.0', allow = ['clock'] }\n",

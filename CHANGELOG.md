@@ -922,6 +922,10 @@ do for you.
 - **The VS Code and Zed extensions carry Skate's version** (0.4.0; VS
   Code builds `skate-0.4.0.vsix`), as the Prism grammar does; the Zed
   extension is MIT too.
+- **A package can be pinned to a commit in a SHA-256 repository**,
+  whose ids have 64 digits: `commit` in `skate.toml` and `skate package
+  add` took only the 40 of a SHA-1 one. The first 40 digits of a
+  64-digit id are refused, with the whole id to write.
 - **`skate package add` and `fetch` accept a package that embeds a
   file**: they checked its code without its folder, so every
   `embedFile` in it was refused (E0651).
