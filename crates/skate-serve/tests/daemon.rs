@@ -1,8 +1,8 @@
 //! `skate serve -d` and the commands for a running server (decisions:
 //! *Daemon mode and server control*): the real program against a project
 //! in a temporary directory. Every test that may start a server holds a
-//! [`Cleanup`] first, which kills whatever is still running from that
-//! directory when the test ends, however it ends.
+//! [`Cleanup`] first, which kills the server still holding that
+//! directory's pid file when the test ends, however it ends.
 
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -10,8 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
+mod cleanup;
 mod client;
 
+use cleanup::Cleanup;
 use client::{Client, Stream, address, socket_in};
 
 /// Answers with the request's path.
@@ -139,33 +141,14 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// Kills every process started from the project's directory when it's
-/// dropped: a test that fails half-way leaves no server behind. The
-/// directory is unique, and every `skate serve` here is given it, so it's
-/// on the command line of each server and of nothing else.
-struct Cleanup(PathBuf);
-
-impl Cleanup {
-    fn of(project: &Project) -> Cleanup {
-        Cleanup(project.path().to_path_buf())
-    }
-
-    /// The processes still running from the directory.
-    fn running(&self) -> Vec<String> {
-        let output = Command::new("pgrep")
-            .args(["-f", &self.0.display().to_string()])
-            .output()
-            .unwrap();
-        text(&output.stdout).lines().map(str::to_string).collect()
-    }
-}
-
-impl Drop for Cleanup {
-    fn drop(&mut self) {
-        let _ = Command::new("pkill")
-            .args(["-KILL", "-f", &self.0.display().to_string()])
-            .status();
-    }
+/// The processes whose command line names the project's directory, which
+/// is every server started for it: a list to check, never to kill from.
+fn find_running(project: &Project) -> Vec<String> {
+    let output = Command::new("pgrep")
+        .args(["-f", &project.path().display().to_string()])
+        .output()
+        .unwrap();
+    text(&output.stdout).lines().map(str::to_string).collect()
 }
 
 /// Waits for `done`, up to thirty seconds: a server takes a few
@@ -206,7 +189,7 @@ fn signal(name: &str, pid: u32) {
 #[test]
 fn the_server_is_serving_when_dash_d_returns() {
     let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     assert_eq!(project.get("/first"), (200, "\"/first\"".to_string()));
     assert_eq!(
@@ -247,7 +230,7 @@ fn the_server_is_serving_when_dash_d_returns() {
 #[test]
 fn a_server_that_cant_start_is_reported_where_it_was_started() {
     let project = Project::new(DAEMON, "export constant count: integer = 'three';\n");
-    let cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -257,7 +240,7 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
         "{stderr}"
     );
     assert!(!project.file("app.pid").exists());
-    assert_eq!(cleanup.running(), Vec::<String>::new());
+    assert_eq!(find_running(&project), Vec::<String>::new());
 
     // A failure in the server itself, after it was forked: the terminal
     // and the log both say why.
@@ -265,7 +248,7 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
         DAEMON,
         &format!("export constant port: integer = panic('no port configured');\n{INDEX}"),
     );
-    let cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -276,14 +259,14 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
     assert!(log.contains(refusal), "{log}");
     assert!(log.contains("at port (src/index.sk8:1:33)"), "{log}");
     assert!(!project.file("app.pid").exists());
-    assert_eq!(cleanup.running(), Vec::<String>::new());
+    assert_eq!(find_running(&project), Vec::<String>::new());
 
     // The address is in use: a TCP port this test holds, so nothing
     // else can take it first.
     let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = taken.local_addr().unwrap().port();
     let project = Project::on(&format!("127.0.0.1:{port}"), DAEMON, INDEX);
-    let cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -302,7 +285,7 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
         "{stderr}"
     );
     assert!(!project.file("app.pid").exists());
-    assert_eq!(cleanup.running(), Vec::<String>::new());
+    assert_eq!(find_running(&project), Vec::<String>::new());
 }
 
 /// The pid file is locked for the server's life: a second server with
@@ -310,10 +293,10 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
 #[test]
 fn a_second_server_with_the_same_pid_file_refuses() {
     let project = Project::new(DAEMON, INDEX);
-    let cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     // What the other tests find none of when a server didn't start.
-    assert_eq!(cleanup.running(), [pid.to_string()]);
+    assert_eq!(find_running(&project), [pid.to_string()]);
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -334,7 +317,40 @@ fn a_second_server_with_the_same_pid_file_refuses() {
         format!("{pid}\n")
     );
     assert_eq!(project.get("/still"), (200, "\"/still\"".to_string()));
-    assert_eq!(cleanup.running(), [pid.to_string()]);
+    assert_eq!(find_running(&project), [pid.to_string()]);
+}
+
+/// These tests' own [`Cleanup`] kills the server holding the pid file and
+/// nothing else: not a process that only has the project's directory on
+/// its command line, nor the one a pid file nobody holds names.
+#[test]
+fn the_cleanup_kills_only_the_server_holding_the_pid_file() {
+    let project = Project::new(DAEMON, INDEX);
+    let cleanup = Cleanup::of(project.path());
+    let pid = project.start();
+    let mut bystander = Command::new("tail")
+        .arg("-f")
+        .arg(project.file("skate.toml"))
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let found = find_running(&project);
+    drop(cleanup);
+    let after_server = bystander.try_wait().unwrap();
+
+    std::fs::write(project.file("app.pid"), format!("{}\n", bystander.id())).unwrap();
+    drop(Cleanup::of(project.path()));
+    // A signal takes a moment to show.
+    std::thread::sleep(Duration::from_millis(100));
+    let after_stale = bystander.try_wait().unwrap();
+
+    // Before the assertions, so a failure leaves it behind neither.
+    let _ = bystander.kill();
+    let _ = bystander.wait();
+    assert!(found.contains(&bystander.id().to_string()), "{found:?}");
+    assert_eq!(after_server, None, "killed with the server");
+    assert_eq!(after_stale, None, "killed for a pid file nobody holds");
+    eventually("the server to die", || !alive(pid));
 }
 
 /// A pid file nobody holds was left by a server that's gone: the next
@@ -342,7 +358,7 @@ fn a_second_server_with_the_same_pid_file_refuses() {
 #[test]
 fn a_stale_pid_file_is_replaced() {
     let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     std::fs::write(project.file("app.pid"), "999999\n").unwrap();
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
@@ -378,7 +394,7 @@ fn a_stale_pid_file_is_replaced() {
 #[test]
 fn status_says_whether_the_server_is_running() {
     let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let status = |format: &[&str]| {
         let output = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg("status")
@@ -536,7 +552,7 @@ fn status_of(project: &Project, json: bool) -> (Option<i32>, String) {
 #[test]
 fn status_shows_what_the_server_counts() {
     let project = Project::new(&format!("workers = 2\n\n{DAEMON}"), ROOM);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     let counted = project.file("app.pid.status");
     let (code, before) = status_of(&project, false);
@@ -634,7 +650,7 @@ fn status_shows_what_the_server_counts() {
 #[test]
 fn a_stopped_server_removes_its_counts() {
     let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     project.start();
     let counted = project.file("app.pid.status");
     eventually("the first counts", || counted.exists());
@@ -653,7 +669,7 @@ fn a_stopped_server_removes_its_counts() {
 #[test]
 fn stop_stops_the_server_and_removes_its_pid_file() {
     let project = Project::new(DAEMON, INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     let stop = || {
         Command::new(env!("CARGO_BIN_EXE_skate-serve"))
@@ -691,7 +707,7 @@ fn sigusr1_opens_the_log_file_again() {
         &format!("{DAEMON}\n[profiles.production.log]\nrequests = true\n"),
         INDEX,
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     project.get("/before");
     std::fs::rename(project.file("app.log"), project.file("app.log.1")).unwrap();
@@ -722,7 +738,7 @@ fn sigusr1_opens_the_log_file_again() {
 #[test]
 fn the_foreground_writes_and_removes_the_pid_file() {
     let project = Project::new("[profiles.production.daemon]\npidFile = 'app.pid'\n", INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
         .arg(project.path())
         .stdout(std::process::Stdio::null())
@@ -802,7 +818,7 @@ fn first_accepted(socket: &Path, started: &mut std::process::Child) {
 fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
     for attempt in 0..20 {
         let project = Project::new("[profiles.production.daemon]\npidFile = 'app.pid'\n", SLOW);
-        let _cleanup = Cleanup::of(&project);
+        let _cleanup = Cleanup::of(project.path());
         let mut child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg(project.path())
             .stdout(std::process::Stdio::null())
@@ -847,7 +863,7 @@ fn sigterm_as_the_port_first_accepts_stops_the_server_cleanly() {
 fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
     for attempt in 0..10 {
         let project = Project::new(DAEMON, SLOW);
-        let _cleanup = Cleanup::of(&project);
+        let _cleanup = Cleanup::of(project.path());
         let mut starting = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
             .arg("-d")
             .arg(project.path())
@@ -882,7 +898,7 @@ fn sigterm_as_the_port_first_accepts_stops_a_background_server_cleanly() {
 #[test]
 fn the_daemon_files_are_asked_for_with_the_lines_to_add() {
     let project = Project::new("", INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&["-d"]);
     assert_eq!(output.status.code(), Some(1));
     let stderr = text(&output.stderr);
@@ -1049,7 +1065,7 @@ fn the_server_rotates_and_trims_what_an_earlier_run_left_as_it_starts() {
         ),
         INDEX,
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     // The log an earlier run last wrote to on 4 March 2020.
     std::fs::write(project.file("app.log"), "the fourth\n").unwrap();
     let fourth: jiff::Timestamp = "2020-03-04T05:06:07Z".parse().unwrap();
@@ -1147,7 +1163,7 @@ fn the_server_rotates_and_trims_what_an_earlier_run_left_as_it_starts() {
 #[test]
 fn the_foreground_says_it_doesnt_rotate_the_log() {
     let project = Project::new(&format!("{DAEMON}rotateLog = '1d'\nkeepLogs = 14\n"), INDEX);
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let child = Command::new(env!("CARGO_BIN_EXE_skate-serve"))
         .arg(project.path())
         .stdout(std::process::Stdio::null())

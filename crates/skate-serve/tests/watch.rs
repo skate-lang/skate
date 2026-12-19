@@ -3,8 +3,8 @@
 //! with `-d` (decisions: *Serving: startup & reload*, its watch mode;
 //! `tools/serve#development`). Reloading itself, by
 //! signal, is in `reload.rs`. Every test holds a [`Cleanup`] before it
-//! starts a server, which kills whatever is still running from the
-//! project's directory when the test ends, however it ends.
+//! starts a server, which kills the one still holding the project's pid
+//! file when the test ends, however it ends.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -14,8 +14,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod cleanup;
 mod client;
 
+use cleanup::Cleanup;
 use client::{address, socket_in};
 
 /// Answers `/site.css` with the embedded `assets/site.css`, and every
@@ -297,26 +299,6 @@ fn read_messages(log: &str) -> Vec<String> {
         .collect()
 }
 
-/// Kills every process started from the project's directory when it's
-/// dropped. The directory is unique, and every `skate serve` here is
-/// given it, so it's on the command line of each server and of nothing
-/// else.
-struct Cleanup(PathBuf);
-
-impl Cleanup {
-    fn of(project: &Project) -> Cleanup {
-        Cleanup(project.path().to_path_buf())
-    }
-}
-
-impl Drop for Cleanup {
-    fn drop(&mut self) {
-        let _ = Command::new("pkill")
-            .args(["-KILL", "-f", &self.0.display().to_string()])
-            .status();
-    }
-}
-
 /// How long to wait for what a server does: a rebuild compiles the
 /// project, which a debug build takes its time over.
 const WAIT: Duration = Duration::from_secs(20);
@@ -352,7 +334,7 @@ fn assert_rebuilt_for(line: &str, file: &str, version: u32) {
 /// its new bytes and `ETag`. Each change logs one line, naming the file.
 fn edits_take_effect(mode: Mode) {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(mode, "development");
     assert_eq!(
         server.lines("watching "),
@@ -428,7 +410,7 @@ fn edits_take_effect_in_the_background() {
 /// serves again.
 fn a_failing_build_is_shown_until_fixed(mode: Mode) {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(mode, "development");
     assert_eq!(project.text(), "one");
 
@@ -510,7 +492,7 @@ fn a_failing_build_is_shown_until_fixed_in_the_background() {
 #[test]
 fn a_top_level_value_that_stops_shows_its_trace() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -549,7 +531,7 @@ fn a_top_level_value_that_stops_shows_its_trace() {
 #[test]
 fn a_save_by_rename_or_by_delete_and_create_is_seen() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -575,7 +557,7 @@ fn a_save_by_rename_or_by_delete_and_create_is_seen() {
 #[test]
 fn a_burst_of_saves_makes_one_rebuild() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -604,7 +586,7 @@ fn a_burst_of_saves_makes_one_rebuild() {
 #[test]
 fn a_file_nothing_imports_rebuilds_nothing() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -635,7 +617,7 @@ fn a_file_nothing_imports_rebuilds_nothing() {
 #[test]
 fn writes_to_other_files_do_not_put_a_rebuild_off() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -666,7 +648,7 @@ fn writes_to_other_files_do_not_put_a_rebuild_off() {
 #[test]
 fn a_setting_that_needs_a_restart_says_so() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -708,7 +690,7 @@ fn a_setting_that_needs_a_restart_says_so() {
 fn production_never_watches() {
     let project = Project::new();
     project.configure("production", "");
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "production");
     assert_eq!(server.lines("watching "), Vec::<String>::new());
     assert_eq!(project.text(), "one");
@@ -734,7 +716,7 @@ fn production_never_watches() {
 #[test]
 fn the_files_watched_follow_the_program() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.serve(Mode::Foreground, "development");
     assert_eq!(project.text(), "one");
 
@@ -769,7 +751,7 @@ fn the_files_watched_follow_the_program() {
 #[test]
 fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     std::fs::remove_file(project.file("assets/site.css")).unwrap();
     project.write("assets/app.111aaa.css", "a { color: red; }\n");
     project.write(
@@ -811,7 +793,7 @@ fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
 #[test]
 fn a_new_message_catalog_is_picked_up() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     std::fs::create_dir_all(project.file("i18n")).unwrap();
     project.write("i18n/site.en.mf2", "@locale en\n---\n\ntitle = Guestbook\n");
     let translator = "import @skate.i18n [Translator];\n\nconstant translator = Translator.create('en', ['en']).addMessages('i18n/site');\n";
@@ -837,7 +819,7 @@ fn a_new_message_catalog_is_picked_up() {
 #[test]
 fn a_double_star_pattern_is_watched_with_the_folders_below_it() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     std::fs::create_dir_all(project.file("pages/a")).unwrap();
     project.write("pages/b.txt", "bb\n");
     project.write("pages/a/one.txt", "1\n");
@@ -887,7 +869,7 @@ fn a_double_star_pattern_is_watched_with_the_folders_below_it() {
 #[test]
 fn a_trailing_double_star_is_watched_with_the_folders_below_it() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     std::fs::create_dir_all(project.file("pages")).unwrap();
     project.write("pages/b.txt", "bb\n");
     let pattern = "import @skate.embed [embedFiles];\n\nconstant pages = embedFiles('pages/**');\n";
@@ -914,7 +896,7 @@ fn a_trailing_double_star_is_watched_with_the_folders_below_it() {
 #[test]
 fn a_path_dependency_s_embedded_files_are_watched() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let skate = skate_config::read_current_minor();
     std::fs::create_dir_all(project.file("shared/parts")).unwrap();
     project.write(
@@ -972,7 +954,7 @@ fn a_path_dependency_s_embedded_files_are_watched() {
 #[test]
 fn a_built_program_is_not_watched() {
     let project = Project::new();
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let built = skate_semantics::Project::from_config(&project.file("skate.toml")).unwrap();
     let file = project.file("app.sk8r");
     std::fs::write(

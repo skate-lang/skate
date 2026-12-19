@@ -3,9 +3,9 @@
 //! *Serving: startup & reload*, and the reload part of *Daemon mode and
 //! server control*; `tools/reloading`). What a reload
 //! does to the WebSockets the server holds is in `websocket.rs`. Every
-//! test holds a [`Cleanup`] before it starts a server, which kills
-//! whatever is still running from the project's directory when the test
-//! ends, however it ends.
+//! test holds a [`Cleanup`] before it starts a server, which kills the
+//! one still holding the project's pid file when the test ends, however
+//! it ends; a [`Foreground`] kills its own.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -14,8 +14,10 @@ use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+mod cleanup;
 mod client;
 
+use cleanup::Cleanup;
 use client::{address, socket_in};
 
 /// Answers every request with `answer`, and `/slow` after three seconds.
@@ -299,26 +301,6 @@ fn decode_text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// Kills every process started from the project's directory when it's
-/// dropped. The directory is unique, and every `skate serve` here is
-/// given it, so it's on the command line of each server and of nothing
-/// else.
-struct Cleanup(PathBuf);
-
-impl Cleanup {
-    fn of(project: &Project) -> Cleanup {
-        Cleanup(project.path().to_path_buf())
-    }
-}
-
-impl Drop for Cleanup {
-    fn drop(&mut self) {
-        let _ = Command::new("pkill")
-            .args(["-KILL", "-f", &self.0.display().to_string()])
-            .status();
-    }
-}
-
 /// How long to wait for what a server does: a reload compiles the
 /// project, which a debug build takes its time over.
 const WAIT: Duration = Duration::from_secs(15);
@@ -349,7 +331,7 @@ fn signal(name: &str, pid: u32) {
 #[test]
 fn sighup_reloads_a_server_in_the_foreground() {
     let project = Project::new("", &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "one".into()));
     project.write(&make_answering_app("two"));
@@ -406,7 +388,7 @@ fn sighup_reloads_a_server_in_the_foreground() {
 #[test]
 fn skate_serve_reload_reloads_a_server_in_the_background() {
     let project = Project::new(DAEMON, &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     assert_eq!(project.get("/"), (200, "one".into()));
     // Beside the pid file, what the server fixed as it started, for the
@@ -470,7 +452,7 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
 #[test]
 fn a_request_running_through_a_reload_finishes_on_the_old_version() {
     let project = Project::new("workers = 4\n", &make_answering_app("old"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     let socket = project.socket.clone();
     let slow = std::thread::spawn(move || get(&socket, "/slow"));
@@ -497,7 +479,7 @@ fn a_request_running_through_a_reload_finishes_on_the_old_version() {
 #[test]
 fn a_compile_error_keeps_the_old_version_serving() {
     let project = Project::new(DAEMON, &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     project.write(&format!(
         "export constant count: integer = 'three';\n{}",
@@ -543,7 +525,7 @@ fn a_compile_error_keeps_the_old_version_serving() {
 #[test]
 fn a_top_level_failure_keeps_the_old_version_serving() {
     let project = Project::new(DAEMON, &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     project.write(
         "import @skate.http [Application, Request, Response];
@@ -593,7 +575,7 @@ export constant app = Application.create(onRequest = respond, context = {});
 #[test]
 fn a_setting_fixed_at_start_is_refused_naming_it() {
     let project = Project::new(DAEMON, &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let pid = project.start();
     let (old, new) = (&project.socket, project.file("other.sock"));
     let toml = project.file("skate.toml").display().to_string();
@@ -673,7 +655,7 @@ export constant app = Application.create(onRequest = respond, context = {});
         "[profiles.production.parameters]\ngreeting = 'hello'\n",
         greeting,
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/before"), (200, "hello".into()));
     project.configure(&project.socket,
@@ -738,7 +720,7 @@ export constant app = Application.create(onRequest = respond, context = {{}});
         )
     };
     let project = Project::new("[files]\nwrite = ['old.sqlite']\n", &database("old.sqlite"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "wal 0 1 old.sqlite".into()));
     // Pooled, and so open, between requests.
@@ -806,7 +788,7 @@ const STARTS: &str = "[files]\nwrite = ['starts.sqlite']\n";
 #[test]
 fn on_start_runs_once_per_version() {
     let project = Project::new(STARTS, &make_counting_app(""));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1".into()));
     assert_eq!(project.get("/"), (200, "1".into()));
@@ -823,7 +805,7 @@ fn on_start_runs_once_per_version() {
 #[test]
 fn a_failed_on_start_keeps_the_old_version_serving() {
     let project = Project::new(STARTS, &make_counting_app(""));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1".into()));
     project.write(&make_counting_app(
@@ -856,7 +838,7 @@ fn a_failed_on_start_keeps_the_old_version_serving() {
 #[test]
 fn a_reload_whose_on_start_refuses_keeps_the_old_version_serving() {
     let project = Project::new(STARTS, &make_counting_app(""));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1".into()));
     project.write(
@@ -894,7 +876,7 @@ fn a_failed_on_start_stops_the_server() {
         STARTS,
         &make_counting_app("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&[]);
     let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -915,7 +897,7 @@ fn a_failed_on_start_fails_dash_d() {
         &format!("{STARTS}{DAEMON}"),
         &make_counting_app("try context.db.execute(sql`INSERT INTO missing VALUES (1)`);"),
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&["-d"]);
     let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -939,7 +921,7 @@ fn an_on_start_over_the_time_limit_fails_the_load() {
         &format!("{STARTS}[profiles.production.limits]\ntime = '1s'\n"),
         &make_counting_app("pause(Duration.fromSeconds(5));"),
     );
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let output = project.serve(&[]);
     let stderr = decode_text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
@@ -970,7 +952,7 @@ export constant app",
         )
     };
     let project = Project::new("", &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     project.write(&slow("two"));
     signal("HUP", server.pid());
@@ -1012,7 +994,7 @@ export constant app",
 #[test]
 fn a_compiled_file_is_read_again() {
     let project = Project::new("", &make_answering_app("one"));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let built = build(&project);
     let server = project.foreground_of(&built, &[]);
     assert_eq!(project.get("/"), (200, "one".into()));
@@ -1209,7 +1191,7 @@ export constant app",
 #[test]
 fn constants_over_the_shared_limit_keep_the_old_version_serving() {
     let project = Project::new("workers = 4\n", &make_large_app(1));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     let server = project.foreground();
     assert_eq!(project.get("/"), (200, "1 200000".into()));
     project.write(&make_large_app(2));
@@ -1254,7 +1236,7 @@ fn constants_over_the_shared_limit_keep_the_old_version_serving() {
 #[test]
 fn many_reloads_under_load_leave_nothing_behind() {
     let project = Project::new("workers = 4\n", &make_large_app(1));
-    let _cleanup = Cleanup::of(&project);
+    let _cleanup = Cleanup::of(project.path());
     // The server's allocator hands freed pages back to the system at
     // once, rather than keeping them a while for reuse, so what the
     // server holds is what it hasn't let go of.
