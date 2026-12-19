@@ -74,5 +74,5 @@ changelog.
 
 ## Everything that changed {#changelog}
 
-[The changelog](https://github.com/octoth0rpe/skate/blob/v0.4.0/CHANGELOG.md)
+[The changelog](https://github.com/skate-lang/skate/blob/v0.4.0/CHANGELOG.md)
 lists every change and tells you what to do for each one.

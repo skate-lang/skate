@@ -45,5 +45,5 @@ and reports the code you have to change. The biggest are:
 
 ## Everything that changed {#changelog}
 
-[The changelog](https://github.com/octoth0rpe/skate/blob/v0.3.0/CHANGELOG.md)
+[The changelog](https://github.com/skate-lang/skate/blob/v0.3.0/CHANGELOG.md)
 lists every change, and what each one needs from you.
