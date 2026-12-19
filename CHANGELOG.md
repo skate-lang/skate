@@ -38,14 +38,14 @@ do for you.
   Channel.configure(cache, 'skate:session-ended')`, or connections on
   other servers close only at their next check.
 - **A route table is finished before it dispatches: `routes.finish()`
-  makes a `Router`, the only value with `dispatch`.** This breaks
-  every 0.4 app that calls `dispatch` on a `Routes`: add `.finish()`
-  to the end of the table, `constant pages = Routes.create(Context)
+  makes a `Router`, the only value with `dispatch`.** This breaks every
+  app that calls `dispatch` on a `Routes`: add `.finish()` to the end of
+  the table, `constant pages = Routes.create(Context)
   .add(…).add(…).finish();`, and write `Router<Context>` where a
-  function takes the table to dispatch. A `Routes` used where a
-  `Router` is needed (E0304), or dispatched (E0325), is refused with
-  `.finish()` as the fix. A group given to `addRoutes` stays a
-  `Routes`: only the table that holds it is finished.
+  function takes the table to dispatch. A `Routes` used where a `Router`
+  is needed (E0304), or dispatched (E0325), is refused with `.finish()`
+  as the fix. A group given to `addRoutes` stays a `Routes`: only the
+  table that holds it is finished.
 - **Two routes that conflict are found by `finish`, as the program
   loads, in every table**, written out, built in a loop or from
   groups, and all of them at once: E0692, naming both routes and the
@@ -122,31 +122,37 @@ do for you.
   header used to make the response a bare 500 with nothing in the
   log. Text from a request that goes in a header is encoded first,
   with `Url.encodeComponent`.
-- **A hole after a `/` in an HTML template's URL holds one path
-  segment: a `/` in its value is percent-encoded** (`a/b` is
-  `a%2Fb`). It was kept, so `src="/{path}"` given
-  `/evil.example/x.js` loaded `//evil.example/x.js`, a script from
-  another site, and `href="/users/{name}"` given `../admin` led to
-  `/admin`. A URL of several segments goes in a hole that is the
-  whole value instead: `href="{path}"`, where its scheme is checked.
-- **A hole that starts the URL of something a page loads as its own
-  takes a `ResourceUrl`, not a `string`** (E0659): `<script src>`,
-  `<link href>`, `<base href>`, `<iframe src>`, `<object data>` and
-  `<embed src>`. A `<link>` whose `rel` only names an address
+- **An interpolation after a `/` in an HTML template's URL holds one
+  path segment: a `/` in its value is percent-encoded** (`a/b` is
+  `a%2Fb`). It was kept, so `src="/{path}"` given `/evil.example/x.js`
+  loaded `//evil.example/x.js`, a script from another site, and
+  `href="/users/{name}"` given `../admin` led to `/admin`. A URL of
+  several segments goes in an interpolation that is the whole value
+  instead: `href="{path}"`, where its scheme is checked.
+- **An interpolation that starts the URL of something a page loads as
+  its own takes a `ResourceUrl`, not a `string`** (E0659): `<script
+  src>`, `<link href>`, `<base href>`, `<iframe src>`, `<object data>`
+  and `<embed src>`. A `<link>` whose `rel` only names an address
   (`canonical`, `alternate`, `prev`, `next`, `author`, `license` or
-  `me`, in lowercase) is a link instead, and its `href` takes a
-  `string` as `<a href>` does; any other `rel`, or none, loads. `ResourceUrl.fromString(url)`,
-  from `@skate.html`, makes one from a path on this site or an `https`
-  URL whose origin `skate.toml` lists in the new `[html]
-  resourceOrigins` (a profile's `[profiles.<name>.html]
-  resourceOrigins` adds to it), and fails with a `RefusedUrl` saying
-  why otherwise. The scheme check passed `https://evil.example/x.js`,
-  a script from another site running as this one. Make the
-  `ResourceUrl` where the URL is chosen and pass it to the template;
-  list a CDN's origin under `[html]`. A URL written in the template,
-  or a hole after a fixed part (`src="/js/{name}.js"`), needs nothing.
-  `Page.create(favicon)`, `addStylesheet` and `addScript` still take
-  text, and panic on a URL a `ResourceUrl` can't be.
+  `me`, in lowercase) is a link instead, and its `href` takes a `string`
+  as `<a href>` does; any other `rel`, or none, loads.
+  `ResourceUrl.fromString(url)`, from `@skate.html`, makes one from a
+  path on this site or an `https` URL whose origin `skate.toml` lists in
+  the new `[html] resourceOrigins` (a profile's `[profiles.<name>.html]
+  resourceOrigins` adds to it), and fails with a `RefusedUrl` saying why
+  otherwise. The scheme check passed `https://evil.example/x.js`, a
+  script from another site running as this one. Make the `ResourceUrl`
+  where the URL is chosen and pass it to the template; list a CDN's
+  origin under `[html]`. A URL written in the template, or an
+  interpolation after a fixed part (`src="/js/{name}.js"`), needs
+  nothing. `Page.create(favicon)`, `addStylesheet` and `addScript` still
+  take text, and panic on a URL a `ResourceUrl` can't be.
+- **An interpolation at the start of an SVG `<script href>` or `<script
+  xlink:href>` takes a `ResourceUrl`** (E0659), as `<script src>` does:
+  SVG loads the script from either, so a `string` there could run
+  another site's script as this one's. Other SVG `href`s (`<a>`,
+  `<image>`, `<use>`) still take a `string`. Pass
+  `ResourceUrl.fromString(url)` where a `string` was.
 - **`redirect` stays on this site unless `otherSite = true`**: a URL
   with a scheme, or starting `//` or `/\`, panics without it, naming
   the URL. Even with it, only `http:` and `https:` URLs are sent:
@@ -486,12 +492,6 @@ do for you.
   for a 405. `SessionBusy` is one now, waiting its store's `lockWait`;
   it gains a `retryAfter` field, so a program that builds one writes
   `SessionBusy({ retryAfter: … })`.
-- **A hole at the start of an SVG `<script href>` or `<script
-  xlink:href>` takes a `ResourceUrl`** (E0659), as `<script src>` does:
-  SVG loads the script from either, so a `string` there could run
-  another site's script as this one's. Other SVG `href`s (`<a>`,
-  `<image>`, `<use>`) still take a `string`. Pass
-  `ResourceUrl.fromString(url)` where a `string` was.
 - **A control character in a request's path or query is answered 400**
   before `onRequest`, logged with why: in the path, any that `%01` to
   `%1F` or `%7F` decodes to, and in a query name or value, any but tab,
@@ -804,8 +804,8 @@ do for you.
 - **`\n`, `\t` or `\r` in a bare template is a warning, L0024.** A
   template keeps every backslash but its three escapes, so
   `` `{name}\n` `` ends in a backslash and an `n`, not a line break. The
-  help writes the line break as a string in a hole, `{'\n'}`, or doubles
-  the backslash, `\\n`, which is how to write it when it's meant.
+  help writes the line break as a string in an interpolation, `{'\n'}`,
+  or doubles the backslash, `\\n`, which is how to write it when it's meant.
   Labelled templates (`regex`, `html`, `sql`) aren't checked: their
   backslashes are their language's.
 - **`clamp(minimum, maximum)` on `integer`, `float` and `decimal`**
@@ -917,8 +917,8 @@ do for you.
   editor packages in `editors/` are MIT.
 - **A Prism grammar for Skate**, `editors/prism`, for sites that show
   Skate code: `html`, `sql` and `regex` templates are highlighted as
-  their own languages, with holes as Skate. Its version is the Skate it
-  describes.
+  their own languages, with interpolations as Skate. Its version is the
+  Skate it describes.
 - **The VS Code and Zed extensions carry Skate's version** (0.4.0; VS
   Code builds `skate-0.4.0.vsix`), as the Prism grammar does; the Zed
   extension is MIT too.
