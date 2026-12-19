@@ -469,8 +469,10 @@ constant sql
 ```
 
 The `sql` template: `` sql`SELECT * FROM users WHERE id = {id}` `` is
-a [`Sql`](#Sql) whose interpolations are bound parameters, never part of the
-SQL text ([Templates](../language/templates.md) has the rules).
+a [`Sql`](#Sql) with `id` as a bound parameter, never part of the SQL text.
+An identifier is quoted, a sort direction is checked, and a query is
+spliced in with its own values ([Templates](../language/templates.md)
+has the rules).
 
 ### escapeLike {#escapeLike}
 

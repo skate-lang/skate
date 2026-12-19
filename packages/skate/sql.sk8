@@ -274,8 +274,10 @@ import @skate.errors [ConfigurationError, ConnectError, DecodeError];
 export type Sql<$Placeholders> = native;
 
 /// The `sql` template: `` sql`SELECT * FROM users WHERE id = {id}` `` is
-/// a [Sql] whose interpolations are bound parameters, never part of the
-/// SQL text ([Templates](../language/templates.md) has the rules).
+/// a [Sql] with `id` as a bound parameter, never part of the SQL text.
+/// An identifier is quoted, a sort direction is checked, and a query is
+/// spliced in with its own values ([Templates](../language/templates.md)
+/// has the rules).
 export constant sql = native;
 
 /// A database to run queries on. [Database.configure] says where it is
