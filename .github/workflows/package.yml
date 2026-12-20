@@ -16,11 +16,12 @@ permissions:
 jobs:
   build:
     name: Build for Linux arm64
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 60
-    # Debian 12: the programs need a glibc at least as new as the one
-    # they're built with, and this is the oldest system they're for.
-    container: rust:1.99.1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c
+    # The package is for the newest stable Debian and the newest Ubuntu
+    # LTS. The programs need a glibc at least as new as the one they're
+    # built with, and of the two, Debian 13 has the older.
+    container: rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07
     env:
       CARGO_TERM_COLOR: always
     defaults:
@@ -66,18 +67,16 @@ jobs:
   install:
     name: Install on ${{ matrix.system }}
     needs: build
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - system: Debian 12
-            image: debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
           - system: Debian 13
             image: debian:13@sha256:a6a49c76a9f57125e5351d1fabd20e68b6ee5a0d4a2346dc95e793f240f081c9
-          - system: Ubuntu 24.04
-            image: ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+          - system: Ubuntu 26.04
+            image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
