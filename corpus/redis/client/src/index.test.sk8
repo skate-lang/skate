@@ -369,9 +369,13 @@ describe('the handshake', () => {
     test('connects, named for Skate', () => {
         assertEqual(said(connected(cache)), 'connected');
         assertEqual(cache.call(string, redis`CLIENT GETNAME`) ?? panic('name'), 'skate');
-        // `CLIENT SETINFO` told the server which library this is.
+        // `CLIENT SETINFO` told the server which library this is. Redis
+        // has it from 7.2 on, and shows `lib-name=` with nothing after it
+        // for a client that didn't say; an older one shows no `lib-name`.
         constant info = cache.call(string, redis`CLIENT INFO`) ?? panic('info');
-        assert(info.contains(' lib-name=skate lib-ver=0.'));
+        if (info.contains(' lib-name=')) {
+            assert(info.contains(' lib-name=skate lib-ver=0.'));
+        }
     });
     test('sends a user named without a password, which a `nopass` user accepts', () => {
         run(redis`ACL SETUSER client-open reset on nopass ~* +@all`);

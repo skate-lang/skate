@@ -102,12 +102,13 @@ impl Drop for Supervised {
     }
 }
 
-/// Waits for `file` to say `ready`.
+/// Waits for `file` to say `ready`, given in lowercase, in any case: for
+/// a Unix socket, Redis 7.0 writes "now ready" and later ones "Ready".
 fn wait_for_file(file: &Path, ready: &str, what: &str) {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let log = std::fs::read_to_string(file).unwrap_or_default();
-        if log.contains(ready) {
+        if log.to_lowercase().contains(ready) {
             return;
         }
         assert!(Instant::now() < deadline, "{what} didn't start:\n{log}");
@@ -152,7 +153,7 @@ wait "$redis" 2>/dev/null
 rm -rf "$2"
 "#;
         let server = Supervised::start(script, &[bin.to_str().unwrap(), dir.to_str().unwrap()]);
-        wait_for_file(&dir.join("log"), "Ready to accept connections", "Redis");
+        wait_for_file(&dir.join("log"), "ready to accept connections", "Redis");
         Some(Redis {
             socket: dir.join("redis.sock"),
             _server: server,

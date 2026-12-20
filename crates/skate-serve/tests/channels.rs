@@ -120,7 +120,9 @@ rm -rf "$dir"
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             let log = std::fs::read_to_string(redis.dir.join("log")).unwrap_or_default();
-            if log.contains("Ready to accept connections") {
+            // Redis 7.0 writes "now ready" for a Unix socket, later ones
+            // "Ready".
+            if log.to_lowercase().contains("ready to accept connections") {
                 return redis;
             }
             let err = std::fs::read_to_string(redis.dir.join("err")).unwrap_or_default();
