@@ -156,7 +156,10 @@ on is written down as it lands. A release follows these steps in order.
     `docs.skate-lang.dev`, and Park at `packages.skate-lang.dev`; each
     site's `[profiles.production.http]` lists its domains in `hosts`
     and, behind a proxy, needs `trustedProxies`, `forwardedHeader`, and
-    `scheme` (commented there).
+    `scheme` (commented there). The server runs the tag's programs from
+    a Debian package: with the tag on GitHub,
+    `gh workflow run package.yml --ref vX.Y.0` builds it for arm64,
+    installs it on each system it's for, and keeps it with the run.
 
 ### After
 
