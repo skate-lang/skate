@@ -532,7 +532,11 @@ fn one_stream_past_the_maximum_is_answered_503() {
         ..event_streams()
     });
     let mut first = Client::connect(&running, "/stream");
+    // Opened before the second asks, so it's the first, `to=0`; and both
+    // before a third does.
+    running.wait_for_events(1);
     let _second = Client::connect(&running, "/stream");
+    running.wait_for_events(2);
     let (_, head) = ask(running.address, &opening("/stream"));
     assert!(head.starts_with("HTTP/1.1 503"), "{head}");
     let log = running.log.text();
@@ -609,6 +613,8 @@ fn a_stream_that_isnt_read_is_ended_at_its_buffer_and_another_is_unaffected() {
     socket.set_recv_buffer_size(4096).unwrap();
     socket.connect(&running.address.into()).unwrap();
     let mut slow = Client::on(socket.into(), "/stream?say=slow");
+    // Opened before the other asks, so it's the first, `to=0`.
+    running.wait_for_events(1);
     let mut other = Client::connect(&running, "/stream?say=other");
     running.wait_for_events(2);
     assert_eq!(running.ask("/flood?to=0"), 200);
@@ -712,6 +718,8 @@ fn a_reload_ends_the_old_versions_streams_spread_over_ten_seconds() {
         Duration::from_secs(30),
     );
     let mut first = Client::connect(&running, "/stream?say=first");
+    // Opened first, so it's the first to be closed.
+    running.wait_for_events(1);
     let mut second = Client::connect(&running, "/stream?say=second");
     for client in [&mut first, &mut second] {
         let retry = client.retry();
