@@ -154,10 +154,10 @@ on is written down as it lands. A release follows these steps in order.
     kept outside this repository. The homepage is served at
     `www.skate-lang.dev` (the bare domain redirects there), the docs at
     `docs.skate-lang.dev`, and Park at `packages.skate-lang.dev`; each
-    site's `[profiles.production.http]` lists its domains in `hosts`
-    and, behind a proxy, needs `trustedProxies`, `forwardedHeader`, and
-    `scheme` (commented there). The server runs the tag's programs from
-    a Debian package: with the tag on GitHub,
+    site's `[profiles.production]` settings name its domains, its
+    address, and the proxy on the same machine that visitors reach it
+    through. The server runs the tag's programs from a Debian package:
+    with the tag on GitHub,
     `gh workflow run package.yml --ref vX.Y.0` builds it for arm64,
     installs it on each system it's for, and keeps it with the run.
 

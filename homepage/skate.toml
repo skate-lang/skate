@@ -36,16 +36,17 @@ packages = 'https://packages.skate-lang.dev'
 [profiles.development.server]
 address = '127.0.0.1:8900'
 
+[profiles.production.server]
+address = '127.0.0.1:8900'
+
 # The host names the homepage answers to: `skate serve` refuses to
 # start `production` with none, and answers any other `Host` with 421.
 # `www.` is the site's address; the app sends the bare domain on to it.
 [profiles.production.http]
 hosts = ['www.skate-lang.dev', 'skate-lang.dev']
-# Behind a proxy such as nginx, the deployment also names the proxy,
-# the header it names the client in, and how visitors reach it, the
-# scheme `request.url` and the page's links are built with (no header
-# is read for it):
-#
-#   trustedProxies = ['127.0.0.1']
-#   forwardedHeader = 'x-forwarded-for'
-#   scheme = 'https'
+# The proxy on the same machine that visitors reach it through: the
+# header it names the client in, and the scheme visitors use, which
+# `request.url` is built with (no header is read for it).
+trustedProxies = ['127.0.0.1']
+forwardedHeader = 'x-forwarded-for'
+scheme = 'https'
