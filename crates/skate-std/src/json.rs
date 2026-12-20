@@ -161,7 +161,7 @@ impl Parser<'_> {
 
     fn value(&mut self) -> Result<Value, Invalid> {
         self.made += 1;
-        if self.made % CHECK_EVERY == 0
+        if self.made.is_multiple_of(CHECK_EVERY)
             && let Some(check) = self.check
             // Twice: a growing buffer may have room for as many again.
             && let Err(trap) = check(self.pending.saturating_mul(2))
@@ -951,7 +951,7 @@ impl Decoding<'_, '_> {
     fn is_stopped(&self) -> bool {
         let made = self.checks.made.get() + 1;
         self.checks.made.set(made);
-        if made % CHECK_EVERY == 0
+        if made.is_multiple_of(CHECK_EVERY)
             && let Err(trap) = self.vm.check_limits()
         {
             self.checks.stopped.set(Some(trap));

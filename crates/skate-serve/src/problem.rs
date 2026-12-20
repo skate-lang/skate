@@ -139,7 +139,7 @@ fn duration_code(span: std::time::Duration) -> String {
         (60_000, "Minutes"),
         (1_000, "Seconds"),
     ] {
-        if ms > 0 && ms % per == 0 {
+        if ms > 0 && ms.is_multiple_of(per) {
             return format!("Duration.from{name}({})", ms / per);
         }
     }
@@ -151,7 +151,7 @@ fn bytes_code(bytes: u64) -> String {
     let digits = bytes.to_string();
     let mut out = String::new();
     for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push('_');
         }
         out.push(digit);

@@ -228,7 +228,11 @@ fn decode(
     let rgba = image.into_rgba8();
     let (width, height) = rgba.dimensions();
     let rgba = rgba.into_raw();
-    let has_alpha = rgba.chunks_exact(CHANNELS).any(|pixel| pixel[3] != u8::MAX);
+    let has_alpha = rgba
+        .as_chunks::<CHANNELS>()
+        .0
+        .iter()
+        .any(|pixel| pixel[3] != u8::MAX);
     Ok(Decoded::Pixels(Pixels {
         width,
         height,
@@ -398,7 +402,9 @@ fn to_jpeg(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     vm.check_limits()?;
     let rgb: Vec<u8> = pixels
         .rgba
-        .chunks_exact(CHANNELS)
+        .as_chunks::<CHANNELS>()
+        .0
+        .iter()
         .flat_map(|p| {
             [
                 over_white(p[0], p[3]),
@@ -439,7 +445,9 @@ fn to_png(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     } else {
         let rgb: Vec<u8> = pixels
             .rgba
-            .chunks_exact(CHANNELS)
+            .as_chunks::<CHANNELS>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]])
             .collect();
         encoder

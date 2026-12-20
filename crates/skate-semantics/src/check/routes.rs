@@ -133,44 +133,45 @@ impl Checker<'_> {
         if let Some(params) = params {
             self.check_route_names(&pattern, params, &range, callee);
         }
-        if callee == "addFile" {
-            if let Some(varying) = pattern.first_varying() {
-                let part = &source[varying.clone()];
-                let at = inner.map_or(range.clone(), |start| {
-                    start + varying.start..start + varying.end
-                });
-                let file_arg = slots.get(2).and_then(|s| s.as_ref());
-                let named = file_arg
-                    .and_then(|arg| self.embedded_path(arg))
-                    .and_then(|(path, _)| path.rsplit('/').next().map(str::to_string));
-                let whole = match &named {
-                    Some(name) => source.replacen(part, name, 1),
-                    None => source.replacen(part, "site.css", 1),
-                };
-                let file_text = file_arg.map_or("file".to_string(), |a| {
-                    a.text().to_string().trim().to_string()
-                });
-                let written = literal.text().to_string().trim().to_string();
-                let help = match named {
-                    // A folded template has the file's name in it
-                    // already: the part comes out, with its segment's `/`.
-                    Some(_) if literal.kind() == TEMPLATE_LITERAL && written.contains(part) => {
-                        let segment = format!("/{part}");
-                        let fixed = if written.contains(&segment) {
-                            written.replacen(&segment, "", 1)
-                        } else {
-                            written.replacen(part, "", 1)
-                        };
-                        format!(
-                            "remove `{part}`, so the path is fixed: `.addFile({fixed}, {file_text})`"
-                        )
-                    }
-                    Some(_) => format!("write the whole path: `.addFile('{whole}', {file_text})`"),
-                    None => format!(
-                        "write the whole path, with the file's own name in place of `{part}`: `.addFile('{whole}', {file_text})`"
-                    ),
-                };
-                self.analysis.diagnostics.push(
+        if callee == "addFile"
+            && let Some(varying) = pattern.first_varying()
+        {
+            let part = &source[varying.clone()];
+            let at = inner.map_or(range.clone(), |start| {
+                start + varying.start..start + varying.end
+            });
+            let file_arg = slots.get(2).and_then(|s| s.as_ref());
+            let named = file_arg
+                .and_then(|arg| self.embedded_path(arg))
+                .and_then(|(path, _)| path.rsplit('/').next().map(str::to_string));
+            let whole = match &named {
+                Some(name) => source.replacen(part, name, 1),
+                None => source.replacen(part, "site.css", 1),
+            };
+            let file_text = file_arg.map_or("file".to_string(), |a| {
+                a.text().to_string().trim().to_string()
+            });
+            let written = literal.text().to_string().trim().to_string();
+            let help = match named {
+                // A folded template has the file's name in it
+                // already: the part comes out, with its segment's `/`.
+                Some(_) if literal.kind() == TEMPLATE_LITERAL && written.contains(part) => {
+                    let segment = format!("/{part}");
+                    let fixed = if written.contains(&segment) {
+                        written.replacen(&segment, "", 1)
+                    } else {
+                        written.replacen(part, "", 1)
+                    };
+                    format!(
+                        "remove `{part}`, so the path is fixed: `.addFile({fixed}, {file_text})`"
+                    )
+                }
+                Some(_) => format!("write the whole path: `.addFile('{whole}', {file_text})`"),
+                None => format!(
+                    "write the whole path, with the file's own name in place of `{part}`: `.addFile('{whole}', {file_text})`"
+                ),
+            };
+            self.analysis.diagnostics.push(
                     Diagnostic::error(
                         "E0694",
                         format!("`addFile` serves one file at one path, and `{source}` has `{part}`, which matches more than one"),
@@ -179,7 +180,6 @@ impl Checker<'_> {
                     .note("A file added with `addFile` is served at exactly the path written. To choose what to send from part of the path, use `add` with a handler.")
                     .help(help),
                 );
-            }
         }
     }
 

@@ -274,7 +274,7 @@ fn split(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// it moves). A result built from many matches stops near the memory
 /// limit rather than once it's whole.
 fn push_item_within(vm: &Vm<'_>, items: &mut Vec<Value>, item: Value) -> Result<(), Trap> {
-    if items.len() % 1024 == 0 {
+    if items.len().is_multiple_of(1024) {
         vm.check_limits()?;
     }
     if items.len() == items.capacity() {

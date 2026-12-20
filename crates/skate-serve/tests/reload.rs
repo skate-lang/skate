@@ -1137,7 +1137,7 @@ fn estimate_slope(points: &[(f64, f64)]) -> f64 {
         .collect();
     slopes.sort_by(f64::total_cmp);
     let middle = slopes.len() / 2;
-    if slopes.len() % 2 == 0 {
+    if slopes.len().is_multiple_of(2) {
         (slopes[middle - 1] + slopes[middle]) / 2.0
     } else {
         slopes[middle]

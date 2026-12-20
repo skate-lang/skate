@@ -346,7 +346,7 @@ fn key_material(vm: &Vm<'_>, args: Args, kind: &str) -> Result<Vec<u8>, Trap> {
 /// line break at the end (a copied key) is forgiven.
 fn standard_base64(text: &str) -> Option<Vec<u8>> {
     let text = text.trim_end_matches(['\n', '\r']);
-    if text.len() % 4 != 0 {
+    if !text.len().is_multiple_of(4) {
         return None;
     }
     let body = text.trim_end_matches('=');

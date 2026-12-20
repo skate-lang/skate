@@ -195,7 +195,7 @@ fn from_base64(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(from_base64_url(vm, &text));
     }
     let characters: Vec<char> = text.chars().collect();
-    if characters.len() % 4 != 0 {
+    if !characters.len().is_multiple_of(4) {
         // The length is the problem, not a character in it.
         return Ok(base64_refused(vm, &text, characters.len()));
     }
@@ -344,7 +344,7 @@ fn from_base32(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// reader. Shared with `Totp.parse`.
 pub(crate) fn decode_base32(text: &str) -> Result<Vec<u8>, usize> {
     let characters: Vec<char> = text.chars().collect();
-    if characters.len() % 8 != 0 {
+    if !characters.len().is_multiple_of(8) {
         return Err(characters.len());
     }
     let padding = characters.iter().rev().take_while(|&&c| c == '=').count();

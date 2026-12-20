@@ -134,10 +134,10 @@ impl Checker<'_> {
             TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied(),
             _ => Some(receiver),
         };
-        if let Some(TypeKind::Named(decl, _)) = declared.map(|ty| self.sig.types.kind(ty).clone()) {
-            if let Some(found) = self.provider(decl, name) {
-                return Some(found);
-            }
+        if let Some(TypeKind::Named(decl, _)) = declared.map(|ty| self.sig.types.kind(ty).clone())
+            && let Some(found) = self.provider(decl, name)
+        {
+            return Some(found);
         }
         // A `self` function on a built-in or structural type: matched by
         // type, binding its type variables.

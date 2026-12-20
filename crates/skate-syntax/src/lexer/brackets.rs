@@ -31,16 +31,15 @@ pub(super) fn match_brackets(kinds: &[SyntaxKind]) -> Vec<Option<usize>> {
     for (index, &kind) in kinds.iter().enumerate() {
         if closer(kind).is_some() {
             open.push(index);
-        } else if is_closer(kind) {
-            if let Some(position) = open
+        } else if is_closer(kind)
+            && let Some(position) = open
                 .iter()
                 .rposition(|&opener| closer(kinds[opener]) == Some(kind))
-            {
-                let opener = open[position];
-                open.truncate(position);
-                matching[opener] = Some(index);
-                matching[index] = Some(opener);
-            }
+        {
+            let opener = open[position];
+            open.truncate(position);
+            matching[opener] = Some(index);
+            matching[index] = Some(opener);
         }
     }
     matching

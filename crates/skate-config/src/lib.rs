@@ -3797,7 +3797,7 @@ pub fn show_duration(duration: Duration) -> String {
         (60_000, "m"),
         (1_000, "s"),
     ] {
-        if ms > 0 && ms % per == 0 {
+        if ms > 0 && ms.is_multiple_of(per) {
             return format!("{}{unit}", ms / per);
         }
     }
@@ -3808,7 +3808,7 @@ pub fn show_duration(duration: Duration) -> String {
 /// whole: `'8MB'`, `'1536KB'`, `'10B'`.
 pub fn show_size(bytes: u64) -> String {
     for (per, unit) in [(1u64 << 30, "GB"), (1 << 20, "MB"), (1 << 10, "KB")] {
-        if bytes > 0 && bytes % per == 0 {
+        if bytes > 0 && bytes.is_multiple_of(per) {
             return format!("{}{unit}", bytes / per);
         }
     }
