@@ -11,6 +11,9 @@ do for you.
 
 ### Needs doing by hand
 
+- **Building Skate needs Rust 1.89 or newer**, where 1.85 was enough:
+  the SQLite library with the fix below needs it. `rustup update`
+  installs it.
 - **Pages join with a page between them** (E0670): an `Html[]`'s
   `join` takes an `html` template, `` items.join(html`<hr />`) ``,
   where it used to take a `string` and put it in the page unescaped,
@@ -291,6 +294,12 @@ do for you.
 
 ### Other changes
 
+- **SQLite is 3.55.0**, which fixes a vulnerability (CVE-2026-119375):
+  opening a database file someone else prepared, with its `-wal` file,
+  could show a query bytes from the program's memory.
+- **Text in a SQLite column that isn't UTF-8 is a `QueryError`** naming
+  the column and how to read its bytes. It stopped the request, script,
+  or test as a bug in Skate.
 - **A save the development server's watcher had no notification for
   is picked up.** macOS drops file notifications without a word while
   the disk is busy, as it is during a large build, and the save was

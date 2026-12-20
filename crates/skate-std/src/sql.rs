@@ -327,38 +327,44 @@ fn with_connection<T>(
     resource: &Resource,
     f: impl FnOnce(&Connection) -> T,
 ) -> Result<T, Value> {
+    let failed = |reason: String| {
+        let error = vm.std_record(
+            "ConnectError",
+            &[
+                (
+                    "target",
+                    Value::str(skate_vm::redact_url(&resource.settings)),
+                ),
+                ("reason", Value::str(reason)),
+            ],
+        );
+        Value::failure(error, Vec::new())
+    };
     let opened = OPEN.with(|open| open.borrow().contains_key(&resource.id));
     if !opened {
-        let open = checkout(resource).map_err(|reason| {
-            let error = vm.std_record(
-                "ConnectError",
-                &[
-                    (
-                        "target",
-                        Value::str(skate_vm::redact_url(&resource.settings)),
-                    ),
-                    ("reason", Value::str(reason)),
-                ],
-            );
-            Value::failure(error, Vec::new())
-        })?;
+        let open = checkout(resource).map_err(failed)?;
         OPEN.with(|all| all.borrow_mut().insert(resource.id, open));
     }
     let deadline = vm.deadline();
+    OPEN.with(|open| {
+        let mut open = open.borrow_mut();
+        let open = open.get_mut(&resource.id).expect("opened above");
+        limit(&mut open.connection, deadline).map_err(|e| e.to_string())
+    })
+    .map_err(failed)?;
     Ok(OPEN.with(|open| {
         let open = open.borrow();
         let open = &open[&resource.id];
         READ_ONLY.with(|note| note.borrow_mut().clone_from(&open.read_only));
         REFUSED.with(|refused| *refused.borrow_mut() = None);
-        limit(&open.connection, deadline);
         f(&open.connection)
     }))
 }
 
 fn checkout(resource: &Resource) -> Result<Open, String> {
     if location(resource) == ":memory:" {
-        let connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
-        guard(&connection);
+        let mut connection = Connection::open_in_memory().map_err(|e| e.to_string())?;
+        guard(&mut connection).map_err(|e| e.to_string())?;
         return Ok(Open {
             connection,
             path: None,
@@ -414,9 +420,9 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_CREATE
         };
     let writable = read_only.is_none();
-    let connection = files::open_database(&resolved, flags)
+    let mut connection = files::open_database(&resolved, flags)
         .map_err(|e| connect_reason(&resolved, writable, e))?;
-    guard(&connection);
+    guard(&mut connection).map_err(|e| connect_reason(&resolved, writable, e))?;
     // Opening is lazy in SQLite: read the schema so a bad file fails here.
     connection
         .query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
@@ -433,7 +439,8 @@ fn checkout(resource: &Resource) -> Result<Open, String> {
 /// attach; plain `VACUUM` attaches a scratch database with no name), no
 /// `PRAGMA` pointing SQLite at a folder, and its temporary files in
 /// memory, so a query can reach no file the program didn't open itself.
-fn guard(connection: &Connection) {
+/// A connection this fails on isn't guarded, so it mustn't be used.
+fn guard(connection: &mut Connection) -> rusqlite::Result<()> {
     use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
     let _ = connection.pragma_update(None, "temp_store", "MEMORY");
     connection.authorizer(Some(|context: AuthContext<'_>| {
@@ -457,7 +464,7 @@ fn guard(connection: &Connection) {
             }
             None => Authorization::Allow,
         }
-    }));
+    }))
 }
 
 /// Why connecting failed, without the path SQLite adds (the error
@@ -496,16 +503,16 @@ fn connect_reason(resolved: &std::path::Path, writable: bool, error: rusqlite::E
 /// Makes the connection wait no longer than the request may run: a
 /// locked database is waited for until then, and a query still running
 /// then is interrupted.
-fn limit(connection: &Connection, deadline: Option<Instant>) {
+fn limit(connection: &mut Connection, deadline: Option<Instant>) -> rusqlite::Result<()> {
     match deadline {
         Some(deadline) => {
             let left = deadline.saturating_duration_since(Instant::now());
             let _ = connection.busy_timeout(left);
-            connection.progress_handler(10_000, Some(move || Instant::now() >= deadline));
+            connection.progress_handler(10_000, Some(move || Instant::now() >= deadline))
         }
         None => {
             let _ = connection.busy_timeout(std::time::Duration::from_secs(5));
-            connection.progress_handler(10_000, None::<fn() -> bool>);
+            connection.progress_handler(10_000, None::<fn() -> bool>)
         }
     }
 }
@@ -1042,13 +1049,11 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
     // is read, so a query returning more than the run's memory holds
     // stops there rather than once every row is read.
     let mut stopped = None;
+    // The column whose text isn't UTF-8, which SQLite stores unchecked.
+    let mut not_text = None;
     let ran = with_connection(vm, &resource, |connection| {
         let mut statement = connection.prepare(&text)?;
-        let names: Vec<String> = statement
-            .column_names()
-            .iter()
-            .map(|n| n.to_string())
-            .collect();
+        let names: Vec<String> = statement.column_names().map(str::to_string).collect();
         let count = names.len();
         let mut rows = statement.query(rusqlite::params_from_iter(values.iter()))?;
         let mut all = Vec::new();
@@ -1056,7 +1061,10 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
         while let Some(row) = rows.next()? {
             let mut columns = Vec::with_capacity(count);
             for i in 0..count {
-                let column = SqlValue::from(row.get_ref(i)?);
+                let Ok(column) = SqlValue::try_from(row.get_ref(i)?) else {
+                    not_text = Some(names[i].clone());
+                    return Ok((names, all));
+                };
                 held = held.saturating_add(measure_column(&column));
                 columns.push(Column::One(column));
             }
@@ -1070,6 +1078,12 @@ fn rows(vm: &Vm<'_>, args: Args) -> Result<Result<Rows, Value>, Trap> {
     });
     if let Some(trap) = stopped {
         return Err(trap);
+    }
+    if let Some(name) = not_text {
+        let reason = format!(
+            "the column `{name}` holds text that isn't UTF-8: to read its bytes, select it with `CAST(… AS BLOB)` into a `bytes` field"
+        );
+        return Ok(Err(query_error(vm, &reason, &text)));
     }
     match ran {
         Err(failure) => Ok(Err(failure)),

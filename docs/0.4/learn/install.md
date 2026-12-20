@@ -4,7 +4,7 @@ Skate is installed from source for now: you clone the repository, build it with 
 
 ## What you need {#requirements}
 
-- **Rust 1.85 or newer**, with `cargo`. [rustup](https://rustup.rs) installs it; `rustc --version` shows the version you have.
+- **Rust 1.89 or newer**, with `cargo`. [rustup](https://rustup.rs) installs it; `rustc --version` shows the version you have.
 - **`make`** and **`git`**.
 - **macOS or Linux.** Other systems aren't tried yet, and `skate serve` runs a server in the background only on a Unix system.
 

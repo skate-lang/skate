@@ -587,3 +587,36 @@ describe('previewing a query', () => {
         assertEqual(text, 'SELECT 1');
     });
 });
+
+// SQLite stores whatever bytes a writer gives it as text. `ff` starts
+// no UTF-8 character, and `41` is an `A`.
+describe('text that is not UTF-8', () => {
+    constant written = (): Database => {
+        constant db = memory();
+        db.execute(sql`CREATE TABLE old (id INTEGER, name TEXT)`) ?? panic('table');
+        db.execute(sql`INSERT INTO old VALUES (1, 'A'), (2, CAST(x'ff41' AS TEXT))`) ??
+            panic('rows');
+        return db;
+    };
+
+    test('fails the query, naming the column', () => {
+        constant read = written().fetchOne(string, sql`SELECT name FROM old WHERE id = 2`);
+        assertEqual(
+            said(read),
+            'the column `name` holds text that isn\'t UTF-8: to read its bytes, select it with `CAST(… AS BLOB)` into a `bytes` field',
+        );
+    });
+
+    test('leaves the rows beside it readable', () => {
+        constant read = written().fetchOne(string, sql`SELECT name FROM old WHERE id = 1`);
+        assertEqual(said(read), 'A');
+    });
+
+    test('is read as bytes, as the message says', () => {
+        constant read = written().fetchOne(
+            bytes,
+            sql`SELECT CAST(name AS BLOB) AS name FROM old WHERE id = 2`,
+        );
+        assertEqual((read ?? panic('bytes')).toHex(), 'ff41');
+    });
+});
