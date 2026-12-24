@@ -501,7 +501,7 @@ impl Parser<'_> {
                         "`{}` isn't something a message can start with",
                         &self.src[start..end]
                     ),
-                    "a message starting with `.` starts with `.input`, `.local` or `.match`",
+                    "a message starting with `.` starts with `.input`, `.local`, or `.match`",
                     Some("to show text that starts with a dot, put the text in `{{…}}`: `{{.5 seconds}}`".into()),
                 );
             }
@@ -718,7 +718,7 @@ impl Parser<'_> {
                             return self.fail(
                                 at..self.at + c.len_utf8(),
                                 format!("`\\{c}` isn't an escape a message knows"),
-                                "only `\\\\`, `\\{`, `\\|` and `\\}` are",
+                                "only `\\\\`, `\\{`, `\\|`, and `\\}` are",
                                 Some("to show a backslash, write `\\\\`".into()),
                             );
                         }
@@ -802,7 +802,7 @@ impl Parser<'_> {
                         "expected a value or a function in `{{…}}`, found {}",
                         show(c)
                     ),
-                    "expected `$name`, a literal or `:function` here",
+                    "expected `$name`, a literal, or `:function` here",
                     Some("write the placeholder as `{$name}`; to show a brace, write `\\{`".into()),
                 );
             }
@@ -920,7 +920,7 @@ impl Parser<'_> {
                     format!("the option `{name}` needs a value after `=`"),
                     "expected a value here",
                     Some(format!(
-                        "write `{name}=value`, `{name}=|quoted value|` or `{name}=$variable`"
+                        "write `{name}=value`, `{name}=|quoted value|`, or `{name}=$variable`"
                     )),
                 );
             }
@@ -1096,7 +1096,7 @@ impl Parser<'_> {
                             let end = self.at + self.peek().map_or(0, char::len_utf8);
                             return self.fail(
                                 at..end,
-                                "a quoted literal holds only the escapes `\\\\`, `\\{`, `\\|` and `\\}`",
+                                "a quoted literal holds only the escapes `\\\\`, `\\{`, `\\|`, and `\\}`",
                                 "not one of them",
                                 Some("to put a backslash in it, write `\\\\`".into()),
                             );

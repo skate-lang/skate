@@ -114,10 +114,10 @@ fn dropped_values_are_reported_with_the_fix() {
         .collect();
     let nothing_else = |name: &str| {
         format!(
-            "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."
+            "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call does nothing if its value isn't used."
         )
     };
-    let kept = "`sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.";
+    let kept = "`sort` returns a new `integer[]` and doesn't change `items`, so a call does nothing if its value isn't used.";
     assert_eq!(
         found,
         [
@@ -130,12 +130,13 @@ fn dropped_values_are_reported_with_the_fix() {
             (
                 197,
                 kept.to_string(),
-                "keep what `sort` gives: `items = items.sort();`".to_string()
+                "keep what `sort` returns: `items = items.sort();`".to_string()
             ),
             (
                 198,
                 kept.to_string(),
-                "keep what `sort` gives: `items = items.sort((a, b) => b.compare(a));`".to_string()
+                "keep what `sort` returns: `items = items.sort((a, b) => b.compare(a));`"
+                    .to_string()
             ),
             (
                 199,

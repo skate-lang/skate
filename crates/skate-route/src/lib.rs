@@ -270,7 +270,7 @@ impl Parser<'_> {
                     return self.error(
                         start,
                         format!(
-                            "`{c}` follows a parameter, a `*` or a group, and nothing here; write `\\{c}` for the character"
+                            "`{c}` goes after a parameter, a `*`, or a group, and there's none here; write `\\{c}` for the character"
                         ),
                     );
                 }
@@ -796,7 +796,7 @@ fn fill_parts(
 
 /// What a refusal to fill says to do.
 const CHECK_FIRST: &str =
-    "check the value where it's chosen (at sign-up, say), so it never reaches a link";
+    "check the value where it's chosen (such as at sign-up), so it never reaches a link";
 
 /// A value whose segment wouldn't lead to the route it fills: `''`,
 /// which makes an empty segment, and `.` or `..`, which a browser

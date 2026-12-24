@@ -233,7 +233,7 @@ impl Reader {
                         self.package_problem(
                             span,
                             "`name` isn't a package name",
-                            "a package is named `@scope.name`, both parts lowercase letters, digits and dashes, a letter first: `@acme.billing`",
+                            "write `@scope.name`, such as `@acme.billing`: each part starts with a letter, and holds lowercase letters, digits, and dashes",
                         );
                     } else if text.starts_with("@skate.") {
                         self.package_problem(
@@ -317,7 +317,7 @@ impl Reader {
                 self.package_problem(
                     at.clone(),
                     &format!("`[package]` needs {list}"),
-                    "a library says its name, its version and the files it exports: `name = '@acme.billing'`, `version = '1.0.0'`, `exports = ['index']`",
+                    "a library says its name, its version, and the files it exports: `name = '@acme.billing'`, `version = '1.0.0'`, `exports = ['index']`",
                 );
             }
             return;
@@ -380,7 +380,7 @@ impl Reader {
                         } else {
                             self.dependency_problem(
                                 span,
-                                "`git` is an `https`, `ssh` or `git@host:path` URL",
+                                "`git` is an `https`, `ssh`, or `git@host:path` URL",
                                 "write the repository's address: `git = 'https://example.com/acme/billing.git'`",
                             );
                         }
@@ -436,7 +436,7 @@ impl Reader {
                             "`{name}` is read from its folder, so it has no repository or version"
                         ),
                         &format!(
-                            "keep `path` and `allow`, and remove `git`, `version` and `commit`: `'{name}' = {{ path = '…' }}`"
+                            "keep `path` and `allow`, and remove `git`, `version`, and `commit`: `'{name}' = {{ path = '…' }}`"
                         ),
                     );
                     continue;
@@ -554,7 +554,7 @@ impl Reader {
     fn dependency_problem(&mut self, at: Range<usize>, message: &str, help: &str) {
         let diagnostic = Diagnostic::error("E0713", message.to_string())
             .primary(self.span(at), "in `[dependencies]`")
-            .note("Each dependency is a package name with its source, a git repository and one exact version or commit or a library's folder (`path`), and the capabilities it's allowed.")
+            .note("Each dependency has a package name, a source, and the capabilities it's allowed. The source is a git repository with one exact version or commit, or a library's folder (`path`).")
             .help(help.to_string());
         self.diagnostics.push(diagnostic);
     }
@@ -565,9 +565,7 @@ impl Reader {
 fn minimum_age(text: &str) -> Result<Duration, String> {
     let micros = skate_duration::parse(text)?;
     if micros < 0 {
-        return Err(format!(
-            "an age of `{text}` is before nothing: it can't be negative"
-        ));
+        return Err(format!("`{text}` is negative, and an age can't be"));
     }
     Ok(Duration::from_micros(micros.unsigned_abs()))
 }

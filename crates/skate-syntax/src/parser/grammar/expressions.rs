@@ -270,7 +270,7 @@ pub(super) fn match_at_statement_start(p: &mut Parser<'_>) -> bool {
             arm.body.clone(),
             "expected `{ … }`",
         )
-        .note("A `match` standing on its own runs a block per arm. To produce a value, use the `match` as an expression: `constant label = match (x) { … };`.");
+        .note("When a `match` is a statement, each arm is a block. To produce a value, use the `match` as an expression: `constant label = match (x) { … };`.");
         error.fixes.push(Fix {
             message: "wrap the arm in a block".to_string(),
             edits: vec![
@@ -866,7 +866,7 @@ fn bare_parameter_habit(p: &mut Parser<'_>, m: Marker) -> CompletedMarker {
         range.clone(),
         "parameter without parentheses",
     )
-    .note("Skate lambdas always write `(x) => …`, even with one parameter.");
+    .note("A Skate lambda always has parentheses, `(x) => …`, even with one parameter.");
     error.fixes.push(Fix {
         message: "add parentheses".to_string(),
         edits: vec![
@@ -954,7 +954,7 @@ fn is_rhs(p: &mut Parser<'_>) {
                     p.current_range(),
                     "this name has nothing to be used in",
                 )
-                .note("A binding (`x is name: Type`) creates a constant for the block it governs, so it's allowed only in the condition of `if` or `while`. A postfix `if` can't bind (its statement comes before the condition), and neither can a ternary. You rarely need it there: drop the name, and a constant or parameter is that type where the test passed, as in `return person.level if (person is Admin);`. For a value that isn't a name, use a `match` expression: `match (find(id)) { admin: Admin => …, else => … }`."),
+                .note("A binding (`x is name: Type`) creates a constant for the block it governs, so it's allowed only in the condition of `if` or `while`. A postfix `if` can't bind (its statement comes before the condition), and neither can a ternary. You rarely need a binding there. Leave out the name: where the test passed, a constant or parameter already has that type, as in `return person.level if (person is Admin);`. For a value that isn't a name, use a `match` expression: `match (find(id)) { admin: Admin => …, else => … }`."),
             );
         }
         let m = p.start();
@@ -1326,7 +1326,7 @@ fn type_arg_expr(p: &mut Parser<'_>) -> Option<CompletedMarker> {
                     p.current_range(),
                     "remove `type`",
                 )
-                .note("`type { … }` passes a record type, where braces alone would make a record value. A type's name, `User[]` or `string | null` reads as a type already.")
+                .note("`type { … }` passes a record type, where braces alone would make a record value. A type's name, `User[]`, and `string | null` are read as types already.")
                 .fix("remove `type`", range, "", true),
             );
             let error = p.start();
@@ -1640,7 +1640,7 @@ fn parse_template_interpolation(p: &mut Parser<'_>) {
                 "this `{` starts an interpolation",
             )
             .secondary(found, "this isn't Skate code")
-            .note("In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON or JavaScript instead. A `}` is literal as it is.")
+            .note("In a template, `{` always starts an interpolation holding one Skate expression, and what's here reads as CSS, JSON, or JavaScript instead. A literal `}` needs no escape.")
             .fix("write `\\{`", interpolation_start..interpolation_start, "\\", false);
             p.error(error);
         } else if closed && had_expr && !p.at(ERROR) && !p.at_any(&[TEMPLATE_END, EOF]) {
@@ -1650,7 +1650,7 @@ fn parse_template_interpolation(p: &mut Parser<'_>) {
                 p.current_range(),
                 "expected `}`",
             )
-            .note("A `{` in a template starts an interpolation holding Skate code. For a literal `{` (CSS, JSON, Alpine or HTMX attributes), write `\\{`.")
+            .note("A `{` in a template starts an interpolation holding Skate code. For a literal `{` (CSS, JSON, or Alpine and HTMX attributes), write `\\{`.")
             .fix("make the `{` literal", interpolation_start..interpolation_start, "\\", false);
             p.error(error);
         }
@@ -1781,7 +1781,7 @@ fn async_habit(p: &mut Parser<'_>) {
             range,
             format!("remove `{word}`"),
         )
-        .note("Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.")
+        .note("A function runs to its end and returns its value directly, even when it does I/O. To run work in parallel, use `parallel`.")
         .fix(format!("remove `{word}`"), removed, "", true),
     );
     let m = p.start();
@@ -2022,7 +2022,7 @@ fn cast_habit(p: &mut Parser<'_>, lhs: CompletedMarker) {
             range,
             "cast",
         )
-        .note("`as` only renames: imported names, destructured fields and parameters.")
+        .note("`as` only renames imported names, destructured fields, and parameters.")
         .help("to check a value's type and use it as that type, bind it in a condition: `if (x is admin: Admin) { … }`"),
     );
     let m = lhs.precede(p);

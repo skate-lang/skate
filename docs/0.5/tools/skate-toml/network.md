@@ -14,7 +14,7 @@ This list applies to HTTP and databases alike. It was `[http] destinations`, whi
 
 - **Value:** A list of text, each a scheme, a host, and an optional port: `['https://api.stripe.com', 'postgres://db.internal:5433']`.
 - **Default:** `[]`
-- **Where:** `[network]`, `[profiles.<name>.network]` and `[scripts.<name>.network]`. Optional in a profile you declare.
+- **Where:** `[network]`, `[profiles.<name>.network]`, and `[scripts.<name>.network]`. Optional in a profile you declare.
 
 ```toml
 [network]

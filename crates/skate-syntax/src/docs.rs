@@ -332,7 +332,7 @@ fn stray_error(doc: &DocComment, why: Stray) -> SyntaxError {
                 "this `{marker}` comment documents nothing: a blank line separates it from the code below"
             ),
             "followed by a blank line",
-            "A `///` comment documents the declaration directly below it; a blank line in between breaks the link.",
+            "A `///` comment documents the declaration directly below it, so no blank line can come between them.",
         ),
         Stray::End => (
             format!("this `{marker}` comment documents nothing: no declaration follows it"),
@@ -349,14 +349,14 @@ fn stray_error(doc: &DocComment, why: Stray) -> SyntaxError {
                 "this `{marker}` comment documents nothing: what follows it can't have documentation"
             ),
             "documents nothing",
-            "A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.",
+            "A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.",
         ),
         Stray::UnnamedAlternative => (
             format!(
                 "this `{marker}` comment documents nothing: the alternative below it has no name"
             ),
             "the alternative isn't a name or a literal",
-            "A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), which is what its documentation is found by. Declare the alternative as a type of its own and document that instead.",
+            "A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this alternative as a type of its own, and document that type instead.",
         ),
         Stray::FileDocLate => (
             format!(

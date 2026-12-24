@@ -73,7 +73,7 @@ error[E0104]: Skate has no `async` functions
 13 │ async function load() {}
    │ ━━━━━ remove `async`
    │
-   ╰ note: Functions run to completion, I/O included, and work runs in parallel with `parallel`.
+   ╰ note: A function runs to its end and returns its value directly, even when it does I/O. To run work in parallel, use `parallel`.
 help: remove `async` (`skate check --write` can apply this)
    ╭╴
 13 - async function load() {}
@@ -93,7 +93,7 @@ help: write it as a constant holding a lambda
 13 + async constant load = () => {};
    ╰╴
 
-error[E0104]: Skate has no namespaces: a file is the unit
+error[E0104]: Skate has no namespaces: a file is imported by its path
    ╭▸ foreign_statements.sk8:14:1
    │
 14 │ namespace App.Models;
@@ -117,7 +117,7 @@ error[E0107]: Skate has no default exports
    ╭▸ foreign_statements.sk8:16:8
    │
 16 │ export default greet;
-   │        ━━━━━━━ expected `constant`, `mutable`, `property` or `type`
+   │        ━━━━━━━ expected `constant`, `mutable`, `property`, or `type`
    │
    ╰ note: Export the declaration by name, and import it by name: `export constant greet = …;`, then `import lib.greetings [greet];`.
 
@@ -125,7 +125,7 @@ error[E0107]: Skate exports declarations, not lists of names
    ╭▸ foreign_statements.sk8:17:8
    │
 17 │ export { a, b };
-   │        ━ expected `constant`, `mutable`, `property` or `type`
+   │        ━ expected `constant`, `mutable`, `property`, or `type`
    │
    ╰ note: Put `export` in front of each declaration to export: `export constant greet = …;`.
 

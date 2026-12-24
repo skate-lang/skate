@@ -95,7 +95,7 @@ error[E0625]: `<UserCard>` looks like a component, and Skate has none
 19 │ constant component = html`<UserCard user="{x}"></UserCard>`;
    │                            ━━━━━━━━ element names start with a lowercase letter
    │
-   ├ note: Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.
+   ├ note: To use one template inside another, call a function that returns `Html` in an interpolation. The call is ordinary code.
    ╰ help: write `{userCard(…)}` and define `constant userCard = (…): Html => html`…`;`
 
 error[E0626]: element names are lowercase: `<DIV>`
@@ -186,7 +186,7 @@ error[E0648]: expected an attribute or `>`, found `\"`
 28 │ constant badAttribute = html`<div "x"></div>`;
    │                                   ━ unexpected here
    │
-   ╰ note: Attribute names can't contain `"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.
+   ╰ note: Attribute names can't contain `"`, `'`, `=`, `<`, `>`, `/`, or control characters, and a tag ends at `>`.
 
 error[E0620]: `<param>` is never closed
    ╭▸ src/index.sk8:29:27
@@ -245,7 +245,7 @@ error[E0619]: write `—`, not the named reference `&mdash;`
 36 │ constant namedReference = html`<p>a &mdash; b</p>`;
    │                                     ━━━━━━━ a named character reference
    │
-   ╰ note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+   ╰ note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
 help: write `—` (`skate check --write` can apply this)
    ╭╴
 36 - constant namedReference = html`<p>a &mdash; b</p>`;
@@ -271,7 +271,7 @@ error[E0632]: the interpolation `{x}` needs quotes: `class={x}`
 42 │ constant unquoted = html`<p class={x}></p>`;
    │                                   ━━━ an unquoted value
    │
-   ╰ note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+   ╰ note: An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.
 help: write `class="{x}"` (`skate check --write` can apply this)
    ╭╴
 42 │ constant unquoted = html`<p class="{x}"></p>`;
@@ -360,7 +360,7 @@ error[E0640]: the interpolation `{x}` can't be in the `ping` attribute
    │                                          ━━━ inside a list of URLs
    │
    ├ note: `ping` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
-   ╰ help: write the URLs in the template, `ping="/track"`, or drop `ping`
+   ╰ help: write the URLs in the template, `ping="/track"`, or remove `ping`
 
 error[E0641]: the interpolation `{x}` can't be in a `srcdoc` attribute
    ╭▸ src/index.sk8:52:42
@@ -377,7 +377,7 @@ error[E0642]: the interpolation `{x}` can't be in an `http-equiv` attribute
 53 │ constant decoding = html`<meta http-equiv="{x}" />`;
    │                                            ━━━ this attribute is fixed text
    │
-   ├ note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
+   ├ note: `http-equiv`, `charset`, and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
    ╰ help: write the value in the template
 
 error[E0642]: the interpolation `{x}` can't be in the `to` attribute of `<set>`
@@ -395,7 +395,7 @@ error[E0643]: the interpolation `{x}` could change this URL's scheme: `href="jav
 55 │ constant scheme = html`<a href="java{x}">link</a>`;
    │                                     ━━━ joined to what comes before it
    │
-   ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+   ├ note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
    ╰ help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{x}"`
 
 error[E0643]: the interpolation `{x}` could change this URL's scheme: `href="{x}{x}"`
@@ -404,7 +404,7 @@ error[E0643]: the interpolation `{x}` could change this URL's scheme: `href="{x}
 56 │ constant joinedUrl = html`<a href="{x}{x}">link</a>`;
    │                                       ━━━ joined to what comes before it
    │
-   ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+   ├ note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
    ╰ help: join the parts in one interpolation, which is then checked as a whole: `href="{x + x}"`
 
 error[E0656]: the interpolation `{x}` in `x-on:click` would run as JavaScript
@@ -472,7 +472,7 @@ error[E0656]: the interpolation `{x}` in `hx-trigger` could add a filter that ru
 73 │ constant htmxPoll = html`<div hx-get="/poll" hx-trigger="every {x}s"></div>`;
    │                                                                ━━━ a value with `[` here would start a filter htmx runs as code
    │
-   ├ note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+   ├ note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
    ╰ help: write the trigger as fixed text, choosing between whole templates if it varies:
            (isFast) ? html`<div hx-get="/poll" hx-trigger="every 1s">…</div>` : html`<div hx-get="/poll" hx-trigger="every 10s">…</div>`
 

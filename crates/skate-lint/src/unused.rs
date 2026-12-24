@@ -12,13 +12,14 @@ use skate_syntax::{SyntaxNode, trimmed_range};
 
 use crate::span;
 
-/// "`a`", "`a` and `b`", "`a`, `b` and `c`".
+/// "`a`", "`a` and `b`", "`a`, `b`, and `c`".
 fn listed(names: &[String]) -> String {
     let quoted: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
     match quoted.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [first, last] => format!("{first} and {last}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     }
 }
 
@@ -137,7 +138,7 @@ pub(crate) fn imports(
         }
         found.push(
             diagnostic
-                .note("An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.")
+                .note("An unused import makes readers look for the code that needs it, and often that code is gone.")
                 .suggest(format!("remove {them}"), [edit], Applicability::Mechanical),
         );
     }

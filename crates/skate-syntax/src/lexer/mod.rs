@@ -193,7 +193,7 @@ fn is_ident_start(c: char) -> bool {
     }
 }
 
-const NAME_RULE: &str = "A name starts with a letter or `_`, from any script, and goes on with letters, marks (such as accents), digits and `_`.";
+const NAME_RULE: &str = "A name starts with a letter or `_`, from any script. After that it can hold letters, marks (such as accents), digits, and `_`.";
 
 /// The phrase for one character of a compatibility `kind`, in a label:
 /// "the full-width form".
@@ -620,7 +620,7 @@ impl<'a> Lexer<'a> {
         let help = match choices.as_slice() {
             [one, other] => format!("choose one: {one} or {other}"),
             [one] => format!("write it with letters only or emoji only, such as {one}"),
-            _ => "write it with letters, digits and `_` only, or with emoji only".to_string(),
+            _ => "write it with letters, digits, and `_` only, or with emoji only".to_string(),
         };
         self.error(
             SyntaxError::new(
@@ -629,7 +629,7 @@ impl<'a> Lexer<'a> {
                 start..self.pos,
                 label,
             )
-            .note("A name is made of letters, digits and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.")
+            .note("A name is made of letters, digits, and `_`, or of emoji only. If they could mix, `price➖discount` would be one name that reads as a subtraction.")
             .help(help),
         );
     }
@@ -674,7 +674,8 @@ impl<'a> Lexer<'a> {
                         .map(|cut| format!("`{}`", normalized(&self.text[cut[0]..cut[1]])))
                         .collect();
                     let joined = match joined.as_slice() {
-                        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+                        [first, last] => format!("{first} and {last}"),
+                        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
                         [] => String::new(),
                     };
                     let mut error = SyntaxError::new(
@@ -794,12 +795,14 @@ impl<'a> Lexer<'a> {
         self.error(
             SyntaxError::new(
                 "E0027",
-                format!("`{written}` can't be a name: keycap emoji begin with a digit, `#` or `*`"),
+                format!(
+                    "`{written}` can't be a name: keycap emoji begin with a digit, `#`, or `*`"
+                ),
                 start..self.pos,
                 format!("{what}, then {selector}"),
             )
             .note(format!(
-                "Skate reads {reads}, so the twelve keycap emoji are left out of names."
+                "Skate reads {reads}, so a name can't use any of the twelve keycap emoji."
             ))
             .help(format!("use a word, such as `{word}`, or another emoji")),
         );
@@ -906,10 +909,10 @@ impl<'a> Lexer<'a> {
                         *c as u32
                     ),
                     range.clone(),
-                    "not a letter, mark, digit or `_`",
+                    "not a letter, mark, digit, or `_`",
                 )
                 .note(NAME_RULE)
-                .help("remove it, or write the name with letters, digits and `_`"),
+                .help("remove it, or write the name with letters, digits, and `_`"),
             );
             return false;
         }
@@ -1103,7 +1106,7 @@ impl<'a> Lexer<'a> {
                 start..self.pos,
                 "looks like a space, but isn't one",
             )
-            .note("Skate source only uses spaces, tabs and line breaks as whitespace. This character often comes from copying text out of a web page or document.")
+            .note("Skate source only uses spaces, tabs, and line breaks as whitespace. This character often comes from copying text out of a web page or document.")
             .fix("replace it with a normal space", start..self.pos, " ", true),
         );
         self.push(WHITESPACE, start);
@@ -1366,7 +1369,7 @@ impl<'a> Lexer<'a> {
                     start..self.pos,
                     "not a valid escape",
                 )
-                .note("Strings support `\\\\`, `\\'`, `\\\"`, `\\n`, `\\t`, `\\r` and `\\u{…}`.");
+                .note("Strings support `\\\\`, `\\'`, `\\\"`, `\\n`, `\\t`, `\\r`, and `\\u{…}`.");
                 // `\$` and `\{` are habits from PHP and template strings:
                 // punctuation never needs escaping in a plain string.
                 if c == ' ' || c.is_ascii_punctuation() {
@@ -1606,7 +1609,7 @@ impl<'a> Lexer<'a> {
                     "expected digits",
                 )
                 .note(
-                    "Write the digits straight after the prefix, as in `0xff`, `0o17` or `0b101`.",
+                    "Write the digits straight after the prefix, as in `0xff`, `0o17`, or `0b101`.",
                 ),
             );
             return;
@@ -1644,7 +1647,7 @@ impl<'a> Lexer<'a> {
                         at..at + 1,
                         "misplaced `_`",
                     )
-                    .note("Digit separators can't be leading, trailing, doubled or next to the decimal point: `1_000_000`, `1_000.50`.")
+                    .note("Digit separators can't be leading, trailing, doubled, or next to the decimal point: `1_000_000`, `1_000.50`.")
                     .fix(format!("write `{cleaned}`"), start..end, cleaned, true),
                 );
                 return;
@@ -1811,7 +1814,7 @@ impl<'a> Lexer<'a> {
                 start..end,
                 "expected `{$name}`",
             )
-            .note("A placeholder is `{`, `$`, a name and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use an interpolation without `$`: `{dueDate}`."),
+            .note("A placeholder is `{`, `$`, a name, and `}`, with no spaces: `{$dueDate}`. Its value is supplied later. For a value from the code, use an interpolation without `$`: `{dueDate}`."),
         );
         // Carry on as an interpolation, so the rest of the template still
         // lexes. The `$` becomes an error token without a second

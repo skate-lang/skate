@@ -8,7 +8,7 @@ error[E0173]: a `for` loop takes its items one at a time: for each item's index,
 10 │     for (constant i, line in lines) {
    │                   ━━━━━━━ two names for one item
    │
-   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The fix reads the first name as the index, which is Go's order: swap the names if you meant the other order.
 help: write `for (constant { index as i, item as line } in lines.enumerate())`
    ╭╴
 10 -     for (constant i, line in lines) {
@@ -21,7 +21,7 @@ error[E0173]: a `for` loop takes its items one at a time: for each item's index,
 13 │     for (constant index, item in lines.slice(0, 1)) {
    │                   ━━━━━━━━━━━ two names for one item
    │
-   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.
+   ╰ note: `enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The fix reads the first name as the index, which is Go's order: swap the names if you meant the other order.
 help: write `for (constant { index, item } in lines.slice(0, 1).enumerate())`
    ╭╴
 13 -     for (constant index, item in lines.slice(0, 1)) {

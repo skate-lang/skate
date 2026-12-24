@@ -10,7 +10,7 @@ warning[L0001]: `RowCountError` is imported but never used
 3 │ import @skate.sql [sql, Database, RowCountError];
   │                                   ━━━━━━━━━━━━━ not used in this file
   │
-  ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
+  ╰ note: An unused import makes readers look for the code that needs it, and often that code is gone.
 help: remove it (`skate check --write` can apply this)
   ╭╴
 3 - import @skate.sql [sql, Database, RowCountError];
@@ -25,7 +25,7 @@ warning[L0001]: `DecodeError` and `OutOfRange` are imported but never used
   │                       │
   │                       not used in this file
   │
-  ╰ note: An import that nothing uses makes readers look for where it's needed, and often outlives the code that needed it.
+  ╰ note: An unused import makes readers look for the code that needs it, and often that code is gone.
 help: remove them (`skate check --write` can apply this)
   ╭╴
 4 - import @skate.errors [DecodeError, OutOfRange];
@@ -81,13 +81,13 @@ warning[L0006]: the changes to `name` are lost
    ├ note: Values are copied: `name` is a copy of each item, so changing it doesn't change `names`, and nothing reads the copy afterwards.
    ╰ help: make the changed items with `names.map((name) => …)` and keep the array it gives
 
-warning[L0003]: the `string` from `trim` is thrown away
+warning[L0003]: the `string` that `trim` returns isn't used
    ╭▸ src/index.sk8:45:5
    │
 45 │     who.trim();
    │     ━━━━━━━━━━ its value isn't used
    │
-   ├ note: `trim` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
+   ├ note: `trim` has no other effect: it doesn't change anything it's given or do any I/O, so a call does nothing if its value isn't used.
    ╰ help: use the value, such as `constant result = who.trim();`, or remove the call
 
 warning[L0002]: `unused` is never used
@@ -350,7 +350,7 @@ warning[L0025]: `number` is kept by hand as each item's position: use `text.spli
 170 │         number += 1;
     │         ──────────── stepped once a round
     │
-    ╰ note: `enumerate()` gives each item with its index, counted from 0, so the position can't drift from the item, and no `mutable` outlives the loop. `number` is `index + 1` where it's read.
+    ╰ note: `enumerate()` gives each item with its index, counted from 0, so the position always matches the item, and the loop needs no `mutable` outside it. `number` is `index + 1` where it's read.
 help: loop over `text.split('\n').enumerate()` and read `index + 1` for `number`
     ╭╴
 168 ±     for (constant { index, item as line } in text.split('\n').enumerate()) {
@@ -373,46 +373,46 @@ warning[L0025]: `at` falls behind each item's position after a `continue`: use `
     ├ note: A round that ends at the `continue` never reaches `at += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does.
     ╰ help: for each item's position, loop over `for (constant { index, item as line } in rows.enumerate())` and read `index` for `at`; to number only the items that aren't skipped, filter them first: `for (constant { index, item as line } in rows.filter((line) => line != 'bb').enumerate())`
 
-warning[L0003]: the `integer[]` from `sort` is thrown away
+warning[L0003]: the `integer[]` that `sort` returns isn't used
     ╭▸ src/index.sk8:197:5
     │
 197 │     items.sort();
     │     ━━━━━━━━━━━━ its value isn't used
     │
-    ╰ note: `sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.
-help: keep what `sort` gives: `items = items.sort();`
+    ╰ note: `sort` returns a new `integer[]` and doesn't change `items`, so a call does nothing if its value isn't used.
+help: keep what `sort` returns: `items = items.sort();`
     ╭╴
 197 │     items = items.sort();
     ╰╴    +++++++
 
-warning[L0003]: the `integer[]` from `sort` is thrown away
+warning[L0003]: the `integer[]` that `sort` returns isn't used
     ╭▸ src/index.sk8:198:5
     │
 198 │     items.sort((a, b) => b.compare(a));
     │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ its value isn't used
     │
-    ╰ note: `sort` gives back a new `integer[]` and leaves `items` as it was, so a call that drops its value does nothing.
-help: keep what `sort` gives: `items = items.sort((a, b) => b.compare(a));`
+    ╰ note: `sort` returns a new `integer[]` and doesn't change `items`, so a call does nothing if its value isn't used.
+help: keep what `sort` returns: `items = items.sort((a, b) => b.compare(a));`
     ╭╴
 198 │     items = items.sort((a, b) => b.compare(a));
     ╰╴    +++++++
 
-warning[L0003]: the `integer[]` from `sort` is thrown away
+warning[L0003]: the `integer[]` that `sort` returns isn't used
     ╭▸ src/index.sk8:199:5
     │
 199 │     given.sort();
     │     ━━━━━━━━━━━━ its value isn't used
     │
-    ├ note: `sort` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
+    ├ note: `sort` has no other effect: it doesn't change anything it's given or do any I/O, so a call does nothing if its value isn't used.
     ╰ help: use the value, such as `constant result = given.sort();`, or remove the call
 
-warning[L0003]: the `string[]` from `split` is thrown away
+warning[L0003]: the `string[]` that `split` returns isn't used
     ╭▸ src/index.sk8:201:5
     │
 201 │     line.split(',');
     │     ━━━━━━━━━━━━━━━ its value isn't used
     │
-    ├ note: `split` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing.
+    ├ note: `split` has no other effect: it doesn't change anything it's given or do any I/O, so a call does nothing if its value isn't used.
     ╰ help: use the value, such as `constant result = line.split(',');`, or remove the call
 
 For more detail on why, run `skate explain L0001`, or the same for L0002, L0003, L0004, L0005, L0006, L0007, L0008, L0009, L0011, L0020, L0021, L0022, L0024, L0025, N0001.

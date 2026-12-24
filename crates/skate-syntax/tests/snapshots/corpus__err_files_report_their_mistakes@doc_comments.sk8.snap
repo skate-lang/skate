@@ -22,7 +22,7 @@ error[E0171]: this `///` comment documents nothing: a blank line separates it fr
 4 │ /// Separated by a blank line.
   │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ followed by a blank line
   │
-  ├ note: A `///` comment documents the declaration directly below it; a blank line in between breaks the link.
+  ├ note: A `///` comment documents the declaration directly below it, so no blank line can come between them.
   ╰ help: if it describes the declaration below, remove the blank line between them
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
   ╭╴
@@ -49,7 +49,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 10 │ /// Above an import.
    │ ━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 10 - /// Above an import.
@@ -62,7 +62,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 14 │     /// Above a local declaration.
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 14 -     /// Above a local declaration.
@@ -101,7 +101,7 @@ error[E0171]: this `///` comment documents nothing: the alternative below it has
 27 │     /// Above an alternative with no name.
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the alternative isn't a name or a literal
    │
-   ╰ note: A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), which is what its documentation is found by. Declare the alternative as a type of its own and document that instead.
+   ╰ note: A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this alternative as a type of its own, and document that type instead.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 27 -     /// Above an alternative with no name.
@@ -114,7 +114,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 32 │         /// In an inline record type.
    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 32 -         /// In an inline record type.

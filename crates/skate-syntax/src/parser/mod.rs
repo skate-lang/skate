@@ -315,7 +315,7 @@ impl<'t> Parser<'t> {
                     "The file ended before this was finished, which usually means something was opened and never closed.",
                 ),
                 Some(String::from(
-                    "check that each `(`, `[` and `{` has its match",
+                    "check that each `(`, `[`, and `{` has its match",
                 )),
             );
         }
@@ -376,7 +376,7 @@ impl<'t> Parser<'t> {
         if what.starts_with("a type") || what.starts_with("a return type") {
             return (
                 String::from(
-                    "A type goes here, such as `string`, `integer[]` or a type you declared.",
+                    "A type goes here, such as `string`, `integer[]`, or a type you declared.",
                 ),
                 None,
             );

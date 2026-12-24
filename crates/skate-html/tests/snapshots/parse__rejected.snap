@@ -84,7 +84,7 @@ interpolation 1 Attribute in <usercard> user whole " user=\"" " user" "\""
 markup "></UserCard>"
 error[E0625]: `<UserCard>` looks like a component, and Skate has none
   at "UserCard": element names start with a lowercase letter
-  note: Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.
+  note: To use one template inside another, call a function that returns `Html` in an interpolation. The call is ordinary code.
   help: write `{userCard(…)}` and define `constant userCard = (…): Html => html`…`;`
 === <DIV>x</DIV>
 markup "<DIV>x</DIV>"
@@ -247,7 +247,7 @@ error[E0632]: the value needs quotes: `title=a"b'c`
 markup "<p class></p>"
 error[E0632]: the interpolation `{value}` needs quotes: `class={value}`
   at interpolation 1: an unquoted value
-  note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  note: An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.
   fix: write `class="{value}"`
     0@9..9 -> "\""
     2@0..0 -> "\""
@@ -255,7 +255,7 @@ error[E0632]: the interpolation `{value}` needs quotes: `class={value}`
 markup "<p class=btn-></p>"
 error[E0632]: the interpolation `{value}` needs quotes: `class=btn-{value}`
   at interpolation 1: part of an unquoted value
-  note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  note: An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.
   fix: write `class="btn-{value}"`
     0@9..9 -> "\""
     2@0..0 -> "\""
@@ -263,7 +263,7 @@ error[E0632]: the interpolation `{value}` needs quotes: `class=btn-{value}`
 markup "<p class></p>"
 error[E0632]: the placeholder `{$value}` needs quotes: `class={$value}`
   at placeholder 1: an unquoted value
-  note: An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.
+  note: An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.
   note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
   fix: write `class="{$value}"`
     0@9..9 -> "\""
@@ -272,48 +272,48 @@ error[E0632]: the placeholder `{$value}` needs quotes: `class={$value}`
 markup "<p>a &mdash; b</p>"
 error[E0619]: write `—`, not the named reference `&mdash;`
   at "&mdash;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `—`
     0@5..12 -> "—"
 === <p>&nbsp;&shy;&acE;</p>
 markup "<p>&nbsp;&shy;&acE;</p>"
 error[E0619]: write `&#160;`, not the named reference `&nbsp;`
   at "&nbsp;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&#160;`
     0@3..9 -> "&#160;"
 error[E0619]: write `&#173;`, not the named reference `&shy;`
   at "&shy;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&#173;`
     0@9..14 -> "&#173;"
 error[E0619]: write `&#8766;&#819;`, not the named reference `&acE;`
   at "&acE;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&#8766;&#819;`
     0@14..19 -> "&#8766;&#819;"
 === <p title="&hellip;"></p><title>&mdash;</title>
 markup "<p title=\"&hellip;\"></p><title>&mdash;</title>"
 error[E0619]: write `…`, not the named reference `&hellip;`
   at "&hellip;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `…`
     0@10..18 -> "…"
 error[E0619]: write `—`, not the named reference `&mdash;`
   at "&mdash;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `—`
     0@31..38 -> "—"
 === <p>&AMP; &LT;</p>
 markup "<p>&AMP; &LT;</p>"
 error[E0619]: write `&amp;`, not the named reference `&AMP;`
   at "&AMP;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&amp;`
     0@3..8 -> "&amp;"
 error[E0619]: write `&lt;`, not the named reference `&LT;`
   at "&LT;": a named character reference
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&lt;`
     0@9..13 -> "&lt;"
 === <p>&copy 2024, &notit;</p><a title="&copy">x</a>
@@ -321,21 +321,21 @@ markup "<p>&copy 2024, &notit;</p><a title=\"&copy\">x</a>"
 error[E0619]: write `©`, not the named reference `&copy`
   at "&copy": a named character reference
   note: A browser reads `&copy` as a reference even without a `;`.
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   help: or write `&amp;copy` for the text `&copy`
   fix: write `©`
     0@3..8 -> "©"
 error[E0619]: write `¬`, not the named reference `&not`
   at "&not": a named character reference
   note: A browser reads `&not` as a reference even without a `;`.
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   help: or write `&amp;not` for the text `&not`
   fix: write `¬`
     0@15..19 -> "¬"
 error[E0619]: write `©`, not the named reference `&copy`
   at "&copy": a named character reference
   note: A browser reads `&copy` as a reference even without a `;`.
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   help: or write `&amp;copy` for the text `&copy`
   fix: write `©`
     0@36..41 -> "©"
@@ -343,7 +343,7 @@ error[E0619]: write `©`, not the named reference `&copy`
 markup "<p>&bogus;</p>"
 error[E0619]: `&bogus;` isn't a character reference
   at "&bogus;": names no character
-  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
+  note: A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.
   fix: write `&amp;bogus;` for the text `&bogus;`
     0@3..10 -> "&amp;bogus;"
 === <{}>x</{}>
@@ -730,14 +730,14 @@ error[E0656]: the interpolation `{value}` in a filter in `HX-TRIGGER` would run 
 markup "<div hx-get=\"/poll\" hx-trigger=\"every s\"></div><input hx-trigger=\" delay:ms\" />"
 error[E0656]: the interpolation `{value}` in `hx-trigger` could add a filter that runs as JavaScript
   at interpolation 1: a value with `[` here would start a filter htmx runs as code
-  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
   data help: tag "<"..">", insert before " ", attributes ["hx-get", "hx-trigger"]
     interpolation 1 read from this.dataset, replacing nothing
 error[E0656]: the interpolation `{value}` in `hx-trigger` could add a filter that runs as JavaScript
   at interpolation 3: a value with `[` here would start a filter htmx runs as code
-  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<input hx-trigger="every 1s" />` : html`<input hx-trigger="every 10s" />`
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
@@ -745,14 +745,14 @@ error[E0656]: the interpolation `{value}` in `hx-trigger` could add a filter tha
     interpolation 5 read from this.dataset, replacing nothing
 error[E0656]: the interpolation `{value}` in `hx-trigger` could add a filter that runs as JavaScript
   at interpolation 5: a value with `[` here would start a filter htmx runs as code
-  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<input hx-trigger="every 1s" />` : html`<input hx-trigger="every 10s" />`
 === <div hx-trigger="every {}s, keyup[key == '{}']"></div><div hx-trigger="click[{}]"></div>
 markup "<div hx-trigger=\"every s, keyup[key == '']\"></div><div hx-trigger=\"click[]\"></div>"
 error[E0656]: the interpolation `{value}` in `hx-trigger` could add a filter that runs as JavaScript
   at interpolation 1: a value with `[` here would start a filter htmx runs as code
-  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<div hx-trigger="every 1s">…</div>` : html`<div hx-trigger="every 10s">…</div>`
   data help: tag "<"..">", insert before " ", attributes ["hx-trigger"]
@@ -810,7 +810,7 @@ error[E0656]: the interpolation `{value}` in `data-hx-headers` could rewrite its
 markup "<div data-hx-trigger=\"every s\"></div><div data-hx-trigger=\"click[]\"></div>"
 error[E0656]: the interpolation `{value}` in `data-hx-trigger` could add a filter that runs as JavaScript
   at interpolation 1: a value with `[` here would start a filter htmx runs as code
-  note: Escaping leaves `[` and `]` alone, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
+  note: Escaping doesn't change `[` and `]`, and htmx runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run.
   help: write the trigger as fixed text, choosing between whole templates if it varies:
 (isFast) ? html`<div data-hx-trigger="every 1s">…</div>` : html`<div data-hx-trigger="every 10s">…</div>`
   data help: tag "<"..">", insert before " ", attributes ["data-hx-trigger"]
@@ -890,13 +890,13 @@ markup "<a ping=\"\">x</a>"
 error[E0640]: the interpolation `{value}` can't be in the `ping` attribute
   at interpolation 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
-  help: write the URLs in the template, `ping="/track"`, or drop `ping`
+  help: write the URLs in the template, `ping="/track"`, or remove `ping`
 === <area href="/a" ping="/track {}" />
 markup "<area href=\"/a\" ping=\"/track \" />"
 error[E0640]: the interpolation `{value}` can't be in the `ping` attribute
   at interpolation 1: inside a list of URLs
   note: `ping` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet.
-  help: write the URLs in the template, `ping="/track"`, or drop `ping`
+  help: write the URLs in the template, `ping="/track"`, or remove `ping`
 === <iframe srcdoc="{}"></iframe>
 markup "<iframe srcdoc=\"\"></iframe>"
 error[E0641]: the interpolation `{value}` can't be in a `srcdoc` attribute
@@ -907,7 +907,7 @@ error[E0641]: the interpolation `{value}` can't be in a `srcdoc` attribute
 markup "<meta http-equiv=\"\" />"
 error[E0642]: the interpolation `{value}` can't be in an `http-equiv` attribute
   at interpolation 1: this attribute is fixed text
-  note: `http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
+  note: `http-equiv`, `charset`, and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.
   help: write the value in the template
 === <script type="{}"></script>
 markup "<script type=\"\"></script>"
@@ -1018,38 +1018,38 @@ error[E0642]: the interpolation `{value}` can't be in the `to` attribute of `<se
 markup "<a href=\"java\">x</a>"
 error[E0643]: the interpolation `{value}` could change this URL's scheme: `href="java{value}"`
   at interpolation 1: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{value}"`
 === <a href=" {}">x</a>
 markup "<a href=\" \">x</a>"
 error[E0643]: the interpolation `{value}` could change this URL's scheme: `href=" {value}"`
   at interpolation 1: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{value}"`
 === <a href="{}{}">x</a>
 markup "<a href=\"\">x</a>"
 error[E0643]: the interpolation `{value}` could change this URL's scheme: `href="{value}{value}"`
   at interpolation 3: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   help: join the parts in one interpolation, which is then checked as a whole: `href="{value + value}"`
 === <a href="{}-{}">x</a>
 markup "<a href=\"-\">x</a>"
 error[E0643]: the interpolation `{value}` could change this URL's scheme: `href="-{value}"`
   at interpolation 3: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   help: put the whole URL in one interpolation, `href="{url}"`, or start with a fixed part: `href="/{value}"`
 === <a href="java{$}">x</a>
 markup "<a href=\"java\">x</a>"
 error[E0643]: the placeholder `{$value}` could change this URL's scheme: `href="java{$value}"`
   at placeholder 1: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
   help: fill one placeholder with the whole URL, `href="{$url}"`, or start with a fixed part: `href="/{$value}"`
 === <a href="{}{$}">x</a>
 markup "<a href=\"\">x</a>"
 error[E0643]: the placeholder `{$value}` could change this URL's scheme: `href="{value}{$value}"`
   at placeholder 3: joined to what comes before it
-  note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   note: A placeholder's value is given later, by `fill`, and written where `{$value}` stands, so the rules for an interpolation there hold for it too.
   help: fill one placeholder with the whole URL, which is then checked as a whole: `href="{$url}"`
 === <a href="{}:{}">x</a>
@@ -1114,13 +1114,13 @@ error[E0649]: the interpolation `{value}` can't be in this `javascript:` URL
 markup "<iframe src=\"data:text/html,\"></iframe>"
 error[E0649]: the interpolation `{value}` can't be in this `data:` URL
   at interpolation 1: after the fixed scheme `data:`
-  note: A value may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `data:`'s own rules, which percent-encoding doesn't keep data out of.
+  note: A value may be in an `http:`, `https:`, `mailto:`, or `tel:` URL, or a relative one. The browser reads this one by `data:`'s own rules, and percent-encoding can't make data safe there.
   help: serve the content from a URL of your own: `src="/files/{value}"`
 === <a href="ftp://files.example/{}">x</a>
 markup "<a href=\"ftp://files.example/\">x</a>"
 error[E0649]: the interpolation `{value}` can't be in this `ftp:` URL
   at interpolation 1: after the fixed scheme `ftp:`
-  note: A value may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `ftp:`'s own rules, which percent-encoding doesn't keep data out of.
+  note: A value may be in an `http:`, `https:`, `mailto:`, or `tel:` URL, or a relative one. The browser reads this one by `ftp:`'s own rules, and percent-encoding can't make data safe there.
   help: serve the content from a URL of your own: `href="/files/{value}"`
 === <div data-run="javascript:{}"></div>
 markup "<div data-run=\"javascript:\"></div>"
@@ -1219,7 +1219,7 @@ error[E0655]: `<input>` needs ` />` at the end
 markup "<div></div>"
 error[E0648]: expected an attribute or `>`, found `\"`
   at "\"": unexpected here
-  note: Attribute names can't contain `"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`.
+  note: Attribute names can't contain `"`, `'`, `=`, `<`, `>`, `/`, or control characters, and a tag ends at `>`.
 === <a href=>x</a>
 markup "<a href>x</a>"
 error[E0648]: expected a value after `href=`

@@ -9,7 +9,7 @@ error[E0167]: the getter `label` needs its type
 8 │     getter label = (self) => self.title,
   │                  ━ add `: <type>` before `=`
   │
-  ├ note: A getter's type is always written, so the type's body says what every member is without reading its code.
+  ├ note: A getter's type is always written, so a reader of the type's body knows what every member is without reading the getter's code.
   ╰ help: write the type it gives: `getter label: string = …`
 
 error[E0170]: the setter `title` takes its type from `title` itself
@@ -31,7 +31,7 @@ error[E0168]: the setter `title` has no function
 10 │     setter title,
    │                 ━ a setter needs `= <function>`
    │
-   ├ note: A setter with no function would ask each subtype to provide one. Requiring a setter is planned; for now a type requires a getter, and changing a value goes through a `set…` function.
+   ├ note: A setter with no function would ask each subtype to provide one. Requiring a setter is planned. For now, a type can require a getter, and a `set…` function changes the value.
    ╰ help: give it a function: `setter title = (title) => title`
 
 error[E0170]: `private` goes on `title` itself, not on its setter
@@ -40,7 +40,7 @@ error[E0170]: `private` goes on `title` itself, not on its setter
 11 │     private setter title = (title) => title,
    │     ━━━━━━━ move `private` to the member's own line
    │
-   ├ note: Privacy is the member's: it says who may read and set it, whichever function runs when they do.
+   ├ note: `private` belongs to the member: it says who can read and set the member, whether or not a getter or a setter runs.
    ╰ help: write `private` on `title`'s own line
 
 error[E0100]: expected `,` or `}`, found `(`

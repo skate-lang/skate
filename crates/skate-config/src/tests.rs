@@ -759,7 +759,7 @@ fn build_size_is_read_and_refused_past_the_ceiling() {
     for (case, headline) in [
         (
             "buildSize = '0MB'",
-            "error[E0703]: a size of zero leaves nothing",
+            "error[E0703]: a size must be more than zero",
         ),
         (
             "buildSize = '1TB'",
@@ -815,7 +815,7 @@ fn a_websocket_setting_that_cant_be_right_is_refused() {
     for (case, headline) in [
         (
             "buffer = '0KB'",
-            "error[E0703]: a size of zero leaves nothing",
+            "error[E0703]: a size must be more than zero",
         ),
         (
             "state = '16 KB'",
@@ -823,7 +823,7 @@ fn a_websocket_setting_that_cant_be_right_is_refused() {
         ),
         (
             "ping = '0s'",
-            "error[E0703]: a duration of `0s` leaves nothing: it must be more than zero",
+            "error[E0703]: `0s` is too short: a duration must be more than zero",
         ),
         (
             "ping = 30",
@@ -1229,10 +1229,10 @@ fn a_redis_destination_names_plain_text_or_tls() {
 #[test]
 fn a_destination_with_a_path_or_a_bare_star_is_refused() {
     for (entry, says) in [
-        ("https://api.stripe.com/v1", "no path, query or user name"),
+        ("https://api.stripe.com/v1", "no path, query, or user name"),
         (
             "ftp://example.com",
-            "`ftp` isn't `https`, `http`, `postgres`, `redis` or `rediss`",
+            "`ftp` isn't `https`, `http`, `postgres`, `redis`, or `rediss`",
         ),
         ("http://*", "`*` is allowed only as `https://*`"),
         ("https://api.*.com", "a `*` may only start it"),
@@ -1325,7 +1325,7 @@ fn resource_origins_are_https_and_added_to_by_a_profile() {
         ),
         (
             "https://cdn.example.com/js/",
-            "no path, query or user name",
+            "no path, query, or user name",
             "'https://admin.example.com'",
         ),
     ] {
@@ -1345,7 +1345,7 @@ fn a_trusted_origin_with_a_wildcard_or_a_path_is_refused() {
     for (entry, says) in [
         ("https://*.example.com", "names more than one site"),
         ("https://*", "names more than one site"),
-        ("https://admin.example.com/", "no path, query or user name"),
+        ("https://admin.example.com/", "no path, query, or user name"),
         ("admin.example.com", "has no scheme"),
         (
             "postgres://admin.example.com",
@@ -2263,7 +2263,7 @@ fn a_scheme_comes_with_trusted_proxies() {
 2 │ scheme = 'https'
   │          ━━━━━━━ `scheme` needs `trustedProxies`
   │
-  ├ note: Without a proxy, a request's scheme is the one it connected with, so `scheme` says nothing.
+  ├ note: Without a proxy, a request's scheme is the one it connected with, so the server doesn't need `scheme`.
   ╰ help: list the addresses your proxies connect from under `[profiles.production.http]`, beside `scheme`, such as nginx on this machine:
               trustedProxies = ['127.0.0.1']
           or remove `scheme`
@@ -2452,7 +2452,7 @@ fn the_reference_says_where_each_setting_goes_and_its_default() {
             .contains("- **Default:** `'info'` in `production`, `'debug'` in `development`\n")
     );
     assert!(page("files").contains(
-        "- **Where:** `[files]`, `[profiles.<name>.files]` and `[scripts.<name>.files]`. \
+        "- **Where:** `[files]`, `[profiles.<name>.files]`, and `[scripts.<name>.files]`. \
          Optional in a profile you declare.\n"
     ));
     // A script's own daemon files aren't the server's, so they're on the

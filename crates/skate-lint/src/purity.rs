@@ -280,22 +280,22 @@ pub(crate) fn unused_results(program: &Program, analysis: &Analysis) -> Vec<Diag
             let binding = changed_binding(function, callee, args, setup, e.ty);
             let why = match &binding {
                 Some(binding) => format!(
-                    "`{name}` gives back a new `{shown}` and leaves `{binding}` as it was, so a call that drops its value does nothing."
+                    "`{name}` returns a new `{shown}` and doesn't change `{binding}`, so a call does nothing if its value isn't used."
                 ),
                 None => format!(
-                    "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call that drops its value does nothing."
+                    "`{name}` has no other effect: it doesn't change anything it's given or do any I/O, so a call does nothing if its value isn't used."
                 ),
             };
             let warning = Diagnostic::warning(
                 "L0003",
-                format!("the `{shown}` from `{name}` is thrown away"),
+                format!("the `{shown}` that `{name}` returns isn't used"),
             )
             .primary(span(file, range.clone()), "its value isn't used")
             .note(why);
             found.push(match binding {
                 // `items.sort();` meant to sort `items`.
                 Some(binding) => warning.suggest(
-                    format!("keep what `{name}` gives: `{binding} = {text};`"),
+                    format!("keep what `{name}` returns: `{binding} = {text};`"),
                     [Edit::insert(
                         span(file, range.start..range.start),
                         format!("{binding} = "),

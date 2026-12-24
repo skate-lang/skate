@@ -128,7 +128,7 @@ pub(super) fn check_hook_name(p: &mut Parser<'_>) {
             range.clone(),
             "unknown hook",
         )
-        .note("Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate` and `@compare` for operators, and `@toString`, `@iterate`, `@get` and `@set`.");
+        .note("Hooks are the functions the language calls for you: `@add`, `@subtract`, `@multiply`, `@divide`, `@remainder`, `@negate`, and `@compare` for operators, and `@toString`, `@iterate`, `@get`, and `@set`.");
         if matches!(hook.as_str(), "@equals" | "@eq" | "@equal") {
             error =
                 error.note("`==` compares values field by field and can't be changed by a hook.");
@@ -341,10 +341,10 @@ fn dollar_name_habit(p: &mut Parser<'_>) {
             "E0139",
             format!("Skate names don't start with `$`: write `{name}`"),
             range.clone(),
-            "drop the `$`",
+            "remove the `$`",
         )
         .note("`$` marks a type variable, like `$Item` in `(items: $Item[]): $Item`; values and functions have plain names.")
-        .fix("drop the `$`", range.start..range.start + 1, "", lowercase),
+        .fix("remove the `$`", range.start..range.start + 1, "", lowercase),
     );
 }
 

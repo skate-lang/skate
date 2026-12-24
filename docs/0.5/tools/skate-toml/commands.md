@@ -14,7 +14,7 @@ Programs that this program may run. Each is a bare name (`'git'`), which the ser
 
 - **Value:** A list of text, each a program's bare name or its absolute path: `['git', '/usr/bin/convert']`.
 - **Default:** `[]`
-- **Where:** `[commands]`, `[profiles.<name>.commands]` and `[scripts.<name>.commands]`. Optional in a profile you declare.
+- **Where:** `[commands]`, `[profiles.<name>.commands]`, and `[scripts.<name>.commands]`. Optional in a profile you declare.
 
 ```toml
 [commands]

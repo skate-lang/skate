@@ -63,7 +63,7 @@ impl FolderProblem {
                 written(folder.trim_end_matches('/')),
             ),
             FolderProblem::Pattern => (
-                "it has `*`, and a folder is written out: the pattern goes in `embedFiles`"
+                "it has `*`, and `folder` takes no pattern: the pattern goes in `embedFiles`"
                     .to_string(),
                 named.to_string(),
             ),

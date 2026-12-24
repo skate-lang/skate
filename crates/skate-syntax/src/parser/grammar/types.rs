@@ -230,7 +230,7 @@ fn getter_entry(p: &mut Parser<'_>, m: Marker) {
                 p.current_range(),
                 "add `: <type>` before `=`",
             )
-            .note("A getter's type is always written, so the type's body says what every member is without reading its code.")
+            .note("A getter's type is always written, so a reader of the type's body knows what every member is without reading the getter's code.")
             .help(format!("write the type it gives: `getter {name}: string = …`")),
         );
     } else {
@@ -289,7 +289,7 @@ fn setter_entry(p: &mut Parser<'_>, m: Marker) {
                 p.current_range(),
                 "a setter needs `= <function>`",
             )
-            .note("A setter with no function would ask each subtype to provide one. Requiring a setter is planned; for now a type requires a getter, and changing a value goes through a `set…` function.")
+            .note("A setter with no function would ask each subtype to provide one. Requiring a setter is planned. For now, a type can require a getter, and a `set…` function changes the value.")
             .help(format!("give it a function: `setter {name} = ({name}) => {name}`")),
         );
     }
@@ -325,7 +325,7 @@ fn record_type_body(p: &mut Parser<'_>) {
                         private_at,
                         "move `private` to the member's own line",
                     )
-                    .note("Privacy is the member's: it says who may read and set it, whichever function runs when they do.")
+                    .note("`private` belongs to the member: it says who can read and set the member, whether or not a getter or a setter runs.")
                     .help(format!("write `private` on `{name}`'s own line")),
                 );
             }
@@ -370,7 +370,7 @@ fn record_type_body(p: &mut Parser<'_>) {
                     p.current_range(),
                     "remove `readonly`",
                 )
-                .note("Skate values never change in place behind your back: a binding that isn't `mutable` can't be changed at all.")
+                .note("A value can't change through a binding that isn't `mutable`, so its fields need no `readonly`.")
                 .fix("remove `readonly`", range, "", true),
             );
             let m = p.start();

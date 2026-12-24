@@ -544,7 +544,7 @@ impl<'a> Reader<'a> {
                                 self.span(separator.range.start..separator.content_end),
                                 "the head ends here",
                             )
-                            .help("remove the empty line, so the metadata leads straight to `---`"),
+                            .help("remove the empty line, so the metadata is directly above `---`"),
                         );
                     }
                 }
@@ -740,7 +740,7 @@ impl<'a> Reader<'a> {
                     self.diagnostics.push(
                         Diagnostic::error("E0741", "a second `---` line")
                             .primary(self.span(logical.range.start..logical.content_end), "the head has already ended")
-                            .note("`---` ends the head, once, at the top of the file. Below it, a line is a message, a `[section]` or a `#` comment.")
+                            .note("`---` ends the head, once, at the top of the file. Below it, a line is a message, a `[section]`, or a `#` comment.")
                             .help("remove this line; to divide the messages, use a `# comment` or a `[section]`"),
                     );
                     self.keep_invalid(
@@ -807,7 +807,7 @@ impl<'a> Reader<'a> {
         self.diagnostics.push(
             Diagnostic::error("E0740", format!("{what} comes between this metadata and the message it describes"))
                 .primary(self.span(range), "describes the next message")
-                .secondary(self.span(logical.range.start..logical.content_end), "but this is in the way")
+                .secondary(self.span(logical.range.start..logical.content_end), "but this comes between them")
                 .note("Metadata describes the message or section directly below it, so nothing may come between them; a comment goes above the metadata.")
                 .help(if what == "a comment" {
                     "move the comment above the metadata"
@@ -942,7 +942,7 @@ impl<'a> Reader<'a> {
                 let first_line = line.lines().next().unwrap_or("");
                 self.unreadable(
                     logical.range.start..logical.range.start + first_line.len(),
-                    "this line isn't a message: a message is a key, `=` and its text",
+                    "this line isn't a message: a message is a key, `=`, and its text",
                     "no `=` on this line",
                     format!("give it a key, `{word} = {first_line}`, or start the line with `#` if it's a note"),
                 );
@@ -968,7 +968,7 @@ impl<'a> Reader<'a> {
                     at..at + c.len_utf8(),
                     format!("a key can't contain {}", show(c)),
                     "not allowed in a key",
-                    "a key holds letters, digits, `_` and `-`, with `.` between its parts; to keep this character, write `\\` before it",
+                    "a key holds letters, digits, `_`, and `-`, with `.` between its parts; to keep this character, write `\\` before it",
                 ),
                 Some(c) => self.unreadable(
                     at..at + c.len_utf8(),
@@ -1007,7 +1007,7 @@ impl<'a> Reader<'a> {
             ),
             _ => (
                 "E0743",
-                "The message reads as MessageFormat 2, but breaks one of its rules about declarations, options or variants.",
+                "The message reads as MessageFormat 2, but breaks one of its rules about declarations, options, or variants.",
             ),
         };
         let mut diagnostic = Diagnostic::error(code, format!("in `{key}`, {}", error.message))
@@ -1076,13 +1076,13 @@ impl<'a> Reader<'a> {
                     *at..*at + c.len_utf8(),
                     format!("expected a name, found {}", show(c)),
                     "a name starts here",
-                    "a key or section name holds letters, digits, `_` and `-`; to use another symbol in one, write `\\` before it",
+                    "a key or section name holds letters, digits, `_`, and `-`; to use another symbol in one, write `\\` before it",
                 ),
                 None => self.unreadable(
                     *at..*at,
                     "expected a name here",
                     "nothing here",
-                    "write a name of letters, digits, `_` and `-`",
+                    "write a name of letters, digits, `_`, and `-`",
                 ),
             }
             return None;

@@ -21,7 +21,7 @@ error[E0144]: Skate fields have no `readonly`
 3 │     readonly id: integer,
   │     ━━━━━━━━ remove `readonly`
   │
-  ╰ note: Skate values never change in place behind your back: a binding that isn't `mutable` can't be changed at all.
+  ╰ note: A value can't change through a binding that isn't `mutable`, so its fields need no `readonly`.
 help: remove `readonly` (`skate check --write` can apply this)
   ╭╴
 3 -     readonly id: integer,
@@ -83,7 +83,7 @@ error[E0104]: Skate has no `async`
 9 │ constant g = async () => {
   │              ━━━━━ remove `async`
   │
-  ╰ note: Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.
+  ╰ note: A function runs to its end and returns its value directly, even when it does I/O. To run work in parallel, use `parallel`.
 help: remove `async` (`skate check --write` can apply this)
   ╭╴
 9 - constant g = async () => {
@@ -96,7 +96,7 @@ error[E0104]: Skate has no `await`
 10 │     constant user = await load();
    │                     ━━━━━ remove `await`
    │
-   ╰ note: Functions run to completion and return their value directly, I/O included, and work runs in parallel with `parallel`.
+   ╰ note: A function runs to its end and returns its value directly, even when it does I/O. To run work in parallel, use `parallel`.
 help: remove `await` (`skate check --write` can apply this)
    ╭╴
 10 -     constant user = await load();

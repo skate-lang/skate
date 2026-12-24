@@ -44,7 +44,7 @@ fn problem(codes: &[String], reason: Option<&str>) -> Option<String> {
                     "`{code}` is an error, which can't be allowed: the program isn't valid until it's fixed"
                 ),
                 Some('N') => format!(
-                    "`{code}` is a notice, which needs no `allow`: notices never fail anything"
+                    "`{code}` is a notice, which needs no `allow`: a notice never makes a check fail"
                 ),
                 _ => format!("`{code}` isn't a lint code: lint codes look like `L0001`"),
             };

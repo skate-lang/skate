@@ -8,6 +8,6 @@ error[E0643]: the placeholder `{$path}` could change this URL's scheme: `href="{
 7 │ constant home = html`<a href="{$host}{$path}">Home</a>`;
   │                                      ━━━━━━━ joined to what comes before it
   │
-  ├ note: A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.
+  ├ note: Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.
   ├ note: A placeholder's value is given later, by `fill`, and written where `{$path}` stands, so the rules for an interpolation there hold for it too.
   ╰ help: fill one placeholder with the whole URL, which is then checked as a whole: `href="{$url}"`

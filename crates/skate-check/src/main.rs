@@ -34,7 +34,7 @@ use stage::validate::Validated;
 /// With `--translations`, also reports the program's translations:
 /// `skate check --translations=all --locale fr --locale fr-CA`. A word
 /// that isn't a file or a folder names an `addMessages` prefix to report
-/// (`i18n/pages`), and without one every prefix is.
+/// (`i18n/pages`). Without one, every prefix is reported.
 #[derive(Parser)]
 #[command(
     name = "skate check",
@@ -44,7 +44,7 @@ use stage::validate::Validated;
 )]
 struct Args {
     /// Files or directories to check (directories are searched for .sk8
-    /// files), or `.sk8r` files; by default, the current directory, and
+    /// files), or `.sk8r` files. The default is the current directory, and
     /// so the project it belongs to
     #[arg(default_value = ".")]
     paths: Vec<PathBuf>,
@@ -67,7 +67,7 @@ struct Args {
 
     /// Report the program's translations: `missing` (the default), each
     /// language's missing messages with the default's text and what
-    /// each falls back to; `all`, each language's every message and
+    /// each falls back to; or `all`, every message in each language and
     /// where it comes from
     #[arg(
         long,
@@ -399,7 +399,7 @@ fn report(
         // code that still checks differently, and only its notes say how.
         if let Some((from, to)) = moved {
             eprintln!(
-                "moved the project from Skate {from} to Skate {to} in {}: read Skate {to}'s entry in CHANGELOG.md before running it, since code that still checks may behave differently",
+                "moved the project from Skate {from} to Skate {to} in {}. Before you run it, read Skate {to}'s entry in CHANGELOG.md: code that still checks may behave differently",
                 skate_config::FILE_NAME
             );
             // The refusal that said what the move needs by hand was fixed,

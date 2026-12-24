@@ -507,7 +507,7 @@ pub fn file_entry_problem(text: &str) -> Option<(String, String)> {
 /// HTTPS host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Destination {
-    /// `http`, `https`, `postgres`, `redis` or `rediss`.
+    /// `http`, `https`, `postgres`, `redis`, or `rediss`.
     pub scheme: String,
     /// Lowercase; `*` for any host, `*.example.com` for its subdomains.
     pub host: String,
@@ -564,7 +564,7 @@ pub fn default_port(scheme: &str) -> u16 {
 pub fn destination(text: &str) -> Result<(String, String, u16), String> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Err(format!(
-            "`{text}` has no scheme, such as `https://`, `postgres://` or `redis://`"
+            "`{text}` has no scheme, such as `https://`, `postgres://`, or `redis://`"
         ));
     };
     let scheme = scheme.to_ascii_lowercase();
@@ -576,13 +576,13 @@ pub fn destination(text: &str) -> Result<(String, String, u16), String> {
         "https" | "http" | "postgres" | "redis" | "rediss" => default_port(scheme),
         other => {
             return Err(format!(
-                "`{other}` isn't `https`, `http`, `postgres`, `redis` or `rediss`"
+                "`{other}` isn't `https`, `http`, `postgres`, `redis`, or `rediss`"
             ));
         }
     };
     if rest.contains(['/', '?', '#', '@']) {
         return Err(format!(
-            "`{text}` has more than a scheme, a host and a port: a destination has no path, query or user name"
+            "`{text}` has more than a scheme, a host, and a port: a destination has no path, query, or user name"
         ));
     }
     let (host, port) = match rest.rsplit_once(':') {
@@ -636,7 +636,7 @@ pub fn host_entry(text: &str) -> Result<String, (String, String)> {
     }
     if text.contains(['/', '?', '#', '@']) {
         return refuse(
-            format!("`{text}` has more than a host name: a host has no path, query or user name"),
+            format!("`{text}` has more than a host name: a host has no path, query, or user name"),
             "write the host alone, such as `'example.com'`",
         );
     }
@@ -671,7 +671,7 @@ pub fn host_entry(text: &str) -> Result<String, (String, String)> {
     {
         return refuse(
             format!("`{text}` isn't a host name: a `*` may only start one, as `*.example.com`"),
-            "write a name of letters, digits, `-` and `.`, such as `'example.com'`, or `'*.example.com'` for every subdomain",
+            "write a name of letters, digits, `-`, and `.`, such as `'example.com'`, or `'*.example.com'` for every subdomain",
         );
     }
     Ok(lower)
@@ -2038,7 +2038,7 @@ impl Reader {
                     format!("profile `{name}` says how clients reach its proxies, and trusts no proxy"),
                 )
                 .primary(self.span(at), "`scheme` needs `trustedProxies`")
-                .note("Without a proxy, a request's scheme is the one it connected with, so `scheme` says nothing.")
+                .note("Without a proxy, a request's scheme is the one it connected with, so the server doesn't need `scheme`.")
                 .help(format!(
                     "list the addresses your proxies connect from under `{heading}`, beside `scheme`, such as nginx on this machine:\n    trustedProxies = ['127.0.0.1']\nor remove `scheme`"
                 )),
@@ -2159,7 +2159,7 @@ impl Reader {
                 match duration(text) {
                     Ok(duration) => Some(Value::Duration(duration)),
                     Err(problem) => {
-                        self.invalid(at, name, &problem, "write a whole number and a unit (`ms`, `s`, `m` or `h`), such as `'30s'`");
+                        self.invalid(at, name, &problem, "write a whole number and a unit (`ms`, `s`, `m`, or `h`), such as `'30s'`");
                         None
                     }
                 }
@@ -2167,7 +2167,7 @@ impl Reader {
             (Kind::Size, DeValue::String(text)) => match parse_size(text) {
                 Ok(size) => Some(Value::Size(size)),
                 Err(problem) => {
-                    self.invalid(at, name, &problem, "write a whole number and a unit (`B`, `KB`, `MB` or `GB`), such as `'128MB'`");
+                    self.invalid(at, name, &problem, "write a whole number and a unit (`B`, `KB`, `MB`, or `GB`), such as `'128MB'`");
                     None
                 }
             },
@@ -2209,9 +2209,9 @@ impl Reader {
                         .find(|l| close_enough(text, l) || l.starts_with(&**text));
                     let help = match close {
                         Some(close) => format!(
-                            "did you mean `'{close}'`? The levels are `'debug'`, `'info'`, `'warning'` and `'error'`"
+                            "did you mean `'{close}'`? The levels are `'debug'`, `'info'`, `'warning'`, and `'error'`"
                         ),
-                        None => "write `'debug'`, `'info'`, `'warning'` or `'error'`".to_string(),
+                        None => "write `'debug'`, `'info'`, `'warning'`, or `'error'`".to_string(),
                     };
                     self.invalid(at, name, &format!("`'{text}'` isn't a level"), &help);
                     None
@@ -2275,11 +2275,11 @@ impl Reader {
                             at,
                         }),
                         Err(problem) if origins => {
-                            self.invalid(at, name, &problem, "write a scheme, a host and, if it isn't the scheme's own, a port: `'https://admin.example.com'`, `'http://localhost:5173'`");
+                            self.invalid(at, name, &problem, "write a scheme, a host, and a port if it isn't the scheme's own: `'https://admin.example.com'`, `'http://localhost:5173'`");
                             ok = false;
                         }
                         Err(problem) => {
-                            self.invalid(at, name, &problem, "write a scheme, a host and, if it isn't the scheme's own, a port: `'https://api.stripe.com'`, `'http://localhost:4010'`");
+                            self.invalid(at, name, &problem, "write a scheme, a host, and a port if it isn't the scheme's own: `'https://api.stripe.com'`, `'http://localhost:4010'`");
                             ok = false;
                         }
                     }
@@ -2879,7 +2879,7 @@ impl Reader {
         self.diagnostics.push(
             Diagnostic::error("E0707", format!("`{path}` has a password in it"))
                 .primary(self.span(at), "a URL with a password")
-                .note("`skate.toml` is committed, so a secret in it is in every copy of the repository and in its history for good.")
+                .note("`skate.toml` is committed, so a secret in it is in every copy of the repository, and stays in its history.")
                 .help("read the URL from an environment variable instead, with `Environment.decode`, and remove it from here"),
         );
     }
@@ -3781,7 +3781,7 @@ fn amount<'a>(text: &'a str, what: &str) -> Result<(u64, &'a str), String> {
         .parse()
         .map_err(|_| format!("`{text}` isn't a {what}: it doesn't start with a whole number"))?;
     if number == 0 {
-        return Err(format!("a {what} of zero leaves nothing"));
+        return Err(format!("a {what} must be more than zero"));
     }
     Ok((number, unit))
 }
@@ -3850,7 +3850,7 @@ fn duration(text: &str) -> Result<Duration, String> {
     let micros = skate_duration::parse(text)?;
     if micros <= 0 {
         return Err(format!(
-            "a duration of `{text}` leaves nothing: it must be more than zero"
+            "`{text}` is too short: a duration must be more than zero"
         ));
     }
     Ok(Duration::from_micros(micros.unsigned_abs()))

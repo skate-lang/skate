@@ -38,7 +38,7 @@ Files and folders the program may read: `'templates/'`, `'/etc/ssl/certs/interna
 
 - **Value:** A list of text, each a file, or a folder ending in `/`: `['guestbook.sqlite', 'uploads/']`.
 - **Default:** `[]`
-- **Where:** `[files]`, `[profiles.<name>.files]` and `[scripts.<name>.files]`. Optional in a profile you declare.
+- **Where:** `[files]`, `[profiles.<name>.files]`, and `[scripts.<name>.files]`. Optional in a profile you declare.
 
 ```toml
 [files]
@@ -51,7 +51,7 @@ Files and folders the program may read, create, change, and delete: `'guestbook.
 
 - **Value:** A list of text, each a file, or a folder ending in `/`: `['guestbook.sqlite', 'uploads/']`.
 - **Default:** `[]`
-- **Where:** `[files]`, `[profiles.<name>.files]` and `[scripts.<name>.files]`. Optional in a profile you declare.
+- **Where:** `[files]`, `[profiles.<name>.files]`, and `[scripts.<name>.files]`. Optional in a profile you declare.
 
 ```toml
 [files]

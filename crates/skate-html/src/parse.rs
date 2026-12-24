@@ -731,7 +731,7 @@ impl Parser {
                     );
                     let note = match self.grammar {
                         Grammar::Html => {
-                            "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/` or control characters, and a tag ends at `>`."
+                            "Attribute names can't contain `\"`, `'`, `=`, `<`, `>`, `/`, or control characters, and a tag ends at `>`."
                         }
                         Grammar::Xml => {
                             "An attribute name starts with a letter or `_`, and holds letters, digits, `-`, `.`, `_`, and `:`; a tag ends at `>` or `/>`."
@@ -875,7 +875,7 @@ impl Parser {
                 at,
                 "element names start with a lowercase letter",
             );
-            self.note(e, "Templates compose by calling a function that returns `Html` in an interpolation, so the call is ordinary code.");
+            self.note(e, "To use one template inside another, call a function that returns `Html` in an interpolation. The call is ordinary code.");
             let function = lower_first(written);
             self.help(e, &format!("write `{{{function}(…)}}` and define `constant {function} = (…): Html => html`…`;`"));
             return Some(e);
@@ -1065,7 +1065,7 @@ impl Parser {
                     &format!("needs quotes: `{written}={shown}`"),
                     "an unquoted value",
                 );
-                self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
+                self.note(e, "An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.");
                 let before = self.after(self.pos - 1);
                 let after = Loc {
                     segment: segment + 1,
@@ -1104,7 +1104,7 @@ impl Parser {
                         &format!("needs quotes: `{written}={value}{shown}`"),
                         "part of an unquoted value",
                     );
-                    self.note(e, "An unquoted attribute value ends at the first space, so a value with a space would spill into new attributes. Quoted values are escaped so that can't happen.");
+                    self.note(e, "An unquoted attribute value ends at the first space, so the rest of a value with a space would be read as new attributes. Skate escapes a quoted value, so that can't happen there.");
                     let before = self.before(value_start);
                     let after = Loc {
                         segment: segment + 1,
@@ -1184,7 +1184,7 @@ impl Parser {
         };
         let written = format!("&{}", refused.written);
         let at = self.loc(self.pos, self.pos + written.chars().count());
-        let general = "A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.";
+        let general = "A template is UTF-8, so a character is written as itself. The only named references are XML's five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`, and a numeric one, `&#160;`, writes a character that's invisible or hard to type.";
         let Some(text) = refused.text else {
             let e = self.error(
                 "E0619",
@@ -1457,7 +1457,7 @@ impl Parser {
                 let (data, key) = self.name_data_attribute(segment);
                 self.help(e, &format!("put the value in a `data-*` attribute, `{data}`, and attach the handler with `addEventListener` in a script that reads `element.dataset.{key}`"));
             } else {
-                self.note(e, &format!("A value may be in an `http:`, `https:`, `mailto:` or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, which percent-encoding doesn't keep data out of."));
+                self.note(e, &format!("A value may be in an `http:`, `https:`, `mailto:`, or `tel:` URL, or a relative one. The browser reads this one by `{scheme}:`'s own rules, and percent-encoding can't make data safe there."));
                 let shown = self.show_slot(segment);
                 self.help(
                     e,
@@ -1551,7 +1551,7 @@ impl Parser {
             &format!("could change this URL's scheme: `{attribute}=\"{prefix}{before}{shown}\"`"),
             "joined to what comes before it",
         );
-        self.note(e, "A value in a URL has its scheme checked only when it starts the URL, and is escaped as a path or query part only after a `/`, `:`, `?` or `#`. Here it would be joined to what's before it before the browser reads the scheme.");
+        self.note(e, "Skate checks a value's scheme only when the value starts the URL, and escapes it as a path or query part only after a `/`, `:`, `?`, or `#`. Here the value would be joined to the text before it, and the browser would read the scheme from both.");
         let help = match previous {
             Some(previous) => self.write_joined_help(previous, segment, attribute, " + "),
             None if self.is_placeholder(segment) => format!(
@@ -1825,7 +1825,7 @@ impl Parser {
             &format!("in `{attribute}` could add a filter that runs as JavaScript"),
             &format!("a value with `[` here would start a filter {library} runs as code"),
         );
-        self.note(e, &format!("Escaping leaves `[` and `]` alone, and {library} runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run."));
+        self.note(e, &format!("Escaping doesn't change `[` and `]`, and {library} runs a filter in `[…]` as JavaScript, so a value like `1s [alert(1)]` would run."));
         let void = VOID_ELEMENTS.contains(&element);
         let tag = |trigger: &str| {
             if void {
@@ -2010,7 +2010,7 @@ impl Parser {
                 self.note(e, &format!("`{attribute}` holds a list of URLs, and one value could hold several; each URL needs its own scheme check. Not supported yet."));
                 if attribute.eq_ignore_ascii_case("ping") {
                     // A link has no single-URL attribute to ping one.
-                    self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or drop `{attribute}`"));
+                    self.help(e, &format!("write the URLs in the template, `{attribute}=\"/track\"`, or remove `{attribute}`"));
                 } else {
                     // A `<link>` loads its `href` as the page's own, so
                     // a value starting it takes a `ResourceUrl`.
@@ -2049,7 +2049,7 @@ impl Parser {
                     &format!("can't be in an `{attribute}` attribute"),
                     "this attribute is fixed text",
                 );
-                self.note(e, "`http-equiv`, `charset` and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.");
+                self.note(e, "`http-equiv`, `charset`, and `accept-charset` tell the browser how to read the page or a form, so they are fixed text.");
                 self.help(e, "write the value in the template");
             }
             Refusal::Interpreter => {
@@ -2688,7 +2688,7 @@ impl Parser {
             }
             let written = format!("&{name};");
             let at = self.loc(self.pos, self.pos + length + 1);
-            let general = "XML's only named references are its five, `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`. A template is UTF-8, so a character is written as itself, and a numeric reference, `&#160;`, writes one that's invisible or hard to type.";
+            let general = "XML's only named references are its five, `&amp;`, `&lt;`, `&gt;`, `&quot;`, and `&apos;`. A template is UTF-8, so a character is written as itself, and a numeric reference, `&#160;`, writes one that's invisible or hard to type.";
             match references::find_named(&name) {
                 Some(text) => {
                     let replacement = references::write_replacement(text);
@@ -2782,7 +2782,7 @@ impl Parser {
             at,
             "no value",
         );
-        self.note(e, "XML has no attribute without a value. One that's there or not is an interpolation that is its whole value: `null` leaves it out.");
+        self.note(e, "XML has no attribute without a value. For an attribute that's there or not, make an interpolation its whole value: `null` leaves the attribute out.");
         self.help(
             e,
             &format!("give it a value, `{written}=\"…\"`, or remove it"),

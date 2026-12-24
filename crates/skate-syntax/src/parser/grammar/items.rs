@@ -139,7 +139,7 @@ fn export(p: &mut Parser<'_>) {
                         "`export` must be followed by a declaration, found {}",
                         p.describe_current()
                     ),
-                    "Only `constant`, `mutable`, `property` and `type` declarations can be exported.",
+                    "Only `constant`, `mutable`, `property`, and `type` declarations can be exported.",
                 ),
             };
             p.error(
@@ -147,7 +147,7 @@ fn export(p: &mut Parser<'_>) {
                     "E0107",
                     message,
                     p.current_range(),
-                    "expected `constant`, `mutable`, `property` or `type`",
+                    "expected `constant`, `mutable`, `property`, or `type`",
                 )
                 .note(note),
             );
@@ -273,7 +273,7 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
             "loop with `for (constant item in items) { … }`",
         ),
         "namespace" | "package" | "module" if next == IDENT => (
-            "Skate has no namespaces: a file is the unit",
+            "Skate has no namespaces: a file is imported by its path",
             "remove it: a file's path from the source root is its name for imports, so `src/lib/users.sk8` is `lib.users`",
         ),
         "echo" | "print" if expressions::at_expr_start_after(p) => (
@@ -314,7 +314,7 @@ fn foreign_statement(p: &mut Parser<'_>) -> bool {
                     range.clone(),
                     "remove `async`",
                 )
-                .note("Functions run to completion, I/O included, and work runs in parallel with `parallel`.")
+                .note("A function runs to its end and returns its value directly, even when it does I/O. To run work in parallel, use `parallel`.")
                 .fix("remove `async`", range.start..end, "", true),
             );
             let m = p.start();
@@ -854,7 +854,7 @@ fn no_semicolon_after_block(p: &mut Parser<'_>) {
             range.clone(),
             "remove this `;`",
         )
-        .note("`if`, `for`, `while` and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)")
+        .note("`if`, `for`, `while`, and `match` statements end with their `}`. (A declaration whose value ends in `}` still needs its `;`.)")
         .fix("remove the `;`", range, "", true),
     );
     let m = p.start();
@@ -1109,7 +1109,7 @@ fn index_and_item(
         names.clone(),
         "two names for one item",
     )
-    .note("`enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The first name is taken for the index, as Go orders them: swap the two if you meant the other way round.");
+    .note("`enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name. The fix reads the first name as the index, which is Go's order: swap the names if you meant the other order.");
     let mut error = error;
     error.fixes.push(crate::error::Fix {
         message: format!("write `for (constant {record} in {written}.enumerate())`"),
@@ -1203,7 +1203,7 @@ fn switch_habit(p: &mut Parser<'_>) {
             p.current_range(),
             "use `match`",
         )
-        .note("`match (value) { 'a' => { … }, else => { … }, }` — arms are checked for exhaustiveness, and there's no fall-through."),
+        .note("Write `match (value) { 'a' => { … }, else => { … }, }`. Skate checks that the arms cover every value, and one arm never falls through to the next."),
     );
     let m = p.start();
     p.bump(IDENT);
@@ -1255,7 +1255,7 @@ fn stray_block(p: &mut Parser<'_>) {
                 "E0157",
                 "a block can't stand on its own",
                 p.current_range(),
-                "block without `if`, `for`, `while` or `=>`",
+                "block without `if`, `for`, `while`, or `=>`",
             )
             .note("Blocks only follow a keyword or `=>`. Names can't be shadowed, so a block wouldn't limit anything; if the code needs its own scope, move it into a function."),
         );

@@ -281,7 +281,7 @@ pub(crate) fn unconditional(program: &Program, analysis: &Analysis) -> Vec<Diagn
             format!("the {what} `{name}`"),
         )
         .note(format!(
-            "No way through `{name}` gives a value or leaves without first calling `{name}` again, so a call to it nests until the program runs out of room and stops."
+            "Every path through `{name}` calls `{name}` again before it returns, so the calls nest until they pass the limit on nested calls, and the program stops."
         ));
         let fields = function
             .params

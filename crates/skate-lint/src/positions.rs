@@ -122,7 +122,7 @@ fn counter(analysis: &Analysis, file: FileId, text: &str, stmt: &SyntaxNode) -> 
         );
     }
     let diagnostic = diagnostic.note(format!(
-        "`enumerate()` gives each item with its index, counted from 0, so the position can't drift from the item, and no `mutable` outlives the loop. {}",
+        "`enumerate()` gives each item with its index, counted from 0, so the position always matches the item, and the loop needs no `mutable` outside it. {}",
         if offset == 0 {
             format!("`{name}` is the index.")
         } else {
