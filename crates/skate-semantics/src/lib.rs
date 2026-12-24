@@ -833,8 +833,8 @@ fn report_unlowered(
         .functions
         .iter()
         .filter(|f| f.poisoned && !program.info(f.file).is_std)
-        // A syntax error leaves gaps in the tree, and it's the report:
-        // this isn't a gap in the compiler.
+        // A syntax error leaves gaps in the tree. It has been reported
+        // already, and such a gap isn't one in the compiler.
         .filter(|f| {
             !parsed
                 .iter()
@@ -950,9 +950,10 @@ mod tests {
     use super::*;
 
     /// The kept analysis is the built-in standard library's alone: a
-    /// program whose standard library differs from it, even by a line,
-    /// has its own analysed. Each is analysed after the built-in one is
-    /// kept, so a check of the wrong thing would hand them it.
+    /// program whose standard library differs from it, even by a line, has
+    /// its own analysed. Each is analysed after the built-in one is kept,
+    /// so a check that compared the wrong thing would give them the kept
+    /// one.
     #[test]
     fn only_the_built_in_standard_library_is_kept() {
         let errors = |program: &Program| -> Vec<FileId> {

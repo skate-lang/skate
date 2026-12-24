@@ -1,7 +1,7 @@
 //! Every `Command.configure('…')` whose program is written as a literal,
-//! read against `skate.toml`'s `[commands] run`: one the list doesn't
-//! hold is refused when the program loads, so it's found on the laptop
-//! rather than when production starts (E0769).
+//! read against `skate.toml`'s `[commands] run`: one the list doesn't hold
+//! is refused when the program loads, so it's found during development, not
+//! when production starts (E0769).
 //!
 //! `skate check` runs it. A program must be listed under every profile,
 //! since any of them may run the program; a script's own list counts,

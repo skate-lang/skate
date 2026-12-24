@@ -230,8 +230,8 @@ pub fn foreign_literal(
                 None,
             )
         }
-        // Renamed, as names are: a program written before is an edit
-        // from working.
+        // A renamed value, handled as a renamed function is: one edit makes
+        // a program written before the change work.
         ("WriteMode", "truncate") => (
             "`'truncate'` is now `'replace'`. It writes a new file, and puts the whole file in place when it's closed, so a reader never sees it empty or half-written.",
             Some("'replace'"),

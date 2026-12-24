@@ -787,8 +787,6 @@ impl Types {
         matches!(self.kind(ty), TypeKind::Error)
     }
 
-    /// Whether the type is or contains `Error`: mismatches involving it
-    /// aren't reported.
     /// The type variable inside `ty`, if any: what stops a constraint
     /// from being usable, since a constraint is never substituted.
     pub fn param_inside(&self, ty: TypeId) -> Option<TypeId> {
@@ -857,6 +855,8 @@ impl Types {
         }
     }
 
+    /// Whether the type is or contains `Error`: mismatches involving it
+    /// aren't reported.
     pub fn involves_error(&self, ty: TypeId) -> bool {
         match self.kind(ty) {
             TypeKind::Error => true,
@@ -965,10 +965,10 @@ impl Types {
             }
             // A type variable is as comparable as what it stands for. An
             // unconstrained one stands for any type, functions and
-            // iterators included, so a comparison on its values has
-            // nothing to work with: without this, one generic function
-            // laundered the refusal away and closures were compared by
-            // reference identity.
+            // iterators included, so a comparison on its values has nothing
+            // to work with: without this, a generic function could compare
+            // values that a direct `==` refuses, and closures were compared
+            // by reference identity.
             TypeKind::Param(param) => match self.bounds.get(&param).copied() {
                 Some(bound) => self.incomparable(bound, seen, in_value),
                 None => in_value.then_some(ty),
@@ -1130,9 +1130,6 @@ impl Types {
         substituted
     }
 
-    /// Whether a value of type `sub` can be used where `sup` is expected.
-    /// Value semantics make arrays, `Map` values, record fields and
-    /// returns covariant; parameters are contravariant.
     /// Whether some declared type extends both named types, so that a
     /// value of one can also be the other: an `HttpError` can be a
     /// `DecodeError`, since `InvalidBody` extends both.
@@ -1152,6 +1149,9 @@ impl Types {
         matches!(self.kind(ty), TypeKind::Html(params) if *params != self.empty_record)
     }
 
+    /// Whether a value of type `sub` can be used where `sup` is expected.
+    /// Value semantics make arrays, `Map` values, record fields and
+    /// returns covariant; parameters are contravariant.
     pub fn fits(&mut self, sub: TypeId, sup: TypeId) -> bool {
         if sub == sup {
             return true;

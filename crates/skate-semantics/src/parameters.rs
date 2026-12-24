@@ -1,7 +1,7 @@
 //! Every profile's parameters read against the type the program decodes
-//! them into: `ProfileParameters.decode(Parameters, …)` names the type,
-//! and `skate.toml` holds each profile's table, so a table that wouldn't
-//! decode is found on the laptop rather than when production boots.
+//! them into: `ProfileParameters.decode(Parameters, …)` names the type, and
+//! `skate.toml` holds each profile's table, so a table that wouldn't decode
+//! is found during development, not when production starts.
 //!
 //! `skate check` runs it. The check follows the decoder (`skate_std::json`) rule for rule: a
 //! key the type needs and a profile leaves out (E0708), a value of the

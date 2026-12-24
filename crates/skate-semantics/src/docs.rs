@@ -912,7 +912,8 @@ enum Found {
     Nothing,
 }
 
-/// What a name in `file`'s scope refers to, as a module and a path.
+/// What a name in `file`'s scope refers to, as a file's import path and a
+/// path in that file.
 fn scope_base(
     program: &Program,
     tables: &Tables,

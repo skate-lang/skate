@@ -942,7 +942,8 @@ fn pattern_note(wanted: Wanted) -> &'static str {
     }
 }
 
-/// L0013: a file large enough to think twice about.
+/// L0013: a file so large that the author should decide whether to embed
+/// it.
 pub(crate) fn large(file: FileId, at: Range<usize>, path: &str, bytes: u64) -> Diagnostic {
     Diagnostic::warning(
         "L0013",

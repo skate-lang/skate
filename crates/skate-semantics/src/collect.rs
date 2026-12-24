@@ -102,7 +102,7 @@ pub(crate) struct FileScope {
 pub(crate) struct Tables {
     pub scopes: HashMap<FileId, FileScope>,
     pub module_files: HashMap<String, FileId>,
-    /// Modules each file imports (for reachability).
+    /// The files each file imports (for reachability).
     pub imports: HashMap<FileId, Vec<FileId>>,
     /// For each top-level binding declaration with a value (by file and
     /// start offset), the definitions it declares.
@@ -694,7 +694,7 @@ fn check_own_type(program: &Program, analysis: &mut Analysis, check: OwnTypeChec
     }
     // Among the rest, a file of the program says more than a standard
     // library file: "declared in `other.sk8`" is actionable, "a
-    // standard-library type" is a dead end.
+    // standard-library type" gives the reader nothing to act on.
     declared.sort_by_key(|&id| program.info(id).is_std);
     let declaring_file = declared.first().copied();
     let home = if !names_a_type(&named) {
@@ -908,11 +908,11 @@ pub(crate) fn pattern_names(pattern: &SyntaxNode) -> Vec<SyntaxNode> {
     names
 }
 
-/// What an import names, as a module: `@skate.http` and a project file's
-/// path as written; `@acme.billing.invoice` checked against the
-/// importer's dependencies and the package's `exports`; and a bare path
-/// in a package's file qualified by its package. A refusal is a
-/// diagnostic waiting for its span.
+/// The import path of the file an import names: `@skate.http` and a project
+/// file's path as written; `@acme.billing.invoice` checked against the
+/// importer's dependencies and the package's `exports`; and a bare path in
+/// a package's file qualified by its package. A refusal is a diagnostic
+/// waiting for its span.
 type Refusal = Box<dyn FnOnce(Span) -> Diagnostic>;
 
 fn package_module(program: &Program, file: FileId, path: &[String]) -> Result<String, Refusal> {

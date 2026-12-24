@@ -681,8 +681,8 @@ impl Checker<'_> {
         }
         let ret = function.as_ref().map(|f| f.ret);
         let ret_at = ret_type_range(&lambda);
-        // Another body: what tests narrowed where it was reached from
-        // doesn't hold in it.
+        // This is another body, so what tests narrowed at the place it was
+        // reached from doesn't hold in it.
         let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file,
@@ -910,8 +910,8 @@ impl Checker<'_> {
     fn check_test_top_level(&mut self, file: FileId, root: &SyntaxNode) {
         let saved = std::mem::take(&mut self.frames);
         let void = self.sig.types.void;
-        // Another body: what tests narrowed where it was reached from
-        // doesn't hold in it.
+        // This is another body, so what tests narrowed at the place it was
+        // reached from doesn't hold in it.
         let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file,
@@ -965,8 +965,8 @@ impl Checker<'_> {
         // Destructuring at the top level is lowered later.
         let simple = matches!(pattern.kind(), IDENT_PAT | ASSOC_PAT);
         let saved = std::mem::take(&mut self.frames);
-        // Another body: what tests narrowed where it was reached from
-        // doesn't hold in it.
+        // This is another body, so what tests narrowed at the place it was
+        // reached from doesn't hold in it.
         let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file: def.file,
@@ -2464,11 +2464,10 @@ impl Checker<'_> {
                 ..value
             };
         }
-        // Transparent inside, opaque outside: in the file that declares
-        // an opaque type, the equation is visible, so a value of it is
-        // usable as what it holds (`toEpochMillis = (self: Timestamp):
-        // s64 => self`). Only outwards -- going in stays `Timestamp(n)`,
-        // so construction is always written where it happens.
+        // The file that declares an opaque type can use a value of it as
+        // the value it holds (`toEpochMillis = (self: Timestamp): s64 =>
+        // self`). The other direction is never implicit: the code always
+        // writes `Timestamp(n)` to make one.
         if let Some(representation) = self.opaque_view(value.ty)
             && self.sig.types.fits(representation, expected)
         {
@@ -2551,8 +2550,8 @@ impl Checker<'_> {
         } else {
             let because = self.because(found, expected);
             let mut expectation = self.expectation(expected);
-            // A narrowed name's type is the test's doing, not something to
-            // write into a signature.
+            // A narrowed name's type comes from the test, so it isn't one
+            // to write into a signature.
             if self.narrowed_by(node).is_some() {
                 expectation.change = None;
             }
@@ -6795,8 +6794,8 @@ impl Checker<'_> {
             open: false,
             owner: None,
         };
-        // Another body: what tests narrowed where it was reached from
-        // doesn't hold in it.
+        // This is another body, so what tests narrowed at the place it was
+        // reached from doesn't hold in it.
         let outer_narrowing = std::mem::take(&mut self.narrowed);
         self.frames.push(Frame {
             file: callee.file,
@@ -7235,8 +7234,6 @@ impl Checker<'_> {
         }
     }
 
-    /// Binds the type variables in `pattern` from the matching parts of
-    /// `actual`, first assignment winning.
     /// Whether `node` names a generic top-level function, used as a value.
     fn generic_function_ref(&self, node: &SyntaxNode) -> bool {
         if node.kind() != NAME_REF {
@@ -7259,9 +7256,8 @@ impl Checker<'_> {
     /// A generic function used as a value: its types come from where it
     /// goes, as a direct call's come from its arguments. `[1, 2].map(show)`
     /// uses `show` with `$V = integer`, since `map` wants an `(item:
-    /// integer) => …`. A variable nothing fixes is an error (E0432); a
-    /// value that stays generic, choosing its types at each call, is
-    /// beyond Skate.
+    /// integer) => …`. A variable nothing fixes is an error (E0432): Skate
+    /// has no values that stay generic and choose their types at each call.
     fn generic_function_value(
         &mut self,
         node: &SyntaxNode,
@@ -7349,6 +7345,8 @@ impl Checker<'_> {
         self.make(node, ExprKind::Function(fid), ty)
     }
 
+    /// Binds the type variables in `pattern` from the matching parts of
+    /// `actual`, first assignment winning.
     fn bind(&mut self, pattern: TypeId, actual: TypeId, bound: &mut HashMap<TypeParamId, TypeId>) {
         let (pk, ak) = (
             self.sig.types.kind(pattern).clone(),
@@ -7471,8 +7469,8 @@ impl Checker<'_> {
         expected: Option<TypeId>,
     ) -> Expr {
         let file = self.file();
-        // `Step(value)` for `type Step<$Context> = …`: the alias is
-        // nothing without its arguments, and a call has no place for
+        // `Step(value)` for `type Step<$Context> = …`: the alias doesn't
+        // name a type without its arguments, and a call has no place for
         // them.
         if let Some(TypeEntry::GenericAlias(alias)) = self.type_entry_at(callee) {
             for arg in args {
@@ -7546,15 +7544,15 @@ impl Checker<'_> {
             return self.error_expr(node);
         }
         if let Some(representation) = self.sig.types.representation(ty) {
-            // `Timestamp(millis)`: only the file that declares the type
-            // can see what it holds, so only that file can build one --
-            // anywhere else, the call would be naming the representation
-            // out loud.
+            // `Timestamp(millis)`: only the file that declares the type can
+            // see what it holds, so only that file can build one --
+            // anywhere else, the call would name the representation.
             //
             // At runtime the value *is* the representation: no tag, no
             // wrapper, nothing to unwrap. So construction lowers to the
             // checked argument unchanged, which is also why `==` and
-            // encoding follow the representation for free.
+            // encoding follow the representation without any code of their
+            // own.
             if self.file() != self.sig.types.decl(decl).file {
                 let _ = self.infer(arg);
                 let declared = self.sig.types.decl(decl).name.clone();

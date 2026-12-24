@@ -138,7 +138,7 @@ pub(crate) struct Signatures {
     /// `@skate.typing`'s `opaque`, by definition identity rather than by
     /// name, so renaming it on import keeps working and a program's own
     /// `opaque` can't impersonate it. Found in `collect`, which is where
-    /// the program's modules are known.
+    /// the program's files are known.
     opaque_def: Option<DefId>,
 }
 
@@ -1338,10 +1338,10 @@ pub(crate) fn union_problem(types: &Types, ty: TypeId) -> Option<(TypeId, TypeId
             TypeKind::Literal(Lit::String(_)) => 1,
             TypeKind::Literal(Lit::Int { .. }) => 2,
             TypeKind::Literal(Lit::Bool(_)) => 3,
-            // An opaque type has no tag at runtime -- a value *is* what
-            // it holds -- so nothing can tell one from another type of
-            // the same shape. It therefore mixes with nothing, itself
-            // included, which `5` is the bucket for.
+            // An opaque type has no tag at runtime -- a value *is* what it
+            // holds -- so nothing can tell one from another type of the
+            // same shape. It therefore mixes with nothing, itself included,
+            // and `5` is the group for such types.
             TypeKind::Named(decl, _) if types.decl(*decl).opaque.is_some() => 5,
             TypeKind::Named(..) => 4,
             TypeKind::Error | TypeKind::Param(_) => 0,
@@ -1366,9 +1366,9 @@ fn invalid_union(
     ty: TypeId,
     (a, b): (TypeId, TypeId),
 ) -> Diagnostic {
-    // An opaque type is refused for a reason of its own, and the
-    // general note would send the reader to make it a record type --
-    // which is right, but not because it isn't one.
+    // An opaque type is refused for a reason of its own. The general note
+    // would tell the reader to put it in a record type, which is the right
+    // fix, but would give the wrong reason for it.
     let opaque = [a, b]
         .into_iter()
         .find(|&m| matches!(types.kind(m), TypeKind::Named(decl, _) if types.decl(*decl).opaque.is_some()));

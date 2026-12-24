@@ -266,10 +266,11 @@ impl Program {
         reached
     }
 
-    /// The module an import in `importer` names, as the checker reads it
-    /// (`collect::package_module`) less its refusals: a refused import
-    /// is reported when the file is checked, so the file it names is
-    /// loaded and the report is the refusal, not a missing file.
+    /// The import path of the file that an import in `importer` names, as
+    /// the checker reads it (`collect::package_module`) less its refusals:
+    /// a refused import is reported when the file is checked, so the file
+    /// it names is loaded and the report is the refusal, not a missing
+    /// file.
     fn imported_module(&self, importer: FileId, path: &[String]) -> String {
         let written = path.join(".");
         let Some(first) = path.first() else {
@@ -618,9 +619,9 @@ fn module_path(source_root: &Path, path: &Path) -> String {
     skate_syntax::names::normalized(&text.replace(['/', '\\'], ".")).into_owned()
 }
 
-/// Each file's module path, refusing two files whose names compose to
-/// one: `café.sk8` written once with `é` and once with `e` and an
-/// accent would be two files `import lib.café` could mean.
+/// Each file's import path, refusing two files whose names compose to one:
+/// `café.sk8` written once with `é` and once with `e` and an accent would
+/// be two files `import lib.café` could mean.
 fn module_paths(source_root: &Path, paths: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut seen: std::collections::HashMap<String, &PathBuf> = std::collections::HashMap::new();
     let mut modules = Vec::with_capacity(paths.len());

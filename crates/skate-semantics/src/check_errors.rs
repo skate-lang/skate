@@ -2347,7 +2347,8 @@ pub(crate) fn unknown_member(
         )
     };
     let diagnostic = Diagnostic::error("E0325", message).primary(span(file, at.clone()), label);
-    // What it ends in has it: the fix is to end it.
+    // The type that `finish()` makes has the member, so the fix is to call
+    // `finish()`.
     if let Lookup::Unfinished { building, made } = &lookup {
         return diagnostic
             .note(format!(
@@ -2359,7 +2360,7 @@ pub(crate) fn unknown_member(
                 Applicability::NeedsReview,
             );
     }
-    // The new name is the answer: the rest of the list would bury it.
+    // The new name is the answer: the rest of the list would hide it.
     if let Lookup::Renamed(new) = lookup {
         return diagnostic
             .note(crate::builtins::renamed_note(name, new))
@@ -3106,7 +3107,8 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
     )) {
         format!("read the values you want out of the `{actual}` and pass those")
     } else if problem.contains("is private to its own file") {
-        // The type's file owns it: a function there says what crosses.
+        // Only the type's own file can write or build one, so a function
+        // there decides what is sent or read.
         String::from(
             "export a function from the type's own file that gives the plain data to send, or builds the value from what arrives",
         )
@@ -3162,7 +3164,8 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
     } else if problem.contains("an opaque type") {
         // The row-type advice is wrong here twice over: the field can be
         // written out, and the reader can't fix it by changing `actual`.
-        // The two-step is the decided answer, so say it.
+        // The decided answer is to read it in two steps, so the help says
+        // so.
         format!(
             "first read it into a type with plain fields, such as `type Raw{actual} = {{ … }};`, with `string` where a value needs converting. Then pass each field to the opaque type's own function to build the `{actual}`. You don't need this step to write {} out",
             a_value(actual)

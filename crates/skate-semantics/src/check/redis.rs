@@ -794,12 +794,12 @@ impl Checker<'_> {
         }
     }
 
-    /// Named commands for `sendPipeline`, written in the call:
-    /// `{ count: redis`INCR …`, remaining: redis`PTTL …` }`. Each value is
-    /// checked as a `RedisCommand`, and the record becomes the commands
-    /// in the order they're written, with their names beside them, since
-    /// a record value keeps its fields by name and that order would be
-    /// lost. A spread has no order on the page, so it is E0762.
+    /// Named commands for `sendPipeline`, written in the call: `{ count:
+    /// redis`INCR …`, remaining: redis`PTTL …` }`. Each value is checked as
+    /// a `RedisCommand`, and the record becomes the commands in the order
+    /// they're written, with their names beside them, since a record value
+    /// keeps its fields by name and that order would be lost. A spread
+    /// doesn't show the order of its fields in the call, so it is E0762.
     pub(super) fn named_commands(
         &mut self,
         literal: &SyntaxNode,
@@ -1046,9 +1046,9 @@ impl Checker<'_> {
                     && !elements.iter().any(|e| e.kind() == SPREAD_EXPR)
                     && elements.len() == fields.len();
                 diagnostic = if literal {
-                    // Read by position until now: the same fields, in
-                    // the order the record declares them, keep what the
-                    // program meant.
+                    // The replies were matched to the commands by position.
+                    // Naming the commands after the record's fields, in the
+                    // order it declares them, keeps that match.
                     let named: Vec<String> = fields
                         .iter()
                         .zip(&elements)
@@ -1092,8 +1092,8 @@ fn listed(names: &[String]) -> String {
     }
 }
 
-/// E0762: `sendPipeline`'s named commands as a record that isn't written
-/// in the call, or that a spread fills: their order isn't on the page.
+/// E0762: `sendPipeline`'s named commands as a record that isn't written in
+/// the call, or that a spread fills: the call doesn't show their order.
 fn named_commands_elsewhere(
     file: FileId,
     at: Range<usize>,

@@ -606,8 +606,9 @@ impl Resolver<'_> {
         }
         let mut diagnostic = Diagnostic::error("E0206", format!("unknown name `{name}`"))
             .primary(span(self.file, range.clone()), "not declared or imported");
-        // A declared name that reads the same, with a letter from
-        // another script: the worst hour of debugging, unless it's said.
+        // A declared name that reads the same, with a letter from another
+        // script: the two are very hard to tell apart, so the message says
+        // it.
         let visible: Vec<(&String, &Range<usize>)> = self
             .stack
             .iter()
@@ -797,7 +798,8 @@ impl Resolver<'_> {
         between.trim().is_empty().then_some(range)
     }
 
-    /// Modules (other than this file) that export `name`.
+    /// The import paths of the files, other than this one, that export
+    /// `name`.
     fn exporters(&self, name: &str) -> Vec<String> {
         let mut modules: Vec<String> = self
             .analysis
@@ -991,8 +993,8 @@ impl Resolver<'_> {
                 }
             }
             // A getter's function is code, run as the type's property: it
-            // reads names as any function does, and `Self` is the type
-            // body's word, not its code's.
+            // reads names as any function does, and `Self` has a meaning
+            // only in the type's body, not in its code.
             RECORD_TYPE_GETTER | RECORD_TYPE_SETTER => {
                 let saved_current = std::mem::replace(
                     &mut self.current,

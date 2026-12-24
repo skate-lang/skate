@@ -5,11 +5,10 @@
 //!
 //! The checker judges a file that is a script by declaration: one
 //! `skate.toml` names under `[scripts]`, or one starting with `#!`. Its
-//! `main`'s parameters must each come from the command line (E0736),
-//! and its result must be one `skate run` can report (E0739). Any other
-//! file's `main` (a library's, a test harness's) is its own business
-//! until something runs it, when `skate run` asks [`problems`] the
-//! same.
+//! `main`'s parameters must each come from the command line (E0736), and
+//! its result must be one `skate run` can report (E0739). Any other file's
+//! `main` (a library's, a test harness's) isn't checked until something
+//! runs it: `skate run` then asks [`problems`] the same.
 
 use std::ops::Range;
 

@@ -337,8 +337,8 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
     shadowed.sort_by(|a, b| (a.1, a.0).cmp(&(b.1, b.0)));
     for (type_name, file, shape) in shadowed {
         for (field, field_file, field_at) in &shape.fields {
-            // A member of this type's own is the other direction's
-            // business, and one mistake gets one message.
+            // A member of this type's own is checked in the other
+            // direction, and one mistake gets one message.
             if members.contains_key(&(type_name.clone(), field.clone())) {
                 continue;
             }

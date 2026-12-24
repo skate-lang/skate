@@ -1,8 +1,8 @@
 //! Every `HttpClient.configure('…')` and `Redis.configure('…')` whose
 //! destination is written as a literal, read against `skate.toml`'s
-//! `[network] destinations`: one the list doesn't allow is refused when
-//! the program loads, so it's found on the laptop rather than when
-//! production boots.
+//! `[network] destinations`: one the list doesn't allow is refused when the
+//! program loads, so it's found during development, not when production
+//! starts.
 //!
 //! `skate check` runs it. A destination must be allowed under every
 //! profile, since any of them may run the program (E0716). One the

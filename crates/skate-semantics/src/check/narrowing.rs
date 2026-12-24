@@ -398,9 +398,9 @@ impl Checker<'_> {
 
     /// Adds "narrowed by this test" to the diagnostic just reported, when
     /// `operand` is a name a test narrowed: the reader didn't write the
-    /// type the message names. A test the narrowing made pointless (a
-    /// second `x == null`) is told to go, rather than to compare other
-    /// types.
+    /// type the message names. For a test the narrowing made pointless (a
+    /// second `x == null`), the help says to remove it, not to compare
+    /// other types.
     pub(super) fn point_to_narrowing(&mut self, operand: &SyntaxNode) {
         let Some(key) = self.narrowable(operand) else {
             return;

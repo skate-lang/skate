@@ -1,9 +1,9 @@
 //! Every file the program opens whose path is written as a literal, read
 //! against `skate.toml`'s `[files]`: a `Database.configure('sqlite:…')`,
 //! refused when the program loads, and a `FileReader.open`,
-//! `FileWriter.open` or a `File` function on a path, refused when it
-//! runs. Either refusal is certain once the path is in the code, so it's
-//! found on the laptop rather than in production.
+//! `FileWriter.open` or a `File` function on a path, refused when it runs.
+//! Either refusal is certain once the path is in the code, so it's found
+//! during development, not in production.
 //!
 //! `skate check` runs it. A file must be allowed under every profile,
 //! since any of them may run the program (E0719). The fix adds the line,

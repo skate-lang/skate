@@ -2358,9 +2358,6 @@ impl Checker<'_> {
         }
     }
 
-    /// Rules on the `self` functions of record types: no redefining one a
-    /// parent has, and a function providing a requirement must have its
-    /// type.
     /// Whether a `self` function is declared with `property`.
     pub(super) fn is_property(&self, def: DefId) -> bool {
         matches!(
@@ -2369,8 +2366,6 @@ impl Checker<'_> {
         )
     }
 
-    /// A property's shape: only `self`, which it doesn't change, and a
-    /// value that can't be a failure.
     /// A getter's lambda may name `self`'s type, which must be the
     /// record it's in, and doesn't repeat the getter's own type.
     pub(super) fn check_getter_lambda(
@@ -2440,6 +2435,8 @@ impl Checker<'_> {
         }
     }
 
+    /// A property's shape: only `self`, which it doesn't change, and a
+    /// value that can't be a failure.
     pub(super) fn check_properties(&mut self, from: u32) {
         let defs: Vec<DefId> = (from..self.analysis.defs.len() as u32)
             .map(DefId)
@@ -2515,6 +2512,9 @@ impl Checker<'_> {
         }
     }
 
+    /// Rules on the `self` functions of record types: no redefining one a
+    /// parent has, and a function providing a requirement must have its
+    /// type.
     pub(super) fn check_self_functions(&mut self, from: u32) {
         let defs: Vec<DefId> = (from..self.analysis.defs.len() as u32)
             .map(DefId)

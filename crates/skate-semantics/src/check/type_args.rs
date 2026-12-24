@@ -860,10 +860,10 @@ impl Checker<'_> {
                 // A type the standard library has a codec for at this
                 // boundary is *read by the codec*, not built field by
                 // field, so nothing is made without going through the
-                // type's own functions -- the door *An opaque type's
-                // decode door* leaves open. Every other opaque type is
-                // refused, and so is this one at a boundary whose codec
-                // doesn't exist.
+                // type's own functions -- which is what the decision *An
+                // opaque type's decode door* allows. Every other opaque
+                // type is refused, and so is this one at a boundary whose
+                // codec doesn't exist.
                 if self.has_codec(decl, boundary) {
                     return None;
                 }
