@@ -43,4 +43,4 @@ saved =
   *      {{It's saved.}}
 ```
 
-A `:string` key matches exactly, and `*` matches every other value, so a new kind has a sensible sentence before you write its own. You may first `fill` only some placeholders of a message that selects. Skate chooses the variant once every selector has a value ([*Choosing between variants*](../std/i18n.md#variants)).
+A `:string` key matches exactly, and `*` matches every other value, so a new kind has a sensible sentence before you write its own. You may first `fill` only some placeholders of a message that selects. Skate chooses the variant once every selector (a value that the message chooses by) has a value ([*Choosing between variants*](../std/i18n.md#variants)).

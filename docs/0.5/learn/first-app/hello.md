@@ -37,7 +37,7 @@ skate serve --profile development
 
 Open <http://127.0.0.1:8080> in a browser, and the page says `Hello, world!`. Every other address on the server, such as `/anything`, says the same, because the app answers every request the same way. To stop the server, press Ctrl-C.
 
-The `development` profile is for working on an app. An error shows a detailed page, and the server reloads the program when you save a file. You can leave the server running while you follow the next steps ([`skate serve`](../../tools/serve.md#development), [*Profiles*](../../tools/profiles.md)).
+A profile is a named group of settings for one way to run the app. The `development` profile is for working on it. An error shows a detailed page, and the server reloads the program when you save a file. You can leave the server running while you follow the next steps ([`skate serve`](../../tools/serve.md#development), [*Profiles*](../../tools/profiles.md)).
 
 `skate check` checks the code without running it, and prints `no problems found`. The folder of every step but step 5 also has a test file in the repository, `src/index.test.sk8`; [step 6](tests.md) explains tests.
 

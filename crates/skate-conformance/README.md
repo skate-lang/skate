@@ -2,7 +2,8 @@
 
 The cross-stage test harness. It runs every language-feature case in
 `corpus/features/` through every stage of the pipeline, and measures how
-much of the language the corpora reach. It also holds the
+much of the language the corpora reach. A corpus is a folder of small
+Skate programs with their expected results. It also holds the
 repository-wide consistency checks (docs, standard-library names, editor
 package versions).
 

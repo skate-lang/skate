@@ -12,7 +12,8 @@ holds:
   copy-on-write. So Skate's value semantics need no copy until a shared
   value changes;
 - **the interpreter**, `Vm`: registers in one `Vec`, an explicit frame
-  stack (so deep recursion is a trap, and never crashes the thread), and
+  stack (so deep recursion is a trap, an error that stops the run, and never
+  crashes the thread), and
   natives called through a `NativeTable`;
 - **the limits of a run**, `Limits`: frames, native nesting depth, wall
   time, and the memory that Skate values take. It also has a `checked`

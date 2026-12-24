@@ -26,7 +26,7 @@ Needs each path in [`test`](#test)'s `files` in
 [`[files] read` or `write`](../tools/permissions.md#files).
 
 Writing tests in `*.test.sk8` files: [`test`](#test), [`describe`](#describe), the
-assertions, and the stand-ins that a test uses for the network, the
+assertions, and the stand-ins (replacements) that a test uses for the network, the
 clock, programs, and channels.
 `import @skate.test [describe, test, assertEqual];`
 

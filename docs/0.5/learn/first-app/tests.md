@@ -107,6 +107,7 @@ To see one fail, change the message `'can\'t be empty'` in `index.sk8` to `'is n
 ## What's new {#names}
 
 - **A file whose name ends in `.test.sk8` is a test file**, and `skate test` runs every one in the project. Unlike other files, its top level may call functions. Each `test('…', () => …)` declares a test, and `describe` groups tests under a heading ([*Test files*](../../language/files-and-imports.md#test-files), [`skate test`](../../tools/test.md)).
+- **`?? panic('…')`** stops the test if the value on its left is `null` or an error. A panic is for something that can only be a mistake in the code ([*Errors*](../../language/errors.md)).
 - **`import index [app, Context]`** imports from the app's own `src/index.sk8`, by its name without `.sk8`. That's why `app` and `Context` are exported.
 - **The test calls `app.onStart` and `app.onRequest` itself**, with a context of its own. The server calls them the same way, with the app's context ([*Calling the app*](../../std/test.md#calling-the-app)).
 - **`'sqlite::memory:'`** is a database that exists only in memory. It's private to the test, and empty when each test starts, so tests can't see each other's names ([*A SQLite file*](../../std/sql.md#sqlite)).

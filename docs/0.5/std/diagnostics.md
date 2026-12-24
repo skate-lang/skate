@@ -26,8 +26,9 @@ apps never import this file; a library with a startup check does.
 
 - The function that the app calls records where each entry was
   written, with [`SourceLocation.readCaller`](#SourceLocation.readCaller).
-- A *finder* returns every problem as a `Diagnostic`, which is plain
-  data that a test compares with `assertEqual`.
+- A *finder* is a function that returns every problem as a
+  `Diagnostic`, which is plain data that a test compares with
+  `assertEqual`.
 - The function that ends the table refuses with everything the
   finder found, all at once.
 

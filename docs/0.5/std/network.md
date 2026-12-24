@@ -140,7 +140,7 @@ RFC 4291 says, in either case, and may use `::` and an IPv4 tail
 property bytes = (self: IpAddress): bytes
 ```
 
-The address's bytes in network order, the form it has on the wire: 4
+The address's bytes in network order, as they're sent over a network: 4
 bytes for IPv4, 16 for IPv6 (`192.0.2.1` is `c0000201`).
 
 #### version {#IpAddress.version}

@@ -1,7 +1,7 @@
 # Values and bindings
 
 - **Value semantics** for records, arrays, and maps: assigning a value or passing it as an argument copies it (copy-on-write). Functions never modify their arguments; they return new values. There are no language-level references.
-- **Bindings:** `constant` (deeply immutable) and `mutable`. Every binding is initialised; there is no `undefined`.
+- **Bindings** (names for values): `constant` (deeply immutable) and `mutable`. Every binding is initialised; there is no `undefined`.
 - **A binding with no annotation has its value's type**, except that a literal's type widens to its primitive.
   - `constant order = a.compare(b)` is an `Ordering`, while `mutable label = 'none'` is a `string`, so it can hold any text later.
   - A value that can be a literal widens too: `(early) ? 'a' : 'b'` is a `string`, and so is `found ?? 'equal'` when `found` is an `Ordering | null`.

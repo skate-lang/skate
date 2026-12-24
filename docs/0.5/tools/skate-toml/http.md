@@ -68,7 +68,7 @@ blockedCidrs = ['198.51.100.0/24']
 
 ## trustedProxies {#trustedProxies}
 
-The proxies in front of this server, such as nginx: addresses (`'127.0.0.1'`), CIDRs (`'10.0.0.0/8'`), or `'unix'` for whatever connects to the server's own Unix socket. When a request comes from one of them, the server reads its client from `forwardedHeader`, right to left, skipping the proxies, and its scheme is `scheme`. From any other peer, the server ignores the header, because anyone can write it: the client is the peer, and over a Unix socket there is none. Needs `forwardedHeader` and `scheme`.
+The proxies in front of this server, such as nginx: addresses (`'127.0.0.1'`), CIDRs (`'10.0.0.0/8'`), or `'unix'` for whatever connects to the server's own Unix socket. When a request comes from one of them, the server reads its client from `forwardedHeader`, right to left, skipping the proxies, and its scheme is `scheme`. From any other peer (a peer is the machine that connected), the server ignores the header, because anyone can write it: the client is the peer, and over a Unix socket there is none. Needs `forwardedHeader` and `scheme`.
 
 With [`forwardedHeader`](#forwardedHeader), this setting says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). `trustedProxies`, `forwardedHeader`, and `scheme` are per profile only, because each deployment has its own proxies in front of the server. Under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.
 

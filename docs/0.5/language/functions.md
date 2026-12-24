@@ -7,11 +7,11 @@ createUser(db, 'ann@example.com', role = 'admin');
 constant emails = users.filter((user) => user.active).map((user) => user.email);
 ```
 
-- **Arrow syntax only**, bound with `constant`. The return type follows `:`. Top-level functions are fully annotated. Returns are explicit, except in expression lambdas. Parameters are always in parentheses.
+- **Arrow syntax only**, bound with `constant`. The return type follows `:`. Top-level functions are fully annotated. Returns are explicit, except in expression lambdas. A lambda is a function written as a value, such as `(user) => user.active`. Parameters are always in parentheses.
 - **Parameters** can have defaults, which Skate evaluates only when the argument is left out. Skate can infer a [type variable](generics.md) from a left-out parameter's default, if it can't infer it from anything else in the call. Parameter names are part of an exported function's interface.
 - **Named arguments**, `name = value`, come after positional ones, in any order. You can use them only on direct calls to a declared function (**provisional**).
 - **Unused results:** ignoring a `Result` is an error. Ignoring the result of a pure call is a lint warning.
-- **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. You declare them where their type is declared (the type's file, or the block of a local type), and they're available wherever the type is. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
+- **`self` functions** (methods, in other languages) have `self` as their first parameter and are called with `.`: `circle.area()`. You declare them where their type is declared (the type's file, or the block of a local type), and they're available wherever the type is. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.
 - **One `self` function for a type and its subtypes:** `constant renumbered = (self: $E extends Entity, id: integer): $E => …;`. `$E` is whichever type you call it on, so a `User` gets a `User` back and you can keep chaining calls.
   - `Entity` must be declared in the same file, at the top level.
   - Inside the function, `$E` has what `Entity` has. The only values sure to be a `$E` are the one passed in and copies of it (`mutable copy = self;`), so returning an `Entity` or a spread is refused.
@@ -28,7 +28,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 - **Associated functions and constants** belong to a type: `export constant Circle.fromDiameter = (…) => …;`, called as `Circle.fromDiameter(4.0)`.
 - **Hooks** (`@name`) are functions the language calls for you: `@add` `@subtract` `@multiply` `@divide` `@remainder` `@negate` `@compare` for operators, `@toString` for text templates, `@iterate` for `for`, and `@get`/`@set` for `[ ]`. **You never call a hook by name**: write `a + b`, not `a.@add(b)`.
   - **Their shapes are fixed.** An operator hook takes its operands (`@compare` returns an `Ordering`, `'less' | 'equal' | 'greater'`, and none returns a `Result`). `@toString` is `(self: T): string`, and `@iterate` is `(self: T): Iterator<Item>`. `@get` is `(self: T, key: K): Result<V, MissingKey | IndexOutOfRange>`, and `@set` is `(self: mutable T, key: K, value: V): void`.
-  - **There is no hook for decoding or validation.** An associated function that returns a `Result` builds a validated type (`Email.parse(text)`), so a value of the type is valid by construction.
+  - **There is no hook for decoding or validation.** An associated function (declared on the type itself; a static method, in other languages) that returns a `Result` builds a validated type (`Email.parse(text)`), so a value of the type is valid by construction.
   - **A hook belongs to a type it works on, and is declared in that type's own file.** An operator hook goes in the file of one of its operand types; every other hook goes in the file of its `self` type. It applies wherever values of that type reach, whether or not it's exported.
   - **You never import a hook:** what `a + b` means never depends on which files are imported.
   - For an operator between two types you don't own, declare a record type of your own that wraps one of them. Every non-operator hook already required this.

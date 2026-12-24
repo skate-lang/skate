@@ -199,7 +199,7 @@ cargo nextest run -p skate-semantics --test semantic
 
 - **`tests/semantic.rs`** reads `corpus/semantic/`:
   - `ok/<project>/` — must have no errors, must lower every function
-    (none poisoned), and its IR is snapshotted
+    (none poisoned, which means that it has no IR to run), and its IR is snapshotted
     (`semantic__ok_projects_lower_to_ir@…`). `skate-compile`'s harness
     compiles the same projects.
   - `err/<project>/` — the first line of `src/index.sk8` is

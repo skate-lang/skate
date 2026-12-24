@@ -26,7 +26,7 @@
 destinations = ['https://api.stripe.com']
 ```
 
-- **`skate.toml` lists every destination** that the program may reach, in `[network] destinations`. A profile may add its own under `[profiles.<name>.network]`. **With no list, the program sends nothing.** An entry is `scheme://host[:port]`, or one of these:
+- **`skate.toml` lists every destination** (a scheme, a host, and a port) that the program may reach, in `[network] destinations`. A profile may add its own under `[profiles.<name>.network]`. **With no list, the program sends nothing.** An entry is `scheme://host[:port]`, or one of these:
   - `*.example.com` as the host allows its subdomains, but not `example.com` itself.
   - `https://*` allows any public HTTPS host, for webhooks to addresses that users give. It never allows a loopback, private, link-local, multicast, or reserved address, nor an IPv6 address that carries one. Skate looks the host up once and connects to the address that it checked, so a name can't answer differently in between.
 - **A client for a destination that isn't listed is a `ConfigurationError`** that names the line to add. `skate check` reads a destination written in the code against every profile's list, and offers the line to add (E0716).

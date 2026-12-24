@@ -541,9 +541,10 @@ new EventSource('/imports/7/progress').onmessage = (event) => {
   `[limits] time` needs no exception. To refuse the stream, the
   route's handler fails, as for any request.
 - **The state** is any `Data`, or `{}` when `setEventStream` is given
-  none. The server keeps it frozen, with the context and the request.
-  Its size is limited by **`websockets.state`**, the same limit as for
-  a WebSocket's state. A function or a `Database` in the state is
+  none. The server keeps it frozen (nothing can change it), with the
+  context and the request. Its size is limited by
+  **`websockets.state`**, the same limit as for a WebSocket's state.
+  A function or a `Database` in the state is
   refused (E0416). A context that contains a `Lock` that is still held
   panics, and the panic names where the lock is.
 - **The server writes each message as one event**: a `data:` line for
@@ -637,7 +638,7 @@ request that changes something, because the router checks those.
 **`request.clientAddress`** ([`Request`](#Request)) is who sent the request, as an
 `IpAddress` (see [*IP addresses*](network.md#ip-addresses)). Use it
 for a rate limit, a lockout, or a "signed in from" line. Behind a
-reverse proxy, the peer that connected is the proxy, and the proxy
+reverse proxy, the peer (the machine that connected) is the proxy. It
 adds the client's address in a header. But a client can write that
 header too. If a server reads it unchecked (the leftmost
 `X-Forwarded-For`), anyone can choose their own address. So **the
@@ -1244,7 +1245,7 @@ constant checkOrigin = (self: Request<$Params>): Result<void, Forbidden>
 Refuses a request that changes something (any method but `GET`,
 `HEAD`, and `OPTIONS`) if another site's page sent it. The browser
 would attach this site's cookies, so a form on another site could act
-as the visitor (cross-site request forgery). These are the rules, in
+as the visitor (cross-site request forgery, or CSRF). These are the rules, in
 order:
 
 - An `Origin` listed in `skate.toml`'s `[http] trustedOrigins` passes.

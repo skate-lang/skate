@@ -3,7 +3,7 @@
 This back office runs on Postgres, and several server processes serve it. It has two parts:
 
 - **Feature flags.** Each process keeps the flags in memory. It reads them again whenever the trigger in [*On Postgres*](../std/channel.md#postgres) says that the table changed.
-- **A queue of jobs.** A process runs a job as soon as the job is queued. A sweep every minute finds any job whose message was lost.
+- **A queue of jobs.** A process runs a job as soon as the job is queued. A sweep (a read of the whole table) every minute finds any job whose message was lost.
 
 The two parts need different kinds of work. A subscription handler does what every process must do for itself, but a job must be done only once. So every process is told about a job, and the table's `SKIP LOCKED` decides which process works it.
 

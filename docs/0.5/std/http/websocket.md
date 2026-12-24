@@ -90,7 +90,7 @@ export constant app = Application.create(onRequest = respond, context = Context(
   it's in, a counter, or how far a protocol has got. It's any `Data`,
   or `{}` when `upgrade` is given none. A function or a `Database` in
   it is refused (E0416), because handles belong in the context. The
-  state is frozen between runs, and gone when the connection ends.
+  state is frozen (nothing can change it) between runs, and gone when the connection ends.
   Don't keep the visitor in it. The visitor is in the session, which
   any run can read as it is now, with
   `context.sessions.read(socket.request)`. **A state over

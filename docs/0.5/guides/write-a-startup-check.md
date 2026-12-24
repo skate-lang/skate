@@ -33,7 +33,7 @@ Call [`SourceLocation.readCaller()`](../std/diagnostics.md#SourceLocation.readCa
 
 ## Find every problem, then refuse {#find-then-refuse}
 
-A *finder* returns every problem as a [`Diagnostic`](../std/diagnostics.md#Diagnostic), and raises nothing. `check` then refuses with everything the finder found, all at once:
+A *finder* is a function that returns every problem as a [`Diagnostic`](../std/diagnostics.md#Diagnostic) and raises nothing. `check` then refuses with everything the finder found, all at once:
 
 <!-- example: corpus/test/startup_check/src/lib/permissions.sk8 -->
 ```sk8

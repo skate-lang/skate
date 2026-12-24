@@ -510,7 +510,7 @@ At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with
 - **`requireVisitor`** is a middleware: a handler with a `next` before its context. **`.addMiddleware(requireVisitor)`** runs it before every route added after it. Only `POST /hello` is added after it, so that's the only route it guards ([`addMiddleware`](../../std/http.md#Routes.addMiddleware), [*Middleware*](../../std/http.md#middleware)).
 - **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The middleware builds one, `SignedIn({ ...context, visitor })`, and passes it to `next`. A handler added after the middleware can then take a `SignedIn` and read `context.visitor`. If a handler takes a `SignedIn` anywhere else, `skate check` reports an error that names the middleware to add before it ([*Records*](../../language/records.md)).
 - **`return … if (…)`** and **`fail … if (…)`** leave the function only when the condition holds ([*Control flow*](../../language/control-flow.md)).
-- **The forms post with no token**, and that's safe. The routes refuse a form that another site's page sends, and the browser doesn't send the session's cookie with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
+- **The forms post with no token**, and that's safe. Without protection, a page on another site could send a form as the visitor. This is cross-site request forgery (CSRF). The routes refuse a form that another site's page sends, and the browser doesn't send the session's cookie with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
 
 ## Where to go next {#next}
 

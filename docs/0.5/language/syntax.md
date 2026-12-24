@@ -1,7 +1,7 @@
 # Syntax basics
 
 - **Every statement ends with `;`.** Block statements (`if`, `else if`, `for`, `while`, and `match`) end with `}` and take no `;`. A declaration whose value ends in `}` still needs one: `constant f = (x) => { … };`.
-- **Braces are required** on every block. The two exceptions are an expression-lambda body and `else if` (a fixed two-word form, **provisional**). A block only follows a keyword or `=>`. There are no free-standing blocks: a statement that starts with `{` is an object literal.
+- **Braces are required** on every block. The two exceptions are the body of an expression lambda (`(x) => x + 1`) and `else if` (a fixed two-word form, **provisional**). A block only follows a keyword or `=>`. There are no free-standing blocks: a statement that starts with `{` is an object literal.
 - **Conditions are in parentheses:** `if (x > 0) { … }`.
 - **Comments:** `//` only. There are no block comments, so every line can be read on its own. Doc comments are `///` and `//!` ([Doc comments](doc-comments.md)).
 - **Strings:** `'…'` and `"…"` mean the same thing (no interpolation); the formatter writes `'`. Backtick literals are templates ([Templates](templates.md)).
