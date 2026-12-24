@@ -1,16 +1,22 @@
-//! WebSockets in a real server, spoken to by a raw client written frame
+//! WebSockets in a real server, tested with a raw client written frame
 //! by frame (`client/`) (decisions: *WebSockets and pub/sub*, 1 to 5, 11 to
-//! 15; `@skate.http.websocket.sk8`): the corpus's app, served,
-//! accepts a page's `upgrade`, keeps its state across messages, sends
-//! text and JSON, takes and sends binary messages byte for byte, closes
-//! with its code, checks the `Origin`, and closes 1011 for a failure or a
-//! state over `websockets.state`, 1003 for a message it has no function
-//! for and 1009 for one over `websockets.message`; one connection's
-//! events wait for one another while another connection's don't. The same app under a test's
-//! client, with no server, is `corpus/features/websocket`. Then what a
-//! reload and a shutdown do to the connections, and the log's lines for
-//! each (decision 18, and the logging section), with the reload
-//! harness's ways (`reload.rs`).
+//! 15; `@skate.http.websocket.sk8`). The server runs the corpus's app:
+//!
+//! - it accepts a page's `upgrade`, checks the `Origin`, and keeps its
+//!   state across messages;
+//! - it sends text and JSON, takes and sends binary messages byte for
+//!   byte, and closes with its code;
+//! - it closes 1011 for a failure or a state over `websockets.state`,
+//!   1003 for a message it has no function for, and 1009 for one over
+//!   `websockets.message`;
+//! - one connection's events wait for one another, and another
+//!   connection's don't.
+//!
+//! The same app under a test's client, with no server, is
+//! `corpus/features/websocket`. The last tests are of what a reload and
+//! a shutdown do to the connections, and the log's lines for each
+//! (decision 18, and the logging section). They start and reload the
+//! server as `reload.rs` does.
 
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};

@@ -8,8 +8,8 @@
 //! ends, however it ends. `SKATE_TEST_POSTGRES_BIN` names the directory
 //! holding `initdb` and `postgres` (otherwise `pg_config --bindir`, then
 //! `PATH`); `SKATE_TEST_POSTGRES_URL` uses a server you already run
-//! instead (TCP only). With neither, the tests are skipped *loudly*,
-//! and `SKATE_TEST_POSTGRES=required` makes that a failure.
+//! instead (TCP only). With neither, the tests are skipped with a
+//! message, and `SKATE_TEST_POSTGRES=required` makes that a failure.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};

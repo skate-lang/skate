@@ -14,7 +14,7 @@
 //! uses a server you already run instead (`redis://host:port`, TCP
 //! only, with `DEBUG` enabled for local connections and no password on
 //! the default user). With neither, the tests that need a server are
-//! skipped *loudly*, and `SKATE_TEST_REDIS=required` makes that a
+//! skipped with a message, and `SKATE_TEST_REDIS=required` makes that a
 //! failure. The scripted listener's tests always run.
 //!
 //! The command template's own cases are in `corpus/features/
@@ -1192,7 +1192,7 @@ fn make_authority(name: &str) -> rcgen::CertifiedIssuer<'static, rcgen::KeyPair>
 
 /// A `redis-server` of its own speaking only TLS, with a certificate
 /// for `localhost` that `ca.pem`'s authority signed, and `other.pem`, an
-/// authority that signed nothing here; `None`, said loudly, when this
+/// authority that signed nothing here; `None`, with a message, when this
 /// `redis-server` was built without TLS.
 struct Tls {
     port: String,

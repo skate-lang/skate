@@ -1,16 +1,20 @@
 //! A server's pool of Postgres connections, on a real Postgres
-//! (`std/sql#postgres`): it keeps as many idle connections as the
-//! server has workers, so twenty workers busy at once reuse their twenty
-//! connections, where a pool of sixteen would open new ones each time;
-//! a connection the server closed while it sat in the pool is replaced
-//! before the request's first statement, which never sees it; a
-//! connection lost once a statement was sent is never retried; and a
-//! connection goes back to the pool reset, so neither a plain `SET` nor
-//! a transaction left open reaches the next request. That one whose
-//! reset fails is closed, not pooled, is in `skate-test`'s
-//! `postgres.rs`, which can see the pool. How long an idle connection
-//! is kept is the pool's own unit test, in `skate-std`'s `postgres.rs`,
-//! which can move its clock.
+//! (`std/sql#postgres`):
+//!
+//! - it keeps as many idle connections as the server has workers, so
+//!   twenty workers busy at once reuse their twenty connections, where a
+//!   pool of sixteen would open new ones each time;
+//! - a connection that Postgres closed while it was in the pool is
+//!   replaced before the request's first statement, so the statement
+//!   doesn't fail;
+//! - a connection lost once a statement was sent is never retried;
+//! - a connection goes back to the pool reset, so neither a plain `SET`
+//!   nor a transaction left open reaches the next request.
+//!
+//! `skate-test`'s `postgres.rs`, which can see the pool, tests that a
+//! connection whose reset fails is closed, not pooled. A unit test in
+//! `skate-std`'s `postgres.rs`, which can move the pool's clock, tests
+//! how long an idle connection is kept.
 //!
 //! The server is a throwaway one, shared by the tests (each connects as
 //! an `application_name` of its own), as in `postgres_channels.rs`:
@@ -18,7 +22,8 @@
 //! `SKATE_TEST_POSTGRES_BIN` names (otherwise `pg_config --bindir`, then
 //! `PATH`), with `psql` from the same directory for what the tests look
 //! at from outside the program. Without one the tests are skipped
-//! *loudly*, and `SKATE_TEST_POSTGRES=required` makes that a failure.
+//! with a message, and `SKATE_TEST_POSTGRES=required` makes that a
+//! failure.
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -83,7 +88,7 @@ impl Drop for Supervised {
     }
 }
 
-/// The server the tests share, or `None` after saying loudly that they
+/// The server the tests share, or `None` after a message that they
 /// are skipped.
 fn postgres() -> Option<&'static Postgres> {
     static SERVER: OnceLock<Option<Postgres>> = OnceLock::new();

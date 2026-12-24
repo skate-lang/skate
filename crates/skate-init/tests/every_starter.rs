@@ -1,5 +1,6 @@
-//! What makes "works on the first try" true: every kind of project,
-//! started in every kind of directory, is put through the real tools.
+//! Checks that a new project works as `skate init` wrote it: every kind
+//! of project, started in every kind of directory, is run through the
+//! real tools.
 //! `skate check` finds nothing (no error, lint or layout), `skate test`
 //! passes, `skate build` builds a web app, and `skate serve` serves its
 //! page, its JSON and its stylesheet. A library is refused by `build`

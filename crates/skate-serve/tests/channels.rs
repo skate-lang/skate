@@ -2,22 +2,26 @@
 //! and pub/sub*, 22 to 26; *Application value*, 9 to 11;
 //! `@skate.channel.sk8`): a message published by anyone
 //! runs the handler in every subscribed process, in order, one lane per
-//! channel; patterns; subscribing and unsubscribing from a request; a
-//! server that's down at start or drops the connection, and `onMissed`
-//! after each; falling behind the buffer; a failing handler; a reload's
-//! overlap and the release line; shutdown. Then what is built on them:
-//! `@skate.broadcast` across two processes, and the chat example
-//! (`examples/chat`) served twice on one Redis. The language side, under
-//! `interceptChannels`, is `corpus/features/channels` and
-//! `corpus/features/broadcast`.
+//! channel. The tests also cover:
+//!
+//! - patterns, and subscribing and unsubscribing from a request;
+//! - a server that's down at start or drops the connection, and
+//!   `onMissed` after each;
+//! - falling behind the buffer, and a failing handler;
+//! - a reload's overlap and the release line, and shutdown;
+//! - what is built on channels: `@skate.broadcast` across two processes,
+//!   and the chat example (`examples/chat`) served twice on one Redis.
+//!
+//! The language side, under `interceptChannels`, is
+//! `corpus/features/channels` and `corpus/features/broadcast`.
 //!
 //! Each test starts a throwaway `redis-server` of its own (one is
 //! stopped and started mid-test, another has its clients killed), from
 //! the directory `SKATE_TEST_REDIS_BIN` names or `PATH`. It and each
 //! `skate serve` listen on Unix sockets of their own, so no test can
-//! take another's port. Without one the tests are skipped *loudly*, and
-//! `SKATE_TEST_REDIS=required` makes that a failure, as for the Redis
-//! client's tests in `skate-test`.
+//! take another's port. Without one the tests are skipped with a
+//! message, and `SKATE_TEST_REDIS=required` makes that a failure, as for
+//! the Redis client's tests in `skate-test`.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -48,7 +52,7 @@ fn bin_dir() -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).find(|dir| has(dir))
 }
 
-/// The directory holding `redis-server`, or `None` after saying loudly
+/// The directory holding `redis-server`, or `None` after a message saying
 /// that the test is skipped.
 fn redis_bin() -> Option<PathBuf> {
     let found = bin_dir();

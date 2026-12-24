@@ -1,20 +1,24 @@
 //! Sessions on WebSocket connections in real servers (decisions:
-//! *WebSockets and pub/sub*, 5, 6, 8, 9 and 32; `@skate.session.sk8`): two servers on one Redis, where a
-//! sign-out on one closes the visitor's connection held by the other
-//! with 3000 and leaves another visitor's open, with nothing written to
-//! reach it; a sign-out while the channel's Redis is down, which still
-//! signs out and closes this server's connections, with a warning; two
-//! servers on one Postgres with no `endedChannel`, where the other's
-//! connection closes at its next check and not before, and the server
-//! says once why; and a read that records a use while a request changes
-//! the session on another worker, which no longer undoes the change.
+//! *WebSockets and pub/sub*, 5, 6, 8, 9, and 32; `@skate.session.sk8`):
+//!
+//! - two servers on one Redis: a sign-out on one closes the visitor's
+//!   connection held by the other with 3000, and leaves another
+//!   visitor's open. The app has no code of its own for this;
+//! - a sign-out while the channel's Redis is down: it still signs out
+//!   and closes this server's connections, with a warning;
+//! - two servers on one Postgres with no `endedChannel`: the other's
+//!   connection closes at its next check and not before, and the server
+//!   says once why;
+//! - a read that records a use while a request changes the session on
+//!   another worker: the read doesn't undo the change.
+//!
 //! The language side, under a test's client and clock, is
 //! `corpus/features/session_connections`.
 //!
 //! Redis and Postgres are throwaway servers started here, as in
 //! `channels.rs` and `postgres_channels.rs`, from `SKATE_TEST_REDIS_BIN`
 //! and `SKATE_TEST_POSTGRES_BIN` (or `PATH`, and `pg_config --bindir`).
-//! Without them those tests are skipped *loudly*, and
+//! Without them those tests are skipped with a message, and
 //! `SKATE_TEST_REDIS=required` or `SKATE_TEST_POSTGRES=required` makes
 //! that a failure.
 
@@ -39,7 +43,7 @@ fn shout(text: &str) {
 
 /// The directory holding all of `programs`: from `variable`, or else
 /// `pg_config --bindir` when `postgres`, or else `PATH`. `None` after
-/// saying loudly what's skipped, and a failure when `required` is set.
+/// with a message saying what's skipped, or a failure when `required` is set.
 fn bin_dir(programs: &[&str], variable: &str, required: &str, what: &str) -> Option<PathBuf> {
     let has = |dir: &Path| programs.iter().all(|p| dir.join(p).is_file());
     let found = if let Some(dir) = std::env::var_os(variable).map(PathBuf::from) {

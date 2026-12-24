@@ -1,15 +1,21 @@
 //! `request.clientAddress` and the scheme in a real server, over TCP and
 //! a Unix socket (decisions: *`@skate.http` message shape*, the client's
 //! address, and *Cookies and URLs: when*; `std/http#client-address`):
-//! the peer by default, whatever header it sends;
-//! the client a trusted proxy names in `forwardedHeader`, read from the
-//! right past every trusted proxy; the scheme the profile's `scheme`
-//! through a trusted proxy, never a header's; a mapped peer read as IPv4; nobody over a Unix
-//! socket unless `'unix'` is trusted; the warning, once, for a header
-//! ignored; a WebSocket's `request`; a reload that changes the
-//! setting; and the host a trusted proxy forwards, which `[http] hosts`
-//! is checked against; and `[http] blockedCidrs`, matched against the
-//! client so read. How a header is read is unit-tested in
+//!
+//! - the client is the peer by default, whatever header it sends;
+//! - through a trusted proxy, it's the client named in
+//!   `forwardedHeader`, read from the right past every trusted proxy;
+//! - through a trusted proxy, the scheme is the profile's `scheme`,
+//!   never a header's;
+//! - a mapped peer is read as IPv4;
+//! - over a Unix socket there's no client, unless `'unix'` is trusted;
+//! - an ignored header is warned about once;
+//! - a WebSocket's `request` has the client too;
+//! - a reload can change the setting;
+//! - `[http] hosts` is checked against the host a trusted proxy
+//!   forwards, and `[http] blockedCidrs` against the client.
+//!
+//! How a header is read is unit-tested in
 //! `skate-runtime/src/forwarded.rs`, the settings in `skate-config`, and
 //! `Request.create(…, clientAddress = …)` in
 //! `corpus/features/client_address`.

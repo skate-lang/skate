@@ -1,12 +1,17 @@
-//! `ConnectionGroups` in a real server, spoken to by a raw client
+//! `ConnectionGroups` in a real server, tested with a raw client
 //! (decisions: *WebSockets and pub/sub*, 13 and 29;
-//! `std/http/groups#connection-groups`): a send in one run reaches
-//! connections whose events ran on other workers; sending runs no code per
-//! member, so a thousand members have the message while the only worker is
-//! still busy in the run that sent it; a member that doesn't read is
-//! closed 1013 while the others go on getting every message; each version
-//! of the program sends to its own groups; and groups a request made are
-//! gone when it ends. The language side, under a test's client, is
+//! `std/http/groups#connection-groups`):
+//!
+//! - a send in one run reaches connections whose events ran on other
+//!   workers;
+//! - sending runs no code per member, so a thousand members have the
+//!   message while the only worker is still busy in the run that sent it;
+//! - a member that doesn't read is closed 1013, and the others go on
+//!   getting every message;
+//! - each version of the program sends to its own groups;
+//! - groups a request made are gone when it ends.
+//!
+//! The language side, under a test's client, is
 //! `corpus/features/connection_groups`.
 
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};

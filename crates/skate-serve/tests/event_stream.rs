@@ -1,13 +1,19 @@
 //! Event streams in a real server, read by a raw client as the bytes
 //! arrive (`client/`) (decisions: *WebSockets and pub/sub*, 18, 29 and
-//! 30; `std/http#event-streams`): one group feeds event
-//! streams and WebSockets alike with no run per member; a message's
-//! lines are written as one event; one stream past
-//! `eventStreams.maximum` is answered 503 while WebSockets keep their own
-//! maximum; a reload ends the old version's streams, spread out, each
-//! having been told its `retry:`, and their `onClose` runs on the old
-//! code; a shutdown ends every stream. The same surface under a test's
-//! client is `corpus/features/event_stream`; the runtime's own cases
+//! 30; `std/http#event-streams`):
+//!
+//! - one group sends to event streams and WebSockets alike, with no run
+//!   per member;
+//! - a message's lines are written as one event;
+//! - one stream past `eventStreams.maximum` is answered 503, and
+//!   WebSockets keep their own maximum;
+//! - a reload ends the old version's streams, spread out. Each has
+//!   already been sent its `retry:`, and its `onClose` runs on the old
+//!   code;
+//! - a shutdown ends every stream.
+//!
+//! The same features under a test's client are in
+//! `corpus/features/event_stream`; the runtime's own cases
 //! (the keep-alive, a stalled reader) are `skate-runtime`'s
 //! `event_stream.rs`.
 

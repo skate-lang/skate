@@ -1,13 +1,18 @@
 //! Channels on a real Postgres, in a real server (decisions: *WebSockets
 //! and pub/sub*, 22 to 26 and Postgres underneath; `std/channel#postgres`):
-//! `LISTEN`/`NOTIFY` from `psql` and from a trigger
-//! runs the handler, in every process, in order; a publish inside a
-//! transaction is sent at commit and not on rollback, and two identical
-//! ones in one arrive once; names are taken as written; the size limit;
-//! a listener whose backend is terminated reconnects and runs
-//! `onMissed`; the URL's TLS rules; the release line after a reload;
-//! and the back-office and progress-bar examples, end to end, the
-//! second through `@skate.broadcast`. The language side, under
+//!
+//! - `LISTEN`/`NOTIFY` from `psql` and from a trigger runs the handler,
+//!   in every process, in order;
+//! - a publish inside a transaction is sent at commit and not on
+//!   rollback, and two identical ones in one transaction arrive once;
+//! - names are taken as written, and a message has a size limit;
+//! - a listener whose backend is terminated reconnects and runs
+//!   `onMissed`;
+//! - the URL's TLS rules, and the release line after a reload;
+//! - the back-office and progress-bar examples run end to end, the
+//!   second through `@skate.broadcast`.
+//!
+//! The language side, under
 //! `interceptChannels`, is `corpus/features/channels` (and
 //! `corpus/features/broadcast`), the Redis side is `channels.rs`, and
 //! the examples' own tests (`loseMessages`, `advanceTime`) run on
@@ -18,7 +23,8 @@
 //! `SKATE_TEST_POSTGRES_BIN` names (otherwise `pg_config --bindir`, then
 //! `PATH`), with `psql` from the same directory for what the tests do
 //! from outside the program. Without one the tests are skipped
-//! *loudly*, and `SKATE_TEST_POSTGRES=required` makes that a failure.
+//! with a message, and `SKATE_TEST_POSTGRES=required` makes that a
+//! failure.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
@@ -81,7 +87,7 @@ impl Drop for Supervised {
     }
 }
 
-/// The server the tests share, or `None` after saying loudly that they
+/// The server the tests share, or `None` after a message that they
 /// are skipped.
 fn postgres() -> Option<&'static Postgres> {
     static SERVER: OnceLock<Option<Postgres>> = OnceLock::new();
