@@ -1755,6 +1755,15 @@ impl Handler for Program {
                         // runtime, once it holds it: it may yet refuse
                         // the handshake.
                         let held = hold.is_some();
+                        // A held connection's `onOpen` may start on
+                        // another worker as soon as the reply is sent, so
+                        // the run ends first: what it made, such as
+                        // `ConnectionGroups` put in the context, is gone
+                        // by then every time, not only when `onOpen`
+                        // happens to start after this run's end.
+                        if held {
+                            drop(run);
+                        }
                         reply.send(Response {
                             status,
                             headers: answer.headers,
