@@ -1,11 +1,11 @@
 # Changelog
 
-What each version of Skate changed that a project may need to act on.
-Before 1.0, each minor version may change the language, so a project runs
-only on the minor version its `skate.toml` names (`skate = '0.5'`).
-`skate check --write` moves a project to the Skate you're running and
-then reports the code that has to change; this file says what it can't
-do for you.
+This file lists what each version of Skate changed that a project may
+need to act on. Before 1.0, each minor version may change the language,
+so a project runs only on the minor version its `skate.toml` names
+(`skate = '0.5'`). `skate check --write` moves a project to the Skate
+you're running, and then reports the code that you must change. This
+file says what the command can't do for you.
 
 ## 0.5 (unreleased)
 
