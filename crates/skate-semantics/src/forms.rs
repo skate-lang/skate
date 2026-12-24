@@ -393,7 +393,7 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
             });
         if !program.info(other_file).is_std {
             diagnostic = diagnostic.help(format!(
-                "or, if `{type_name}` needs its own version of `{member}`, make `{member}` a requirement of `{parent}` (`{member}: (self: Self) => …`) and give `{type_name}` a `self` function that provides it"
+                "or, if `{type_name}` needs its own version of `{member}`, make `{member}` an abstract function of `{parent}` (`{member}: (self: Self) => …`) and give `{type_name}` a `self` function that provides it"
             ));
         }
         analysis.diagnostics.push(diagnostic);

@@ -1,15 +1,15 @@
-// feature: a type's `self`-function requirements, provided by its subtypes and dispatched through the abstract type
-// describes: "language/records#requirements"
+// feature: a type's abstract functions, implemented by its subtypes and dispatched through the abstract type
+// describes: "language/records#abstract-types"
 // expect: { named: 'Ada', shapes: 'circle:12/square:9', widest: 'circle' }
 
-// A member whose function type starts with `self` is a requirement:
+// A member whose function type starts with `self` is an abstract function:
 // `Self` is whichever type ends up extending this one.
 type Shape = { label: (self: Self) => string, area: (self: Self) => integer };
 
 type Circle extends Shape = { radius: integer };
 type Square extends Shape = { side: integer };
 
-// Each subtype provides the requirements with its own `self`
+// Each subtype implements the abstract functions with its own `self`
 // functions. A name is declared once per type, so `label` and `area`
 // can be declared again for another type.
 export constant label = (self: Circle): string => 'circle';
@@ -20,7 +20,7 @@ export constant label = (self: Square): string => 'square';
 
 export constant area = (self: Square): integer => self.side * self.side;
 
-// `Shape` provides nothing itself, so it is abstract: it has no
+// `Shape` implements nothing itself, so it is abstract: it has no
 // literals, and a value of it is always one of its subtypes. The call
 // finds the function the value's own type provides, which is what
 // interfaces do elsewhere. Building one directly is refused: see
@@ -39,7 +39,7 @@ constant widest = (shapes: Shape[]): string => {
     return best;
 };
 
-// A requirement with no other parameter is how a property is required.
+// An abstract function with no other parameter is how a property is required.
 type Named = { name: (self: Self) => string };
 type Person extends Named = { first: string };
 

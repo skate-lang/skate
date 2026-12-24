@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Bytes: the `self` functions of `bytes`, an immutable sequence of
 `u8` beside `string`, and functions that read bytes from

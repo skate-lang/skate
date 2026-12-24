@@ -305,7 +305,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
             .collect();
         if declared != found {
             return Err(format!(
-                "`{}` {} declares capabilities [{}] but its code needs [{}]: its author has to correct `capabilities` in its skate.toml",
+                "`{}` {} declares `capabilities` [{}] but its code needs [{}]: its author has to correct `capabilities` in its skate.toml",
                 package.name,
                 package.version,
                 declared.iter().copied().collect::<Vec<_>>().join(", "),
@@ -351,9 +351,9 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
         }
     }
     if !loud.is_empty() {
-        lines.push("!!! CAPABILITIES CHANGED !!!".to_string());
+        lines.push("!!! PERMISSIONS CHANGED !!!".to_string());
         lines.append(&mut loud);
-        lines.push("!!! Review these before granting anything new !!!".to_string());
+        lines.push("!!! Review these before you allow anything new !!!".to_string());
     }
 
     // Grants: each direct dependency's subtree must fit what it's allowed.
@@ -417,7 +417,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
                     None => dependency.source_argument(),
                 };
                 return Err(format!(
-                    "`{}` needs capabilities it isn't allowed: {}.\n{}\nGrant them with `skate package add {} {source} --allow {}`, or don't use it",
+                    "`{}` needs permissions it isn't allowed: {}.\n{}\nAllow them with `skate package add {} {source} --allow {}`, or don't use it",
                     dependency.name,
                     missing.join(", "),
                     evidence.join("\n"),
@@ -427,14 +427,14 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
             }
             granted.extend(missing.iter().map(|m| m.to_string()));
             lines.push(format!(
-                "Granted {} to `{}`.",
+                "Allowed {} to `{}`.",
                 missing.join(", "),
                 dependency.name
             ));
         }
         if !unused.is_empty() {
             lines.push(format!(
-                "`{}` no longer needs {}: removed from its grant.",
+                "`{}` no longer needs {}: removed from its `allow`.",
                 dependency.name,
                 unused.join(", ")
             ));
@@ -529,7 +529,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
     .write(root)?;
     let label = |capabilities: &[String]| {
         if capabilities.is_empty() {
-            "needs no capability".to_string()
+            "needs no permission".to_string()
         } else {
             capabilities.join(", ")
         }

@@ -152,7 +152,7 @@ Without the `[files]` lines, the program wouldn't start. `skate serve` would say
 
 ## What's new {#names}
 
-- **`[files] write`** lists the files the program may open and change. The program can't open any other file, whatever the code says ([*What a program may reach*](../../tools/grants.md#files)).
+- **`[files] write`** lists the files the program may open and change. The program can't open any other file, whatever the code says ([*What a program may reach*](../../tools/permissions.md#files)).
 - **`Database.configure('sqlite:hello.sqlite')`** describes the database. It opens nothing: each request connects when it first needs to. `db` is a top-level constant, computed once as the program loads. If the address is wrong, the `try` stops the program loading ([`Database.configure`](../../std/sql.md#Database.configure), [*A SQLite file*](../../std/sql.md#sqlite)).
 - **`type Context = { db: Database }`** is the context's type, and **`Context({ db })`** builds the value the app holds. `Routes.create(Context)` replaces the earlier `Routes.create()`, and says that its handlers are given a `Context`. `respond` passes the context on to `dispatch`, as the last argument. The handlers could use the `db` constant directly. Passing the database in instead puts what a handler uses in its parameters, and lets a test give it a database of its own ([step 6](tests.md)).
 - **The context comes last.** `handleHome` and `handleGreeting` take `context: Context` after the request and response. `handleHello` needs nothing from the context, so it leaves it off ([`Handler`](../../std/http.md#Handler)).

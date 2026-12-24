@@ -4,7 +4,7 @@
 import @skate.image [Image, InvalidImage, Fit];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Pictures: read one from bytes, resize it, and write it back out.
 There's enough here for thumbnails, and room to add more.

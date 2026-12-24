@@ -4,7 +4,7 @@
 import @skate.typing [opaque];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Type operations: things that you write where a type goes, and that
 the language works out at compile time.

@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Arrays: the `self` functions of `$Item[]`, an ordered list of items
 of one type: `entries.map((entry) => entry.title)`.

@@ -205,7 +205,7 @@ fn a_pure_package_is_added_and_locked() {
     let output = world.run(&["add", "@acme.math", &url, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.math 1.0.0  needs no capability"),
+        stderr(&output).contains("@acme.math 1.0.0  needs no permission"),
         "{}",
         stderr(&output)
     );
@@ -331,7 +331,7 @@ fn capabilities_are_inferred_and_must_be_granted() {
     assert!(!output.status.success());
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed: files, network"),
+        message.contains("needs permissions it isn't allowed: files, network"),
         "{message}"
     );
     assert!(message.contains("Database.configure"), "{message}");
@@ -363,7 +363,7 @@ fn capabilities_are_inferred_and_must_be_granted() {
     let output = world.run(&["add", "@acme.report", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.report 1.0.0  needs no capability"),
+        stderr(&output).contains("@acme.report 1.0.0  needs no permission"),
         "{}",
         stderr(&output)
     );
@@ -386,7 +386,7 @@ fn a_package_making_an_http_client_needs_network() {
     assert!(!output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed: network"),
+        message.contains("needs permissions it isn't allowed: network"),
         "{message}"
     );
     assert!(message.contains("HttpClient.configure"), "{message}");
@@ -401,7 +401,7 @@ fn a_package_making_an_http_client_needs_network() {
     let output = world.run(&["add", "@acme.notify", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.notify 1.0.0  needs no capability"),
+        stderr(&output).contains("@acme.notify 1.0.0  needs no permission"),
         "{}",
         stderr(&output)
     );
@@ -425,7 +425,7 @@ fn a_package_reading_the_profile_name_needs_environment() {
     assert!(!output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed: environment"),
+        message.contains("needs permissions it isn't allowed: environment"),
         "{message}"
     );
     assert!(message.contains("readProfileName"), "{message}");
@@ -466,7 +466,7 @@ fn a_package_reading_the_profile_name_needs_environment() {
     assert!(!output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed: environment"),
+        message.contains("needs permissions it isn't allowed: environment"),
         "{message}"
     );
 }
@@ -496,7 +496,7 @@ fn a_package_running_a_program_needs_commands() {
     assert!(!output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
     assert!(
-        message.contains("declares capabilities [] but its code needs [commands]"),
+        message.contains("declares `capabilities` [] but its code needs [commands]"),
         "{message}"
     );
     assert!(world.lock().is_empty(), "nothing is written when refused");
@@ -512,7 +512,7 @@ fn a_package_running_a_program_needs_commands() {
     assert!(!output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed: commands"),
+        message.contains("needs permissions it isn't allowed: commands"),
         "{message}"
     );
     assert!(message.contains("Command.configure"), "{message}");
@@ -546,7 +546,7 @@ fn a_package_running_a_program_needs_commands() {
     let output = world.run(&["add", "@acme.tags", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.tags 1.0.0  needs no capability"),
+        stderr(&output).contains("@acme.tags 1.0.0  needs no permission"),
         "{}",
         stderr(&output)
     );
@@ -576,7 +576,7 @@ fn a_transitive_capability_needs_the_direct_dependency_s_grant() {
     assert!(!output.status.success());
     let message = stderr(&output);
     assert!(
-        message.contains("`@acme.wrapper` needs capabilities"),
+        message.contains("`@acme.wrapper` needs permissions"),
         "{message}"
     );
     assert!(message.contains("@acme.wrapper → @acme.store"), "{message}");
@@ -604,7 +604,7 @@ fn declared_capabilities_must_match_the_code() {
     ]);
     assert!(!output.status.success());
     assert!(
-        stderr(&output).contains("declares capabilities [] but its code needs [files, network]"),
+        stderr(&output).contains("declares `capabilities` [] but its code needs [files, network]"),
         "{}",
         stderr(&output)
     );
@@ -703,7 +703,7 @@ fn upgrade_reports_then_writes_with_loud_capability_changes() {
     assert!(!output.status.success());
     let message = stderr(&output);
     assert!(
-        message.contains("needs capabilities it isn't allowed"),
+        message.contains("needs permissions it isn't allowed"),
         "{message}"
     );
     assert_eq!(world.manifest(), before);
@@ -711,10 +711,7 @@ fn upgrade_reports_then_writes_with_loud_capability_changes() {
     let output = world.run(&["upgrade", "--write", "--allow", "network,files"]);
     assert!(output.status.success(), "{}", stderr(&output));
     let message = stderr(&output);
-    assert!(
-        message.contains("!!! CAPABILITIES CHANGED !!!"),
-        "{message}"
-    );
+    assert!(message.contains("!!! PERMISSIONS CHANGED !!!"), "{message}");
     assert!(
         message.contains("@acme.store 1.0.0 -> 1.1.0: NOW NEEDS files, network"),
         "{message}"
@@ -860,7 +857,7 @@ fn a_library_is_added_by_its_path() {
     assert!(!output.status.success());
     let message = stderr(&output);
     assert!(
-        message.contains("`@local.shared` needs capabilities it isn't allowed: network."),
+        message.contains("`@local.shared` needs permissions it isn't allowed: network."),
         "{message}"
     );
     assert!(

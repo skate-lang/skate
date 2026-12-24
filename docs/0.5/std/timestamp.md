@@ -4,7 +4,7 @@
 import @skate.timestamp [Timestamp, Duration];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Points in time and durations: a [`Timestamp`](#Timestamp) is an instant on the
 UTC timeline, and a [`Duration`](#Duration) is a length of time.

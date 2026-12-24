@@ -10,7 +10,7 @@
 
 Programs that this program may run. Each is a bare name (`'git'`), which the server finds on `PATH` once as it starts and never looks up again, or an absolute path (`'/usr/bin/convert'`). `Command.configure` must be given exactly an entry. No patterns, `~`, or `..`. If a listed program isn't found, the server refuses to start. A profile's list adds to this one.
 
-[*Commands*](../grants.md#commands) says what a listed program may then do, and what this program sees when one isn't listed.
+[*Commands*](../permissions.md#commands) says what a listed program may then do, and what this program sees when one isn't listed.
 
 - **Value:** A list of text, each a program's bare name or its absolute path: `['git', '/usr/bin/convert']`.
 - **Default:** `[]`

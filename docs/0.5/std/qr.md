@@ -4,7 +4,7 @@
 import @skate.qr [Correction, QrCode, QrTooLong];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 QR codes (ISO/IEC 18004): text becomes a square of dark and light
 modules, drawn as an SVG for a page.
@@ -39,7 +39,7 @@ constant showSetup = (response: Response, totp: Totp, email: string): Result<Res
   mode is ISO 8859-1, but phone readers take UTF-8, and some refuse
   the header that would announce it. So `é` and emoji are written as
   UTF-8 bytes, and they read back as themselves.
-- **It needs no capability**: making and drawing a code is
+- **It needs no permission**: making and drawing a code is
   arithmetic on the text.
 - **(later):** PNG output (it needs an `Image` made from pixels),
   colours, a logo in the middle, Micro QR, kanji mode, structured

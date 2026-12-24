@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Sensitive values: [`Secret`](#Secret), for passwords, API keys, tokens, and
 private keys. A `Secret` holds a value so that it can't leak by

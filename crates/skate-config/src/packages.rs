@@ -528,8 +528,8 @@ impl Reader {
                         .map(|c| format!("`{c}`"))
                         .collect::<Vec<_>>()
                         .join(", ");
-                    let problem = format!("`{what}` lists capabilities");
-                    let help = format!("the capabilities are {names}");
+                    let problem = format!("`{what}` lists permissions");
+                    let help = format!("the permissions are {names}");
                     if what == "allow" {
                         self.dependency_problem(item.span(), &problem, &help);
                     } else {
@@ -545,7 +545,7 @@ impl Reader {
     fn package_problem(&mut self, at: Range<usize>, message: &str, help: &str) {
         let diagnostic = Diagnostic::error("E0712", message.to_string())
             .primary(self.span(at), "in `[package]`")
-            .note("`[package]` makes a project a library: its name, version, the files dependents may import, and the capabilities its code needs.")
+            .note("`[package]` makes a project a library: its name, version, the files dependents may import, and the permissions its code needs.")
             .help(help.to_string());
         self.diagnostics.push(diagnostic);
     }
@@ -554,7 +554,7 @@ impl Reader {
     fn dependency_problem(&mut self, at: Range<usize>, message: &str, help: &str) {
         let diagnostic = Diagnostic::error("E0713", message.to_string())
             .primary(self.span(at), "in `[dependencies]`")
-            .note("Each dependency has a package name, a source, and the capabilities it's allowed. The source is a git repository with one exact version or commit, or a library's folder (`path`).")
+            .note("Each dependency has a package name, a source, and the permissions it's allowed. The source is a git repository with one exact version or commit, or a library's folder (`path`).")
             .help(help.to_string());
         self.diagnostics.push(diagnostic);
     }

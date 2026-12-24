@@ -21,7 +21,7 @@ import @skate.crypto [
 ];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Cryptography: hashes, HMACs, passwords, encryption, one-time codes,
 and signatures, with one function or type for each job that a web

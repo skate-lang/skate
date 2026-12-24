@@ -1537,7 +1537,7 @@ fn listed_folder(text: &str) -> Result<PathBuf, Failure> {
         // `[files]` refuses `'./'` and `'/'`, so there's no line to add.
         if asked == files.directory || asked.parent().is_none() {
             return Err(Failure::not_allowed(format!(
-                "`{text}` is the working directory or the root, which `[files]` can't grant as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`"
+                "`{text}` is the working directory or the root, which `[files]` can't allow as a whole, so the program may not list it: list a folder inside it, and add that folder to `[files] read`"
             )));
         }
         let entry = format!("{}/", text.trim_start_matches("./").trim_end_matches('/'));
@@ -2214,7 +2214,7 @@ mod tests {
     /// saying so: the line the program needs, or the script's `main` to
     /// call from, never a `[files]` section the file seems to have. The
     /// script itself, under `skate run`, is allowed it.
-    // describes: "tools/grants#scripts"
+    // describes: "tools/permissions#scripts"
     #[test]
     fn a_path_only_a_script_lists_says_where_its_grant_applies() {
         let dir = tempfile::tempdir().expect("a folder");
@@ -2271,7 +2271,7 @@ mod tests {
         dir
     }
 
-    // describes: "tools/grants#scripts"
+    // describes: "tools/permissions#scripts"
     #[test]
     fn creating_a_folder_only_a_script_lists_says_where_its_grant_applies() {
         let dir = grant_only_a_script("", "'exports/'");
@@ -2282,7 +2282,7 @@ mod tests {
         assert!(!dir.path().join("exports").exists());
     }
 
-    // describes: "tools/grants#scripts"
+    // describes: "tools/permissions#scripts"
     #[test]
     fn a_temporary_folder_only_a_script_lists_says_where_its_grant_applies() {
         let dir = grant_only_a_script("", "'scratch/'");
@@ -2303,7 +2303,7 @@ mod tests {
         );
     }
 
-    // describes: "tools/grants#scripts"
+    // describes: "tools/permissions#scripts"
     #[test]
     fn listing_a_folder_only_a_script_lists_says_where_its_grant_applies() {
         let dir = grant_only_a_script("'exports/'", "");

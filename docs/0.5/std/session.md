@@ -11,7 +11,7 @@ import @skate.session [
 ];
 ```
 
-Needs no [grants](../tools/grants.md) of its own. The Redis or
+Needs no [permissions](../tools/permissions.md) of its own. The Redis or
 Postgres server that it uses needs them, and you give them to
 [`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
 

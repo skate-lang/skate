@@ -5,8 +5,8 @@ import @skate.redis [redis, RedisCommand, Redis, CommandError, RedisError];
 ```
 
 Needs the server in
-[`[network] destinations`](../tools/grants.md#network), or its
-socket in [`[files] write`](../tools/grants.md#files), for
+[`[network] destinations`](../tools/permissions.md#network), or its
+socket in [`[files] write`](../tools/permissions.md#files), for
 [`Redis.configure`](#Redis.configure), with a `rootCertificate` file in `read`.
 
 Commands for a Redis server, written as templates,
@@ -303,7 +303,7 @@ the same round trip.
 
 `timeout` limits connecting and each command, and `maxReplyBytes`
 limits the size of one reply ([Connections](#connections)).
-Configuring needs the `network` and `files` capabilities, as
+Configuring needs the `network` and `files` permissions, as
 [`@skate.sql.Database.configure`](sql.md#Database.configure) does. [`Redis.connect`](#Redis.connect), [`Redis.call`](#Redis.call),
 [`Redis.sendPipeline`](#Redis.sendPipeline), and [`Redis.lock`](#Redis.lock) need none, because they use a
 handle that the program made.

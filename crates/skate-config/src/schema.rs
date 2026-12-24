@@ -259,7 +259,7 @@ pub(crate) const SCRIPT_ENTRYPOINT: Setting = Setting {
     details: "",
 };
 
-/// What a declared script may do beyond the program's own grants, for
+/// What a declared script may do beyond the program's own permissions, for
 /// that script only.
 pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
     Section {
@@ -342,7 +342,7 @@ pub(crate) const SECTIONS: &[Section] = &[
     Section {
         name: "files",
         doc: "The files the program may open while it runs, for every profile. With\nnone, it opens no file at all. An entry that ends in `/` is a folder\nand everything in it. Any other entry is one file. Relative entries\nstart at the profile's `workingDirectory`.",
-        details: "An entry is one file (`'guestbook.sqlite'`), or a folder that ends in `/` (`'uploads/'`). A folder entry covers everything in the folder, by whole names: `'uploads/'` never covers `uploads2/`. Relative entries start at the profile's [`workingDirectory`](profiles.md#workingDirectory), and under `skate test` at the running test's own folder ([`skate test`](../test.md)). A folder isn't granted because it's the `workingDirectory`. A profile adds its own entries under `[profiles.<name>.files]`, and never removes any.\n\n**A folder entry doesn't reach a name in it that starts with `.`** (`.env`, `.git/`, `.htpasswd`), at any depth, for reading, writing, inspecting, or listing (`File.list` leaves such names out). Such files are often deployed by accident beside what a folder should serve. To reach one, write an entry that names it: `'public/.well-known/'` for what's in that folder, or `'public/.env'` for one file. The error for a refused path names that line.\n\n**Refused** (E0703):\n\n- an empty entry, or the same entry twice;\n- `~`, `..`, `./` at the start, or `\\`;\n- a `*` or `?` (a folder covers what a pattern would; a narrower `*` is possible later);\n- `/proc`, `/sys`, and `/dev`;\n- **`'/'` and `'./'`**, the whole disk and the whole working directory, which would make the list say nothing.\n\nA path written in `skate.toml` as a setting (the server's socket, `workingDirectory`, the [`[daemon]`](daemon.md) files) needs no entry: the setting is the declaration. The folder that an entry names belongs to the deployment. A program may make it when the folder that holds it is there, but never remove it.\n\n**`skate check` reads the paths written in the code** against every profile's list (E0719): a database file, and a path written in a `FileReader.open`, `File.read`, `FileWriter.open`, `File.write`, `File.remove`, `File.list`, `File.inspect`, `File.createFolder`, `File.createTemporaryFolder`, `File.move`, or `File.copy` ([*Files*](../../std/io.md#files)). Each needs an entry:\n\n- Reading needs `read` or `write`.\n- Writing and removing need `write`.\n- Listing a folder needs a folder entry that is the folder or holds it.\n- Inspecting a path needs its file's entry, or such a folder entry.\n- Making a folder, or a temporary one in it, needs such a folder entry under `write`.\n- A move needs `write` on both its paths.\n- A copy needs `read` or `write` on its `from`, and `write` on its `to`.\n\nThe fix adds the line, but a person must review it, so `skate check --write` never grants a file. [*Files*](../grants.md#files) says what the program sees when a path isn't listed. Every path that the standard library opens is checked in one place, and the standard library can't build with a way round that check.",
+        details: "An entry is one file (`'guestbook.sqlite'`), or a folder that ends in `/` (`'uploads/'`). A folder entry covers everything in the folder, by whole names: `'uploads/'` never covers `uploads2/`. Relative entries start at the profile's [`workingDirectory`](profiles.md#workingDirectory), and under `skate test` at the running test's own folder ([`skate test`](../test.md)). A folder isn't granted because it's the `workingDirectory`. A profile adds its own entries under `[profiles.<name>.files]`, and never removes any.\n\n**A folder entry doesn't reach a name in it that starts with `.`** (`.env`, `.git/`, `.htpasswd`), at any depth, for reading, writing, inspecting, or listing (`File.list` leaves such names out). Such files are often deployed by accident beside what a folder should serve. To reach one, write an entry that names it: `'public/.well-known/'` for what's in that folder, or `'public/.env'` for one file. The error for a refused path names that line.\n\n**Refused** (E0703):\n\n- an empty entry, or the same entry twice;\n- `~`, `..`, `./` at the start, or `\\`;\n- a `*` or `?` (a folder covers what a pattern would; a narrower `*` is possible later);\n- `/proc`, `/sys`, and `/dev`;\n- **`'/'` and `'./'`**, the whole disk and the whole working directory, which would make the list say nothing.\n\nA path written in `skate.toml` as a setting (the server's socket, `workingDirectory`, the [`[daemon]`](daemon.md) files) needs no entry: the setting is the declaration. The folder that an entry names belongs to the deployment. A program may make it when the folder that holds it is there, but never remove it.\n\n**`skate check` reads the paths written in the code** against every profile's list (E0719): a database file, and a path written in a `FileReader.open`, `File.read`, `FileWriter.open`, `File.write`, `File.remove`, `File.list`, `File.inspect`, `File.createFolder`, `File.createTemporaryFolder`, `File.move`, or `File.copy` ([*Files*](../../std/io.md#files)). Each needs an entry:\n\n- Reading needs `read` or `write`.\n- Writing and removing need `write`.\n- Listing a folder needs a folder entry that is the folder or holds it.\n- Inspecting a path needs its file's entry, or such a folder entry.\n- Making a folder, or a temporary one in it, needs such a folder entry under `write`.\n- A move needs `write` on both its paths.\n- A copy needs `read` or `write` on its `from`, and `write` on its `to`.\n\nThe fix adds the line, but a person must review it, so `skate check --write` never allows a file. [*Files*](../permissions.md#files) says what the program sees when a path isn't listed. Every path that the standard library opens is checked in one place, and the standard library can't build with a way round that check.",
         settings: &[READ, WRITE],
     },
     Section {
@@ -398,7 +398,7 @@ pub(crate) const DESTINATIONS: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Where the program may connect, each a scheme, a host, and an optional\nport: `'https://api.stripe.com'`, `'http://localhost:4010'`,\n`'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`\nallows every subdomain (`'https://*.amazonaws.com'`), and\n`'https://*'` allows any public HTTPS host (never a private address).\nWith none, the program connects nowhere. A profile's list adds to this\none.",
-    details: "This list applies to HTTP and databases alike. It was `[http] destinations`, which is now an error whose fix moves the line. `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). [*Network*](../grants.md#network) says what the program sees when a destination isn't listed.",
+    details: "This list applies to HTTP and databases alike. It was `[http] destinations`, which is now an error whose fix moves the line. `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). [*Network*](../permissions.md#network) says what the program sees when a destination isn't listed.",
 };
 
 /// `[files] read`: files and folders the program may read while it runs.
@@ -430,7 +430,7 @@ pub(crate) const RUN: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Programs that this program may run. Each is a bare name (`'git'`),\nwhich the server finds on `PATH` once as it starts and never looks up\nagain, or an absolute path (`'/usr/bin/convert'`). `Command.configure`\nmust be given exactly an entry. No patterns, `~`, or `..`. If a listed\nprogram isn't found, the server refuses to start. A profile's list\nadds to this one.",
-    details: "[*Commands*](../grants.md#commands) says what a listed program may then do, and what this program sees when one isn't listed.",
+    details: "[*Commands*](../permissions.md#commands) says what a listed program may then do, and what this program sees when one isn't listed.",
 };
 
 /// `[profiles.<name>.commands] maximum`: how many programs may run at
@@ -557,7 +557,7 @@ pub(crate) const PARAMETERS: Section = Section {
 /// sections are [`SCRIPT_SECTIONS`].
 pub(crate) const SCRIPT: Section = Section {
     name: SCRIPTS,
-    doc: "A script that `skate run` knows by name (`skate run prune`), built\ninto the `.sk8r` with the app. Its grants add to the program's for\nthat script only, from its `main` on: its top level needs none. A\nscript that isn't declared still runs from a checkout, by its path,\nwith the program's grants.",
+    doc: "A script that `skate run` knows by name (`skate run prune`), built\ninto the `.sk8r` with the app. Its permissions add to the program's for\nthat script only, from its `main` on: its top level needs none. A\nscript that isn't declared still runs from a checkout, by its path,\nwith the program's grants.",
     details: "",
     settings: &[SCRIPT_ENTRYPOINT],
 };
@@ -702,7 +702,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     Section {
         name: WEBSOCKETS,
         doc: "WebSocket connections. The server holds them open on its own threads\nbetween messages, with no worker waiting on them. Read once, as the\nserver starts. At most they take `maximum` × (about 6KB + `state` +\n`buffer`). With these defaults, that's 278MB if every client were\nstalled at both limits, and about 6MB when they're idle.",
-        details: "[*Profiles and parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).",
+        details: "[*Profiles and profile parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).",
         settings: &[
             Setting {
                 name: "maximum",
@@ -809,7 +809,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
             kind: Kind::Count,
             default: Some("100000"),
             development: None,
-            doc: "How many timers may wait at once, across every `Timers` value. Setting\none more panics in the run that sets it. Each timer costs its key and\nits context, a few hundred bytes. Read as the server starts.",
+            doc: "How many timers may wait at once, across every `Timers` value. Setting\none more panics in the code that sets it. Each timer costs its key and\nits context, a few hundred bytes. Read as the server starts.",
             details: "",
         }],
     },
@@ -823,7 +823,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Count,
                 default: Some("10000"),
                 development: None,
-                doc: "How many channels may be subscribed at once in a process. One more\npanics in the run that subscribes. So a loop that subscribes per user\nand never unsubscribes gives an error, and doesn't grow without limit.",
+                doc: "How many channels may be subscribed at once in a process. One more\npanics in the code that subscribes. So a loop that subscribes per user\nand never unsubscribes gives an error, and doesn't grow without limit.",
                 details: "",
             },
             Setting {

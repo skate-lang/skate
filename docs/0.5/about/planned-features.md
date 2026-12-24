@@ -44,7 +44,7 @@ language as currently designed; this file lists what comes after it.
   a `Writer`, permissions other than the owner's, and copying a folder
   with `File.copy`. [`@skate.io`](../std/io.md) already has `stdout`,
   `stderr`, `print`, and files and folders.
-- **Codec protocols**, one requirement bundle per boundary: `JsonCodec`,
+- **Codec protocols**, one abstract type per boundary: `JsonCodec`,
   `SqlCodec`, and so on. The format declares its protocol, not the
   language. With one, a type that hides what it holds can cross a wire.
   Today the compiler has a table of special cases, per boundary, for the
@@ -131,7 +131,7 @@ language as currently designed; this file lists what comes after it.
   Skate refuses it, with a fix that raises the minimum. Before 1.0, a
   project and its packages can only name the running minor version, so
   neither can happen yet.
-- **More guards against a secret in `skate.toml`'s parameters.** A
+- **More guards against a secret in `skate.toml`'s profile parameters.** A
   warning on key names that look like credentials (`password`, `token`,
   `api_key`). Before we build it, we must measure its false positives
   against real configuration files: `token_lifetime = '1h'` is one it
@@ -263,7 +263,7 @@ language as currently designed; this file lists what comes after it.
 - **A `*` in file allowlist entries.** The `*` would be allowed only in the
   last part of a path (`'/var/images/*.png'`). It would never cross a `/`
   or match a leading `.`, and would compare capitals as everywhere else. A
-  folder grant covers nearly every case, and a pattern limits names, not
+  folder permission covers nearly every case, and a pattern limits names, not
   contents.
 
 - **A lint for keywords used as names.** It would warn wherever a keyword
@@ -289,7 +289,7 @@ language as currently designed; this file lists what comes after it.
   test catches it. The bytecode already carries each function's signature,
   and `skate test` checks each call against it as the call runs.
 
-- **Requirement members with their own type variables.** `get: (self:
+- **Abstract functions with their own type variables.** `get: (self:
   Self, $Value: type extends Data, key: string) => $Value | null`, so any
   `Cache` can read any type. Refused for now (E0352); built for the first
   real requirement that needs it, possibly the codec protocols.
@@ -438,13 +438,13 @@ language as currently designed; this file lists what comes after it.
 - **Measuring a value's memory**: an imported function (for example
   `import @skate.memory [measureMemory];`) that gives the approximate bytes
   a value takes, as the memory limit counts them. You could use it to find
-  what fills a run's memory. The figure is approximate and specific to the
+  what fills the memory of a request or a script. The figure is approximate and specific to the
   interpreter, so it isn't a general "size" of a value. For a text's
   encoded size, use `byteLength`.
 - **Required setters**: `setter name,` with no function in a type's
   body, which asks each subtype for one (refused by E0168 today). A call
   through an abstract type needs write-back, which E0349 refuses for
-  requirements today.
+  abstract functions today.
 - **Type operators** such as `typeof`, `Pick`, and `Omit` (`typeof` is
   reserved), if writing public and private variants of a type becomes
   too much work.

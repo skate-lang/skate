@@ -5,7 +5,7 @@
 //! of addresses (`198.51.100.0/24`).
 //! `import @skate.network [IpAddress];`
 //!
-//! Needs no [grants](../tools/grants.md).
+//! Needs no [permissions](../tools/permissions.md).
 //!
 //! `IpAddress.parse('203.0.113.9')` and
 //! `IpAddress.parse('2001:db8::1')` each give an `IpAddress`. In a
@@ -35,7 +35,7 @@
 //!   form for, so `Json.encode` refuses a value that contains one
 //!   (E0416, which names the field). Write `` `{address}` `` into a
 //!   `string` field, and read it back with [IpAddress.parse].
-//! - **It needs no capability**: parsing and writing work only on the
+//! - **It needs no permission**: parsing and writing work only on the
 //!   text.
 //! - **A request's client is an `IpAddress`**: `request.clientAddress`,
 //!   which the server can read behind a list of trusted proxies
@@ -110,7 +110,7 @@ export type InvalidAddress extends Error = {
 /// RFC 4291 says, in either case, and may use `::` and an IPv4 tail
 /// (`2001:DB8::1`, `::ffff:192.0.2.1`).
 ///
-/// **It reads nothing else.** Each refusal is an [InvalidAddress] whose
+/// **It reads nothing else.** Each error is an [InvalidAddress] whose
 /// `reason` says what to write instead. It refuses:
 ///
 /// - a leading zero (`010.0.0.1`, which some readers take as octal 8
@@ -160,7 +160,7 @@ export type Cidr = opaque(bytes);
 /// `/`, and a prefix length. The prefix length is a whole number
 /// without leading zeros, from 0 to 32 for IPv4 or to 128 for IPv6.
 ///
-/// **It reads nothing else.** Each refusal is an [InvalidAddress] (its
+/// **It reads nothing else.** Each error is an [InvalidAddress] (its
 /// `kind` is `'range'`) whose `reason` says what to write instead. It
 /// refuses:
 ///

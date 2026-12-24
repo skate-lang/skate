@@ -8,7 +8,7 @@ Each profile has its own, `[profiles.<name>.subscriptions]`: `[profiles.producti
 
 ## maximum {#maximum}
 
-How many channels may be subscribed at once in a process. One more panics in the run that subscribes. So a loop that subscribes per user and never unsubscribes gives an error, and doesn't grow without limit.
+How many channels may be subscribed at once in a process. One more panics in the code that subscribes. So a loop that subscribes per user and never unsubscribes gives an error, and doesn't grow without limit.
 
 - **Value:** A whole number, at least 1: `256`.
 - **Default:** `10000`

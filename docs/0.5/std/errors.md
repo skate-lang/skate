@@ -24,7 +24,7 @@ import @skate.errors [
 ];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Errors for general use, and the ones that the language's own
 operations produce:

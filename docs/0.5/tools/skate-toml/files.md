@@ -28,7 +28,7 @@ A path written in `skate.toml` as a setting (the server's socket, `workingDirect
 - A move needs `write` on both its paths.
 - A copy needs `read` or `write` on its `from`, and `write` on its `to`.
 
-The fix adds the line, but a person must review it, so `skate check --write` never grants a file. [*Files*](../grants.md#files) says what the program sees when a path isn't listed. Every path that the standard library opens is checked in one place, and the standard library can't build with a way round that check.
+The fix adds the line, but a person must review it, so `skate check --write` never allows a file. [*Files*](../permissions.md#files) says what the program sees when a path isn't listed. Every path that the standard library opens is checked in one place, and the standard library can't build with a way round that check.
 
 **On this page:** [`read`](#read) · [`write`](#write)
 

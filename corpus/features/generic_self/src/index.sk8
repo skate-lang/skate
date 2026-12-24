@@ -2,7 +2,7 @@
 // describes: "language/functions"
 // expect: { chained: 'Ada/7', changedInPlace: '9/Ada', fromParent: '2/4', original: '0', ownWay: 'Ada/Rex', parent: '4', passed: '2/4', read: '4', sameEntity: '2', throughGeneric: 'Ada' }
 
-// The requirement makes `Entity` abstract in `label` alone, so each
+// The abstract function makes `Entity` abstract in `label` alone, so each
 // subtype below answers it its own way.
 type Named = { label: (self: Self) => string };
 type Entity = { id: integer, at: integer };
@@ -39,7 +39,7 @@ constant viaFunction = (self: $E extends Entity): integer => self.idOf();
 constant viaProperty = (self: $E extends Entity): integer => self.doubled;
 constant viaParameter = (self: $E extends Entity): integer => takesEntity(self);
 
-// A requirement is answered by the value's own type.
+// An abstract function is answered by the value's own type.
 constant labelled = (self: $T extends Tagged): string => self.label();
 
 // The same reach for an ordinary generic function.

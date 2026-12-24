@@ -4,7 +4,7 @@ WebSocket connections. The server holds them open on its own threads between mes
 
 Each profile has its own, `[profiles.<name>.websockets]`: `[profiles.production.websockets]` for the built-in `production` profile ([*Profiles*](../skate-toml.md#profiles)). Written at the top of the file, `[websockets]` is refused (E0704), since it would belong to no profile in particular.
 
-[*Profiles and parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).
+[*Profiles and profile parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).
 
 **On this page:** [`maximum`](#maximum) · [`message`](#message) · [`state`](#state) · [`buffer`](#buffer) · [`ping`](#ping)
 

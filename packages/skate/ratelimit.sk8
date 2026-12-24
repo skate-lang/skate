@@ -3,8 +3,8 @@
 //! attempt is refused with a 429, which says how long to wait. `import
 //! @skate.ratelimit [RateLimiter, RateLimited];`
 //!
-//! Needs no [grants](../tools/grants.md) of its own. If it counts on a
-//! Redis server, that server needs them, and you give them to
+//! Needs no [permissions](../tools/permissions.md) of its own. If it counts
+//! on a Redis server, that server needs them, and you give them to
 //! [@skate.redis.Redis.configure].
 //!
 //! ```sk8
@@ -41,7 +41,7 @@
 //!   alike. Across the end of one window and the start of the next, a key
 //!   can make up to twice `limit` attempts in a short time. That doesn't
 //!   matter for guessing passwords.
-//! - **A refusal is a [RateLimited]**, a `TemporaryError`. `answer`
+//! - **The error is a [RateLimited]**, a `TemporaryError`. `answer`
 //!   writes it as a 429 with `Retry-After`, the seconds left in the
 //!   window. The limiter never slows a request down instead, because a
 //!   request that waits holds a worker, which is what an attacker wants.

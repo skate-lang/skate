@@ -222,4 +222,4 @@ does). Document it in `docs/<minor>/tools/packages.md`.
 - [The crates overview](../README.md).
 - `docs/<minor>/tools/skate-toml.md` and the generated pages in
   `docs/<minor>/tools/skate-toml/`; `docs/<minor>/tools/profiles.md`,
-  `docs/<minor>/tools/grants.md`, `docs/<minor>/tools/packages.md`.
+  `docs/<minor>/tools/permissions.md`, `docs/<minor>/tools/packages.md`.

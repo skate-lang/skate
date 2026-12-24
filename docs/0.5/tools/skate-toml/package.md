@@ -1,6 +1,6 @@
 # [package]
 
-`[package]` makes the project a library that other projects can depend on: its name, its version, the files a dependent may import, and the capabilities its own code needs. It's written once, at the top of the file, never per profile. How a library is fetched, granted and locked is on [*Packages*](../packages.md). A mistake in it is refused (E0712), saying what to write.
+`[package]` makes the project a library that other projects can depend on: its name, its version, the files a dependent may import, and the permissions its own code needs. It's written once, at the top of the file, never per profile. How a library is fetched, allowed and locked is on [*Packages*](../packages.md). A mistake in it is refused (E0712), saying what to write.
 
 ```toml
 [package]

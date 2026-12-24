@@ -4,7 +4,7 @@
 import @skate.diagnostics [SourceLocation, Label, Diagnostic, refuse];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Mistakes in a program's source, reported as Skate's own errors are.
 A [`SourceLocation`](#SourceLocation) names a file, a line, and a column. Some of a

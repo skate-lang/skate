@@ -4,7 +4,7 @@
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Files that are made part of the program: a stylesheet, a script, an
 icon, a test's sample picture, or a site's pages.
@@ -43,7 +43,7 @@ constant stylesheet = embedFile('assets/site.css');
   as it does `sql`, so you can rename it on import. The call can be
   anywhere an expression can. Two calls that name one file share it.
 - **Whatever you embed ships with the program, unencrypted**, so embed
-  only what you would publish. Embedding needs no capability, because
+  only what you would publish. Embedding needs no permission, because
   a package can only embed files from its own folder, and the
   package's hash fixes their contents.
 - **A changed file takes effect when the program is next compiled.**

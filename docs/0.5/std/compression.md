@@ -10,7 +10,7 @@ import @skate.compression [
 ];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Compression: make bytes smaller and read them back, with two
 functions. Every call names the format.
@@ -45,7 +45,7 @@ constant pack = (report: string): Result<string, Error> => {
   another, because a few kilobytes can decompress to gigabytes.
   There's no "unlimited". Data larger than the request's memory
   stops the request, as any other value would.
-- **Compression needs no capability**: a package that uses it stays
+- **Compression needs no permission**: a package that uses it stays
   pure.
 - **(later):** streaming, with `@skate.io`; `'brotli'`, with
   pre-compressed static files; compressing a response for the client

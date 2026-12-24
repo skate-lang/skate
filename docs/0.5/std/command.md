@@ -4,9 +4,9 @@
 import @skate.command [Command, CommandOutput, RunError, StartError, ExitError, StopError];
 ```
 
-Needs the program in [`[commands] run`](../tools/grants.md#commands)
+Needs the program in [`[commands] run`](../tools/permissions.md#commands)
 for [`Command.configure`](#Command.configure), and a `directory` given to it or to
-[`Command.run`](#Command.run) in [`[files] read` or `write`](../tools/grants.md#files).
+[`Command.run`](#Command.run) in [`[files] read` or `write`](../tools/permissions.md#files).
 
 Running other programs: `Command.configure('git')` names a program
 that `skate.toml` lists in `[commands] run`, and
@@ -33,7 +33,7 @@ constant tags = (try string(listed.output)).split('\n');
 **Once a program has started, it's outside every check that Skate
 makes**: it reads any file its user can, and connects anywhere.
 `skate.toml` decides *which* program runs, never what it does. So
-this is the largest grant that a project can make, and the docs,
+this is the largest permission that a project can give, and the docs,
 `skate check`'s message, and `skate check app.sk8r`'s report all say
 so. Commands don't work on Windows.
 
@@ -79,7 +79,7 @@ there, the server or script doesn't start.
   whoever sets the variable chooses the library. If a program really
   needs one, list a wrapper script that sets it. Other variables can
   name a program too (`GIT_SSH_COMMAND`, `PAGER`), so an environment
-  is as much a part of the grant as the program.
+  is as much a part of what you allow as the program.
 - **`directory` is where the program starts**: a folder that
   `[files]` lists, for reading or writing, or one inside it. It's
   relative to the working directory, as every path is. Any other
@@ -154,15 +154,15 @@ The handler returns what `run` returns, so it can answer with an
 as well as a [`CommandOutput`](#CommandOutput).
 
 A run is checked first, as it would be anywhere. An argument that
-holds a NUL, or a `directory` that `[files]` doesn't grant, is the
+holds a NUL, or a `directory` that `[files]` doesn't allow, is the
 `StartError`, and the handler isn't called. A command that isn't
 intercepted stops the test and says why. `interceptCommand` outside
 a test stops the program, so only a test can stand in for a program.
 
 #### Handing a command to a package {#packages}
 
-**A package that names a program needs the `commands` capability**,
-which a project grants as any other (`allow = ['commands']`). The
+**A package that names a program needs the `commands` permission**,
+which a project allows as any other (`allow = ['commands']`). The
 project's `[commands]` still says which programs. A package needs
 nothing to run a `Command` that the app configured and passed to it,
 so be careful which one you pass.
@@ -173,7 +173,7 @@ for `-c core.sshCommand=…`, for `--upload-pack=…`, and for an
 `ext::` URL. So give a package a function that runs the one thing it
 needs, or a `Command` whose `fixedArguments` end in `--` and whose
 `directory` is fixed. If you pass a whole `Command`, that package
-can run the program as it likes, under the app's grant.
+can run the program as it likes, under the app's permissions.
 
 Here is git, configured so that whoever runs it gives only a remote
 and a mirror:
@@ -223,8 +223,8 @@ remote. If the check is wrong, `GIT_ALLOW_PROTOCOL` still refuses
 the program itself reads meaning into a value (a URL's scheme, or a
 file name that ImageMagick reads as a script), so check such values
 before you pass them on. It also does nothing about what the program
-does once it has started, which is still the largest grant that a
-project can make.
+does once it has started, which is still the largest permission that a
+project can give.
 
 ## Types {#types}
 
@@ -255,7 +255,7 @@ server or script starts, or an absolute path. Otherwise, it's a
 - `fixedArguments` start every run's arguments, and `run`'s follow.
   End them with `--`, and whoever runs the command gives only
   values.
-- `directory` is a folder that `[files]` grants. Every run starts
+- `directory` is a folder that `[files]` allows. Every run starts
   there, or in a folder inside it.
 - `timeout` is how long each run may take. The deadline of the
   request, timer, or test that runs it can cut that short.
@@ -270,7 +270,7 @@ constant run = (self: Command, arguments: string[], input: bytes = bytes(''), di
 
 Runs the program with `arguments`, writes `input` to its standard
 input and closes it, and waits for the program to end. `directory`
-is where it starts: a folder that `[files]` grants, relative to the
+is where it starts: a folder that `[files]` allows, relative to the
 working directory as every path is. If the command has a `directory`
 of its own, this one must be inside it, and a run that names none
 starts in the command's.
@@ -316,7 +316,7 @@ type StartError extends Error = {
 ```
 
 The program never ran: the program is gone, an argument holds a NUL,
-the directory isn't granted or isn't inside the command's own, or
+the directory isn't allowed or isn't inside the command's own, or
 `[profiles.<name>.commands] maximum` are running already.
 
 ### ExitError {#ExitError}

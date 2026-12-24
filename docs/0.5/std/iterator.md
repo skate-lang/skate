@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Iterators: the `self` functions of `Iterator<$Item>`, which gives
 items one at a time, in order, as a map's `keys` does.

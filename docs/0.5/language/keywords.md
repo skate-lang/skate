@@ -10,7 +10,7 @@
 |---|---|
 | `constant`, `mutable` | Immutable and mutable bindings |
 | `type` | Declares a type: a record, a union or an abstract type |
-| `extends` | Inherits fields and requirements; also a generic constraint |
+| `extends` | Inherits fields and abstract functions; also a generic constraint |
 | `export`, `import` | Make a top-level declaration importable; import names from another file |
 | `as` | Renames, in imports and destructuring |
 | `if`, `else` | Conditionals; also postfix `if` on a single control-flow statement |
@@ -25,7 +25,7 @@
 | `true`, `false`, `null` | Booleans and the single "no value" |
 | `is` | Tests a value's type; with a binding, `x is admin: Admin`, names the narrowed value |
 | `void`, `never` | No return value; no possible value |
-| `self`, `Self` | A `self` function's first parameter; in a type's requirements, the extending type |
+| `self`, `Self` | A `self` function's first parameter; in a type's abstract functions, the extending type |
 | `property` | Declares a computed member of a type without a record body: `property length = (self: bytes): integer => …` |
 | `getter` | A computed member in a record type's body; with no function, a required getter |
 | `setter` | **(later)** Runs when a member is assigned. A stored field's setter gives back the value to store, and a getter's setter changes the record |

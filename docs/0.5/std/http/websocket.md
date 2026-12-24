@@ -4,7 +4,7 @@
 import @skate.http.websocket [WebSocket, Closed, WebSocketClosed, CloseCode, WebSocketHandler];
 ```
 
-Needs no [grants](../../tools/grants.md).
+Needs no [permissions](../../tools/permissions.md).
 
 WebSockets: connections that a `GET` handler accepts with
 [`Response.upgrade`](#Response.upgrade), and that the server then keeps open on its own
@@ -28,7 +28,7 @@ groups that send one message to many connections of either kind are in
 **An ordinary `GET` handler accepts a WebSocket (RFC 6455). The server
 then keeps the connection open on its own threads, with no worker
 waiting on it.** Each event of the connection (it opened, a message
-arrived, or it closed) is a short, ordinary run of its own, under the
+arrived, or it closed) is a short, separate call, under the
 request limits. The run calls one of the connection's handler
 functions, with the context and the state that the connection keeps.
 The state that one function returns is given to the next.
@@ -95,7 +95,7 @@ export constant app = Application.create(onRequest = respond, context = Context(
   any run can read as it is now, with
   `context.sessions.read(socket.request)`. **A state over
   `websockets.state`** (16KB by default, counted as the copy of a
-  `Shared` value is) fails the run that returned it.
+  `Shared` value is) fails the function that returned it.
 - **The server keeps `context`, `state`, and the request with the
   connection, frozen**, as it keeps a timer's context. A context can't
   hold something that only the accepting run can use, such as a `Lock`
@@ -113,8 +113,8 @@ export constant app = Application.create(onRequest = respond, context = Context(
   Skate has one `bytes`.
 - **`websockets.message` limits binary messages as it limits text.** A
   message over it closes the connection with 1009, checked as the
-  pieces arrive. A message of either kind counts against its run's
-  `[limits] memory`, as a value that the run made would.
+  pieces arrive. A message of either kind counts against its call's
+  `[limits] memory`, as a value that the function made would.
 - **Two fixed limits stop a client that sends nothing useful from
   using the server's time.** A message's pieces can have 64KB of
   headers beyond the message's own bytes (about 10,000 empty pieces).
@@ -141,7 +141,7 @@ export constant app = Application.create(onRequest = respond, context = Context(
   server logs each close that it chose itself, with the reason: `GET
   /socket closed 1011 after 4s: an event's run failed`.
 - **A reload closes the old version's connections with 1012, and a
-  shutdown closes every connection with 1001**, each after its run in
+  shutdown closes every connection with 1001**, each after the call in
   flight. In both cases, `onClose` runs on the version that accepted
   the connection (see [*Reloading*](../../tools/reloading.md)). The
   client must reconnect, and gets the version that is serving then.
@@ -254,7 +254,7 @@ property id = (self: WebSocket): string
 ```
 
 Text that is unique among this process's open connections, and that
-stays the same in every run of the connection. Use it as the key of a
+stays the same for every event of the connection. Use it as the key of a
 timer or a presence record. It means nothing to a client.
 
 ### Closed {#Closed}
@@ -484,8 +484,8 @@ and names it in the 101. `socket.protocol` says which one it chose. A
 client that offered only others is refused with `UpgradeRequired`.
 
 The server keeps `context`, `state`, and `request` with the
-connection, frozen, for every run of it. A context that holds
-something only this run can use (a `Lock` it holds) panics, and the
+connection, frozen, for every event of it. A context that holds
+something only this request can use (a `Lock` it holds) panics, and the
 panic names where it is (`context.guard`). The state is any `Data` (a
 function or a `Database` is refused, E0416), and its size is limited
 by `websockets.state`.

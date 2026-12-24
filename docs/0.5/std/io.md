@@ -21,7 +21,7 @@ import @skate.io [
 ];
 ```
 
-Needs a file in [`[files] read` or `write`](../tools/grants.md#files)
+Needs a file in [`[files] read` or `write`](../tools/permissions.md#files)
 for [`FileReader.open`](#FileReader.open) and [`File.read`](#File.read), a folder there for
 [`File.list`](#File.list), either for [`File.inspect`](#File.inspect), and a file in `write` for
 [`FileWriter.open`](#FileWriter.open), [`File.write`](#File.write) and [`File.remove`](#File.remove), or a folder there
@@ -30,7 +30,7 @@ for [`File.createFolder`](#File.createFolder) and [`File.createTemporaryFolder`]
 `from` in either and its `to` in `write`.
 
 Standard output and standard error, files, and `Writer` and
-`Reader`, the requirements that anything you write to or read from
+`Reader`, the abstract types that anything you write to or read from
 meets.
 `import @skate.io [print, stdout, stderr];`
 `import @skate.io [FileReader, FileWriter, File];`
@@ -48,8 +48,8 @@ nothing to check. [`stdout`](#stdout) and [`stderr`](#stderr) are [`Writer`](#Wr
 `stdout.writeLine(text)` writes to a stream and says how it went.
 Code that takes any `Writer` calls it the same way.
 
-- **`Writer` is a requirement**
-  ([Requirements and abstract types](../language/records.md#requirements)).
+- **`Writer` is an abstract type**
+  ([Abstract types and functions](../language/records.md#abstract-types)).
   A program's own type can meet it by providing `write` and `flush`,
   and [`Writer.writeLine`](#Writer.writeLine) comes with it. A function that takes a
   `Writer` writes to standard output, standard error, or a type of
@@ -95,7 +95,7 @@ constant save = (picture: bytes): Result<bytes, Error> => {
   file in one step, and a [`FileWriter`](#FileWriter) writes one a piece at a time.
 - **Files are bytes**, as a body is: `write(data: bytes)`. A
   [`FileWriter`](#FileWriter) is a [`Writer`](#Writer), so `writeLine(text)` works too. A
-  [`FileReader`](#FileReader) is a [`LineReader`](#LineReader), a requirement that extends
+  [`FileReader`](#FileReader) is a [`LineReader`](#LineReader), an abstract type that extends
   [`Reader`](#Reader), so it has `read`, [`Reader.readAll`](#Reader.readAll), and `readLine`.
 - **`close()` releases a file and can't fail**, so you can defer it:
   `defer file.close();`. `try file.flush();` reports the last
@@ -143,7 +143,7 @@ constant readIfThere = (path: string): Result<string | null, Error> => {
 ```
 
 - **Every `File` function, and opening a file by its path, needs the
-  `files` capability** in a package
+  `files` permission** in a package
   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
   `[files]`. Reading or writing a file that the app opened needs
   nothing.
@@ -504,7 +504,7 @@ constant File.copy = (from: string, to: string, replace: boolean = false): Resul
 Copies the file at `from` to `to`, a piece at a time, so a big file
 isn't held whole. `from` must be in `skate.toml`'s `[files] read` or
 `write`, and `to` in `write`. The folder that `to` goes in must
-exist. A symbolic link at `from` is followed inside the grant, as
+exist. A symbolic link at `from` is followed inside the folder entry, as
 opening follows it. Only its owner can read and write the copy. This
 copies only a file: a folder is a [`FileError`](#FileError) whose `problem` is
 `'other'`.
@@ -528,9 +528,9 @@ path that isn't is refused before the disk is looked at, so the
 program learns nothing about the rest of the disk.
 
 A symbolic link is followed as opening follows it, so this says what
-opening the path would find. A link inside the grant is what it
+opening the path would find. A link inside the folder entry is what it
 leads to, one whose target is gone is `null`, and one that leads out
-of the grant is a [`FileError`](#FileError) whose `problem` is `'notAllowed'`.
+of the folder entry is a [`FileError`](#FileError) whose `problem` is `'notAllowed'`.
 
 It says what was there when it looked. **Don't use it to decide a
 write**, because something can come or go before the next call. Make
@@ -591,7 +591,7 @@ such as `'public/.well-known/'`
 **A symbolic link is never followed.** It's listed by its own name,
 without a `/` whatever it leads to, and never looked into, so a
 listing can't leave the folder. Opening one follows it only inside a
-grant, as for any path. A folder that can't be read, or a name that
+folder entry, as for any path. A folder that can't be read, or a name that
 isn't UTF-8, is a [`ReadError`](#ReadError) for the whole listing. A `path` that
 isn't a folder is a [`FileError`](#FileError) whose `problem` is `'other'`.
 
@@ -703,7 +703,7 @@ differently. `reason` says why, for a person. For a path that
 - **`'exists'`**: `'create'` found a file already there.
 - **`'notAllowed'`**: `skate.toml`'s `[files]` doesn't allow it, or
   the path can't be used through it at all. Such a path has a `..`
-  part, a symbolic link that leads out of its grant, or capitals
+  part, a symbolic link that leads out of its folder entry, or capitals
   other than the disk's.
 - **`'other'`**: anything else, such as a folder where a file was
   meant, or the operating system refusing.

@@ -4,7 +4,7 @@
 import @skate.broadcast [Broadcast];
 ```
 
-Needs no [grants](../tools/grants.md) of its own. The Redis or
+Needs no [permissions](../tools/permissions.md) of its own. The Redis or
 Postgres server that it uses needs them, and you give them to
 [`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
 
@@ -180,7 +180,7 @@ Sends `text` to every connection in `group`. With a channel, the text
 is published in one JSON envelope, `{"group":"import:7","text":"…"}`.
 Every process that listens, this one included, forwards it to its own
 members in one short run, however many there are. So a send costs one
-`PUBLISH` (or `pg_notify`) and one run per process, never one per
+`PUBLISH` (or `pg_notify`) and one call per process, never one per
 connection. The text goes through the channel even to this process's
 own members, so that every process gets the messages in the same
 order. `sendText` fails only when the publish fails, and the text then

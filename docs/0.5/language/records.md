@@ -18,12 +18,12 @@ type Admin extends User = { permissions: string[] };
   - `==` or `!=` with an anonymous record type on either side is a warning (L0021). Compare the fields you mean, `user.name == 'ann'`, or first convert both sides to a named type, whose values hold only the fields it declares. Named types don't warn.
 - **Construction:** `TypeName(value)` checks a value against the type and tags it: `NotFound({ id })`, `User(draft)`. An untyped literal is tagged where the expected type is a named record. For your own types, `TypeName(value)` only constructs: the value must already have the type's shape, because there's no conversion hook. Passing a value that already is the type (`User(admin)`) is an error.
 - You still write a field that can be `null`, `displayName: null`, unless the type gives it a default (*Field defaults*, below).
-- **`extends` adds fields and inherits requirements**, from one parent or several. It's data only: there are no classes, methods, or behaviour inheritance. Recursive types are allowed.
+- **`extends` adds fields and inherits abstract functions**, from one parent or several. It's data only: there are no classes, methods, or behaviour inheritance. Recursive types are allowed.
   - A subtype has every field of its parents, with their types. Declaring one again is refused (E0232), except with the same type and a new default (*Field defaults*).
   - Two parents may share a field only if it has the same type in both (E0321).
 - **One name, one member.** A type's fields, `self` functions, properties, and associated declarations share one set of names, so `value.name` and `Type.name` each mean one thing.
   - **This counts both ways through `extends`** (E0215): a type can't declare a member beside a field it inherits, nor a field beside a member it inherits. Without the rule, the second case would be easy to miss, because a field doesn't replace the parent's function. The name would give the field when read on the subtype, and call the function when the same value is passed as the parent. With a `property`, the two aren't even spelled differently.
-  - To let a subtype answer a name its own way, put a **requirement** on the parent. Shadowing the name doesn't do it.
+  - To let a subtype answer a name its own way, put an **abstract function** on the parent. Shadowing the name doesn't do it.
   - The rule holds inside the standard library. A `self` function declared for a type's subtypes (`self: $M extends Message`) takes the name on every one of them.
 - `type A = B` is an alias: another name for the same type, interchangeable with it. An alias may take type arguments, `type Step<$Context> = …` (see [*Generics*](generics.md)). To declare a new type of its own, use a record body, or `opaque(B)` below.
 
@@ -58,7 +58,7 @@ constant settings = Settings({ title: 'Guestbook' });   // theme: 'light', pageS
 - **A subtype inherits its parents' defaults, and may change one by declaring the field again with the same type and a new default**, `type AdminInvite extends Invite = { role: Role = 'admin' }`. Any other redeclaration is E0232, because a value used as its parent must hold what the parent says.
   - When two parents give a field different defaults, the type declares it itself (E0321).
   - A generic record's default must fit every type argument (`items: $Item[] = []`, `next: $Cursor | null = null`; `meta: $Meta = {}` is E0304).
-  - A requirement or a hook has no default (E0231).
+  - An abstract function or a hook has no default (E0231).
 - **A default isn't part of the value.** `Settings({ title: 'x' }) == Settings({ title: 'x', theme: 'light', pageSize: 20 })`, and `Json.encode` writes every field. Changing a default changes how every value built or decoded without the field reads.
 - **A record type with no name takes defaults too**, wherever it's written: `Json.decode(type { note: string | null = null }, text)`, a route's `type { page: integer = 1 }`, `(options: { term: string, limit: integer = 10 })`.
   - Two record types that differ only by their defaults are the same type, so a `Box<{ size: integer = 3 }>` is a `Box<{ size: integer }>`.
@@ -106,9 +106,9 @@ constant listUsers = (db: Database): Result<Html, DatabaseError | DecodeError> =
 };
 ```
 
-## Requirements and abstract types {#requirements}
+## Abstract types and functions {#abstract-types}
 
-<!-- fragment: declares `Error` to show the standard library's requirement, which shadows the built-in name -->
+<!-- fragment: declares `Error` to show the standard library's abstract type, which shadows the built-in name -->
 ```sk8
 type Error = { getter message: string };
 type Shape = { name: string, area: (self: Self) => float };
@@ -118,16 +118,16 @@ type NotFound extends Error = {
 };
 ```
 
-A type can list getters, `self` functions, and hooks that its subtypes must provide:
+A type can list getters, `self` functions, and hooks (functions that the language calls, such as `@add`) that its subtypes must implement:
 
-- **A getter with no function is a required getter** (`getter message: string`). Each subtype provides it with a getter of its own, and callers read it without `()`: `failed.message`.
-- **A member whose function type starts with `self` is a required `self` function.** Each subtype's file provides it as a `self` function, and callers call it: `shape.area()`.
+- **A getter with no function is a required getter** (`getter message: string`). Each subtype implements it with a getter of its own, and callers read it without `()`: `failed.message`.
+- **A member whose function type starts with `self` is a required `self` function.** Each subtype's file implements it as a `self` function, and callers call it: `shape.area()`.
 
 Fields have no `constant` or `mutable` of their own: a field can change when the value is held in a `mutable` binding.
 
-A requirement may say its `self` is `mutable` (`bump: (self: mutable Self, by: integer) => void`), and a provider's `self` is `mutable` exactly when the requirement's is. When you call it through the abstract type, or through a variable bounded by it, the provider's final `self` is written back where the value came from, as for any `mutable self` call. Through a union the call is refused (E0349), because narrowing gives a value, not a place.
+An abstract function may say its `self` is `mutable` (`bump: (self: mutable Self, by: integer) => void`), and an implementation's `self` is `mutable` exactly when the abstract function's is. When you call it through the abstract type, or through a variable bounded by it, the implementation's final `self` is written back where the value came from, as for any `mutable self` call. Through a union the call is refused (E0349), because narrowing gives a value, not a place.
 
-A type that doesn't provide its own requirements is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do in other languages, with ordinary subtyping.
+A type that doesn't implement its own abstract functions is **abstract**: it has no literals, and a value of the type holds one of its subtypes. That covers what interfaces do in other languages, with ordinary subtyping.
 
 ## Getters, setters and private fields {#getters-and-setters}
 
@@ -168,7 +168,7 @@ A record type's body lists every member, one entry each. An entry says where the
   - Outside the file, code can't read or set the member, or copy it out by a spread or a pattern that names it or takes the rest (E0225). A codec can't write it out or read it in (E0416).
   - A value of the type is built only in its file (E0226), so the file exports a function that builds one, such as `User.create`. A type in another file can't extend it (E0226).
   - In the type's own file it's an ordinary member. `==` compares it everywhere.
-- **A stored field can provide a required getter:** `type Tag extends Named = { label: string };` gives `Named`'s `getter label: string`, and you read it through a `Named` like any other. The field must have the getter's type (E0324).
+- **A stored field can implement a required getter:** `type Tag extends Named = { label: string };` gives `Named`'s `getter label: string`, and you read it through a `Named` like any other. The field must have the getter's type (E0324).
 - A field and its setter, or a getter and its setter, are one member under *one name, one member*; any other repeat is E0215.
 - The formatter keeps each member's entries together, getter before setter, with a blank line around a member that spans several lines. A clause that fits stays on one line.
 

@@ -24,7 +24,7 @@
   - the Skate that built it, and what it runs;
   - the source files it holds (`Source`, `sources` in the JSON);
   - the files that every profile may read and write, and where it may connect;
-  - its packages and their capabilities;
+  - its packages and their permissions;
   - its embedded files, by path, including each file that an `embedFiles` pattern matched;
   - each profile, the default first, with its address, working directory, limits, `[daemon]` files, log rotation, log, and the entries it adds;
   - the `skate.toml` built into it.

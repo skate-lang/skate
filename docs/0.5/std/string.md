@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Strings: the `self` functions of `string`, called on any text:
 `name.trim()`, `'a=b'.split('=')`.

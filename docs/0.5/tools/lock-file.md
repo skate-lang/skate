@@ -80,7 +80,7 @@ The entry is sorted by name among the others:
   example, if `../shared` depends on a library as `../util`, the path here
   is `"../util"`.
 - There's no version, commit, or hash, because the files change with every
-  edit. There are no capabilities, because `skate check` works them out
+  edit. There are no permissions, because `skate check` works them out
   from the code each time. The packages that the library lists from git
   have entries of their own, as any package's dependencies do.
 

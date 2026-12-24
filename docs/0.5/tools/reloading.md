@@ -9,7 +9,7 @@
 - **The server releases the old version when its last request has ended.** It then closes the connections that the old version's handles kept pooled (SQLite, Postgres, Redis), and drops its top-level constants. Each worker, idle or not, drops its copies of the old constants then too. The new version opens connections of its own. The old version's timers keep running while the version is kept, and stop with it (see [*Timers and shared values*](../std/process.md#timers-and-shared-values)).
 - **If a reload fails, the old version keeps serving**, and the log gives the full reason:
   - an error in the code or in `skate.toml`;
-  - a top-level constant that fails, such as a `try` on a parameter that the new code wants and the profile doesn't give, or a route table whose `finish()` finds two routes that conflict (E0692);
+  - a top-level constant that fails, such as a `try` on a profile parameter that the new code wants and the profile doesn't give, or a route table whose `finish()` finds two routes that conflict (E0692);
   - constants over `[limits] shared` (E0720);
   - an `onStart` that fails.
 
@@ -22,7 +22,7 @@
   - `workingDirectory`, and `[daemon]`'s `pidFile` and `logFile`.
 
   If a new `skate.toml` changes one of these, the server refuses the reload, names each setting with its old and new values, and keeps serving the old version. Restart the server to change those settings, or change them back to reload the rest.
-- **A WebSocket belongs to the version that accepted it.** That version's code, constants, and grants handle its events, and a reload doesn't move it. After a reload succeeds, new handshakes go to the new version at once, and **the server closes the old version's connections with 1012** (service restart, which a client takes as "reconnect").
+- **A WebSocket belongs to the version that accepted it.** That version's code, constants, and permissions handle its events, and a reload doesn't move it. After a reload succeeds, new handshakes go to the new version at once, and **the server closes the old version's connections with 1012** (service restart, which a client takes as "reconnect").
 
   **The server spreads these closes evenly over 10 seconds**, or over `shutdown_timeout` if that's shorter. For 10,000 connections, that's one every millisecond. Every client reconnects at once, and 10,000 handshakes in one instant would overflow the queue and get 503s.
 

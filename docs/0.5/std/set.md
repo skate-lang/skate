@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Sets: the `self` functions of `Set<$Item>`. A set holds each item
 once, in the order they were added.

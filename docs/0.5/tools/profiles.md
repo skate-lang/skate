@@ -1,4 +1,4 @@
-# Profiles and parameters
+# Profiles and profile parameters
 
 - **`[profiles.<name>.websockets]` limits the WebSocket connections that the server holds.** The server keeps the connections on its own threads between messages, and no worker waits on them. The settings, with their defaults, are:
   - `maximum = 1024`: how many connections may be open at once. One more handshake is answered 503.

@@ -4,7 +4,7 @@
 import @skate.markdown [renderMarkdown, Heading, listHeadings];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Text written in Markdown (a README, a comment, or a help page),
 rendered as [`Html`](html.md#Html) for a page:
@@ -15,7 +15,7 @@ headings of the same text, for a page's table of contents.
 
 **All names:** [`Heading`](#Heading) · [`listHeadings`](#listHeadings) · [`renderMarkdown`](#renderMarkdown)
 
-Rendering needs no capability, because it only works on the text and
+Rendering needs no permission, because it only works on the text and
 fetches nothing. The tests of `skate-std` run CommonMark's own
 examples against it. They list each example that it renders
 differently, with the reason (mostly raw HTML).

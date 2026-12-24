@@ -4,7 +4,7 @@
 import @skate.xml [Xml, xml, InvalidDocument];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 XML templates, `` xml`<loc>{url}</loc>` ``, and the bytes of a whole
 document to send: an Atom feed, a sitemap, or an XML API's request

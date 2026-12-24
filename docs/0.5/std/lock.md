@@ -4,7 +4,7 @@
 import @skate.lock [Lock, LockBusy];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 A lock by key across the requests of one process. Use it for a
 change that must not run twice at once, such as saving a session,

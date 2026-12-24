@@ -712,7 +712,7 @@ fn declared_scripts_are_checked_and_listed() {
 /// project computes it with the program's grants, while a script's own
 /// apply only from `main` on. The same call inside `main` is accepted,
 /// and so is the same top level in a file the program imports too.
-// describes: "tools/grants#scripts"
+// describes: "tools/permissions#scripts"
 #[test]
 fn a_scripts_top_level_needs_no_grant() {
     let dir = write_project(
@@ -747,7 +747,7 @@ fn a_scripts_top_level_needs_no_grant() {
     let text = read_stderr(&output);
     assert_eq!(output.status.code(), Some(1), "{text}");
     assert!(
-        text.contains("error[E0783]: compute `ls` inside `main`, where the `tool` script's grants apply: at the top level it calls `Command.configure`"),
+        text.contains("error[E0783]: compute `ls` inside `main`, where the `tool` script's permissions apply: at the top level it calls `Command.configure`"),
         "{text}"
     );
     assert!(
@@ -755,7 +755,7 @@ fn a_scripts_top_level_needs_no_grant() {
         "{text}"
     );
     assert!(
-        text.contains("error[E0783]: compute `ls` inside `main`, where the `lister` script's grants apply: at the top level it calls `Command.configure`"),
+        text.contains("error[E0783]: compute `ls` inside `main`, where the `lister` script's permissions apply: at the top level it calls `Command.configure`"),
         "{text}"
     );
     assert!(
@@ -764,7 +764,7 @@ fn a_scripts_top_level_needs_no_grant() {
     );
     assert!(
         text.contains(
-            "The grants in `[scripts.tool]` apply only once `main` starts, under `skate run tool`"
+            "The permissions in `[scripts.tool]` apply only once `main` starts, under `skate run tool`"
         ),
         "{text}"
     );
@@ -796,7 +796,7 @@ fn a_scripts_top_level_needs_no_grant() {
     assert_eq!(text.matches("error[E0783]").count(), 1, "{text}");
     assert!(
         text.contains(
-            "error[E0783]: compute `ls` inside `main`, where the `shared` script's grants apply"
+            "error[E0783]: compute `ls` inside `main`, where the `shared` script's permissions apply"
         ),
         "{text}"
     );

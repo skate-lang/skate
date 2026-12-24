@@ -4,7 +4,7 @@
 import @skate.channel [Channel, ChannelMessage, PublishError];
 ```
 
-Needs no [grants](../tools/grants.md) of its own. The Redis or
+Needs no [permissions](../tools/permissions.md) of its own. The Redis or
 Postgres server that it uses needs them, and you give them to
 [`@skate.redis.Redis.configure`](redis.md#Redis.configure) or [`@skate.sql.Database.configure`](sql.md#Database.configure).
 
@@ -140,7 +140,7 @@ the messages that are still waiting.
 **`interceptChannels()`** from [`@skate.test`](test.md) keeps a test's
 channels in the test. For the rest of the test, a publish runs this
 test's subscribers to that channel at once, before `publish` returns,
-each as a run of its own. Nothing reaches a Redis server. Without it,
+each as a separate call. Nothing reaches a Redis server. Without it,
 `subscribe` and `publish` panic, so a test never reaches a real server
 by accident.
 
@@ -295,7 +295,7 @@ constant subscribe = (self: Channel, context: $Context, onMessage: (message: Cha
 
 Subscribes this process to the channel: from now on,
 `onMessage(message, context)` runs once per message, **one at a time,
-in the order they arrived**, each as a run of its own. Messages on
+in the order they arrived**, each as a separate call. Messages on
 other channels run side by side. Both functions return
 `Result<void, Error>` and take the context last, so a function that
 doesn't need it leaves it off.

@@ -4,7 +4,7 @@
 import @skate.regex [Regex, regex, Match];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Regular expressions: regex`[a-z0-9]+(-[a-z0-9]+)*`, checked when the
 program is checked. `import @skate.regex [regex, Regex];`

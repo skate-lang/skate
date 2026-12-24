@@ -1,6 +1,6 @@
 # [dependencies]
 
-`[dependencies]` lists the packages the project imports, each by its name in quotes (the `@` needs them), with where its code comes from and the capabilities it's granted ([*Packages*](../packages.md)). It's written once, at the top of the file, never per profile. A package fetched from git gives its repository and one exact version or commit; **a library beside the project gives its folder instead, with `path`** ([*Path dependencies*](../packages.md#path-dependencies)):
+`[dependencies]` lists the packages the project imports, each by its name in quotes (the `@` needs them), with where its code comes from and the permissions it's allowed ([*Packages*](../packages.md)). It's written once, at the top of the file, never per profile. A package fetched from git gives its repository and one exact version or commit; **a library beside the project gives its folder instead, with `path`** ([*Path dependencies*](../packages.md#path-dependencies)):
 
 ```toml
 [dependencies]
@@ -38,7 +38,7 @@ With `git`: the one commit to fetch, in place of a version. It's the whole commi
 
 ## allow {#allow}
 
-The capabilities granted to the package and everything it pulls in: a package reached through it must need no more than it was allowed. `skate package add` shows what the package needs, with the call and line that need each one, and asks.
+The permissions that you allow the package and everything it pulls in: a package reached through it must need no more than it was allowed. `skate package add` shows what the package needs, with the call and line that need each one, and asks.
 
 - **Value:** A list of text, each `'environment'`, `'network'`, `'files'`, `'commands'`, `'log'` or `'crypto'`.
 - **Default:** `[]`, for a package that needs none of them.

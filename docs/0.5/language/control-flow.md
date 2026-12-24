@@ -32,5 +32,5 @@ for (constant order in orders) {
   - It can't be a declaration (E0522).
   - It doesn't run on a panic, which ends the request.
   - You can use `defer` only inside a function body.
-- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook) and `while (condition)`. There is no C-style `for`, `do … while`, or `loop`. There are no ranges yet (`0..3` is E0010): to count, use `while`; for an array's positions, use `enumerate()` ([*Collections and lookup*](collections.md)).
+- **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook, a function that the language calls for you) and `while (condition)`. There is no C-style `for`, `do … while`, or `loop`. There are no ranges yet (`0..3` is E0010): to count, use `while`; for an array's positions, use `enumerate()` ([*Collections and lookup*](collections.md)).
 - **Compound assignment** is `+=`, `-=`, `*=`, and `%=`. **There is no `/=`** (E0347): `integer / integer` is a `decimal`, so it could never work on the commonest number type. Write `x = x.divideWhole(2)` for a whole number, or `x = x / 2` for a `decimal` or `float`. There is no `++` or `--`.

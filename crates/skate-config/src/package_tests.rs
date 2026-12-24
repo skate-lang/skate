@@ -127,7 +127,7 @@ fn package_mistakes_are_refused() {
         ),
         (
             "[dependencies]\n'@acme.tax' = { git = 'https://x.test/t.git', version = '1.0.0', allow = ['clock'] }\n",
-            "`allow` lists capabilities",
+            "`allow` lists permissions",
         ),
         (
             "[package]\nname = '@acme.billing'\nversion = '1.0.0'\nexports = []\n",

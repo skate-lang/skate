@@ -33,7 +33,7 @@ export type Flags = { newCheckout: boolean, banner: string | null };
 
 export type Context = {
     db: Database,
-    // The flags as this process last read them: every run in the
+    // The flags as this process last read them: every request and call in the
     // process reads them without a query.
     flags: Shared<Flags>,
     timers: Timers,
@@ -93,7 +93,7 @@ constant workOne = (context: Context): Result<boolean, Error> => {
     return ok(true);
 };
 
-// Works the queue, up to ten jobs a run. It runs when a job is queued,
+// Works the queue, up to ten jobs each time. It runs when a job is queued,
 // when news of one may have been lost, and every minute regardless: a
 // notification reaches whoever is listening at most once, so the table
 // is the truth, and this timer is what makes sure it's read.

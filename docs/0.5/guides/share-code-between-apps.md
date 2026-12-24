@@ -145,7 +145,7 @@ export constant connectStock = (): Result<HttpClient, Error> =>
     HttpClient.configure('https://stock.example.com');
 ```
 
-To make a client of its own, the library needs the `network` capability, and neither app allowed the library any capability. The wiki's check therefore fails, though the wiki never calls `connectStock`: a grant covers what the library's code can do, not only what one app calls.
+To make a client of its own, the library needs the `network` permission, and neither app allowed the library any permission. The wiki's check therefore fails, though the wiki never calls `connectStock`: a permission covers what the library's code can do, not only what one app calls.
 
 This is different from a package fetched from git. That package changes only at a new version, and `skate package upgrade` stops on a version that needs more. A library read in place can change at any edit, so **every `skate check` of each app compares what the library's code needs with what the app allows it**.
 
@@ -164,14 +164,14 @@ error[E0776]: `@local.shared` needs network, which this project doesn't allow it
    │                 ──────────── @local.shared: network through `HttpClient.configure`
    │
    ├ note: A library read from its folder is checked whenever this project is: what its code can do by itself, with everything it pulls in, has to fit its `allow`.
-   ╰ help: if it should, grant it here: `'@local.shared' = { path = '../shared', allow = ['network'] }`; otherwise take the call out of `@local.shared`
+   ╰ help: if it should, allow it here: `'@local.shared' = { path = '../shared', allow = ['network'] }`; otherwise take the call out of `@local.shared`
 ```
 
-`skate check --write` won't add the grant: only a person decides what a dependency may do. You can do one of three things:
+`skate check --write` won't add the permission: only a person decides what a dependency may do. You can do one of three things:
 
-- **Grant the capability where it's wanted.** In the shop's `skate.toml`, write the line that the help gives, `'@local.shared' = { path = '../shared', allow = ['network'] }`, and add the service to `[network] destinations` ([`destinations`](../tools/skate-toml/network.md#destinations)). The wiki needs the same grant while the client is in the library that it uses.
-- **Keep the network out of the shared library.** Put the client in the shop, or in a second library, `@local.stock`, that only the shop depends on. The wiki's grant then stays empty.
-- **Pass the client as a parameter.** The shop makes the client, and the shared code takes it as a parameter. Code that uses a client it's given needs no capability ([Packages](../tools/packages.md)).
+- **Allow the permission where it's wanted.** In the shop's `skate.toml`, write the line that the help gives, `'@local.shared' = { path = '../shared', allow = ['network'] }`, and add the service to `[network] destinations` ([`destinations`](../tools/skate-toml/network.md#destinations)). The wiki needs the same permission while the client is in the library that it uses.
+- **Keep the network out of the shared library.** Put the client in the shop, or in a second library, `@local.stock`, that only the shop depends on. The wiki's `allow` list then stays empty.
+- **Pass the client as a parameter.** The shop makes the client, and the shared code takes it as a parameter. Code that uses a client it's given needs no permission ([Packages](../tools/packages.md)).
 
 The library's own `skate check` in `shared/` also asks for `capabilities = ['network']` under its `[package]` (E0714), so what the library says it needs stays true.
 

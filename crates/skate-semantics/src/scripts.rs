@@ -326,7 +326,7 @@ fn top_level_problem(
     let mut diagnostic = Diagnostic::error(
         "E0783",
         format!(
-            "compute `{}` inside `main`, where the `{script}` script's grants apply: at the top level it calls `{called}`",
+            "compute `{}` inside `main`, where the `{script}` script's permissions apply: at the top level it calls `{called}`",
             def.name
         ),
     )
@@ -362,7 +362,7 @@ fn top_level_problem(
     };
     diagnostic
         .note(format!(
-            "Every command that loads the project, including `skate serve` and `skate test`, computes each script's top-level constants with the program's grants. The grants in `[scripts.{script}]` apply only once `main` starts, under `skate run {script}`."
+            "Every command that loads the project, including `skate serve` and `skate test`, computes each script's top-level constants with the program's permissions. The permissions in `[scripts.{script}]` apply only once `main` starts, under `skate run {script}`."
         ))
         .help(help)
 }

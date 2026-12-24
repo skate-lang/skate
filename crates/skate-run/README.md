@@ -181,6 +181,6 @@ request, a test, and a script.
   [`skate-test`](../skate-test/README.md),
   [`skate-build`](../skate-build/README.md).
 - [The crates overview](../README.md).
-- `docs/<minor>/tools/run.md`, `docs/<minor>/tools/grants.md#scripts`,
+- `docs/<minor>/tools/run.md`, `docs/<minor>/tools/permissions.md#scripts`,
   `docs/<minor>/std/command.md`, and the generated
   `docs/<minor>/tools/skate-toml/scripts.md`.

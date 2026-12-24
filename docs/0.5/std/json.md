@@ -4,7 +4,7 @@
 import @skate.json [Json, InvalidJson];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 JSON text to values and back: `Json.decode(Order, text)` reads JSON
 text as an `Order` and `Json.encode(Order, order)` writes it.

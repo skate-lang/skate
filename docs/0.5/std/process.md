@@ -4,7 +4,7 @@
 import @skate.process [Environment, ProfileParameters, readProfileName, setLimits, Timers, Shared];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 The process: the environment variables that the operating system
 gave it, the parameters of the profile it runs under, and what it
@@ -22,9 +22,9 @@ keeps between requests (timers and shared values).
 A request shares nothing with the next, and Skate code never waits:
 there's no `sleep`, and nothing in a request, timer, or test is
 called back later. **When something should happen later, the program
-asks the runtime.** The runtime waits on its own threads, and then
-starts a short, ordinary run of its own. That run calls a function
-with the context it was given, under the same limits as a request.
+asks the runtime.** The runtime waits on its own threads. It then
+calls a function in a short, separate call, with the context it was
+given, under the same limits as a request.
 [`Timers`](#Timers) and [`Shared`](#Shared) are the two ways to keep something after a
 request. Both are memory of this one process: nothing is durable,
 and each process has its own.
@@ -56,7 +56,7 @@ after the keys and a semicolon
 
 **Testing them:** `advanceTime(by)` from [`@skate.test`](test.md) moves the
 test's clock forward. It runs every timer that comes due on the way,
-in order, each as a run of its own at its own time. So a timer that
+in order, each as a separate call at its own time. So a timer that
 sets itself again every 10 seconds runs three times in
 `advanceTime(Duration.fromSeconds(30))`. `Timestamp.now()` follows
 the test's clock once it has moved. A test that never calls
@@ -213,7 +213,7 @@ type Timers = native
 
 Timers of this process, by key: how code runs later. There's no
 `sleep`, because a request that waited would hold a worker. Instead,
-a timer starts a run of its own when its time comes. A `Timers`
+a timer makes a separate call when its time comes. A `Timers`
 value is a namespace, made at the top level, so two libraries can't
 use the same key by accident, and a test's timers are its own:
 `constant reminders = Timers.create();`.
@@ -241,7 +241,7 @@ constant set = (self: Timers, key: string, at: Timestamp, context: $Context, run
 ```
 
 Calls `run` with `context` once, at `at` (at once, if that has
-passed). The call is a run of its own, on a worker, under the usual
+passed). The function runs in a separate call, on a worker, under the usual
 limits. It starts about on time, or later when every worker is busy.
 A timer already set under `key` is replaced.
 

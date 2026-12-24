@@ -40,8 +40,8 @@ constant fetch = (id: integer): Result<string, NotFound | Unavailable> => {
 constant recovered = (id: integer): string =>
     load(id).catch((error) => ok(`recovered: {error.message}`));
 
-// An arm may also widen the failure to `Error`, the requirement every
-// error type implements, rather than name the concrete type: what it
+// An arm may also widen the failure to `Error`, the abstract type every
+// error type extends, rather than name the concrete type: what it
 // binds is still the failure, not the value.
 constant describe = (result: Result<string, NotFound>): string => match (result) {
     error: Error => error.message,

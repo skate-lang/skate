@@ -480,7 +480,7 @@ fn is_plain_read(name: &SyntaxNode) -> bool {
         .is_none_or(|p| p.kind() != FIELD_EXPR || p.first_child().as_ref() == Some(name))
 }
 
-/// E0231: a default on a member each subtype provides (a requirement)
+/// E0231: a default on a member each subtype implements (an abstract function)
 /// or on a hook a type variable asks for, neither of which is stored.
 pub(crate) fn default_on_requirement(
     file: FileId,
@@ -499,9 +499,9 @@ pub(crate) fn default_on_requirement(
         )
     } else {
         (
-            format!("`{name}` is a function each subtype provides, so it can't have a default"),
+            format!("`{name}` is a function each subtype implements, so it can't have a default"),
             format!(
-                "A member whose type takes `self` is a requirement: {whose} asks every subtype for its own `{name}`. A shared fallback isn't supported yet."
+                "A member whose type takes `self` is an abstract function: {whose} asks every subtype for its own `{name}`. A shared fallback isn't supported yet."
             ),
         )
     };

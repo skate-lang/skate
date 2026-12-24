@@ -4,7 +4,7 @@
 import @skate.html [Html, html, ResourceUrl, RefusedUrl, AllowedMetaName, Page];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 HTML templates, `` html`<p>{name}</p>` ``, and a whole page built from
 one. [`Page`](#Page) writes the document that every page needs, and each route

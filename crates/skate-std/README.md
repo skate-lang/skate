@@ -272,7 +272,7 @@ so that a smaller build of Skate can leave the file out.
    `skate-run/src/main.rs`, `skate-test/src/main.rs`,
    `skate-program/src/lib.rs` (development), and
    `skate-conformance/src/lib.rs`.
-4. Describe it in `docs/<minor>/tools/grants.md`, and if `skate check` can
+4. Describe it in `docs/<minor>/tools/permissions.md`, and if `skate check` can
    see a literal value in the code, give it a checker diagnostic as
    E0716 and E0769 do for destinations and commands.
 
@@ -403,7 +403,7 @@ what needs threads, servers, or a deadline.
   [`skate-mf2`](../skate-mf2/README.md).
 - User docs: the std pages in `docs/<minor>/std/` (generated from the `.sk8`
   files' doc comments), *What a program may reach* in
-  `docs/<minor>/tools/grants.md`, `docs/<minor>/tools/skate-toml/files.md`,
+  `docs/<minor>/tools/permissions.md`, `docs/<minor>/tools/skate-toml/files.md`,
   `network.md`, and `commands.md`, package capabilities in
   `docs/<minor>/tools/packages.md`, handles in
   `docs/<minor>/language/data-and-handles.md`, and what's closed when a run

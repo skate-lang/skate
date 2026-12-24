@@ -2022,8 +2022,8 @@ pub(crate) fn abstract_construction(
         format!("`{type_name}` is abstract, so a value can't be built from it directly"),
     )
     .primary(span(file, at), format!("{} `{type_name}`", article(type_name)))
-    .note(format!("`{type_name}` requires {list}, which no `self` function provides for `{type_name}` itself. A value of an abstract type is always one of its subtypes, which provide what it requires."))
-    .help(format!("build a type that extends `{type_name}` and provides {list} in its own file"))
+    .note(format!("`{type_name}` requires {list}, which no `self` function implements for `{type_name}` itself. A value of an abstract type is always one of its subtypes, which provide what it requires."))
+    .help(format!("build a type that extends `{type_name}` and implements {list} in its own file"))
 }
 
 /// E0323: a `self` function redefined on a subtype.
@@ -2042,7 +2042,7 @@ pub(crate) fn redefined_self_function(
     .primary(span(file, at), "declared again for the subtype")
     .secondary(span(inherited.0, inherited.1), format!("`{parent}`'s `{name}`"))
     .note("A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. If each subtype needs its own behaviour, declare a requirement on the parent.")
-    .help(format!("give this function another name, or make `{name}` a requirement of `{parent}` (`{name}: (self: Self) => …`) that each subtype provides"))
+    .help(format!("give this function another name, or make `{name}` an abstract function of `{parent}` (`{name}: (self: Self) => …`) that each subtype implements"))
 }
 
 /// E0325 on a type variable: it has what its constraint has and nothing more,
@@ -3734,9 +3734,9 @@ pub(crate) fn hidden_type_value(
     let (headline, label) = if provider {
         (
             format!(
-                "`{function}` needs the type `{var}` when it runs, so it can't provide a requirement"
+                "`{function}` needs the type `{var}` when it runs, so it can't implement an abstract function"
             ),
-            "provides a requirement",
+            "implements an abstract function",
         )
     } else {
         (

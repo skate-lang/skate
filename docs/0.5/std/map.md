@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Maps: the `self` functions of `Map<$Key, $Value>`. A map holds
 entries that you look up by key, in the order they were added.

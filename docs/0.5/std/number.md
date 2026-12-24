@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Numbers: the `self` functions of the number types, and reading one
 from text: `integer.parse('42')`, `price.toFixed(2)`,

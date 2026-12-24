@@ -18,8 +18,8 @@ error[E0322]: `Shape` is abstract, so a value can't be built from it directly
 8 │ constant build = (): Shape => Shape({ name: 'x' });
   │                                     ━━━━━━━━━━━━━ a `Shape`
   │
-  ├ note: `Shape` requires `area`, which no `self` function provides for `Shape` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
-  ╰ help: build a type that extends `Shape` and provides `area` in its own file
+  ├ note: `Shape` requires `area`, which no `self` function implements for `Shape` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
+  ╰ help: build a type that extends `Shape` and implements `area` in its own file
 
 error[E0322]: `Blob` is abstract, so a value can't be built from it directly
   ╭▸ src/index.sk8:9:34
@@ -27,8 +27,8 @@ error[E0322]: `Blob` is abstract, so a value can't be built from it directly
 9 │ constant blob = (): Blob => Blob({ name: 'b', size: 1 });
   │                                  ━━━━━━━━━━━━━━━━━━━━━━ a `Blob`
   │
-  ├ note: `Blob` requires `area`, which no `self` function provides for `Blob` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
-  ╰ help: build a type that extends `Blob` and provides `area` in its own file
+  ├ note: `Blob` requires `area`, which no `self` function implements for `Blob` itself. A value of an abstract type is always one of its subtypes, which provide what it requires.
+  ╰ help: build a type that extends `Blob` and implements `area` in its own file
 
 error[E0409]: `hidden` isn't exported, so it can't be used from this file
    ╭▸ src/index.sk8:12:25
@@ -117,7 +117,7 @@ error[E0323]: `Circle` already has `label` from `Shape`
   │                 ━━━━━ declared again for the subtype
   │
   ├ note: A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. If each subtype needs its own behaviour, declare a requirement on the parent.
-  ╰ help: give this function another name, or make `label` a requirement of `Shape` (`label: (self: Self) => …`) that each subtype provides
+  ╰ help: give this function another name, or make `label` an abstract function of `Shape` (`label: (self: Self) => …`) that each subtype implements
 
 error[E0315]: `self` is a constant, so it can't be changed
    ╭▸ src/lib/shapes.sk8:16:5

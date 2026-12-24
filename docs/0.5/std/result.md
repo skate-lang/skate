@@ -2,7 +2,7 @@
 
 Built in: never imported.
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 The abstract [`Error`](#Error) that every error type extends, for use with the
 built-in `Result` type.

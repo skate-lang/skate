@@ -567,7 +567,7 @@ pub fn check(
             let mut diagnostic = Diagnostic::error(
                 "E0714",
                 format!(
-                    "`{}` declares capabilities [{}], and its code needs [{}]",
+                    "`{}` declares `capabilities` [{}], and its code needs [{}]",
                     package.name,
                     declared.join(", "),
                     needed.join(", ")
@@ -666,12 +666,12 @@ pub fn check(
                     .collect::<Vec<_>>()
                     .join(", ");
                 format!(
-                    "if it should, grant it here: `'{}' = {{ path = '{path}', allow = [{list}] }}`; otherwise take the call out of `{}`",
+                    "if it should, allow it here: `'{}' = {{ path = '{path}', allow = [{list}] }}`; otherwise take the call out of `{}`",
                     dependency.name, dependency.name
                 )
             }
             None => format!(
-                "grant it with `skate package add {} {} --allow {}`, or don't use it",
+                "allow it with `skate package add {} {} --allow {}`, or don't use it",
                 dependency.name,
                 dependency.source_argument(),
                 wanted.join(",")

@@ -4,7 +4,7 @@
 import @skate.http.groups [ConnectionGroups];
 ```
 
-Needs no [grants](../../tools/grants.md).
+Needs no [permissions](../../tools/permissions.md).
 
 Connection groups: named groups of this process's open connections,
 both WebSockets and event streams. Use them to send one message to

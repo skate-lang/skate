@@ -4,7 +4,7 @@
 import @skate.log [Level, Log, log];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 The log: messages from a program to the people who run it.
 `import @skate.log [log, Log];`

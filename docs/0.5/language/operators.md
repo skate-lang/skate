@@ -42,4 +42,4 @@
 | `...` | Spread and rest |
 | `\|` | Union of types; several types or literals in a `match` arm |
 | `$Name` | Type variable; `{$name}` is a template placeholder |
-| `@name` | Hook; at the start of an import path, a package namespace (`@skate.http`) |
+| `@name` | Hook, a function that the language calls for you; at the start of an import path, a package namespace (`@skate.http`) |

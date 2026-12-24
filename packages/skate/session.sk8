@@ -3,7 +3,7 @@
 //! that the visitor's browser holds in a cookie.
 //! `import @skate.session [SessionStore];`
 //!
-//! Needs no [grants](../tools/grants.md) of its own. The Redis or
+//! Needs no [permissions](../tools/permissions.md) of its own. The Redis or
 //! Postgres server that it uses needs them, and you give them to
 //! [@skate.redis.Redis.configure] or [@skate.sql.Database.configure].
 //!
@@ -237,7 +237,7 @@ export type SessionStore<$Data> = {
     private lockWait: Duration,
     // Every guarded connection is in two groups. Ending the session
     // closes `session:{key}`. `connection:{id}` is the connection's own
-    // group. A check is a run of its own, which can't be given the
+    // group. A check is a separate call, which can't be given the
     // connection, so it uses this group to close the connection, or to
     // find it closed already.
     private connections: ConnectionGroups,
@@ -871,7 +871,7 @@ constant check = (watched: Watched<$Data>): Result<void, Error> => {
     constant id = watched.connection;
     constant own = `connection:{id}`;
     // The connection closed while this check waited to run. Its `onClose`
-    // came too late to cancel this run, so this run mustn't set another
+    // came too late to cancel this check, so it mustn't set another
     // check.
     return ok() if (sessions.connections.count(own) == 0);
     constant at = Timestamp.now();

@@ -23,7 +23,7 @@ import @skate.test [
 ```
 
 Needs each path in [`test`](#test)'s `files` in
-[`[files] read` or `write`](../tools/grants.md#files).
+[`[files] read` or `write`](../tools/permissions.md#files).
 
 Writing tests in `*.test.sk8` files: [`test`](#test), [`describe`](#describe), the
 assertions, and the stand-ins that a test uses for the network, the
@@ -89,7 +89,7 @@ files in place: `test('makes a thumbnail', files = Map({
 (`[files] read`), because the program can't make it.
 
 **Nothing that the program can call avoids `[files]`.** The body and
-everything it calls run under the grants as they are, so code that
+everything it calls run under the permissions as they are, so code that
 writes into a read-only folder is refused in a test exactly as in
 production. A declared path must be relative, inside the folder (no
 `..`, and no `/` at either end), and one that `[files]` lets the
@@ -124,7 +124,7 @@ The client's end of a WebSocket connection, from [`connectWebSocket`](#connectWe
 property response = (self: WebSocketClient): Response
 ```
 
-The app's answer to the handshake: the 101, or the refusal.
+The app's answer to the handshake: the 101, or the error response.
 
 #### sendText {#WebSocketClient.sendText}
 
@@ -235,7 +235,7 @@ Groups the tests `body` declares under `name`:
 constant test = (name: string, body: () => void, files: Map<string, EmbeddedFile> = Map()): void
 ```
 
-Runs `body` as a test named `name`. The test is a run of its own, in
+Runs `body` as a test named `name`. Each test runs separately, in
 a new, empty folder of its own where relative paths start. The
 runner puts every folder that `skate.toml`'s `[files]` lists in it,
 empty, and then each of `files`, before `body` runs, as a deployment
@@ -243,7 +243,7 @@ puts files in place: `test('makes a thumbnail', files = Map({
 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { …
 })`. A path is relative to the folder, and must be one that
 `[files]` lets the code under test open. `body` runs under the
-grants as they are, so it can't write a file that it may only read.
+permissions as they are, so it can't write a file that it may only read.
 
 ### assert {#assert}
 
@@ -312,7 +312,7 @@ instead of a program. The handler gets the arguments that the
 program would get (the command's `fixedArguments`, then the run's),
 its input, and the folder it would start in. The checks that a run
 makes come first (an argument that holds a NUL, or a `directory`
-that `[files]` doesn't grant). The handler returns what `run`
+that `[files]` doesn't allow). The handler returns what `run`
 returns, so a test can answer with an `ExitError` as well as a
 `CommandOutput`. Under `skate test`, a command that isn't
 intercepted refuses to run, so a test never starts a program by
@@ -335,7 +335,7 @@ constant advanceTime = (by: Duration): void
 ```
 
 Moves this test's clock forward by `by`. It runs every timer that
-comes due on the way, in order, each as a run of its own at its own
+comes due on the way, in order, each as a separate call at its own
 time. A timer that sets itself again runs as often as `by` covers.
 `Timestamp.now()` follows the test's clock once a test calls this,
 and a test that never calls it sees the real time. To run a timer
@@ -355,7 +355,7 @@ connection is open and its handler's `onOpen` has run when this
 returns.
 
 Each `sendText` or `sendBytes` runs the handler's function at once,
-as a run of its own, so what the handler sent is in `received` (or
+as a separate call, so what the handler sent is in `received` (or
 `receivedBytes`) on the next line. A message can also be sent to the
 connection from elsewhere (a group's send, or another connection's
 run). The client reads it when the test next uses the client. A
@@ -396,7 +396,7 @@ constant interceptChannels = (): void
 
 Runs this test's subscriber here when code publishes to a channel,
 for the rest of this test. This covers every channel, and each
-message is a run of its own. On Redis, the subscriber runs at once,
+message is a separate call. On Redis, the subscriber runs at once,
 before `publish` returns, and nothing is sent. On Postgres, the
 publish goes through the database, so the subscriber runs when the
 database delivers the message: at once outside a transaction, and at
@@ -411,7 +411,7 @@ constant loseMessages = (channel: Channel): void
 ```
 
 Runs the `onMissed` of this test's subscription to `channel`, at
-once, as a run of its own, as a lost connection or a process that
+once, as a separate call, as a lost connection or a process that
 falls behind would. Without this, no test would run that function,
 and it matters most when something goes wrong.
 

@@ -151,7 +151,7 @@ fn a_new_capability_fails_the_dependent_s_check() {
     assert!(shown.contains("../shared/index.sk8"), "{shown}");
     assert!(
         shown.contains(
-            "grant it here: `'@local.shared' = { path = '../shared', allow = ['network'] }`"
+            "allow it here: `'@local.shared' = { path = '../shared', allow = ['network'] }`"
         ),
         "{shown}"
     );

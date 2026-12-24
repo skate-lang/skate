@@ -4,7 +4,7 @@
 import @skate.network [IpAddress, InvalidAddress, Cidr];
 ```
 
-Needs no [grants](../tools/grants.md).
+Needs no [permissions](../tools/permissions.md).
 
 Addresses on a network: [`IpAddress`](#IpAddress) and [`Cidr`](#Cidr). An `IpAddress` is
 one type for both IPv4 and IPv6, so code that keeps or compares
@@ -47,7 +47,7 @@ constant normalized = (text: string): Result<string, InvalidAddress> =>
   form for, so `Json.encode` refuses a value that contains one
   (E0416, which names the field). Write `` `{address}` `` into a
   `string` field, and read it back with [`IpAddress.parse`](#IpAddress.parse).
-- **It needs no capability**: parsing and writing work only on the
+- **It needs no permission**: parsing and writing work only on the
   text.
 - **A request's client is an `IpAddress`**: `request.clientAddress`,
   which the server can read behind a list of trusted proxies
@@ -118,7 +118,7 @@ numbers from 0 to 255 (`192.0.2.1`). An IPv6 address is written as
 RFC 4291 says, in either case, and may use `::` and an IPv4 tail
 (`2001:DB8::1`, `::ffff:192.0.2.1`).
 
-**It reads nothing else.** Each refusal is an [`InvalidAddress`](#InvalidAddress) whose
+**It reads nothing else.** Each error is an [`InvalidAddress`](#InvalidAddress) whose
 `reason` says what to write instead. It refuses:
 
 - a leading zero (`010.0.0.1`, which some readers take as octal 8
@@ -198,7 +198,7 @@ Reads `text` as a CIDR: an address as [`IpAddress.parse`](#IpAddress.parse) read
 `/`, and a prefix length. The prefix length is a whole number
 without leading zeros, from 0 to 32 for IPv4 or to 128 for IPv6.
 
-**It reads nothing else.** Each refusal is an [`InvalidAddress`](#InvalidAddress) (its
+**It reads nothing else.** Each error is an [`InvalidAddress`](#InvalidAddress) (its
 `kind` is `'range'`) whose `reason` says what to write instead. It
 refuses:
 

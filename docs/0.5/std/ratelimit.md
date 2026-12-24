@@ -4,8 +4,8 @@
 import @skate.ratelimit [RateLimiter, RateLimited, RateCount, RateBackend];
 ```
 
-Needs no [grants](../tools/grants.md) of its own. If it counts on a
-Redis server, that server needs them, and you give them to
+Needs no [permissions](../tools/permissions.md) of its own. If it counts
+on a Redis server, that server needs them, and you give them to
 [`@skate.redis.Redis.configure`](redis.md#Redis.configure).
 
 Rate limits: how many times something can happen per key in a window
@@ -51,7 +51,7 @@ constant handleSearch = (
   alike. Across the end of one window and the start of the next, a key
   can make up to twice `limit` attempts in a short time. That doesn't
   matter for guessing passwords.
-- **A refusal is a [`RateLimited`](#RateLimited)**, a `TemporaryError`. `answer`
+- **The error is a [`RateLimited`](#RateLimited)**, a `TemporaryError`. `answer`
   writes it as a 429 with `Retry-After`, the seconds left in the
   window. The limiter never slows a request down instead, because a
   request that waits holds a worker, which is what an attacker wants.

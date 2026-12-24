@@ -847,7 +847,7 @@ fn setter_on_requirement(
     .primary(span(file, at), "a setter")
     .secondary(span(file, member), "required here")
     .note("Requiring a setter is planned; for now each subtype gives its own getter or field, and its own setter.")
-    .help("remove the setter, and give it in each subtype that provides the member")
+    .help("remove the setter, and give it in each subtype that implements the member")
 }
 
 fn second_setter(file: FileId, at: Range<usize>, name: &str, first: Range<usize>) -> Diagnostic {
