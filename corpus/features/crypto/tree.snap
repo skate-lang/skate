@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps"
+description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps; `decrypt` takes its arguments by name"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps"
+  COMMENT "// feature: `@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps; `decrypt` takes its arguments by name"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.crypto.sk8\""
   WHITESPACE "\n"
@@ -482,7 +482,7 @@ SOURCE_FILE
         PARAM
           IDENT_PAT
             NAME
-              IDENT "sealed"
+              IDENT "encrypted"
           TYPE_ANNOTATION
             COLON ":"
             WHITESPACE " "
@@ -526,12 +526,24 @@ SOURCE_FILE
               IDENT "decrypt"
           ARG_LIST
             L_PAREN "("
-            NAME_REF
-              IDENT "sealed"
+            NAMED_ARG
+              NAME_REF
+                IDENT "encrypted"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "encrypted"
             COMMA ","
             WHITESPACE " "
-            NAME_REF
-              IDENT "context"
+            NAMED_ARG
+              NAME_REF
+                IDENT "context"
+              WHITESPACE " "
+              EQ "="
+              WHITESPACE " "
+              NAME_REF
+                IDENT "context"
             R_PAREN ")"
         R_PAREN ")"
         WHITESPACE " "
@@ -1568,7 +1580,7 @@ SOURCE_FILE
           WHITESPACE " "
           IDENT_PAT
             NAME
-              IDENT "sealed"
+              IDENT "encrypted"
           WHITESPACE " "
           EQ "="
           WHITESPACE " "
@@ -1643,7 +1655,7 @@ SOURCE_FILE
               L_PAREN "("
               BIN_EXPR
                 NAME_REF
-                  IDENT "sealed"
+                  IDENT "encrypted"
                 WHITESPACE " "
                 EQ2 "=="
                 WHITESPACE " "
@@ -1688,7 +1700,7 @@ SOURCE_FILE
                     COMMA ","
                     WHITESPACE " "
                     NAME_REF
-                      IDENT "sealed"
+                      IDENT "encrypted"
                     COMMA ","
                     WHITESPACE " "
                     LITERAL
@@ -1706,7 +1718,7 @@ SOURCE_FILE
                     COMMA ","
                     WHITESPACE " "
                     NAME_REF
-                      IDENT "sealed"
+                      IDENT "encrypted"
                     COMMA ","
                     WHITESPACE " "
                     LITERAL
@@ -1729,7 +1741,7 @@ SOURCE_FILE
                       ARG_LIST
                         L_PAREN "("
                         NAME_REF
-                          IDENT "sealed"
+                          IDENT "encrypted"
                         R_PAREN ")"
                     COMMA ","
                     WHITESPACE " "
@@ -1750,7 +1762,7 @@ SOURCE_FILE
                     CALL_EXPR
                       FIELD_EXPR
                         NAME_REF
-                          IDENT "sealed"
+                          IDENT "encrypted"
                         DOT "."
                         NAME_REF
                           IDENT "slice"
@@ -1763,7 +1775,7 @@ SOURCE_FILE
                         BIN_EXPR
                           FIELD_EXPR
                             NAME_REF
-                              IDENT "sealed"
+                              IDENT "encrypted"
                             DOT "."
                             NAME_REF
                               IDENT "length"
@@ -2364,7 +2376,7 @@ SOURCE_FILE
                         COMMA ","
                         WHITESPACE " "
                         NAME_REF
-                          IDENT "sealed"
+                          IDENT "encrypted"
                         COMMA ","
                         WHITESPACE " "
                         LITERAL
@@ -2377,7 +2389,7 @@ SOURCE_FILE
                     INTERPOLATION_START "{"
                     FIELD_EXPR
                       NAME_REF
-                        IDENT "sealed"
+                        IDENT "encrypted"
                       DOT "."
                       NAME_REF
                         IDENT "length"

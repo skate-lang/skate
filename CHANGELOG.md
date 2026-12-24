@@ -12,6 +12,9 @@ file says what the command can't do for you.
 - **Skate's messages have simpler wording**: errors, warnings, help, and
   the server's log. The error codes and the JSON format are unchanged. If
   a script or a test matches the text of a message, check it.
+- **`decrypt`'s parameter `sealed` is now `encrypted`**, in
+  `@skate.crypto`. If you pass it by name, change
+  `key.decrypt(sealed = …)` to `key.decrypt(encrypted = …)`.
 
 ## 0.4.1 (2026-12-24)
 

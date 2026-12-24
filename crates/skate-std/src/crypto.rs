@@ -402,19 +402,19 @@ fn encrypt(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::bytes(out))
 }
 
-/// `key.decrypt(sealed, context)`.
+/// `key.decrypt(encrypted, context)`.
 fn decrypt(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let key = key_material(vm, args, "EncryptionKey")?;
-    let sealed = bytes_arg(vm, args, 1)?;
+    let encrypted = bytes_arg(vm, args, 1)?;
     let context = text_arg(vm, args, 2);
     let refused = |vm: &Vm<'_>| Ok(failure(vm, "InvalidCiphertext", &[]));
-    if sealed.len() < 1 + IV_LENGTH + TAG_LENGTH || sealed[0] != ENCRYPTED_V1 {
+    if encrypted.len() < 1 + IV_LENGTH + TAG_LENGTH || encrypted[0] != ENCRYPTED_V1 {
         return refused(vm);
     }
-    let Ok(nonce) = Nonce::try_assume_unique_for_key(&sealed[1..=IV_LENGTH]) else {
+    let Ok(nonce) = Nonce::try_assume_unique_for_key(&encrypted[1..=IV_LENGTH]) else {
         return refused(vm);
     };
-    let mut body = sealed[1 + IV_LENGTH..].to_vec();
+    let mut body = encrypted[1 + IV_LENGTH..].to_vec();
     let opener = context_key(&key, &context)?;
     match opener.open_in_place(nonce, Aad::from(context.as_bytes()), &mut body) {
         Ok(plain) => Ok(Value::ok(Value::bytes(plain.to_vec()))),

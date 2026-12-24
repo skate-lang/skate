@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps"
+description: "`@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps; `decrypt` takes its arguments by name"
 ---
 global g15 current = index.current
 global g16 fewer = index.fewer
@@ -61,11 +61,11 @@ fn index.checked (src/index.sk8) params=2 captures=0 frame=17
    30  Return r5
 
 fn index.opened (src/index.sk8) params=3 captures=0 frame=19
-    ; (with: EncryptionKey, sealed: bytes, context: string) => string
-    ; r0=with r1=sealed r2=context r3=matched r4=data r5=result
+    ; (with: EncryptionKey, encrypted: bytes, context: string) => string
+    ; r0=with r1=encrypted r2=context r3=matched r4=data r5=result
     0  Move r7, r0                          ; 52:21
-    1  Move r8, r1                          ; 52:34
-    2  Move r9, r2                          ; 52:42
+    1  Move r8, r1                          ; 52:46
+    2  Move r9, r2                          ; 52:67
     3  Call r7, @skate.crypto.EncryptionKey.decrypt ; 52:26
     4  Move r3, r7
     5  IsFailure r11, r3                    ; 52:14
@@ -218,7 +218,7 @@ fn index.shown (src/index.sk8) params=1 captures=0 frame=5
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=98
     ; () => { badKey: string, badSecret: string, badStored: string, compare: string, drift: string, encrypted: string, hmacSha1: string, hmacSha256: string, hmacSha512: string, passwords: string, refused: string, setup: string, sha256: string, sha512: string, totpCodes: string, totpReplay: string, totpSecret: integer }
-    ; r0=sha256 r1=sha512 r2=compare r3=passwords r4=sealed r5=again r6=different r7=refused r8=result r9=secret r10=totpCodes r11=at59 r12=arg0 r13=arg1 r14=arg2 r15=arg4 r16=arg3 r17=arg0 r18=arg1 r19=arg2 r20=arg4 r21=arg3 r22=arg0 r23=arg1 r24=arg2 r25=arg4 r26=arg3 r27=arg0 r28=arg1 r29=arg2 r30=arg4 r31=arg3 r32=totpReplay r33=at89 r34=drift r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written
+    ; r0=sha256 r1=sha512 r2=compare r3=passwords r4=encrypted r5=again r6=different r7=refused r8=result r9=secret r10=totpCodes r11=at59 r12=arg0 r13=arg1 r14=arg2 r15=arg4 r16=arg3 r17=arg0 r18=arg1 r19=arg2 r20=arg4 r21=arg3 r22=arg0 r23=arg1 r24=arg2 r25=arg4 r26=arg3 r27=arg0 r28=arg1 r29=arg2 r30=arg4 r31=arg3 r32=totpReplay r33=at89 r34=drift r35=written r36=written r37=written r38=written r39=written r40=written r41=written r42=written r43=written r44=written r45=written r46=written r47=written r48=written r49=written r50=written r51=written
     0  LoadConst r55, "abc"                 ; 95:34
     1  CallNative r55, native bytes_from_text, 1 ; 95:28
     2  Move r53, r55
@@ -295,12 +295,12 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    73  LoadConst r53, " "                   ; 111:12
    74  Call r52, @skate.array.string[].join ; 111:7
    75  Move r3, r52
-   76  LoadGlobal r52, g17 key              ; 113:23
-   77  LoadConst r55, "secret"              ; 113:41
-   78  CallNative r55, native bytes_from_text, 1 ; 113:35
+   76  LoadGlobal r52, g17 key              ; 113:26
+   77  LoadConst r55, "secret"              ; 113:44
+   78  CallNative r55, native bytes_from_text, 1 ; 113:38
    79  Move r53, r55
-   80  LoadConst r54, "users/1"             ; 113:52
-   81  Call r52, @skate.crypto.EncryptionKey.encrypt ; 113:27
+   80  LoadConst r54, "users/1"             ; 113:55
+   81  Call r52, @skate.crypto.EncryptionKey.encrypt ; 113:30
    82  Move r4, r52
    83  LoadGlobal r52, g17 key              ; 114:22
    84  LoadConst r55, "secret"              ; 114:40
@@ -311,37 +311,37 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
    89  Move r5, r52
    90  Eq r52, r4, r5                       ; 115:27
    91  JumpIfFalse r52, -> 94               ; 115:26
-   92  LoadConst r6, "the same"             ; 115:46
+   92  LoadConst r6, "the same"             ; 115:49
    93  Jump -> 95                           ; 115:26
-   94  LoadConst r6, "different"            ; 115:59
+   94  LoadConst r6, "different"            ; 115:62
    95  LoadGlobal r58, g17 key              ; 118:16
    96  Copy r59, r4                         ; 118:21
-   97  LoadConst r60, "users/2"             ; 118:29
+   97  LoadConst r60, "users/2"             ; 118:32
    98  Call r58, index.opened               ; 118:9
    99  Move r54, r58
   100  LoadGlobal r61, g18 otherKey         ; 119:16
   101  Copy r62, r4                         ; 119:26
-  102  LoadConst r63, "users/1"             ; 119:34
+  102  LoadConst r63, "users/1"             ; 119:37
   103  Call r61, index.opened               ; 119:9
   104  Move r55, r61
   105  LoadGlobal r64, g17 key              ; 120:16
   106  Copy r67, r4                         ; 120:29
   107  Call r67, index.changed              ; 120:21
   108  Move r65, r67
-  109  LoadConst r66, "users/1"             ; 120:38
+  109  LoadConst r66, "users/1"             ; 120:41
   110  Call r64, index.opened               ; 120:9
   111  Move r56, r64
   112  LoadGlobal r68, g17 key              ; 121:16
   113  Copy r71, r4                         ; 121:21
-  114  LoadInt r72, 0                       ; 121:34
-  115  Copy r75, r4                         ; 121:37
-  116  Call r75, @skate.bytes.bytes.length  ; 121:44
+  114  LoadInt r72, 0                       ; 121:37
+  115  Copy r75, r4                         ; 121:40
+  116  Call r75, @skate.bytes.bytes.length  ; 121:50
   117  Move r74, r75
-  118  LoadInt r76, 1                       ; 121:53
-  119  SubS64 r73, r74, r76                 ; 121:37
-  120  Call r71, @skate.bytes.bytes.slice   ; 121:28
+  118  LoadInt r76, 1                       ; 121:59
+  119  SubS64 r73, r74, r76                 ; 121:40
+  120  Call r71, @skate.bytes.bytes.slice   ; 121:31
   121  Move r69, r71
-  122  LoadConst r70, "users/1"             ; 121:57
+  122  LoadConst r70, "users/1"             ; 121:63
   123  Call r68, index.opened               ; 121:9
   124  Move r57, r68
   125  MakeArray r52, r54, 4                ; 117:24
@@ -495,13 +495,13 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=98
   273  Move r42, r56
   274  LoadGlobal r62, g17 key              ; 159:29
   275  Copy r63, r4                         ; 159:34
-  276  LoadConst r64, "users/1"             ; 159:42
+  276  LoadConst r64, "users/1"             ; 159:45
   277  Call r62, index.opened               ; 159:22
   278  Move r61, r62
   279  LoadConst r65, ", "                  ; 159:20
   280  ConcatStr r60, r61, r65
-  281  Move r68, r4                         ; 159:56
-  282  Call r68, @skate.bytes.bytes.length  ; 159:63
+  281  Move r68, r4                         ; 159:59
+  282  Call r68, @skate.bytes.bytes.length  ; 159:69
   283  Move r67, r68
   284  ToText r66, r67, s64
   285  ConcatStr r59, r60, r66              ; 159:20

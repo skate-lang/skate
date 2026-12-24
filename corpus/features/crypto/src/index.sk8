@@ -1,4 +1,4 @@
-// feature: `@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps
+// feature: `@skate.crypto`: digests and HMACs with the algorithm named, constant-time comparison, password hashing, encryption bound to a context, and one-time codes for authenticator apps; `decrypt` takes its arguments by name
 // describes: "@skate.crypto.sk8"
 // expect: { badKey: 'this isn\'t an encryption key: it should be 32 bytes in base64, and it\'s 24. Make one with `openssl rand -base64 32`.', badSecret: 'this isn\'t a TOTP secret: it should be 20 bytes, and it\'s 19', badStored: 'this isn\'t a password hash Skate reads: its algorithm isn\'t one this release knows (it reads `pbkdf2-sha512`)', compare: 'true false false', drift: '1 null', encrypted: 'secret, 35 bytes, different', hmacSha1: 'effcdf6ae5eb2fa2d27416d5f184df9c259a7c79', hmacSha256: '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843', hmacSha512: '164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea2505549758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737', passwords: 'correct incorrect incorrect outdated correct', refused: 'refused refused refused refused', setup: 'otpauth://totp/Guest%20book:ann%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Guest%20book', sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', sha512: 'ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f', totpCodes: '287082 081804 050471 005924 279037 353130', totpReplay: '1 null null null', totpSecret: 32 }
 
@@ -47,9 +47,9 @@ constant otherKey = EncryptionKey.parse(
 
 constant opened = (
     with: EncryptionKey,
-    sealed: bytes,
+    encrypted: bytes,
     context: string,
-): string => match (with.decrypt(sealed, context)) {
+): string => match (with.decrypt(encrypted = encrypted, context = context)) {
     InvalidCiphertext => 'refused',
     data: bytes => string(data) ?? panic('the data is text'),
 };
@@ -110,15 +110,15 @@ export constant main = (): {
         checked('Correct Horse', hashPassword(Secret.create('Correct Horse'))),
     ].join(' ');
     // Encrypted twice, the bytes differ; each is 1 + 12 + 6 + 16 = 35 long.
-    constant sealed = key.encrypt(bytes('secret'), 'users/1');
+    constant encrypted = key.encrypt(bytes('secret'), 'users/1');
     constant again = key.encrypt(bytes('secret'), 'users/1');
-    constant different = (sealed == again) ? 'the same' : 'different';
+    constant different = (encrypted == again) ? 'the same' : 'different';
     // Another context, another key, one byte changed, one byte short.
     constant refused = [
-        opened(key, sealed, 'users/2'),
-        opened(otherKey, sealed, 'users/1'),
-        opened(key, changed(sealed), 'users/1'),
-        opened(key, sealed.slice(0, sealed.length - 1), 'users/1'),
+        opened(key, encrypted, 'users/2'),
+        opened(otherKey, encrypted, 'users/1'),
+        opened(key, changed(encrypted), 'users/1'),
+        opened(key, encrypted.slice(0, encrypted.length - 1), 'users/1'),
     ].join(' ');
     // RFC 6238's SHA-1 vectors (seed `12345678901234567890`), six digits.
     constant secret = Totp.parse(Secret.create(bytes('12345678901234567890').toBase32())) ??
@@ -156,7 +156,7 @@ export constant main = (): {
         compare,
         passwords,
         badStored: checked('Correct Horse', '$bcrypt$x$y$z'),
-        encrypted: `{opened(key, sealed, 'users/1')}, {sealed.length} bytes, {different}`,
+        encrypted: `{opened(key, encrypted, 'users/1')}, {encrypted.length} bytes, {different}`,
         refused,
         // 24 bytes in base64: the message gives the length, never the text.
         badKey: keyProblem('AAECAwQFBgcICQoLDA0ODxAREhMUFRYX'),

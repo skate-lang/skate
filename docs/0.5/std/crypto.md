@@ -181,7 +181,7 @@ bytes.
 #### decrypt {#EncryptionKey.decrypt}
 
 ```sk8
-constant decrypt = (self: EncryptionKey, sealed: bytes, context: string): Result<bytes, InvalidCiphertext>
+constant decrypt = (self: EncryptionKey, encrypted: bytes, context: string): Result<bytes, InvalidCiphertext>
 ```
 
 The data that `encrypt` was given, if nothing in the bytes was changed.
