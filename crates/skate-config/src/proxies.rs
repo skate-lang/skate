@@ -65,7 +65,7 @@ pub struct TrustedProxy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProxyKind {
-    /// The addresses of a range: one address when its length is the
+    /// The addresses of a CIDR: one address when its length is the
     /// family's whole width.
     Range(Cidr),
     /// `'unix'`: whatever connects to the server's Unix socket.
@@ -183,8 +183,8 @@ impl List {
     }
 }
 
-/// One entry of a list of addresses and ranges read: an address (one
-/// address, but see [`List::Blocked`]) or a range, by [`Cidr::parse`]'s
+/// One entry of a list of addresses and CIDRs read: an address (one
+/// address, but see [`List::Blocked`]) or a CIDR, by [`Cidr::parse`]'s
 /// rules, and never every address of a family. `Err` is what's wrong
 /// and the line to write instead.
 pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, String)> {
@@ -254,10 +254,10 @@ pub(crate) fn range_entry(text: &str, list: List) -> Result<Cidr, (String, Strin
             };
             return Err((
                 format!(
-                    "`'{text}'` has bits set past its first {length}, so it's an address, not the start of a range"
+                    "`'{text}'` has bits set past its first {length}, so it's an address, not the start of a CIDR"
                 ),
                 format!(
-                    "write the range from its first address, `'{masked}/{length}'`, or the one address, `'{one}'`"
+                    "write the CIDR from its first address, `'{masked}/{length}'`, or the one address, `'{one}'`"
                 ),
             ));
         }
@@ -306,14 +306,14 @@ fn not_an_address(text: &str, address: &str, list: List) -> (String, String) {
     }
     let help = match list {
         List::Proxies => {
-            "write an address, such as `'127.0.0.1'`, a range, such as `'10.0.0.0/8'`, or `'unix'`"
+            "write an address, such as `'127.0.0.1'`, a CIDR, such as `'10.0.0.0/8'`, or `'unix'`"
         }
         List::Blocked => {
             "write a CIDR, such as `'198.51.100.0/24'`, or one address as `'203.0.113.7/32'`"
         }
     };
     let what = match list {
-        List::Proxies => "an IP address or a range",
+        List::Proxies => "an IP address or a CIDR",
         List::Blocked => "a CIDR",
     };
     (format!("`'{text}'` isn't {what}"), help.to_string())

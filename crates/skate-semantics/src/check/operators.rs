@@ -281,7 +281,7 @@ fn builtin_has_hook(kind: &TypeKind, hook: &str) -> bool {
 }
 
 impl Checker<'_> {
-    /// The hooks a type variable's bound requires.
+    /// The hooks a type variable's constraint requires.
     pub(super) fn bound_hooks(&self, param: TypeParamId) -> Vec<String> {
         let Some(&bound) = self.sig.types.bounds.get(&param) else {
             return Vec::new();
@@ -382,7 +382,7 @@ impl Checker<'_> {
                 // A type that lists only hooks: satisfied structurally. A named
                 // type with no hooks either doesn't list hooks, it is an
                 // ordinary type that happens to declare nothing, and
-                // treating it as one made the bound a no-op.
+                // treating it as one made the constraint a no-op.
                 true
             }
             _ => self.sig.types.fits(actual, bound),
@@ -486,7 +486,7 @@ impl Checker<'_> {
         }
     }
 
-    /// A native given a *type* builds a value of it from what the bound
+    /// A native given a *type* builds a value of it from what the constraint
     /// has (`check(value, InvalidBody)` fills `issues` and `truncated`),
     /// since Skate code can't build a `$Failure(…)`. A type with fields
     /// of its own can't be built that way: refused here, where the

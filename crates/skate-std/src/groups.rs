@@ -14,7 +14,7 @@
 //! one is kept until that version is released ([`retire`]), and one a
 //! run made goes when the run ends ([`forget`]), as a `Shared` value
 //! does. A connection leaves its groups when it closes, so a released
-//! version's groups are empty by then; letting go of them is tidying.
+//! version's groups are empty by then; releasing them is tidying.
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -44,12 +44,12 @@ pub const NAME_BYTES: usize = 255;
 const KIND: &str = "ConnectionGroups";
 
 /// Every `ConnectionGroups` kept, by id. Read on every call, written only
-/// when one is made or let go of.
+/// when one is made or released.
 static KEPT: LazyLock<RwLock<HashMap<u64, Arc<Groups>>>> =
     LazyLock::new(|| RwLock::new(HashMap::new()));
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-/// Lets go of these `ConnectionGroups` (see [`crate::end_run`]).
+/// Releases these `ConnectionGroups` (see [`crate::end_run`]).
 pub(crate) fn forget(ids: &[u64]) {
     if ids.is_empty() {
         return;
@@ -75,7 +75,7 @@ pub fn tally() -> skate_hub::Tally {
     tally
 }
 
-/// Lets go of the `ConnectionGroups` among a released version's
+/// Releases the `ConnectionGroups` among a released version's
 /// top-level handles (see [`crate::retire`]).
 pub(crate) fn retire(resources: &[Resource]) {
     let ids: Vec<u64> = resources

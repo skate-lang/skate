@@ -64,7 +64,7 @@ buffer = '256KB'
 
 How long a connection may be silent before the server pings it. If nothing comes from the client for as long again, the server takes the client to be gone and closes the connection.
 
-- **Value:** Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
+- **Value:** Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
 - **Default:** `'30s'`
 - **Where:** `[profiles.<name>.websockets]`. A profile you declare must set it (E0705).
 

@@ -6,11 +6,11 @@ error[E0728]: the routes of `adminPages` need an `AdminContext`, but the routes 
    ╭▸ src/index.sk8:47:51
    │
 47 │ constant pages = Routes.create(Context).addRoutes(adminPages, prefix = '/admin');
-   │                                ┬──────            ━━━━━━━━━━ a table of routes given an `AdminContext`
+   │                                ┬──────            ━━━━━━━━━━ a group of routes given an `AdminContext`
    │                                │
    │                                routes added before any step are given a `Context`
    │
-   ╰ note: `addRoutes` adds a group's routes inside the steps above it, so the group is made for the context they hand on. `requireUser` makes a `UserContext` from a `Context` and `requireAdmin` makes an `AdminContext` from a `UserContext`.
+   ╰ note: `addRoutes` adds a group's routes inside the steps above it, so the group is made for the context they pass on. `requireUser` makes a `UserContext` from a `Context` and `requireAdmin` makes an `AdminContext` from a `UserContext`.
 help: add `requireUser` and `requireAdmin` above it, in this order: `.addStep(requireUser).addStep(requireAdmin).addRoutes(adminPages, prefix = '/admin')`
    ╭╴
 47 │ constant pages = Routes.create(Context).addStep(requireUser).addStep(requireAdmin).addRoutes(adminPages, prefix = '/admin');

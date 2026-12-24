@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`is` and `match` test a record type written inline structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means \"isn't null\""
+description: "`is` and `match` test an anonymous record type structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means \"isn't null\""
 ---
 fn index.matched(point%0: { x: integer } | null): integer {
     return {
@@ -52,7 +52,7 @@ fn index.widened(point%0: { x: integer, y: integer } | null): integer {
 fn index.load(n%0: integer): Result<{ x: integer }, SimpleError> {
     if less(n%0, 1: integer) {
         {
-            return failure(SimpleError { "none" }) @2415
+            return failure(SimpleError { "none" }) @2402
             null
         }
     }

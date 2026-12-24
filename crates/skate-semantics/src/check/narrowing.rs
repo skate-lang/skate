@@ -130,7 +130,7 @@ impl Checker<'_> {
                 });
             }
             // What's left is a type only when the test split a union. When
-            // it took every alternative, nothing is left: `never`, which a
+            // it took every member, nothing is left: `never`, which a
             // read ignores, so an earlier fact can't stand in for it.
             if !hits.is_empty() {
                 let ty = if rest.is_empty() {
@@ -155,8 +155,8 @@ impl Checker<'_> {
         if let TypeKind::Result(..) = self.sig.types.kind(current) {
             return (pattern != current).then_some(pattern);
         }
-        // A record type written inline narrows to itself: the value has
-        // its fields, whichever alternative it is (`Circle`, or a `Json`
+        // An anonymous record type narrows to itself: the value has
+        // its fields, whichever member it is (`Circle`, or a `Json`
         // read as one). Other alternatives of the pattern add the members
         // they fit.
         let shapes: Vec<TypeId> = self

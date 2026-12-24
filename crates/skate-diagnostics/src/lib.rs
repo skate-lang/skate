@@ -231,7 +231,7 @@ impl Diagnostic {
         // release build is safe regardless.
         debug_assert!(
             !(placeholders && applicability == Applicability::Mechanical),
-            "a suggestion with a `{PLACEHOLDER}` placeholder can't be mechanical: {:?}",
+            "a suggestion with a `{PLACEHOLDER}` placeholder can't be safe: {:?}",
             edits
         );
         let applicability = if placeholders {

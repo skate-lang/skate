@@ -29,7 +29,7 @@
 //! should apply it: the assertion is that the edit is well formed, not
 //! that it is safe to apply unasked.
 //!
-//! A suggestion that can't satisfy (3) honestly is waived in
+//! A suggestion that can't satisfy (3) honestly is allowed in
 //! `corpus/features/suggestions-not-applied.txt` with a reason, the way
 //! `coverage.rs` waives an uncovered element.
 
@@ -50,27 +50,27 @@ use skate_diagnostics::{Applicability, Diagnostic, FileId, Level, PLACEHOLDER};
 const FILLER: &str = "placeholder";
 use skate_semantics::{Analysis, Program, Project, analyze};
 
-/// Every project in the corpora, the ones that are turned down
+/// Every project in the corpora, the ones that are refused
 /// included: a rejection is where the suggestions are.
 fn projects() -> Vec<PathBuf> {
     skate_conformance::list_case_folders(&skate_conformance::root().join("corpus"))
 }
 
-/// One line per waiver: `<code> -- <reason>`.
-fn waived() -> BTreeMap<String, String> {
+/// One line per exception: `<code> -- <reason>`.
+fn allowed() -> BTreeMap<String, String> {
     let path = skate_conformance::root().join("corpus/features/suggestions-not-applied.txt");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut waived = BTreeMap::new();
+    let mut allowed = BTreeMap::new();
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if let Some((code, reason)) = line.split_once("--") {
-            waived.insert(code.trim().to_string(), reason.trim().to_string());
+            allowed.insert(code.trim().to_string(), reason.trim().to_string());
         }
     }
-    waived
+    allowed
 }
 
 /// The project's own problems, gathered the way `skate check` gathers
@@ -154,9 +154,9 @@ struct Found {
 
 #[test]
 fn every_suggested_fix_can_be_applied() {
-    let waived = waived();
+    let allowed = allowed();
     let mut failures: Vec<String> = Vec::new();
-    // Which codes were reached, so the waiver file can't go stale.
+    // Which codes were reached, so the exception file can't go stale.
     let mut reached: BTreeSet<String> = BTreeSet::new();
     // Codes whose suggestion holds a placeholder, counted so the
     // number is visible rather than silently excused.
@@ -281,7 +281,7 @@ fn every_suggested_fix_can_be_applied() {
                             }
                         }
                     }
-                    if broke || waived.contains_key(code) {
+                    if broke || allowed.contains_key(code) {
                         continue;
                     }
 
@@ -322,14 +322,14 @@ fn every_suggested_fix_can_be_applied() {
         }
     }
 
-    let stale: Vec<&String> = waived
+    let stale: Vec<&String> = allowed
         .keys()
         .filter(|code| !reached.contains(*code))
         .collect();
     assert!(
         stale.is_empty(),
         "corpus/features/suggestions-not-applied.txt waives {stale:?}, which no case reaches \
-         any more. Delete the line: a waiver for nothing hides the next real one."
+         any more. Delete the line: an exception for nothing hides the next real one."
     );
     if !advisory.is_empty() {
         let shown: Vec<String> = advisory

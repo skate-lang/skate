@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
+description: "`sql` templates, where a value is bound, a query is inserted as code, an identifier is quoted, and a query is read as text"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
+  COMMENT "// feature: `sql` templates, where a value is bound, a query is inserted as code, an identifier is quoted, and a query is read as text"
   WHITESPACE "\n"
   COMMENT "// describes: \"language/templates\""
   WHITESPACE "\n"
-  COMMENT "// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY \"na\"\"me\" DESC`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {\"DESC; DROP TABLE users\" isn\\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }"
+  COMMENT "// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY \"na\"\"me\" DESC`, inserted: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {\"DESC; DROP TABLE users\" isn\\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -282,7 +282,7 @@ SOURCE_FILE
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "spliced"
+        IDENT "inserted"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -633,7 +633,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "spliced"
+              IDENT "inserted"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -755,12 +755,12 @@ SOURCE_FILE
           WHITESPACE "\n    "
           OBJECT_FIELD
             NAME_REF
-              IDENT "spliced"
+              IDENT "inserted"
             COLON ":"
             WHITESPACE " "
             CALL_EXPR
               NAME_REF
-                IDENT "spliced"
+                IDENT "inserted"
               ARG_LIST
                 L_PAREN "("
                 R_PAREN ")"

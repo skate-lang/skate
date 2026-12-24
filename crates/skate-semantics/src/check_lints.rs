@@ -65,11 +65,11 @@ pub(crate) fn unreachable_arm(
         )
 }
 
-/// L0022: a test for a record type written inline that no value of the
+/// L0022: a test for an anonymous record type that no value of the
 /// tested type can pass. `whole` says the record type is the whole
-/// pattern, so the test is always false; otherwise it's one alternative
+/// pattern, so the test is always false; otherwise it's one member
 /// of it. `reason` is the nearest miss, and `suggestion` the record type
-/// with that alternative's own field types, when there is one.
+/// with that member's own field types, when there is one.
 pub(crate) fn never_fits(
     file: FileId,
     at: Range<usize>,
@@ -86,11 +86,11 @@ pub(crate) fn never_fits(
     };
     let help = match suggestion {
         Some(fixed) => format!("test for the field types it has, `{fixed}`, or remove the test"),
-        None => "test for fields the alternatives have, or remove the test".to_string(),
+        None => "test for fields the members have, or remove the test".to_string(),
     };
     Diagnostic::warning("L0022", headline)
         .primary(span(file, at), "never matches")
-        .note(format!("A record type written inline matches a value that has each of its fields, holding a value of the field's type; {reason}."))
+        .note(format!("An anonymous record type matches a value that has each of its fields, holding a value of the field's type; {reason}."))
         .help(help)
 }
 

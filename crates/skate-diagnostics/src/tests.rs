@@ -23,7 +23,7 @@ fn shadowing(files: &mut Files) -> Diagnostic {
         )
 }
 
-/// A missing semicolon: one label and a mechanical insertion.
+/// A missing semicolon: one label and a safe insertion.
 fn missing_semicolon(files: &mut Files) -> Diagnostic {
     let text = "constant answer = 42\nconstant name = 'Skate';\n";
     let file = files.add("src/index.sk8", text);

@@ -1,6 +1,6 @@
 //! What a program can reach, read from its bytecode: the same walk as
-//! `skate_semantics::reach` over the intermediate form, for a `.sk8r`,
-//! which has no intermediate form to read it from. The roots are the
+//! `skate_semantics::reach` over the intermediate representation, for a `.sk8r`,
+//! which has no intermediate representation to read it from. The roots are the
 //! project's own functions (outside `@skate`); from each, every function
 //! an instruction calls, makes a closure of, or reaches through a
 //! top-level constant. A call through a requirement or a hook keeps

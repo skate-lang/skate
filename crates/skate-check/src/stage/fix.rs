@@ -1,4 +1,4 @@
-//! Fix: applies the mechanical fixes validate and lint suggest (from
+//! Fix: applies the safe fixes validate and lint suggest (from
 //! `skate-fix`). It changes files, so it runs only under `--write`.
 
 use std::collections::BTreeMap;

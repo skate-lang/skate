@@ -18,12 +18,12 @@
 //! | a `self` function or getter | `@skate.timestamp.Duration.toIso` |
 //! | a field | `lib.money.Money.cents` |
 //! | a setter | `lib.money.Money.cents.setter` |
-//! | a union alternative | `@skate.http.BodyFormat.'json'` |
+//! | a union member | `@skate.http.BodyFormat.'json'` |
 //! | a hook | `@skate.timestamp.@add(Duration,Duration)` |
 //!
 //! A `self` function is named under its `self` type, since a file may
 //! declare one name for several types. A generic one, `self: $M extends
-//! Message`, is named under its bound (`Message.setHeader`), and a
+//! Message`, is named under its constraint (`Message.setHeader`), and a
 //! structural one under the type as written without spaces
 //! (`$Item[].map`). A hook is named by its operand types, since one file
 //! declares `@add` for several pairs of them. A setter is a part of its
@@ -505,7 +505,8 @@ fn node_key(node: &SyntaxNode) -> (u32, usize) {
     (node.kind() as u32, usize::from(node.text_range().start()))
 }
 
-/// A type declaration's item, and its members' or alternatives'.
+/// A type declaration's item, and its fields' and properties', or its
+/// union's members'.
 fn type_items(
     decl: &SyntaxNode,
     doc_of: &dyn Fn(&SyntaxNode) -> Option<DocText>,
@@ -576,19 +577,19 @@ fn type_items(
             }
         }
         UNION_TYPE => {
-            for alternative in body
+            for member in body
                 .children()
                 .filter(|c| matches!(c.kind(), PATH_TYPE | LITERAL_TYPE))
             {
-                let written = code_text(decl_tokens(&alternative));
+                let written = code_text(decl_tokens(&member));
                 items.push(Item {
                     id: String::new(),
                     path: vec![type_name.clone(), written.replace(' ', "")],
                     kind: ItemKind::Alternative,
                     exported,
                     signature: written,
-                    doc: doc_of(&alternative),
-                    name_range: trimmed_range(&alternative),
+                    doc: doc_of(&member),
+                    name_range: trimmed_range(&member),
                 });
             }
         }
@@ -1152,7 +1153,7 @@ constant helper = (
     }
 
     /// The standard library's items are named the same way: a generic
-    /// `self` function under its bound, a structural one under its type
+    /// `self` function under its constraint, a structural one under its type
     /// as written, hooks by their operands.
     #[test]
     fn standard_library_items_have_ids_too() {

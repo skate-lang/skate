@@ -6,7 +6,7 @@
 //! The fixture stands in for `@skate.qr`, a file nothing else in the
 //! standard library imports, so reading it in that file's place changes
 //! nothing else. It has a `//!` with a recipe under a heading and a
-//! heading below that, a union with a documented alternative, a record
+//! heading below that, a union with a documented member, a record
 //! type with a documented field and a private one, an associated and a
 //! `self` function, a constant, an error type, and `[Name]` links to
 //! items of its own, to a member, and to two other files' items, each

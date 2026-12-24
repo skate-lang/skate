@@ -5,7 +5,7 @@
 //! Every form is written to a file, beside `skate.toml` and named after
 //! the project's directory unless `-o` names another; `-o -` writes to
 //! standard output, to pipe or page a text form. Building goes forward
-//! through the pipeline (source, the intermediate form, bytecode), or
+//! through the pipeline (source, the intermediate representation, bytecode), or
 //! sideways between bytecode's two forms (a `.sk8r` to its listing),
 //! never back: what a later stage drops can't be recovered from it.
 
@@ -20,14 +20,14 @@ use skate_program::{Compiled, LoadError};
 use skate_semantics::Project;
 
 /// Build a project: a bytecode file to serve, or its listing or
-/// intermediate form to read
+/// intermediate representation to read
 ///
 /// By default, compiles the project the current directory belongs to,
 /// and writes `<project>.sk8r` beside its `skate.toml`. `skate serve
 /// <project>.sk8r` runs that file without the source, under the
 /// `skate.toml` built into it. `--emit` chooses what to write instead:
 /// `listing`, the bytecode as text, one instruction per line; or
-/// `intermediate`, the typed form that the checker gives to the
+/// `intermediate`, the typed program that the checker gives to the
 /// compiler. Given a `.sk8r`, writes its listing.
 #[derive(Parser)]
 #[command(
@@ -53,7 +53,7 @@ struct Args {
     output: Option<PathBuf>,
 
     /// Write only this function, and the functions written inside it, to
-    /// a listing or the intermediate form. Give its file and name, as
+    /// a listing or the intermediate representation. Give its file and name, as
     /// the listing does (`index.respond`)
     #[arg(long, value_name = "NAME")]
     only: Option<String>,
@@ -112,7 +112,7 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
         && emit == Emit::Bytecode
     {
         return Err(Stop::Usage(format!(
-            "`--only` writes one function of a listing or of the intermediate form, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only {name}`"
+            "`--only` writes one function of a listing or of the intermediate representation, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only {name}`"
         )));
     }
     let input = &args.input;
@@ -179,10 +179,10 @@ fn from_source(
             input.display()
         )));
     }
-    // A built program carries its `skate.toml` and runs under it, so a
-    // broken setting stops the build rather than the server.
-    // (A project for another Skate is refused below, in a line that says
-    // which to install.)
+    // A built program has its `skate.toml` built into it, and runs under
+    // it, so a broken setting stops the build rather than the server. (A
+    // project for another Skate is refused below, in a line that says which
+    // to install.)
     let read = skate_config::read(&config).map_err(Stop::Failed)?;
     if !read.diagnostics.is_empty() && read.refusal().is_none() {
         skate_cli::report(&read.diagnostics, &read.files, output);
@@ -272,7 +272,7 @@ fn from_bytecode(input: &Path, emit: Emit, only: Option<&str>) -> Result<(Vec<u8
         }
         Emit::Intermediate => {
             return Err(Stop::Usage(format!(
-                "the intermediate form is made from source, and `{name}` is bytecode, which no longer has the types it needs: run `skate build --emit intermediate` in the project it was built from"
+                "the intermediate representation is made from source, and `{name}` is bytecode, which no longer has the types it needs: run `skate build --emit intermediate` in the project it was built from"
             )));
         }
         Emit::Listing => {}

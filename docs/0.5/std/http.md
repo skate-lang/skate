@@ -231,7 +231,7 @@ route. **`.finish()` ends the table**: it checks the table as a whole,
 and returns the [`Router`](#Router) that dispatches requests: `constant pages =
 Routes.create(Context).add(…).add(…).finish();`. Then
 `pages.dispatch(request, response, context)` runs the handler of the
-route that takes the request. Only a `Router` has `dispatch`. If you
+route that matches the request. Only a `Router` has `dispatch`. If you
 pass a `Routes` where a `Router` is needed, `skate check` refuses it
 and suggests `.finish()`. Code outside `@skate.http` can't read the
 fields of either type, so only their own functions can build a table.
@@ -361,14 +361,14 @@ own. The standard library exports no type for it.
 - Steps don't have to come before routes. A step that keeps the
   context's type (`timed`), written below some routes, doesn't cover
   those routes. A step that is generic in its context, `(…, next:
-  Handler<$Context>, context: $Context)`, hands on whatever context
-  it's given. A step written for a `Context` hands on a `Context`, and
+  Handler<$Context>, context: $Context)`, passes on whatever context
+  it's given. A step written for a `Context` passes on a `Context`, and
   E0728 says so for the routes below it.
 - **The handler's `params` come from its route's match of the request
-  that a step hands on.** A step can change the headers or the body.
+  that a step passes on.** A step can change the headers or the body.
   It can also change the path to another path that its route takes,
   and the handler then gets the values from that path. A step that
-  hands on a path its route doesn't match panics, and the panic names
+  passes on a path its route doesn't match panics, and the panic names
   the route and the path. To answer another path, use a redirect.
 - **A request that no route takes runs no step**: it fails immediately
   with `NotFound` or `MethodNotAllowed`, so a 404 doesn't cost a
@@ -445,7 +445,7 @@ conflict are refused as the program loads (E0692), and `GET` answers
 `HEAD`.
 
 - **[`RouteIndex.add`](#RouteIndex.add) takes a method, a [`Route`](#Route), and a value of the
-  router's own**, which is a handler or a place in the router's
+  router's own**, which is a handler or a position in the router's
   arrays. It also takes the line that added the route. The router's
   own `add` reads that line with `SourceLocation.readCaller()`, so a
   conflict points at the app's code.
@@ -1656,7 +1656,7 @@ function of that type is a handler, and you don't construct anything.
 A function that leaves off the context,
 `(request: Request, response: Response)`, is a handler too: the
 context comes last so that a handler that doesn't need it can leave it
-out. A step, which takes the handler it hands on to, writes
+out. A step, which takes the handler it passes on to, writes
 `next: Handler<UserContext>` ([Steps](#steps)).
 
 ### Routes {#Routes}
@@ -1707,7 +1707,7 @@ loads: the server doesn't start, a reload keeps the version that is
 serving, and `skate test` runs no test. Don't finish a group that you
 add with `addRoutes`; finish the table that holds it. The check is
 [`RouteIndex.finish`](#RouteIndex.finish)'s: `finish` adds each route to a
-`RouteIndex<integer>` at its place in the table.
+`RouteIndex<integer>` at its position in the table.
 
 #### add {#Routes.add}
 
@@ -1724,9 +1724,9 @@ conflicts between routes, because `finish` does. If a handler takes a
 context that the steps above it don't make, that's E0728, which names
 the steps that make it.
 
-The handler is given the request that its steps hand on, with its
+The handler is given the request that its steps pass on, with its
 route's values in `params`. A step can change the request's headers or
-body. A step that hands on a request for a path the route doesn't
+body. A step that passes on a request for a path the route doesn't
 match panics, and the panic names the route and the path.
 
 #### addStep {#Routes.addStep}
@@ -1761,7 +1761,7 @@ that conflict across groups as it does within one.
 `prefix` is fixed segments, which start with `/` and don't end with
 one (a parameter, a wildcard, or a group in it is E0765). To add the
 routes at their own paths, leave it out. `group` must be made for
-exactly the context that the steps above hand on (E0728 otherwise),
+exactly the context that the steps above pass on (E0728 otherwise),
 and its routes keep its `checkOrigin`.
 [Groups of routes](#route-groups) has the rules.
 
@@ -1886,7 +1886,7 @@ starting.
 type Router<$Given> = opaque(RouterTable<$Given>)
 ```
 
-A finished table of routes, made by [`Routes.finish`](#Routes.finish). The most specific
+A finished route table, made by [`Routes.finish`](#Routes.finish). The most specific
 route takes a request, whatever order the routes were added in, and no
 two routes conflict. A `GET` route answers `HEAD` too.
 [Routing](#routing) has the rules.
@@ -1938,7 +1938,7 @@ on line 31, prints as
 constant dispatch = (self: Router<$Given>, request: Request, response: Response, context: $Given = {}): Result<Response, Error>
 ```
 
-Runs the handler of the most specific route that takes the request,
+Runs the handler of the most specific route that matches the request,
 inside the steps added above it. It fails with one of these when it
 can't:
 
@@ -1988,7 +1988,7 @@ type RouteIndex<$Value> = opaque(IndexList<$Value>)
 The lookup that a router finds its routes in. Use it to write a router
 of your own: [`Routes`](#Routes) is the router in this file, and it's written on
 a `RouteIndex`. Each route is a method, a [`Route`](#Route), and a value of the
-router's own, `$Value`: a handler, or a place in the router's own
+router's own, `$Value`: a handler, or a position in the router's own
 arrays. `finish` checks the routes for conflicts and makes the
 [`RouteMatcher`](#RouteMatcher). Its `find` gives the value of the most specific route
 that takes a request, by the rules that `Routes` follows
@@ -2314,7 +2314,7 @@ the program chooses how every failure is answered: `respond(request,
 response, context).catch((error) => ok(response.answer(error)))`.
 
 `onStart` runs once per version of the program, in each process. It
-runs after the program's top-level values are computed and
+runs after the program's top-level constants are computed and
 `[limits] shared` is checked, and before the version's first request
 (under `skate serve -d`, before the command returns). It runs under
 the request limits, `[limits] time` and `memory`, and its locks and
@@ -2328,7 +2328,7 @@ top-level `try` does. `skate serve` doesn't start, and a reload keeps
 the version that is already serving. In both cases the log gives the
 error, and where it failed, after "the application's `onStart`
 failed". The check that `skate serve reload` makes can't see this
-failure, as it can't see a top-level value that fails.
+failure, as it can't see a top-level constant that fails.
 
 ## Errors {#errors}
 

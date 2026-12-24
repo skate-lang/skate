@@ -11,7 +11,7 @@
 //! shared.
 //!
 //! For now this covers names: definitions, imports, scopes with no
-//! shadowing, unknown names, cycles between top-level values. Types come
+//! shadowing, unknown names, cycles between top-level constants. Types come
 //! next.
 
 mod builtins;
@@ -806,7 +806,7 @@ fn report_unlowered(
                 .iter()
                 .any(|&(f, at)| f == file && range.contains(&at))
     };
-    // Or by what it uses: a top-level value whose own declaration has an
+    // Or by what it uses: a top-level constant whose own declaration has an
     // error (a route table with a handler the checker couldn't type) has
     // no type to use, so `respond` reading it is poisoned by that error, not
     // by a gap in the compiler. Worked out only for a function nothing

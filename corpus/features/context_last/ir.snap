@@ -39,7 +39,7 @@ fn index.echo(socket%0: WebSocket, state%1: {}, text%2: string): Result<{}, Erro
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add("seen: ", text%2))
         if is_failure(result%3) {
-            return propagate(result%3) @1732
+            return propagate(result%3) @1733
         }
         unwrap_ok(result%3)
     }
@@ -50,7 +50,7 @@ fn index.greet(stream%0: EventStream, state%1: {}): Result<{}, Error> {
     {
         let result%2: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, add("opened ", call @skate.http.EventStream.request(stream%0).url#3.path#3))
         if is_failure(result%2) {
-            return propagate(result%2) @1873
+            return propagate(result%2) @1874
         }
         unwrap_ok(result%2)
     }

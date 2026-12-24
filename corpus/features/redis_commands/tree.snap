@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, an inserted command, and the text form with `?` for each value"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+  COMMENT "// feature: `` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, an inserted command, and the text form with `?` for each value"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.redis.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting \"hello there\" \\'it is\\'', secret: 'SET token ?', spaced: 'SET ? v', spliced: 'SET k ? EX 300 NX' }"
+  COMMENT "// expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', inserted: 'SET k ? EX 300 NX', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting \"hello there\" \\'it is\\'', secret: 'SET token ?', spaced: 'SET ? v' }"
   WHITESPACE "\n"
   COMMENT "//"
   WHITESPACE "\n"
@@ -45,7 +45,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A part of a command, spliced into another as its own words."
+    COMMENT "// A part of a command, inserted into another as its own words."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -326,7 +326,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "spliced"
+              IDENT "inserted"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -710,7 +710,7 @@ SOURCE_FILE
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
-                  IDENT "spliced"
+                  IDENT "inserted"
                 COLON ":"
                 WHITESPACE " "
                 TEMPLATE_LITERAL

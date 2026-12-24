@@ -487,7 +487,7 @@ fn a_failing_build_is_shown_until_fixed_in_the_background() {
     a_failing_build_is_shown_until_fixed(Mode::Background);
 }
 
-/// A build the checker passes whose top-level value stops shows what
+/// A build the checker passes whose top-level constant stops shows what
 /// stopped it and where, in the page and the JSON.
 #[test]
 fn a_top_level_value_that_stops_shows_its_trace() {
@@ -505,7 +505,7 @@ fn a_top_level_value_that_stops_shows_its_trace() {
     );
     let line = server.wait_for("rebuild failed after ", 1);
     assert!(
-        line.starts_with("rebuild failed after src/index.sk8 changed, so every request gets the error page until a save fixes it: computing the top-level values stopped: "),
+        line.starts_with("rebuild failed after src/index.sk8 changed, so every request gets the error page until a save fixes it: computing the top-level constants stopped: "),
         "{line}"
     );
     let page = project.get("/", Some("text/html"));

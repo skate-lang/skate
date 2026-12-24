@@ -224,7 +224,7 @@ fn the_server_is_serving_when_dash_d_returns() {
     eventually("the server to stop", || !alive(pid));
 }
 
-/// A project that doesn't compile, or a top-level value that fails, or an
+/// A project that doesn't compile, or a top-level constant that fails, or an
 /// address in use: `-d` fails, saying why as the foreground would, and
 /// leaves no server and no pid file behind.
 #[test]
@@ -252,7 +252,7 @@ fn a_server_that_cant_start_is_reported_where_it_was_started() {
     let output = project.serve(&["-d"]);
     let stderr = text(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{stderr}");
-    let refusal = "not starting: computing the top-level values stopped: no port configured";
+    let refusal = "not starting: computing the top-level constants stopped: no port configured";
     assert!(stderr.contains(refusal), "{stderr}");
     assert!(stderr.contains("at port (src/index.sk8:1:33)"), "{stderr}");
     let log = project.log();

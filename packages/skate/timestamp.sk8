@@ -1,4 +1,4 @@
-//! Points in time and spans of time: a [Timestamp] is an instant on the
+//! Points in time and durations: a [Timestamp] is an instant on the
 //! UTC timeline, and a [Duration] is a length of time.
 //! `import @skate.timestamp [Duration, Timestamp];`
 //!
@@ -16,11 +16,11 @@
 //! showing a local time), and no `format(pattern)` yet. Those come
 //! together, because formatting a date is incomplete without a zone.
 //!
-//! ## Instants and spans together {#arithmetic}
+//! ## Instants and durations together {#arithmetic}
 //!
-//! `instant + span` and `instant - span` give a `Timestamp`, and
+//! `instant + duration` and `instant - duration` give a `Timestamp`, and
 //! `later - earlier` gives a `Duration`. Spans add, subtract, negate
-//! (`-span`), multiply by an `integer`, and compare. Instants compare
+//! (`-duration`), multiply by an `integer`, and compare. Instants compare
 //! with `<` and `>`. Overflow panics, as for any integer.
 //!
 //! ```sk8
@@ -35,11 +35,11 @@
 //! **In JSON, both are RFC 3339 and ISO 8601 text**, not the number
 //! they hold: `Json.encode(order)` writes
 //! `"2026-11-02T01:39:35.664102Z"` for a `Timestamp` field. In a
-//! template, `{t}` writes `toIso()`, as `{span}` does for a `Duration`.
+//! template, `{t}` writes `toIso()`, as `{duration}` does for a `Duration`.
 //!
-//! ## A span as text {#duration-text}
+//! ## A duration as text {#duration-text}
 //!
-//! **A span as text is read in exactly two forms, and nothing else.**
+//! **A duration as text is read in exactly two forms, and nothing else.**
 //! That's so for [Duration.parse], for a `Duration` field in JSON, and
 //! for a `Duration` in `skate.toml` (a profile parameter, or a setting
 //! such as a timeout).
@@ -66,17 +66,17 @@
 //!   fixed, so write days;
 //! - a `,` as the decimal point, spaces (`3 weeks`), or a `+`;
 //! - a unit that isn't one (`30sec`), or a number with no unit (`14`);
-//! - a span that's too long for the range.
+//! - a duration that's too long for the range.
 //!
 //! The error ([InvalidDuration], which carries no HTTP status) lists
 //! both forms.
 //!
-//! **Written out, a span is ISO 8601 with days as hours** (`PT336H` for
+//! **Written out, a duration is ISO 8601 with days as hours** (`PT336H` for
 //! 14 days, `PT1H30M`, `PT0.25S`, `-PT5M`, `PT0S`), so any reader gets
 //! it back exactly. [Duration.toIso] and JSON give that.
 //!
 //! **A `Duration` in a database column is (later)**, and refused today
-//! (E0416). SQL has no portable type for a span, so store a count
+//! (E0416). SQL has no portable type for a duration, so store a count
 //! (`toSeconds()`) and read it back with [Duration.fromSeconds].
 
 import @skate.errors [InvalidDuration, InvalidTimestamp];
@@ -135,26 +135,26 @@ export constant @compare = (left: Timestamp, right: Timestamp): Ordering => nati
 /// `{t}` in a template writes [Timestamp.toIso].
 export constant @toString = (self: Timestamp): string => native;
 
-/// A span of time. It holds microseconds, like a [Timestamp], so
-/// `later - earlier` is exact. It's signed, because a span can run
+/// A length of time. It holds microseconds, like a [Timestamp], so
+/// `later - earlier` is exact. It's signed, because a duration can run
 /// backwards, and its range is about ±292,000 years. A day is exactly
 /// 24 hours. There is no calendar here, so there are no months or
 /// years, whose length depends on which.
 export type Duration = opaque(s64);
 
-/// A span of `milliseconds`. Exact; a count too large for the range
+/// A duration of `milliseconds`. Exact; a count too large for the range
 /// panics, as integer overflow does.
 export constant Duration.fromMilliseconds = (milliseconds: integer): Duration =>
     Duration(milliseconds * 1_000);
-/// A span of `seconds`, as for [Duration.fromMilliseconds].
+/// A duration of `seconds`, as for [Duration.fromMilliseconds].
 export constant Duration.fromSeconds = (seconds: integer): Duration =>
     Duration(seconds * 1_000_000);
-/// A span of `minutes`, as for [Duration.fromMilliseconds].
+/// A duration of `minutes`, as for [Duration.fromMilliseconds].
 export constant Duration.fromMinutes = (minutes: integer): Duration =>
     Duration(minutes * 60_000_000);
-/// A span of `hours`, as for [Duration.fromMilliseconds].
+/// A duration of `hours`, as for [Duration.fromMilliseconds].
 export constant Duration.fromHours = (hours: integer): Duration => Duration(hours * 3_600_000_000);
-/// A span of `days`, each exactly 24 hours, as for
+/// A duration of `days`, each exactly 24 hours, as for
 /// [Duration.fromMilliseconds].
 export constant Duration.fromDays = (days: integer): Duration => Duration(days * 86_400_000_000);
 
@@ -164,19 +164,19 @@ export constant Duration.fromDays = (days: integer): Duration => Duration(days *
 constant spanOf = (value: Duration): s64 => value;
 constant instantOf = (value: Timestamp): s64 => value;
 
-/// The span in whole milliseconds, rounded toward zero.
+/// The duration in whole milliseconds, rounded toward zero.
 export constant toMilliseconds = (self: Duration): integer => spanOf(self).divideWhole(1_000);
-/// The span in whole seconds, rounded toward zero.
+/// The duration in whole seconds, rounded toward zero.
 export constant toSeconds = (self: Duration): integer => spanOf(self).divideWhole(1_000_000);
-/// The span in whole minutes, rounded toward zero.
+/// The duration in whole minutes, rounded toward zero.
 export constant toMinutes = (self: Duration): integer => spanOf(self).divideWhole(60_000_000);
-/// The span in whole hours, rounded toward zero:
+/// The duration in whole hours, rounded toward zero:
 /// `Duration.fromMinutes(90).toHours()` is `1`.
 export constant toHours = (self: Duration): integer => spanOf(self).divideWhole(3_600_000_000);
-/// The span in whole days of 24 hours, rounded toward zero.
+/// The duration in whole days of 24 hours, rounded toward zero.
 export constant toDays = (self: Duration): integer => spanOf(self).divideWhole(86_400_000_000);
 
-/// Reads a span written as text, in exactly one of two forms. Anything
+/// Reads a duration written as text, in exactly one of two forms. Anything
 /// else fails with an error that lists both:
 ///
 /// - the short form: an optional `-`, then parts of a whole number and
@@ -194,36 +194,36 @@ export constant toDays = (self: Duration): integer => spanOf(self).divideWhole(8
 /// same rules (the documentation of `@skate.timestamp` has every one).
 export constant Duration.parse = (text: string): Result<Duration, InvalidDuration> => native;
 
-/// The span as ISO 8601 text, with days written as hours so that any
+/// The duration as ISO 8601 text, with days written as hours so that any
 /// reader gets it back exactly: `'PT336H'` for 14 days, `'PT1H30M'`,
 /// `'PT0.25S'`, `'-PT5M'`, `'PT0S'`. A text template shows this, and
 /// JSON holds it.
 export constant toIso = (self: Duration): string => native;
 
-/// `{span}` in a template writes [Duration.toIso].
+/// `{duration}` in a template writes [Duration.toIso].
 export constant @toString = (self: Duration): string => self.toIso();
 
-/// `instant + span`: the instant `span` later (earlier, for a negative
-/// span). Overflow panics, as for any integer.
+/// `instant + duration`: the instant `duration` later (earlier, for a negative
+/// duration). Overflow panics, as for any integer.
 export constant @add = (left: Timestamp, right: Duration): Timestamp =>
     Timestamp(instantOf(left) + spanOf(right));
-/// `span + span`: the two spans together.
+/// `duration + duration`: the two durations together.
 export constant @add = (left: Duration, right: Duration): Duration =>
     Duration(spanOf(left) + spanOf(right));
-/// `instant - span`: the instant `span` earlier.
+/// `instant - duration`: the instant `duration` earlier.
 export constant @subtract = (left: Timestamp, right: Duration): Timestamp =>
     Timestamp(instantOf(left) - spanOf(right));
-/// `later - earlier`: the span between two instants, exact, and
+/// `later - earlier`: the duration between two instants, exact, and
 /// negative when `left` is the earlier one.
 export constant @subtract = (left: Timestamp, right: Timestamp): Duration =>
     Duration(instantOf(left) - instantOf(right));
-/// `span - span`: the difference between two spans.
+/// `duration - duration`: the difference between two durations.
 export constant @subtract = (left: Duration, right: Duration): Duration =>
     Duration(spanOf(left) - spanOf(right));
-/// `span * count`: the span `count` times over.
+/// `duration * count`: the duration `count` times over.
 export constant @multiply = (left: Duration, right: integer): Duration =>
     Duration(spanOf(left) * right);
-/// `-span`: the span running the other way.
+/// `-duration`: the duration running the other way.
 export constant @negate = (value: Duration): Duration => Duration(-spanOf(value));
 /// Spans are ordered, shortest (most negative) first.
 export constant @compare = (left: Duration, right: Duration): Ordering =>

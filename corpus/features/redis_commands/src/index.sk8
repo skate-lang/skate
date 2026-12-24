@@ -1,6 +1,6 @@
-// feature: `` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value
+// feature: `` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, an inserted command, and the text form with `?` for each value
 // describes: "@skate.redis.sk8"
-// expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting "hello there" \'it is\'', secret: 'SET token ?', spaced: 'SET ? v', spliced: 'SET k ? EX 300 NX' }
+// expect: { array: 'DEL ? ? ?', bytes: 'SET page:? ? EX 300', empty: 'DEL', escaped: 'SET braces {x}', inserted: 'SET k ? EX 300 NX', joined: 'INCR rate:?:?', lines: 'HSET profile:? name ? visits ?', numbers: 'ZADD board ? ? ? ?', quoted: 'SET greeting "hello there" \'it is\'', secret: 'SET token ?', spaced: 'SET ? v' }
 //
 // What a command's arguments are, byte for byte, is in
 // `skate-program`'s `tests/redis.rs`. Sending commands and reading
@@ -10,7 +10,7 @@
 
 import @skate.redis [redis, RedisCommand];
 
-// A part of a command, spliced into another as its own words.
+// A part of a command, inserted into another as its own words.
 constant expiry = redis`EX 300`;
 
 // The arguments the Rust tests read back, byte for byte: a key with a
@@ -33,7 +33,7 @@ export constant main = (): {
     quoted: string,
     secret: string,
     spaced: string,
-    spliced: string,
+    inserted: string,
 } => {
     constant path = '/about us';
     constant body = bytes.fromHex('00ff7f800a0d20') ?? panic('hex');
@@ -55,7 +55,7 @@ export constant main = (): {
         array: `{redis`DEL {keys}`}`,
         empty: `{redis`DEL {none}`}`,
         quoted: `{redis`SET greeting "hello there" 'it is'`}`,
-        spliced: `{redis`SET k {visitor} {expiry} NX`}`,
+        inserted: `{redis`SET k {visitor} {expiry} NX`}`,
         numbers: `{redis`ZADD board {score} {big} {price} {id}`}`,
         joined: `{redis`INCR rate:{visitor}:{minute}`}`,
         // A space in a value doesn't split it: still one argument.

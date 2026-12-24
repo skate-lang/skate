@@ -3,12 +3,12 @@
 //!
 //! On SIGHUP the server reads `skate.toml` again (or the `.sk8r`, with
 //! the one built into it), compiles the project and computes the
-//! top-level values on a thread of its own, off the request path, and
+//! top-level constants on a thread of its own, off the request path, and
 //! runs the new version's `onStart`. If that works, new requests run on
 //! the new version while the ones already running finish on the old
 //! one, which releases its constants and connections once its last
 //! request has ended. If the reload fails (an error in the code or the
-//! settings, a top-level value that fails, constants over `[limits]
+//! settings, a top-level constant that fails, constants over `[limits]
 //! shared`, an `onStart` that fails), the old version keeps serving and
 //! the log says why. A `skate.toml` that changes a setting the server
 //! reads only as it starts ([`fixed`]) is refused the same way, and the
@@ -278,7 +278,7 @@ fn connections(count: usize) -> String {
     format!("{shown} {what}")
 }
 
-/// Lets go of what version `number` registered while it loaded (its
+/// Releases what version `number` registered while it loaded (its
 /// top level, its `onStart`), when it won't serve: quietly, since it
 /// never ran.
 fn forget(number: u64) {
@@ -308,7 +308,7 @@ pub(crate) enum CodeError {
 
 /// Compiles the project as the server does (or takes the `.sk8r`'s
 /// program), and checks this Skate can run it and that it has an `app`
-/// to serve: everything short of computing the top-level values.
+/// to serve: everything short of computing the top-level constants.
 pub(crate) fn compile(
     source: Source,
     natives: &skate_vm::NativeTable,
@@ -338,7 +338,7 @@ struct Serving {
     number: u64,
     code: String,
     profile: Profile,
-    /// Set as a reload replaces it, so it lets go of its resources once
+    /// Set as a reload replaces it, so it releases its resources once
     /// its last request ends (and not when the server stops).
     replaced: Arc<AtomicBool>,
 }
@@ -527,7 +527,7 @@ impl Reloader {
         let reloader = Arc::clone(self);
         let spawned = std::thread::Builder::new()
             .name("skate-reload".into())
-            // As a worker's: computing the top-level values nests as a
+            // As a worker's: computing the top-level constants nests as a
             // request does.
             .stack_size(16 * 1024 * 1024)
             .spawn(move || {
@@ -726,7 +726,7 @@ impl Reloader {
             forget(number);
             match error {
                 LoadError::Refused { diagnostics, files } => Failure::diagnostics(
-                    "computing the top-level values stopped",
+                    "computing the top-level constants stopped",
                     diagnostics,
                     files,
                 ),
@@ -736,7 +736,7 @@ impl Reloader {
                     Failure {
                         detail,
                         ..Failure::failed(format!(
-                            "computing the top-level values stopped: {first}"
+                            "computing the top-level constants stopped: {first}"
                         ))
                     }
                 }
@@ -826,7 +826,7 @@ impl Reloader {
         let settings = live_changes(&serving.profile, &profile);
         changed.extend(&settings);
         let what = if changed.is_empty() {
-            "only the top-level values were computed again, and nothing else changed".to_string()
+            "only the top-level constants were computed again, and nothing else changed".to_string()
         } else {
             format!("changed: {}", changed.join(", "))
         };
@@ -850,14 +850,14 @@ impl Reloader {
         let old = self.current.replace(Box::new(program));
         // Its `onStart` returned `ok`: what it registered goes live, and
         // both versions' timers and subscriptions run until the old one
-        // is let go of.
+        // is released.
         self.versions.serving(number, &self.current.handler());
         skate_std::timers::go_live(number);
         skate_std::channel::serve::serving(number);
         skate_std::channel::serve::go_live(number);
         // The old version's WebSockets are closed 1012, spread out, each
         // after its event in flight, their `onClose` on the old version,
-        // which is let go of once the last has gone (decisions:
+        // which is released once the last has gone (decisions:
         // *WebSockets and pub/sub*, 18). Counted before the first goes,
         // so the line comes before what each `onClose` logs.
         let closing = self.current.close_version(serving.number);

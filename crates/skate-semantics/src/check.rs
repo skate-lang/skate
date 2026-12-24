@@ -1,4 +1,4 @@
-//! Checks function bodies and top-level values against the signatures,
+//! Checks function bodies and top-level constants against the signatures,
 //! and lowers them to the IR as it goes.
 //!
 //! Checking is bidirectional and local: an expression is checked against
@@ -63,7 +63,7 @@ pub(crate) struct Checked {
     pub expr_types: Vec<(FileId, Range<usize>, TypeId)>,
 }
 
-/// A top-level value's type while bodies are checked.
+/// A top-level constant's type while bodies are checked.
 #[derive(Clone, Copy)]
 pub(crate) enum GlobalState {
     Pending,
@@ -90,7 +90,7 @@ struct Frame {
     prelude: Vec<Stmt>,
     /// Error types an unannotated lambda can fail with (`fail`, `try`).
     errors: Vec<TypeId>,
-    /// A top-level value's initialiser: it may fail with any error.
+    /// A top-level constant's initialiser: it may fail with any error.
     top_level: bool,
     /// The top-level definition being checked.
     def: Option<DefId>,
@@ -872,7 +872,7 @@ impl Checker<'_> {
         block
     }
 
-    /// The type of a top-level value, checking its initialiser the first
+    /// The type of a top-level constant, checking its initialiser the first
     /// time it's needed.
     fn global_type(&mut self, id: DefId) -> TypeId {
         match self.global_states.get(&id).copied() {
@@ -1145,7 +1145,7 @@ impl Checker<'_> {
         Some((id, local.ty, captured))
     }
 
-    /// Whether the code being checked is a top-level value's initialiser,
+    /// Whether the code being checked is a top-level constant's initialiser,
     /// where only declarations stand: no statements.
     fn at_top_level(&self) -> bool {
         self.frames.last().is_some_and(|frame| frame.top_level)
@@ -7772,7 +7772,7 @@ impl Checker<'_> {
         let params = self.sig.types.decl(decl).params.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
         // The expected type may be the type itself or, since there is no
-        // `T?`, one alternative of a union with `null`. A union of two
+        // `T?`, one member of a union with `null`. A union of two
         // instantiations (`Page<User> | Page<Order>`) doesn't say which
         // this is, so the value's own fields do.
         if let Some(expected) = expected {

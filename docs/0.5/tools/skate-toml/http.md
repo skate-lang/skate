@@ -49,13 +49,13 @@ The server logs the refusal, with the client, like its other refusals before `on
 
 This list is for the addresses that a person decided to refuse. In a comment beside each one, you can say why and since when. If a block should end by itself, for example after too many failed sign-ins, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)).
 
-Each entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703):
+Each entry is read as [`Cidr.parse`](../../std/network.md#cidrs) reads one. **Refused** (E0703):
 
 - **A bare address**, because an entry is a CIDR. Write one IPv4 address with `/32`, and one IPv6 address with `/128`. For a bare IPv6 address, the fix offers its `/64`, because a client is usually given the whole `/64` and can move to the next address at will.
 - Anything else that isn't a CIDR (with the entry to write instead), or that has bits set past its length.
 - An IPv4-mapped address (`::ffff:192.0.2.1`), which the server reads as IPv4.
 - **`0.0.0.0/0` and `::/0`**, which would refuse everyone.
-- A range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`). It would refuse every client behind the proxy, or the proxy itself.
+- A CIDR that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`). It would refuse every client behind the proxy, or the proxy itself.
 
 - **Value:** A list of text, each a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'` or `'2001:db8::7/128'`.
 - **Default:** `[]`
@@ -68,18 +68,18 @@ blockedCidrs = ['198.51.100.0/24']
 
 ## trustedProxies {#trustedProxies}
 
-The proxies in front of this server, such as nginx: addresses (`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever connects to the server's own Unix socket. When a request comes from one of them, the server reads its client from `forwardedHeader`, right to left, skipping the proxies, and its scheme is `scheme`. From any other peer, the server ignores the header, because anyone can write it: the client is the peer, and over a Unix socket there is none. Needs `forwardedHeader` and `scheme`.
+The proxies in front of this server, such as nginx: addresses (`'127.0.0.1'`), CIDRs (`'10.0.0.0/8'`), or `'unix'` for whatever connects to the server's own Unix socket. When a request comes from one of them, the server reads its client from `forwardedHeader`, right to left, skipping the proxies, and its scheme is `scheme`. From any other peer, the server ignores the header, because anyone can write it: the client is the peer, and over a Unix socket there is none. Needs `forwardedHeader` and `scheme`.
 
 With [`forwardedHeader`](#forwardedHeader), this setting says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). `trustedProxies`, `forwardedHeader`, and `scheme` are per profile only, because each deployment has its own proxies in front of the server. Under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.
 
 Skate refuses these, and gives the entry to write instead (E0703):
 
-- anything that isn't an address, a range, or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`);
+- anything that isn't an address, a CIDR, or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`);
 - **`0.0.0.0/0` and `::/0`**, which would let anyone name the client.
 
 It also refuses `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without `trustedProxies` (E0768), and gives the line to add.
 
-- **Value:** A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`), or `'unix'`.
+- **Value:** A list of text, each an address (`'127.0.0.1'`), a CIDR (`'10.0.0.0/8'`, `'fd00::/8'`), or `'unix'`.
 - **Default:** `[]`
 - **Where:** `[profiles.<name>.http]`. Optional in a profile you declare.
 

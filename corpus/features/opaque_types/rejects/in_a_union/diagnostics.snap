@@ -8,5 +8,5 @@ error[E0320]: a union can't mix `Stamp` and `Ticket`
 20 │ type Either = { which: Stamp | Ticket };
    │                        ━━━━━━━━━━━━━━ these can't share a union
    │
-   ├ note: `Stamp` is an opaque type, and a running program sees only the `integer` it holds. `is` and `match` couldn't tell it from the other alternative, so they could take the wrong arm without saying so. The only union an opaque type can be in is `Stamp | null`.
-   ╰ help: put each alternative in a record type of its own (`type Stamped = { at: Stamp };`) and make the union of those, or keep them in separate fields
+   ├ note: `Stamp` is an opaque type, and a running program sees only the `integer` it holds. `is` and `match` couldn't tell it from the other member, so they could take the wrong arm without saying so. The only union an opaque type can be in is `Stamp | null`.
+   ╰ help: put each member in a record type of its own (`type Stamped = { at: Stamp };`) and make the union of those, or keep them in separate fields

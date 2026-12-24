@@ -77,7 +77,7 @@ queue.capacity = 256
 
 How long a request may wait for a worker. The server answers a request that waited longer with 503, without running it. A timer that falls due and a channel's delivery to a subscriber wait in the same queue for as long as it takes. Neither is refused, because each has to run.
 
-- **Value:** Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
+- **Value:** Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
 - **Default:** `'10s'`
 - **Where:** `[profiles.<name>.server]`. A profile you declare must set it (E0705).
 
@@ -120,7 +120,7 @@ connections.maximum = 1024
 
 How long the server waits for a client to read what it's sending. If the client reads nothing for this long, the server closes the connection.
 
-- **Value:** Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
+- **Value:** Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
 - **Default:** `'30s'`
 - **Where:** `[profiles.<name>.server]`. A profile you declare must set it (E0705).
 
@@ -133,7 +133,7 @@ connections.stall = '30s'
 
 On shutdown, how long the server lets running and waiting requests finish before it stops anyway.
 
-- **Value:** Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
+- **Value:** Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
 - **Default:** `'30s'`
 - **Where:** `[profiles.<name>.server]`. A profile you declare must set it (E0705).
 

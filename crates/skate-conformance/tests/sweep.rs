@@ -507,7 +507,7 @@ fn list_predicates() -> BTreeSet<String> {
     found
 }
 
-/// One line per waiver: `<name> -- <reason>`.
+/// One line per exception: `<name> -- <reason>`.
 fn read_waivers() -> BTreeMap<String, String> {
     let path = skate_conformance::root().join("corpus/features/sweep-waivers.txt");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
@@ -815,7 +815,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     assert!(
         uncovered.is_empty(),
         "these `TypeKind` variants have no value in the sweep: {}\n\n\
-         Add one to `VALUES`, or waive it in corpus/features/sweep-waivers.txt with a \
+         Add one to `VALUES`, or allow it in corpus/features/sweep-waivers.txt with a \
          reason. A kind nothing exercises is a kind the next bug hides in.",
         uncovered.join(", ")
     );
@@ -827,7 +827,7 @@ fn every_guarded_operation_meets_every_kind_of_type() {
     assert!(
         unexercised.is_empty(),
         "these refusal predicates have no operation in the sweep: {}\n\n\
-         Add one to `OPERATIONS`, or waive it in corpus/features/sweep-waivers.txt with a \
+         Add one to `OPERATIONS`, or allow it in corpus/features/sweep-waivers.txt with a \
          reason. A predicate nothing calls through is a predicate nobody is checking.",
         unexercised.join(", ")
     );

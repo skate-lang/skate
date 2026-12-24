@@ -12,7 +12,7 @@ fn check(text: &str) -> (Config, String) {
 }
 
 /// `text` read by Skate `running`: its diagnostics' codes and the file
-/// with every mechanical fix applied.
+/// with every safe fix applied.
 fn read_as(text: &str, running: &str) -> (Vec<String>, String) {
     let mut files = Files::new();
     let file = files.add(FILE_NAME, text);
@@ -24,7 +24,7 @@ fn read_as(text: &str, running: &str) -> (Vec<String>, String) {
     (codes, texts.remove(&file).expect("the text"))
 }
 
-/// The mechanical fixes applied, as `skate check --write` applies them
+/// The safe fixes applied, as `skate check --write` applies them
 /// (`skate-fix` depends on this crate, so not through it).
 fn skate_fix_apply(
     texts: &mut std::collections::BTreeMap<FileId, String>,
@@ -2072,7 +2072,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
         ("localhost", "is a host name", "`'127.0.0.1'` and `'::1'`"),
         (
             "nginx.internal",
-            "isn't an IP address or a range",
+            "isn't an IP address or a CIDR",
             "'10.0.0.0/8'",
         ),
         ("127.0.0.1:80", "has a port", "`'127.0.0.1'`"),
@@ -2124,7 +2124,7 @@ fn a_trusted_proxy_that_isnt_an_address_or_a_range_is_refused() {
     );
     let (_, problems) = check(&proxy_settings("trustedProxies = [8080]\n"));
     assert!(
-        problems.starts_with("error[E0702]: `trustedProxies` is an address or range in quotes"),
+        problems.starts_with("error[E0702]: `trustedProxies` is an address or a CIDR in quotes"),
         "{problems}"
     );
 }
@@ -2331,7 +2331,7 @@ fn blocked_cidrs_are_read_and_added_to_by_a_profile() {
         ),
         (
             "198.51.100.7/24",
-            "`'198.51.100.7/24'` has bits set past its first 24, so it's an address, not the start of a range",
+            "`'198.51.100.7/24'` has bits set past its first 24, so it's an address, not the start of a CIDR",
         ),
         (
             "::ffff:192.0.2.1",

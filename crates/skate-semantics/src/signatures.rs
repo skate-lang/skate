@@ -1389,7 +1389,7 @@ fn invalid_union(
             )
         } else {
             format!(
-                "`{shown}` is an opaque type, and a running program sees only the `{held}` it holds. `is` and `match` couldn't tell it from the other alternative, so they could take the wrong arm without saying so. The only union an opaque type can be in is `{shown} | null`."
+                "`{shown}` is an opaque type, and a running program sees only the `{held}` it holds. `is` and `match` couldn't tell it from the other member, so they could take the wrong arm without saying so. The only union an opaque type can be in is `{shown} | null`."
             )
         };
         return Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
@@ -1401,14 +1401,14 @@ fn invalid_union(
                 )
             } else {
                 format!(
-                    "put each alternative in a record type of its own (`type Stamped = {{ at: {shown} }};`) and make the union of those, or keep them in separate fields"
+                    "put each member in a record type of its own (`type Stamped = {{ at: {shown} }};`) and make the union of those, or keep them in separate fields"
                 )
             });
     }
     Diagnostic::error("E0320", format!("a union can't mix `{a}` and `{b}`"))
         .primary(span(file, trimmed_range(node)), "these can't share a union")
         .note("A union is literals of one kind (`'paid' | 'refunded'`), or named record types (`Circle | Square`); any type can also be `| null`. Values of other mixes can't be told apart reliably with `is` and `match`.")
-        .help("give each alternative a named record type, such as `type Amount = { value: integer };`, and make the union of those")
+        .help("give each member a named record type, such as `type Amount = { value: integer };`, and make the union of those")
 }
 
 impl Signatures {

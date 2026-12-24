@@ -1096,7 +1096,7 @@ fn pair_shapes(
     }
 }
 
-/// Whether some path could take two of these shapes: one pattern's, as
+/// Whether some path could match two of these shapes: one pattern's, as
 /// [`Pattern::shapes`] gives them. Most patterns' shapes can't
 /// (`/posts{/:slug}?` is one segment or two); `/docs{/v1}?/*`'s can.
 pub fn shapes_overlap(shapes: &[Vec<Segment>]) -> bool {

@@ -36,7 +36,7 @@ buffer = '256KB'
 
 How long a stream may go with nothing sent before the server sends a comment line, which the browser ignores. This stops a proxy from closing the stream as idle, and finds a client that has gone.
 
-- **Value:** Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
+- **Value:** Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`.
 - **Default:** `'30s'`
 - **Where:** `[profiles.<name>.eventStreams]`. A profile you declare must set it (E0705).
 

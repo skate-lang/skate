@@ -6,7 +6,7 @@ import @skate.timestamp [Timestamp, Duration];
 
 Needs no [grants](../tools/grants.md).
 
-Points in time and spans of time: a [`Timestamp`](#Timestamp) is an instant on the
+Points in time and durations: a [`Timestamp`](#Timestamp) is an instant on the
 UTC timeline, and a [`Duration`](#Duration) is a length of time.
 `import @skate.timestamp [Duration, Timestamp];`
 
@@ -28,11 +28,11 @@ together, because formatting a date is incomplete without a zone.
 
 ## Recipes {#recipes}
 
-#### Instants and spans together {#arithmetic}
+#### Instants and durations together {#arithmetic}
 
-`instant + span` and `instant - span` give a `Timestamp`, and
+`instant + duration` and `instant - duration` give a `Timestamp`, and
 `later - earlier` gives a `Duration`. Spans add, subtract, negate
-(`-span`), multiply by an `integer`, and compare. Instants compare
+(`-duration`), multiply by an `integer`, and compare. Instants compare
 with `<` and `>`. Overflow panics, as for any integer.
 
 ```sk8
@@ -47,11 +47,11 @@ assert(start < end);
 **In JSON, both are RFC 3339 and ISO 8601 text**, not the number
 they hold: `Json.encode(order)` writes
 `"2026-11-02T01:39:35.664102Z"` for a `Timestamp` field. In a
-template, `{t}` writes `toIso()`, as `{span}` does for a `Duration`.
+template, `{t}` writes `toIso()`, as `{duration}` does for a `Duration`.
 
-#### A span as text {#duration-text}
+#### A duration as text {#duration-text}
 
-**A span as text is read in exactly two forms, and nothing else.**
+**A duration as text is read in exactly two forms, and nothing else.**
 That's so for [`Duration.parse`](#Duration.parse), for a `Duration` field in JSON, and
 for a `Duration` in `skate.toml` (a profile parameter, or a setting
 such as a timeout).
@@ -78,17 +78,17 @@ such as a timeout).
   fixed, so write days;
 - a `,` as the decimal point, spaces (`3 weeks`), or a `+`;
 - a unit that isn't one (`30sec`), or a number with no unit (`14`);
-- a span that's too long for the range.
+- a duration that's too long for the range.
 
 The error ([`InvalidDuration`](errors.md#InvalidDuration), which carries no HTTP status) lists
 both forms.
 
-**Written out, a span is ISO 8601 with days as hours** (`PT336H` for
+**Written out, a duration is ISO 8601 with days as hours** (`PT336H` for
 14 days, `PT1H30M`, `PT0.25S`, `-PT5M`, `PT0S`), so any reader gets
 it back exactly. [`Duration.toIso`](#Duration.toIso) and JSON give that.
 
 **A `Duration` in a database column is (later)**, and refused today
-(E0416). SQL has no portable type for a span, so store a count
+(E0416). SQL has no portable type for a duration, so store a count
 (`toSeconds()`) and read it back with [`Duration.fromSeconds`](#Duration.fromSeconds).
 
 ## Types {#types}
@@ -216,8 +216,8 @@ constant @toString = (self: Timestamp): string
 constant @add = (left: Timestamp, right: Duration): Timestamp
 ```
 
-`instant + span`: the instant `span` later (earlier, for a negative
-span). Overflow panics, as for any integer.
+`instant + duration`: the instant `duration` later (earlier, for a negative
+duration). Overflow panics, as for any integer.
 
 #### @subtract(Timestamp,Duration) {#@subtract(Timestamp,Duration)}
 
@@ -225,7 +225,7 @@ span). Overflow panics, as for any integer.
 constant @subtract = (left: Timestamp, right: Duration): Timestamp
 ```
 
-`instant - span`: the instant `span` earlier.
+`instant - duration`: the instant `duration` earlier.
 
 #### @subtract(Timestamp,Timestamp) {#@subtract(Timestamp,Timestamp)}
 
@@ -233,7 +233,7 @@ constant @subtract = (left: Timestamp, right: Duration): Timestamp
 constant @subtract = (left: Timestamp, right: Timestamp): Duration
 ```
 
-`later - earlier`: the span between two instants, exact, and
+`later - earlier`: the duration between two instants, exact, and
 negative when `left` is the earlier one.
 
 ### Duration {#Duration}
@@ -242,8 +242,8 @@ negative when `left` is the earlier one.
 type Duration = opaque(s64)
 ```
 
-A span of time. It holds microseconds, like a [`Timestamp`](#Timestamp), so
-`later - earlier` is exact. It's signed, because a span can run
+A length of time. It holds microseconds, like a [`Timestamp`](#Timestamp), so
+`later - earlier` is exact. It's signed, because a duration can run
 backwards, and its range is about ±292,000 years. A day is exactly
 24 hours. There is no calendar here, so there are no months or
 years, whose length depends on which.
@@ -254,7 +254,7 @@ years, whose length depends on which.
 constant Duration.fromMilliseconds = (milliseconds: integer): Duration
 ```
 
-A span of `milliseconds`. Exact; a count too large for the range
+A duration of `milliseconds`. Exact; a count too large for the range
 panics, as integer overflow does.
 
 #### Duration.fromSeconds {#Duration.fromSeconds}
@@ -263,7 +263,7 @@ panics, as integer overflow does.
 constant Duration.fromSeconds = (seconds: integer): Duration
 ```
 
-A span of `seconds`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
+A duration of `seconds`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
 
 #### Duration.fromMinutes {#Duration.fromMinutes}
 
@@ -271,7 +271,7 @@ A span of `seconds`, as for [`Duration.fromMilliseconds`](#Duration.fromMillisec
 constant Duration.fromMinutes = (minutes: integer): Duration
 ```
 
-A span of `minutes`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
+A duration of `minutes`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
 
 #### Duration.fromHours {#Duration.fromHours}
 
@@ -279,7 +279,7 @@ A span of `minutes`, as for [`Duration.fromMilliseconds`](#Duration.fromMillisec
 constant Duration.fromHours = (hours: integer): Duration
 ```
 
-A span of `hours`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
+A duration of `hours`, as for [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
 
 #### Duration.fromDays {#Duration.fromDays}
 
@@ -287,7 +287,7 @@ A span of `hours`, as for [`Duration.fromMilliseconds`](#Duration.fromMillisecon
 constant Duration.fromDays = (days: integer): Duration
 ```
 
-A span of `days`, each exactly 24 hours, as for
+A duration of `days`, each exactly 24 hours, as for
 [`Duration.fromMilliseconds`](#Duration.fromMilliseconds).
 
 #### Duration.parse {#Duration.parse}
@@ -296,7 +296,7 @@ A span of `days`, each exactly 24 hours, as for
 constant Duration.parse = (text: string): Result<Duration, InvalidDuration>
 ```
 
-Reads a span written as text, in exactly one of two forms. Anything
+Reads a duration written as text, in exactly one of two forms. Anything
 else fails with an error that lists both:
 
 - the short form: an optional `-`, then parts of a whole number and
@@ -319,7 +319,7 @@ same rules (the documentation of `@skate.timestamp` has every one).
 constant toMilliseconds = (self: Duration): integer
 ```
 
-The span in whole milliseconds, rounded toward zero.
+The duration in whole milliseconds, rounded toward zero.
 
 #### toSeconds {#Duration.toSeconds}
 
@@ -327,7 +327,7 @@ The span in whole milliseconds, rounded toward zero.
 constant toSeconds = (self: Duration): integer
 ```
 
-The span in whole seconds, rounded toward zero.
+The duration in whole seconds, rounded toward zero.
 
 #### toMinutes {#Duration.toMinutes}
 
@@ -335,7 +335,7 @@ The span in whole seconds, rounded toward zero.
 constant toMinutes = (self: Duration): integer
 ```
 
-The span in whole minutes, rounded toward zero.
+The duration in whole minutes, rounded toward zero.
 
 #### toHours {#Duration.toHours}
 
@@ -343,7 +343,7 @@ The span in whole minutes, rounded toward zero.
 constant toHours = (self: Duration): integer
 ```
 
-The span in whole hours, rounded toward zero:
+The duration in whole hours, rounded toward zero:
 `Duration.fromMinutes(90).toHours()` is `1`.
 
 #### toDays {#Duration.toDays}
@@ -352,7 +352,7 @@ The span in whole hours, rounded toward zero:
 constant toDays = (self: Duration): integer
 ```
 
-The span in whole days of 24 hours, rounded toward zero.
+The duration in whole days of 24 hours, rounded toward zero.
 
 #### toIso {#Duration.toIso}
 
@@ -360,7 +360,7 @@ The span in whole days of 24 hours, rounded toward zero.
 constant toIso = (self: Duration): string
 ```
 
-The span as ISO 8601 text, with days written as hours so that any
+The duration as ISO 8601 text, with days written as hours so that any
 reader gets it back exactly: `'PT336H'` for 14 days, `'PT1H30M'`,
 `'PT0.25S'`, `'-PT5M'`, `'PT0S'`. A text template shows this, and
 JSON holds it.
@@ -371,7 +371,7 @@ JSON holds it.
 constant @toString = (self: Duration): string
 ```
 
-`{span}` in a template writes [`Duration.toIso`](#Duration.toIso).
+`{duration}` in a template writes [`Duration.toIso`](#Duration.toIso).
 
 #### @add(Duration,Duration) {#@add(Duration,Duration)}
 
@@ -379,7 +379,7 @@ constant @toString = (self: Duration): string
 constant @add = (left: Duration, right: Duration): Duration
 ```
 
-`span + span`: the two spans together.
+`duration + duration`: the two durations together.
 
 #### @subtract(Duration,Duration) {#@subtract(Duration,Duration)}
 
@@ -387,7 +387,7 @@ constant @add = (left: Duration, right: Duration): Duration
 constant @subtract = (left: Duration, right: Duration): Duration
 ```
 
-`span - span`: the difference between two spans.
+`duration - duration`: the difference between two durations.
 
 #### @multiply(Duration,integer) {#@multiply(Duration,integer)}
 
@@ -395,7 +395,7 @@ constant @subtract = (left: Duration, right: Duration): Duration
 constant @multiply = (left: Duration, right: integer): Duration
 ```
 
-`span * count`: the span `count` times over.
+`duration * count`: the duration `count` times over.
 
 #### @negate(Duration) {#@negate(Duration)}
 
@@ -403,7 +403,7 @@ constant @multiply = (left: Duration, right: integer): Duration
 constant @negate = (value: Duration): Duration
 ```
 
-`-span`: the span running the other way.
+`-duration`: the duration running the other way.
 
 #### @compare(Duration,Duration) {#@compare(Duration,Duration)}
 

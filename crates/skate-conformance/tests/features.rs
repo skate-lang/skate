@@ -159,7 +159,7 @@ struct Panicked;
 /// it, the costliest work here, and each stage used to do it again. The
 /// stages after checking are each prepared on their own, so a panic in
 /// one fails that stage's case and leaves the others to report what
-/// they found. They're `None` for a case the checker turns down, which
+/// they found. They're `None` for a case the checker refuses, which
 /// is neither compiled nor run.
 struct Prepared {
     checked: Checked,
@@ -274,7 +274,7 @@ fn cases_check_compile_and_run() {
 }
 
 /// Stage 2: a case that should run checks cleanly and lowers to the IR
-/// recorded beside it; one about code the language turns down reports
+/// recorded beside it; one about code the language refuses reports
 /// the code it expects.
 fn check_lowered(case: &Case, checked: Checked) {
     match &case.expect {
@@ -388,7 +388,7 @@ fn the_formatter_leaves_every_case_as_it_found_it() {
         |case, source| {
             let formatted = match skate_format::format(&source) {
                 Ok(formatted) => formatted,
-                // Code the parser turns down isn't formatted: the caller
+                // Code the parser refuses isn't formatted: the caller
                 // reports the errors instead.
                 Err(errors) => {
                     assert!(

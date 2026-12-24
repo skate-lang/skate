@@ -49,13 +49,13 @@ struct ArrayName {
 /// Which values of a tested type a record shape takes (`shape_fit`).
 #[derive(Default)]
 struct ShapeFit {
-    /// The alternatives whose every value has the shape's fields.
+    /// The members whose every value has the shape's fields.
     always: Vec<TypeId>,
-    /// Subtypes of an alternative that have them when it doesn't.
+    /// Subtypes of a member that have them when it doesn't.
     tags: Vec<TypeDeclId>,
-    /// A `Json` is among the alternatives, read as `readAs` reads it.
+    /// A `Json` is among the members, read as `readAs` reads it.
     json: bool,
-    /// Some other alternative may have them, depending on what a type
+    /// Some other member may have them, depending on what a type
     /// variable stands for: its value is checked when the program runs.
     values: bool,
 }
@@ -75,7 +75,7 @@ enum Item {
 }
 
 impl Checker<'_> {
-    /// The alternatives a value of type `scrutinee` can be told apart by.
+    /// The members a value of type `scrutinee` can be told apart by.
     fn items(&mut self, scrutinee: TypeId) -> Vec<Item> {
         let mut items = Vec::new();
         for member in self.testable(scrutinee) {
@@ -393,7 +393,7 @@ impl Checker<'_> {
         ty
     }
 
-    /// Whether a pattern's alternative is a record type written inline,
+    /// Whether a pattern's alternative is an anonymous record type,
     /// which is tested structurally (`{ radius: integer }`).
     pub(super) fn is_shape(&self, ty: TypeId) -> bool {
         matches!(self.sig.types.kind(ty), TypeKind::Record(fields) if !fields.iter().all(Field::is_hook))
@@ -595,7 +595,7 @@ impl Checker<'_> {
         let record = self.sig.types.display(shape);
         let found = self.sig.types.display(scrutinee);
         let wanted = self.sig.types.fields(shape).unwrap_or_default();
-        // The nearest miss: an alternative with every field the shape
+        // The nearest miss: a member with every field the shape
         // names, one of them of another type.
         let mut miss = None;
         for member in self.testable(scrutinee) {
@@ -638,7 +638,7 @@ impl Checker<'_> {
             Some((reason, suggestion)) => (reason, Some(suggestion)),
             None => (
                 format!(
-                    "no alternative of `{found}` has {} {}",
+                    "no member of `{found}` has {} {}",
                     if names.len() == 1 {
                         "a field"
                     } else {

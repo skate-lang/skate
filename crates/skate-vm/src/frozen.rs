@@ -72,7 +72,7 @@ impl FrozenGlobals {
 impl FrozenGlobals {
     /// Every resource handle the constants hold, at any depth (a
     /// `Database` in a record in a closure's captures), each once: what
-    /// a server lets go of when a reload has replaced the program and
+    /// a server releases when a reload has replaced the program and
     /// its last request has ended.
     pub fn resources(&self) -> Vec<Resource> {
         resources(self.values.iter())
@@ -850,7 +850,7 @@ mod tests {
         })
     }
 
-    /// A reload lets go of the handles the old program's constants hold,
+    /// A reload releases the handles the old program's constants hold,
     /// wherever they are in them, and of each once; a constant with none
     /// adds nothing.
     #[test]

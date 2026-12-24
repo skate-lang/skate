@@ -54,7 +54,7 @@ fn significant_tokens(node: &SyntaxNode) -> impl Iterator<Item = SyntaxToken> {
 }
 
 /// How many method calls make a chain worth laying out call by call:
-/// two read fine either way, and keep the layout they had.
+/// two read fine either way, and keep the formatting they had.
 const CHAIN: usize = 3;
 
 /// The calls of a method chain, outermost first: each a `FIELD_EXPR`
@@ -640,7 +640,7 @@ impl Formatter {
     fn type_decl(&mut self, node: &SyntaxNode) -> Doc {
         let mut docs = Vec::new();
         for (i, element) in children(node).iter().enumerate() {
-            // A union laid out one alternative per line starts its own.
+            // A union laid out one member per line starts its own.
             let attached = matches!(element.kind(), SEMICOLON | GENERIC_PARAM_LIST)
                 || element
                     .as_node()
@@ -762,7 +762,7 @@ impl Formatter {
     }
 
     /// Whether comments sit on their own lines among a union's
-    /// alternatives (doc comments, usually): then each alternative goes
+    /// members (doc comments, usually): then each member goes
     /// on its own line, the first one too, below the `=`.
     fn union_has_comments(&self, node: &SyntaxNode) -> bool {
         node.kind() == UNION_TYPE
@@ -779,7 +779,7 @@ impl Formatter {
             })
     }
 
-    /// A union with comments among its alternatives, one per line.
+    /// A union with comments among its members, one per line.
     fn union_type_broken(&mut self, node: &SyntaxNode) -> Doc {
         let mut docs = vec![Doc::HardLine];
         for element in children(node) {

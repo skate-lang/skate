@@ -135,7 +135,7 @@ fn one_name_mixing_latin_with_look_alike_letters_is_a_warning() {
 }
 
 /// An unknown name or a field the type lacks, whose spelling matches a
-/// declared one by look or by composition, says so: the alternative is
+/// declared one by look or by composition, says so: the member is
 /// an hour spent staring at two names that look identical.
 #[test]
 fn an_unknown_name_that_looks_like_a_declared_one_says_so() {

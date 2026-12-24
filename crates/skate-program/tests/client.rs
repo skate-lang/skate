@@ -377,7 +377,7 @@ fn a_reply_in_a_coding_the_client_doesnt_decode_arrives_as_sent() {
 }
 
 /// A gzip reply that can't be decoded is unreadable, as any broken reply
-/// is: a `TransferError`, never bytes handed on half-read.
+/// is: a `TransferError`, never bytes passed on half-read.
 #[test]
 fn a_damaged_gzip_reply_is_a_transfer_error() {
     let mut gzipped = gzip(b"hello, skate");

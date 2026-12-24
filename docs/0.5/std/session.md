@@ -162,7 +162,7 @@ constant say = (socket: WebSocket, state: {}, text: string, context: Context): R
 constant chat = WebSocketHandler.create(onTextMessage = say);
 
 constant join = (request: Request, response: Response, context: Context): Result<Response, Error> => {
-    // Strangers are refused here; a handshake with no session cookie isn't watched.
+    // Strangers are refused here; a handshake with no session cookie isn't guarded.
     try context.sessions.read(request) ?? fail Forbidden({ reason: 'sign in first' });
     return response.upgrade(request, context.sessions.guard(chat), context);
 };
@@ -200,7 +200,7 @@ are written in plain Skate, with `ConnectionGroups`, `Timers`, and a
   reached when a connection opens, `onOpen` fails, the connection
   closes with 1011, and the client tries again. Closing the connection
   cancels its check.
-- **A handshake with no session cookie isn't watched**: the connection
+- **A handshake with no session cookie isn't guarded**: the connection
   is anonymous, and `read(socket.request)` is `null`.
 - **A cookie for a session that has already ended gets as far as
   `onOpen`.** There, the first check closes the connection with 3000
@@ -209,11 +209,11 @@ are written in plain Skate, with `ConnectionGroups`, `Timers`, and a
   as most do to learn who is connecting, refuses the connection there.
 - **Ended sessions reach other processes through `endedChannel`**
   ([`SessionStore.create`](#SessionStore.create) says which channel). The store starts to
-  listen in a process when it first watches a connection there, and a
+  listen in a process when it first guards a connection there, and a
   process that never holds a connection never listens.
 - **Without a channel, connections in other processes close at their
   next check**, within the hour. The store logs this once, when it
-  first watches a connection: `sessions: connections are closed when a
+  first guards a connection: `sessions: connections are closed when a
   session ends in this process only (give SessionStore.create an
   endedChannel to reach the others)`.
 - **An announcement that can't be sent doesn't fail the sign-out.**
@@ -237,7 +237,7 @@ type SessionStore<$Data> = { … }
 Where a program's sessions are kept, each holding a `$Data`. A store
 also has the sessions' settings, which are fixed for the program, and
 what this process keeps for the connections that [`SessionStore.guard`](#SessionStore.guard)
-watches. Create it once with [`SessionStore.create`](#SessionStore.create), at the top level,
+guards. Create it once with [`SessionStore.create`](#SessionStore.create), at the top level,
 so that every request, script, or test reaches the same store.
 
 #### SessionStore.create {#SessionStore.create}
@@ -278,7 +278,7 @@ on `http://localhost`. To choose it for every profile, use `true` or
 is changing, it waits up to `lockWait` for the other to finish.
 
 `endedChannel` is the `Channel` on which the store announces a session
-that ends, so that the connections that [`SessionStore.guard`](#SessionStore.guard) watches
+that ends, so that the connections that [`SessionStore.guard`](#SessionStore.guard) guards
 in other processes close at once. Without a channel, the store
 announces nothing. On Redis, write `endedChannel = try
 Channel.configure(cache, 'skate:session-ended')`. On Postgres, write
@@ -373,7 +373,7 @@ the hour. While a connection is open, its session doesn't go idle,
 whether or not it carries any messages, but the session still ends at
 its `lifetime`.
 
-A handshake with no session cookie isn't watched. If the handshake's
+A handshake with no session cookie isn't guarded. If the handshake's
 session has already ended, the connection is closed as it opens,
 before `handler`'s `onOpen` runs, so a send there fails. Refuse such a
 handshake in the route, with the `read` that says who is connecting.

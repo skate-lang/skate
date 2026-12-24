@@ -239,7 +239,7 @@ pub trait Handler: Send + Sync + 'static {
     }
 
     /// Called on each worker thread once this handler has replaced
-    /// another, between that thread's requests: the thread lets go of
+    /// another, between that thread's requests: the thread releases
     /// what it keeps for the old handler, which an idle worker would
     /// otherwise hold until its next request.
     fn settle(&self) {}
@@ -254,7 +254,7 @@ pub trait Handler: Send + Sync + 'static {
 /// A run the program asked for that isn't a request's: a timer falling
 /// due (and later a channel's message). It waits in the requests' queue
 /// and runs on a worker, on the handler it holds, so it runs on the
-/// version that asked for it, which isn't let go of before it has.
+/// version that asked for it, which isn't released before it has.
 pub struct Task {
     handler: Arc<Box<dyn Handler>>,
     work: Box<dyn Any + Send>,
@@ -582,7 +582,7 @@ impl Current {
     /// Requests started from now on run on `handler`, and every worker
     /// settles on it between its requests. Returns the handler it
     /// replaced, which goes once the caller and every request still
-    /// running on it have let go of it.
+    /// running on it have released it.
     pub fn replace(&self, handler: Box<dyn Handler>) -> Arc<Box<dyn Handler>> {
         let old = self.handler.swap(Arc::new(handler));
         let mut workers = self.replaced.lock().unwrap_or_else(|e| e.into_inner());

@@ -8,7 +8,7 @@
 //! whole feature corpus twice: as written (composed, as the formatter
 //! leaves it) and with every name decomposed (NFD). Both have to lower
 //! to the same IR, compile to the same bytecode and run to the same
-//! result; a case the language turns down has to be turned down with
+//! result; a case the language refuses has to be refused with
 //! the same codes. A case whose names are all ASCII decomposes to
 //! itself, so only the ones with a name outside ASCII are run twice:
 //! the test is only as good as those, which is why `unicode_names`
@@ -230,7 +230,7 @@ fn the_formatter_composes_every_name() {
                     continue;
                 }
                 let Ok(result) = skate_format::format(&decomposed) else {
-                    // A case the parser turns down isn't formatted.
+                    // A case the parser refuses isn't formatted.
                     continue;
                 };
                 assert_eq!(

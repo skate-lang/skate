@@ -4,7 +4,7 @@
 //! sends to it. Neither owns the table, so it lives here.
 //!
 //! A connection is an entry in the [`Hub`]: its [`Outbound`] queue, the
-//! reference its log entries carry, and the version of the program that
+//! request id its log entries have, and the version of the program that
 //! accepted it. Sending appends to the queue and returns at once, never
 //! waiting for the client; a client that falls further behind than the
 //! queue's limit is closed (1013) rather than have messages dropped
@@ -637,7 +637,7 @@ fn member_key(outbound: &Outbound) -> usize {
 /// it alone would close it, and the others still get the message.
 ///
 /// A connection leaves its groups when it ends ([`Outbound::end`]); one
-/// asked to close stops counting at once, and is let go of the next time
+/// asked to close stops counting at once, and is released the next time
 /// its group is sent to or counted. The names are split among
 /// [`SHARDS`] locks by their hash, so one lock doesn't serialise every
 /// send.
@@ -714,7 +714,7 @@ impl Groups {
     /// Queues `message` for every connection in the group `name`, and
     /// returns how many it was queued for. A member that refuses it (it
     /// was closing, or this send took it past its limit and closed it)
-    /// is let go of.
+    /// is released.
     pub fn send(&self, name: &str, message: &Outgoing) -> usize {
         let mut shard = self.shard(name);
         let Some(members) = shard.get_mut(name) else {

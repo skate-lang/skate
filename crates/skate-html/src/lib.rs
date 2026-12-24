@@ -304,7 +304,7 @@ pub struct DataRead {
     pub dataset: &'static str,
 }
 
-/// A mechanical fix: text to put in place of each range.
+/// A safe fix: text to put in place of each range.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fix {
     pub message: String,

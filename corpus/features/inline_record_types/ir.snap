@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a record type written inline as an argument, marked by `type`"
+description: "an anonymous record type as an argument, marked by `type`"
 ---
 fn index.emptyList($Item%0: type): $Item[] {
     return []: $Item[]
@@ -16,7 +16,7 @@ fn index.person(text%0: string): Result<{ name: string, tags: string[] }, Decode
             call @skate.json.Json.decode(type { name: string, tags: string[] }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
-            return propagate(result%5) @728
+            return propagate(result%5) @724
         }
         unwrap_ok(result%5)
     })
@@ -33,7 +33,7 @@ fn index.ids(text%0: string): Result<integer, DecodeError | InvalidJson> {
             call @skate.json.Json.decode(type { id: integer }[], arg1%3, arg2%4, arg3%5)
         }
         if is_failure(result%6) {
-            return propagate(result%6) @991
+            return propagate(result%6) @987
         }
         unwrap_ok(result%6)
     }
@@ -59,7 +59,7 @@ fn index.absent(text%0: string): Result<string, DecodeError | InvalidJson> {
             call @skate.json.Json.decode(type { id: integer } | null, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
-            return propagate(result%5) @1197
+            return propagate(result%5) @1193
         }
         unwrap_ok(result%5)
     }
@@ -85,7 +85,7 @@ fn index.label(text%0: string): Result<string, DecodeError | InvalidJson> {
             call @skate.json.Json.decode(type { id: string }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
-            return propagate(result%5) @1762
+            return propagate(result%5) @1758
         }
         unwrap_ok(result%5)
     }.id#0)
@@ -101,7 +101,7 @@ fn index.nested(text%0: string): Result<string, DecodeError | InvalidJson> {
             call @skate.json.Json.decode(type { user: { name: string } }, arg1%2, arg2%3, arg3%4)
         }
         if is_failure(result%5) {
-            return propagate(result%5) @2004
+            return propagate(result%5) @2000
         }
         unwrap_ok(result%5)
     }

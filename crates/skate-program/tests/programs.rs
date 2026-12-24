@@ -94,9 +94,9 @@ fn run_compiled(
 /// `expect.txt` says, written by hand: run from its source, and run
 /// from a compiled file, its bytes written and read back and loaded
 /// with no source at hand, so the file keeps everything a run needs.
-/// And the two reachability walks, over the intermediate form and over
+/// And the two reachability walks, over the intermediate representation and over
 /// the bytecode, keep the same functions: a `.sk8r`'s listing shows
-/// what the source's intermediate form shows.
+/// what the source's intermediate representation shows.
 #[test]
 fn programs_produce_their_results() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/vm/ok");
@@ -141,7 +141,7 @@ fn programs_produce_their_results() {
         from_bytecode.sort_unstable();
         assert_eq!(
             from_bytecode, from_intermediate,
-            "{name}: the bytecode and the intermediate form reach different functions"
+            "{name}: the bytecode and the intermediate representation reach different functions"
         );
 
         let bytes = compiled.to_bytes(skate_config::DEFAULT_BUILD_SIZE).unwrap();

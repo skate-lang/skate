@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step that takes and hands on a `Context` hands on a `Context` even below the step that made a `UserContext`, so a route below it needing the `UserContext` is refused: E0728 points at that step and says to write it generic in its context"
+description: "a step that takes and passes on a `Context` passes on a `Context` even below the step that made a `UserContext`, so a route below it needing the `UserContext` is refused: E0728 points at that step and says to write it generic in its context"
 ---
 error[E0728]: `handleAccount` needs a `UserContext`, but the routes added here are given a `Context`
    ╭▸ src/index.sk8:42:29
@@ -10,5 +10,5 @@ error[E0728]: `handleAccount` needs a `UserContext`, but the routes added here a
 42 │     .add('GET', '/account', handleAccount);
    │                             ━━━━━━━━━━━━━ takes `context: UserContext`, which also has `user`
    │
-   ├ note: `logged` takes a `Context` and hands on a `Context`, whatever the steps above it made, so the routes below it are given a `Context`.
-   ╰ help: make `logged` hand on the context it's given, whatever its type: `(request: Request, response: Response, next: Handler<$Context>, context: $Context)`
+   ├ note: `logged` takes a `Context` and passes on a `Context`, whatever the steps above it made, so the routes below it are given a `Context`.
+   ╰ help: make `logged` pass on the context it's given, whatever its type: `(request: Request, response: Response, next: Handler<$Context>, context: $Context)`

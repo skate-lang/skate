@@ -1,6 +1,6 @@
-//! Cycles between top-level values.
+//! Cycles between top-level constants.
 //!
-//! Top-level values are computed once (per load in web mode, at program
+//! Top-level constants are computed once (per load in web mode, at program
 //! start when compiled), in dependency order. A value depends on the
 //! values it reads and on the top-level functions it calls — following
 //! those functions' bodies. Merely mentioning a function (passing it,
@@ -66,7 +66,7 @@ pub(crate) fn report(
         let mut diagnostic = Diagnostic::error(
             "E0209",
             format!(
-                "these top-level values depend on each other: {}",
+                "these top-level constants depend on each other: {}",
                 names.join(", ")
             ),
         )
@@ -93,7 +93,7 @@ pub(crate) fn report(
         }
         analysis.diagnostics.push(
             diagnostic
-                .note("Top-level values are computed once, in the order they depend on each other. Values that need each other have no such order.")
+                .note("Top-level constants are computed once, in the order they depend on each other. Values that need each other have no such order.")
                 .help("if one of them only needs the other later, move that use into a function, which runs only when it's called"),
         );
     }
@@ -117,7 +117,7 @@ fn report_self_loop(analysis: &mut Analysis, id: DefId, uses: &[(DefId, Range<us
     analysis.diagnostics.push(
         diagnostic
             .note(
-                "A top-level value is computed once, and can't be read until it has been computed.",
+                "A top-level constant is computed once, and can't be read until it has been computed.",
             )
             .help(format!(
                 "give it a value that doesn't mention `{name}`, or make it a function"

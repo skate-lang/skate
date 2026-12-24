@@ -1,4 +1,4 @@
-//! A span of time as text, in microseconds: the one reader and writer
+//! A duration as text, in microseconds: the one reader and writer
 //! that `Duration.parse`, a `Duration` field in JSON or `skate.toml`, and
 //! `skate.toml`'s own settings share, so the grammar exists once.
 //!
@@ -18,7 +18,7 @@
 //!    length here and are refused, as is a `,` for the decimal point.
 //!
 //! Everything else is refused, and the error lists both forms. Written
-//! out, a span is ISO 8601 with days as hours (`PT336H`), so any reader
+//! out, a duration is ISO 8601 with days as hours (`PT336H`), so any reader
 //! gets it back exactly.
 
 /// Microseconds in each unit.
@@ -31,7 +31,7 @@ const DAY: i128 = 24 * HOUR;
 /// What every refusal ends with: the two forms, with examples.
 pub const FORMS: &str = "a duration is written `14d`, `36h`, `1h30m`, or `250ms` (units `d`, `h`, `m`, `s`, `ms`, largest first), or in ISO 8601 as `P14D`, `PT36H`, `PT1H30M`, or `PT0.25S` (days, hours, minutes, and seconds only)";
 
-/// The span `text` writes, in microseconds, or why it isn't one.
+/// The duration `text` writes, in microseconds, or why it isn't one.
 pub fn parse(text: &str) -> Result<i64, String> {
     let (negative, rest) = match text.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -219,7 +219,7 @@ fn seconds(text: &str) -> Result<i128, String> {
     Ok(micros)
 }
 
-/// A span written in ISO 8601, days as hours so any reader gets it back
+/// A duration written in ISO 8601, days as hours so any reader gets it back
 /// exactly: `PT336H`, `PT1H30M`, `PT0.25S`, `-PT5M`, `PT0S`.
 pub fn to_iso(micros: i64) -> String {
     let magnitude = i128::from(micros).abs();

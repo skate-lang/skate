@@ -155,7 +155,7 @@ fn dropped_values_are_reported_with_the_fix() {
 }
 
 /// L0024 (`language/templates`) names each `\n`, `\t` and
-/// `\r` in a bare template, at its own column, and nothing else. The
+/// `\r` in a text template, at its own column, and nothing else. The
 /// nearest wrong answers: reading `\\n` as a backslash before `\n`
 /// (would add a fourth, at column 69), one warning per template (would
 /// drop two), or looking inside labelled templates too (`clean` holds

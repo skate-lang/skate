@@ -21,7 +21,7 @@
 //! `<!-- fragment: reason -->` in the document; everything else is
 //! checked as a file, with standard-library imports supplied below. A
 //! marker that isn't needed is itself a failure, as a stale coverage
-//! waiver is.
+//! exception is.
 //!
 //! A block that shows a whole file of the repository carries `<!--
 //! example: path -->` instead, and must be that file exactly: the file is
@@ -253,7 +253,7 @@ fn every_whole_file_example_checks() {
             .collect();
         match &block.fragment {
             // A marker that covers nothing is as misleading as a stale
-            // coverage waiver: the example is checkable, so check it.
+            // coverage exception: the example is checkable, so check it.
             Some(reason) => assert!(
                 !problems.is_empty(),
                 "{}:{} (example {}) is marked `<!-- fragment: {reason} -->` \
@@ -300,7 +300,7 @@ fn every_file_an_example_shows_is_the_file() {
 }
 
 /// The standard library doesn't have these yet, which is the only reason
-/// they're waived. When one is built, its waiver has to go.
+/// they're allowed. When one is built, its exception has to go.
 #[test]
 fn no_pending_type_has_been_built() {
     let known = std_types();

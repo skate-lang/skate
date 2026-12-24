@@ -841,7 +841,7 @@ fn opt_postfix_if(p: &mut Parser<'_>) {
 }
 
 /// After a block statement (`if`, `for`, `while`, a `match` statement): a
-/// `;` is a mistake, removed by a mechanical fix.
+/// `;` is a mistake, removed by a safe fix.
 fn no_semicolon_after_block(p: &mut Parser<'_>) {
     if !p.at(SEMICOLON) {
         return;

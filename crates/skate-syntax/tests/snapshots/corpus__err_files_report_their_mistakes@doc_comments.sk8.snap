@@ -49,7 +49,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 10 │ /// Above an import.
    │ ━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or a member of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 10 - /// Above an import.
@@ -62,7 +62,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 14 │     /// Above a local declaration.
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or a member of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 14 -     /// Above a local declaration.
@@ -95,17 +95,17 @@ help: make it an ordinary comment, which documents nothing (`skate check --write
 22 +     // After the last member.
    ╰╴
 
-error[E0171]: this `///` comment documents nothing: the alternative below it has no name
+error[E0171]: this `///` comment documents nothing: the member below it has no name
    ╭▸ doc_comments.sk8:27:5
    │
-27 │     /// Above an alternative with no name.
-   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the alternative isn't a name or a literal
+27 │     /// Above a member with no name.
+   │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the member isn't a name or a literal
    │
-   ╰ note: A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this alternative as a type of its own, and document that type instead.
+   ╰ note: A `///` comment can document a union member written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this member as a type of its own, and document that type instead.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
-27 -     /// Above an alternative with no name.
-27 +     // Above an alternative with no name.
+27 -     /// Above a member with no name.
+27 +     // Above a member with no name.
    ╰╴
 
 error[E0171]: this `///` comment documents nothing: what follows it can't have documentation
@@ -114,7 +114,7 @@ error[E0171]: this `///` comment documents nothing: what follows it can't have d
 32 │         /// In an inline record type.
    │         ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ documents nothing
    │
-   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.
+   ╰ note: A `///` comment documents a top-level declaration, a member of a declared record type, or a member of a declared union. Statements, imports, and local declarations can't be documented.
 help: make it an ordinary comment, which documents nothing (`skate check --write` can apply this)
    ╭╴
 32 -         /// In an inline record type.
@@ -136,7 +136,7 @@ help: make it an ordinary comment, which documents nothing (`skate check --write
 
 
 ----- tree -----
-SOURCE_FILE@0..632
+SOURCE_FILE@0..626
   IMPORT_DECL@0..29
     IMPORT_KW@0..6 "import"
     WHITESPACE@6..7 " "
@@ -287,7 +287,7 @@ SOURCE_FILE@0..632
       R_CURLY@405..406 "}"
     SEMICOLON@406..407 ";"
   WHITESPACE@407..409 "\n\n"
-  TYPE_DECL@409..503
+  TYPE_DECL@409..497
     TYPE_KW@409..413 "type"
     WHITESPACE@413..414 " "
     NAME@414..419
@@ -295,69 +295,69 @@ SOURCE_FILE@0..632
     WHITESPACE@419..420 " "
     EQ@420..421 "="
     WHITESPACE@421..426 "\n    "
-    UNION_TYPE@426..502
+    UNION_TYPE@426..496
       LITERAL_TYPE@426..434
         LITERAL@426..434
           STRING@426..434 "'circle'"
       WHITESPACE@434..439 "\n    "
-      COMMENT@439..477 "/// Above an alternative with no name."
-      WHITESPACE@477..482 "\n    "
-      PIPE@482..483 "|"
-      WHITESPACE@483..484 " "
-      RECORD_TYPE@484..502
-        L_CURLY@484..485 "{"
-        WHITESPACE@485..486 " "
-        RECORD_TYPE_FIELD@486..500
-          NAME@486..491
-            IDENT@486..491 "sides"
-          TYPE_ANNOTATION@491..500
-            COLON@491..492 ":"
-            WHITESPACE@492..493 " "
-            PATH_TYPE@493..500
-              NAME_REF@493..500
-                IDENT@493..500 "integer"
-        WHITESPACE@500..501 " "
-        R_CURLY@501..502 "}"
-    SEMICOLON@502..503 ";"
-  WHITESPACE@503..505 "\n\n"
-  TYPE_DECL@505..602
-    TYPE_KW@505..509 "type"
-    WHITESPACE@509..510 " "
-    NAME@510..514
-      IDENT@510..514 "Pair"
-    WHITESPACE@514..515 " "
-    EQ@515..516 "="
-    WHITESPACE@516..517 " "
-    RECORD_TYPE@517..601
-      L_CURLY@517..518 "{"
-      WHITESPACE@518..523 "\n    "
-      RECORD_TYPE_FIELD@523..598
-        NAME@523..528
-          IDENT@523..528 "inner"
-        TYPE_ANNOTATION@528..598
-          COLON@528..529 ":"
-          WHITESPACE@529..530 " "
-          RECORD_TYPE@530..598
-            L_CURLY@530..531 "{"
-            WHITESPACE@531..540 "\n        "
-            RECORD_TYPE_FIELD@540..591
-              COMMENT@540..569 "/// In an inline record type."
-              WHITESPACE@569..578 "\n        "
-              NAME@578..582
-                IDENT@578..582 "left"
-              TYPE_ANNOTATION@582..591
-                COLON@582..583 ":"
-                WHITESPACE@583..584 " "
-                PATH_TYPE@584..591
-                  NAME_REF@584..591
-                    IDENT@584..591 "integer"
-            COMMA@591..592 ","
-            WHITESPACE@592..597 "\n    "
-            R_CURLY@597..598 "}"
-      COMMA@598..599 ","
-      WHITESPACE@599..600 "\n"
-      R_CURLY@600..601 "}"
-    SEMICOLON@601..602 ";"
-  WHITESPACE@602..604 "\n\n"
-  COMMENT@604..631 "/// At the end of the file."
-  WHITESPACE@631..632 "\n"
+      COMMENT@439..471 "/// Above a member with no name."
+      WHITESPACE@471..476 "\n    "
+      PIPE@476..477 "|"
+      WHITESPACE@477..478 " "
+      RECORD_TYPE@478..496
+        L_CURLY@478..479 "{"
+        WHITESPACE@479..480 " "
+        RECORD_TYPE_FIELD@480..494
+          NAME@480..485
+            IDENT@480..485 "sides"
+          TYPE_ANNOTATION@485..494
+            COLON@485..486 ":"
+            WHITESPACE@486..487 " "
+            PATH_TYPE@487..494
+              NAME_REF@487..494
+                IDENT@487..494 "integer"
+        WHITESPACE@494..495 " "
+        R_CURLY@495..496 "}"
+    SEMICOLON@496..497 ";"
+  WHITESPACE@497..499 "\n\n"
+  TYPE_DECL@499..596
+    TYPE_KW@499..503 "type"
+    WHITESPACE@503..504 " "
+    NAME@504..508
+      IDENT@504..508 "Pair"
+    WHITESPACE@508..509 " "
+    EQ@509..510 "="
+    WHITESPACE@510..511 " "
+    RECORD_TYPE@511..595
+      L_CURLY@511..512 "{"
+      WHITESPACE@512..517 "\n    "
+      RECORD_TYPE_FIELD@517..592
+        NAME@517..522
+          IDENT@517..522 "inner"
+        TYPE_ANNOTATION@522..592
+          COLON@522..523 ":"
+          WHITESPACE@523..524 " "
+          RECORD_TYPE@524..592
+            L_CURLY@524..525 "{"
+            WHITESPACE@525..534 "\n        "
+            RECORD_TYPE_FIELD@534..585
+              COMMENT@534..563 "/// In an inline record type."
+              WHITESPACE@563..572 "\n        "
+              NAME@572..576
+                IDENT@572..576 "left"
+              TYPE_ANNOTATION@576..585
+                COLON@576..577 ":"
+                WHITESPACE@577..578 " "
+                PATH_TYPE@578..585
+                  NAME_REF@578..585
+                    IDENT@578..585 "integer"
+            COMMA@585..586 ","
+            WHITESPACE@586..591 "\n    "
+            R_CURLY@591..592 "}"
+      COMMA@592..593 ","
+      WHITESPACE@593..594 "\n"
+      R_CURLY@594..595 "}"
+    SEMICOLON@595..596 ";"
+  WHITESPACE@596..598 "\n\n"
+  COMMENT@598..625 "/// At the end of the file."
+  WHITESPACE@625..626 "\n"

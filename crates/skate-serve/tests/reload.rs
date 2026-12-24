@@ -362,7 +362,7 @@ fn sighup_reloads_a_server_in_the_foreground() {
             format!(
                 "reloaded: version 2 (code {second}) serves new requests, and requests already running finish on version 1; changed: the code"
             ),
-            "version 1 has finished its last request: its top-level values and connections are released".to_string(),
+            "version 1 has finished its last request: its top-level constants and connections are released".to_string(),
         ]
     );
 
@@ -372,7 +372,7 @@ fn sighup_reloads_a_server_in_the_foreground() {
     let log = server.log();
     assert!(
         select_level(&log, "info").contains(&format!(
-            "reloaded: version 3 (code {second}) serves new requests, and requests already running finish on version 2; only the top-level values were computed again, and nothing else changed"
+            "reloaded: version 3 (code {second}) serves new requests, and requests already running finish on version 2; only the top-level constants were computed again, and nothing else changed"
         )),
         "{log}"
     );
@@ -518,7 +518,7 @@ fn a_compile_error_keeps_the_old_version_serving() {
     assert_eq!(project.get("/"), (200, "two".into()));
 }
 
-/// A top-level value that fails only when it's computed (a `try` on a
+/// A top-level constant that fails only when it's computed (a `try` on a
 /// profile parameter the new code wants and `skate.toml` doesn't give)
 /// can't be seen by `skate serve reload`, which sends SIGHUP; the server
 /// logs the failure, with its trace, and keeps the old version.
@@ -553,7 +553,7 @@ export constant app = Application.create(onRequest = respond, context = {});
     let errors = select_level(&log, "error");
     assert!(
         errors[0].starts_with(
-            "reload failed, so version 1 keeps serving: computing the top-level values stopped: "
+            "reload failed, so version 1 keeps serving: computing the top-level constants stopped: "
         ),
         "{log}"
     );
@@ -869,7 +869,7 @@ fn a_reload_whose_on_start_refuses_keeps_the_old_version_serving() {
 }
 
 /// A failed `onStart` stops the server as it starts, saying why and
-/// where, as a top-level value that fails does.
+/// where, as a top-level constant that fails does.
 #[test]
 fn a_failed_on_start_stops_the_server() {
     let project = Project::new(
@@ -914,7 +914,7 @@ fn a_failed_on_start_fails_dash_d() {
 }
 
 /// `onStart` is a run under the request limits: one over `[limits] time`
-/// is a failed load, as a top-level value over it would be.
+/// is a failed load, as a top-level constant over it would be.
 #[test]
 fn an_on_start_over_the_time_limit_fails_the_load() {
     let project = Project::new(
@@ -1101,7 +1101,7 @@ fn measure_holding(pid: u32) -> u64 {
 
 /// What the process holds once it has settled: the least [`measure_holding`]
 /// reads, once half a second has passed without a reading a megabyte
-/// below the least before it. What a replaced version let go of leaves
+/// below the least before it. What a replaced version released leaves
 /// in steps, as each worker drops its copies and the allocator hands
 /// the pages back, and more slowly on a busy machine, so a reading
 /// taken just after the version has gone is anywhere from what the
@@ -1239,7 +1239,7 @@ fn many_reloads_under_load_leave_nothing_behind() {
     let _cleanup = Cleanup::of(project.path());
     // The server's allocator hands freed pages back to the system at
     // once, rather than keeping them a while for reuse, so what the
-    // server holds is what it hasn't let go of.
+    // server holds is what it hasn't released.
     let server = project.foreground_of(project.path(), &[("MIMALLOC_PURGE_DELAY", "0")]);
     let pid = server.pid();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1295,7 +1295,7 @@ fn many_reloads_under_load_leave_nothing_behind() {
         .iter()
         .filter(|m| {
             m.ends_with(
-                "has finished its last request: its top-level values and connections are released",
+                "has finished its last request: its top-level constants and connections are released",
             )
         })
         .count();

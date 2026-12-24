@@ -55,8 +55,8 @@ fn messages(log: &str) -> Vec<String> {
 
 const ARGUMENTS: &str = "import @skate.io [print];
 
-// A top-level value that stops: computed only once a run gets that far.
-constant guard: integer = panic('the top-level values were computed');
+// A top-level constant that stops: computed only once a run gets that far.
+constant guard: integer = panic('the top-level constants were computed');
 
 /// Shows what it was given.
 ///
@@ -156,7 +156,7 @@ fn an_option_is_named_in_any_script_and_composed() {
 }
 
 /// `--help` prints the usage from the signature and the `///` comment,
-/// and runs nothing: not even the top-level value that would stop.
+/// and runs nothing: not even the top-level constant that would stop.
 #[test]
 fn help_describes_main_and_runs_nothing() {
     let dir = project("", &[("src/scripts/arguments.sk8", ARGUMENTS)]);
@@ -186,7 +186,7 @@ Options:
 }
 
 /// A line that doesn't fit `main` is refused with status 2, saying what
-/// to do and that nothing ran, and the top-level values aren't computed.
+/// to do and that nothing ran, and the top-level constants aren't computed.
 #[test]
 fn a_command_line_that_doesnt_fit_runs_nothing() {
     let dir = project("", &[("src/scripts/arguments.sk8", ARGUMENTS)]);
@@ -359,7 +359,7 @@ export constant main = (): Result<void, Error> => {{
     }
 }
 
-/// A panic is status 1 with its stack, a top-level value that stops is
+/// A panic is status 1 with its stack, a top-level constant that stops is
 /// status 1 before `main` runs, and code that doesn't compile is status
 /// 1 with its diagnostics: each said apart.
 #[test]
@@ -519,7 +519,7 @@ export constant main = (): Result<void, Error> => {
 ";
 
 /// A script imports the app and uses its database through
-/// `app.context`, the migration case: the app's top-level values are
+/// `app.context`, the migration case: the app's top-level constants are
 /// computed, its `onStart` never runs, and the database is the one the
 /// server opens, in the profile's working directory.
 #[test]
@@ -1188,7 +1188,7 @@ fn a_script_in_the_background_logs_its_output_and_how_it_ended() {
     );
 }
 
-/// Ready means the arguments were read and the top-level values
+/// Ready means the arguments were read and the top-level constants
 /// computed: a bad argument, or a value that stops, is reported in the
 /// terminal, and nothing is left running (the pid file is gone).
 #[test]

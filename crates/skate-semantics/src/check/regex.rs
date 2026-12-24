@@ -5,7 +5,7 @@
 //! backreferences (the engine runs in linear time and has neither) get
 //! their own messages. Its named groups become the type's record, a
 //! group that may not take part `string | null`. Interpolations are values:
-//! a `string` is escaped and matches only itself, a `Regex` is spliced in
+//! a `string` is escaped and matches only itself, a `Regex` is inserted
 //! with its groups. The pattern text is built when the expression runs
 //! and compiled then, once per distinct text.
 //!
@@ -25,13 +25,13 @@ enum Piece {
     Text(String),
     /// A `string` interpolation, escaped to match only itself.
     Escaped(Expr),
-    /// A `Regex` interpolation, spliced in.
-    Spliced(Expr),
+    /// A `Regex` interpolation, inserted as code.
+    Inserted(Expr),
 }
 
 /// A `Regex` interpolation: the marker group standing for it while the
 /// pattern is parsed, and the groups it brings.
-struct Splice {
+struct Insert {
     marker: String,
     groups: Vec<Field>,
     at: Range<usize>,
@@ -92,7 +92,7 @@ impl Checker<'_> {
         // offset in its text.
         let mut origin: Vec<(usize, usize)> = Vec::new();
         let mut pieces: Vec<Piece> = Vec::new();
-        let mut splices: Vec<Splice> = Vec::new();
+        let mut inserts: Vec<Insert> = Vec::new();
         let mut failed = false;
         let mut in_class = 0usize;
         for (index, source) in sources.iter().enumerate() {
@@ -150,14 +150,14 @@ impl Checker<'_> {
                     }
                     let marker_at = pattern.len();
                     if let Some(groups) = self.regex_groups(value.ty) {
-                        let marker = format!("{MARKER}{}", splices.len());
+                        let marker = format!("{MARKER}{}", inserts.len());
                         pattern.push_str(&format!("(?<{marker}>x)"));
-                        splices.push(Splice {
+                        inserts.push(Insert {
                             marker,
                             groups: self.sig.types.fields(groups).unwrap_or_default(),
                             at: at.clone(),
                         });
-                        pieces.push(Piece::Spliced(value));
+                        pieces.push(Piece::Inserted(value));
                     } else if self.sig.types.fits(value.ty, string) {
                         pattern.push_str("(?:x)");
                         pieces.push(Piece::Escaped(value));
@@ -174,7 +174,7 @@ impl Checker<'_> {
                             format!("an interpolation in a pattern holds a `string` or a `Regex`, not `{shown}`"),
                         )
                         .primary(span(file, at.clone()), format!("this is `{shown}`"))
-                        .note("A `string` is matched exactly as written, and a `Regex` is spliced in. Any other value has to be written as text first, so the code says how it's written.");
+                        .note("A `string` is matched exactly as written, and a `Regex` is inserted as part of the pattern. Any other value has to be written as text first, so the code says how it's written.");
                         diagnostic = if count {
                             diagnostic.suggest(
                                 "a quantifier escapes its `{`",
@@ -266,12 +266,12 @@ impl Checker<'_> {
         let mut fields: Vec<Field> = Vec::new();
         let mut taken: Vec<String> = Vec::new();
         for (name, optional) in &captures {
-            if let Some(splice) = splices.iter().find(|s| &s.marker == name) {
-                for group in &splice.groups {
+            if let Some(insert) = inserts.iter().find(|s| &s.marker == name) {
+                for group in &insert.groups {
                     if taken.contains(&group.name) {
                         self.analysis.diagnostics.push(duplicate_group(
                             file,
-                            splice.at.clone(),
+                            insert.at.clone(),
                             &group.name,
                         ));
                         return self.error_expr(node);
@@ -319,7 +319,7 @@ impl Checker<'_> {
                 default: None,
             });
         }
-        if hir.properties().minimum_len() == Some(0) && splices.is_empty() {
+        if hir.properties().minimum_len() == Some(0) && inserts.is_empty() {
             let has_text_interpolation = pieces.iter().any(|p| matches!(p, Piece::Escaped(_)));
             if !has_text_interpolation {
                 self.analysis.lints.push(
@@ -357,7 +357,7 @@ impl Checker<'_> {
                     }));
                     parts.push(TemplatePart::Text(")".to_string()));
                 }
-                Piece::Spliced(value) => {
+                Piece::Inserted(value) => {
                     parts.push(TemplatePart::Text("(?:".to_string()));
                     parts.push(TemplatePart::Value(Expr {
                         kind: ExprKind::Call {
@@ -555,7 +555,7 @@ fn syntax_error(file: FileId, range: Range<usize>, kind: &ast::ErrorKind) -> Dia
 fn duplicate_group(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0684", format!("two groups in a pattern are named `{name}`"))
         .primary(span(file, at), "named again here")
-        .note("A group's name is a field of the match's `groups` record, so each name belongs to one group, including the groups of spliced patterns.")
+        .note("A group's name is a field of the match's `groups` record, so each name belongs to one group, including the groups of patterns in interpolations.")
         .help("rename one of them")
 }
 

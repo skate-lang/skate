@@ -43,7 +43,7 @@ pub enum Expect {
 /// One case: a project, the feature it covers, and what it should do.
 pub struct Case {
     /// `record_spread`, or `record_spread/rejects/subtype` for a case
-    /// about code the language turns down.
+    /// about code the language refuses.
     pub name: String,
     /// The project's folder, which holds a `skate.toml` only when the
     /// case is about its settings (see [`list_case_folders`]).
@@ -57,7 +57,7 @@ pub struct Case {
 }
 
 impl Case {
-    /// Whether the code this case turns down is turned down by the
+    /// Whether the code in this error case is refused by the
     /// parser rather than the checker.
     pub fn rejects_at_parse(&self) -> bool {
         match &self.expect {
@@ -471,7 +471,7 @@ pub fn list_documented_ids() -> Vec<String> {
 }
 
 /// Stage 1: the tree the case parses to. A case parses cleanly unless it
-/// is about a form the parser itself turns down, which the expected code
+/// is about a form the parser itself refuses, which the expected code
 /// says (`E00xx` and `E01xx` are the parser's).
 pub fn parse_tree(case: &Case) -> String {
     let text = std::fs::read_to_string(&case.source).expect("the case's source");
@@ -759,9 +759,9 @@ pub fn list_corpora() -> Vec<(&'static str, Vec<PathBuf>)> {
     ] {
         // A rejection is parsed and checked, never run, and a refused
         // case is compiled but stops as it loads, so neither can honour
-        // what the `features` gate promises: that a kind a case reaches
-        // is parsed, checked, compiled, *and* executed. Counting one
-        // would let a waiver go stale on a case that never runs.
+        // what the `features` coverage check promises: that a kind a case
+        // reaches is parsed, checked, compiled, *and* executed. Counting
+        // one would let an exception go stale on a case that never runs.
         let features = root.join(dir);
         let folders = list_case_folders(&features)
             .into_iter()

@@ -38,7 +38,7 @@ pub struct Module {
     /// `crate::symbols`. Empty while the checker is still adding
     /// functions.
     pub symbols: Vec<String>,
-    /// Top-level values, each computed by its initialiser function.
+    /// Top-level constants, each computed by its initialiser function.
     pub globals: Vec<Global>,
     pub spans: Vec<(FileId, Range<usize>)>,
     /// For a call written with a name (`f(x)`, `a.b(x)`, a property
@@ -493,7 +493,7 @@ pub enum SqlPart {
     Text(String),
     /// A value, bound as a parameter.
     Bind(Expr),
-    /// A query, spliced in with its values and placeholders.
+    /// A query, inserted with its values and placeholders.
     Fragment(Expr),
     /// A `string`, as a quoted identifier.
     Identifier(Expr),

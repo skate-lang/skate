@@ -12,7 +12,7 @@ type Order = { id: integer };
 type Box<$Data> = { label: string };
 constant Box.create = ($Data: type extends Data, label: string): Box<$Data> => Box({ label });
 
-// `$Data` is bound by `self`'s type, and needed here as a type: each
+// `$Data` is inferred from `self`'s type, and needed here as a type: each
 // call passes the type its box was made for.
 constant open = (
     self: Box<$Data extends Data>,
@@ -24,7 +24,7 @@ constant reader = (
     $Data: type extends Data,
 ): (text: string) => Result<$Data, DecodeError | InvalidJson> => (text) => Json.decode($Data, text);
 
-// A type passed explicitly, handed on to `open` through the box.
+// A type passed explicitly, passed on to `open` through the box.
 constant viaBox = (
     $Data: type extends Data,
     text: string,

@@ -91,7 +91,7 @@ fn each_step_e0728_says_to_add_makes_the_program_compile() {
 #[test]
 fn each_fix_e0728_writes_out_compiles() {
     for (name, help_has, from, to) in [
-        // Generic in its context, it hands on the `UserContext`.
+        // Generic in its context, it passes on the `UserContext`.
         (
             "step_keeping_its_type",
             "`(request: Request, response: Response, next: Handler<$Context>, context: $Context)`",

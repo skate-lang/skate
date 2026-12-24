@@ -46,7 +46,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// values, and serves HTTP on the profile's address in `skate.toml` (by
 /// default 127.0.0.1:8080). The profile is `production` unless
 /// `--profile` names another. The server doesn't start when the project
-/// has errors, or when its top-level values would take more memory
+/// has errors, or when its top-level constants would take more memory
 /// across the workers than the profile's `[limits] shared` allows.
 ///
 /// By default the server runs in the foreground and logs to standard
@@ -57,7 +57,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// profile names a `pidFile`, a server in the foreground writes it too.
 ///
 /// SIGHUP reloads the server. It reads `skate.toml` again, compiles the
-/// project, and computes the top-level values. Then the new version
+/// project, and computes the top-level constants. Then the new version
 /// serves new requests, and running requests finish on the old version.
 /// If the reload fails, the old version keeps serving, and the log says
 /// why. The same happens if the reload changes a setting the server
@@ -324,16 +324,16 @@ fn command(what: &str, profile: &str, project: &Path) -> String {
     text
 }
 
-/// The time limit on computing the top-level values, at startup and on
+/// The time limit on computing the top-level constants, at startup and on
 /// each reload. It's fixed, not the profile's `[limits] time`, which is
 /// for a request: a program that takes longer to load would make every
 /// start of the server that slow.
 const LOADING_TIME: Duration = Duration::from_secs(60);
 
-/// The lowest memory limit for computing the top-level values.
+/// The lowest memory limit for computing the top-level constants.
 const LOADING_MEMORY: u64 = 512 << 20;
 
-/// The limits on computing the top-level values under `profile`, at
+/// The limits on computing the top-level constants under `profile`, at
 /// startup and on each reload. The values are kept under `[limits]
 /// shared`, one copy per worker, so one copy may take at most `shared`.
 /// The load's memory limit is therefore `shared`, and raising it lets a
@@ -352,7 +352,7 @@ fn loading_limits(profile: &Profile) -> Limits {
 fn loading_help(trap: &skate_vm::Trap, profile: &Profile) -> Option<String> {
     (trap.kind == skate_vm::TrapKind::MemoryLimit).then(|| {
         format!(
-            "help: the memory limit for computing the top-level values is `[limits] shared` ({}), or {} if that's more. Keep less in the values, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
+            "help: the memory limit for computing the top-level constants is `[limits] shared` ({}), or {} if that's more. Keep less in the values, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
             skate_config::show_size(profile.limits.shared),
             skate_config::show_size(LOADING_MEMORY),
             profile.name
@@ -472,7 +472,7 @@ impl Startup {
             ),
             LoadError::Refused { diagnostics, files } => self.refuse(
                 Some((&diagnostics, &files)),
-                "not starting: computing the top-level values stopped",
+                "not starting: computing the top-level constants stopped",
                 &[],
             ),
             LoadError::Trap(trap) => {
@@ -480,7 +480,7 @@ impl Startup {
                 detail.extend(loading_help(&trap, profile));
                 self.refuse(
                     None,
-                    &format!("not starting: computing the top-level values stopped: {first}"),
+                    &format!("not starting: computing the top-level constants stopped: {first}"),
                     &detail,
                 )
             }
@@ -936,7 +936,7 @@ fn file_problem(
     )
 }
 
-/// Computes the top-level values and starts the application, then serves
+/// Computes the top-level constants and starts the application, then serves
 /// on `listening` until a signal stops the server. In the background,
 /// this runs in the server process, which says through `startup` once
 /// it's serving.
@@ -1375,7 +1375,7 @@ struct Program {
     /// this version's settings (`[http] blockedCidrs`).
     blocked: Vec<skate_config::cidr::Cidr>,
     /// Set once a reload has replaced this version: dropping it, after
-    /// its last request, then lets go of what it kept.
+    /// its last request, then releases what it kept.
     replaced: Arc<AtomicBool>,
     /// While the server watches its files (the development profile):
     /// the latest build's failure, which every request is answered with
@@ -1543,7 +1543,7 @@ impl Program {
 
     /// The request's entry, written once it's answered: `GET /entries
     /// 200 3ms`. A status of 500 or above is always written, at `error`,
-    /// because it carries the reference a proxy's log can't have; below
+    /// because it has the request id a proxy's log can't have; below
     /// that, only when every request gets one.
     fn answered(&self, request: &Request, status: u16) {
         let level = if status >= 500 {
@@ -2053,7 +2053,7 @@ impl Drop for Deliver {
 }
 
 /// A timer that fell due, on its way to a worker. One dropped before it
-/// ran (the queue was full, or its version was being let go of) is
+/// ran (the queue was full, or its version was being released) is
 /// handed back, to fall due again shortly.
 struct Fire(Option<skate_std::timers::Due>);
 
@@ -2144,7 +2144,7 @@ impl Drop for Program {
             self.log.line(
                 Level::Info,
                 &format!(
-                    "version {} has finished its last request: its top-level values and connections are released",
+                    "version {} has finished its last request: its top-level constants and connections are released",
                     self.version
                 ),
             );

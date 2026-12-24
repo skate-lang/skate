@@ -1,4 +1,4 @@
-// feature: `is` and `match` test a record type written inline structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means "isn't null"
+// feature: `is` and `match` test an anonymous record type structurally: a value passes when it has each field, holding a value of the field's type; named types are decided by the checker and tested by tag, a `Json` or a type variable's value is checked as the program runs, and on `{ … } | null` the test means "isn't null"
 // describes: "language/unions#type-tests"
 // expect: { failed: -1, generic: '9/-1/10/-1/13', json: '4/-1/-1/6', matched: 2, missing: '3/7', narrowed: 5, nested: '11/0/12/-1', parts: 'r3/square', passed: 9, split: '3/2', subtype: '8/0', tested: 'yes/no', typed: 'radius 1/other', whole: '7/5', widened: 5 }
 
@@ -16,7 +16,7 @@ type Marker = { at: Spot };
 type Base = { id: integer };
 type Wheel extends Base = { radius: integer };
 
-// A record type written inline has no tag: on `{ x: integer } | null`
+// An anonymous record type has no tag: on `{ x: integer } | null`
 // the test is "isn't null". A tag test would never pass, and would take
 // `else` silently.
 constant matched = (point: { x: integer } | null): integer => match (point) {
@@ -43,7 +43,7 @@ constant narrowed = (point: { x: integer } | null): integer => {
     return 0;
 };
 
-// The value's alternative needs every field the arm names, not the
+// The value's member needs every field the arm names, not the
 // same fields: a wider record matches too.
 constant widened = (point: { x: integer, y: integer } | null): integer => match (point) {
     p: { x: integer } => p.x,
@@ -77,7 +77,7 @@ constant split = (shape: Circle | Square): integer => {
     return shape.side;
 };
 
-// Every alternative has the fields, so the one arm covers the type.
+// Every member has the fields, so the one arm covers the type.
 constant whole = (shape: Circle | Ring): integer => match (shape) {
     r: { radius: integer } => r.radius,
 };

@@ -32,7 +32,7 @@ constant annotated = (): string => {
     return `{next.fill({ head: html`<title>T</title>` })}`;
 };
 
-// A query given to a placeholder is spliced in with its own values,
+// A query given to a placeholder is merged in with its own values,
 // and its placeholders merge: `{$team}` is bound twice, once filled.
 constant query = (): Sql => {
     constant base = sql`SELECT name FROM people WHERE {$condition} AND team = {$team}`;
@@ -40,7 +40,7 @@ constant query = (): Sql => {
     return narrowed.fill({ age: 30, team: 'red' });
 };
 
-// A finished query is spliced in too: a query is never a value to bind.
+// A finished query is merged in too: a query is never a value to bind.
 constant finishedQuery = (): Sql =>
     sql`SELECT name FROM people WHERE {$condition}`.fill({ condition: sql`active = {true}` });
 

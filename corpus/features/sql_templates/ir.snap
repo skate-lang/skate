@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
+description: "`sql` templates, where a value is bound, a query is inserted as code, an identifier is quoted, and a query is read as text"
 ---
 fn index.byName(name%0: string): Sql {
     return sql("SELECT * FROM users WHERE name = ", bind name%0)
@@ -18,7 +18,7 @@ fn index.conditions(): Sql[] {
     return [sql("active = ", bind true), sql("role = ", bind "admin")]: Sql[]
 }
 
-fn index.spliced(): Sql {
+fn index.inserted(): Sql {
     return sql(fragment sql("SELECT * FROM users WHERE "), fragment sql_join(call index.conditions(), sql(" AND ")))
 }
 
@@ -38,12 +38,12 @@ fn index.shownOrNothing(query%0: Sql | null): string {
     return add(add("[", to_text(query%0)), "]")
 }
 
-fn index.main(): { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string } {
+fn index.main(): { bound: Sql, filled: Sql, identifier: Sql, inserted: Sql, nothing: string, shown: string, something: string, types: Sql, unusable: string } {
     return {
         let written%2: Sql = call index.byName("x' OR 1=1 --")
         let written%3: Sql = call index.types()
         let written%4: Sql = call index.sorted("na\"me", coerce("DESC" to 'ASC' | 'DESC'))
-        let written%5: Sql = call index.spliced()
+        let written%5: Sql = call index.inserted()
         let written%6: Sql = {
             let values%1: { since: string } = record { "2026-01-01" }
             render({
@@ -55,6 +55,6 @@ fn index.main(): { bound: Sql, filled: Sql, identifier: Sql, nothing: string, sh
         let written%8: string = call index.shownUnusable("DESC; DROP TABLE users")
         let written%9: string = call index.shownOrNothing(coerce(null to Sql | null))
         let written%10: string = call index.shownOrNothing(coerce(call index.byName("Ada") to Sql | null))
-        record { written%2, written%6, written%4, written%9, written%7, written%10, written%5, written%3, written%8 }
+        record { written%2, written%6, written%4, written%5, written%9, written%7, written%10, written%3, written%8 }
     }
 }

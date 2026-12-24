@@ -14,7 +14,7 @@ One value is both the default and the maximum, so no request may raise it, and a
 
 The server waits `server.queue.wait` + `maximum` + 5 seconds for a request before it gives up on its worker. If you raise `maximum`, a stuck worker takes that much longer to be replaced.
 
-- **Value:** Text: a length of time with its unit, more than zero, as for any duration ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`.
+- **Value:** Text: a duration with its unit, more than zero, as for any duration ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`.
 - **Default:** `'30s'`
 - **Where:** `[profiles.<name>.limits]`. A profile you declare must set it (E0705).
 

@@ -212,7 +212,7 @@ pub(crate) fn collect(
                             "a file's top level declares values with `constant`",
                         )
                         .primary(span(*file, trimmed_range(&item)), "assignment, not a declaration")
-                        .note("Assigning doesn't declare a name in Skate. A top-level value is a `constant`, computed once when the program loads.")
+                        .note("Assigning doesn't declare a name in Skate. A top-level constant is a `constant`, computed once when the program loads.")
                         .suggest(
                             "declare it as a constant",
                             [Edit::insert(span(*file, at..at), "constant ")],
@@ -374,9 +374,9 @@ fn reject_mutable(analysis: &mut Analysis, file: FileId, is_test: bool, item: &S
         Diagnostic::error("E0212", "a file's top level can't declare `mutable` bindings")
             .primary(span(file, range.clone()), "top-level `mutable`")
             .note(if is_test {
-                "Top-level values are computed once and shared by every test, so a `mutable` there would be state that leaks between tests."
+                "Top-level constants are computed once and shared by every test, so a `mutable` there would be state that leaks between tests."
             } else {
-                "Top-level values are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests."
+                "Top-level constants are computed once per load and shared by every request, so a `mutable` there would be state that leaks between requests."
             })
             .suggest(
                 "make it a `constant`, or move it into the function that changes it",

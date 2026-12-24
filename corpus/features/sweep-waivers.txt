@@ -6,7 +6,7 @@
 # A `TypeKind` variant belongs here when no program can hold a value of
 # it; a refusal predicate belongs here when it doesn't guard an
 # operation on a value. Anything else wants a template, not a line here.
-# The sweep fails if a name here is one it could reach, so a waiver
+# The sweep fails if a name here is one it could reach, so an exception
 # can't quietly outlive its reason.
 
 # --- kinds no value can have ---
@@ -22,6 +22,6 @@ TypeArg -- a type passed as an argument, which the `decode` operation does with 
 
 # --- predicates that don't guard an operation on a value ---
 open_placeholders -- guards a template whose placeholders aren't filled, which is a property of the template's type and not an operation applied to a value; `Html` and `Sql` rows cover the types themselves
-param_inside -- guards the shape of a *constraint* (E0425, a bound that mentions a type variable), which is a declaration being wrong rather than an operation on a value
+param_inside -- guards the shape of a *constraint* (E0425, a constraint that mentions a type variable), which is a declaration being wrong rather than an operation on a value
 not_data_inner -- the recursive half of `not_data`, reached only through it
 incomparable_part -- the declaration-mode half of the comparability walk, which answers about a type rather than a comparison a program makes; `incomparable_value` is the operation

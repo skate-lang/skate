@@ -734,7 +734,7 @@ fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
 /// Two servers on one Postgres, the store given no `endedChannel`: Ann
 /// signs out on A, and her connection on B stays open until B's next
 /// check (a tenth of `idle`, 6 s, after it opened), then closes with
-/// 3000. B said once, as it first watched a connection, that ended
+/// 3000. B said once, as it first guarded a connection, that ended
 /// sessions reach only this process, and how to reach the others
 /// (decision 32).
 #[test]
@@ -763,7 +763,7 @@ fn without_an_ended_channel_another_server_closes_at_its_next_check() {
         closed_after >= Duration::from_millis(5500),
         "closed after {closed_after:?}, before the check"
     );
-    // Said once, and only by the server that watched a connection.
+    // Said once, and only by the server that guarded a connection.
     let mut other = b.connect("again", &a.sign_in("Bob"));
     assert_eq!(other.who(), "Bob");
     assert_eq!(b.count(told), 1, "{}", b.log());

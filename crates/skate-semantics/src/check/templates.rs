@@ -135,7 +135,7 @@ impl Checker<'_> {
                     // thing being shown, so it has to be finished, and
                     // `shown_as_text` shows it as its own text. (A query's
                     // placeholders in particular are values it will bind,
-                    // not text to splice.)
+                    // not text to insert.)
                     let language = Language::of(&self.sig.types, lowered.ty).map(|(l, _)| l);
                     if language == Some(Language::Text)
                         && let Some(open) = self.open_placeholders(lowered.ty)
@@ -588,7 +588,7 @@ impl Checker<'_> {
             // finished: `Html` takes any page, and its placeholders stay
             // open. (Finished text and pages are shown as they always were;
             // a query is never a value to bind, so even a finished one is
-            // spliced.)
+            // inserted.)
             let merging = self
                 .same_language_open(language, field.ty)
                 .filter(|open| !open.is_empty() || language == Language::Sql);
@@ -645,7 +645,7 @@ impl Checker<'_> {
                             markup,
                         })
                 }
-                // Text or a query of its own language, spliced in.
+                // Text or a query of its own language, inserted as code.
                 (_, Some(_)) => Some(Filling {
                     name: field.name.clone(),
                     value: read,
@@ -1021,7 +1021,7 @@ fn kind_hint(kind: &TypeKind, shown: &str) -> String {
 
 /// A template fragment's text: `` \` ``, `\{` and `\\` are escapes; any
 /// other backslash is itself.
-/// Where a bare template's fragment has a string's escape, `\n`, `\t` or
+/// Where a text template's fragment has a string's escape, `\n`, `\t` or
 /// `\r`, which a template keeps as a backslash and a letter: each one's
 /// offset, and the letter. Skate's own escapes are passed over, so
 /// `\\n` is a backslash and an `n`, as meant. A string's other escapes

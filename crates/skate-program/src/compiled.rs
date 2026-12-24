@@ -120,7 +120,7 @@ impl ScriptParameter {
     }
 }
 
-/// A `skate.toml` carried in a compiled program.
+/// A `skate.toml` built into a compiled program.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledConfig {
     pub text: String,
@@ -338,7 +338,7 @@ impl Compiled {
 
     /// A short name for the code, the first 12 hex digits of a SHA-256
     /// of the bytecode and what's needed to call it, without the
-    /// `skate.toml` a `.sk8r` carries: the server's log names the code it
+    /// `skate.toml` built into a `.sk8r`: the server's log names the code it
     /// runs by it, so a reload says whether the code changed. Moving a
     /// line changes it, since the bytecode records where each
     /// instruction came from.

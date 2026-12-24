@@ -44,7 +44,7 @@ version is released, and at shutdown, the log names what it dropped,
 after the release line:
 
 ```text
-version 1 has finished its last request: its top-level values and connections are released
+version 1 has finished its last request: its top-level constants and connections are released
 version 1: 2 timers that hadn't fired were dropped (reminder:17, reminder:18)
 ```
 
@@ -94,7 +94,7 @@ constant Environment.read = (): Environment
 
 Every variable that the process was started with. Read them into a
 top-level constant (`constant environment = Environment.read();`),
-which is computed once for each load, as every top-level value is.
+which is computed once for each load, as every top-level constant is.
 **The entries are sorted by name**, because a map's order is a
 guarantee, and Skate can't promise the order of `envp`. **The first
 of a repeated name wins**, as `getenv` does. A name or value that

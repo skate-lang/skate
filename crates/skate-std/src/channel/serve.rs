@@ -3,7 +3,7 @@
 //!
 //! **A subscription** belongs to the version of the program that made
 //! it ([`crate::timers::version`]), one per channel per version, until
-//! it unsubscribes or the version is let go of ([`drop_version`]). One
+//! it unsubscribes or the version is released ([`drop_version`]). One
 //! made while its version loads (its top level, its `onStart`) holds its
 //! messages until the version goes live ([`go_live`]), so a handler
 //! never runs before `onStart` has returned, and a failed `onStart`
@@ -40,7 +40,7 @@ use super::{ChannelKey, Handlers, Limits, ServerKey, over_maximum};
 use crate::redis;
 
 /// How long a queue whose task the pool couldn't take, or whose version
-/// is on its way out, waits before it's handed over again.
+/// is on its way out, waits before it's passed on again.
 const RETRY: Duration = Duration::from_millis(10);
 
 /// A queue's turn on a worker: which subscription, and which time it was
@@ -137,11 +137,11 @@ pub(crate) struct State {
     pub(crate) wanted: HashMap<Arc<ChannelKey>, Wanted>,
     links: HashMap<ServerKey, Arc<Link>>,
     /// The versions whose queues run: each from when its `onStart`
-    /// returned until it's let go of.
+    /// returned until it's released.
     live: HashSet<u64>,
     /// The version new requests start on: another's queues take each
     /// turn after a pause, so a busy channel can't keep an old version
-    /// from being let go of.
+    /// from being released.
     current: u64,
     retry: Vec<(u64, Arc<ChannelKey>, u64)>,
     pub(crate) stopped: bool,
@@ -200,7 +200,7 @@ pub fn serve(dispatch: Dispatch, log: Arc<Log>, limits: Limits) -> std::io::Resu
     Ok(())
 }
 
-/// The thread that hands over again, after [`RETRY`], each queue the pool
+/// The thread that passes on again, after [`RETRY`], each queue the pool
 /// couldn't take or whose version is on its way out.
 fn retry_lanes() {
     let Some(server) = server() else { return };
@@ -233,7 +233,7 @@ fn retry_lanes() {
 }
 
 impl State {
-    /// The queue `(version, key)` handed over for its next turn, if it has
+    /// The queue `(version, key)` passed on for its next turn, if it has
     /// one and may take it now; marked as out.
     fn ready(&mut self, version: u64, key: &Arc<ChannelKey>, generation: u64) -> Option<Delivery> {
         if self.stopped || !self.live.contains(&version) {
@@ -255,7 +255,7 @@ impl State {
     }
 
     /// Puts `event` in every queue subscribed to `key`, of every version,
-    /// and says which queues to hand over and what overflowed.
+    /// and says which queues to pass on and what overflowed.
     pub(crate) fn arrived(
         &mut self,
         key: &Arc<ChannelKey>,
@@ -618,7 +618,7 @@ pub fn go_live(version: u64) {
     server.hand_over(ready);
 }
 
-/// Lets go of every subscription version `version` made: it was released
+/// Releases every subscription version `version` made: it was released
 /// after a reload, or failed to load. Says which channels, by name, in
 /// order.
 pub fn drop_version(version: u64) -> Vec<String> {
@@ -643,7 +643,7 @@ pub fn drop_version(version: u64) -> Vec<String> {
     names
 }
 
-/// What shutting down let go of: each version's subscriptions, by name,
+/// What shutting down released: each version's subscriptions, by name,
 /// and how many messages were waiting their turn.
 #[derive(Debug, Default)]
 pub struct Stopped {
@@ -694,7 +694,7 @@ pub fn stop() -> Stopped {
 }
 
 /// As a queue's turn starts on a worker: what it runs, or `None` if the
-/// subscription has gone (or been made again) since it was handed over.
+/// subscription has gone (or been made again) since it was passed on.
 /// Either way, call [`finished`] once it's done with.
 pub fn take(delivery: &Delivery) -> Option<Item> {
     let server = server()?;
@@ -724,7 +724,7 @@ pub fn take(delivery: &Delivery) -> Option<Item> {
 }
 
 /// A queue's turn has ended (or never began): its next turn, if it has
-/// one, is handed over, at once on the version requests start on, after
+/// one, is passed on, at once on the version requests start on, after
 /// a pause on another.
 pub fn finished(delivery: &Delivery) {
     let Some(server) = server() else { return };
@@ -752,7 +752,7 @@ pub fn finished(delivery: &Delivery) {
 }
 
 /// A turn the server couldn't run (its queue was full, or its version
-/// was being let go of): handed over again shortly, its messages waiting
+/// was being released): passed on again shortly, its messages waiting
 /// in the queue meanwhile.
 pub fn give_back(delivery: Delivery) {
     let Some(server) = server() else { return };

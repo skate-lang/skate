@@ -1,4 +1,4 @@
-//! The fix stage of `skate check --write`: applies the mechanical fixes
+//! The fix stage of `skate check --write`: applies the safe fixes
 //! diagnostics suggest.
 //!
 //! Only a fix marked [`Applicability::Mechanical`] is applied: meaning-
@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use skate_diagnostics::{Applicability, Diagnostic, FileId};
 
-/// Applies one round of the mechanical fixes in `found` to `texts`, the
+/// Applies one round of the safe fixes in `found` to `texts`, the
 /// current text of each file being fixed, and returns how many
 /// diagnostics it fixed. A fix that overlaps one already chosen is left
 /// for the next round, which sees the changed text.

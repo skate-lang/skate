@@ -2455,7 +2455,7 @@ impl Reader {
                         self.wrong_type(
                             at,
                             name,
-                            "an address or range in quotes, such as `'127.0.0.1'` or `'10.0.0.0/8'`",
+                            "an address or a CIDR in quotes, such as `'127.0.0.1'` or `'10.0.0.0/8'`",
                             item.get_ref(),
                         );
                         ok = false;
@@ -2604,7 +2604,7 @@ impl Reader {
                     }
                     Kind::Rotation => "an interval in quotes, such as `'1d'`".to_string(),
                     Kind::Proxies => {
-                        "a list of addresses and ranges, such as `['127.0.0.1', '10.0.0.0/8']`"
+                        "a list of addresses and CIDRs, such as `['127.0.0.1', '10.0.0.0/8']`"
                             .to_string()
                     }
                     Kind::ForwardedHeader => {

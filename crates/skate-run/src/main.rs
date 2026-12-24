@@ -10,7 +10,7 @@
 //! arguments. Nothing runs until the whole line has been read.
 //!
 //! Exit status: 0 when `main` succeeds; 1 when the script didn't
-//! compile, a top-level value failed, `main` returned a failure, or the
+//! compile, a top-level constant failed, `main` returned a failure, or the
 //! run panicked or met its memory limit; 2 when the command line was
 //! wrong and nothing ran; and by the signal for SIGINT and SIGTERM. A
 //! reader of standard output that has gone ends it quietly, by SIGPIPE.
@@ -53,7 +53,7 @@ struct Args {
     profile: String,
 
     /// Run in the background, returning once the script is ready to run:
-    /// compiled, its arguments read, and its top-level values computed
+    /// compiled, its arguments read, and its top-level constants computed
     #[arg(short = 'd', long = "daemonize")]
     daemonize: bool,
 
@@ -584,7 +584,7 @@ fn report_check(
     }
 }
 
-/// Computes the top-level values and calls `main`.
+/// Computes the top-level constants and calls `main`.
 fn execute(
     found: Found,
     given: Vec<script::Given>,
@@ -798,7 +798,7 @@ fn execute(
         let mut run = loaded.run(limits);
         run.vm_mut().set_logging(logging());
         let ended = script::complete(&mut run, &loaded.code, &script, read).and_then(|values| {
-            // Ready: compiled, its arguments read, its top-level values
+            // Ready: compiled, its arguments read, its top-level constants
             // and defaults computed, and `main` about to be called.
             if let Some(child) = starting.take() {
                 child.ready("");
@@ -959,7 +959,7 @@ fn waited(outcome: skate_daemon::Outcome, invoked: &str, log: &Path) -> Result<(
 }
 
 /// A trap that stopped the script, as an `error` entry: computing its
-/// top-level values (`load`), or running `main` (`run`). In the
+/// top-level constants (`load`), or running `main` (`run`). In the
 /// background, before it was ready, the terminal it was started from is
 /// told too.
 #[allow(clippy::too_many_arguments)]

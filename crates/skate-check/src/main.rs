@@ -1,5 +1,5 @@
 //! The `skate check` program: validates .sk8 files, lints them and
-//! checks their layout, and with `--write` fixes and formats them. Given
+//! checks their formatting, and with `--write` fixes and formats them. Given
 //! a `.sk8r`, checks it as `skate serve` would before running it.
 
 mod sources;
@@ -18,11 +18,11 @@ use sources::Sources;
 use stage::lint::Linted;
 use stage::validate::Validated;
 
-/// Report problems in .sk8 files: errors, lints and layout
+/// Report problems in .sk8 files: errors, lints, and formatting
 ///
 /// Inside a project (a directory with a `skate.toml`), the whole project
 /// is analysed and names are checked across files; files outside any
-/// project are checked for syntax and layout only. Nothing is changed
+/// project are checked for syntax and formatting only. Nothing is changed
 /// unless you pass
 /// `--write`, which applies the safe fixes and formats the files, then
 /// reports what's left. Allow a lint where it's intended with a comment
@@ -61,7 +61,7 @@ struct Args {
     #[arg(long)]
     no_fix: bool,
 
-    /// Don't check or change the layout
+    /// Don't check or change the formatting
     #[arg(long)]
     no_format: bool,
 

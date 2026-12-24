@@ -3,7 +3,7 @@
 //!
 //! It doesn't parse SQL or know the schema. It follows the text far
 //! enough to know where each interpolation sits: in plain SQL (a value to
-//! bind, or a query to splice), inside `"…"` (an identifier), right after
+//! bind, or a query to insert), inside `"…"` (an identifier), right after
 //! an `ORDER BY` item (a sort direction), or somewhere no value can go
 //! safely (inside `'…'`, a comment, after a `$`). Errors point into the
 //! template's segments by [`Loc`].
@@ -35,7 +35,7 @@ pub(crate) struct Loc {
 /// Where an interpolation sits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Place {
-    /// Plain SQL: a value is bound, a query spliced in.
+    /// Plain SQL: a value is bound, a query inserted.
     Value,
     /// The whole of a `"…"`: a quoted identifier.
     Identifier,
@@ -58,7 +58,7 @@ pub(crate) struct SqlError {
     pub label: String,
     pub note: String,
     pub help: Option<String>,
-    /// A mechanical fix: the text to put at each place.
+    /// A safe fix: the text to put at each place.
     pub fix: Option<(String, Vec<(Loc, String)>)>,
 }
 

@@ -63,7 +63,7 @@ as a case (`library_refusals/rejects/package_code`).
   one that runs. The load must stop with that code and no other, and the
   snapshot of its message is `refusal.snap`.
 
-## Code the language turns down
+## Error cases
 
 Rejections are in `rejects/<name>/`, beside the feature that they belong
 to, so one directory still holds everything about one feature:
@@ -125,7 +125,7 @@ grammar (`SyntaxKind::NODES` and `KEYWORDS`), the forms of IR node
 so a new variant doesn't compile until it's named), and the instructions
 of the bytecode (`Op::NAMES`). If the compiler emits a form in two ways,
 it counts as two forms: the IR's `If` as a statement and as a value, and
-`return` with and without a value. There are three gates, all on this
+`return` with and without a value. There are three coverage checks, all on this
 corpus, because a case here runs through all four stages:
 
 - **every node kind and keyword needs a case here** -- if a case
@@ -141,7 +141,7 @@ the instructions that the feature corpus emits. The matrix reports them
 beside what the other corpora reach.
 
 Gaps are listed in `not-covered.txt`, one line each with a reason. A
-waiver that is no longer needed **fails** the suite, so no line stays
+exception that is no longer needed **fails** the suite, so no line stays
 after its gap is closed. Every line in the list is a case that someone
 still has to write.
 

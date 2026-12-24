@@ -1,4 +1,4 @@
-//! A test for a record type written inline, on a value only the running
+//! A test for an anonymous record type, on a value only the running
 //! program can look at: `value is { x: integer }` where the value is a
 //! `Json` or a type variable's. Named types are told apart by their tags
 //! and never reach here; the checker refuses a shape these can't answer

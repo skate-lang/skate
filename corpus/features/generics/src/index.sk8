@@ -18,7 +18,7 @@ constant counted = (items: integer[]): Page<integer> => ({ items: items, total: 
 // from the argument.
 constant paged = (items: $Item[]): Page<$Item> => ({ items: items, total: items.length });
 
-// Reading a field through the generic type, with the variable bound by
+// Reading a field through the generic type, with the variable inferred from
 // the argument.
 constant itemsOf = (page: Page<$Item>): $Item[] => page.items;
 
@@ -27,7 +27,7 @@ constant itemsOf = (page: Page<$Item>): $Item[] => page.items;
 constant titled = (title: string): Page<string> => Page({ items: [title], total: 1 });
 
 // Where the value can't say -- an empty array fixes nothing -- the type
-// it is used as does, including one alternative of a union (there is no
+// it is used as does, including one member of a union (there is no
 // `T?`, so `| null` is how an optional is written).
 constant blank = (): Page<integer> => Page({ items: [], total: 0 });
 

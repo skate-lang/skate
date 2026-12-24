@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text"
+description: "`sql` templates, where a value is bound, a query is inserted as code, an identifier is quoted, and a query is read as text"
 ---
 fn index.byName (src/index.sk8) params=1 captures=0 frame=2
     ; (name: string) => Sql
@@ -50,19 +50,19 @@ fn index.conditions (src/index.sk8) params=0 captures=0 frame=5
     8  MakeArray r0, r1, 2                  ; 21:36
     9  Return r0
 
-fn index.spliced (src/index.sk8) params=0 captures=0 frame=6
+fn index.inserted (src/index.sk8) params=0 captures=0 frame=6
     ; () => Sql
-    0  SqlNew r0                            ; 23:31
+    0  SqlNew r0                            ; 23:32
     1  SqlNew r1
     2  SqlText r1, "SELECT * FROM users WHERE "
     3  SqlAppend r0, r1
-    4  Call r5, index.conditions            ; 23:65
+    4  Call r5, index.conditions            ; 23:66
     5  Move r3, r5
-    6  SqlNew r4                            ; 23:83
+    6  SqlNew r4                            ; 23:84
     7  SqlText r4, " AND "
-    8  CallNative r3, native sql_join, 2    ; 23:65
+    8  CallNative r3, native sql_join, 2    ; 23:66
     9  Move r2, r3
-   10  SqlAppend r0, r2                     ; 23:31
+   10  SqlAppend r0, r2                     ; 23:32
    11  Return r0
 
 fn index.recent (src/index.sk8) params=0 captures=0 frame=1
@@ -105,7 +105,7 @@ fn index.shownOrNothing (src/index.sk8) params=1 captures=0 frame=6
     5  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=38
-    ; () => { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }
+    ; () => { bound: Sql, filled: Sql, identifier: Sql, inserted: Sql, nothing: string, shown: string, something: string, types: Sql, unusable: string }
     ; r0=values r1=values r2=written r3=written r4=written r5=written r6=written r7=written r8=written r9=written r10=written
     0  LoadConst r12, "x' OR 1=1 --"        ; 58:19
     1  Call r12, index.byName               ; 58:12
@@ -116,7 +116,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=38
     6  LoadConst r15, "DESC"                ; 60:33
     7  Call r14, index.sorted               ; 60:17
     8  Move r4, r14
-    9  Call r16, index.spliced              ; 61:14
+    9  Call r16, index.inserted             ; 61:15
    10  Move r5, r16
    11  LoadConst r17, "2026-01-01"          ; 62:56
    12  MakeRecord r1, { since: string }, r17 ; 62:47
@@ -147,11 +147,11 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=38
    37  Move r29, r2                         ; 58:12
    38  Move r30, r6                         ; 62:13
    39  Move r31, r4                         ; 60:17
-   40  Move r32, r9                         ; 65:14
-   41  Move r33, r7                         ; 63:12
-   42  Move r34, r10                        ; 66:16
-   43  Move r35, r5                         ; 61:14
+   40  Move r32, r5                         ; 61:15
+   41  Move r33, r9                         ; 65:14
+   42  Move r34, r7                         ; 63:12
+   43  Move r35, r10                        ; 66:16
    44  Move r36, r3                         ; 59:12
    45  Move r37, r8                         ; 64:15
-   46  MakeRecord r11, { bound: Sql, filled: Sql, identifier: Sql, nothing: string, shown: string, something: string, spliced: Sql, types: Sql, unusable: string }, r29 ; 57:7
+   46  MakeRecord r11, { bound: Sql, filled: Sql, identifier: Sql, inserted: Sql, nothing: string, shown: string, something: string, types: Sql, unusable: string }, r29 ; 57:7
    47  Return r11

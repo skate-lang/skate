@@ -84,7 +84,7 @@ impl Slot {
 static SLOTS: LazyLock<Mutex<HashMap<u64, Arc<Slot>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
-/// Counts the times values were let go of, so a worker looks for copies
+/// Counts the times values were released, so a worker looks for copies
 /// of them only when there may be some.
 static FORGOTTEN: AtomicU64 = AtomicU64::new(0);
 
@@ -113,7 +113,7 @@ thread_local! {
     /// This worker's copies, by id, each with the change it was made at.
     static COPIES: RefCell<HashMap<u64, (u64, Value)>> = RefCell::new(HashMap::new());
     /// Copies a change replaced, which a run on this thread may still
-    /// hold: let go of between runs ([`between_runs`]), when none can.
+    /// hold: released between runs ([`between_runs`]), when none can.
     static REPLACED: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
     /// [`FORGOTTEN`] when this thread last looked.
     static LOOKED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -144,7 +144,7 @@ pub fn size(id: u64) -> Option<Size> {
     Some(slot.stored().size)
 }
 
-/// Lets go of the copies this thread kept of values set since: called
+/// Releases the copies this thread kept of values set since: called
 /// between runs, when no run on the thread can still hold one.
 pub fn between_runs() {
     let replaced = REPLACED.with(|r| std::mem::take(&mut *r.borrow_mut()));
@@ -175,7 +175,7 @@ pub fn between_runs() {
     }
 }
 
-/// Lets go of the `Shared` values version `version` made: it was
+/// Releases the `Shared` values version `version` made: it was
 /// released after a reload, or failed to load.
 pub fn drop_version(version: u64) {
     slots().retain(|_, slot| slot.version != version);

@@ -20,7 +20,7 @@ to write instead. `\d` is `[0-9]`, and a digit in any script is
 `\p\{Nd}`. A quantifier is written `\d\{4}`, because `{` starts
 an interpolation in a template. An interpolation that holds a
 `string` matches that text exactly, never as pattern syntax. An
-interpolation that holds a `Regex` splices it in, with its groups.
+interpolation that holds a `Regex` inserts it as code, with its groups.
 
 ## Recipes {#recipes}
 
@@ -53,7 +53,7 @@ standard says: [`Regex.email`](#Regex.email), [`Regex.hostname`](#Regex.hostname
 [`Regex.ipv6`](#Regex.ipv6), [`Regex.ipv4Cidr`](#Regex.ipv4Cidr), [`Regex.ipv6Cidr`](#Regex.ipv6Cidr), [`Regex.uuid`](#Regex.uuid),
 [`Regex.e164`](#Regex.e164), [`Regex.slug`](#Regex.slug), [`Regex.hexColor`](#Regex.hexColor), and
 [`Regex.semanticVersion`](#Regex.semanticVersion). Use them with [`Regex.matches`](#Regex.matches) or
-[`Regex.matchWhole`](#Regex.matchWhole) to test a whole field, or splice one into a
+[`Regex.matchWhole`](#Regex.matchWhole) to test a whole field, or insert one into a
 pattern of your own: `` regex`mailto:{Regex.email}` ``.
 
 There are no patterns for URLs, dates, card numbers, or postal
@@ -280,6 +280,6 @@ constant regex
 
 Writes a [`Regex`](#Regex): regex`[a-z0-9]+`. Skate checks the pattern when it
 checks the program. When the expression runs, each interpolation is
-escaped (a `string`) or spliced in (a `Regex`).
+escaped (a `string`) or inserted as code (a `Regex`).
 
 Source: `packages/skate/regex.sk8`

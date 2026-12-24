@@ -23,7 +23,7 @@ pub enum Doc {
     /// Always a newline.
     HardLine,
     /// A newline unless the line so far is only indentation. A comment on
-    /// its own line starts with one, wherever it comes in the layout. A
+    /// its own line starts with one, wherever it comes in the formatting. A
     /// `//` comment runs to the end of its line, so without the newline,
     /// a trailing comment still to be printed on that line would become
     /// part of it.

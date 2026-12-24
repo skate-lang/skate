@@ -95,7 +95,7 @@ fn a_library_is_not_built_into_a_program() {
     assert!(app.join("app.sk8listing").exists());
 }
 
-/// A built program runs under the `skate.toml` it carries, so a setting
+/// A built program runs under the `skate.toml` built into it, so a setting
 /// with an error stops the build, rather than the server that runs it.
 #[test]
 fn a_settings_file_with_errors_stops_the_build() {
@@ -212,7 +212,7 @@ fn only_suggests_the_name_with_its_file() {
     );
     assert_eq!(
         refused(&app, &["--only", "index.respond"]),
-        "error: `--only` writes one function of a listing or of the intermediate form, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only index.respond`\n"
+        "error: `--only` writes one function of a listing or of the intermediate representation, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only index.respond`\n"
     );
 }
 
@@ -372,7 +372,7 @@ constant respond = (request: Request, response: Response, context: {}): Response
     );
 }
 
-/// A project's test files aren't built: a `.sk8r` carries no tests, nor
+/// A project's test files aren't built: a `.sk8r` has no tests in it, nor
 /// the standard library's testing functions, and the text forms show
 /// what it's made from. Nothing imports a test file, so it's never
 /// reached: one with an error doesn't stop the build (`skate check` and

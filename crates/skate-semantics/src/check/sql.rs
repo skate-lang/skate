@@ -2,7 +2,7 @@
 //!
 //! `crate::sql` tokenizes the template and says where each interpolation
 //! sits; here each interpolation's value is checked for its place and
-//! lowered: a query is spliced in, a value bound, a `string` quoted as an
+//! lowered: a query is inserted as SQL, a value bound, a `string` quoted as an
 //! identifier or written as a sort direction. Nothing a program computes
 //! ever becomes SQL text except through those last two, which can't change
 //! what the query does.
@@ -114,7 +114,7 @@ impl Checker<'_> {
             return None;
         }
         let file = self.file();
-        // A query is spliced in wherever SQL can go.
+        // A query is inserted wherever SQL can go.
         if let Some((Language::Sql, open)) = Language::of(&self.sig.types, value.ty)
             && place != Place::Identifier
         {

@@ -230,7 +230,7 @@ fn bump_group(p: &mut Parser<'_>) {
 }
 
 /// Expects the `;` that ends a statement. Reports a missing one at the end
-/// of the previous token with a mechanical fix, unless the statement
+/// of the previous token with a safe fix, unless the statement
 /// already had an error (one mistake, one message).
 fn semicolon(p: &mut Parser<'_>, errors_before: usize) {
     if p.eat(SEMICOLON) {

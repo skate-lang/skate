@@ -37,7 +37,7 @@
 //! Every heading has a written id, `{#Redis.call}`: an item's is its path
 //! in the file, the tail of its stable id (`@skate.redis.Redis.call`), and
 //! a heading in a doc comment has to be written with one. A field, getter,
-//! setter or union alternative is shown in its type's signature, so a
+//! setter or union member is shown in its type's signature, so a
 //! link to one goes to its type. A `[Name]` link is written as a link to
 //! the page and heading that name has: `#Redis.call` on the same page,
 //! `http.md#Message.setHeader` on another file's (relative to this
@@ -615,7 +615,7 @@ impl Entry<'_> {
 /// A type, with what's shown beneath it.
 struct TypeEntry<'a> {
     item: &'a Item,
-    /// Its fields, getters and setters, or its alternatives, exported or
+    /// Its fields, getters and setters, or its members, exported or
     /// not, in source order.
     members: Vec<&'a Item>,
     /// The associated functions, then the `self` functions.
@@ -835,19 +835,19 @@ impl<'a> PageWriter<'a> {
         {
             return extends_error(decl);
         }
-        // An alternative is written as a name, which the file declares or
+        // A member is written as a name, which the file declares or
         // imports: a standard-library type's, so every type of that name
         // is looked at.
-        let alternatives: Vec<&&Item> = entry
+        let members: Vec<&&Item> = entry
             .members
             .iter()
             .filter(|member| member.kind == ItemKind::Alternative)
             .collect();
-        !alternatives.is_empty()
-            && alternatives.iter().all(|alternative| {
+        !members.is_empty()
+            && members.iter().all(|member| {
                 let mut named = types
                     .decls()
-                    .filter(|(_, decl)| decl.name == alternative.signature && !decl.local)
+                    .filter(|(_, decl)| decl.name == member.signature && !decl.local)
                     .peekable();
                 named.peek().is_some() && named.all(|(_, decl)| extends_error(decl))
             })
@@ -1108,7 +1108,7 @@ impl<'a> PageWriter<'a> {
     }
 
     /// Whether `id` names a member of a type: a field, getter, setter or
-    /// alternative.
+    /// member.
     fn is_member(&self, id: &str) -> bool {
         self.analysis.docs.item(id).is_some_and(|item| {
             matches!(

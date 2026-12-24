@@ -165,10 +165,10 @@ language as currently designed; this file lists what comes after it.
 
 - **More of `@skate.network`.** Built: `IpAddress`
   ([*IP addresses*](../std/network.md#ip-addresses)) and `Cidr`
-  ([*IP ranges*](../std/network.md#ip-ranges)). To come, each under its own
+  ([*CIDRs*](../std/network.md#cidrs)). To come, each under its own
   name and not as part of `==`:
   - whether two CIDRs overlap;
-  - splitting a range, and going through its addresses;
+  - splitting a CIDR, and going through its addresses;
   - an address made from its 4 or 16 bytes;
   - the IPv4 address inside a mapped one (`::ffff:192.0.2.1`).
 
@@ -275,12 +275,12 @@ language as currently designed; this file lists what comes after it.
   `.` (fields, object keys, `self` functions such as `routes.match`).
   Otherwise it would undo that rule.
 
-- **Building from the intermediate form.** `skate build app.sk8intermediate
+- **Building from the intermediate representation.** `skate build app.sk8intermediate
   --emit bytecode` would let you experiment with the compiler, and find
   obscure bugs, by editing what the checker produced. First, the
   intermediate text must be frozen into a format that parses. It also needs
   a second type check for what's read in, because the compiler trusts the
-  intermediate form only when its own checker made it.
+  intermediate representation only when its own checker made it.
 
 - **A typed bytecode verifier.** When Skate loads a `.sk8r`, it would check
   the type of every value that flows through the registers, not only the

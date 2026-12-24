@@ -230,7 +230,7 @@ pub(crate) fn check(program: &Program, analysis: &mut Analysis) {
 /// `[scripts.<name>.files]`, `.network` and `.commands`.
 const SCRIPT_GRANTS: &[&str] = &["files", "network", "commands"];
 
-/// E0783 for each top-level value of a project file that only scripts
+/// E0783 for each top-level constant of a project file that only scripts
 /// reach whose computation reaches a standard-library function needing
 /// what a script's table grants (decisions: *A script's top level needs
 /// no grant*). Every command that loads the project computes those
@@ -260,7 +260,7 @@ fn top_level_problems(program: &Program, analysis: &Analysis) -> Vec<Diagnostic>
         }
     }
     let module = &analysis.module;
-    // Another top-level value's computation is its own: each is
+    // Another top-level constant's computation is its own: each is
     // reported where it calls, once.
     let inits: std::collections::HashSet<FunctionId> =
         module.globals.iter().map(|g| g.init).collect();

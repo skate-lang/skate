@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is given what the steps above it hand on, so one written above the step that makes its context is refused: E0728 names that step, and the fix adds it first"
+description: "a step is given what the steps above it pass on, so one written above the step that makes its context is refused: E0728 names that step, and the fix adds it first"
 ---
 error[E0728]: `requireAdmin` needs a `UserContext`, but a step added here is given a `Context`
    ╭▸ src/index.sk8:46:14
@@ -10,7 +10,7 @@ error[E0728]: `requireAdmin` needs a `UserContext`, but a step added here is giv
 46 │     .addStep(requireAdmin)
    │              ━━━━━━━━━━━━ takes `context: UserContext`, which also has `user`
    │
-   ╰ note: A step is given the context the steps above it hand on. `requireUser` makes a `UserContext` from a `Context`.
+   ╰ note: A step is given the context the steps above it pass on. `requireUser` makes a `UserContext` from a `Context`.
 help: add `requireUser` above it: `.addStep(requireUser).addStep(requireAdmin)`
    ╭╴
 46 │     .addStep(requireUser).addStep(requireAdmin)

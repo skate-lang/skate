@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a `self` function called through a union needs the same parameters on every alternative"
+description: "a `self` function called through a union needs the same parameters on every member"
 ---
 error[E0348]: `at` takes different parameters on `Shelf` and `Rack`
    ╭▸ src/index.sk8:17:19
@@ -8,5 +8,5 @@ error[E0348]: `at` takes different parameters on `Shelf` and `Rack`
 17 │     return holder.at(0);
    │                   ━━ `(index: integer)` on `Shelf`, `(label: string)` on `Rack`
    │
-   ├ note: One call through a union has to fit every alternative, so they all need the same parameters. The names have to match as well as the types, since a named argument finds its parameter by name. The return types may differ: the call's type is then their union.
-   ╰ help: give `at` the same parameters on every alternative, or test which it is first with `is` or `match` and call it there
+   ├ note: One call through a union has to fit every member, so they all need the same parameters. The names have to match as well as the types, since a named argument finds its parameter by name. The return types may differ: the call's type is then their union.
+   ╰ help: give `at` the same parameters on every member, or test which it is first with `is` or `match` and call it there

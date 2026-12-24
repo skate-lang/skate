@@ -29,7 +29,7 @@ impl Cleanup {
 }
 
 impl Drop for Cleanup {
-    /// Waits for the server to let go of the file, and for one that is
+    /// Waits for the server to release the file, and for one that is
     /// still starting to write its id or give up. It never panics, since
     /// the test may be panicking already.
     fn drop(&mut self) {

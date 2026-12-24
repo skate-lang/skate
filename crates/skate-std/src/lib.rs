@@ -211,7 +211,7 @@ pub fn keep(resources: &[skate_vm::Resource]) {
     });
 }
 
-/// Lets go of what the process keeps for these resource handles, which
+/// Releases what the process keeps for these resource handles, which
 /// no run will use again: the top-level handles of a server's version a
 /// reload replaced, once its last request has ended. The idle pooled
 /// connections to their databases and Redis servers are closed (the new

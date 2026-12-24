@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "an interpolation in a pattern holds a `string`, matched exactly, or a `Regex`, spliced in; an `integer` is refused"
+description: "an interpolation in a pattern holds a `string`, matched exactly, or a `Regex`, inserted as code; an `integer` is refused"
 ---
 error[E0685]: an interpolation in a pattern holds a `string` or a `Regex`, not `integer`
   ╭▸ src/index.sk8:7:69
@@ -8,5 +8,5 @@ error[E0685]: an interpolation in a pattern holds a `string` or a `Regex`, not `
 7 │ export constant order = (number: integer): Regex<{}> => regex`order {number}`;
   │                                                                     ━━━━━━━━ this is `integer`
   │
-  ├ note: A `string` is matched exactly as written, and a `Regex` is spliced in. Any other value has to be written as text first, so the code says how it's written.
+  ├ note: A `string` is matched exactly as written, and a `Regex` is inserted as part of the pattern. Any other value has to be written as text first, so the code says how it's written.
   ╰ help: write it as text, in a text template: ``{`{number}`}``

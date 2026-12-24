@@ -1,4 +1,4 @@
-//! Format: the one canonical Skate layout (from `skate-format`). Needs
+//! Format: the one standard Skate format (from `skate-format`). Needs
 //! only a parse, so it runs on a file with type errors too, and leaves a
 //! file with syntax errors alone (validate reports those).
 

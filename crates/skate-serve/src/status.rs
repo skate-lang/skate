@@ -64,7 +64,7 @@ pub struct Counts {
     pub timers: usize,
     pub subscriptions: usize,
     /// The same, by the version of the program that holds each: more
-    /// than one while a reload's old version is being let go of.
+    /// than one while a reload's old version is being released.
     pub versions: Vec<Version>,
 }
 

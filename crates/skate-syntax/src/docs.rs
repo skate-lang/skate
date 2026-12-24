@@ -10,9 +10,9 @@
 //!   `self` function);
 //! - a field, getter or setter of a record type that is the declared
 //!   type itself (`type User = { … }`);
-//! - an alternative of a union that is the declared type itself, written
+//! - a member of a union that is the declared type itself, written
 //!   as a name or a literal (`'circle'`, `Circle`): a `///` before the
-//!   `|` documents the alternative after it.
+//!   `|` documents the member after it.
 //!
 //! Anything else (a statement, an import, a blank line, the end of the
 //! file, code on the same line before it) leaves the block documenting
@@ -75,7 +75,7 @@ pub enum DocTarget {
     File,
     /// An item: a `TYPE_DECL` or `BINDING_DECL` at the top level, a
     /// `RECORD_TYPE_FIELD`, `RECORD_TYPE_GETTER` or `RECORD_TYPE_SETTER`,
-    /// or one alternative (a type node) of a declared union.
+    /// or one member (a type node) of a declared union.
     Item(SyntaxNode),
     /// Nothing: an error.
     Nothing(Stray),
@@ -93,7 +93,7 @@ pub enum Stray {
     /// What follows can't be documented: a statement, an import, a local
     /// declaration, an inline type's member.
     NotAnItem,
-    /// What follows is an alternative written as something other than a
+    /// What follows is a member written as something other than a
     /// name or a literal, so it has no name to document it by.
     UnnamedAlternative,
     /// A `//!` after the file's first code.
@@ -238,13 +238,13 @@ fn item_after(tokens: &[SyntaxToken], from: usize) -> DocTarget {
     if matches!(next.kind(), R_CURLY | R_BRACK | R_PAREN) {
         return DocTarget::Nothing(Stray::End);
     }
-    // `/// …` then `| Square`: the alternative after the bar.
+    // `/// …` then `| Square`: the member after the bar.
     if next.kind() == PIPE {
         let union = next.parent().expect("a token has a parent");
-        let alternative =
+        let member =
             std::iter::successors(next.next_sibling_or_token(), |e| e.next_sibling_or_token())
                 .find_map(|element| element.into_node());
-        return match alternative {
+        return match member {
             Some(node) if declared_union(&union) => alternative_target(node),
             _ => DocTarget::Nothing(Stray::NotAnItem),
         };
@@ -350,14 +350,12 @@ fn stray_error(doc: &DocComment, why: Stray) -> SyntaxError {
                 "this `{marker}` comment documents nothing: what follows it can't have documentation"
             ),
             "documents nothing",
-            "A `///` comment documents a top-level declaration, a member of a declared record type, or an alternative of a declared union. Statements, imports, and local declarations can't be documented.",
+            "A `///` comment documents a top-level declaration, a member of a declared record type, or a member of a declared union. Statements, imports, and local declarations can't be documented.",
         ),
         Stray::UnnamedAlternative => (
-            format!(
-                "this `{marker}` comment documents nothing: the alternative below it has no name"
-            ),
-            "the alternative isn't a name or a literal",
-            "A `///` comment can document a union alternative written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this alternative as a type of its own, and document that type instead.",
+            format!("this `{marker}` comment documents nothing: the member below it has no name"),
+            "the member isn't a name or a literal",
+            "A `///` comment can document a union member written as a name (`Circle`) or a literal (`'circle'`), because that name or literal is how its documentation is found. Declare this member as a type of its own, and document that type instead.",
         ),
         Stray::FileDocLate => (
             format!(

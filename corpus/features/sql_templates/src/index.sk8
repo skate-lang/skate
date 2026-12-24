@@ -1,6 +1,6 @@
-// feature: `sql` templates, where a value is bound, a query is spliced in, an identifier is quoted, and a query is read as text
+// feature: `sql` templates, where a value is bound, a query is inserted as code, an identifier is quoted, and a query is read as text
 // describes: "language/templates"
-// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', spliced: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {"DESC; DROP TABLE users" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }
+// expect: { bound: sql`SELECT * FROM users WHERE name = {'x\' OR 1=1 --'}`, filled: sql`SELECT * FROM users WHERE created > {'2026-01-01'} LIMIT {10}`, identifier: sql`SELECT * FROM users ORDER BY "na""me" DESC`, inserted: sql`SELECT * FROM users WHERE active = {true} AND role = {'admin'}`, nothing: '[]', shown: 'running SELECT * FROM users WHERE name = ?', something: '[SELECT * FROM users WHERE name = ?]', types: sql`SELECT {1}, {2.50}, {true}, {null}`, unusable: 'SELECT * FROM users ORDER BY name {"DESC; DROP TABLE users" isn\'t a sort direction: only `ASC` and `DESC` can follow an `ORDER BY` item}' }
 
 import @skate.sql [Sql, sql];
 
@@ -20,7 +20,7 @@ constant sorted = (column: string, direction: 'ASC' | 'DESC'): Sql =>
 // fragment brings its own values.
 constant conditions = (): Sql[] => [sql`active = {true}`, sql`role = {'admin'}`];
 
-constant spliced = (): Sql => sql`SELECT * FROM users WHERE ` + conditions().join(sql` AND `);
+constant inserted = (): Sql => sql`SELECT * FROM users WHERE ` + conditions().join(sql` AND `);
 
 // A query's placeholders are given when it runs, or earlier with
 // `fill`.
@@ -48,7 +48,7 @@ export constant main = (): {
     bound: Sql,
     types: Sql,
     identifier: Sql,
-    spliced: Sql,
+    inserted: Sql,
     filled: Sql,
     shown: string,
     unusable: string,
@@ -58,7 +58,7 @@ export constant main = (): {
     bound: byName('x\' OR 1=1 --'),
     types: types(),
     identifier: sorted('na"me', 'DESC'),
-    spliced: spliced(),
+    inserted: inserted(),
     filled: recent().fill({ limit: 10 }).fill({ since: '2026-01-01' }),
     shown: logged('Ada'),
     unusable: shownUnusable('DESC; DROP TABLE users'),

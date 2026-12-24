@@ -55,15 +55,15 @@ constant normalized = (text: string): Result<string, InvalidAddress> =>
 - **(later):** ports, an address from its bytes, and the IPv4
   address inside a mapped one.
 
-#### IP ranges {#ip-ranges}
+#### CIDRs {#cidrs}
 
 A [`Cidr`](#Cidr) is a range of addresses written as CIDR: the first address,
 `/`, and the prefix length. The prefix length is how many leading
-bits every address in the range shares.
+bits every address in the CIDR shares.
 
 ```sk8
 // Whether a client is on the office network.
-constant office = Cidr.parse('198.51.100.0/24') ?? panic('a range');
+constant office = Cidr.parse('198.51.100.0/24') ?? panic('a CIDR');
 
 constant isInOffice = (client: IpAddress): boolean => office.contains(client);
 
@@ -72,19 +72,19 @@ constant isInOffice = (client: IpAddress): boolean => office.contains(client);
 constant keyOf = (client: IpAddress): string => `{Cidr.fromAddress(client)}`;
 ```
 
-- **A range is written from its first address**: `198.51.100.7/24`
-  is refused, and the reason gives the range it's in,
+- **A CIDR is written from its first address**: `198.51.100.7/24`
+  is refused, and the reason gives the CIDR it's in,
   `198.51.100.0/24`. A bare address is refused too, and the reason
-  gives the range that holds only that address, `/32` or `/128`.
-- **A range holds addresses of its own family only.** `0.0.0.0/0`
-  doesn't contain an IPv6 address. An IPv4 range doesn't contain an
+  gives the CIDR that holds only that address, `/32` or `/128`.
+- **A CIDR holds addresses of its own family only.** `0.0.0.0/0`
+  doesn't contain an IPv6 address. An IPv4 CIDR doesn't contain an
   IPv4-mapped one (`::ffff:192.0.2.1`), as `==` on an `IpAddress`
   keeps the two apart.
-- **`==` compares ranges.** The orderings put IPv4 ranges first,
-  then go by first address, then put the wider range first:
+- **`==` compares CIDRs.** The orderings put IPv4 CIDRs first,
+  then go by first address, then put the wider CIDR first:
   `10.0.0.0/8 < 10.0.0.0/16 < 10.1.0.0/16`.
 - **A `Cidr` isn't `Data`**, as an `IpAddress` isn't. Write
-  `` `{range}` `` into a `string` field, and read it back with
+  `` `{cidr}` `` into a `string` field, and read it back with
   [`Cidr.parse`](#Cidr.parse).
 - **[`Cidr.containsCidr`](#Cidr.containsCidr) asks whether a whole CIDR is inside
   another.** [`Cidr.contains`](#Cidr.contains) asks it of one address.
@@ -128,7 +128,7 @@ RFC 4291 says, in either case, and may use `::` and an IPv4 tail
 - spaces;
 - brackets (`[::1]`, as a URL writes it);
 - a port (`192.0.2.1:80`);
-- a range (`10.0.0.0/8`);
+- a CIDR (`10.0.0.0/8`);
 - a host name;
 - **a zone (`fe80::1%eth0`)**, which names a network interface on
   one machine, so it means nothing anywhere else. The reason says to
@@ -194,7 +194,7 @@ address's bytes and the prefix length.
 constant Cidr.parse = (text: string): Result<Cidr, InvalidAddress>
 ```
 
-Reads `text` as a range: an address as [`IpAddress.parse`](#IpAddress.parse) reads it,
+Reads `text` as a CIDR: an address as [`IpAddress.parse`](#IpAddress.parse) reads it,
 `/`, and a prefix length. The prefix length is a whole number
 without leading zeros, from 0 to 32 for IPv4 or to 128 for IPv6.
 
@@ -204,7 +204,7 @@ refuses:
 
 - an address with bits set past the prefix (`198.51.100.7/24`, which
   is in `198.51.100.0/24`);
-- a bare address (the range that holds only that address is
+- a bare address (the CIDR that holds only that address is
   `192.0.2.1/32`, or `/128` for IPv6);
 - a prefix that's too long for the family (`10.0.0.0/33`), or has a
   leading zero (`/08`);
@@ -216,7 +216,7 @@ refuses:
 constant Cidr.fromAddress = (address: IpAddress, ipv4Bits: integer = 32, ipv6Bits: integer = 64): Cidr
 ```
 
-The range that `address` is in, with a prefix of `ipv4Bits` for an
+The CIDR that `address` is in, with a prefix of `ipv4Bits` for an
 IPv4 address and `ipv6Bits` for an IPv6 one. By default, that's the
 address alone for IPv4, and its `/64` for IPv6, because a client is
 usually given a whole `/64` and can move between its addresses at
@@ -229,8 +229,8 @@ panics.
 constant contains = (self: Cidr, address: IpAddress): boolean
 ```
 
-Whether `address` is in this range: it has the same family, and the
-same first `prefixLength` bits. An IPv4 range never contains an IPv6
+Whether `address` is in this CIDR: it has the same family, and the
+same first `prefixLength` bits. An IPv4 CIDR never contains an IPv6
 address, not even an IPv4-mapped one (`::ffff:192.0.2.1`).
 
 #### containsCidr {#Cidr.containsCidr}
@@ -239,11 +239,11 @@ address, not even an IPv4-mapped one (`::ffff:192.0.2.1`).
 constant containsCidr = (self: Cidr, other: Cidr): boolean
 ```
 
-Whether every address of `other` is in this range. That's so when
+Whether every address of `other` is in this CIDR. That's so when
 the two have the same family, `other`'s prefix is at least as long,
-and its first address is inside this range. A CIDR contains itself.
-A range that only overlaps isn't contained (`10.0.0.0/8` doesn't
-contain `0.0.0.0/0`), and a range of the other family never is.
+and its first address is inside this CIDR. A CIDR contains itself.
+A CIDR that only overlaps isn't contained (`10.0.0.0/8` doesn't
+contain `0.0.0.0/0`), and a CIDR of the other family never is.
 [`Cidr.contains`](#Cidr.contains) asks the same of one address.
 
 #### address {#Cidr.address}
@@ -252,7 +252,7 @@ contain `0.0.0.0/0`), and a range of the other family never is.
 property address = (self: Cidr): IpAddress
 ```
 
-The range's first address: `10.0.0.0` for `10.0.0.0/8`.
+The CIDR's first address: `10.0.0.0` for `10.0.0.0/8`.
 
 #### prefixLength {#Cidr.prefixLength}
 
@@ -260,7 +260,7 @@ The range's first address: `10.0.0.0` for `10.0.0.0/8`.
 property prefixLength = (self: Cidr): integer
 ```
 
-How many leading bits every address in the range shares: `8` for
+How many leading bits every address in the CIDR shares: `8` for
 `10.0.0.0/8`.
 
 #### @compare(Cidr,Cidr) {#@compare(Cidr,Cidr)}
@@ -269,8 +269,8 @@ How many leading bits every address in the range shares: `8` for
 constant @compare = (left: Cidr, right: Cidr): Ordering
 ```
 
-Puts IPv4 ranges before IPv6 ones, and the ranges of one family in
-order of their first address. Of two ranges with the same first
+Puts IPv4 CIDRs before IPv6 ones, and the CIDRs of one family in
+order of their first address. Of two CIDRs with the same first
 address, the wider comes first: `10.0.0.0/8 < 10.0.0.0/16`.
 
 #### @toString(Cidr) {#@toString(Cidr)}
@@ -279,9 +279,9 @@ address, the wider comes first: `10.0.0.0/8 < 10.0.0.0/16`.
 constant @toString = (self: Cidr): string
 ```
 
-`{range}` in a template writes the first address in its canonical
+`{cidr}` in a template writes the first address in its canonical
 text, `/`, and the prefix length: `2001:db8::/32`. The text reads
-back as the same range.
+back as the same CIDR.
 
 ## Errors {#errors}
 

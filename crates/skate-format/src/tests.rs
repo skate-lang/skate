@@ -20,7 +20,7 @@ fn a_blank_line_after_comments_is_kept() {
 
 /// Doc comments stay directly above what they document, so formatting
 /// never moves one onto something else (or onto nothing, an error). A
-/// union with any documented alternative puts every alternative on its
+/// union with any documented member puts every member on its
 /// own line, the first one too.
 #[test]
 fn doc_comments_stay_above_what_they_document() {
@@ -304,7 +304,7 @@ fn a_call_that_hugs_its_argument_stays_on_the_arrow_line() {
 /// A chain of three calls or more that doesn't fit: one call per line,
 /// and a chain that starts from a type's name keeps its first call
 /// there. The witnesses: the same chain fitting stays on one line, two
-/// calls keep the layout they had, and a chain from a value breaks
+/// calls keep the formatting they had, and a chain from a value breaks
 /// before its first call.
 #[test]
 fn a_long_method_chain_puts_each_call_on_its_own_line() {
@@ -501,7 +501,7 @@ fn a_comment_above_a_statement_leaves_its_line_alone() {
     }
 }
 
-/// A comment on its own line starts a line wherever the layout has got
+/// A comment on its own line starts a line wherever the formatting has got
 /// to: printed straight after `= `, it took the trailing comment waiting
 /// for the end of that line into it (`constant x = // two // one`), one
 /// comment where there were two, in the other order.

@@ -51,7 +51,7 @@ pub(crate) enum Kind {
     /// How often the log is rotated: hours that divide a day (`'6h'`),
     /// or whole days (`'1d'`).
     Rotation,
-    /// The proxies trusted to say who the client is: addresses, ranges
+    /// The proxies trusted to say who the client is: addresses, CIDRs
     /// and `'unix'`: `['127.0.0.1', '10.0.0.0/8']`.
     Proxies,
     /// `'x-forwarded-for'` or `'forwarded'`.
@@ -83,13 +83,13 @@ impl Kind {
                 "A whole number, at least 1, or a table, `{ minimum = 2, maximum = 16 }`."
             }
             Kind::Duration => {
-                "Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`."
+                "Text: a duration with its unit, more than zero, in either form that a `Duration` is read in ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`."
             }
             Kind::Size => {
                 "Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`."
             }
             Kind::TimeLimit => {
-                "Text: a length of time with its unit, more than zero, as for any duration ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`."
+                "Text: a duration with its unit, more than zero, as for any duration ([*A duration as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`."
             }
             Kind::MemoryLimit => {
                 "Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'128MB'`. Or a table of two, `{ default = '128MB', maximum = '512MB' }`."
@@ -117,7 +117,7 @@ impl Kind {
                 "Text: hours that divide a day, `'1h'`, `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'`, or `'12h'`, or a whole number of days, `'1d'` or `'7d'`."
             }
             Kind::Proxies => {
-                "A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`), or `'unix'`."
+                "A list of text, each an address (`'127.0.0.1'`), a CIDR (`'10.0.0.0/8'`, `'fd00::/8'`), or `'unix'`."
             }
             Kind::ForwardedHeader => "Text: `'x-forwarded-for'` or `'forwarded'`.",
             Kind::Scheme => "Text: `'https'` or `'http'`.",
@@ -494,8 +494,8 @@ pub(crate) const TRUSTED_PROXIES: Setting = Setting {
     kind: Kind::Proxies,
     default: Some("[]"),
     development: None,
-    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. When a request comes from\none of them, the server reads its client from `forwardedHeader`, right\nto left, skipping the proxies, and its scheme is `scheme`. From any\nother peer, the server ignores the header, because anyone can write\nit: the client is the peer, and over a Unix socket there is none.\nNeeds `forwardedHeader` and `scheme`.",
-    details: "With [`forwardedHeader`](#forwardedHeader), this setting says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). `trustedProxies`, `forwardedHeader`, and `scheme` are per profile only, because each deployment has its own proxies in front of the server. Under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.\n\nSkate refuses these, and gives the entry to write instead (E0703):\n\n- anything that isn't an address, a range, or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`);\n- **`0.0.0.0/0` and `::/0`**, which would let anyone name the client.\n\nIt also refuses `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without `trustedProxies` (E0768), and gives the line to add.",
+    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), CIDRs (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. When a request comes from\none of them, the server reads its client from `forwardedHeader`, right\nto left, skipping the proxies, and its scheme is `scheme`. From any\nother peer, the server ignores the header, because anyone can write\nit: the client is the peer, and over a Unix socket there is none.\nNeeds `forwardedHeader` and `scheme`.",
+    details: "With [`forwardedHeader`](#forwardedHeader), this setting says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). `trustedProxies`, `forwardedHeader`, and `scheme` are per profile only, because each deployment has its own proxies in front of the server. Under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.\n\nSkate refuses these, and gives the entry to write instead (E0703):\n\n- anything that isn't an address, a CIDR, or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`);\n- **`0.0.0.0/0` and `::/0`**, which would let anyone name the client.\n\nIt also refuses `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without `trustedProxies` (E0768), and gives the line to add.",
 };
 
 /// `[profiles.<name>.http] forwardedHeader`: the one header the trusted
@@ -528,7 +528,7 @@ pub(crate) const BLOCKED_CIDRS: Setting = Setting {
     default: Some("[]"),
     development: None,
     doc: "Clients that the server answers with 403 Forbidden before the program\nsees them. Each entry is a CIDR: `'198.51.100.0/24'`,\n`'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'`. The server\nreads each request's client as `request.clientAddress` is read, behind\n`trustedProxies`. A profile's list adds to this one.",
-    details: "The server logs the refusal, with the client, like its other refusals before `onRequest` ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change.\n\nThis list is for the addresses that a person decided to refuse. In a comment beside each one, you can say why and since when. If a block should end by itself, for example after too many failed sign-ins, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)).\n\nEach entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703):\n\n- **A bare address**, because an entry is a CIDR. Write one IPv4 address with `/32`, and one IPv6 address with `/128`. For a bare IPv6 address, the fix offers its `/64`, because a client is usually given the whole `/64` and can move to the next address at will.\n- Anything else that isn't a CIDR (with the entry to write instead), or that has bits set past its length.\n- An IPv4-mapped address (`::ffff:192.0.2.1`), which the server reads as IPv4.\n- **`0.0.0.0/0` and `::/0`**, which would refuse everyone.\n- A range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`). It would refuse every client behind the proxy, or the proxy itself.",
+    details: "The server logs the refusal, with the client, like its other refusals before `onRequest` ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change.\n\nThis list is for the addresses that a person decided to refuse. In a comment beside each one, you can say why and since when. If a block should end by itself, for example after too many failed sign-ins, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)).\n\nEach entry is read as [`Cidr.parse`](../../std/network.md#cidrs) reads one. **Refused** (E0703):\n\n- **A bare address**, because an entry is a CIDR. Write one IPv4 address with `/32`, and one IPv6 address with `/128`. For a bare IPv6 address, the fix offers its `/64`, because a client is usually given the whole `/64` and can move to the next address at will.\n- Anything else that isn't a CIDR (with the entry to write instead), or that has bits set past its length.\n- An IPv4-mapped address (`::ffff:192.0.2.1`), which the server reads as IPv4.\n- **`0.0.0.0/0` and `::/0`**, which would refuse everyone.\n- A CIDR that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`). It would refuse every client behind the proxy, or the proxy itself.",
 };
 
 /// A profile's settings outside any section: `[profiles.production]

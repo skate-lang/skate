@@ -1884,8 +1884,8 @@ pub(crate) fn impossible_test(
         format!("a value of `{found}` is never `{pattern}`"),
     )
     .primary(span(file, at), "never matches")
-    .note("A test or `match` arm names one of the types (or values) the value can have: an alternative of its union, a subtype, or a literal of its kind.")
-    .help(format!("test for one of the alternatives of `{found}`, or remove this"))
+    .note("A test or `match` arm names one of the types (or values) the value can have: a member of its union, a subtype, or a literal of its kind.")
+    .help(format!("test for one of the members of `{found}`, or remove this"))
 }
 
 /// E0233: a type declaration's record body (or `native`, or
@@ -1915,7 +1915,7 @@ pub(crate) fn parenthesised_body(
     )
 }
 
-/// E0523: a test for a record type written inline that can't be
+/// E0523: a test for an anonymous record type that can't be
 /// answered when the program runs. On a `Json` the value is read as
 /// `readAs` reads it, which needs plain data; on a type variable its
 /// fields are checked by what they hold, which can't show an opaque
@@ -2045,7 +2045,7 @@ pub(crate) fn redefined_self_function(
     .help(format!("give this function another name, or make `{name}` a requirement of `{parent}` (`{name}: (self: Self) => …`) that each subtype provides"))
 }
 
-/// E0325 on a type variable: it has what its bound has and nothing more,
+/// E0325 on a type variable: it has what its constraint has and nothing more,
 /// whatever the types it stands for may also have.
 pub(crate) fn variable_member(
     file: FileId,
@@ -2774,8 +2774,8 @@ pub(crate) fn not_comparable(
     null_test: Option<&str>,
 ) -> Diagnostic {
     // A type variable reaches here only when it has no constraint: a
-    // bound one is as comparable as its bound, so the part named would be
-    // the bound's own function or `Iterator`.
+    // bound one is as comparable as its constraint, so the part named would be
+    // the constraint's own function or `Iterator`.
     let variable = part.starts_with('$');
     let why = if variable {
         "a type variable with no `extends` stands for any type, including functions and iterators, so its values may not be comparable"
@@ -2969,7 +2969,7 @@ pub(crate) fn unsatisfied(
             format!("`{function}` only works with plain data, and `{actual}` isn't plain data"),
         );
     }
-    // A native builds a value of the type from the bound's fields alone.
+    // A native builds a value of the type from the constraint's fields alone.
     if let Some(extra) = problem.strip_prefix("has fields of its own (") {
         let fields = extra.split(')').next().unwrap_or("");
         return Diagnostic::error(
@@ -3589,7 +3589,7 @@ pub(crate) fn dispatch_without_context(
     .help(format!("pass the context last: `{call}`, with the `context` your `onRequest` is given"))
 }
 
-/// E0339: a member read through a union that not every alternative has.
+/// E0339: a field or property that not every member of a union has.
 pub(crate) fn not_on_every_member(
     file: FileId,
     at: Range<usize>,
@@ -3615,9 +3615,9 @@ pub(crate) fn not_on_every_member(
             if lacking.len() == 1 { "has" } else { "have" }
         ),
     )
-    .primary(span(file, at), "not on every alternative")
+    .primary(span(file, at), "not on every member")
     .note(format!(
-        "{what} through a union only when every alternative has it."
+        "{what} through a union only when every member has it."
     ))
     .help(format!(
         "test which it is first, with `is` or `match`, and {verb} `{name}` where it's there"
@@ -3663,7 +3663,7 @@ pub(crate) fn cannot_infer_argument(
 }
 
 /// E0348: a `self` function whose parameters differ between a union's
-/// alternatives.
+/// members.
 pub(crate) fn member_params_differ(
     file: FileId,
     at: Range<usize>,
@@ -3679,9 +3679,9 @@ pub(crate) fn member_params_differ(
         span(file, at),
         format!("`{}` on `{}`, `{}` on `{}`", first.1, first.0, other.1, other.0),
     )
-    .note("One call through a union has to fit every alternative, so they all need the same parameters. The names have to match as well as the types, since a named argument finds its parameter by name. The return types may differ: the call's type is then their union.")
+    .note("One call through a union has to fit every member, so they all need the same parameters. The names have to match as well as the types, since a named argument finds its parameter by name. The return types may differ: the call's type is then their union.")
     .help(format!(
-        "give `{name}` the same parameters on every alternative, or test which it is first with `is` or `match` and call it there"
+        "give `{name}` the same parameters on every member, or test which it is first with `is` or `match` and call it there"
     ))
 }
 
@@ -3698,9 +3698,9 @@ pub(crate) fn mutating_through_union(
         format!("`{name}` changes its `self`, so it can't be called through `{union}`"),
     )
     .primary(span(file, at), format!("`mutable self` on `{member}`"))
-    .note("A `mutable self` function writes the changed `self` back to where it came from. Through a union, the value has to be narrowed to one alternative first, and there is nowhere to write the narrowed value back to.")
+    .note("A `mutable self` function writes the changed `self` back to where it came from. Through a union, the value has to be narrowed to one member first, and there is nowhere to write the narrowed value back to.")
     .help(format!(
-        "test which alternative it is with `is` or `match`, and call `{name}` on the binding that gives you"
+        "test which member it is with `is` or `match`, and call `{name}` on the binding that gives you"
     ))
 }
 
@@ -3775,7 +3775,7 @@ pub(crate) fn default_doesnt_fit(
     .help(format!("give `{param}` here: `{param} = …`, {}", a_value(want)))
 }
 
-/// E0339: a member read through a union whose alternatives give types
+/// E0339: a field or property whose types, from a union's members,
 /// that can't be one union.
 pub(crate) fn member_types_differ(
     file: FileId,
@@ -3792,14 +3792,14 @@ pub(crate) fn member_types_differ(
     };
     Diagnostic::error(
         "E0339",
-        format!("the alternatives of `{union}` give `{name}` types that can't be mixed"),
+        format!("the members of `{union}` give `{name}` types that can't be mixed"),
     )
     .primary(
         span(file, at),
         format!("`{}` from one, `{}` from another", types.0, types.1),
     )
     .note(format!(
-        "{what} through a union, its type is the union of what each alternative gives. Skate has no unions such as `integer | string`."
+        "{what} through a union, its type is the union of what each member gives. Skate has no unions such as `integer | string`."
     ))
     .help(format!(
         "test which it is first, with `is` or `match`, and {verb} `{name}` from each"
@@ -4322,7 +4322,7 @@ pub(crate) fn search_incomparable(
 pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
     Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))
         .primary(span(file, at), format!("this is `{ty}`"))
-        .note("A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.")
+        .note("A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is inserted as SQL instead.")
         .help(hint.to_string())
 }
 

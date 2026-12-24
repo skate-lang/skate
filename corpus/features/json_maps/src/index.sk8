@@ -32,7 +32,7 @@ export constant main = (): {
     // order of their names, and each `decimal` keeps its places.
     constant prices = Json.decode(Prices, '{"pear":1.50,"apple":0.25}') ?? panic('prices');
     constant order = Json.decode(Order, '{"id":1,"extras":{"b":["x"],"a":[]}}') ?? panic('order');
-    // `as(T)` reads a `Map` too, here inside a record type written inline.
+    // `as(T)` reads a `Map` too, here inside an anonymous record type.
     constant payload = Json.decode(Json, '{"flags":{"beta":true}}') ?? panic('payload');
     constant flags = payload.readAs(type { flags: Map<string, boolean> });
     return {

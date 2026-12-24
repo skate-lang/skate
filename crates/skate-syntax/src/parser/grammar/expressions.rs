@@ -1740,7 +1740,7 @@ fn foreign_operator(p: &Parser<'_>) -> Option<ForeignOperator> {
             1,
             PIPE2,
             false,
-            "`|` joins the alternatives of a union type (`string | null`); logical \"or\" is `||`.",
+            "`|` joins the members of a union type (`string | null`); logical \"or\" is `||`.",
         ),
         _ => return None,
     };

@@ -425,7 +425,7 @@ fn refuses_to_start_when_a_top_level_value_fails() {
     );
     assert!(stderr.contains("no port configured"), "{stderr}");
     assert!(
-        stderr.contains("computing the top-level values stopped"),
+        stderr.contains("computing the top-level constants stopped"),
         "{stderr}"
     );
 }
@@ -1868,8 +1868,9 @@ fn refuses_to_start_in_a_working_directory_that_isnt_there() {
 }
 
 /// A server runs the program without its tests. A test file whose
-/// top-level value would stop a load (as `refuses_to_start_when_a_top_level_value_fails`
-/// shows one in the program does) leaves the server to start.
+/// top-level constant would stop a load (as
+/// `refuses_to_start_when_a_top_level_value_fails` shows one in the program
+/// does) leaves the server to start.
 #[test]
 fn serves_without_the_tests() {
     let dir = tempfile::tempdir().unwrap();
@@ -2472,7 +2473,7 @@ fn huge_banner(length: &str) -> String {
     BANNER.replace("300_000", length)
 }
 
-/// Computing the top-level values may take what `[limits] shared` gives
+/// Computing the top-level constants may take what `[limits] shared` gives
 /// them, since they're kept under it: with `shared` at 1GB, a constant
 /// of 1.2 billion characters stops at 1GB, not at a fixed 512MB, which
 /// left `shared` past 512MB unreachable. The native refuses before it
@@ -2482,11 +2483,11 @@ fn computing_the_top_level_values_may_take_what_shared_allows() {
     let roomy = "[profiles.production.server]\naddress = '127.0.0.1:0'\nworkers = 1\n\n[profiles.production.limits]\nshared = '1GB'\n";
     let stderr = refused(roomy, &huge_banner("1_200_000_000"));
     assert!(
-        stderr.contains("not starting: computing the top-level values stopped: stopped when its values took more than 1 GB, the memory limit for a run"),
+        stderr.contains("not starting: computing the top-level constants stopped: stopped when its values took more than 1 GB, the memory limit for a run"),
         "{stderr}"
     );
     assert!(
-        stderr.contains("help: the memory limit for computing the top-level values is `[limits] shared` (1GB), or 512MB if that's more. Keep less in the values, or raise `shared` under `[profiles.production.limits]` in `skate.toml`"),
+        stderr.contains("help: the memory limit for computing the top-level constants is `[limits] shared` (1GB), or 512MB if that's more. Keep less in the values, or raise `shared` under `[profiles.production.limits]` in `skate.toml`"),
         "{stderr}"
     );
     // Under a `shared` smaller than 512MB, the load still has 512MB:

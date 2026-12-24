@@ -252,7 +252,7 @@ pub struct Vm<'c> {
 /// Where a run's log entries go.
 pub enum Logging {
     /// Standard error, from `info` up: what a run gets when its host says
-    /// nothing, such as computing the top-level values.
+    /// nothing, such as computing the top-level constants.
     Stderr,
     /// A host's log, with the reference of the request the run is for.
     To {
@@ -2262,7 +2262,7 @@ fn sql_bind(target: &mut Value, value: Value, ty: TypeDesc) {
     }
 }
 
-/// Another query spliced in: its text, values and placeholders.
+/// Another query inserted: its text, values and placeholders.
 #[inline(never)]
 fn sql_append(target: &mut Value, part: Value) {
     if let (Value::Sql(query), Value::Sql(other)) = (&mut *target, &part) {
@@ -2930,7 +2930,7 @@ mod tests {
     /// has the whole limit left; one above it has what it hasn't taken;
     /// one past it has none. Before, the first wrapped to a count near
     /// `usize::MAX` and left no room at all, so a Redis command in a
-    /// request that had let go of part of its request failed as out of
+    /// request that had released part of its request failed as out of
     /// memory.
     #[test]
     fn room_left_counts_a_run_below_its_baseline_as_taking_nothing() {

@@ -63,7 +63,7 @@ impl Checker<'_> {
     }
 
     /// The record type a `self` function is declared on: its `self`'s
-    /// type, or the bound of `self: $E extends Entity`, which takes the
+    /// type, or the constraint of `self: $E extends Entity`, which takes the
     /// name on `Entity` and on everything that extends it.
     fn owner_decl(&self, def: DefId) -> Option<TypeDeclId> {
         let param = self.self_param(def)?;
@@ -750,7 +750,7 @@ impl Checker<'_> {
             ));
             return self.error_expr(node);
         }
-        // `post.titel` on a `Post | null`: no alternative has it, so it's a
+        // `post.titel` on a `Post | null`: no member has it, so it's a
         // misspelling, not a `null` to handle; it's reported of the type
         // without `null`, with its members and a "did you mean".
         if reads.is_empty() && members.contains(&null) {
@@ -806,15 +806,15 @@ impl Checker<'_> {
     }
 
     /// `shape.label()` on `Circle | Square`: a `self` function every
-    /// alternative provides, dispatched on the value's type exactly as a
+    /// member provides, dispatched on the value's type exactly as a
     /// property is. `None` when this isn't that, so the caller carries on
     /// to its own error.
     ///
-    /// The return type is the union of the alternatives' returns, which
+    /// The return type is the union of the members' returns, which
     /// is the rule a field and a property already follow, so E0339
     /// refuses the mixes that aren't unions Skate has. The *parameters*
     /// must be identical, because an argument has to satisfy every
-    /// alternative at once: the permissive rule is their intersection,
+    /// member at once: the permissive rule is their intersection,
     /// which cannot be reported well.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn union_call(
@@ -866,7 +866,7 @@ impl Checker<'_> {
             self.check_args_loosely(args);
             return self.error_expr(node);
         }
-        // A property is read without `()`, whichever alternative it is
+        // A property is read without `()`, whichever member it is
         // on.
         if providers.iter().any(|&(_, def)| self.is_property(def)) {
             let call = trimmed_range(node);
@@ -899,8 +899,8 @@ impl Checker<'_> {
             }
             self.check_visible(name_node, def);
         }
-        // Every alternative's parameters must agree: names too, since a
-        // named argument picks a parameter by name. Each alternative's
+        // Every member's parameters must agree: names too, since a
+        // named argument picks a parameter by name. Each member's
         // own type variables are renamed to the first's by position, so
         // two declarations of `(items: $T[])` count as the same shape
         // although their `$T`s are different variables.
@@ -954,7 +954,7 @@ impl Checker<'_> {
             self.check_args_loosely(args);
             return self.error_expr(node);
         }
-        // When every alternative uses the same declaration -- one
+        // When every member uses the same declaration -- one
         // inherited from a common parent -- there is nothing to dispatch
         // on: the call is the one it would be without the union.
         if let [(_, first), rest @ ..] = providers.as_slice()
@@ -968,9 +968,9 @@ impl Checker<'_> {
                 expected,
             );
         }
-        // One call per alternative, on the value narrowed to it. The
+        // One call per member, on the value narrowed to it. The
         // arguments are checked by each, which is why the parameters had
-        // to agree: only the first alternative's diagnostics are kept,
+        // to agree: only the first member's diagnostics are kept,
         // since the rest would repeat them word for word.
         let span = receiver.span;
         let temp = self.new_local("value", union_ty, false);
@@ -1035,13 +1035,13 @@ impl Checker<'_> {
                     span,
                 }
             };
-            // Every alternative is a named record type: `union_dispatch`
+            // Every member is a named record type: `union_dispatch`
             // said so, which is what makes the tag test possible.
             let TypeKind::Named(decl, _) = *self.sig.types.kind(member) else {
                 return self.error_expr(node);
             };
             chain = Some(match chain {
-                // The last alternative is whatever is left, so it needs
+                // The last member is whatever is left, so it needs
                 // no test.
                 None => call,
                 Some(rest) => Expr {
@@ -1078,8 +1078,8 @@ impl Checker<'_> {
     }
 
     /// Whether `name` on a value of the union `ty` is a `self` function
-    /// dispatched over its alternatives: at least one provides it, and
-    /// every alternative is a named record type, so the value carries a
+    /// dispatched over its members: at least one provides it, and
+    /// every member is a named record type, so the value carries a
     /// tag to dispatch on. (`null` is allowed, and reported as the
     /// `null` it is.) A union of literals is not one of these, and its
     /// provider -- a `self` function on the primitive -- is found before
@@ -1385,7 +1385,7 @@ impl Checker<'_> {
                     checker.call_with(node, def, Some((present, base, None)), args, expected)
                 });
             }
-            // A `self` function every remaining alternative provides.
+            // A `self` function every remaining member provides.
             if self.union_dispatch(present_ty, &name) {
                 let (base, name_node) = (base.clone(), name_node.clone());
                 return self.null_safe(node, receiver, true, present_ty, |c, present| {
@@ -1720,7 +1720,7 @@ impl Checker<'_> {
             );
         }
         // A requirement of an abstract type: dispatched on the value. A
-        // variable has its bound's requirements, whichever type it is.
+        // variable has its constraint's requirements, whichever type it is.
         let declared = match *self.sig.types.kind(receiver_ty) {
             TypeKind::Param(param) => self.sig.types.bounds.get(&param).copied(),
             _ => Some(receiver_ty),
@@ -1776,7 +1776,7 @@ impl Checker<'_> {
             };
             return self.required_call(node, decl, requirement, receiver, args, place);
         }
-        // A `self` function every alternative of a union provides,
+        // A `self` function every member of a union provides,
         // dispatched on the value's type as a property is.
         if self.union_dispatch(receiver_ty, &name) {
             return self.union_call(

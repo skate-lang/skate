@@ -17,13 +17,13 @@
 //! - the time, RFC 3339 in UTC to the millisecond (24 characters), so
 //!   lines sort as text and two servers' lines interleave correctly;
 //! - the level, padded to 7 (`warning` is the longest);
-//! - the request's reference, 12 hex digits, or `-` padded to 12 for a
+//! - the request id, 12 hex digits, or `-` padded to 12 for a
 //!   line outside any request;
 //! - the message, escaped (see [`escape`]) and cut at
 //!   [`MESSAGE_BYTES`], then where the app wrote it.
 //!
 //! A multi-line entry (a trace) repeats the prefix on every line and
-//! indents the continuation by two spaces, so `grep <reference>`, a
+//! indents the continuation by two spaces, so `grep <request id>`, a
 //! collector that stores each line as a record (journald, Docker) and a
 //! level filter never separate a trace from its entry.
 
@@ -59,18 +59,18 @@ impl Level {
 /// The width of the level column: `warning`'s.
 const LEVEL_WIDTH: usize = 7;
 
-/// A request's reference: 12 hex digits, made when the request starts and
+/// A request id: 12 hex digits, made when the request starts and
 /// written on every entry the request makes, and on a production 500 page,
-/// so a reference a user reports leads to all of the request's entries.
+/// so an id a user reports leads to all of the request's entries.
 ///
-/// References are random, so two can be the same. With six digits, the
-/// chance of a repeat reaches one half after about 4,800 references;
-/// with twelve, after about 20 million. A reference isn't a secret and
+/// Ids are random, so two can be the same. With six digits, the
+/// chance of a repeat reaches one half after about 4,800 ids;
+/// with twelve, after about 20 million. An id isn't a secret and
 /// grants nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reference(String);
 
-/// The width of the reference column.
+/// The width of the request id's column.
 const REFERENCE_WIDTH: usize = 12;
 
 /// The most of a message, or of one line of an entry's detail, a line
@@ -81,7 +81,7 @@ const REFERENCE_WIDTH: usize = 12;
 pub const MESSAGE_BYTES: usize = 8192;
 
 impl Reference {
-    /// A new, likely unique reference.
+    /// A new, likely unique id.
     #[allow(clippy::new_without_default)]
     pub fn new() -> Reference {
         static COUNT: AtomicU64 = AtomicU64::new(0);

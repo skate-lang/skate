@@ -3,8 +3,8 @@
 //! arms), applies the no-shadowing rule, and records what each name refers
 //! to.
 //!
-//! While resolving a top-level value or function it also notes which
-//! top-level values it reads and which top-level functions it calls, for
+//! While resolving a top-level constant or function it also notes which
+//! top-level constants it reads and which top-level functions it calls, for
 //! the cycle check.
 
 use std::collections::{HashMap, HashSet};
@@ -23,7 +23,7 @@ use crate::{Analysis, DefId, DefKind, Program, Resolution, builtins};
 /// What a top-level definition's code needs while it's being computed.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Needs {
-    /// Top-level values it reads, with where.
+    /// Top-level constants it reads, with where.
     pub reads: Vec<(DefId, Range<usize>)>,
     /// Top-level functions it calls, with where.
     pub calls: Vec<(DefId, Range<usize>)>,

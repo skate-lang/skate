@@ -74,7 +74,7 @@ destinations = ['rediss://cache.example.com']
   (written as a text template writes them), or a `Secret` of one.
   **An array is one argument for each item**
   (`` redis`DEL {keys}` ``, none for an empty one). **A
-  `RedisCommand` is spliced in**, and its words follow as arguments
+  `RedisCommand` is inserted as code**, and its words follow as arguments
   of their own.
 - **An interpolation inside a word joins it**: `page:{path}`,
   `rate:{visitor}:{minute}`. It takes text and whole numbers only

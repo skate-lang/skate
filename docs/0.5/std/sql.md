@@ -486,7 +486,7 @@ constant sql
 The `sql` template: `` sql`SELECT * FROM users WHERE id = {id}` ``
 is a [`Sql`](#Sql) with `id` as a bound parameter, never part of the SQL
 text. An identifier is quoted, a sort direction is checked, and a
-query inside a query is spliced in with its own values
+query inside a query is inserted as SQL, with its own values
 ([Templates](../language/templates.md) has the rules).
 
 ### escapeLike {#escapeLike}

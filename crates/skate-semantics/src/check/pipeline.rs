@@ -186,7 +186,7 @@ impl Checker<'_> {
             ),
         };
         let label = match added {
-            Added::Group => format!("a table of routes given {needs_said}"),
+            Added::Group => format!("a group of routes given {needs_said}"),
             Added::Handler | Added::Step => format!("takes `context: {needs_text}`{also}"),
         };
         let mut diagnostic =
@@ -204,14 +204,14 @@ impl Checker<'_> {
                     .unwrap_or_else(|| given_text.clone())
             };
             return diagnostic
-                .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on. Its handlers may take less, but the table itself is made for exactly one context.")
+                .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps pass on. Its handlers may take less, but the table itself is made for exactly one context.")
                 .help(format!(
                     "make {group} for {given_said}, and leave its routes' handlers as they are: `Routes.create({argument})`",
                 ));
         }
         // A step that keeps a context of its own type (`timed` taking and
         // handing on a `Context`) loses what a step above it made: it
-        // should hand on whatever it's given.
+        // should pass on whatever it's given.
         if let Some((_, _, Some(step))) = &decided
             && let Some(kept) = self.kept_context(step)
             && kept == given
@@ -219,22 +219,22 @@ impl Checker<'_> {
             let step_name = step.text().to_string().trim().to_string();
             return diagnostic
                 .note(format!(
-                    "`{step_name}` takes {} and hands on {}, whatever the steps above it made, so the routes below it are given {}.",
+                    "`{step_name}` takes {} and passes on {}, whatever the steps above it made, so the routes below it are given {}.",
                     a_value(&given_text),
                     a_value(&given_text),
                     a_value(&given_text)
                 ))
                 .help(format!(
-                    "make `{step_name}` hand on the context it's given, whatever its type: `(request: Request, response: Response, next: Handler<$Context>, context: $Context)`"
+                    "make `{step_name}` pass on the context it's given, whatever its type: `(request: Request, response: Response, next: Handler<$Context>, context: $Context)`"
                 ));
         }
         let path = self.steps_between(given, needs, added == Added::Group);
         let what = match added {
-            Added::Handler => "A route's handler is given the context the steps above it hand on.",
+            Added::Handler => "A route's handler is given the context the steps above it pass on.",
             Added::Group => {
-                "`addRoutes` adds a group's routes inside the steps above it, so the group is made for the context they hand on."
+                "`addRoutes` adds a group's routes inside the steps above it, so the group is made for the context they pass on."
             }
-            Added::Step => "A step is given the context the steps above it hand on.",
+            Added::Step => "A step is given the context the steps above it pass on.",
         };
         let made_empty = decided
             .as_ref()
@@ -377,8 +377,8 @@ impl Checker<'_> {
     }
 
     /// The fewest steps in scope that, added in order, make `needs` from
-    /// `given`: each step's input fits what the one before hands on, and
-    /// the last hands on what's needed (exactly, for a group, whose
+    /// `given`: each step's input fits what the one before passes on, and
+    /// the last passes on what's needed (exactly, for a group, whose
     /// table is made for one context).
     fn steps_between(&mut self, given: TypeId, needs: TypeId, exact: bool) -> Option<Vec<Maker>> {
         let makers = self.makers_in_scope();
@@ -411,7 +411,7 @@ impl Checker<'_> {
     }
 
     /// The top-level steps the current file can name (its own, and the
-    /// ones it imports) that hand on a context other than the one
+    /// ones it imports) that pass on a context other than the one
     /// they're given.
     fn makers_in_scope(&mut self) -> Vec<Maker> {
         let file = self.file();
@@ -468,7 +468,7 @@ impl Checker<'_> {
         Some((context.ty, next.params[2].ty))
     }
 
-    /// The context a step written by name hands on, when it's the one
+    /// The context a step written by name passes on, when it's the one
     /// it takes: a step that keeps a type of its own.
     fn kept_context(&self, step: &SyntaxNode) -> Option<TypeId> {
         if step.kind() != NAME_REF {

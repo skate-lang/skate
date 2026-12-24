@@ -495,7 +495,7 @@ pub fn installed(root: &Path, config: &skate_config::Config) -> Result<Vec<Insta
             .package
             .as_ref()
             .map(|p| p.version)
-            .expect("a path library has `[package]`");
+            .expect("a path dependency has `[package]`");
         found.push(Installed {
             name: library.name,
             version,

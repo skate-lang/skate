@@ -108,7 +108,7 @@ pub struct Kept {
     pub line: String,
 }
 
-/// The connection a 101 response hands over, if `upgrade` made that
+/// The connection a 101 response passes on, if `upgrade` made that
 /// response in this thread's run: what the host holds the connection
 /// with. A 101 `upgrade` didn't make has none.
 pub fn take_upgrade(headers: &[(String, String)]) -> Option<Kept> {

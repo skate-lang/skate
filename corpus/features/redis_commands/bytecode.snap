@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, an inserted command, and the text form with `?` for each value"
 ---
 global g15 expiry = index.expiry
 
@@ -44,7 +44,7 @@ fn index.binary (src/index.sk8) params=0 captures=0 frame=22
    34  Return r3
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=169
-    ; () => { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string }
+    ; () => { array: string, bytes: string, empty: string, escaped: string, inserted: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string }
     ; r0=path r1=result r2=body r3=keys r4=none r5=id r6=visitor r7=minute r8=score r9=big r10=price r11=token r12=written r13=written r14=written r15=written r16=written r17=written r18=written r19=written r20=written r21=written r22=written
     0  LoadConst r0, "/about us"            ; 38:21
     1  LoadConst r23, "00ff7f800a0d20"      ; 39:35
@@ -157,18 +157,18 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=169
   108  Move r78, r79
   109  Call r78, @skate.redis.@toString     ; 57:17
   110  Move r16, r78
-  111  LoadConst r93, "SET"                 ; 58:20
+  111  LoadConst r93, "SET"                 ; 58:21
   112  LoadConst r94, "k"
   113  MakeArray r91, r93, 2
   114  LoadConst r92, "SET k"
   115  Call r91, @skate.redis.words
   116  Move r87, r91
-  117  Copy r95, r6                         ; 58:33
-  118  LoadConst r96, type string           ; 58:20
+  117  Copy r95, r6                         ; 58:34
+  118  LoadConst r96, type string           ; 58:21
   119  Call r95, @skate.redis.argument
   120  Move r88, r95
-  121  LoadGlobal r89, g15 expiry           ; 58:43
-  122  LoadConst r99, "NX"                  ; 58:20
+  121  LoadGlobal r89, g15 expiry           ; 58:44
+  122  LoadConst r99, "NX"                  ; 58:21
   123  MakeArray r97, r99, 1
   124  LoadConst r98, "NX"
   125  Call r97, @skate.redis.words
@@ -176,7 +176,7 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=169
   127  MakeArray r86, r87, 4
   128  Call r86, @skate.redis.joined
   129  Move r85, r86
-  130  Call r85, @skate.redis.@toString     ; 58:18
+  130  Call r85, @skate.redis.@toString     ; 58:19
   131  Move r17, r85
   132  LoadConst r109, "ZADD"               ; 59:20
   133  LoadConst r110, "board"
@@ -265,14 +265,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=169
   216  Move r159, r12                       ; 50:16
   217  Move r160, r15                       ; 56:16
   218  Move r161, r22                       ; 64:18
-  219  Move r162, r19                       ; 60:17
-  220  Move r163, r13                       ; 52:16
-  221  Move r164, r18                       ; 59:18
-  222  Move r165, r16                       ; 57:17
-  223  Move r166, r21                       ; 63:17
-  224  Move r167, r20                       ; 62:17
-  225  Move r168, r17                       ; 58:18
-  226  MakeRecord r23, { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string }, r158 ; 49:12
+  219  Move r162, r17                       ; 58:19
+  220  Move r163, r19                       ; 60:17
+  221  Move r164, r13                       ; 52:16
+  222  Move r165, r18                       ; 59:18
+  223  Move r166, r16                       ; 57:17
+  224  Move r167, r21                       ; 63:17
+  225  Move r168, r20                       ; 62:17
+  226  MakeRecord r23, { array: string, bytes: string, empty: string, escaped: string, inserted: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string }, r158 ; 49:12
   227  Return r23
 
 fn index.expiry (src/index.sk8) params=0 captures=0 frame=5

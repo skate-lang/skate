@@ -136,7 +136,7 @@ pub struct Due {
     pub run: Arc<FrozenValue>,
 }
 
-/// What a version had waiting when it was let go of, for the log line
+/// What a version had waiting when it was released, for the log line
 /// that names it (decisions: *Application value*, 11): its timers' keys,
 /// soonest first, and (once channels exist) its subscriptions.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -494,7 +494,7 @@ pub fn go_live(version: u64) {
     server.changed.notify_all();
 }
 
-/// Lets go of every timer this thread's runs set outside a server, and
+/// Releases every timer this thread's runs set outside a server, and
 /// every subscription they made, saying which, the timers soonest
 /// first: a script's, once it has ended, since nothing will run them.
 pub fn drop_here() -> Dropped {
@@ -512,7 +512,7 @@ pub fn drop_here() -> Dropped {
     }
 }
 
-/// Lets go of every timer version `version` set that hadn't fired: it was
+/// Releases every timer version `version` set that hadn't fired: it was
 /// released after a reload, or failed to load. Says which, soonest first.
 pub fn drop_version(version: u64) -> Dropped {
     let Some(server) = server() else {

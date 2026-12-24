@@ -14,12 +14,12 @@ type Transfer = {
 };
 type Payment = Card | Transfer;
 
-// A member every alternative has can be read through the union, and
+// A field that every member has can be read through the union, and
 // its type is the union of what each gives -- here `string` from both.
 constant holder = (payment: Payment): string => payment.holder;
 
 // A `self` function and a property work the same way, dispatched on the
-// value's type. Their parameters have to agree across the alternatives;
+// value's type. Their parameters have to agree across the members;
 // what they return need not, as long as the returns make a union Skate
 // has (here one `string`, so there is nothing to mix).
 constant describe = (self: Card, prefix: string): string => `{prefix} card {self.last4}`;
@@ -31,7 +31,7 @@ constant described = (payment: Payment): string => payment.describe('paid by');
 constant maybeDescribed = (payment: Payment | null): string =>
     payment?.describe('paid by') ?? 'unpaid';
 
-// Each alternative's type variables are its own, so two declarations of
+// Each member's type variables are its own, so two declarations of
 // `(items: $Item[])` are the same shape although their variables are
 // different ones.
 constant firstOf = (self: Card, items: $Item[]): $Item | null => items[0];
@@ -41,11 +41,11 @@ type Person = { name: string };
 type Admin extends Person = { level: integer };
 type Owner extends Person = { since: integer };
 
-// The same through a field the alternatives inherit from a common
+// The same through a field the members inherit from a common
 // parent.
 constant named = (someone: Admin | Owner): string => someone.name;
 
-// A `self` function the alternatives inherit from a common parent is
+// A `self` function the members inherit from a common parent is
 // one declaration, so there is nothing to dispatch on and the call is
 // the one it would be without the union.
 constant greet = (self: Person): string => `hello {self.name}`;

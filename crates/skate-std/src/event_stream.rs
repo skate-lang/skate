@@ -112,7 +112,7 @@ fn body_of(vm: &Vm<'_>, response: &Value) -> Option<usize> {
     }
 }
 
-/// The stream `response` hands over, if `setEventStream` made it in
+/// The stream `response` passes on, if `setEventStream` made it in
 /// this thread's run and its body is still the one it was answered
 /// with: what the host holds the stream with. Taken before the response
 /// is read out, which takes its body.

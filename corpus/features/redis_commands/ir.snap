@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, a spliced command, and the text form with `?` for each value"
+description: "`` redis`…` `` commands: words split at spaces and line breaks, an interpolation one argument whatever it holds (a space or a line break in it included), an interpolation inside a word joined into it, an array one argument per item, quotes for literal text with spaces, an inserted command, and the text form with `?` for each value"
 ---
 global g15 expiry: RedisCommand = index.expiry
 
@@ -28,7 +28,7 @@ fn index.binary(): RedisCommand {
     return call @skate.redis.joined([call @skate.redis.words(["SET"]: string[], "SET"), call @skate.redis.argument("a key\nhere", type string), call @skate.redis.argument(body%1, type bytes), call @skate.redis.words([add("id:", to_text(big%2))]: string[], "id:?"), g15]: RedisCommand[])
 }
 
-fn index.main(): { array: string, bytes: string, empty: string, escaped: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string, spliced: string } {
+fn index.main(): { array: string, bytes: string, empty: string, escaped: string, inserted: string, joined: string, lines: string, numbers: string, quoted: string, secret: string, spaced: string } {
     let path%0: string = "/about us"
     let body%2: bytes = {
         let result%1: Result<bytes, InvalidHex> = call @skate.bytes.bytes.fromHex("00ff7f800a0d20")
@@ -55,7 +55,7 @@ fn index.main(): { array: string, bytes: string, empty: string, escaped: string,
         let written%20: string = call @skate.redis.@toString(call @skate.redis.joined([call @skate.redis.words(["SET"]: string[], "SET"), call @skate.redis.argument(path%0, type string), call @skate.redis.words(["v"]: string[], "v")]: RedisCommand[]))
         let written%21: string = call @skate.redis.@toString(call @skate.redis.joined([call @skate.redis.words(["SET", "token"]: string[], "SET token"), call @skate.redis.argument(token%11, type Secret<string>)]: RedisCommand[]))
         let written%22: string = call @skate.redis.@toString(call @skate.redis.words(["SET", "braces", "{x}"]: string[], "SET braces {x}"))
-        record { written%14, written%12, written%15, written%22, written%19, written%13, written%18, written%16, written%21, written%20, written%17 }
+        record { written%14, written%12, written%15, written%22, written%17, written%19, written%13, written%18, written%16, written%21, written%20 }
     }
 }
 

@@ -196,8 +196,8 @@ impl Query {
 
     /// Binds `value`, of type `ty`, to the placeholders named `name`.
     pub fn fill(&mut self, name: &str, value: &Value, ty: &TypeDesc) {
-        // A query given to a placeholder is spliced in, with its own
-        // values and unfilled placeholders, as an interpolation splices it.
+        // A query given to a placeholder is merged in, with its own
+        // values and unfilled placeholders, as an interpolation inserts it.
         if let Value::Sql(other) = value {
             let pieces = std::mem::take(&mut self.pieces);
             for piece in pieces {

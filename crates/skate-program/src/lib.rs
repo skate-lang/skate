@@ -603,7 +603,7 @@ fn compiled_from(
 }
 
 /// Reads and checks a project: its source and what the checker made of
-/// it (the intermediate form), or its errors. Only the files the roots
+/// it (the intermediate representation), or its errors. Only the files the roots
 /// reach are read into the program: the entrypoint's imports, followed
 /// file by file, and with `Tests::Include` each test file's too. A file
 /// nothing reaches isn't compiled, so an error in it is `skate check`'s

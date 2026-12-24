@@ -552,7 +552,7 @@ fn intercepting() -> bool {
 }
 
 /// The channels this thread's runs subscribed to outside a server, by
-/// name, in the order they were made, now let go of.
+/// name, in the order they were made, now released.
 pub(crate) fn drop_here() -> Vec<String> {
     TEST.with(|test| {
         std::mem::take(&mut test.borrow_mut().subscriptions)

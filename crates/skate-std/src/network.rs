@@ -1,4 +1,4 @@
-//! `@skate.network`: IP addresses and ranges.
+//! `@skate.network`: IP addresses and CIDRs.
 //!
 //! An `IpAddress` is `opaque(bytes)`: 4 bytes for IPv4, 16 for IPv6, in
 //! network order, so `==` on two of them compares the bytes and a mapped
@@ -274,7 +274,7 @@ fn reason(text: &str) -> String {
         && read(before).is_some()
     {
         return format!(
-            "`/{length}` makes this a range of addresses, and an `IpAddress` is one address: the address alone is `{before}`"
+            "`/{length}` makes this a CIDR, a range of addresses, and an `IpAddress` is one address: the address alone is `{before}`"
         );
     }
     if let Some((before, zone)) = text.split_once('%') {
@@ -544,11 +544,11 @@ mod tests {
             ),
             (
                 "10.0.0.0/8",
-                "`/8` makes this a range of addresses, and an `IpAddress` is one address: the address alone is `10.0.0.0`",
+                "`/8` makes this a CIDR, a range of addresses, and an `IpAddress` is one address: the address alone is `10.0.0.0`",
             ),
             (
                 "2001:db8::/32",
-                "`/32` makes this a range of addresses, and an `IpAddress` is one address: the address alone is `2001:db8::`",
+                "`/32` makes this a CIDR, a range of addresses, and an `IpAddress` is one address: the address alone is `2001:db8::`",
             ),
             (
                 "1.2.3.4!",

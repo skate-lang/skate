@@ -78,7 +78,7 @@ fn the_corpora_reach_every_element() {
         ("every node kind has a feature case", check_node_kinds),
         ("every IR node has a feature case", check_ir_nodes),
         ("every instruction has a feature case", check_instructions),
-        ("no waiver is stale", check_waivers),
+        ("no exception is stale", check_exceptions),
         ("the coverage matrix", snapshot_matrix),
     ];
     let failed: Vec<&str> = checks
@@ -129,11 +129,11 @@ fn measure_one(path: &Path) -> Reached {
     reached
 }
 
-/// One line per waiver: `<stage> <element> -- <reason>`.
+/// One line per exception: `<stage> <element> -- <reason>`.
 fn read_allowlist() -> BTreeMap<(String, String), String> {
     let path = skate_conformance::root().join("corpus/features/not-covered.txt");
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut waived = BTreeMap::new();
+    let mut allowed = BTreeMap::new();
     for line in text.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -150,15 +150,15 @@ fn read_allowlist() -> BTreeMap<(String, String), String> {
             !reason.is_empty(),
             "{path:?}: `{line}` needs a reason, not just `--`"
         );
-        waived.insert((stage, element), reason);
+        allowed.insert((stage, element), reason);
     }
-    waived
+    allowed
 }
 
-/// The gate is the feature corpus, because a case there is run through
-/// all four stages: if it reaches every node kind and keyword, then each
-/// is parsed, checked, compiled, and executed. The other corpora exist for
-/// their own stage's purpose, so they are reported and never fail this
+/// The coverage check reads the feature corpus, because a case there is run
+/// through all four stages: if it reaches every node kind and keyword, then
+/// each is parsed, checked, compiled, and executed. The other corpora exist
+/// for their own stage's purpose, so they are reported and never fail this
 /// test: requiring every form in the checker's diagnostic corpus too would
 /// add work and find nothing.
 fn check_node_kinds(measured: &Measured) {
@@ -174,13 +174,13 @@ fn check_node_kinds(measured: &Measured) {
     assert!(
         gaps.is_empty(),
         "no case in corpus/features reaches these, so nothing proves they \
-         run:\n{}\n\nWrite a case, or waive it in \
+         run:\n{}\n\nWrite a case, or allow it in \
          corpus/features/not-covered.txt with a reason.",
         gaps.join("\n")
     );
 }
 
-/// Gated on the feature corpus for the same reason as the node kinds: a
+/// Checked on the feature corpus for the same reason as the node kinds: a
 /// form of IR node a feature case lowers to is one it emits and runs,
 /// where one only `corpus/semantic/ok` reaches is emitted and never run.
 fn check_ir_nodes(measured: &Measured) {
@@ -208,13 +208,13 @@ fn check_ir_nodes(measured: &Measured) {
     assert!(
         gaps.is_empty(),
         "no case in corpus/features lowers to these, so nothing proves \
-         they're emitted and run:\n{}\n\nWrite a case, or waive it in \
+         they're emitted and run:\n{}\n\nWrite a case, or allow it in \
          corpus/features/not-covered.txt with a reason.",
         gaps.join("\n")
     );
 }
 
-/// Gated on the feature corpus too: an instruction a feature case emits
+/// Checked on the feature corpus too: an instruction a feature case emits
 /// is one it runs, where one only another corpus emits is never run.
 fn check_instructions(measured: &Measured) {
     let seen = measured.ops.get("features").expect("the feature corpus");
@@ -225,29 +225,29 @@ fn check_instructions(measured: &Measured) {
         gaps.is_empty(),
         "no case in corpus/features compiles to these, so nothing proves \
          they run: {gaps:?}\n\n\
-         Write a case, or waive it in corpus/features/not-covered.txt with a reason."
+         Write a case, or allow it in corpus/features/not-covered.txt with a reason."
     );
 }
 
-/// The names `covered` refuses and the allowlist doesn't waive for
+/// The names `covered` refuses and the allowlist doesn't allow for
 /// `stage`.
 fn find_gaps<'a>(
     stage: &str,
     names: impl Iterator<Item = &'a str>,
     covered: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let waived = read_allowlist();
+    let allowed = read_allowlist();
     names
         .filter(|name| !covered(name))
-        .filter(|name| !waived.contains_key(&(stage.to_string(), (*name).to_string())))
+        .filter(|name| !allowed.contains_key(&(stage.to_string(), (*name).to_string())))
         .map(str::to_string)
         .collect()
 }
 
-/// A waiver that is no longer needed has to go. Without this check, a
-/// waiver would stay in the list after a case covers its feature, and
+/// An exception that is no longer needed has to go. Without this check, a
+/// exception would stay in the list after a case covers its feature, and
 /// nothing would show that the gap is closed.
-fn check_waivers(measured: &Measured) {
+fn check_exceptions(measured: &Measured) {
     let features = "features";
     let mut stale: Vec<String> = Vec::new();
     for ((stage, element), _) in read_allowlist() {
@@ -257,7 +257,7 @@ fn check_waivers(measured: &Measured) {
             "emit" => measured.ops[features].contains(&element),
             _ => panic!(
                 "corpus/features/not-covered.txt: `{stage} {element}` names no \
-                 gated stage: `features`, `ir` or `emit`"
+                 checked stage: `features`, `ir` or `emit`"
             ),
         };
         if covered {
@@ -274,10 +274,10 @@ fn check_waivers(measured: &Measured) {
 
 /// The readable answer to "how much of the language is tested": kinds
 /// and IR nodes reached per stage, instructions emitted, and what is
-/// waived.
+/// allowed.
 fn snapshot_matrix(measured: &Measured) {
     use std::fmt::Write as _;
-    let waived = read_allowlist();
+    let allowed = read_allowlist();
     let total = skate_syntax::SyntaxKind::NODES.len();
     let mut out = String::new();
     for (stage, seen) in &measured.kinds {
@@ -321,8 +321,8 @@ fn snapshot_matrix(measured: &Measured) {
         "run by a feature case: {}/{instructions} instructions",
         measured.ops.get("features").map_or(0, BTreeSet::len)
     );
-    let _ = writeln!(out, "\nwaived ({}):", waived.len());
-    for ((stage, element), reason) in &waived {
+    let _ = writeln!(out, "\nallowed ({}):", allowed.len());
+    for ((stage, element), reason) in &allowed {
         let _ = writeln!(out, "  {stage} {element} -- {reason}");
     }
     // Named, so the snapshot keeps the file it had as a test of its own.

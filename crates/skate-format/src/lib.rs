@@ -58,9 +58,9 @@ pub fn unformatted(
                     start: at.start,
                     end: at.end,
                 },
-                "the layout differs from here",
+                "the formatting differs from here",
             )
-            .note("Skate has one layout, so every file reads the same way and a change never comes with reformatting.")
+            .note("Skate has one format, so every file reads the same way and a change never comes with reformatting.")
             .help("run `skate check --write` to format it"),
     )
 }

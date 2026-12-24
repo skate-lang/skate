@@ -49,7 +49,7 @@ fn arguments() -> Vec<Vec<u8>> {
 
 /// A key with a space and a line break is one argument, bytes go as they
 /// are (a NUL, `\r\n` and bytes no UTF-8 text holds among them), a
-/// `u64` past `s64`'s range is written unsigned, and a spliced command's
+/// `u64` past `s64`'s range is written unsigned, and an inserted command's
 /// words follow as arguments of their own.
 #[test]
 fn a_command_sends_each_argument_as_written() {

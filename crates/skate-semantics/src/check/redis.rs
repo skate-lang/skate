@@ -3,10 +3,10 @@
 //! A command is split into words here, at whitespace: Redis's own
 //! words, the first the command's name. An interpolation on its own is one
 //! argument whatever it holds (an array one per item, a `RedisCommand`
-//! spliced in); an interpolation inside a word joins its text, so it takes
-//! text or a whole number. Quotes make one argument of literal text with
-//! spaces, and hold no interpolation. The name must be written out, so a
-//! command that would change the connection is refused here, with what to
+//! inserted as code); an interpolation inside a word joins its text, so it
+//! takes text or a whole number. Quotes make one argument of literal text
+//! with spaces, and hold no interpolation. The name must be written out, so
+//! a command that would change the connection is refused here, with what to
 //! write instead.
 //!
 //! The command is built when the expression runs, by `@skate.redis`'s
@@ -752,7 +752,7 @@ impl Checker<'_> {
                 .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those interpolations")),
             Refusal::Other => Diagnostic::error("E0698", format!("a command has no form for `{shown}`"))
                 .primary(span(file, at), label)
-                .note("An interpolation in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand` to splice in.")
+                .note("An interpolation in a command holds text, a number, `bytes`, a `Secret` of one of those, an array of them (one argument for each item), or a `RedisCommand`, whose words are inserted as code.")
                 .help(format!("turn `{written}` into one of those first, or send its parts in interpolations of their own")),
         }
     }
