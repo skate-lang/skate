@@ -3,25 +3,31 @@
 //! its watch mode). Production never watches, and there's no setting or
 //! flag: the built-in `development` profile does, always.
 //!
-//! The server watches `skate.toml`, the folders under the source root
-//! (so a file saved there is seen, though it counts only once something
-//! the entrypoint reaches imports it), every file `embedFile` and
-//! `embedFiles` name and `addMessages` reads, in the project or a
-//! library read in place through a path dependency, and the patterns
-//! they were found by, so a new file that matches one is seen too: a
-//! pattern with `**` with every folder below the one before its first
-//! `*`.
-//! A rebuild compiles only the files the entrypoint reaches. It watches the
-//! folders holding them rather than the files, through the system's own
-//! notifications (FSEvents, inotify, kqueue), so a save that writes a
-//! temporary file and renames it over the old one, or deletes the file
-//! and writes it again, is seen as a change to the name.
+//! The server watches:
 //!
-//! The system's notifications aren't reliable: FSEvents drops some,
-//! and says nothing, while the disk is busy (a build elsewhere on the
-//! machine is enough). So every [`CHECK`] the watcher also reads each
-//! file's metadata, and looks when a file's size or modification time
-//! has changed, or a new file matches a pattern.
+//! - `skate.toml`;
+//! - the folders under the source root, so a file saved there is seen. It
+//!   counts as a change only once something the entrypoint reaches
+//!   imports it;
+//! - every file that `embedFile` and `embedFiles` name and `addMessages`
+//!   reads, in the project or in a library read in place through a path
+//!   dependency;
+//! - the patterns those files were found by, so a new file that matches
+//!   one is seen too. For a pattern with `**`, that's every folder below
+//!   the one before its first `*`.
+//!
+//! A rebuild compiles only the files the entrypoint reaches. The server
+//! watches the folders holding the files, not the files themselves,
+//! through the system's own notifications (FSEvents, inotify, kqueue).
+//! So it sees a save as a change to the file's name, even when an editor
+//! writes a temporary file and renames it over the old one, or deletes
+//! the file and writes it again.
+//!
+//! The system's notifications aren't reliable: while the disk is busy
+//! (a build elsewhere on the machine is enough), FSEvents drops some
+//! without saying so. So every [`CHECK`] the watcher also reads each
+//! file's metadata. It looks at the files' contents when a size or
+//! modification time has changed, or a new file matches a pattern.
 //!
 //! A notification only says to look. Once the files have been quiet for
 //! [`SETTLE`], the watcher reads them and compares what they hold with
@@ -104,12 +110,12 @@ impl Snapshot {
         self.0.insert(path.to_path_buf(), fingerprint(path));
     }
 
-    /// `path` as `embedded`'s build read it, where the build read it,
-    /// rather than as it is now: a save after the build read the file,
-    /// before the watcher looks, is then a change still to come instead
-    /// of one taken as seen, which the program would never be rebuilt
-    /// for. Its stamp is left unknown, for the next check to look at:
-    /// the build read it some time before.
+    /// Records `path` with the contents that `embedded`'s build read, if
+    /// it read the file, not with its contents now. The file may have
+    /// been saved after the build read it: recording the new contents
+    /// would hide that save, and the program would never be rebuilt for
+    /// it. The stamp is left unknown, so the next check looks at the
+    /// file.
     fn add_built(&mut self, path: &Path, embedded: &Embedded) {
         match embedded.read.get(path) {
             Some(&read) => {
@@ -734,10 +740,11 @@ mod tests {
         );
     }
 
-    /// A file a build embedded is recorded as that build read it: saved
-    /// again before the watcher records it, it's a change, where reading
-    /// it then took the new bytes as built and the save was never
-    /// rebuilt for. A file the build didn't read is read as it is.
+    /// A file a build embedded is recorded with the contents that build
+    /// read, so a save made before the watcher records it is still a
+    /// change. (Reading the file at that point once hid such a save, and
+    /// it was never rebuilt for.) A file the build didn't read is
+    /// recorded as it is now.
     #[test]
     fn an_embedded_file_saved_after_the_build_read_it_is_a_change() {
         let dir = tempfile::tempdir().unwrap();

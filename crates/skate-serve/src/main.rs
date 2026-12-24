@@ -324,22 +324,22 @@ fn command(what: &str, profile: &str, project: &Path) -> String {
     text
 }
 
-/// The time computing the top-level values may take, at startup and on
-/// each reload. Fixed rather than the profile's `[limits] time`, which
-/// is for a request: a load that takes longer is a server that takes
-/// that long to start, every time.
+/// The time limit on computing the top-level values, at startup and on
+/// each reload. It's fixed, not the profile's `[limits] time`, which is
+/// for a request: a program that takes longer to load would make every
+/// start of the server that slow.
 const LOADING_TIME: Duration = Duration::from_secs(60);
 
-/// The memory computing the top-level values may take, at the least.
+/// The lowest memory limit for computing the top-level values.
 const LOADING_MEMORY: u64 = 512 << 20;
 
-/// What computing the top-level values may take under `profile`, at
-/// startup and on each reload. They're kept under `[limits] shared`,
-/// one copy per worker, so one copy may take at most `shared`: the load
-/// has that much, so raising `shared` lets a larger one load. Never
-/// less than [`LOADING_MEMORY`], since what a load makes on the way and
-/// lets go of isn't kept, and a smaller `shared` is checked once the
-/// values are made (E0720).
+/// The limits on computing the top-level values under `profile`, at
+/// startup and on each reload. The values are kept under `[limits]
+/// shared`, one copy per worker, so one copy may take at most `shared`.
+/// The load's memory limit is therefore `shared`, and raising it lets a
+/// larger program load. The limit is never less than [`LOADING_MEMORY`],
+/// because a load also makes values that it doesn't keep. A smaller
+/// `shared` is checked once the values are made (E0720).
 fn loading_limits(profile: &Profile) -> Limits {
     Limits {
         time: Some(LOADING_TIME),
@@ -528,9 +528,9 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
             return startup.say(&format!("not starting: {message}"));
         }
     };
-    // Which settings and which folder, before anything can go wrong in
-    // the code: a deployment can see what it's running under. A server
-    // in the background says it again in its own log.
+    // Says which settings and which folder the server uses, before an
+    // error in the code can stop it. A server in the background says it
+    // again in its own log.
     let announce = || {
         if let Some(ignored) = &found.ignored {
             log.line(Level::Warning, ignored);
@@ -579,10 +579,11 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     if !args.daemonize && profile.daemon.rotation.is_some() {
         log.line(Level::Info, FOREGROUND_ROTATION);
     }
-    // Each connection is an open file: found now, too few is a refusal
-    // naming the fix, and found later, a connection failing inside
-    // `accept` (decisions: *WebSockets and pub/sub*, 14). A server in
-    // the background inherits the limit raised here.
+    // Each connection is an open file. If the limit on open files is too
+    // low, the server refuses to start and names the fix; otherwise a
+    // connection would fail later, inside `accept` (decisions:
+    // *WebSockets and pub/sub*, 14). A server in the background inherits
+    // the limit raised here.
     let files =
         skate_runtime::open_files(&profile.server, &profile.websockets, &profile.event_streams);
     let (before, limit) = files.raise();
@@ -935,9 +936,10 @@ fn file_problem(
     )
 }
 
-/// Computes the top-level values and starts the application, then
-/// serves on `listening` until a signal stops the server. In the background, this is the server
-/// process, and says it's serving through `startup` once it is.
+/// Computes the top-level values and starts the application, then serves
+/// on `listening` until a signal stops the server. In the background,
+/// this runs in the server process, which says through `startup` once
+/// it's serving.
 #[allow(clippy::too_many_arguments)]
 fn run(
     startup: &mut Startup,
@@ -999,14 +1001,15 @@ fn run(
             return startup.load_failed(error, &profile);
         }
     };
-    // Languages served with gaps that show the default's text, loudly.
+    // Warns of each language whose messages have gaps, where a page shows
+    // the default language's text.
     for lines in &announcements {
         if let Some((headline, detail)) = lines.split_first() {
             log.write(&Entry::new(Level::Warning, headline).detail(detail));
         }
     }
-    // What the workers will keep between requests, once, before any
-    // request can be the one that finds there isn't room.
+    // Checks what the workers will keep between requests, once, before
+    // a request can run out of room for it.
     match loaded.check_shared(&profile) {
         Ok(shared) => {
             log.line(Level::Info, &shared.summary(profile.limits.shared));
@@ -1487,10 +1490,10 @@ impl Program {
     }
 
     /// Why `request` isn't for this program, with the status to answer:
-    /// 400 for a host a trusted proxy forwarded that isn't a host and a
-    /// port, 421 for a host `[http] hosts` doesn't list. `arrival.host`
-    /// is a trusted proxy's, or `Host`'s, which the I/O threads have
-    /// checked, is read.
+    /// 400 when a trusted proxy forwarded something that isn't a host
+    /// and a port, 421 for a host `[http] hosts` doesn't list. The host
+    /// is `arrival.host`, which a trusted proxy forwarded, or else the
+    /// `Host` header, which the I/O threads have already checked.
     fn misdirected(
         &self,
         request: &Request,
@@ -1688,12 +1691,12 @@ impl Handler for Program {
             self.log
                 .write(&Entry::new(Level::Warning, &message).reference(&request.reference));
         }
-        // A body turned down for its content type: the client has its
-        // 415, but the operator would otherwise see nothing, and a
+        // Bodies refused for their content type. The client gets a 415,
+        // but without this entry the operator would see nothing, and a
         // missing `content-type` is the commonest reason a `curl` or a
-        // `fetch` doesn't work. A `debug` entry, so development shows it
-        // and production, where any stranger could ask for the line,
-        // drops it.
+        // `fetch` doesn't work. The level is `debug`, so development
+        // shows the entry and production drops it: there, any client
+        // could fill the log with them.
         for refused in run.take_refused_bodies() {
             let at = &refused.at;
             let found = match &refused.found {
@@ -1759,11 +1762,11 @@ impl Handler for Program {
                         // the handshake.
                         let held = hold.is_some();
                         // A held connection's `onOpen` may start on
-                        // another worker as soon as the reply is sent, so
-                        // the run ends first: what it made, such as
-                        // `ConnectionGroups` put in the context, is gone
-                        // by then every time, not only when `onOpen`
-                        // happens to start after this run's end.
+                        // another worker as soon as the reply is sent. So
+                        // this run ends before the reply is sent, and what
+                        // it made (such as `ConnectionGroups` put in the
+                        // context) is always gone when `onOpen` starts.
+                        // Otherwise that would depend on timing.
                         if held {
                             drop(run);
                         }
@@ -2157,10 +2160,10 @@ impl Drop for Program {
 
 /// What the natives may reach under a profile: where they may connect,
 /// the origins `checkOrigin` trusts, the origins a page may load from
-/// (`ResourceUrl`), the files they may open, the
-/// profile's name, and the version their registrations belong to. Each version of a reloaded server has its own, which
-/// a worker takes up for its thread with its first request of that
-/// version.
+/// (`ResourceUrl`), the files they may open, the profile's name, and the
+/// version their registrations belong to. Each version of a reloaded
+/// server has its own `Grants`. A worker applies them to its thread at
+/// its first request of that version.
 struct Grants {
     destinations: Vec<skate_config::Destination>,
     trusted_origins: Vec<skate_config::Destination>,

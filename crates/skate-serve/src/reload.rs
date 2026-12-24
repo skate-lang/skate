@@ -6,18 +6,18 @@
 //! top-level values on a thread of its own, off the request path, and
 //! runs the new version's `onStart`. If that works, new requests run on
 //! the new version while the ones already running finish on the old
-//! one, which lets go of its constants and connections once its last
-//! request has ended. If it doesn't (an error in the code or the
+//! one, which releases its constants and connections once its last
+//! request has ended. If the reload fails (an error in the code or the
 //! settings, a top-level value that fails, constants over `[limits]
 //! shared`, an `onStart` that fails), the old version keeps serving and
-//! the log says why. A `skate.toml` that changes a setting
-//! the server reads only as it starts ([`fixed`]) is refused the same
-//! way, naming each one.
+//! the log says why. A `skate.toml` that changes a setting the server
+//! reads only as it starts ([`fixed`]) is refused the same way, and the
+//! log names each such setting.
 //!
-//! A SIGHUP that comes while a reload is loading starts one more once
-//! it has finished, never two at once: the files may have changed again
-//! since the first began, and the server should end up on them as they
-//! are now. Any number of such signals make one reload.
+//! If a SIGHUP comes while a reload is loading, another reload starts
+//! when that one finishes, since the files may have changed again. Two
+//! reloads never run at once, and any number of signals that come
+//! during a reload start only one more.
 //!
 //! Under the development profile the server also rebuilds when a file
 //! changes ([`crate::watch`]), loading and serving the new version the
@@ -39,16 +39,19 @@ use skate_semantics::Project;
 
 use crate::{Grants, Program, Source, Versions, find, problem, start};
 
-/// The settings a running server can't change, each as `skate.toml`
-/// names it under the profile and with its value shown, from what the
-/// server has read: the address it listens on, the workers and the
-/// queue it made, the limits its I/O threads apply before a request
-/// reaches a worker, what it holds a WebSocket connection to, the folder
-/// it changed to and the files it holds. The most timers that may wait
-/// and the channels' limits are read at start too, so a limit can't
-/// fall below what's waiting.
-/// A reload that changes any is refused; `skate serve reload` reads the
-/// list the server recorded as it started, to say so before sending.
+/// The settings a running server can't change, each by its name under
+/// the profile in `skate.toml` and with its value as shown:
+///
+/// - the address it listens on, its workers, and its queue;
+/// - the limits its I/O threads apply before a request reaches a worker;
+/// - the limits on a WebSocket connection;
+/// - the folder it changed to, and the files it holds;
+/// - the most timers that may wait and the channels' limits, so a limit
+///   can't fall below what's waiting.
+///
+/// A reload that changes any of them is refused. `skate serve reload`
+/// reads the list the server recorded as it started, so it can refuse
+/// before it sends the signal.
 /// `directory` is where relative paths start when the profile doesn't
 /// say, as for [`Profile::working_directory`].
 pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)> {

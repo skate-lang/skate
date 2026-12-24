@@ -2,16 +2,18 @@
 //! *WebSockets and pub/sub*, 36; *Daemon mode and server control*).
 //!
 //! `status` can't ask the server anything, so the server writes what it
-//! counts beside its pid file, as `<pidFile>.status`, every
-//! [`EVERY`]: the workers and the queue, the WebSockets and event streams
-//! it holds, the groups they're in, the timers waiting and the subscriptions, by the
-//! version that holds each. The file is written under another name and
-//! renamed over the last, so a reader never sees half of one, and it's
-//! removed when the server stops. A server that's killed leaves it
-//! behind: `status` decides whether the server is running from the pid
-//! file's lock, as before, and reads the counts only from a running
-//! server's file, as the last reading, with its age. A control socket
-//! that answers live is the better design, and would serve the same.
+//! counts beside its pid file, as `<pidFile>.status`, every [`EVERY`]:
+//! the workers and the queue, the WebSockets and event streams it holds,
+//! the groups they're in, the timers waiting, and the subscriptions, by
+//! the version that holds each. The file is written under another name
+//! and renamed over the last, so a reader never sees half of one, and
+//! it's removed when the server stops.
+//!
+//! A server that's killed leaves the file behind. So `status` decides
+//! from the pid file's lock whether the server is running, and reads the
+//! counts only from a running server's file. It shows them with their
+//! age. A control socket that answers with live counts would be a better
+//! design, and could give the same output.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;

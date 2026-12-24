@@ -1,11 +1,11 @@
-//! What a request that went wrong gets, and what the log says about it.
+//! The response to a request that went wrong, and what the log says
+//! about it.
 //!
 //! Every request has a reference, on each of its log entries and in a
 //! 500's response, so a report from a user leads to the whole request in
-//! the log. In production the
-//! client gets a plain 500 with the reference; under the `development`
-//! profile, the details:
-//! an HTML page for a browser, JSON for anything else.
+//! the log. In production the client gets a plain 500 with the
+//! reference. Under the `development` profile it gets the details: an
+//! HTML page for a browser, JSON for anything else.
 //!
 //! A server watching its files answers every request, while its latest
 //! build fails, with why ([`broken`]), chosen the same way.
@@ -81,9 +81,9 @@ pub(crate) fn report_lines(
     (first, detail)
 }
 
-/// For a run stopped by its time or memory limit, how to give the code
-/// that needs more what it needs: `setLimits` at its start, within the
-/// profile's `maximum`, or a `maximum` to write when there's no room.
+/// For a run stopped by its time or memory limit, how to raise that
+/// limit for the code that needs more: call `setLimits` at its start,
+/// within the profile's `maximum`, or first write a higher `maximum`.
 pub(crate) fn limit_help(trap: &Trap, profile: &str, limits: AllowedLimits) -> Option<String> {
     use skate_config::{show_duration, show_size};
     let heading = format!("[profiles.{profile}.limits]");
