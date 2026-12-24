@@ -138,7 +138,7 @@ fn names_are_filled_in() {
     assert!(text("skate.toml").contains("`import @acme.billing [greet];`"));
     assert_eq!(
         text("src/index.sk8").lines().next(),
-        Some("//! What `import @acme.billing [greet];` reaches.")
+        Some("//! The file that `import @acme.billing [greet];` imports from.")
     );
     assert!(
         text("README.md").starts_with("# billing\n\nA library written in Skate, `@acme.billing`,")
@@ -283,7 +283,7 @@ fn a_file_it_would_write_exists() {
     assert_eq!(
         said(&refusal(cwd.path(), "guestbook", &Kind::Web)),
         "E0731: `guestbook/src/index.sk8` already exists\n\
-         note: `skate init` would write `skate.toml`, `README.md`, `.gitignore`, `src/index.sk8`, `src/index.test.sk8` and `assets/site.css` there, and never replaces a file.\n\
+         note: `skate init` would write `skate.toml`, `README.md`, `.gitignore`, `src/index.sk8`, `src/index.test.sk8`, and `assets/site.css` there, and never replaces a file.\n\
          help: move or rename `guestbook/src/index.sk8`, then run `skate init guestbook` again"
     );
     // Every file in the way, at once; a file where a folder goes counts.
@@ -291,7 +291,7 @@ fn a_file_it_would_write_exists() {
     assert_eq!(
         said(&refusal(cwd.path(), "guestbook", &Kind::Web)),
         "E0731: `guestbook/src/index.sk8` and `guestbook/assets` already exist\n\
-         note: `skate init` would write `skate.toml`, `README.md`, `.gitignore`, `src/index.sk8`, `src/index.test.sk8` and `assets/site.css` there, and never replaces a file.\n\
+         note: `skate init` would write `skate.toml`, `README.md`, `.gitignore`, `src/index.sk8`, `src/index.test.sk8`, and `assets/site.css` there, and never replaces a file.\n\
          help: move or rename them, then run `skate init guestbook` again"
     );
     // A library writes no stylesheet, so `assets` isn't in its way.
@@ -314,9 +314,7 @@ fn inside_a_project_is_another_project() {
     assert_eq!(paths(&plan), WEB_FILES);
     assert_eq!(
         plan.separate.as_deref(),
-        Some(
-            "shop/src/admin is a project of its own, apart from the project in shop, whose files leave it out"
-        )
+        Some("shop/src/admin is a separate project: the project in shop doesn't include its files")
     );
     // From inside the project, it's this directory's; a library is used
     // there by its folder, relative to that project's `skate.toml`.
@@ -325,8 +323,8 @@ fn inside_a_project_is_another_project() {
     assert_eq!(
         plan.separate.as_deref(),
         Some(
-            "src/admin is a project of its own, apart from the project in this directory, whose files leave it out\n  \
-             to use the library there, add it under `[dependencies]` in skate.toml, read from its folder as a path dependency:\n    \
+            "src/admin is a separate project: the project in this directory doesn't include its files\n  \
+             to use the library in that project, add it under `[dependencies]` in skate.toml as a path dependency, which reads it from its folder:\n    \
              '@acme.admin' = { path = 'src/admin' }"
         )
     );
@@ -341,8 +339,8 @@ fn inside_a_project_is_another_project() {
     assert_eq!(
         plan.separate.as_deref(),
         Some(
-            "links is a project of its own, apart from the project in ../.., whose files leave it out\n  \
-             to use the library there, add it under `[dependencies]` in ../../skate.toml, read from its folder as a path dependency:\n    \
+            "links is a separate project: the project in ../.. doesn't include its files\n  \
+             to use the library in that project, add it under `[dependencies]` in ../../skate.toml as a path dependency, which reads it from its folder:\n    \
              '@acme.links' = { path = 'src/lib/links' }"
         )
     );
@@ -372,7 +370,7 @@ fn only_a_source_folder_gets_the_note() {
     assert_eq!(
         separate(cwd.path(), "tools/blog").as_deref(),
         Some(
-            "tools/blog is a project of its own, apart from the project in this directory, whose files leave it out"
+            "tools/blog is a separate project: the project in this directory doesn't include its files"
         )
     );
     std::fs::create_dir_all(cwd.path().join("examples/shop/src")).unwrap();
@@ -381,7 +379,7 @@ fn only_a_source_folder_gets_the_note() {
     assert_eq!(
         separate(cwd.path(), "examples/shop/src/admin").as_deref(),
         Some(
-            "examples/shop/src/admin is a project of its own, apart from the project in examples/shop, whose files leave it out"
+            "examples/shop/src/admin is a separate project: the project in examples/shop doesn't include its files"
         )
     );
 }
@@ -449,7 +447,7 @@ fn the_path_is_a_file() {
     assert_eq!(
         said(&refusal(cwd.path(), "notes.txt/app", &Kind::Web)),
         "E0733: `notes.txt` is a file, so `notes.txt/app` can't be a directory\n\
-         note: `skate init` creates the directories on the way to the project's, and never replaces a file.\n\
+         note: `skate init` creates the missing directories in the path, and never replaces a file.\n\
          help: name a path that doesn't go through `notes.txt`, such as `skate init notes/app`"
     );
     // With no extension to drop, the suggestion adds to the name.
@@ -466,7 +464,7 @@ fn the_path_is_a_file() {
 #[test]
 fn not_a_package_name() {
     let cwd = tempfile::tempdir().unwrap();
-    let rule = "note: A library is named `@scope.name`: the scope says whose it is (yours or your organisation's), and both parts are lowercase letters, digits and dashes, a letter first.";
+    let rule = "note: A library is named `@scope.name`, and the scope says whose it is: yours or your organisation's. Each part starts with a letter and holds only lowercase letters, digits, and dashes.";
     assert_eq!(
         said(&refusal(cwd.path(), "billing", &library("Billing"))),
         format!(
@@ -489,7 +487,7 @@ fn not_a_package_name() {
     assert_eq!(
         said(&refusal(cwd.path(), "billing", &library("@skate.billing"))),
         "E0734: `@skate.billing` is in the standard library's scope\n\
-         note: `@skate` is the standard library's: a library is named `@scope.name` under a scope of its own, yours or your organisation's.\n\
+         note: Only the standard library uses the scope `@skate`. Name a library `@scope.name`, with your own scope or your organisation's.\n\
          help: with your own scope in place of `acme`: `skate init billing --kind library --name @acme.billing`"
     );
     // Checked first: a bad name in a directory that is also a file is

@@ -100,8 +100,8 @@ fn says_a_project_inside_another_is_separate() {
   src/index.sk8
   src/index.test.sk8
 
-note: links is a project of its own, apart from the project in ../.., whose files leave it out
-  to use the library there, add it under `[dependencies]` in ../../skate.toml, read from its folder as a path dependency:
+note: links is a separate project: the project in ../.. doesn't include its files
+  to use the library in that project, add it under `[dependencies]` in ../../skate.toml as a path dependency, which reads it from its folder:
     '@acme.links' = {{ path = 'tools/docs/links' }}
 
 next:
@@ -125,7 +125,7 @@ next:
   src/index.test.sk8
   assets/site.css
 
-note: site/tools/blog is a project of its own, apart from the project in site, whose files leave it out
+note: site/tools/blog is a separate project: the project in site doesn't include its files
 
 next:
   cd site/tools/blog

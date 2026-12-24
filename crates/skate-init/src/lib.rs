@@ -548,7 +548,7 @@ impl<'a> Said<'a> {
             outer_shown.clone()
         };
         let mut note = format!(
-            "{} is a project of its own, apart from the project in {project}, whose files leave it out",
+            "{} is a separate project: the project in {project} doesn't include its files",
             self.directory
         );
         if let Kind::Library(name) = self.request.kind {
@@ -558,7 +558,7 @@ impl<'a> Said<'a> {
                 format!("{outer_shown}/{}", skate_config::FILE_NAME)
             };
             note.push_str(&format!(
-                "\n  to use the library there, add it under `[dependencies]` in {toml}, read from its folder as a path dependency:\n    '{name}' = {{ path = {} }}",
+                "\n  to use the library in that project, add it under `[dependencies]` in {toml} as a path dependency, which reads it from its folder:\n    '{name}' = {{ path = {} }}",
                 toml_string(&relative(outer, target))
             ));
         }
@@ -603,7 +603,7 @@ impl<'a> Said<'a> {
                 "E0733",
                 format!("`{shown}` is a file, so `{}` can't be a directory", self.directory),
             )
-            .note("`skate init` creates the directories on the way to the project's, and never replaces a file.")
+            .note("`skate init` creates the missing directories in the path, and never replaces a file.")
             .help(format!(
                 "name a path that doesn't go through `{shown}`, such as `{}`",
                 self.command(&suggested)
@@ -631,12 +631,13 @@ fn toml_string(text: &str) -> String {
     }
 }
 
-/// `a`, `a and b`, `a, b and c`.
+/// `a`, `a and b`, `a, b, and c`.
 fn list(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [one, other] => format!("{one} and {other}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     }
 }
 
@@ -689,12 +690,12 @@ fn check_name(name: &str, said: &Said) -> Result<(), Box<Diagnostic>> {
     let (headline, note) = if standard {
         (
             format!("`{name}` is in the standard library's scope"),
-            "`@skate` is the standard library's: a library is named `@scope.name` under a scope of its own, yours or your organisation's.",
+            "Only the standard library uses the scope `@skate`. Name a library `@scope.name`, with your own scope or your organisation's.",
         )
     } else {
         (
             format!("`{name}` isn't a package name"),
-            "A library is named `@scope.name`: the scope says whose it is (yours or your organisation's), and both parts are lowercase letters, digits and dashes, a letter first.",
+            "A library is named `@scope.name`, and the scope says whose it is: yours or your organisation's. Each part starts with a letter and holds only lowercase letters, digits, and dashes.",
         )
     };
     let help = if stand_in {

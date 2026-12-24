@@ -10,12 +10,12 @@ use skate_init::{Kind, Plan, Request};
 
 /// Start a project: a web app, or a library other projects add
 ///
-/// Writes a project that `skate check` and `skate test` pass as it is,
-/// and for a web app, one `skate serve` serves: `skate.toml`, a README,
-/// a `.gitignore`, the code in `src/` with its tests, and for a web app
-/// a stylesheet in `assets/`. It never replaces a file, asks nothing and
-/// runs no other program: a `README.md` or `.gitignore` already there
-/// is left as it is.
+/// Writes `skate.toml`, a README, a `.gitignore`, the code in `src/`
+/// with its tests, and for a web app, a stylesheet in `assets/`. The new
+/// project passes `skate check` and `skate test` as it is, and `skate
+/// serve` can serve a new web app. This command never replaces a file,
+/// asks nothing, and runs no other program. If a `README.md` or
+/// `.gitignore` is already there, the command leaves it as it is.
 #[derive(Parser)]
 #[command(
     name = "skate init",
@@ -27,8 +27,8 @@ use skate_init::{Kind, Plan, Request};
     override_usage = "skate init <DIRECTORY> [OPTIONS]"
 )]
 struct Args {
-    /// The directory to start it in, created when it isn't there; `.`
-    /// is this one
+    /// The directory to start the project in, created when it isn't
+    /// there; `.` is the current one
     directory: Option<PathBuf>,
 
     /// What to start: `web`, a web app, or `library`, a package other

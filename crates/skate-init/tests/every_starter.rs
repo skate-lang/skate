@@ -100,9 +100,9 @@ fn web_toml() -> String {
 # The Skate version this project runs on.
 skate = '{}'
 
-# The program may open no file and connect nowhere until this file says
-# so, under `[files]` and `[network]`. Both built-in profiles listen on
-# 127.0.0.1:8080; `development` adds detailed error pages.
+# The program can't open a file or connect anywhere until this file
+# allows it, under `[files]` and `[network]`. Both built-in profiles
+# listen on 127.0.0.1:8080, and `development` adds detailed error pages.
 ",
         skate_config::read_current_minor()
     )
@@ -119,13 +119,13 @@ fn library_toml() -> String {
 # The Skate version this library runs on.
 skate = '{}'
 
-# What makes this project a library, which other projects add with
-# `skate package add`.
+# This section makes the project a library, which other projects add
+# with `skate package add`.
 [package]
 name = '@acme.ledger'
 version = '0.1.0'
-# The files a project may import: `import @acme.ledger [greet];`
-# reaches `src/index.sk8`.
+# The files that other projects may import:
+# `import @acme.ledger [greet];` imports from `src/index.sk8`.
 exports = ['index']
 ",
         skate_config::read_current_minor()

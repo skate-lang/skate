@@ -10,19 +10,22 @@ skate check                          # checks the code; --write also formats it
 
 ## In production
 
-`skate serve` runs the `production` profile, which answers only the
-host names listed in `skate.toml`, and won't start with none. Add the
-names the app is reached at:
+`skate serve` runs the `production` profile. It answers only requests
+for the host names listed in `skate.toml`, and it doesn't start if none
+is listed. Add the names that clients use to reach the app:
 
 ```toml
 [http]
 hosts = ['example.com', 'www.example.com']
 ```
 
-Behind a proxy such as nginx, also say which proxy to trust, the
-header it names the client in, and how clients reach it, since
-`request.url` and the app's links use that scheme rather than the
-proxy's connection to the server:
+If the app is behind a proxy such as nginx, also set:
+
+- the proxy to trust;
+- the header in which the proxy names the client;
+- the scheme that clients use to reach the proxy. `request.url` and the
+  app's links use this scheme, not the scheme of the proxy's connection
+  to the server.
 
 ```toml
 [profiles.production.http]

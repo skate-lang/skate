@@ -9,14 +9,14 @@ import @skate.html [html, Html, Page];
 import @skate.http [Application, Request, Response, Routes];
 import @skate.log [log, Log];
 
-// What every handler is given. Add what yours need, such as a
-// `Database`; a test passes its own.
+// The value that every handler is given. Add what your handlers need,
+// such as a `Database`. A test passes a context of its own.
 export type Context = { log: Log };
 
 type Greeting = { greeting: string, name: string };
 
-// What every page shares: the whole document around it, linking the
-// stylesheet. Each page finishes it with its own title and body.
+// The document that every page shares, with a link to the stylesheet.
+// Each page calls `finish` with its own title and body.
 constant page = Page.create().addStylesheet('/site.css');
 
 // The home page. An interpolation in an `html` template is escaped, so
@@ -41,30 +41,32 @@ constant handleHome = (
     return ok(response.setHtml(renderHome(name)));
 };
 
-// `GET /greetings/Ada`: the same as JSON. `:name` is read into the
-// type the request states.
+// `GET /greetings/Ada`: the same as JSON. The type of `request` says
+// what `:name` is read as.
 constant handleGreeting = (
     request: Request<{ name: string }>,
     response: Response,
 ): Result<Response, Error> =>
     ok(response.setJson(Greeting, Greeting({ greeting: 'Hello', name: request.params.name })));
 
-// The app's routes: a method, a pattern and a handler each. The
-// stylesheet is embedded, read when the program is compiled, and
-// served with a type from its extension and an `ETag`.
+// The app's routes. Each has a method, a pattern, and a handler. The
+// stylesheet is embedded: it's read when the program is compiled. Its
+// response has a `content-type` from the file's extension, and an
+// `ETag`.
 constant routes = Routes.create(Context)
     .add('GET', '/', handleHome)
     .add('GET', '/greetings/:name', handleGreeting)
     .addFile('/site.css', embedFile('assets/site.css'))
     .finish();
 
-// What the server serves: the entrypoint's exported `app`. Its context
-// is built once, as the program loads; the server calls `respond` with
-// it once per request and sends what it returns.
+// The server serves the `app` that the entrypoint exports. The context
+// is built once, as the program loads. For each request, the server
+// calls `respond` with that context, and sends the response it returns.
 export constant app = Application.create(onRequest = respond, context = Context({ log }));
 
-// The response to `request`. A failure becomes a response here: no
-// route for the path is a 404, and anything unexpected a 500, logged.
+// The response to `request`. A failure becomes a response here: a 404
+// if the path has no route, and a 500, which is also logged, for
+// anything unexpected.
 constant respond = (request: Request, response: Response, context: Context): Response =>
     routes.dispatch(request, response, context).catch((error) =>
         ok(response.answer(error, 'text')));
