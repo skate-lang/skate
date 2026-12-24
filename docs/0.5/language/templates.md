@@ -2,7 +2,7 @@
 
 - **Backtick literals** are templates. A bare `` `…` `` is a text template. `` html`…` ``, `` xml`…` ``, `` sql`…` ``, `` regex`…` ``, and `` redis`…` `` are labelled with a language, which you import like any name (`import @skate.html [html];`). Libraries may add languages later. A space may separate a label from the backtick; the formatter removes it.
   - The only escapes are `` \` ``, `\{`, and `\\`. A `}` outside an interpolation is literal.
-  - Every other backslash is kept, for the labelled language to read (`\d` in a pattern). So in a bare template `\n` is a backslash and an `n`, and `\n`, `\t`, or `\r` there is a warning (L0024). For a line break, write a string in an interpolation, `` `{name}{'\n'}` ``. For a real backslash, double it, `\\n`.
+  - Every other backslash is kept, for the labelled language to read (`\d` in a pattern). So in a text template `\n` is a backslash and an `n`, and `\n`, `\t`, or `\r` there is a warning (L0024). For a line break, write a string in an interpolation, `` `{name}{'\n'}` ``. For a real backslash, double it, `\\n`.
 - **Interpolations** `{expr}` put their values in immediately, as the template is built. **Placeholders** `{$name}` are filled later with `.fill({ … })`, which gives values to some or all of them. A query runs only once every placeholder is filled: `db.fetchAll(Row, query.fill({ since }))`.
   - A template's placeholders are part of its type: `Text<{ name: string }>`. **`string` is `Text<{}>`** (**provisional**).
   - A text template may use fewer placeholders than a type offers, never more: `` `{$day}/{$month}` `` and `'-'` both fit `Text<{ day: string, month: string, year: string }>`. `Html` and `Sql` need exactly the same placeholders.
@@ -15,19 +15,19 @@
   Arrays, maps, and `Result`s are errors that say how to turn them into text (`{items.join(', ')}` for an array of text, `` {items.map((item) => `{item}`).join(', ')} `` for any other items).
 - **An interpolation merges a template of its own language and shows every other.**
   - A text template in a text interpolation is still being built, so its placeholders become the enclosing template's.
-  - A template of another language, such as a query or `Html`, is finished and only shown. So it must have no placeholders left, and it shows as its own text. One that still has them is refused, with the `fill` that finishes it. For a query, that `fill` goes on the query, because its placeholders are values it will bind, not text to splice.
+  - A template of another language, such as a query or `Html`, is finished and only shown. So it must have no placeholders left, and it shows as its own text. One that still has them is refused, with the `fill` that finishes it. For a query, that `fill` goes on the query, because its placeholders are values it will bind, not text to insert.
 - **`fill` gives values to placeholders by name** and returns the template with the rest unfilled. A placeholder accepts anything an interpolation can show (`{ @toString }`), unless an annotation says more (`Text<{ count: integer }>`).
   - When you fill every placeholder, you finish the template: it is a `string`, or a query or `Html` with nothing left to fill (`` email.fill({ name }).fill({ readyDate }) ``).
   - Where the template goes decides whether it had to be finished. If a finished template is needed, one with placeholders left is refused there, and the error names them (E0604).
   - A name the template has no placeholder for is refused at the `fill` (E0602).
 - **When you give `fill` a template of the template's own language, it merges that template, as an interpolation does.** The new template's unfilled placeholders join the ones that are left. So `` `my name is {$firstName}, my full name is {$fullName}`.fill({ fullName: `{$firstName} {$lastName}` }) `` is a `Text<{ firstName, lastName }>` with one `firstName`, shown in both places once it's filled.
   - The value may even reuse the name it fills, which keeps that placeholder unfilled for the next `fill` (`` page.fill({ head: html`<link … />{$head}` }) ``).
-  - A query given to a placeholder is spliced in with its values, finished or not, because a query is never a value to bind.
+  - A query given to a placeholder is merged in with its values, finished or not, because a query is never a value to bind.
   - A placeholder declared as a template type takes a template with placeholders of its own: `Html<{ head: Html }>` takes any HTML fragment, and the placeholders in that fragment stay unfilled.
 - **Placeholders merge by name wherever templates are put together** (`fill`, `+`, an interpolation). One with no annotation takes the other's type. Two declared as different types are refused (E0601), even when one fits inside the other (`integer` and `integer | null`), because keeping either would quietly change what the other declared.
 - **A template can choose between variants**, by the values of some of its placeholders: a translated message's `.match` ([*Translated messages*](../std/i18n.md#translated-messages)). `fill` fills the variants too. The template becomes its chosen variant once each placeholder it's chosen by has a value; until then it's open like any other. A template literal can't write one yet **(later)**.
 - **What an interpolation does depends on the value's type.** A fragment of the same language is inserted as code or markup. Anything else is data, which is escaped or bound (**provisional**). To combine templates, use interpolations, `+`, and `join`.
-- **SQL:** a value in an interpolation becomes a bound parameter (text, numbers, `decimal`, `boolean`, `null`), never part of the SQL text. A query (`Sql`) in an interpolation is spliced in with its own values.
+- **SQL:** a value in an interpolation becomes a bound parameter (text, numbers, `decimal`, `boolean`, `null`), never part of the SQL text. A query (`Sql`) in an interpolation is inserted as SQL, with its own values.
   - `"{x}"` becomes a quoted identifier (with `"` doubled).
   - `'{x}'`, `${x}`, an interpolation in a comment, and a `?` are errors.
   - After an `ORDER BY` item, an interpolation is a sort direction. `'ASC' | 'DESC'` is checked when compiling, and a `string` when the query is built (anything else makes the query fail when it runs).
@@ -75,7 +75,7 @@
   - **`\d` is `[0-9]`** and `\D` its complement, so a pattern can't accept digits `integer.parse` refuses. For a digit in any script, write `\p\{Nd}`. `\w`, `\s`, `\b`, `.`, and `(?i)` are Unicode.
   - Write flags in the pattern: `(?i)`, `(?m)`, `(?s)`, `(?x)`.
 - **Named groups are typed:** `(?<year>…)` makes `isoDate` a `Regex<{ day: string, month: string, year: string }>`. A group that may not take part (under `?` or `*`, or in one branch of `|`) is `string | null`. `(…)` only groups; there are no numbered groups. A group's name is a field name, and each names one group (E0684).
-- **An interpolation in a pattern** that holds a `string` matches that text exactly, as one unit, never as pattern syntax. So text from a request can't change what a pattern does. One that holds a `Regex` splices it in with its groups and its own flags.
+- **An interpolation in a pattern** that holds a `string` matches that text exactly, as one unit, never as pattern syntax. So text from a request can't change what a pattern does. One that holds a `Regex` inserts it as code, with its groups and its own flags.
   - Anything else is an error (E0685), as are an interpolation inside `[…]` (E0686, for now) and a placeholder (E0687).
   - `Regex.compile(text)`, for a pattern whose syntax arrives at run time, is **(later)**.
   - A pattern that can match empty text gets a warning (L0010).

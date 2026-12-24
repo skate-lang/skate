@@ -62,7 +62,7 @@ and each command is a small, separate program that uses them.
 | `skate-cli` | The flags, output, and exit codes that every program shares |
 | `skate` | The `skate` command, which dispatches to the programs below |
 | `skate-lint` | The lints: the lint stage of `skate check` |
-| `skate-fix` | Applies mechanical fixes: the fix stage of `skate check --write` |
+| `skate-fix` | Applies safe fixes: the fix stage of `skate check --write` |
 | `skate-build`, `skate-check`, `skate-explain`, `skate-init`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
 
 The standard library is in `packages/skate/`, with one file per `@skate`

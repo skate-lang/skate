@@ -41,7 +41,7 @@ to the cache.
     reads the lock through this crate (`skate check`, `build`, `run`,
     `serve`, `test`, and the language server).
   - `skate-check` (`src/sources.rs`): `read_path_libraries`, to check a
-    path library's files with the project.
+    path dependency's files with the project.
   - `skate-package` (`src/lib.rs`, `src/resolve.rs`, `src/git.rs`): reads
     the old lock, writes the new one, finds the cache.
   - Tests in `skate-build`, `skate-serve`, `skate-check`, and
@@ -122,7 +122,7 @@ build a lock and a cache by hand.
 - End to end: `skate-package/tests/cli.rs` (real git repositories in
   temporary folders, a temporary `SKATE_HOME`), `skate-check/tests/packages.rs`,
   and `tests/paths.rs`, `skate-build/tests/packages.rs`, and
-  `skate-serve/tests/watch.rs` (a path library edited while served).
+  `skate-serve/tests/watch.rs` (a path dependency edited while served).
 - No snapshots, fuzz targets, or benches.
 
 ## Invariants and gotchas
@@ -143,7 +143,7 @@ build a lock and a cache by hand.
   written by people: keep it that way.
 - **`SKATE_HOME`** sets where the cache is. The tests set it to a
   temporary folder, so never read `HOME` directly.
-- A path library's own dependencies must be in its *dependent's* lock,
+- A path dependency's own dependencies must be in its *dependent's* lock,
   because any edit to a library read in place can change what it depends
   on.
 

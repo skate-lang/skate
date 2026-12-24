@@ -9,7 +9,7 @@ Every tool is a command of `skate`. Each one has a page of its own in [*Tools an
   skate init billing --kind library --name @acme.billing
   ```
 
-- **[`skate check`](../tools/check.md)** reports what's wrong with a project's code: errors, warnings, and layout. With `--write`, it also formats the files and applies the fixes that can't change what the code means.
+- **[`skate check`](../tools/check.md)** reports what's wrong with a project's code: errors, warnings, and formatting. With `--write`, it also formats the files and applies the fixes that can't change what the code means.
 
   ```sh
   skate check

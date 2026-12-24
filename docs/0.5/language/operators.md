@@ -40,6 +40,6 @@
 | `=` and `+= -= *= %=` | Assignment and compound assignment, on `mutable` bindings (there is no `/=`) |
 | `=>` | Lambda body; `match` arm |
 | `...` | Spread and rest |
-| `\|` | Union of types; alternatives in a `match` arm |
+| `\|` | Union of types; several types or literals in a `match` arm |
 | `$Name` | Type variable; `{$name}` is a template placeholder |
 | `@name` | Hook; at the start of an import path, a package namespace (`@skate.http`) |

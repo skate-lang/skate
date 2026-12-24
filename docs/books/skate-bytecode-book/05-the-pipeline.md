@@ -57,7 +57,7 @@ The checker (`skate-semantics`) resolves every name to what it refers to, works 
 
 The IR is still a tree, but a plainer one:
 
-- **Names are gone.** A local variable is a numbered slot in its function's list of locals; a function is a numbered entry in the program's list of functions.
+- **Names are gone.** A local variable is a numbered entry in its function's list of locals; a function is a numbered entry in the program's list of functions.
 - **Every expression has a type.** The emitter never has to work out a type;
   it reads it from the IR.
 - **Short forms are written in full.** `x += 1` becomes `x = x + 1`; named and default arguments become ordinary positional ones; implicit conversions between types become an explicit node.

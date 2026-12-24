@@ -59,7 +59,7 @@ If a request's `Host` isn't one that the profile lists in [`[http] hosts`](skate
 
 ### Blocked clients {#blocked-clients}
 
-If a request's client is in a range that [`[http] blockedCidrs`](skate-toml/http.md#blockedCidrs) lists, the server answers 403 Forbidden. It does this before it checks the host and before `onRequest`, and logs the client and the entry that holds it.
+If a request's client is in a CIDR that [`[http] blockedCidrs`](skate-toml/http.md#blockedCidrs) lists, the server answers 403 Forbidden. It does this before it checks the host and before `onRequest`, and logs the client and the entry that holds it.
 
 The client is the one that the program would see as `request.clientAddress`. Behind a [trusted proxy](skate-toml/http.md#trustedProxies), that's the client the proxy names, so a client can't name itself into or out of a block from anywhere else. If a request has no client address (it came over a Unix socket with no proxy), the server never blocks it. A reload applies a change to the list.
 

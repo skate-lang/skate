@@ -59,7 +59,7 @@ read one feature's cases side by side.
 | [skate-route](skate-route/README.md) | Route patterns: parsing, matching, specificity; shared by the checker and the runtime. |
 | [skate-resp](skate-resp/README.md) | RESP3, the Redis protocol, decoded under limits. |
 | [skate-compression](skate-compression/README.md) | gzip and zstd, decompressing under a size limit. |
-| [skate-duration](skate-duration/README.md) | The one parser and writer for spans of time (`'30s'`). |
+| [skate-duration](skate-duration/README.md) | The one parser and writer for durations (`'30s'`). |
 | [skate-log](skate-log/README.md) | The log: one entry per line on standard error. |
 
 **The server**
@@ -86,7 +86,7 @@ read one feature's cases side by side.
 | [skate-cli](skate-cli/README.md) | Common flags, output settings, and exit codes for every program. |
 | [skate-format](skate-format/README.md) | The formatter. |
 | [skate-lint](skate-lint/README.md) | Lint warnings and notices. |
-| [skate-fix](skate-fix/README.md) | Applies the mechanical fixes diagnostics suggest. |
+| [skate-fix](skate-fix/README.md) | Applies the safe fixes diagnostics suggest. |
 
 **The programs**
 

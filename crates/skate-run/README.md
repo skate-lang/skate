@@ -21,7 +21,7 @@ the whole command line. A file can also run itself with the shebang
 `#!/usr/bin/env skate-run`.
 
 Exit status: 0 when `main` succeeds; 1 when it didn't compile, a
-top-level value failed, `main` returned a failure, or the run panicked
+top-level constant failed, `main` returned a failure, or the run panicked
 or hit its memory limit; 2 when the command line was wrong and nothing
 ran; the signal's status for SIGINT and SIGTERM (130, 143). A
 `ScriptExit` from `@skate.errors` ends the script with the status that

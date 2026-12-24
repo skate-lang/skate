@@ -65,7 +65,7 @@ skate-compile ──writes──► Code ──verify──► skate-vm runs it
 1. **`src/op.rs`** — read the module comment first: registers are
    numbered within a frame (parameters, captures, other locals,
    temporaries); constants, sites, and similar operands index
-   per-function windows, so they fit in 16 bits; jump offsets are
+   per-function sections, so they fit in 16 bits; jump offsets are
    relative to the next instruction. Then:
    - the operand newtypes and `Width`, `CmpOp`, `Kind`;
    - `Operand` and `ToOperand`, the uniform view of an operand;
@@ -77,7 +77,7 @@ skate-compile ──writes──► Code ──verify──► skate-vm runs it
    - `Op::jump`, `jump_target`, `set_jump`, and `ends_block`.
    - `const _: () = assert!(std::mem::size_of::<Op>() == 8);`.
 2. **`src/code.rs`** — `Code` and its parts: `Function` (its `ops`,
-   `source_map`, constant and site windows, `frame_size`, `signature`,
+   `source_map`, constant and trace site sections, `frame_size`, `signature`,
    `native`, `symbol`), `Constant`, `Layout`, `Native`, `Signature`,
    `TypeDesc`, `Dispatch`, `HookTable`, `Global`, `KnownErrors`,
    `EmbeddedFile`, `Origin`, `DecimalBits`.
@@ -179,7 +179,7 @@ crates before and after it in the pipeline test the rest:
   `Code::functions`, where the standard library comes first. So one new
   std function changes the id of every function after it
   (`src/disasm.rs`).
-- **Windows are per function.** A `Konst` or `Site` is relative to the
+- **Sections are per function.** A `Konst` or `Site` is relative to the
   function's `consts`/`sites` range, not an index into the whole table.
 - **`Code` is serialised with postcard,** which is not
   self-describing: field order is the format. That is another reason

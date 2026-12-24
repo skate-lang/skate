@@ -150,7 +150,7 @@ error[app/unknownRole]: posts.delete is allowed to the role edtor, which isn't a
   ╰ help: use one of those roles, or add edtor to the roles
 ```
 
-`skate serve` then says `not starting: computing the top-level values stopped`. A reload keeps the version that was serving ([Reloading](../tools/reloading.md)). A check in the application's `onStart` stops the start in the same way.
+`skate serve` then says `not starting: computing the top-level constants stopped`. A reload keeps the version that was serving ([Reloading](../tools/reloading.md)). A check in the application's `onStart` stops the start in the same way.
 
 If a handler builds the table, the check runs on every request instead. A refusal there is a 500, and the log shows the diagnostic and says to keep the check in a top-level constant ([The request lifecycle](../tools/request-lifecycle.md)).
 

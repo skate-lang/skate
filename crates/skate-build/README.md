@@ -1,7 +1,7 @@
 # skate-build
 
 The `skate build` program. It compiles a project to a bytecode file
-(`.sk8r`), or writes the project's bytecode listing or intermediate form
+(`.sk8r`), or writes the project's bytecode listing or intermediate representation
 as text.
 
 ## What it's for
@@ -126,9 +126,9 @@ instead. Add a case to `tests/cli.rs`.
 ## Invariants and gotchas
 
 - **Never build backwards.** Bytecode no longer has the types that the
-  intermediate form needs. The refusal says to build from the project.
-- **Settings are checked before code**, so a `.sk8r` never carries a
-  `skate.toml` with errors.
+  intermediate representation needs. The refusal says to build from the project.
+- **Settings are checked before code**, so a `skate.toml` with errors is never
+  built into a `.sk8r`.
 - **A `.sk8r` must hold the whole program**, which is why `--only` is
   refused with bytecode.
 - **Test files aren't built.** `skate_program::compile` leaves them out,

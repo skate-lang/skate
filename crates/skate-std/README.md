@@ -136,7 +136,7 @@ Read in this order.
    `copy_file`, `create_folder`, `inspect`, and `open_database` are the
    only functions through which the rest of the crate uses a path. Its
    unit tests include the check that `clippy.toml` still forbids the
-   alternatives.
+   members.
 4. **`src/client.rs`**: a typical **resource**. `HttpClient.configure`
    checks `[network] destinations`, keeps the client's settings in a
    process-wide table by id, calls `crate::configured("HttpClient", id)`,

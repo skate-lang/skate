@@ -124,10 +124,10 @@ only this Skate's version. A case's `packages/` folder holds the
 libraries that it depends on by path. The harness doesn't read them as
 cases (`list_case_folders`).
 
-`corpus/features/` also holds the waiver files: `not-covered.txt`
+`corpus/features/` also holds the allowlists: `not-covered.txt`
 (coverage gaps; currently empty), `sweep-waivers.txt` (the check-vs-run
 sweep), and `suggestions-not-applied.txt`, for suggested fixes. The last
-file doesn't exist now, which means that no suggestion is waived.
+file doesn't exist now, which means that no suggestion is allowed.
 
 ## Important pieces
 
@@ -166,7 +166,7 @@ file doesn't exist now, which means that no suggestion is waived.
    node kind and keyword in `SyntaxKind::NODES` and `KEYWORDS`, every
    form of IR node, and every
    `Op` name is reached by a feature case that runs (rejections and
-   refused cases don't count); no waiver in `not-covered.txt` is stale;
+   refused cases don't count); no exception in `not-covered.txt` is stale;
    and the coverage matrix
    (`tests/snapshots/coverage__the_coverage_matrix.snap`).
 4. **The property sweeps**, which need no hand-written expected values:
@@ -219,10 +219,10 @@ file doesn't exist now, which means that no suggestion is waived.
 ### Close a coverage gap
 
 A new `SyntaxKind` node or `Op` fails `coverage.rs` until a feature case
-reaches it. Write the case. If you waive the gap in
+reaches it. Write the case. If you allow the gap in
 `corpus/features/not-covered.txt` instead (`<stage> <element> --
 <reason>`), give a reason and add a **(later)** marker to the docs. The
-test fails when the waiver is no longer needed.
+test fails when the exception is no longer needed.
 
 ### Extend the sweep
 

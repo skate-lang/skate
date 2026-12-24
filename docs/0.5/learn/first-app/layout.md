@@ -153,7 +153,7 @@ constant prepare = (context: Context): Result<void, Error> => {
     );
 };
 
-// The response to every request: the route's, or, when no route takes
+// The response to every request: the route's, or, when no route matches
 // it, a 404. A failure is answered here too: a database that can't be
 // reached is a 500, and the log says why.
 constant respond = (request: Request, response: Response, context: Context): Response =>

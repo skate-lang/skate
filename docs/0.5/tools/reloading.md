@@ -3,17 +3,17 @@
 - **SIGTERM (or Ctrl-C) stops the server.** The server stops accepting connections, and lets running and waiting requests finish. It sends 1001 (going away) to each WebSocket it holds, and runs its `onClose`. All of this must end within `shutdown_timeout`, and then the server exits. It drops any connection that is still open, and the log counts them (`closing 12 connections still open after shutdown_timeout`).
 - **SIGUSR1 makes the server open `logFile` again**, as in nginx and Gunicorn. Log rotation can therefore move the file away and then send the signal.
 - **SIGHUP reloads** (below), in the foreground too. There, a supervisor sends it to reload (systemd's `ExecReload`), not to say that a terminal has gone.
-- **The server accepts connections only once it handles signals.** Until then, while it compiles and computes the top-level values, it refuses connections. So if a program waits until the server's port accepts a connection, it can then signal the server safely.
-- **SIGHUP, or `skate serve reload`, reloads everything.** The server reads `skate.toml` again, compiles every file that the entrypoint reaches, computes the top-level values, and runs the new version's `onStart`. For a `.sk8r`, it reads the file from the disk again, with the `skate.toml` built into it. It does this on a thread of its own, and serves requests meanwhile.
+- **The server accepts connections only once it handles signals.** Until then, while it compiles and computes the top-level constants, it refuses connections. So if a program waits until the server's port accepts a connection, it can then signal the server safely.
+- **SIGHUP, or `skate serve reload`, reloads everything.** The server reads `skate.toml` again, compiles every file that the entrypoint reaches, computes the top-level constants, and runs the new version's `onStart`. For a `.sk8r`, it reads the file from the disk again, with the `skate.toml` built into it. It does this on a thread of its own, and serves requests meanwhile.
 - **Each request runs on one version from start to end**: its code, its constants, and what its profile lets it open and connect to. Requests that are running finish on the old version. New requests run on the new version once it has loaded.
-- **The server releases the old version when its last request has ended.** It then closes the connections that the old version's handles kept pooled (SQLite, Postgres, Redis), and drops its top-level values. Each worker, idle or not, drops its copies of the old constants then too. The new version opens connections of its own. The old version's timers keep running while the version is kept, and stop with it (see [*Timers and shared values*](../std/process.md#timers-and-shared-values)).
+- **The server releases the old version when its last request has ended.** It then closes the connections that the old version's handles kept pooled (SQLite, Postgres, Redis), and drops its top-level constants. Each worker, idle or not, drops its copies of the old constants then too. The new version opens connections of its own. The old version's timers keep running while the version is kept, and stop with it (see [*Timers and shared values*](../std/process.md#timers-and-shared-values)).
 - **If a reload fails, the old version keeps serving**, and the log gives the full reason:
   - an error in the code or in `skate.toml`;
-  - a top-level value that fails, such as a `try` on a parameter that the new code wants and the profile doesn't give, or a route table whose `finish()` finds two routes that conflict (E0692);
+  - a top-level constant that fails, such as a `try` on a parameter that the new code wants and the profile doesn't give, or a route table whose `finish()` finds two routes that conflict (E0692);
   - constants over `[limits] shared` (E0720);
   - an `onStart` that fails.
 
-  If a check refuses the program ([`refuse`](../std/diagnostics.md#refuse), or the router's E0692), the log shows it with the lines it's about, both in a top-level value and in `onStart`.
+  If a check refuses the program ([`refuse`](../std/diagnostics.md#refuse), or the router's E0692), the log shows it with the lines it's about, both in a top-level constant and in `onStart`.
 - **What the new `skate.toml` changes applies with the reload**: the profile's `parameters`, `limits.memory` and `limits.shared`, `log.minimum_level` and `log.requests`, `[daemon]`'s `rotateLog` and `keepLogs` (from the next boundary), `[files]`, `[network] destinations`, `[http] trustedOrigins`, and `[html] resourceOrigins`.
 - **The server reads a few settings only as it starts:**
   - `server.address`, `server.workers`, `server.queue`, and `server.shutdown_timeout`;
@@ -33,7 +33,7 @@
   reloading (SIGHUP): reading /srv/guestbook/skate.toml and compiling the project
   shared memory: 3.1MB per worker × 8 workers + 0B of bytes kept once = 25MB of 256MB
   reloaded: version 2 (code 4e1f09a2c7b3) serves new requests, and requests already running finish on version 1; closing 3,412 connections of version 1 over 10s (code 1012); changed: the code, parameters
-  version 1 has finished its last request: its top-level values and connections are released
+  version 1 has finished its last request: its top-level constants and connections are released
   ```
 
   The `closing` part appears only when the old version holds WebSockets. The last line comes after the `onClose` of the last one.
@@ -50,7 +50,7 @@
   - If the project is clean, the command sends SIGHUP. It says so, and says that the log reports when the new version serves.
   - If there's no server to reload, the command exits with 3.
 
-  Without running the project, the command can't check for a top-level value that fails, or for constants over `[limits] shared`. Only the log reports those. Reporting the outcome back to the command, through a control socket, is **(later)**.
+  Without running the project, the command can't check for a top-level constant that fails, or for constants over `[limits] shared`. Only the log reports those. Reporting the outcome back to the command, through a control socket, is **(later)**.
 - **`skate serve stop`** sends SIGTERM and waits until the server has gone, for up to `shutdown_timeout` and ten seconds. It succeeds when no server was running.
 - **`skate serve status`** says whether the server is running, its process id, since when (the time it wrote the pid file), and the profile and the address that `skate.toml` gives. It then says **what the server is doing**. With `--format json`, it writes the same as a `server` object beside the empty `diagnostics`. It exits with 0 when the server is running, with 3 when it isn't, as LSB init scripts do, and with 1 when it can't tell.
 

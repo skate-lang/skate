@@ -88,11 +88,11 @@ Every name and value you can read in that listing (`"tea"`, `Item`, `.price`, `g
 | Table | Holds | Indexed by |
 |---|---|---|
 | `functions` | every compiled function | `FunctionId` (`Call`, `MakeClosure`) |
-| `constants` | literal values too big for an instruction | `Konst`, within a function's window (`LoadConst`) |
+| `constants` | literal values too big for an instruction | `Konst`, within a function's section (`LoadConst`) |
 | `layouts` | record types and shapes | `Tag` (`MakeRecord`, `IsTag`) |
 | `fields` | field names | `FieldId` (`GetField`, `SetField`) |
 | `natives` | functions written in Rust | `NativeId` (`CallNative`) |
-| `sites` | source locations for traces | `Site`, within a function's window (`MakeFailure`) |
+| `sites` | trace sites: source locations for traces | `Site`, within a function's section (`MakeFailure`) |
 | `requirements` | dispatch tables for required functions | `RequirementId` (`CallRequired`) |
 | `hooks` | dispatch tables for type-variable hooks | `HookId` (`CallHook`) |
 | `slots` | where HTML template values go | `SlotId` (`TemplateSlot`, `Escape`) |
@@ -118,7 +118,7 @@ The constant table holds values that don't fit in an instruction: strings, `deci
 
 In the listing, `"tea"`, `2.50d`, and `"Total: "` are all constants. The `d` marks a `decimal`, so you can tell it apart from a `float`.
 
-The table is shared by the whole program, but each function only uses its own section of it, called its **window**. A `LoadConst` operand counts from the start of the running function's window, not from the start of the table. That keeps the operand small (16 bits are plenty for one function's constants), and it means a function's constant numbers don't depend on how many constants other functions have. Chapter 10 covers constants.
+The table is shared by the whole program, but each function only uses its own **section** of it. A `LoadConst` operand counts from the start of the running function's section, not from the start of the table. That keeps the operand small (16 bits are plenty for one function's constants), and it means a function's constant numbers don't depend on how many constants other functions have. Chapter 10 covers constants.
 
 ### Layouts and tags
 
@@ -142,11 +142,11 @@ A **native** is a function written in Rust rather than Skate: reading a file, qu
 
 `Code::natives` lists the natives the program uses by name. The VM looks up each name in its table once, at the start, and `CallNative` then refers to a native by position. If a native is declared but missing from the VM's table, that isn't an error until something calls it. Then the run stops with a trap that names it. Chapter 25 covers calls, natives included.
 
-### Sites
+### Trace sites
 
-A **site** is a source location that something at run time needs to report, mainly for **error return traces**: when an operation fails, Skate records each function that passes the failure to its caller. So the report can show where the failure started and every place that passed it on. Chapter 27 explains them.
+A **trace site** is a source location that something at run time needs to report, mainly for **error return traces**: when an operation fails, Skate records each function that passes the failure to its caller. So the report can show where the failure started and every place that passed it on. Chapter 27 explains them.
 
-Like constants, sites are one table for the whole program with a window per function, and an operand counts from the start of the window.
+Like constants, trace sites are one table for the whole program with a section per function, and an operand counts from the start of the section.
 
 ### Dispatch tables: requirements and hooks
 
@@ -173,7 +173,7 @@ Every initialiser runs once, while the program is loading, and `LoadGlobal` then
 
 ### Files
 
-Locations in the bytecode (the source map of each function, the sites) don't store file names. They store a number into `files`, the list of every file in the program. The disassembler prints `(src/index.sk8)` after a function's name from this table.
+Locations in the bytecode (the source map of each function, the trace sites) don't store file names. They store a number into `files`, the list of every file in the program. The disassembler prints `(src/index.sk8)` after a function's name from this table.
 
 ### Tables for the VM and the tools
 

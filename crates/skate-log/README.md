@@ -15,12 +15,12 @@ so they share one format, one minimum level, and one lock:
 ```
 
 The columns are the time (RFC 3339, UTC, milliseconds), the level padded
-to 7, the request's reference (12 hex digits, or `-`), then the escaped
+to 7, the request id (12 hex digits, or `-`), then the escaped
 message. The app's entries end with the place in the code that wrote
 them. Every column but the message has a fixed width, so the message
 always starts at column 47 (`cut -c47-` gives only the messages). An
 entry with several lines (a trace) repeats the prefix on every line, and
-indents every line after the first by two spaces. So `grep <reference>`,
+indents every line after the first by two spaces. So `grep <request id>`,
 journald, Docker, and level filters never separate a trace from its
 entry.
 
@@ -96,9 +96,9 @@ it's longer than `warning`; then `skate-std`'s `src/log.rs` mapping,
 ## Testing it
 
 - Unit tests in `src/lib.rs`: `cargo nextest run -p skate-log`. They cover
-  the dash for no reference, three-digit milliseconds, the position, trace
+  the dash for no request id, three-digit milliseconds, the position, trace
   prefixes, escaping, cutting at the limit, a forged line staying inside
-  its entry, the minimum level and changing it live, and references.
+  its entry, the minimum level and changing it live, and request ids.
 - The log as a server writes it: `skate-runtime`'s `tests/serve.rs` and
   `skate-serve`'s tests; the app's `log` in `corpus/features/logging`.
 - No fuzz target or bench.
@@ -115,7 +115,7 @@ it's longer than `warning`; then `skate-std`'s `src/log.rs` mapping,
 - **A failed write is ignored**, deliberately, because a request
   shouldn't fail when the log can't be written. Both mutexes recover
   from poisoning for the same reason.
-- **Don't change the fixed columns** (column 47, the reference width),
+- **Don't change the fixed columns** (column 47, the request id's width),
   because tools and users depend on them.
 - **Every user-supplied string goes through `escape`**, the position
   included.

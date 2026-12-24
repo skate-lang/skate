@@ -190,6 +190,6 @@ cargo nextest run -p skate-compile
   instruction set, verifier, and disassembler.
 - [`../skate-vm/README.md`](../skate-vm/README.md) — what runs it.
 - [`../skate-conformance/README.md`](../skate-conformance/README.md) —
-  the coverage gates.
+  the coverage checks.
 - User-facing docs: `skate build` (`docs/<minor>/tools/build.md`)
   (`--emit listing`).

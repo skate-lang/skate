@@ -24,7 +24,7 @@ for (constant order in orders) {
 - **Postfix `if`** guards a single `return`, `fail`, `continue`, `break`, or call that never returns (such as `panic(…)`). It has no `else`, and can't guard an assignment.
 - **Ternary:** the condition is in parentheses, and ternaries don't nest.
 - **`match`** is exhaustive, with `else =>` as the catch-all and arms separated by commas. There's no `switch`.
-  - An arm can list alternatives with `|`. Literal types can form unions, so `'paid' | 'refunded'` is simply the type that holds either value.
+  - An arm can list several types or literals with `|`. Literal types can form unions, so `'paid' | 'refunded'` is simply the type that holds either value.
   - As a statement, its arms are blocks. As an expression, every arm is an expression, or a block that ends by leaving (`return`, `fail`, `break`, or `continue`; E0520 otherwise). So an arm can log before it leaves: `else => { context.log('warning', 'no user'); return response.setStatus(Status.notFound); },`.
 - **`defer <statement>;`** runs the statement when its block ends: `defer db.rollback();`, `defer file.close();`. It runs on every way out of the block: the block's end, `return`, a failure passed on by `try`, `break`, and `continue`. The newest `defer` runs first.
   - The whole statement runs then, and sees values as they are at that point. There's no way to cancel a `defer`. If a cleanup should sometimes be skipped, put the condition in the statement: `defer if (kept == false) { remove(path); }`.

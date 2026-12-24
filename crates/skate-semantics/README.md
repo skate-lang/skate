@@ -85,7 +85,7 @@ Read them in this order.
    imports: the scope each file's code starts from.
 4. **`src/resolve.rs`** — walks every body with a stack of scopes and
    applies the no-shadowing rule; records each name's `Resolution`.
-   `src/cycles.rs` finds cycles between top-level values.
+   `src/cycles.rs` finds cycles between top-level constants.
 5. **`src/types.rs`** — the type interner (`TypeId`, `TypeKind`),
    named type declarations (`TypeDecl`), subtyping (`fits`), and
    display. Types are normalised when interned, so equal types have

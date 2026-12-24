@@ -3,7 +3,7 @@
 - **`skate serve [--profile <name>] [path/to/skate.toml]` runs a project's server.** **Write the project as a path.** Skate tells a path by its form, as [`skate run`](run.md) tells a script, never by what's on disk: it has a `/`, starts with `.`, or ends in `.toml`, `.sk8r`, or `.sk8` (`./guestbook`, `skate.toml`, `app.sk8r`). A bare word (`skate serve guestbook`) is refused, with the fix `skate serve ./guestbook`. A word can then later name one of several apps in a project, without changing what a command line means.
 - **The source root** is `src/` next to `skate.toml` by default, and the entrypoint is `index.sk8` there.
 - **Only the files that the entrypoint reaches are compiled**: the files it imports, and the files those import in turn, file by file, into packages too. **A file that nothing imports isn't part of the program**, so an error in it doesn't stop the server. `skate check` checks every file and reports the error (with N0200, which says that nothing imports the file). Nothing imports a test file, so a server never loads one.
-- **At startup, the server** compiles those files, computes the top-level values, and runs the application's `onStart`. If any of these fails, the server refuses to start and shows why. If a check refuses the program as it loads, the server shows it as `skate check` shows an error, with the lines it's about, both in a top-level value and in `onStart`. Examples are a route table's `finish()` that finds two routes that conflict (E0692), and a library's own startup check ([`refuse`](../std/diagnostics.md#refuse)).
+- **At startup, the server** compiles those files, computes the top-level constants, and runs the application's `onStart`. If any of these fails, the server refuses to start and shows why. If a check refuses the program as it loads, the server shows it as `skate check` shows an error, with the lines it's about, both in a top-level constant and in `onStart`. Examples are a route table's `finish()` that finds two routes that conflict (E0692), and a library's own startup check ([`refuse`](../std/diagnostics.md#refuse)).
 - **`skate serve -d` runs the server in the background.** It's an option: the foreground is the default, and is what a supervisor needs.
 
   **It needs two files named in the profile**, `[profiles.production.daemon] pidFile = '/run/guestbook/guestbook.pid'` and `logFile = '/var/log/guestbook/guestbook.log'`. Each is absolute, or relative to the profile's `workingDirectory`. They're optional in every profile, including one you declare, but `-d` without them is refused, with the lines to add (E0722).
@@ -12,9 +12,9 @@
   1. It reads `skate.toml`, compiles the project, and binds the address, so it can report a busy address in the terminal.
   2. It forks. The server leaves the terminal and changes to the working directory.
   3. The server sends its standard output and error (the log, a panic, anything printed early) to `logFile`. It adds to the end of the file. If it makes the file, only the file's owner and group can read it.
-  4. The server computes the top-level values, runs the application's `onStart`, and starts serving.
+  4. The server computes the top-level constants, runs the application's `onStart`, and starts serving.
 
-  **The command returns only once the server is serving**, so a deploy script's next line can send it a request. If the server can't start (a compile error, a busy address, a top-level value or an `onStart` that fails), the command reports it as the foreground does, fails, and leaves nothing running.
+  **The command returns only once the server is serving**, so a deploy script's next line can send it a request. If the server can't start (a compile error, a busy address, a top-level constant or an `onStart` that fails), the command reports it as the foreground does, fails, and leaves nothing running.
 
   **The server writes the pid file whenever the profile names one**, in the foreground too. It keeps the file locked (`flock`) for as long as it runs, and removes it when it stops. A second server with the same file refuses to start, and names the first one's process id. If nobody holds the file's lock, a server stopped without removing the file, so the new server replaces it.
 
@@ -67,6 +67,6 @@
   - A browser (an `Accept` that names `text/html`) gets a page that shows the diagnostics as `skate check` prints them.
   - Anything else gets JSON in `skate check --format json`'s shape, with `error`, `problem`, and `request` beside `diagnostics`.
 
-  If the checker didn't find the failure (a top-level value that stops), the page shows its trace instead. If `skate.toml` changes a setting read only at start, the page is titled *Restart the server*, and names each setting (`server.workers: 2 → 3`, and as `restart` in the JSON). Change the setting back, and the server serves again.
+  If the checker didn't find the failure (a top-level constant that stops), the page shows its trace instead. If `skate.toml` changes a setting read only at start, the page is titled *Restart the server*, and names each setting (`server.workers: 2 → 3`, and as `restart` in the JSON). Change the setting back, and the server serves again.
 
   The log reports the failure once (`rebuild failed after src/index.sk8 changed, so every request gets the error page until a save fixes it: the project has errors`, with the errors on the lines after it). The page doesn't refresh itself, so load it again after you save. If a project has errors as the server starts, the server still refuses to start.

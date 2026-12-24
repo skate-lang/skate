@@ -1,7 +1,7 @@
 # skate-check
 
 The `skate check` program. It validates and lints `.sk8` files and
-checks their layout. With `--write`, it also fixes and formats them. If
+checks their formatting. With `--write`, it also fixes and formats them. If
 you give it a `.sk8r`, it checks the file as `skate serve` does before
 it runs one.
 
@@ -16,7 +16,7 @@ crate only runs them and reports the results:
 | validate | is this valid Skate? (syntax, names, types, `skate.toml`) | `skate-syntax`, `skate-semantics`, `skate-config` | always |
 | lint | is it good Skate? (warnings, notices) | [`skate-lint`](../skate-lint/README.md) | unless `--no-lint`; needs a project with no errors |
 | fix | apply the safe fixes | [`skate-fix`](../skate-fix/README.md) | only with `--write`, unless `--no-fix` |
-| format | the one layout (F0001) | [`skate-format`](../skate-format/README.md) | unless `--no-format`; writes only with `--write` |
+| format | the one format (F0001) | [`skate-format`](../skate-format/README.md) | unless `--no-format`; writes only with `--write` |
 
 It also has two side jobs: checking a built `.sk8r` (`check_compiled`),
 and `--translations`, a report of a project's message files for
@@ -81,7 +81,7 @@ Read in this order:
      `addMessages` prefix. If there's nothing to check, it fails. Under
      `--write`, it runs up to `MAX_ROUNDS` rounds of validate → lint →
      fix, then format, then `Sources::save`. Last, it validates, lints,
-     and checks the layout of the result, and reports that.
+     and checks the formatting of the result, and reports that.
    - `check_compiled`: a `.sk8r` read with
      `skate_program::Compiled::from_bytes` (up to
      `skate_config::LARGEST_BUILD_SIZE`), validated with

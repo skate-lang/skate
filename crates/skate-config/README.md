@@ -18,11 +18,11 @@ author decides each value.
 Mistakes are diagnostics with spans in the file (E0700 to E0707, E0717,
 E0718, E0722 to E0724, E0768, E0777, and others; the module comment at the
 top of `src/lib.rs` lists them), so they render like any other
-diagnostic and `skate check --write` can apply their mechanical fixes.
+diagnostic and `skate check --write` can apply their safe fixes.
 
 It is **not** responsible for:
 
-- `skate.lock`, the package cache, and path libraries on disk:
+- `skate.lock`, the package cache, and path dependencies on disk:
   [`skate-lock`](../skate-lock/README.md);
 - *using* the settings: the server, runner, and tests apply them
   (`skate-serve`, `skate-run`, `skate-test`), and `skate-std` enforces

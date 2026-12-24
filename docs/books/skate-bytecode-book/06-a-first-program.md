@@ -146,13 +146,13 @@ main:    r0    r1    r2    r3    r4    r5    r6
          null  null  5     null  true  null  null
 ```
 
-So a call puts its arguments in a window, and the result comes back in the first register of that same window. Nothing is copied on the way in, and one value is written on the way out.
+So a call puts its arguments in a call window, and the result comes back in the first register of that same window. Nothing is copied on the way in, and one value is written on the way out.
 
-**`3  Move r1, r2`.** `main` moves the result into `r1`, where it will stay while the second call happens. The window has to be free for the next call.
+**`3  Move r1, r2`.** `main` moves the result into `r1`, where it will stay while the second call happens. The call window has to be free for the next call.
 
 ### The second call
 
-**`4  LoadInt r5, 3`** and **`5  LoadInt r6, 5`.** The second call's arguments, in a window starting at `r5`.
+**`4  LoadInt r5, 3`** and **`5  LoadInt r6, 5`.** The second call's arguments, in a call window starting at `r5`.
 
 **`6  Call r5, index.clamp`.** A new frame for `clamp` with base `[5]`. It needs four registers, `[5]` to `[8]`, but the array only has seven, so the VM grows it to nine.
 
@@ -171,7 +171,7 @@ Even though it is the same function, this run of `clamp` uses a different place 
 
 **`4  Move r2, r0`.** Move `n` (3) into `r2`. This is `return n;`.
 
-**`5  Return r2`.** Take the 3 out of `r2`, pop the frame, and write the 3 to `main`'s `r5`, the start of the window. This time the frame did extend past the end of `main`'s, so the VM shortens the array to `main`'s seven registers, and the values in `[7]` and `[8]` are dropped.
+**`5  Return r2`.** Take the 3 out of `r2`, pop the frame, and write the 3 to `main`'s `r5`, the start of the call window. This time the frame did extend past the end of `main`'s, so the VM shortens the array to `main`'s seven registers, and the values in `[7]` and `[8]` are dropped.
 
 ```text
          [0]   [1]   [2]   [3]   [4]   [5]   [6]
@@ -181,11 +181,11 @@ main:    r0    r1    r2    r3    r4    r5    r6
 
 ### Adding up
 
-**`7  Move r4, r5`.** Move the second result out of the window into `r4`.
+**`7  Move r4, r5`.** Move the second result out of the call window into `r4`.
 
 **`8  AddS64 r0, r1, r4`.** Add `r1` and `r4` as signed 64-bit integers and put the sum in `r0`: 5 + 3 = 8. If the sum had overflowed, the run would stop here with an integer-overflow trap (chapter 19).
 
-**`9  Return r0`.** `main` returns 8. Its frame was the one the VM was asked to run, so instead of writing the result into a caller's window, the VM returns it to the program that asked: `skate test`, for example, or the web server.
+**`9  Return r0`.** `main` returns 8. Its frame was the one the VM was asked to run, so instead of writing the result into a caller's call window, the VM returns it to the program that asked: `skate test`, for example, or the web server.
 
 ```text
 main returned 8
@@ -198,10 +198,10 @@ These twenty steps have already shown a large part of the machine:
 - **Instructions name registers by number, relative to a base.** That is why the same compiled `clamp` could run at base 2 and then at base 5.
 - **Each instruction is specific to its types.** `CmpS64` and `AddS64` compare and add 64-bit integers. The VM never checks what kind of value is in a register before it works on it, because the checker and the emitter already decided that.
 - **Control flow is jumps.** `if` became a comparison and a conditional jump, and the jump is stored as a distance.
-- **Calls use windows.** The caller puts the arguments in consecutive registers, the callee's frame starts on the first of them, and the result comes back there.
+- **Calls use call windows.** The caller puts the arguments in consecutive registers, the callee's frame starts on the first of them, and the result comes back there.
 - **Last uses move.** `Move` transfers a value to another register and leaves `null` in the old one. The emitter decides where that is safe.
 - **Small whole numbers are in the instruction.** `LoadInt` carries its value; most other values come from tables.
 
-You may also have noticed some unnecessary instructions. `clamp` moves `limit` into `r3` and then returns `r3`, but `Return r1` would have been enough. `main` moves each call's result out of its window before using it. The emitter's output today is simple, not optimal. It is correct, which matters more. Chapter 33 shows how the emitter makes these choices.
+You may also have noticed some unnecessary instructions. `clamp` moves `limit` into `r3` and then returns `r3`, but `Return r1` would have been enough. `main` moves each call's result out of its call window before using it. The emitter's output today is simple, not optimal. It is correct, which matters more. Chapter 33 shows how the emitter makes these choices.
 
 Next, Part II looks at the bytecode as a data format: everything a compiled program contains, starting with the tables that instructions like `LoadConst` and `Call` refer to.

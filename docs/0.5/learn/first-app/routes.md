@@ -4,7 +4,7 @@ The app from [step 1](hello.md) says the same thing at every address. This step 
 
 ## The code {#code}
 
-`skate.toml` is the same as in step 1. `src/index.sk8` now holds a handler for each page, as a named function, and a table of routes:
+`skate.toml` is the same as in step 1. `src/index.sk8` now holds a handler for each page, as a named function, and a route table:
 
 <!-- example: examples/first-app/02-routes/src/index.sk8 -->
 ```sk8
@@ -28,7 +28,7 @@ constant routes = Routes.create()
     .add('GET', '/hello/:name', handleHello)
     .finish();
 
-// The response to every request: the route's, or, when no route takes
+// The response to every request: the route's, or, when no route matches
 // it, a 404.
 constant respond = (request: Request, response: Response): Response =>
     routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
@@ -50,6 +50,6 @@ curl -i http://127.0.0.1:8080/hello/Ada
 - **`Request<{ name: string }>`** is a request whose route matched a `name`, as a `string`: `request.params.name`. The pattern's `:name` and the type's field must agree. If they don't, `skate check` says so ([`Routes.add`](../../std/http.md#Routes.add), [*Routing*](../../std/http.md#routing)).
 - **`Result<Response, Error>`** says that a handler gives back a `Response`, or fails with an error. `ok(…)` is the success. When a handler can't answer a request, it stops the request by failing ([*Errors*](../../language/errors.md)).
 - **`` `Hello, {request.params.name}!` ``** is a text template: what's in `{…}` is put into the text ([*Templates*](../../language/templates.md)).
-- **`Routes.create()`** makes an empty table of routes, and each `.add` gives back a copy with one more route. With nothing between the parentheses, the table's handlers get no context from the app, because they need nothing from it yet. [Step 5](database.md) names the context they're given ([`Routes.create`](../../std/http.md#Routes.create)).
-- **`.finish()`** ends the table and gives back a **router**, the value that answers requests. First it checks the table for two routes that could take the same path, with neither more specific. If it finds two, the app doesn't start, and the error names both routes (E0692). `finish` runs once, as the program loads, because `routes` is a top-level constant ([`finish`](../../std/http.md#Routes.finish)).
-- **`routes.dispatch(request, response)`** runs the handler of the route that takes the request. The routes were made with no context, so this call passes none. When no route takes the request, `dispatch` fails with a `NotFound`. **`.catch`** turns any failure into a response, and **`response.answer(error)`** chooses that response: a 404 for a `NotFound`, and a bare 500 for anything unexpected, with the reason in the server's log ([`dispatch`](../../std/http.md#Router.dispatch), [`answer`](../../std/http.md#Response.answer)). `respond` returns a `Response`, never a failure, so every request gets an answer.
+- **`Routes.create()`** makes an empty route table, and each `.add` gives back a copy with one more route. With nothing between the parentheses, the table's handlers get no context from the app, because they need nothing from it yet. [Step 5](database.md) names the context they're given ([`Routes.create`](../../std/http.md#Routes.create)).
+- **`.finish()`** ends the table and gives back a **router**, the value that answers requests. First it checks the table for two routes that could match the same path, with neither more specific. If it finds two, the app doesn't start, and the error names both routes (E0692). `finish` runs once, as the program loads, because `routes` is a top-level constant ([`finish`](../../std/http.md#Routes.finish)).
+- **`routes.dispatch(request, response)`** runs the handler of the route that matches the request. The routes were made with no context, so this call passes none. When no route matches the request, `dispatch` fails with a `NotFound`. **`.catch`** turns any failure into a response, and **`response.answer(error)`** chooses that response: a 404 for a `NotFound`, and a bare 500 for anything unexpected, with the reason in the server's log ([`dispatch`](../../std/http.md#Router.dispatch), [`answer`](../../std/http.md#Response.answer)). `respond` returns a `Response`, never a failure, so every request gets an answer.

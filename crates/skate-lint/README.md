@@ -30,7 +30,7 @@ It is **not** responsible for:
   `skate-config`), and can never be suppressed;
 - layout: F0001 is [`skate-format`](../skate-format/README.md)'s;
 - fixing what it finds: [`skate-fix`](../skate-fix/README.md) applies a
-  lint's mechanical fix under `skate check --write`;
+  lint's safe fix under `skate check --write`;
 - deciding when to run: `skate-check`'s `src/stage/lint.rs` and
   `skate-lsp` run it only on a project with no errors.
 

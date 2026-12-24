@@ -38,7 +38,7 @@
   - a function the server calls that takes the context first, as code did before the context came last (E0772). The fix moves the context last in the function and its calls. Review the fix yourself: `--write` doesn't apply it.
 
   If an entrypoint has no trace of an application, `skate check` accepts it, because a library or a script has none. `skate serve` and `skate build` refuse it (E0727), and give the line to add, built from what the file has.
-- **`skate check` doesn't check what the top-level values compute**, because it runs none of them. That happens as the program loads. Examples are a top-level `try` that fails, a route table whose `finish()` finds two routes that conflict (E0692), and a library's own startup check that refuses the program ([`refuse`](../std/diagnostics.md#refuse)). `skate serve`, a reload, `skate test`, and `skate run` each stop there. They show the error as `skate check` shows its own, with the lines it's about.
+- **`skate check` doesn't check what the top-level constants compute**, because it runs none of them. That happens as the program loads. Examples are a top-level `try` that fails, a route table whose `finish()` finds two routes that conflict (E0692), and a library's own startup check that refuses the program ([`refuse`](../std/diagnostics.md#refuse)). `skate serve`, a reload, `skate test`, and `skate run` each stop there. They show the error as `skate check` shows its own, with the lines it's about.
 
 ## A built program {#built}
 

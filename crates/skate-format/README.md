@@ -5,9 +5,9 @@ server use it.
 
 ## What it's for
 
-Skate has one layout and no formatter settings, like gofmt. So every
+Skate has one format and no formatter settings, like gofmt. So every
 file has the same style, and a change to code never includes unrelated
-reformatting. This crate turns `.sk8` text into that layout.
+reformatting. This crate turns `.sk8` text into that format.
 `format(text)` parses the text, builds a pretty-printing document from
 the syntax tree, and prints it at a width of 100 columns with four-space
 indents.
@@ -15,7 +15,7 @@ indents.
 It also provides:
 
 - `unformatted`, the F0001 diagnostic, which the format stage of `skate
-  check` reports for a file that isn't in the standard layout;
+  check` reports for a file that isn't in the standard formatting;
 - `meaning`, a description of what a file means that ignores the
   formatter's allowed rewrites, so that tests and the fuzzer can assert
   that formatting never changed a program;
@@ -30,7 +30,7 @@ It is **not** responsible for:
   `src/stage/format.rs` (check, and `--write`) and `skate-lsp`'s
   `formatting` request do that;
 - fixing code: the formatter never changes what code means, and
-  [`skate-fix`](../skate-fix/README.md) applies mechanical fixes.
+  [`skate-fix`](../skate-fix/README.md) applies safe fixes.
 
 ## Place in the system
 
@@ -92,7 +92,7 @@ Read in this order:
    keys, commas, `{ return x; }` lambda bodies, `return failure(x)`, and
    names' spelling (composed, NFC) normalised. It's here and not in a
    test because the tests of two corpora use it.
-5. **`src/tests.rs`**: worth reading as a specification of the layout
+5. **`src/tests.rs`**: worth reading as a specification of the formatting
    (single quotes, list breaking with trailing commas, arrow bodies,
    method chains, hugging, comments in awkward places).
 
@@ -125,16 +125,16 @@ The formatter also makes these changes, beyond whitespace. `rewrites` in
 4. if the kind appears in `corpus/ok/*.sk8`, run `make bless` and read
    the changed snapshots in `src/snapshots/`;
 5. every feature case in `corpus/features/` must already be in the
-   formatter's layout (`skate-conformance`'s
+   formatter's formatting (`skate-conformance`'s
    `the_formatter_leaves_every_case_as_it_found_it`), so format the new
    feature's cases with `skate check --write`.
 
-**Change a layout rule.** Edit the method in `src/format.rs` (or the
+**Change a formatting rule.** Edit the method in `src/format.rs` (or the
 printer in `src/doc.rs` for a rule about fitting). Add a test that also
 shows a similar case that must not change, as the existing tests do.
-Then run the whole suite: tests check the layout of `corpus/ok` and of
+Then run the whole suite: tests check the formatting of `corpus/ok` and of
 every feature case, and the pre-commit hook runs `skate-check --no-lint`
-on every staged `.sk8` file. Reformat the files whose layout changes:
+on every staged `.sk8` file. Reformat the files whose formatting changes:
 run `skate check --write` on the affected folders, `examples/` and
 `packages/` included. Add a `CHANGELOG.md` line, because every project's
 `skate check` will report F0001 until the project is reformatted.
@@ -154,7 +154,7 @@ example, `docs/<minor>/language/syntax.md` says the formatter writes `'`).
   `formatting_never_changes_meaning`.
 - **`skate-conformance`'s `tests/features.rs`**
   (`the_formatter_leaves_every_case_as_it_found_it`): every case in
-  `corpus/features/` is in the standard layout, means the same after
+  `corpus/features/` is in the standard formatting, means the same after
   formatting, and doesn't change in a second pass. The test skips cases
   with parse errors.
 - **`skate-check`'s `tests/format.rs`**: F0001 end to end, `--write`,
@@ -172,7 +172,7 @@ make bless          # rewrites the corpus snapshots; then read git diff
 ## Invariants and gotchas
 
 - **Idempotent in one pass.** `format(format(x)) == format(x)`, checked
-  by the unit tests, the feature corpus, and the fuzzer. If a layout
+  by the unit tests, the feature corpus, and the fuzzer. If the formatting
   changes again in a second pass, that's a bug.
 - **Meaning is preserved, as `meaning` defines it.** If `meaning`
   doesn't ignore a rewrite, the tests fail. When you make `meaning`

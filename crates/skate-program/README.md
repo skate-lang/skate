@@ -122,7 +122,7 @@ Project ──► skate-program ── skate-compile (compile) ──► Compile
 
 ## Change recipes
 
-### Add something a `.sk8r` must carry
+### Build something new into a `.sk8r`
 
 Add the field to `Compiled` (or `CompiledConfig`, `CompiledScript`, …)
 in `src/compiled.rs` and fill it in `compiled_from`. Editing

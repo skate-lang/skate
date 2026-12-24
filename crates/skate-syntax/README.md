@@ -257,7 +257,7 @@ cargo nextest run -p skate-syntax --test corpus      # the corpus harness
 - [`../skate-semantics/README.md`](../skate-semantics/README.md) — the
   next stage.
 - [`../skate-conformance/README.md`](../skate-conformance/README.md) —
-  the feature corpus and its coverage gates.
+  the feature corpus and its coverage checks.
 - [`../../corpus/features/README.md`](../../corpus/features/README.md)
   — how a feature case is written.
 - User-facing docs: syntax (`docs/<minor>/language/syntax.md`),

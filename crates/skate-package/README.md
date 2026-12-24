@@ -45,7 +45,7 @@ It is **not** responsible for:
   - `skate-cli`: common flags and exit codes.
   - `skate-config`: the settings, `Version`, `Revision`, `CAPABILITIES`.
   - `skate-diagnostics`: rendering a package's errors.
-  - `skate-lock`: the lock, the cache, path libraries, `tree_hash`.
+  - `skate-lock`: the lock, the cache, path dependencies, `tree_hash`.
   - `skate-semantics`: analysing each package's files to infer its
     capabilities.
   - `jiff` for the release age; the system's `git` program, run as a
@@ -65,12 +65,12 @@ It is **not** responsible for:
    - `sync`: the five steps above, in order. Important capability
      changes since the old lock are reported in a separate block.
    - `infer`: builds a `skate_semantics::Program` from every package's
-     and path library's source (test files left out), runs
+     and path dependency's source (test files left out), runs
      `skate_semantics::analyze`, refuses a package with errors, and
      calls `capabilities::capabilities`.
    - `confirm`: the terminal prompt for a missing grant, only when
      `interactive()` (standard input is a terminal).
-3. **`src/resolve.rs`**: `resolve` reads path libraries, then picks each
+3. **`src/resolve.rs`**: `resolve` reads path dependencies, then picks each
    git package's version by minimal version selection (`choose`): every
    requirement is an exact version that counts as a minimum, and each
    package gets the newest version that any requirement names. Two
@@ -140,7 +140,7 @@ near the end of `sync`.
 - `find_project` takes the nearest `skate.toml`, whatever its `source`
   holds. Unlike the other commands, `skate package` finds a project by
   folder, not by a file that belongs to it.
-- `infer` analyses every file of every package and path library on each
+- `infer` analyses every file of every package and path dependency on each
   command, not only the ones that changed.
 
 ## See also

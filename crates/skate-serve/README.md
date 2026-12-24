@@ -8,7 +8,7 @@ running server.
 
 `skate-serve` is the server's *process*. To start, it reads
 `skate.toml`, picks the profile, applies the profile's grants, compiles
-the project (or reads a `.sk8r`), computes the top-level values, runs
+the project (or reads a `.sk8r`), computes the top-level constants, runs
 the application's `onStart`, binds, and passes requests to the runtime.
 
 While the server runs, `skate-serve` handles signals, a reload on
@@ -279,7 +279,7 @@ targets here; the web benchmarks are `make bench` (see
 - **Built `.sk8r` files carry their settings.** The server ignores a
   `skate.toml` beside one, with a warning when it differs, and doesn't
   watch a built program.
-- **Top-level values load with fixed limits**: `LOADING_TIME` (60s) and
+- **Top-level constants load with fixed limits**: `LOADING_TIME` (60s) and
   at least `LOADING_MEMORY` (512MB) or `[limits] shared`, not the
   request limits.
 - The server warns if you use `development` on a non-loopback address,

@@ -1,11 +1,11 @@
 # skate-duration
 
-The text forms of a span of time. The standard library, the checker, and
+The text forms of a duration. The standard library, the checker, and
 `skate.toml` share this one parser and writer.
 
 ## What it's for
 
-This crate converts between text and a span of time in microseconds, so
+This crate converts between text and a duration in microseconds, so
 that the grammar exists once. It reads exactly two forms, and refuses
 everything else with an error that lists both (`FORMS`):
 
@@ -15,8 +15,8 @@ everything else with an error that lists both (`FORMS`):
 2. **ISO 8601, exact units only:** `P14D`, `PT36H`, `PT1H30M`, `PT0.25S`.
    Years, months, and weeks have no fixed length and are refused.
 
-The crate always writes a span as ISO 8601, with days as hours
-(`PT336H`), so any reader gets back the exact span.
+The crate always writes a duration as ISO 8601, with days as hours
+(`PT336H`), so any reader gets back the exact duration.
 
 It is **not** responsible for the `Duration` type, its arithmetic, or its
 natives (`skate-std`'s `src/timestamp.rs` and

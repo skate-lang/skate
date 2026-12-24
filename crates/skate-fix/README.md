@@ -1,6 +1,6 @@
 # skate-fix
 
-The fix stage of `skate check --write`. It applies the mechanical fixes
+The fix stage of `skate check --write`. It applies the safe fixes
 that diagnostics suggest.
 
 ## What it's for
@@ -15,7 +15,7 @@ Skate. This crate applies them to text in memory, in one function,
 
 It is **not** responsible for:
 
-- deciding what's mechanical: the crate that builds the diagnostic
+- deciding what's safe: the crate that builds the diagnostic
   chooses the `Applicability` (and `Diagnostic::suggest` downgrades
   anything containing the `…` placeholder to `HasPlaceholders`);
 - finding the problems: validate and lint do that, in `skate-check`;

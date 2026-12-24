@@ -12,7 +12,7 @@ type Page<$Item> = { items: $Item[], total: integer };
   - If it appears in a parameter's type, its use declares it. Skate infers it from the arguments, or from a left-out parameter's default (below).
   - If it only appears in the return type, declare it as a `$Name: type` parameter. You then pass the type as an ordinary argument: a bare type, `T[]`, or `T | null`. There are no `<…>` type arguments on calls.
 - **A type variable bound by an argument's type can also be used as a type** (`Json.decode($Data, text)` in `open = (self: Box<$Data extends Data>, …)`). Each call passes the type it's bound to there, and a closure made for one type keeps it. There are two limits:
-  - A function can't hand on a variable it only knows from an argument's type, unless it writes the variable as a type argument itself (E0354).
+  - A function can't pass on a variable it only knows from an argument's type, unless it writes the variable as a type argument itself (E0354).
   - A function that needs such a variable can't be used as a value or provide a requirement, because no call would pass it there (E0355).
 - **Skate can infer a type variable from a left-out parameter's default**, if it can't infer it from anything written in the call. `wrap('a')` for `(label: string, item: $Item = {})` makes `$Item` the type `{}`.
   - **The arguments come first.** If Skate can infer a variable from an argument's type, it doesn't use the default. A default that doesn't fit the type inferred from the arguments is refused (E0356).
