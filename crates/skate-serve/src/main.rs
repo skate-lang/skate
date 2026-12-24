@@ -61,14 +61,14 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// serves new requests, and running requests finish on the old version.
 /// If the reload fails, the old version keeps serving, and the log says
 /// why. The same happens if the reload changes a setting the server
-/// reads only as it starts: `server.address`, `server.workers`,
-/// `server.queue`, `server.shutdown_timeout`, `limits.time`,
-/// `limits.body`, `timers.maximum`, `workingDirectory`, or the
-/// `[daemon]` files.
+/// reads only as it starts: any under `server`, `websockets`,
+/// `eventStreams`, `subscriptions`, or `commands`; `limits.time`,
+/// `limits.body`, `limits.bodies`, or `limits.minimumUploadPerSecond`;
+/// `timers.maximum`; `workingDirectory`; or the `[daemon]` files.
 ///
 /// Under the `development` profile the server watches `skate.toml`, the
-/// project's `.sk8` files, and the files `embedFile` names. When one
-/// changes, the server reloads in the same way. While the latest build
+/// project's `.sk8` files, and the files `embedFile`, `embedFiles`, and
+/// `addMessages` read. When one changes, the server reloads in the same way. While the latest build
 /// fails, every request gets a page that shows why. Under `production`
 /// the server never watches files.
 ///

@@ -1,6 +1,6 @@
 # The skate commands
 
-Every tool is a command of `skate`. Each one has a page of its own in [*Tools and the server*](../tools/skate.md), and `skate <command> --help` prints its options.
+Every tool is a command of `skate`. [*Tools and the server*](../tools/skate.md) describes them in full, and `skate <command> --help` prints its options.
 
 - **[`skate init`](../tools/init.md)** starts a project: a web app, or a library that other projects add.
 

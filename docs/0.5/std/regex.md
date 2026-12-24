@@ -57,10 +57,11 @@ standard says: [`Regex.email`](#Regex.email), [`Regex.hostname`](#Regex.hostname
 pattern of your own: `` regex`mailto:{Regex.email}` ``.
 
 There are no patterns for URLs, dates, card numbers, or postal
-numbers, because a pattern can't check them. Those need a parser
-(`Url.parse` is **(later)**). A parser is also needed to tell one IP
-address from another, or a private one **(later)**, and to read a
-UUID's version **(later)**.
+numbers, because a pattern can't check them. Those need a parser,
+such as [`@skate.http.Url.parse`](http.md#Url.parse). A parser is also needed to compare
+IP addresses ([`@skate.network.IpAddress.parse`](network.md#IpAddress.parse)), to tell a private
+address from a public one **(later)**, and to read a UUID's version
+**(later)**.
 
 ## Types {#types}
 

@@ -102,7 +102,7 @@ src/index.test.sk8
 5 tests in 1 file: 5 passed, 0 failed
 ```
 
-To see one fail, change `'Hello, world!'` in `index.sk8` to something else, or break a rule. The report says which test failed, and shows both values that `assertEqual` compared.
+To see one fail, change the message `'can\'t be empty'` in `index.sk8` to `'is needed'`. The report says which test failed, and shows both values that `assertEqual` compared.
 
 ## What's new {#names}
 

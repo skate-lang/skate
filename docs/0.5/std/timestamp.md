@@ -74,8 +74,8 @@ such as a timeout).
 - a fraction outside ISO seconds (`1.5h`: write `1h30m`);
 - a leading zero (`01h`);
 - units out of order or repeated (`1m30h`);
-- years, months, and weeks (`P1Y`, `P1M`, `P1W`): their length isn't
-  fixed, so write days;
+- years and months (`P1Y`, `P1M`), whose length isn't fixed, and
+  weeks (`P1W`): write days;
 - a `,` as the decimal point, spaces (`3 weeks`), or a `+`;
 - a unit that isn't one (`30sec`), or a number with no unit (`14`);
 - a duration that's too long for the range.

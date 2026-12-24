@@ -514,7 +514,7 @@ At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with
 
 ## Where to go next {#next}
 
-Later tutorials build on this app. To start an app of your own, use **`skate init`**. It writes a project much like step 7 without its database: a `Context`, routes, a page that links a stylesheet, a JSON endpoint, and tests. The project passes `skate check` and its own tests, and you can serve it without changes ([`skate init`](../../tools/init.md)).
+To start an app of your own, use **`skate init`**. It writes a project much like step 7 without its database: a `Context`, routes, a page that links a stylesheet, a JSON endpoint, and tests. The project passes `skate check` and its own tests, and you can serve it without changes ([`skate init`](../../tools/init.md)).
 
 - [*How Skate code runs*](../how-skate-code-runs.md) says what happens to a request, and what's shared between requests.
 - [*The standard library*](../../std/http.md) has a page for each file, starting with `@skate.http`.

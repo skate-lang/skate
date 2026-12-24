@@ -33,10 +33,11 @@ functions beside it.
 
 #### Connecting {#connecting}
 
-[`Database.configure`](#Database.configure) does no I/O. An unknown driver is a
-[`ConfigurationError`](errors.md#ConfigurationError) there. Nothing else is found out until the
-first query of a request connects ([`Database.connect`](#Database.connect) connects
-sooner). The connection is released when the request or test is
+[`Database.configure`](#Database.configure) does no I/O. A URL that it
+can't use is a [`ConfigurationError`](errors.md#ConfigurationError) there: an unknown driver, or a
+file or server that `skate.toml` doesn't list. Whether the database
+answers is found out when the first query of a request connects
+([`Database.connect`](#Database.connect) connects sooner). The connection is released when the request or test is
 done, or sooner by [`Database.disconnect`](#Database.disconnect), and the next query
 connects again. [`Database.connected`](#Database.connected) says whether the request holds
 a connection now, without any I/O. A query is never retried.
@@ -44,10 +45,11 @@ a connection now, without any I/O. A query is never retried.
 #### A SQLite file {#sqlite}
 
 `Database.configure('sqlite:./data.db')` opens a file. A relative
-path is relative to the working directory. `skate serve`,
-`skate test`, and `skate run` set that to the project's directory
-(the one that holds `skate.toml`), wherever you start them. So a
-script opens the database that the server opens.
+path is relative to the working directory. `skate serve` and
+`skate run` set that to the project's directory (the one that holds
+`skate.toml`), wherever you start them. So a script opens the
+database that the server opens. `skate test` gives each test a new
+temporary folder instead, so a test starts with no database file.
 
 - **The file must be in `skate.toml`'s `[files]`**
   ([What a program may reach](../tools/permissions.md#files)). A file
@@ -256,8 +258,8 @@ A `Timestamp` is bound in SQLite's own form,
 form. Skate uses the store's convention rather than the strictest
 standard because in SQLite the stored bytes are also the sort key,
 and the column is often shared. With both spellings present,
-`'2026-01-01T12:00:00Z' > '2026-01-01 11:00:00'`, so the same
-instant orders wrongly. Also, `'…00.5' = '…00.500000'` is false, so
+`'2026-01-01T11:00:00Z' > '2026-01-01 12:00:00'`, so an earlier
+instant sorts after a later one. Also, `'…00.5' = '…00.500000'` is false, so
 a trimmed fraction breaks equality.
 
 A column is read back from that form, from the same form with `T` or

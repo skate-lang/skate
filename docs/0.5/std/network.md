@@ -199,7 +199,7 @@ Reads `text` as a CIDR: an address as [`IpAddress.parse`](#IpAddress.parse) read
 without leading zeros, from 0 to 32 for IPv4 or to 128 for IPv6.
 
 **It reads nothing else.** Each error is an [`InvalidAddress`](#InvalidAddress) (its
-`kind` is `'range'`) whose `reason` says what to write instead. It
+`kind` is `'cidr'`) whose `reason` says what to write instead. It
 refuses:
 
 - an address with bits set past the prefix (`198.51.100.7/24`, which

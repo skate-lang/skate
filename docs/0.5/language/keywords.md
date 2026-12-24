@@ -1,7 +1,7 @@
 # Keywords and reserved words
 
 - **Keywords as names:** you can use keywords and reserved words where a name is always reached through `.`. These places are field names and object keys (`{ class: 'card' }`, `routes.match`), associated declarations (`Routes.match`), and `self` functions (`constant match = (self: Routes, request: Request) => …`). Anywhere else, a keyword can't be a name.
-- **`property`, `getter`, and `setter` are keywords only where a declaration starts:** `property` at a file's top level, and `getter` and `setter` at the start of an entry in a record type's body. They stay usable as names elsewhere. In that position `setter` is reserved until setters are built (later).
+- **`property`, `getter`, and `setter` are keywords only where a declaration starts:** `property` at a file's top level, and `getter` and `setter` at the start of an entry in a record type's body. They stay usable as names elsewhere.
 - **Reserved words**, each with a helpful error: `public`, `private` (for private fields, later), `protected`, `final`, `discard`, `class`, `elseif`, `elif`, `new`, `async`, `await`, `typeof`, and `where`. Words and symbols from other languages (`const`, `let`, `function`, `throw`, `try { }`, `->`, `and`, …) aren't reserved, but the compiler recognises them and suggests the Skate form.
 
 ## Keywords {#keywords}
@@ -28,6 +28,6 @@
 | `self`, `Self` | A `self` function's first parameter; in a type's abstract functions, the extending type |
 | `property` | Declares a computed member of a type without a record body: `property length = (self: bytes): integer => …` |
 | `getter` | A computed member in a record type's body; with no function, a required getter |
-| `setter` | **(later)** Runs when a member is assigned. A stored field's setter gives back the value to store, and a getter's setter changes the record |
+| `setter` | Runs when a member is assigned. A stored field's setter gives back the value to store, and a getter's setter changes the record |
 
 `panic`, `ok`, and `failure` are built-in functions, not keywords. `sql` and `html` are ordinary imported names.

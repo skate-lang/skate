@@ -3,7 +3,7 @@
 <!-- fragment: lines from different files, shown together -->
 ```sk8
 constant first = (items: $Item[]): $Item | null => items[0];    // $Item inferred
-export constant one = (self: Database, $Row: type, query: Sql<{}>): Result<$Row | null, DatabaseError> => native;
+export constant fetchAll = (self: Database, $Row: type extends Data, query: Sql): Result<$Row[], DatabaseError | DecodeError> => native;
 constant user = try db.fetchOne(User, query);                          // a type passed as an argument
 type Page<$Item> = { items: $Item[], total: integer };
 ```

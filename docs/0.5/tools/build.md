@@ -19,7 +19,7 @@
   The header isn't compressed. It starts with a fingerprint of the bytecode format and the version of Skate that wrote the file. If another build of Skate wrote the file, Skate refuses it before unpacking anything, names that version, and gives the fix: run `skate build` again. In the same way, it refuses a file from before compression, or from before the header recorded the size below.
 - **A program larger than [`[project] buildSize`](skate-toml/project.md#buildSize) unpacked isn't built.** The limit is 256 MB unless the setting raises it, up to 4 GB. The error gives the size that the program needs and the line to write.
 
-  The header records the setting, and `skate serve` and `skate run` unpack up to it. They refuse a file as damaged if it would unpack past that size, whatever size its frame claims, or if its header records more than 4 GB. [`skate check app.sk8r`](check.md#built) unpacks only up to 256 MB unless told more.
+  The header records the setting, and `skate serve` and `skate run` unpack up to it. They refuse a file as damaged if it would unpack past that size, whatever size its frame claims, or if its header records more than 4 GB. [`skate check app.sk8r`](check.md#built) does the same.
 - **`skate check app.sk8r` checks a built program and reports what it may do.** Whenever Skate loads a `.sk8r`, it verifies the file and checks that this Skate has every native function the file calls. The command makes the same checks and says what the file is. It then reports:
   - the Skate that built it, and what it runs;
   - the source files it holds (`Source`, `sources` in the JSON);

@@ -12,10 +12,9 @@ language as currently designed; this file lists what comes after it.
 
 ## Planned {#planned}
 
-- **Prebuilt programs and packages.** Today you install Skate from source
-  ([Install](../learn/install.md)). Later, a CI will build each release,
-  and publish its programs, ready to run, and packages for package
-  managers.
+- **More ways to install Skate.** Each release has a `.deb` and an `.rpm`
+  for Linux ([Install](../learn/install.md)). On other systems, you build
+  Skate from source. Homebrew and other package managers come later.
 - **A package registry.** Packages come from git today
   ([Packages](../tools/packages.md)). A registry gives each release a
   publish time that the registry vouches for. `minimumReleaseAge` can
@@ -81,8 +80,8 @@ language as currently designed; this file lists what comes after it.
 - **Subset types.** `type Percent = integer where (value >= 0 && value <= 100);`
 - **Streamed responses.** `response.stream((body: Writer) => …)`: the response
   holds a function, and the server calls it after `onRequest` returns. A
-  large body then needs no second signature for `onRequest`. This waits
-  for `@skate.io`.
+  large body then needs no second signature for `onRequest`. [`@skate.io`](../std/io.md)
+  has the `Writer` that it needs.
 - **Long-lived connections and background jobs.** A worker will run jobs
   from a database-backed queue. WebSockets (with binary messages), event
   streams, and their groups are already built
@@ -114,17 +113,6 @@ language as currently designed; this file lists what comes after it.
   - a limit on connections per address;
   - an `allowedAddresses` beside the blocked ones;
   - `skate serve block <address>` over the control socket.
-- **A block list the program adds to (possible).** A request could block
-  its own address, with a reason and an expiry. The server would enforce
-  the block before `onRequest`, and keep it in a file, a database, or Redis
-  (`BlockList.create(backend)`, `add`, `remove`, `find`, `list`).
-
-  It isn't built, for two reasons. A limiter with a long window already
-  marks an address as bad
-  ([*Marking an address as bad*](../std/ratelimit.md#marking)). Also, a
-  saved block survives a restart, so a wrong `trustedProxies` would keep
-  everyone locked out. We will consider it again when blocked traffic
-  visibly costs workers, or people ask who is blocked and why.
 - **The minimum Skate version against the code and the packages.** From
   1.0, using standard-library API newer than `[project] skate` is an
   error. If a project names an older minimum than one of its packages,
@@ -244,7 +232,8 @@ language as currently designed; this file lists what comes after it.
   (`backend = BlockBackend.fromDatabase(db)`, `fromRedis`, `fromFile`),
   because every store in the standard library takes its backend.
 
-  It isn't built while a limiter with a long window does the same job. A
+  It isn't built while a limiter with a long window does the same job
+  ([*Marking an address as bad*](../std/ratelimit.md#marking)). A
   saved block survives a restart, and so would a mistake, such as a missing
   `trustedProxies`, which blocks the proxy and so everyone. It's worth
   building when blocked traffic visibly costs workers, when people need to
@@ -407,9 +396,6 @@ language as currently designed; this file lists what comes after it.
   polymorphism, which would also let a generic function return the caller's
   concrete type. We'd consider one if real code needs this and finds only
   the mutable copy.
-- **Field defaults in type declarations.**
-  `type Settings = { theme: string = 'light', pageSize: integer = 20 };`,
-  so that `Settings({ pageSize: 50 })` fills in the missing fields.
 - **A pipeline operator** (`|>`, as in Elixir, F# and PHP 8.5) for
   left-to-right chaining of free functions: `count |> s16 |> format`.
 - **Narrowing constants and parameters.** They can't be reassigned, so

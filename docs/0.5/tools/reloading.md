@@ -14,11 +14,12 @@
   - an `onStart` that fails.
 
   If a check refuses the program ([`refuse`](../std/diagnostics.md#refuse), or the router's E0692), the log shows it with the lines it's about, both in a top-level constant and in `onStart`.
-- **What the new `skate.toml` changes applies with the reload**: the profile's `parameters`, `limits.memory` and `limits.shared`, `log.minimum_level` and `log.requests`, `[daemon]`'s `rotateLog` and `keepLogs` (from the next boundary), `[files]`, `[network] destinations`, `[http] trustedOrigins`, and `[html] resourceOrigins`.
+- **What the new `skate.toml` changes applies with the reload**: the profile's `parameters`, `limits.memory` and `limits.shared`, `log.minimum_level` and `log.requests`, `[daemon]`'s `rotateLog` and `keepLogs` (from the next boundary), `[files]`, `[network] destinations`, `[http]`'s `hosts`, `trustedOrigins`, `trustedProxies`, `forwardedHeader`, `scheme`, and `blockedCidrs`, and `[html] resourceOrigins`.
 - **The server reads a few settings only as it starts:**
-  - `server.address`, `server.workers`, `server.queue`, and `server.shutdown_timeout`;
-  - `limits.time` and `limits.body`, which the I/O threads apply before a request reaches a worker;
-  - `timers.maximum`, `[websockets]`'s five, and `[eventStreams]`'s three;
+  - `server.address`, `server.workers`, `server.queue`, `server.connections`, and `server.shutdown_timeout`;
+  - `limits.time`, `limits.body`, `limits.bodies`, and `limits.minimumUploadPerSecond`, which the I/O threads apply before a request reaches a worker;
+  - `timers.maximum`, `[websockets]`'s five, `[eventStreams]`'s three, and `[subscriptions]`'s three;
+  - `commands.run` and `commands.maximum`;
   - `workingDirectory`, and `[daemon]`'s `pidFile` and `logFile`.
 
   If a new `skate.toml` changes one of these, the server refuses the reload, names each setting with its old and new values, and keeps serving the old version. Restart the server to change those settings, or change them back to reload the rest.

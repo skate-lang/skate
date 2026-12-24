@@ -48,7 +48,7 @@ constant bytes.fromHex = (hex: string): Result<bytes, InvalidHex>
 Reads bytes from pairs of hexadecimal digits:
 `bytes.fromHex('89 50 4e 47')`. ASCII whitespace may separate the
 bytes, and nothing else may. Every digit of an IP address is also a
-hexadecimal digit, so a looser reader would turn `10.0.0.1` into
+hexadecimal digit, so a looser reader would turn `10.0.0.10` into
 three bytes without an error.
 
 ### bytes.toHex {#bytes.toHex}

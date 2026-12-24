@@ -217,8 +217,8 @@ limit per route, is **(later)**.
 - **Status codes have names**, as associated constants on [`Status`](http/status.md#Status),
   from [`@skate.http.status`](http/status.md):
   `response.setStatus(Status.notImplemented)`. They're plain
-  `integer`s. Every standard code has one, named after its RFC 9110
-  reason phrase.
+  `integer`s. Each code that RFC 9110 defines has one, and so does
+  429, named after its reason phrase.
 - **Errors become responses** through [`Response.answer`](#Response.answer), as text or as
   RFC 9457 problem details. It sends an `HttpError` with its status
   and its message, and any other error as a bare 500.
@@ -1251,9 +1251,10 @@ order:
 - If the browser sent `Sec-Fetch-Site`, it must say `same-origin` or
   `none` (the address bar or a bookmark).
 - If it didn't, `Origin` must be the request's own scheme, host, and
-  port (`request.url.destination`). Behind a trusted proxy, these are
-  the scheme and host that the proxy forwards. An `http` page
-  therefore can't post to the `https` site.
+  port (`request.url.destination`). Behind a trusted proxy, the
+  scheme is the one that `skate.toml` gives, and the host is the one
+  that the proxy forwards. An `http` page therefore can't post to the
+  `https` site.
 - A request with neither header isn't from a browser (it's a webhook
   or `curl`), so it passes.
 

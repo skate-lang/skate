@@ -1181,7 +1181,7 @@ fn quote_in_word(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0695", "a quote inside a word")
         .primary(span(file, at), "not at the start of an argument")
-        .note("A quote starts a whole argument of literal text, so it can only open a word. Inside a word, it would be part of the word's text.");
+        .note("A quote starts a whole argument of literal text, so it's allowed only at the start of a word.");
     let whole = source_of(word.start..word.end);
     let interpolations = word.bits.iter().any(|b| matches!(b, Bit::Interpolation(_)));
     let other = if whole.contains('"') { '\'' } else { '"' };

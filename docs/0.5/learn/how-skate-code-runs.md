@@ -23,4 +23,4 @@ When a request, a script, or a test is done, whether it succeeded, failed, or pa
 - **A lock is given back**, and so is a session's lock ([`@skate.lock`](../std/lock.md), [`@skate.session`](../std/session.md)).
 - **A program it started is stopped**, along with anything that program left running. Skate sends `SIGTERM`, then `SIGKILL` two seconds later ([`@skate.command`](../std/command.md)).
 
-`defer` runs as a function returns, which is earlier than this. Use it for what a function opens and closes itself. A panic doesn't run `defer`, but what's listed here is closed anyway.
+`defer` runs when its block ends, which is earlier than this. Use it for what a block opens and closes itself. A panic doesn't run `defer`, but what's listed here is closed anyway.
