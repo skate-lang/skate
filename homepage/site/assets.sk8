@@ -1,21 +1,21 @@
-//! Every file the homepage serves from `assets/`, each with the path
-//! it's served at, so the routes in `index.sk8` and the pages in
-//! `layout.sk8` name a file once and can't disagree.
+//! Every file the homepage serves from `assets/`, with the path it's
+//! served at. The routes in `index.sk8` and the pages in `layout.sk8`
+//! both use these constants, so their paths can't differ.
 //!
-//! The stylesheet and the two scripts are served at paths with their
-//! hash in them (`toHashedPath`), so a browser keeps each for good and
-//! still asks for a new one when its bytes change. Three files are named
-//! inside `site.css`, by `url(…)`: the two fonts and the top band's
-//! drawing. The stylesheet can't read these constants, so they keep the
-//! paths written there, and a test checks that the two agree.
+//! The paths of the stylesheet and the two scripts contain a hash
+//! (`toHashedPath`). A browser can keep each file permanently, because a
+//! file that changes gets a new path. `site.css` names three files with
+//! `url(…)`: the two fonts and the top band's drawing. The stylesheet
+//! can't read these constants, so those paths are fixed, and a test
+//! checks that they match.
 
 import @skate.embed [EmbeddedFile, embedFile];
 
 /// A file the homepage serves, the path it's served at, and whether a
-/// browser may keep it for good (`addFile`'s `immutable`).
+/// browser can keep it permanently (`addFile`'s `immutable`).
 export type Asset = { path: string, file: EmbeddedFile, immutable: boolean = false };
 
-// An asset at the path with its hash in it, kept for good.
+// An asset with a hash in its path, which a browser can keep permanently.
 constant createHashedAsset = (file: EmbeddedFile): Asset =>
     Asset({ path: `{file.toHashedPath()}`, file, immutable: true });
 

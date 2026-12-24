@@ -14,7 +14,7 @@ type Highlight = { title: string, text: Html };
 
 constant highlights = [
     Highlight({
-        title: 'Check, fix and test in one toolchain',
+        title: 'Check, fix, and test in one toolchain',
         text: html`<code>skate check</code> finds mistakes and formats your code, <code>skate test</code> runs your tests, and your editor shows both as you type.`,
     }),
     Highlight({
@@ -23,7 +23,7 @@ constant highlights = [
     }),
     Highlight({
         title: 'The right way is the easy way',
-        text: html`Escaping, parameterised queries, cross-site checks and modern crypto are how the standard library works, so the path of least effort is the sound one.`,
+        text: html`Escaping, parameterised queries, cross-site checks, and modern crypto are how the standard library works, so the path of least effort is the sound one.`,
     }),
     Highlight({
         title: 'Batteries, not the whole shop',
@@ -40,7 +40,7 @@ constant comparisons = [
         language: 'TypeScript',
         points: [
             html`<b>A language designed as one piece</b> instead of types layered over JavaScript, with its two kinds of nothing and two kinds of equality`,
-            html`<b>A type system you can hold in your head</b> instead of type-level puzzles: generics, unions and records, with no conditional or mapped types to decode`,
+            html`<b>A type system you can hold in your head</b> instead of type-level puzzles: generics, unions, and records, with no conditional or mapped types to decode`,
             html`<b>Types that exist at run time</b> instead of being erased: <code>Json.decode(Order, text)</code> checks the data against the type you wrote, with no schema library beside it`,
             html`<b>A small standard library and few packages</b> instead of a <code>node_modules</code> folder you couldn’t audit`,
         ],
@@ -50,7 +50,7 @@ constant comparisons = [
         points: [
             html`<b>A standard library named one way</b> instead of guessing between <code>str_replace</code> and <code>strpos</code> and which argument comes first`,
             html`<b><code>html</code> and <code>sql</code> templates</b> instead of building strings by hand: the label says what the text is, so every value is escaped for its place in HTML, or bound, quoted, or checked in SQL, and the checker knows which`,
-            html`<b>One file of server settings</b> instead of a web server, a PHP-FPM pool and per-server configuration to keep in step`,
+            html`<b>One file of server settings</b> instead of a web server, a PHP-FPM pool, and per-server configuration to keep in step`,
             html`<b>WebSockets designed in from the start</b> instead of a separate server bolted on beside PHP`,
         ],
     }),
@@ -69,8 +69,8 @@ constant comparisons = [
 constant renderTitle = (title: string, sub: Html): Html =>
     html`<section class="hero title"><div class="in"><div><h1>{title}</h1><p class="sub">{sub}</p></div></div></section>`;
 
-/// `GET /`: what Skate is, why it over the languages it's compared
-/// with, and what its code looks like.
+/// `GET /`: what Skate is, why you might choose it over the languages
+/// it's compared with, and what its code looks like.
 export constant renderHome = (site: Site): Html => {
     constant release = site.release;
     constant guestbook = `{repository}/tree/v{release.version}/examples/guestbook`;
@@ -94,7 +94,7 @@ export constant renderHome = (site: Site): Html => {
 <ul class="highlights">{highlights.map(renderHighlight)}</ul>
 </div></section>
 <section class="cards">{comparisons.map(renderComparison)}</section>
-<section class="codes"><h2>What it looks like</h2><p class="intro">Five pieces of a small shop: a product, an order, a sign-in, a total and a test. And code that’s refused before it runs.</p>
+<section class="codes"><h2>What it looks like</h2><p class="intro">Five pieces of a small shop: a product, an order, a sign-in, a total, and a test. The last card shows code that Skate refuses before it runs.</p>
 <div class="pairs">{site.snippets.map(renderSnippet)}</div></section>`,
         suffixed = false,
     );
@@ -119,13 +119,13 @@ skate serve --profile development    # http://127.0.0.1:8080`;
         '/install',
         `Install Skate {release.minor}`,
         `How to install Skate {release.version}.`,
-        html`{renderTitle(`Install Skate {release.minor}`, html`Skate is built from source for now, with Rust 1.89 or newer, <code>make</code> and <code>git</code>, on macOS or Linux.`)}
+        html`{renderTitle(`Install Skate {release.minor}`, html`Skate is built from source for now, with Rust 1.89 or newer, <code>make</code>, and <code>git</code>, on macOS or Linux.`)}
 <div class="prose">
 <p>From a folder of your choice, clone the release and build it:</p>
 <pre><code class="language-sh">{steps}</code></pre>
 <p>Then start a web app and serve it:</p>
 <pre><code class="language-sh">{start}</code></pre>
-<p>Installing somewhere you can write without <code>sudo</code>, updating, uninstalling and editor support are on <a href="{docs}/learn/install">the docs’ Install page</a>. <a href="{docs}/learn/first-app/hello">Your first app</a> builds an app in steps.</p>
+<p><a href="{docs}/learn/install">The docs’ Install page</a> tells you how to install Skate without <code>sudo</code>, update it, uninstall it, and set up your editor. <a href="{docs}/learn/first-app/hello">Your first app</a> builds an app in steps.</p>
 </div>`,
         suffixed = false,
     );
@@ -161,7 +161,7 @@ export constant renderPost = (site: Site, post: Post): Html =>
         kind = 'article',
     );
 
-/// Any address with no page: a page saying so, in the layout.
+/// The page for an address with nothing there, in the layout.
 export constant renderNotFound = (site: Site, path: string): Html =>
     renderPage(
         site,
@@ -170,5 +170,5 @@ export constant renderNotFound = (site: Site, path: string): Html =>
         'Page not found',
         'There’s no page at this address.',
         html`{renderTitle('Page not found', html`There’s no page at <code>{path}</code>.`)}
-<div class="prose"><p>Try <a href="/">the homepage</a>, <a href="/news">the news</a> or <a href="{site.links.docs}/{site.release.minor}/">the docs</a>.</p></div>`,
+<div class="prose"><p>Try <a href="/">the homepage</a>, <a href="/news">the news</a>, or <a href="{site.links.docs}/{site.release.minor}/">the docs</a>.</p></div>`,
     );

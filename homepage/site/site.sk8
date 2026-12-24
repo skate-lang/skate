@@ -1,7 +1,7 @@
-//! What every page is made from: the release the homepage describes,
-//! where the docs site and Park are, the news and the code snippets.
-//! `index.sk8` builds it once, as the program loads; a test may build
-//! one of its own.
+//! The data that every page is made from: the release the homepage
+//! describes, the addresses of the docs site and Park, the news, and the
+//! code snippets. `index.sk8` builds it once, when the program loads. A
+//! test can build its own.
 
 import @skate.toml [Toml];
 import news [Post];
@@ -13,10 +13,11 @@ import snippets [Snippet];
 /// end.
 export type Links = { docs: string, packages: string };
 
-/// The release the homepage describes, `0.4.1`, as `release.toml` has
-/// it, and its minor version, `0.4`, which names its docs. Whether it's
-/// tagged yet (`tagged = false`) isn't read: the page is the same
-/// either way, since it's deployed once the release is out.
+/// The release the homepage describes, such as `0.4.1`, from
+/// `release.toml`, and its minor version, such as `0.4`, which names its
+/// docs. `tagged = false` in that file isn't read, because the page is
+/// the same with or without it. The page is deployed only after the
+/// release.
 export type Release = { version: string, minor: string };
 
 /// The whole site.
@@ -32,8 +33,8 @@ export type ReleaseInvalid extends Error = {
 /// The host the homepage is served at in production.
 export constant host = 'www.skate-lang.dev';
 
-/// The bare domain, which answers too, sending every request on to the
-/// same path at `host`.
+/// The bare domain. The app redirects each request there to the same
+/// path at `host`.
 export constant bareHost = 'skate-lang.dev';
 
 /// Where the homepage is served in production, with no `/` at the end:

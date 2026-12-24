@@ -2,11 +2,11 @@
 skate = '0.4'
 source = 'site'
 
-# Skate's homepage: the landing page, Install and News, served by the
-# app in `site/`. Unlike the rest of the repository it's pinned to the
-# latest release, the one `release.toml` names, not to the version main
-# carries: the `skate` line above is that release's minor, and it's
-# checked, tested and served with the programs built from the
+# Skate's homepage: the landing page, Install, and News, served by the
+# app in `site/`. Unlike the rest of the repository, it's pinned to the
+# latest release, the one `release.toml` names, not to the version that
+# main carries. The `skate` line above is that release's minor. The
+# programs that check, test, and serve the homepage are built from the
 # release's tag. From the repository's root:
 #
 #   make homepage        serves it at http://127.0.0.1:8900, rebuilding
@@ -44,9 +44,10 @@ address = '127.0.0.1:8900'
 # `www.` is the site's address; the app sends the bare domain on to it.
 [profiles.production.http]
 hosts = ['www.skate-lang.dev', 'skate-lang.dev']
-# The proxy on the same machine that visitors reach it through: the
-# header it names the client in, and the scheme visitors use, which
-# `request.url` is built with (no header is read for it).
+# Visitors reach the homepage through a proxy on the same machine.
+# `forwardedHeader` is the header that has the client's address.
+# `scheme` is the scheme that visitors use, for `request.url`: no
+# header gives it.
 trustedProxies = ['127.0.0.1']
 forwardedHeader = 'x-forwarded-for'
 scheme = 'https'

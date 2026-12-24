@@ -1,36 +1,39 @@
-//! The layout every page is served in: the top bar (the mark, then
-//! Home, Install, News, and the docs and Park, which are other sites), the
-//! page, and the footer. `site.css` does the rest. The one script,
-//! Prism with the Skate grammar after it, only colours the code, so a
-//! page reads the same without it.
+//! The layout of every page: the top bar, the page, and the footer. The
+//! top bar has the mark, then Home, Install, and News, then the docs and
+//! Park, which are other sites. `site.css` has all the styles. The
+//! scripts, Prism and the Skate grammar, only colour the code, so a page
+//! reads the same without them.
 
 import @skate.html [html, Html, Page, ResourceUrl];
 import assets [Asset, codeFont, grammar, headingFont, mark, prism, stylesheet];
 import feed [feedAddress, feedTitle];
 import site [address, repository, Site];
 
-/// The page of the top bar a page is, which it marks; `'other'` for one
-/// that isn't in it, such as a missing page.
+/// Which link of the top bar to mark as the current page. `'other'` is
+/// for a page that isn't in the top bar, such as a missing page.
 export type Section = 'home' | 'install' | 'news' | 'other';
 
-// A preload for `font`, so the browser fetches it with the stylesheet
-// rather than once the stylesheet names it.
+// A preload for `font`, so the browser fetches it at the same time as
+// the stylesheet, not after it reads the stylesheet.
 constant preloadFont = (font: Asset): Html => {
     // A path on this site, which a `ResourceUrl` always takes.
     constant url = ResourceUrl.fromString(font.path) ?? panic('a path on this site');
     return html`<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin="anonymous" />`;
 };
 
-// What every page shares: the document around it, its favicon, the
-// stylesheet, the two fonts preloaded so they arrive with it instead of
-// after it (Archivo for the headings, Myna for the code the top of most
-// pages shows, so it doesn't shift when it swaps in), and Prism
-// with the Skate grammar after it. Both scripts are deferred and run in
-// order; Prism then colours every code block marked with a language.
-// No script is written inline, so a strict Content-Security-Policy can
-// let them run by their address. The news feed is named too, so a feed
-// reader given any page's address finds it; like the canonical link,
-// it names an address, so it takes a `string` and is written whole.
+// What every page shares:
+//
+// - The document around it, its favicon, and the stylesheet.
+// - The two fonts, preloaded so they arrive with the stylesheet:
+//   Archivo for the headings, and Myna for the code. Most pages show
+//   code near the top, and without the preload it moves when Myna loads.
+// - Prism, then the Skate grammar. Both scripts are deferred and run in
+//   order. Prism then colours every code block marked with a language.
+//   No script is inline, so a strict Content-Security-Policy can allow
+//   them by their address.
+// - A link to the news feed, so a feed reader finds it from any page's
+//   address. As with the canonical link, the `href` is only an address,
+//   so it takes a `string`. It's the whole address, with the host.
 constant page = Page.create(favicon = mark.path)
     .addStylesheet(stylesheet.path)
     .addToHead(preloadFont(headingFont))
@@ -41,14 +44,15 @@ constant page = Page.create(favicon = mark.path)
     .addScript(prism.path)
     .addScript(grammar.path);
 
-// `'page'` for the link to the page being read, which is marked, and
-// `null`, which leaves the attribute out, for any other.
+// The value of `aria-current` for a link in the top bar: `'page'` for
+// the current page, and `null`, which leaves the attribute out, for any
+// other.
 constant markCurrent = (current: boolean): string | null => (current) ? 'page' : null;
 
-// The page at `path`'s address, for a link preview and as its canonical
-// link, whole, as production serves it: `www.`, since the bare domain
-// only redirects. A canonical link only names the address, so it takes
-// a `string` as `<a href>` does.
+// The whole address of the page at `path`, for a link preview and for
+// its canonical link. It's the production address, with `www.`, because
+// the bare domain only redirects. A canonical link only names an
+// address, so it takes a `string`, as `<a href>` does.
 constant renderAddress = (path: string): Html => {
     constant canonical = `{address}{path}`;
     return html`
@@ -57,9 +61,9 @@ constant renderAddress = (path: string): Html => {
 };
 
 // The footer: the copyright notice, the release, and its licences, then
-// the source, the issues, and the release's changelog. The licences and
-// the changelog are linked at the release's tag, so they stay the ones
-// this release came with.
+// the source, the issues, and the release's changelog. The links to the
+// licences and the changelog use the release's tag, so they always show
+// this release's versions.
 constant renderFooter = (site: Site): Html => {
     constant atTag = `{repository}/blob/v{site.release.version}`;
     return html`<footer class="foot"><span>© 2026 The Skate authors · Skate {site.release.minor} · <a href="{atTag}/LICENSE-MIT">MIT</a> or <a href="{atTag}/LICENSE-APACHE">Apache-2.0</a></span><a href="{repository}">Source</a><a href="{repository}/issues">Issues</a><a href="{atTag}/CHANGELOG.md">Changelog</a></footer>`;
@@ -69,15 +73,18 @@ constant renderFooter = (site: Site): Html => {
 /// post, `'website'` for any other page.
 export type Kind = 'website' | 'article';
 
-/// `body` in the layout, as a whole HTML document, at `path` on the
-/// site, or `null` for a page with no address of its own, such as a
-/// missing page. The document's title is `title` followed by
-/// ` · Skate`, unless `suffixed` is `false`, for a title that already
-/// names Skate as a sentence. Its Open Graph tags give a link preview
-/// (Mastodon's, Slack's, and the like) `title` alone, since the preview
-/// names the site itself, the description, the kind, and the page's
-/// address in production. There's no picture yet, so the preview is
-/// the small `summary` card.
+/// `body` in the layout, as a whole HTML document. `path` is the page's
+/// path on the site, or `null` for a page with no address of its own,
+/// such as a missing page.
+///
+/// The document's title is `title` followed by ` · Skate`. If the title
+/// already names Skate, set `suffixed` to `false`.
+///
+/// The Open Graph tags are for link previews, such as those of Mastodon
+/// and Slack. They give the title, the description, the kind, and the
+/// page's production address. The title has no suffix there, because a
+/// preview shows the site's name separately. There's no picture yet, so
+/// the preview is the small `summary` card.
 export constant renderPage = (
     site: Site,
     section: Section,

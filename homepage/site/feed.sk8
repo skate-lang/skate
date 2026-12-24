@@ -17,7 +17,7 @@ export constant feedAddress = `{address}{feedPath}`;
 /// The feed's title, which a reader lists it by.
 export constant feedTitle = 'Skate news';
 
-/// News with no post, which has no day to say it was last updated.
+/// The news has no posts, so the feed has no day for its last update.
 export type FeedEmpty extends Error = {
     getter message: string = (self) =>
         `news/posts.toml lists no posts, but the feed's updated date is its newest post's day: add a post`,
@@ -27,8 +27,8 @@ export type FeedEmpty extends Error = {
 constant toAtomTime = (date: string): string => `{date}T00:00:00Z`;
 
 // One post. Its id is its address, which never changes. Its text is
-// HTML, which an `xml` template shows escaped, as `type="html"` wants;
-// a reader resolves a link in it such as `/install` against the feed's
+// HTML. The `xml` template escapes it, as `type="html"` needs. A reader
+// resolves a link in the text, such as `/install`, against the feed's
 // own address, as a browser does on the post's page.
 constant renderEntry = (post: Post): Xml => xml`
   <entry>
@@ -41,10 +41,11 @@ constant renderEntry = (post: Post): Xml => xml`
     <content type="html">{post.body}</content>
   </entry>`;
 
-/// The feed of `posts`, newest first as `buildNews` gives them, as the
-/// bytes to serve: its `id` and `self` link are its own address, its
-/// `alternate` link the News page, and it was last updated on the
-/// newest post's day. A `FeedEmpty` when there's no post.
+/// The feed of `posts`, as the bytes to serve. `posts` is in the order
+/// that `buildNews` gives, newest first. The feed's `id` and `self` link
+/// are its own address, and its `alternate` link is the News page. Its
+/// `updated` date is the newest post's day. With no posts, it fails with
+/// a `FeedEmpty`.
 export constant buildFeed = (posts: Post[]): Result<bytes, Error> => {
     constant newest = posts[0] ?? fail FeedEmpty({});
     constant feed = xml`<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">

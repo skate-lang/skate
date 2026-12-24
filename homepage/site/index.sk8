@@ -2,9 +2,9 @@
 // `.sk8r` is the whole site: the stylesheet, the fonts, the mark and
 // the top band's drawing from `assets/`, the news and its feed from
 // `news/`, and the code snippets from the examples app in `examples/`
-// and the code `skate check` refuses, in `examples/refused/`. It's
-// built once, as the program loads; each request finds its page and
-// puts it in the layout.
+// and the code `skate check` refuses, in `examples/refused/`. The site
+// is built once, when the program loads. Each request finds its page
+// and puts it in the layout.
 
 import @skate.crypto [hash];
 import @skate.embed [EmbeddedFile, embedFile, embedFiles];
@@ -50,15 +50,14 @@ constant snippets = try buildSnippets(
         ExampleFile({ path: file.path.slice('examples/'.length), text: readText(file) })),
 );
 
-// The news as an Atom feed, made once, here, as the posts are: a
-// mistake in it stops the program loading rather than a reader's
-// request.
+// The news as an Atom feed. It's made once, when the program loads, so
+// a mistake in it stops the load and not a reader's request.
 constant feed = try buildFeed(posts);
 
-// The feed's ETag, worked out as `setFile` works out an embedded file's
-// (which only an embedded file gets): the first 16 bytes of its
-// SHA-256, in hexadecimal and quotes, so a reader that has this version
-// is told so with a 304 rather than sent it again.
+// The feed's ETag: the first 16 bytes of its SHA-256, in hexadecimal
+// and quotes. `setFile` calculates the same for an embedded file, but
+// the feed isn't one. A reader that has this version gets a 304, not
+// the feed again.
 constant feedTag = `"{hash(feed, 'sha256').slice(0, 16).toHex()}"`;
 
 // Whether an `If-None-Match` header names `tag`, compared as RFC 9110
@@ -97,9 +96,9 @@ constant handleNews = (
     context: Site,
 ): Result<Response, Error> => ok(response.setHtml(renderNews(context)));
 
-// The feed is the served site's, whatever `context` a test gives. A
-// reader asks again each time (`no-cache`), and one whose copy carries
-// the feed's ETag gets `304 Not Modified` with no body.
+// This serves the real site's feed, even if a test gives another
+// `context`. A reader asks again each time (`no-cache`). If its copy has
+// the feed's ETag, it gets `304 Not Modified` with no body.
 constant handleFeed = (
     request: Request,
     response: Response,
@@ -141,19 +140,19 @@ constant routes = Routes.create(Site)
     .add('GET', '/news/:id', handlePost)
     .finish();
 
-// What every answer says about itself, a page, a file, or the missing
-// page alike. The pages load only the site's own stylesheet, scripts,
-// fonts, and pictures, with no inline script or style, and post no
-// form, so the policy allows nothing else; no other site may frame
-// them. The referrer policy is the browsers' default, written so it's
-// stated.
+// The security headers of every response: a page, a file, or the
+// missing page. The pages load only the site's own stylesheet, scripts,
+// fonts, and pictures. They have no inline script or style, and send no
+// form, so the policy allows nothing else. No other site can show them
+// in a frame. The referrer policy is the browsers' default, written
+// here so that it's visible.
 constant securityPolicy = `default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 /// Answers one request from `context`: the site built from the embedded
-/// files when served, or one a test builds. A request to the bare
-/// domain goes on, permanently, to the same path and query at `www.`,
-/// so each page has one address. An address with no page gets the
-/// missing page, in the layout, with a 404.
+/// files, or one that a test builds. A request to the bare domain gets a
+/// permanent redirect to the same path and query at `www.`, so each page
+/// has one address. An address with no page gets the missing page, in
+/// the layout, with a 404.
 export constant respond = (request: Request, response: Response, context: Site): Response => {
     constant headed = response.setHeader(
         'content-security-policy',

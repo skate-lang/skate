@@ -1,7 +1,7 @@
-//! The news: each post a Markdown file in `news/`, listed in
-//! `news/posts.toml` with its title, the day it was posted and a line
-//! for the list. The list is shown newest first, whatever the order of
-//! the file; posts of the same day keep its order.
+//! The news. Each post is a Markdown file in `news/`. `news/posts.toml`
+//! lists it, with its title, the day it was posted, and a summary for
+//! the list. The page shows the newest post first, whatever the order in
+//! the file. Posts of the same day keep the file's order.
 
 import @skate.html [Html];
 import @skate.markdown [listHeadings, renderMarkdown];
@@ -30,7 +30,7 @@ export type PostMissing extends Error = {
 export type PostUnlisted extends Error = {
     name: string,
     getter message: string = (self) =>
-        `news/{self.name} isn't listed in news/posts.toml: add a [[posts]] entry with its id, title, date and summary, or remove the file`,
+        `news/{self.name} isn't listed in news/posts.toml: add a [[posts]] entry with its id, title, date, and summary, or remove the file`,
 };
 
 /// Two entries of `posts.toml` with one id.
@@ -71,7 +71,7 @@ constant months = [
     'December',
 ];
 
-// The year, month and day of `date`, `YYYY-MM-DD`, or `null` when it
+// The year, month, and day of `date`, `YYYY-MM-DD`, or `null` when it
 // isn't one.
 constant readDay = (date: string): integer[] | null => {
     constant parts = date.split('-');
@@ -126,8 +126,9 @@ export constant buildNews = (listing: string, files: PostFile[]): Result<Post[],
                 title: entry.title,
                 date: entry.date,
                 summary: entry.summary,
-                // The site's own text: its `{#id}`s are the anchors
-                // links to a post use, and its links are ours.
+                // The text is the site's own, so its links need no
+                // `rel`, and its `{#id}`s need no prefix: links to a
+                // post use them as anchors.
                 body: renderMarkdown(text, idPrefix = '', linkRel = ''),
             }),
         );
