@@ -439,12 +439,16 @@ struct Open {
 
 /// Held by a connection while it's open.
 struct Guard {
-    _open: Arc<()>,
+    open: Option<Arc<()>>,
     ended: Arc<tokio::sync::Notify>,
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
+        // Given up before the waiters are woken, so they count this
+        // connection gone. Fields drop only after `drop` returns: a
+        // waiter woken first counts it, waits again, and is never woken.
+        self.open.take();
         self.ended.notify_waiters();
     }
 }
@@ -460,7 +464,7 @@ impl Open {
 
     fn guard(&self) -> (Guard, tokio::sync::watch::Receiver<bool>) {
         let guard = Guard {
-            _open: Arc::clone(&self.open),
+            open: Some(Arc::clone(&self.open)),
             ended: Arc::clone(&self.ended),
         };
         (guard, self.stopping.subscribe())
