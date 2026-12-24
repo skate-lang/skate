@@ -526,8 +526,8 @@ fn primary(p: &mut Parser<'_>) -> Option<CompletedMarker> {
     Some(m.complete(p, kind))
 }
 
-/// Calls, field access, indexing and null-safe access, applied to `lhs`.
-/// Calls, member reads and indexing after `lhs`, which starts at `start`.
+/// Applies calls, field access, indexing, and null-safe access to `lhs`,
+/// which starts at `start`.
 fn postfix(p: &mut Parser<'_>, mut lhs: CompletedMarker, start: usize) -> CompletedMarker {
     loop {
         lhs = match p.current() {
@@ -662,9 +662,9 @@ fn ends_expression(kind: SyntaxKind) -> bool {
     )
 }
 
-/// `(params): ReturnType => body`
-/// `(…) =>`, `(…): T =>`, or `(…) {` (a lambda missing its `=>`: a group
-/// followed by a block is never anything else).
+/// Whether a lambda starts here: `(…) =>`, `(…): T =>`, or `(…) {` (a
+/// lambda missing its `=>`, since a group followed by a block is never
+/// anything else).
 fn is_lambda(p: &Parser<'_>) -> bool {
     let Some(close) = p.matching_offset(0) else {
         return false;
@@ -992,7 +992,6 @@ fn ternary_follows(p: &Parser<'_>) -> bool {
     }
 }
 
-/// `(condition) ? then : else`
 /// `(condition) ? a : b`. `start` is where the condition begins.
 fn ternary(p: &mut Parser<'_>, condition: Parsed, start: usize, right_bp: u8) -> Parsed {
     let question = p.current_range();

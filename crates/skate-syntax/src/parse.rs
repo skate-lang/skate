@@ -80,16 +80,17 @@ impl Parse {
     /// The same dump **without the byte ranges**, which is what a
     /// snapshot of a tree wants.
     ///
-    /// A range makes every line below an edit differ: 23 changed lines
-    /// of source once moved 3,476 lines of one tree snapshot, and
-    /// 75-91% of the snapshot churn in a week of feature commits was
-    /// this and nothing else -- which makes "read every snapshot you
-    /// accept" impossible to actually do. Nothing is lost: that the
-    /// tree reproduces its source exactly is asserted inside `parse`
-    /// in debug builds and by the parser's garbage test, and span
-    /// *positions* are pinned where they are the thing under test --
-    /// in a diagnostic's labels, and in the parser corpus's error
-    /// half, which keeps using `debug_tree`.
+    /// With ranges, an edit to the source changes every line of the
+    /// snapshot below it: 23 changed lines of source once changed 3,476
+    /// lines of one tree snapshot. Nobody can read a diff of that size,
+    /// and every accepted snapshot has to be read.
+    ///
+    /// Leaving the ranges out loses no check. `parse` asserts in debug
+    /// builds that the tree reproduces its source exactly, and so does
+    /// the parser's test on generated fragments. Where positions are
+    /// what a test is about, they are still compared: in a diagnostic's
+    /// labels, and in the trees of the corpus's `err/` files, which use
+    /// `debug_tree`.
     pub fn debug_tree_without_ranges(&self) -> String {
         self.dump(false)
     }

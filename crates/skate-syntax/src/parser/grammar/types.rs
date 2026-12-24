@@ -102,10 +102,10 @@ fn primary_type(p: &mut Parser<'_>) -> Option<CompletedMarker> {
             let name = p.start();
             p.bump(IDENT);
             name.complete(p, NAME_REF);
-            // `opaque(s64)`: a name applied to types. Which names mean
-            // anything here is the checker's business, so the parser
-            // takes any of them and never learns the word -- which is
-            // also what lets `opaque` stay an ordinary imported name.
+            // `opaque(s64)`: a name applied to types. The parser accepts
+            // any name here, and the checker decides which ones have a
+            // meaning. So `opaque` isn't a keyword, and stays an ordinary
+            // imported name.
             if p.at(L_PAREN) {
                 type_args(p);
                 APPLIED_TYPE

@@ -1,10 +1,10 @@
 //! L0025: an item's position in a `for` over an array, kept by hand in
 //! a `mutable` counter, which `enumerate()` gives instead.
 //!
-//! The rule is drawn tightly, because a counter beside a loop is as
-//! often a tally (how many lines were read, how many offers printed) as
-//! a position, and a tally is what `mutable` is for. A counter is taken
-//! for the item's position only when all of these hold:
+//! The rule is narrow on purpose. A counter beside a loop is as often a
+//! total (how many lines were read, how many offers were printed) as a
+//! position, and `mutable` is the right way to keep a total. A counter
+//! is read as the item's position only when all of these hold:
 //!
 //! - it is declared `mutable name = <integer literal>;` (with or without
 //!   `: integer`), in the statement just before the `for`;
@@ -18,9 +18,10 @@
 //!
 //! When the step is the body's last statement and a `continue` of this
 //! loop comes before it, the counter falls behind the position after
-//! the first skipped item: that's said, with both meanings it could
-//! have had (every item's position, or a number for the items kept),
-//! and no rewrite is offered, since only the reader knows which.
+//! the first skipped item. The warning then gives both meanings that the
+//! counter could have (every item's position, or a number for the items
+//! kept). It offers no rewrite, since only the reader knows which one is
+//! meant.
 
 use std::ops::Range;
 

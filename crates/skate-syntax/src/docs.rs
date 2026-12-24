@@ -43,7 +43,8 @@ impl DocMarker {
 }
 
 /// The doc marker a comment token starts with, if any. Four slashes or
-/// more (`////`) is an ordinary comment, a rule of dashes for instance.
+/// more (`////`) start an ordinary comment, such as a line of slashes that
+/// divides a file.
 pub fn doc_marker(token: &SyntaxToken) -> Option<DocMarker> {
     if token.kind() != COMMENT {
         return None;

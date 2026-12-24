@@ -2,10 +2,11 @@
 //! return (Rust's `unconditional_recursion`, Clang's
 //! `-Winfinite-recursion`).
 //!
-//! The bar is no false positives: a call counts only when every way
-//! through the body reaches it before anything could leave. So any path
-//! that might return, fail, break out, panic or stop without the call
-//! keeps the function silent, even a path that looks wrong. A call in a
+//! The lint must have no false positives: a call counts only when every
+//! way through the body reaches it before anything could leave. So the
+//! lint reports nothing for a function with any path that might return,
+//! fail, break out, panic, or stop without the call, even a path that
+//! looks wrong. A call in a
 //! lambda's body doesn't count (the lambda may never run), nor one after
 //! `??` (the left side may give a value), nor one through another
 //! function.
