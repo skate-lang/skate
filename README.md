@@ -71,7 +71,12 @@ cargo test
 
 ## Installing
 
-`make` builds in release mode, and `make install` installs `skate` and
+Each release on GitHub has packages for x86_64 and arm64: a `.deb` for
+Debian 13 and Ubuntu 26.04, and an `.rpm` for RHEL 10 and its rebuilds,
+such as AlmaLinux 10 and Rocky Linux 10. The release's notes give the
+commands to install them.
+
+To build from source instead, `make` builds in release mode, and `make install` installs `skate` and
 every `skate-*` program side by side into `/usr/local/bin`:
 
 ```sh
@@ -156,16 +161,52 @@ on is written down as it lands. A release follows these steps in order.
     `docs.skate-lang.dev`, and Park at `packages.skate-lang.dev`; each
     site's `[profiles.production]` settings name its domains, its
     address, and the proxy on the same machine that visitors reach it
-    through. The server runs the tag's programs from a Debian package:
-    with the tag on GitHub,
-    `gh workflow run package.yml --ref vX.Y.0` builds it for arm64,
-    installs it on each system it's for, and keeps it with the run.
+    through. The server runs the tag's programs from the release's
+    Debian package.
+11. **The packages and the GitHub release.** Push `main` to GitHub
+    (`git push github`) and wait for its tests, then push the tag
+    (`git push github vX.Y.0`). Then
+    `gh workflow run package.yml --ref vX.Y.0` builds the `.deb` and the
+    `.rpm` for x86_64 and arm64 and installs each on every system it's
+    for. Once all of them have installed, it creates the tag's GitHub
+    release, with the packages, their `SHA256SUMS`, the commands to
+    install them, and the version's changelog section. It refuses a tag
+    that already has a release: to fix a release, make a new version.
 
 ### After
 
-11. **Announce it** where the project is followed, linking the news
+12. **Announce it** where the project is followed, linking the news
     post.
-12. **Close what the release finished** in the issue tracker.
+13. **Close what the release finished** in the issue tracker.
+
+### A patch release
+
+A patch release, `X.Y.Z`, fixes bugs in a released version and changes
+nothing a project has to act on. `make release` doesn't make one yet,
+so these steps are by hand:
+
+1. **The branch.** Released fixes go on the branch `X.Y`, made from
+   `vX.Y.0` the first time (`git switch -c X.Y vX.Y.0`). Cherry-pick
+   each fix from `main` onto it (`git cherry-pick -x`).
+2. **The version.** Set the workspace `version` in `Cargo.toml` to
+   `X.Y.Z`, and run `cargo update --workspace --offline` for
+   `Cargo.lock`. Set `homepage/release.toml`'s `version` to `X.Y.Z`
+   with `tagged = false`, as the tag doesn't exist yet, and the
+   homepage's tests that name the version.
+3. **The changelog.** Add `## X.Y.Z (YYYY-MM-DD)` above `## X.Y`, with
+   a line for each fix.
+4. **Commit and tag.** Commit "Release Skate X.Y.Z" on the branch, and
+   tag it `vX.Y.Z`. Run `make test` on it.
+5. **`main`.** Move the fixes' lines from `## X.(Y+1) (unreleased)` to
+   the same `## X.Y.Z` entry, above `## X.Y`. Set
+   `homepage/release.toml`'s `version` to `X.Y.Z`, with no `tagged`
+   line, and the homepage's tests to match.
+6. **Publish**, as steps 8, 10, and 11 above, with `vX.Y.Z`: push the
+   branch, the tag, and `main` to `origin`, push `main` and then the
+   tag to GitHub, and start the package run on the tag. GitHub runs
+   the tag's own `package.yml`, so a change to it reaches a patch
+   release only if it's cherry-picked onto the branch too. The
+   branch's docs folder stays as it was released.
 
 ### What `make release` refuses
 
