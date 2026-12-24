@@ -301,8 +301,8 @@ language as currently designed; this file lists what comes after it.
 - **Bulk queries.** A database function would prepare one query with open
   placeholders once, and run it for each set of values
   (`Sql<$Placeholders>` with `$Placeholders[]`). Its name, and whether the
-  rows run in one transaction, are open. Precedent: Python's
-  `executemany`, JDBC batches.
+  rows run in one transaction, are undecided. Python's `executemany` and
+  JDBC's batches do this.
 - **An array in a `sql` interpolation.** `WHERE id IN {ids}` (SQLite, as one
   placeholder per item) and `= ANY({ids})` (Postgres, as one array
   parameter). Reading a Postgres array into `T[]` is already built.
@@ -315,8 +315,8 @@ language as currently designed; this file lists what comes after it.
 - **Encrypted but unverified Postgres connections.** Refused for now:
   every `sslmode` but `disable` checks the certificate, and a private
   authority is named with `sslrootcert`.
-- **More of Redis.** Each of these waits for its trigger, given in
-  brackets:
+- **More of Redis.** We'd consider each of these if the need in brackets
+  came up:
   - `WATCH`, as `watch(keys)` before an atomic `sendPipeline` (a change
     that neither a script nor `SET … IFEQ` covers);
   - a helper that sends a script by its SHA-1 (a measured cost of sending
@@ -335,20 +335,20 @@ language as currently designed; this file lists what comes after it.
 - **A session save fenced by its lock.** `RedisBackend` could save only
   while the lock's key still holds this request's token, in one script.
   After a failover, a holder that lost the lock would then have its write
-  refused, not applied. Trigger: sessions used for something that a lost
-  update would seriously harm.
+  refused, not applied. We'd consider it if people keep something in
+  sessions that a lost update would seriously harm.
 - **A lock in the database.** `db.lock(key, wait)` on Postgres (advisory
   locks) would give `DatabaseBackend` a lock that holds across
   machines, as `RedisBackend`'s does. Until then, its lock is the
-  process's own. Trigger: sessions in Postgres behind more than one
-  `skate serve`.
+  process's own. We'd consider it if people keep sessions in Postgres
+  behind more than one `skate serve`.
 - **External parameter labels.** A parameter would have one name for
   callers and another for the body:
   `(piece: Piece, from as start: Square, to as end: Square) => …`,
   called as `move(piece, from = a2, to = a4)`. Named arguments make
   parameter names part of a function's interface, so labels would also let
-  you rename the local name without breaking callers. Precedent: Swift,
-  Gleam.
+  you rename the local name without breaking callers. Swift and Gleam have
+  this.
 - **Named constructors for the other map sources.** Today, the only
   conversion that builds a `Map` is from a record
   (`Map({ apple: 1.20 })`). `Map([[1, 'one'], [2, 'two']])` was removed
@@ -360,9 +360,8 @@ language as currently designed; this file lists what comes after it.
   second meaning for `Map(…)`: `Map.fromArrayPairs(pairs)`, from an array
   of two-item arrays, and `Map.fromRecords(entries)`, from an array of
   `{ key, value }` records. A map's entries iterate in that second shape,
-  so `Map.fromRecords` would round-trip. Owner's note when dropping the
-  pair form. Trigger: writing out `set` calls for a literal table becomes a
-  nuisance in real code.
+  so `Map.fromRecords` would round-trip. We'd consider them if writing out
+  `set` calls for a literal table becomes a nuisance in real code.
 - **A byte literal.** `b'89504e47'` or similar. Skate would check the hex
   when it compiles the file, so the literal needs no `?? panic(…)`. Today
   the only way to write a byte that isn't UTF-8 is
@@ -370,8 +369,8 @@ language as currently designed; this file lists what comes after it.
   that text. It was deliberately not built with the type, for two reasons:
   three tokenizers that the compiler knows (`sql`, `html`, templates) are
   already a lot, and the uses are few (file signatures, protocol frames,
-  crypto fixtures). Precedent: Python `b'…'`, Rust `b"…"`. Trigger:
-  `?? panic` on hex literals accumulating in tests.
+  crypto fixtures). Python (`b'…'`) and Rust (`b"…"`) have this. We'd
+  consider it if tests often need `?? panic` on hex literals.
 - **Typing an array by its length.** `string[3]`: items of one type, and a
   fixed length. The question came up while removing tuples, but this is
   *not* a substitute for them: a tuple types each position, and that is
@@ -379,24 +378,22 @@ language as currently designed; this file lists what comes after it.
   gives `T` and not `T | null`, which needs reasoning about literal indexes
   as well as the length in the type. The uses are few here: matrices, fixed
   buffers, and RGB triples, and `bytes` already covers fixed-size binary.
-  Precedent: Rust `[T; N]`, Zig `[N]T`. Go has them too, but Go code mostly
-  uses slices. Trigger: a real case that the `T | null` from indexing makes
-  awkward.
+  Rust (`[T; N]`) and Zig (`[N]T`) have this. Go has it too, but Go code
+  mostly uses slices. We'd consider it for a real case that the `T | null`
+  from indexing makes awkward.
 - **Generators (`yield`).** A function that suspends to produce values, so
   that a user can write a lazy iterator in Skate. The suspended frame
   holds the state, so this needs no reference-identity feature.
 
-  Generators were rejected as the *foundation* for lazy iterators (decision
-  batch 7 #11), because the pull interface gives lazy iterators without a
-  new compiler feature. Also, Skate blocks, so one `Iterator<T>` serves
-  both a DB stream that waits and a `map` that doesn't, where async
-  languages must maintain two protocols. Generators would only make an
-  iterator easier to write.
+  Generators were rejected as the *foundation* for lazy iterators, because
+  the pull interface gives lazy iterators without a new compiler feature.
+  Also, Skate blocks, so one `Iterator<T>` serves both a DB stream that
+  waits and a `map` that doesn't, where async languages must maintain two
+  protocols. Generators would only make an iterator easier to write.
 
-  Note for whoever considers this again: generators are **not** async
-  functions and colour nothing, so they break no decided row. But frame
-  suspension is how async arrived in Python, JavaScript, and C#, which is a
-  reason for care. `yield` is not a reserved word, so adopting this would
+  Generators are **not** async functions: a function that calls one doesn't
+  have to change. But frame suspension is how async arrived in Python,
+  JavaScript, and C#, which is a reason for care. `yield` is not a reserved word, so adopting this would
   break code that uses it as a name.
 - **An expression form for "same type, one field changed".** A spread
   gives a structural type by design, so it can't keep a named type or a
@@ -408,8 +405,8 @@ language as currently designed; this file lists what comes after it.
   `with`-style member on records (C# 9's `person with { Name = name }`,
   Kotlin's `copy`, OCaml's `{ r with field = v }`). The other is row
   polymorphism, which would also let a generic function return the caller's
-  concrete type. Trigger: real code that needs this and finds only the
-  mutable copy. See the decided row *Spread from a subtype*.
+  concrete type. We'd consider one if real code needs this and finds only
+  the mutable copy.
 - **Field defaults in type declarations.**
   `type Settings = { theme: string = 'light', pageSize: integer = 20 };`,
   so that `Settings({ pageSize: 50 })` fills in the missing fields.
