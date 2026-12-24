@@ -33,7 +33,7 @@ describe('the homepage', () => {
         }
     });
     test('names its release from release.toml, which skate.toml\'s skate line matches', () => {
-        assertEqual(site.release.version, '0.4.0');
+        assertEqual(site.release.version, '0.4.1');
         assertEqual(site.release.minor, '0.4');
         constant project = Toml.decode(
             type { project: { skate: string } },
@@ -147,8 +147,8 @@ describe('the homepage', () => {
     test('gives the install steps for the release, from its tag', () => {
         constant text = readText(get('/install'));
         assert(text.contains('<title>Install Skate 0.4</title>'));
-        assert(text.contains('git clone --branch v0.4.0 https://github.com/skate-lang/skate.git'));
-        assert(text.contains('skate --version      # skate 0.4.0'));
+        assert(text.contains('git clone --branch v0.4.1 https://github.com/skate-lang/skate.git'));
+        assert(text.contains('skate --version      # skate 0.4.1'));
     });
     test('lists the news and serves a post', () => {
         constant list = readText(get('/news'));

@@ -9,8 +9,15 @@ do for you.
 
 ## 0.5 (unreleased)
 
-### Other changes
+Nothing yet.
 
+## 0.4.1 (2026-12-24)
+
+Nothing to do by hand: 0.4.1 fixes two bugs in 0.4.0 and adds packages.
+
+- **Packages for Linux**, on the release's GitHub page: a `.deb` for
+  Debian 13 and Ubuntu 26.04, and an `.rpm` for RHEL 10 and its
+  rebuilds, each for x86_64 and arm64.
 - **The server stops as soon as its last connection closes.** It could
   miss that moment and wait for the whole `shutdown_timeout` before it
   stopped, and then warn that 0 connections were still open.
