@@ -14,7 +14,12 @@ do for you.
 - **The server stops as soon as its last connection closes.** It could
   miss that moment and wait for the whole `shutdown_timeout` before it
   stopped, and then warn that 0 connections were still open.
-
+- **A WebSocket's or event stream's `onOpen` never sees what the
+  request that opened it made**, such as a `ConnectionGroups` put in
+  the context. The request now ends before the server holds the
+  connection. If `onOpen` started on another worker before the request
+  ended, it could still find those values, where it should get an
+  error; the request's locks and files are also given back first.
 
 ## 0.4 (2026-12-23)
 
