@@ -54,7 +54,7 @@ export constant app = Application.create(onRequest = respond, context = Context(
 ";
 
 /// The server calls `onRequest` with the context the app holds, the
-/// request and the seed response, and sends what it returns.
+/// request and the initial response, and sends what it returns.
 #[test]
 fn on_request_is_called_with_the_apps_context() {
     let (_dir, built) = project(&GREETING.replace("GREETING", "hello"));
@@ -69,15 +69,15 @@ fn on_request_is_called_with_the_apps_context() {
         Vec::new(),
         skate_std::http::Arrival::default(),
     );
-    let seed = skate_std::http::seed(run.vm());
-    let response = run.on_request(app, request, seed).unwrap();
+    let initial = skate_std::http::initial_response(run.vm());
+    let response = run.on_request(app, request, initial).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);
     assert_eq!(sent.status, 200);
     assert_eq!(&sent.body[..], b"hello /visitors");
 }
 
 /// An `onRequest` that leaves off the context is called as the server
-/// calls any: with the request, the seed response and the context, the
+/// calls any: with the request, the initial response and the context, the
 /// last dropped. The nearest wrong answer, the arguments passed in the
 /// old order, would hand it the context as its request.
 #[test]
@@ -101,8 +101,8 @@ export constant app = Application.create(
         Vec::new(),
         skate_std::http::Arrival::default(),
     );
-    let seed = skate_std::http::seed(run.vm());
-    let response = run.on_request(app, request, seed).unwrap();
+    let initial = skate_std::http::initial_response(run.vm());
+    let response = run.on_request(app, request, initial).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);
     assert_eq!(sent.status, 200);
     assert_eq!(&sent.body[..], b"hello /visitors");

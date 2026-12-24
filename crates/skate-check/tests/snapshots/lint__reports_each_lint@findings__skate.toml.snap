@@ -348,7 +348,7 @@ warning[L0025]: `number` is kept by hand as each item's position: use `text.spli
     │             ━━━━━━ counted by hand
 169 │     for (constant line in text.split('\n')) {
 170 │         number += 1;
-    │         ──────────── stepped once a round
+    │         ──────────── stepped once in each iteration
     │
     ╰ note: `enumerate()` gives each item with its index, counted from 0, so the position always matches the item, and the loop needs no `mutable` outside it. `number` is `index + 1` where it's read.
 help: loop over `text.split('\n').enumerate()` and read `index + 1` for `number`
@@ -365,12 +365,12 @@ warning[L0025]: `at` falls behind each item's position after a `continue`: use `
     │             ━━ counted by hand
 180 │     for (constant line in rows) {
 181 │         continue if (line == 'bb');
-    │         ──────── leaves the round before `at += 1`
+    │         ──────── leaves the iteration before `at += 1`
 182 │         shown.push(`{at}: {line}`);
 183 │         at += 1;
-    │         ──────── stepped once a round
+    │         ──────── stepped once in each iteration
     │
-    ├ note: A round that ends at the `continue` never reaches `at += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does.
+    ├ note: An iteration that ends at the `continue` never reaches `at += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does.
     ╰ help: for each item's position, loop over `for (constant { index, item as line } in rows.enumerate())` and read `index` for `at`; to number only the items that aren't skipped, filter them first: `for (constant { index, item as line } in rows.filter((line) => line != 'bb').enumerate())`
 
 warning[L0003]: the `integer[]` that `sort` returns isn't used

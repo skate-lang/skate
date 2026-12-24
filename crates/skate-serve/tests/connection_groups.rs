@@ -462,6 +462,6 @@ fn groups_a_request_made_are_gone_when_it_ends() {
     let mut client = server.connect("/fresh");
     assert_eq!(client.closed(), 1011);
     server.wait_for(
-        "GET /fresh: the WebSocket's `onOpen` failed: these `ConnectionGroups` were made by a run that has ended, or by a version of the program that has been released: make them at the top level and pass them in the context, where every run reaches the same ones",
+        "GET /fresh: the WebSocket's `onOpen` failed: these `ConnectionGroups` were made by a run that has ended, or by a version of the program that a reload replaced: make them at the top level and pass them in the context, where every run reaches the same ones",
     );
 }

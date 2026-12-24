@@ -1,5 +1,5 @@
 //! A file the program opens belongs to the run that opened it: what a
-//! writer holds back is written when the run ends, a file used after
+//! writer buffered is written when the run ends, a file used after
 //! `close` stops the run naming where it was closed, and closing twice
 //! does nothing. The rest of `@skate.io`'s files, which a case can
 //! show by its result, is `corpus/features/files`; each test's own
@@ -10,7 +10,7 @@ use skate_vm::Limits;
 
 const SOURCE: &str = r#"import @skate.io [FileReader, FileWriter];
 
-// Writes less than the writer holds back, and neither flushes nor closes.
+// Writes less than the writer buffers, and neither flushes nor closes.
 export constant leaveOpen = (): void => {
     constant file = FileWriter.open('left.txt', 'create') ?? panic('opened');
     file.write(bytes('held back')) ?? panic('written');

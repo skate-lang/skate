@@ -173,7 +173,7 @@ impl EventReply {
 impl Response {
     /// A response the server writes itself, rather than one the app's
     /// `onRequest` returned: it carries `X-Content-Type-Options:
-    /// nosniff`, as the seed response `onRequest` is given does.
+    /// nosniff`, as the initial response `onRequest` is given does.
     pub fn own(status: u16, content_type: &str, body: Vec<u8>) -> Response {
         Response {
             status,
@@ -362,9 +362,9 @@ pub const SPREAD: Duration = Duration::from_secs(10);
 /// the last request running on it has ended.
 pub struct Current {
     handler: ArcSwap<Box<dyn Handler>>,
-    /// Each worker's bell, rung when the handler is replaced so that an
+    /// Notifies each worker when the handler is replaced, so that an
     /// idle worker [`settle`](Handler::settle)s at once.
-    bells: Mutex<Vec<crossbeam_channel::Sender<()>>>,
+    replaced: Mutex<Vec<crossbeam_channel::Sender<()>>>,
     /// Where tasks go: the pool once it's started, and until then a list
     /// it takes them from as it starts.
     tasks: Mutex<Tasks>,
@@ -465,7 +465,7 @@ impl Current {
     pub fn new(handler: Box<dyn Handler>) -> Arc<Current> {
         Arc::new(Current {
             handler: ArcSwap::from_pointee(handler),
-            bells: Mutex::new(Vec::new()),
+            replaced: Mutex::new(Vec::new()),
             tasks: Mutex::new(Tasks::default()),
             connections: Mutex::new(None),
         })
@@ -585,11 +585,11 @@ impl Current {
     /// running on it have let go of it.
     pub fn replace(&self, handler: Box<dyn Handler>) -> Arc<Box<dyn Handler>> {
         let old = self.handler.swap(Arc::new(handler));
-        let mut bells = self.bells.lock().unwrap_or_else(|e| e.into_inner());
+        let mut workers = self.replaced.lock().unwrap_or_else(|e| e.into_inner());
         // A worker that has stopped has dropped its end: forgotten here.
-        bells.retain(|bell| {
+        workers.retain(|worker| {
             !matches!(
-                bell.try_send(()),
+                worker.try_send(()),
                 Err(crossbeam_channel::TrySendError::Disconnected(()))
             )
         });
@@ -600,14 +600,14 @@ impl Current {
         self.handler.load_full()
     }
 
-    /// A worker's bell: it rings once for any number of replacements
-    /// since the worker last heard it.
-    fn bell(&self) -> crossbeam_channel::Receiver<()> {
-        let (ring, bell) = crossbeam_channel::bounded(1);
-        self.bells
+    /// What tells a worker that the handler was replaced: one
+    /// notification for any number of replacements since its last.
+    fn notify_replaced(&self) -> crossbeam_channel::Receiver<()> {
+        let (notifier, replaced) = crossbeam_channel::bounded(1);
+        self.replaced
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .push(ring);
-        bell
+            .push(notifier);
+        replaced
     }
 }

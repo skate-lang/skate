@@ -216,7 +216,7 @@ async fn change(
     }
     // What came while `LISTEN` was on its way was on channels already
     // live, so it goes first; then each new channel is live, and one
-    // that has missed some has its `onMissed` put in its lane.
+    // that has missed some has its `onMissed` put in its queue.
     arrived(link, heard);
     if let Some(server) = server() {
         let ready: Vec<_> = {
@@ -231,7 +231,7 @@ async fn change(
     Ok(())
 }
 
-/// Each notification heard, into the lanes of its channel on this
+/// Each notification heard, into the queues of its channel on this
 /// database: the channel is named as Postgres sends it, which is as it
 /// was listened to.
 fn arrived(link: &Link, heard: Vec<Notification>) {

@@ -63,7 +63,7 @@
   pid file       /run/chat/chat.pid
   workers        8 (3 busy), 0 requests waiting
   connections    3412 open of 10000 (3398 WebSocket, 14 event streams)
-  groups         212 (3398 members), 9 connections closed for falling behind since start
+  groups         212 (3398 members), 9 connections closed since start because their buffer was full
   timers         14 waiting
   subscriptions  2
   counted        3s ago, at 2026-11-16T09:13:04Z

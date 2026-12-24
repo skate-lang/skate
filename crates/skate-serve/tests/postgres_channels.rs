@@ -628,7 +628,7 @@ fn free_port() -> u16 {
     listener.local_addr().unwrap().port()
 }
 
-/// Gives a lane time to run what it would have run, before asserting it
+/// Gives a queue time to run what it would have run, before asserting it
 /// didn't.
 fn settle() {
     std::thread::sleep(Duration::from_millis(300));
@@ -968,7 +968,7 @@ fn wait_for_answer(server: &Server, target: &str, expected: &str) {
 /// (`examples/backoffice`), served by two processes on one
 /// database. An `UPDATE` typed into `psql` changes the flags in both,
 /// through the trigger, with nothing in Skate on the sending side. An
-/// order placed in A queues a job, which is worked at once (well before
+/// order placed in A queues a job, which is run at once (well before
 /// the minute's sweep) by exactly one of them, and the order was placed
 /// with the flags the process held in memory.
 #[test]
@@ -1000,7 +1000,7 @@ fn the_back_office_runs_in_two_processes() {
     while a.lines("worked job ").is_empty() && b.lines("worked job ").is_empty() {
         assert!(
             started.elapsed() < WAIT,
-            "no job worked:\n{}\n{}",
+            "no job ran:\n{}\n{}",
             a.log(),
             b.log()
         );
@@ -1018,7 +1018,7 @@ fn the_back_office_runs_in_two_processes() {
 
 /// The progress bar of the guide `guides/progress`
 /// (`examples/progress`), served by two processes on one database, a
-/// page's stream open on each. An import's three batches are worked by
+/// page's stream open on each. An import's three batches are processed by
 /// whichever process takes each, and both pages are sent the same
 /// figures, in the order they were reached: each batch's figure is
 /// published inside its transaction, so Postgres delivers them in the

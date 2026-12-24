@@ -1955,9 +1955,10 @@ fn answers_head_without_a_body() {
 }
 
 /// Every response tells the browser not to guess a content type: one
-/// `onRequest` returns (from the seed it was handed), a panic's 500, and one
-/// the server writes before `onRequest` runs (413). A handler that removes the
-/// header sends none: the seed is a plain container, not a rule.
+/// `onRequest` returns (from the initial response it was given), a panic's
+/// 500, and one the server writes before `onRequest` runs (413). A handler
+/// that removes the header sends none: the initial response is a plain
+/// container, not a rule.
 #[test]
 fn every_response_says_not_to_sniff() {
     let dir = tempfile::tempdir().unwrap();

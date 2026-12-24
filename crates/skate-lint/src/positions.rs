@@ -10,7 +10,7 @@
 //!   `: integer`), in the statement just before the `for`;
 //! - the `for` goes over an array;
 //! - one statement of the loop's body, its first or its last, is
-//!   `name += 1;`, with no postfix `if`, so it runs once every round
+//!   `name += 1;`, with no postfix `if`, so it runs once every iteration
 //!   that reaches it;
 //! - nothing else assigns it;
 //! - the body reads it, so it's used as the position;
@@ -85,7 +85,7 @@ fn counter(analysis: &Analysis, file: FileId, text: &str, stmt: &SyntaxNode) -> 
         },
     )
     .primary(span(file, found.declared.clone()), "counted by hand")
-    .secondary(span(file, step_range.clone()), "stepped once a round");
+    .secondary(span(file, step_range.clone()), "stepped once in each iteration");
     let offset = found.start + u64::from(found.first);
     let position = if offset == 0 {
         "index".to_string()
@@ -114,8 +114,8 @@ fn counter(analysis: &Analysis, file: FileId, text: &str, stmt: &SyntaxNode) -> 
         };
         return Some(
             diagnostic
-                .secondary(span(file, trimmed_range(&skipped)), format!("leaves the round before `{name} += 1`"))
-                .note(format!("A round that ends at the `continue` never reaches `{name} += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does."))
+                .secondary(span(file, trimmed_range(&skipped)), format!("leaves the iteration before `{name} += 1`"))
+                .note(format!("An iteration that ends at the `continue` never reaches `{name} += 1`, so each item after a skipped one gets the position of the one before it. `enumerate()` gives every item its index, counted from 0, whatever the body does."))
                 .help(format!(
                     "for each item's position, loop over `{}` and read `{position}` for `{name}`; to number only the items that aren't skipped, {numbered}",
                     header(&items)
@@ -332,7 +332,7 @@ fn assigned_root(target: &SyntaxNode) -> Option<SyntaxNode> {
     }
 }
 
-/// The `continue`s in `body` that leave this loop's round: not those of
+/// The `continue`s in `body` that leave this loop's iteration: not those of
 /// a loop inside it.
 fn own_continues(body: &SyntaxNode) -> Vec<SyntaxNode> {
     body.descendants()

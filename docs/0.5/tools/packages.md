@@ -22,7 +22,7 @@ capabilities = ['network']
 
   Opening a database with `Database.configure` needs both `network` and `files`, because its URL decides which one it uses.
 
-  A package needs no capability to use a value that the app gives it, such as a `Database` that the app configured. It also needs none to write to standard output or error (`print`, `stdout`, `stderr`), which reaches no file, network, or secret. A package that needs no capability is **pure**. This is sound because only the standard library may declare a `native`: a package has no other way to reach the machine.
+  A package needs no capability to use a value that the app gives it, such as a `Database` that the app configured. It also needs none to write to standard output or error (`print`, `stdout`, `stderr`), which reaches no file, network, or secret. This is sound because only the standard library may declare a `native`: a package has no other way to reach the machine.
 
 A project lists what it uses in `[dependencies]`. Each entry has one exact version (the tag `v1.4.0`) or one full commit, and the capabilities that the project grants:
 

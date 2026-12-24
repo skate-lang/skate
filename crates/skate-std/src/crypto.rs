@@ -307,7 +307,7 @@ fn verify_password(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 
 /// The first byte of what `encrypt` writes: AES-256-GCM under a key
 /// derived for the context, a 12-byte IV from the module, the tag last.
-const SEALED_V1: u8 = 1;
+const ENCRYPTED_V1: u8 = 1;
 const KEY_LENGTH: usize = 32;
 const IV_LENGTH: usize = 12;
 const TAG_LENGTH: usize = 16;
@@ -396,7 +396,7 @@ fn encrypt(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         .seal_in_place_append_tag(Aad::from(context.as_bytes()), &mut data)
         .map_err(|_| panic("encrypting failed"))?;
     let mut out = Vec::with_capacity(1 + IV_LENGTH + data.len());
-    out.push(SEALED_V1);
+    out.push(ENCRYPTED_V1);
     out.extend_from_slice(nonce.as_ref());
     out.extend_from_slice(&data);
     Ok(Value::bytes(out))
@@ -408,7 +408,7 @@ fn decrypt(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let sealed = bytes_arg(vm, args, 1)?;
     let context = text_arg(vm, args, 2);
     let refused = |vm: &Vm<'_>| Ok(failure(vm, "InvalidCiphertext", &[]));
-    if sealed.len() < 1 + IV_LENGTH + TAG_LENGTH || sealed[0] != SEALED_V1 {
+    if sealed.len() < 1 + IV_LENGTH + TAG_LENGTH || sealed[0] != ENCRYPTED_V1 {
         return refused(vm);
     }
     let Ok(nonce) = Nonce::try_assume_unique_for_key(&sealed[1..=IV_LENGTH]) else {

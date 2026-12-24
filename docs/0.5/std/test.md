@@ -48,7 +48,7 @@ of its own: `app.onRequest(request, createResponse(), mine)` and
 [`@skate.http.Request.create`](http.md#Request.create), as a program builds one to send.
 `Request.create('GET', '/users?page=2')` takes the path apart as the
 server does (a `query`, headers, and a body are optional
-parameters). [`createResponse`](#createResponse) gives the seed response with the
+parameters). [`createResponse`](#createResponse) gives the initial response with the
 server's defaults. `onRequest` returns its response, so the test
 reads it directly:
 
@@ -273,7 +273,7 @@ both and, for records, the fields that differ.
 constant createResponse = (): Response
 ```
 
-The seed response that the server would give `onRequest`, with the
+The initial response that the server would give `onRequest`, with the
 same defaults. A test and the server get it in the same way.
 
 ### readLog {#readLog}

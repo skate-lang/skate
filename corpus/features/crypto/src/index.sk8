@@ -109,7 +109,7 @@ export constant main = (): {
         checked('Correct Horse', fewer),
         checked('Correct Horse', hashPassword(Secret.create('Correct Horse'))),
     ].join(' ');
-    // Sealed twice, the bytes differ; each is 1 + 12 + 6 + 16 = 35 long.
+    // Encrypted twice, the bytes differ; each is 1 + 12 + 6 + 16 = 35 long.
     constant sealed = key.encrypt(bytes('secret'), 'users/1');
     constant again = key.encrypt(bytes('secret'), 'users/1');
     constant different = (sealed == again) ? 'the same' : 'different';

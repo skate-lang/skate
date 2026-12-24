@@ -433,7 +433,7 @@ struct Open {
     stopping: tokio::sync::watch::Sender<bool>,
     /// One per connection open: the strong count, less this one.
     open: Arc<()>,
-    /// Rung as each connection ends.
+    /// Notified as each connection ends.
     ended: Arc<tokio::sync::Notify>,
 }
 
@@ -536,7 +536,7 @@ fn connection<S>(
     // back first.
     let place: Place = Arc::new(Mutex::new(Some(place)));
     let holding = Arc::clone(&place);
-    // Rung by an event stream whose client has stopped reading: hyper
+    // Notified by an event stream whose client has stopped reading: hyper
     // owns the socket, and only dropping the connection closes it.
     let abort = Arc::new(tokio::sync::Notify::new());
     let aborting = Arc::clone(&abort);

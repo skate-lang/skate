@@ -1662,11 +1662,11 @@ impl Handler for Program {
         );
         run.vm_mut()
             .charge_next_run(skate_vm::heap::used().wrapping_sub(before));
-        // `onRequest` is handed a seed response carrying the server's
+        // `onRequest` is handed an initial response carrying the server's
         // defaults and returns the one to send, so there is no way to
         // answer twice and no way to answer not at all.
-        let seed = skate_std::http::seed(run.vm());
-        let result = run.on_request(self.app, value, seed);
+        let initial = skate_std::http::initial_response(run.vm());
+        let result = run.on_request(self.app, value, initial);
         // The request's temporary folders go at its response, not after it.
         skate_std::remove_temporary_folders(run.vm_mut());
         for blocked in run.take_blocked_urls() {
@@ -1887,7 +1887,7 @@ impl Handler for Program {
     }
 
     /// A timer of this version that fell due, or a turn of one of its
-    /// channels' lanes.
+    /// channels' queues.
     fn run(&self, work: Box<dyn std::any::Any + Send>) {
         let work = match work.downcast::<Fire>() {
             Ok(mut fire) => {
@@ -1997,11 +1997,11 @@ impl Program {
 }
 
 impl Program {
-    /// Runs one turn of a channel's lane on this version: a message for
+    /// Runs one turn of a channel's queue on this version: a message for
     /// `onMessage`, or `onMissed`, as a run of its own under the request
     /// limits (decisions: *WebSockets and pub/sub*, 22 to 25). A failure
     /// is logged with the channel, under the run's own reference, and the
-    /// lane's next turn runs all the same; nothing is tried again.
+    /// queue's next turn runs all the same; nothing is tried again.
     fn deliver(&self, delivery: skate_std::channel::serve::Delivery) {
         let Some(item) = skate_std::channel::serve::take(&delivery) else {
             skate_std::channel::serve::finished(&delivery);
@@ -2021,7 +2021,7 @@ impl Program {
             run.on_channel(&item)
         };
         // After the run has given back its locks and connections, so the
-        // lane's next turn finds them free.
+        // queue's next turn finds them free.
         skate_std::channel::serve::finished(&delivery);
         if let Err(trap) = ran {
             let (first, detail) = problem::report_lines(
@@ -2039,9 +2039,9 @@ impl Program {
     }
 }
 
-/// A turn of a channel's lane, on its way to a worker. One dropped
+/// A turn of a channel's queue, on its way to a worker. One dropped
 /// before it ran (the queue was full, or its version was being let go
-/// of) is handed back, its messages waiting in the lane meanwhile.
+/// of) is handed back, its messages waiting in the queue meanwhile.
 struct Deliver(Option<skate_std::channel::serve::Delivery>);
 
 impl Drop for Deliver {
@@ -2102,7 +2102,7 @@ impl Versions {
             .and_then(Weak::upgrade)
     }
 
-    /// Queues a turn of a channel's lane, to run on its version.
+    /// Adds a turn of a channel's queue, to run on its version.
     fn deliver(&self, delivery: skate_std::channel::serve::Delivery) {
         let handler = self.handler(delivery.version);
         let deliver = Deliver(Some(delivery));

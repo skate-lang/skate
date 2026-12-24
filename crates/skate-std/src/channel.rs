@@ -14,7 +14,7 @@
 //!
 //! - **A server's** ([`serve`]): one connection per Redis server per
 //!   process, always read, each message waiting its turn in its
-//!   channel's lane and run on a worker, on the version that subscribed.
+//!   channel's queue and run on a worker, on the version that subscribed.
 //! - **A test's**, per thread, once it calls `interceptChannels()`: a
 //!   `publish` runs the subscribers there, each as a run of its own
 //!   inside the test's. On a Redis at once, and nothing goes to the

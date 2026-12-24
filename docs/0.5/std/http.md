@@ -107,20 +107,19 @@ constant respond = (request: Request, response: Response, context: Context): Res
   Settings stay in `skate.toml`: the app holds no address, worker
   count, or limit.
 - **The server gives `onRequest` the response, and `onRequest` returns
-  it.** This seed response carries the project's defaults. One of them
+  it.** This initial response carries the project's defaults. One of them
   is **`X-Content-Type-Options: nosniff`**, so a browser uses the
   `content-type` that it's given and doesn't guess one from the body.
   A handler can remove this header like any other. The server's own
   answers, such as a 413 or a 500, carry it too.
 - **The helpers derive a new response from the one you have**, and
-  don't construct one, so an app can't bypass the seed. For the body
-  and the status, use [`Response.setHtml`](#Response.setHtml), [`Message.setJson`](#Message.setJson) (written
-  as the type given, [*Records*](../language/records.md)),
+  don't construct one, so an app can't bypass the initial response. For
+  the body and the status, use [`Response.setHtml`](#Response.setHtml), [`Message.setJson`](#Message.setJson)
+  (written as the type given, [*Records*](../language/records.md)),
   [`Message.setText`](#Message.setText), [`Response.setBody`](#Response.setBody), [`Response.setFile`](#Response.setFile),
   [`Response.setStatus`](#Response.setStatus), and [`Response.redirect`](#Response.redirect). For headers, use
-  [`Message.setHeader`](#Message.setHeader), [`Message.addHeader`](#Message.addHeader), and
-  [`Message.removeHeader`](#Message.removeHeader). Each returns the type it was called on, so
-  you can chain them.
+  [`Message.setHeader`](#Message.setHeader), [`Message.addHeader`](#Message.addHeader), and [`Message.removeHeader`](#Message.removeHeader).
+  Each returns the type it was called on, so you can chain them.
 - **There is no `send`:** the handler returns the response. The type
   therefore makes sure that each request gets exactly one response,
   whatever path the code takes. **`onRequest` returns a `Response`,
@@ -1067,7 +1066,7 @@ where [`Message.setHeader`](#Message.setHeader) does.
 constant removeHeader = (self: $M extends Message, name: string): $M
 ```
 
-A copy without the header `name`. The seed response's
+A copy without the header `name`. The initial response's
 `x-content-type-options` can be removed this way, like any header.
 
 #### setJson {#Message.setJson}
@@ -1286,7 +1285,7 @@ type Response extends Message = {
 ```
 
 A response: a [`Message`](#Message) with a `status`, 200 by default. The server
-gives `onRequest` a seed response, which carries the project's
+gives `onRequest` an initial response, which carries the project's
 defaults, and `onRequest` returns a response derived from it. Derive
 one with [`Response.setHtml`](#Response.setHtml), [`Message.setJson`](#Message.setJson), [`Message.setText`](#Message.setText),
 [`Response.setBody`](#Response.setBody), [`Response.setFile`](#Response.setFile), [`Response.setStatus`](#Response.setStatus),
@@ -1535,7 +1534,7 @@ constant setEventStream = (self: Response, request: Request<$Params>, handler: E
 
 Answers with an event stream: a 200 `text/event-stream` response that
 the server keeps open. It has `cache-control: no-store`, and
-`x-accel-buffering: no` so that nginx doesn't hold it back. After the
+`x-accel-buffering: no` so that nginx doesn't buffer it. After the
 head is sent, the server gives the stream to `handler`, with `context`
 and the first `state` (the empty record when there's nothing to keep).
 A `GET` handler returns this response like any other, so no worker is
@@ -2308,7 +2307,7 @@ leave `context` out, it's `{}`, the empty record, for an app that
 shares nothing between requests: `Application.create(onRequest =
 (request, response) => response.setText('Hello, world!'))`.
 
-`onRequest` answers one request. It's given the request and a seed
+`onRequest` answers one request. It's given the request and an initial
 response, which carries the project's defaults, and it returns the
 response to send. It returns a `Response`, never a `Result`, so that
 the program chooses how every failure is answered: `respond(request,

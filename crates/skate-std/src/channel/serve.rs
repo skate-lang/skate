@@ -1,4 +1,4 @@
-//! A server's subscriptions: who listens to what, and the lanes their
+//! A server's subscriptions: who listens to what, and the queues their
 //! messages wait in (decisions: *WebSockets and pub/sub*, 22 to 25).
 //!
 //! **A subscription** belongs to the version of the program that made
@@ -9,14 +9,14 @@
 //! never runs before `onStart` has returned, and a failed `onStart`
 //! leaves nothing behind.
 //!
-//! **A lane** is a subscription's queue: its messages run one at a time,
+//! **A queue** holds one subscription's messages. They run one at a time,
 //! in the order they arrived, each as a task on the server's pool
-//! ([`Delivery`], [`take`], [`finished`]); different lanes run side by
+//! ([`Delivery`], [`take`], [`finished`]); different queues run side by
 //! side. What waits is bounded by `subscriptions.buffer`: a message that
 //! would pass it drops what's waiting, itself included, and puts the
 //! channel's `onMissed` next. A task the pool's queue can't take comes
 //! back ([`give_back`]) and is tried again shortly, its messages waiting
-//! in the lane meanwhile.
+//! in the queue meanwhile.
 //!
 //! **At the server**, a channel is subscribed once however many
 //! versions want it, so one both versions of a reload want is never
@@ -24,7 +24,7 @@
 //! [`super::subscriber`]'s on Redis and [`super::listener`]'s on
 //! Postgres. A subscription is *live* once the server has acknowledged
 //! its channel on the current connection. One that wasn't live as `subscribe` returned,
-//! or whose connection was lost, has its `onMissed` put in its lane when
+//! or whose connection was lost, has its `onMissed` put in its queue when
 //! it becomes live: whatever was published meanwhile is gone.
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -39,11 +39,11 @@ use super::subscriber::Link;
 use super::{ChannelKey, Handlers, Limits, ServerKey, over_maximum};
 use crate::redis;
 
-/// How long a lane whose task the pool couldn't take, or whose version
+/// How long a queue whose task the pool couldn't take, or whose version
 /// is on its way out, waits before it's handed over again.
 const RETRY: Duration = Duration::from_millis(10);
 
-/// A lane's turn on a worker: which subscription, and which time it was
+/// A queue's turn on a worker: which subscription, and which time it was
 /// made (one made again since doesn't run the old one's messages).
 pub struct Delivery {
     pub version: u64,
@@ -51,7 +51,7 @@ pub struct Delivery {
     generation: u64,
 }
 
-/// What a lane's turn runs: a message, or the news that some may have
+/// What a queue's turn runs: a message, or the news that some may have
 /// been lost.
 pub enum Event {
     /// `channel` is the channel the message came on, which for a pattern
@@ -63,7 +63,7 @@ pub enum Event {
     Missed,
 }
 
-/// One turn of a lane, for the worker to run with [`Item::function`].
+/// One turn of a queue, for the worker to run with [`Item::function`].
 pub struct Item {
     /// The channel as it was subscribed to: a pattern's own text.
     pub name: String,
@@ -83,13 +83,13 @@ impl Item {
     }
 }
 
-/// What the server hands each lane's turn to. One it can't run now (its
+/// What the server hands each queue's turn to. One it can't run now (its
 /// queue is full) it gives back with [`give_back`].
 pub type Dispatch = Box<dyn Fn(Delivery) + Send + Sync>;
 
 pub(crate) struct Server {
     state: Mutex<State>,
-    /// Rung whenever something a waiter or a connection's thread may be
+    /// Notified whenever something a waiter or a connection's thread may be
     /// waiting on changes.
     pub(crate) changed: Condvar,
     dispatch: Dispatch,
@@ -105,7 +105,7 @@ enum Gap {
     /// `subscribe` is waiting for Redis to acknowledge it: if it does in
     /// time, nothing was missed.
     Waiting,
-    /// Not live: `onMissed` goes in its lane when it becomes live.
+    /// Not live: `onMissed` goes in its queue when it becomes live.
     Pending,
 }
 
@@ -114,7 +114,7 @@ struct Subscription {
     queue: VecDeque<Event>,
     /// Bytes of message text waiting.
     bytes: usize,
-    /// A turn of this lane is on its way to a worker, or running.
+    /// A turn of this queue is on its way to a worker, or running.
     out: bool,
     gap: Gap,
     generation: u64,
@@ -136,10 +136,10 @@ pub(crate) struct State {
     subscriptions: HashMap<(u64, Arc<ChannelKey>), Subscription>,
     pub(crate) wanted: HashMap<Arc<ChannelKey>, Wanted>,
     links: HashMap<ServerKey, Arc<Link>>,
-    /// The versions whose lanes run: each from when its `onStart`
+    /// The versions whose queues run: each from when its `onStart`
     /// returned until it's let go of.
     live: HashSet<u64>,
-    /// The version new requests start on: another's lanes take each
+    /// The version new requests start on: another's queues take each
     /// turn after a pause, so a busy channel can't keep an old version
     /// from being let go of.
     current: u64,
@@ -164,7 +164,7 @@ impl Server {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Hands lanes to the server, outside the lock.
+    /// Hands queues to the server, outside the lock.
     fn hand_over(&self, deliveries: Vec<Delivery>) {
         for delivery in deliveries {
             (self.dispatch)(delivery);
@@ -172,7 +172,7 @@ impl Server {
     }
 }
 
-/// Hands a lane's turn to the server.
+/// Hands a queue's turn to the server.
 pub(crate) fn dispatch(delivery: Delivery) {
     if let Some(server) = server() {
         (server.dispatch)(delivery);
@@ -200,7 +200,7 @@ pub fn serve(dispatch: Dispatch, log: Arc<Log>, limits: Limits) -> std::io::Resu
     Ok(())
 }
 
-/// The thread that hands over again, after [`RETRY`], each lane the pool
+/// The thread that hands over again, after [`RETRY`], each queue the pool
 /// couldn't take or whose version is on its way out.
 fn retry_lanes() {
     let Some(server) = server() else { return };
@@ -233,7 +233,7 @@ fn retry_lanes() {
 }
 
 impl State {
-    /// The lane `(version, key)` handed over for its next turn, if it has
+    /// The queue `(version, key)` handed over for its next turn, if it has
     /// one and may take it now; marked as out.
     fn ready(&mut self, version: u64, key: &Arc<ChannelKey>, generation: u64) -> Option<Delivery> {
         if self.stopped || !self.live.contains(&version) {
@@ -254,8 +254,8 @@ impl State {
         })
     }
 
-    /// Puts `event` in every lane subscribed to `key`, of every version,
-    /// and says which lanes to hand over and what overflowed.
+    /// Puts `event` in every queue subscribed to `key`, of every version,
+    /// and says which queues to hand over and what overflowed.
     pub(crate) fn arrived(
         &mut self,
         key: &Arc<ChannelKey>,
@@ -263,14 +263,14 @@ impl State {
         limits: Limits,
         overflowed: &mut Vec<(String, usize)>,
     ) -> Vec<Delivery> {
-        let lanes: Vec<(u64, u64)> = self
+        let queues: Vec<(u64, u64)> = self
             .subscriptions
             .iter()
             .filter(|((_, k), _)| k == key)
             .map(|((version, _), s)| (*version, s.generation))
             .collect();
         let mut ready = Vec::new();
-        for (version, generation) in lanes {
+        for (version, generation) in queues {
             let Some(subscription) = self.subscriptions.get_mut(&(version, Arc::clone(key))) else {
                 continue;
             };
@@ -291,14 +291,14 @@ impl State {
             return Vec::new();
         };
         wanted.live = true;
-        let lanes: Vec<(u64, u64)> = self
+        let queues: Vec<(u64, u64)> = self
             .subscriptions
             .iter()
             .filter(|((_, k), _)| k == key)
             .map(|((version, _), s)| (*version, s.generation))
             .collect();
         let mut ready = Vec::new();
-        for (version, generation) in lanes {
+        for (version, generation) in queues {
             let Some(subscription) = self.subscriptions.get_mut(&(version, Arc::clone(key))) else {
                 continue;
             };
@@ -361,7 +361,7 @@ impl State {
 }
 
 impl Subscription {
-    /// Puts `event` at the end of the lane. A message that would take
+    /// Puts `event` at the end of the queue. A message that would take
     /// what waits past `buffer` drops everything waiting, itself too,
     /// and puts `onMissed` next: says how many messages were dropped.
     /// `onMissed` after `onMissed` would say nothing more, so it's one.
@@ -394,7 +394,7 @@ impl Subscription {
 }
 
 /// A message has come on `key`, with `payload` as the server sent it:
-/// put in each lane subscribed to it, or, when it's over
+/// put in each queue subscribed to it, or, when it's over
 /// `subscriptions.message` or isn't UTF-8 text, logged and put there as
 /// a loss. `channel` is the channel it came on, which for a pattern is
 /// the one that matched.
@@ -447,7 +447,7 @@ pub(crate) fn message_arrived(key: &Arc<ChannelKey>, channel: String, payload: V
     server.hand_over(ready);
 }
 
-/// Logs the lanes that overflowed, one line each.
+/// Logs the queues that overflowed, one line each.
 pub(crate) fn say_overflowed(server: &Server, overflowed: Vec<(String, usize)>) {
     for (name, dropped) in overflowed {
         let messages = if dropped == 1 { "message" } else { "messages" };
@@ -556,7 +556,7 @@ pub(crate) fn subscribe(
 }
 
 /// `channel.unsubscribe()` on a server: `version`'s subscription and
-/// whatever waits in its lane go; Redis is told once no version wants
+/// whatever waits in its queue go; Redis is told once no version wants
 /// the channel.
 pub(crate) fn unsubscribe(key: &Arc<ChannelKey>, version: u64) {
     let Some(server) = server() else { return };
@@ -598,19 +598,19 @@ pub fn subscriptions() -> std::collections::BTreeMap<u64, usize> {
     counts
 }
 
-/// Version `version`'s `onStart` returned `ok`: its lanes run from now
+/// Version `version`'s `onStart` returned `ok`: its queues run from now
 /// on, the messages they held first.
 pub fn go_live(version: u64) {
     let Some(server) = server() else { return };
     let mut state = server.state();
     state.live.insert(version);
-    let lanes: Vec<(Arc<ChannelKey>, u64)> = state
+    let queues: Vec<(Arc<ChannelKey>, u64)> = state
         .subscriptions
         .iter()
         .filter(|((v, _), _)| *v == version)
         .map(|((_, key), s)| (Arc::clone(key), s.generation))
         .collect();
-    let ready: Vec<Delivery> = lanes
+    let ready: Vec<Delivery> = queues
         .into_iter()
         .filter_map(|(key, generation)| state.ready(version, &key, generation))
         .collect();
@@ -693,7 +693,7 @@ pub fn stop() -> Stopped {
     }
 }
 
-/// As a lane's turn starts on a worker: what it runs, or `None` if the
+/// As a queue's turn starts on a worker: what it runs, or `None` if the
 /// subscription has gone (or been made again) since it was handed over.
 /// Either way, call [`finished`] once it's done with.
 pub fn take(delivery: &Delivery) -> Option<Item> {
@@ -723,7 +723,7 @@ pub fn take(delivery: &Delivery) -> Option<Item> {
     })
 }
 
-/// A lane's turn has ended (or never began): its next turn, if it has
+/// A queue's turn has ended (or never began): its next turn, if it has
 /// one, is handed over, at once on the version requests start on, after
 /// a pause on another.
 pub fn finished(delivery: &Delivery) {
@@ -753,7 +753,7 @@ pub fn finished(delivery: &Delivery) {
 
 /// A turn the server couldn't run (its queue was full, or its version
 /// was being let go of): handed over again shortly, its messages waiting
-/// in the lane meanwhile.
+/// in the queue meanwhile.
 pub fn give_back(delivery: Delivery) {
     let Some(server) = server() else { return };
     let mut state = server.state();
@@ -775,7 +775,7 @@ pub fn give_back(delivery: Delivery) {
 mod tests {
     use super::*;
 
-    fn lane() -> Subscription {
+    fn create_subscription() -> Subscription {
         let frozen = Arc::new(FrozenValue::freeze(&skate_vm::Value::Null).unwrap());
         Subscription {
             handlers: Handlers {
@@ -798,8 +798,9 @@ mod tests {
         }
     }
 
-    fn shown(lane: &Subscription) -> Vec<String> {
-        lane.queue
+    fn shown(subscription: &Subscription) -> Vec<String> {
+        subscription
+            .queue
             .iter()
             .map(|e| match e {
                 Event::Message { text, .. } => text.clone(),
@@ -813,28 +814,28 @@ mod tests {
     /// `onMissed` next, and what arrives after it waits behind it.
     #[test]
     fn a_lane_holds_up_to_its_buffer_and_drops_everything_past_it() {
-        let mut lane = lane();
-        assert_eq!(lane.push(message("aaaa"), 10), None);
-        assert_eq!(lane.push(message("bbbb"), 10), None);
-        assert_eq!(lane.push(message("cc"), 10), None);
-        assert_eq!(shown(&lane), ["aaaa", "bbbb", "cc"]);
-        assert_eq!(lane.push(message("d"), 10), Some(4));
-        assert_eq!(shown(&lane), ["missed"]);
-        assert_eq!(lane.bytes, 0);
-        assert_eq!(lane.push(message("e"), 10), None);
-        assert_eq!(shown(&lane), ["missed", "e"]);
+        let mut subscription = create_subscription();
+        assert_eq!(subscription.push(message("aaaa"), 10), None);
+        assert_eq!(subscription.push(message("bbbb"), 10), None);
+        assert_eq!(subscription.push(message("cc"), 10), None);
+        assert_eq!(shown(&subscription), ["aaaa", "bbbb", "cc"]);
+        assert_eq!(subscription.push(message("d"), 10), Some(4));
+        assert_eq!(shown(&subscription), ["missed"]);
+        assert_eq!(subscription.bytes, 0);
+        assert_eq!(subscription.push(message("e"), 10), None);
+        assert_eq!(shown(&subscription), ["missed", "e"]);
     }
 
     /// Two losses in a row are one `onMissed`; a message between them
     /// keeps them two.
     #[test]
     fn missed_after_missed_is_one() {
-        let mut lane = lane();
-        lane.push(Event::Missed, 10);
-        lane.push(Event::Missed, 10);
-        assert_eq!(shown(&lane), ["missed"]);
-        lane.push(message("a"), 10);
-        lane.push(Event::Missed, 10);
-        assert_eq!(shown(&lane), ["missed", "a", "missed"]);
+        let mut subscription = create_subscription();
+        subscription.push(Event::Missed, 10);
+        subscription.push(Event::Missed, 10);
+        assert_eq!(shown(&subscription), ["missed"]);
+        subscription.push(message("a"), 10);
+        subscription.push(Event::Missed, 10);
+        assert_eq!(shown(&subscription), ["missed", "a", "missed"]);
     }
 }

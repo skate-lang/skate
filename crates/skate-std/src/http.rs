@@ -872,10 +872,10 @@ fn query_encode(text: &str) -> String {
 /// an upload served back as `text/plain` can't be run as a script.
 pub const NO_SNIFF: (&str, &str) = ("x-content-type-options", "nosniff");
 
-/// The seed response the server hands `onRequest`: 200, no body, and
+/// The initial response the server hands `onRequest`: 200, no body, and
 /// [`NO_SNIFF`], which a handler sees and can remove like any header.
 /// The project's own defaults will join it here.
-pub fn seed(vm: &Vm<'_>) -> Value {
+pub fn initial_response(vm: &Vm<'_>) -> Value {
     let (name, value) = NO_SNIFF;
     vm.std_record(
         "Response",
@@ -892,7 +892,7 @@ pub fn seed(vm: &Vm<'_>) -> Value {
 
 /// A response derived from the one a helper was called on: the body, the
 /// content type that goes with it, and a status. The receiver's other
-/// headers are kept, so the seed's defaults survive.
+/// headers are kept, so the initial response's defaults survive.
 fn derived(
     vm: &mut Vm<'_>,
     args: Args,
@@ -1243,9 +1243,10 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(vm.with_field(&response, "status", Value::Int(status)))
 }
 
-/// `@skate.test`'s `createResponse()`: the seed, as the server builds it.
+/// `@skate.test`'s `createResponse()`: the initial response, as the server
+/// builds it.
 fn test_response(vm: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
-    Ok(seed(vm))
+    Ok(initial_response(vm))
 }
 
 /// `findReasonPhrase(code)`: RFC 9110's name for a status, as the

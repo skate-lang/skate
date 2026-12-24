@@ -3,7 +3,7 @@
 This back office runs on Postgres, and several server processes serve it. It has two parts:
 
 - **Feature flags.** Each process keeps the flags in memory. It reads them again whenever the trigger in [*On Postgres*](../std/channel.md#postgres) says that the table changed.
-- **A queue of jobs.** A process works a job as soon as the job is queued. A sweep every minute finds any job whose message was lost.
+- **A queue of jobs.** A process runs a job as soon as the job is queued. A sweep every minute finds any job whose message was lost.
 
 The two parts need different kinds of work. A subscription handler does what every process must do for itself, but a job must be done only once. So every process is told about a job, and the table's `SKIP LOCKED` decides which process works it.
 
@@ -13,7 +13,7 @@ The tests, `src/index.test.sk8` beside the app, use a real Postgres and intercep
 ```sk8
 // A back office on Postgres, with no other service to run: feature
 // flags every process keeps in memory, read again whenever a trigger
-// says the table changed, and a queue of jobs worked as soon as one is
+// says the table changed, and a queue of jobs, each run as soon as it's
 // queued, with a sweep every minute for any whose news was lost
 // (`@skate.channel.sk8`). Its tables are `schema.sql`.
 //
@@ -114,7 +114,7 @@ export constant sweep = (context: Context): Result<void, Error> => {
 
 // On every notification, and whenever one may have been missed (the
 // connection dropped; this process fell behind), read the flags again,
-// or work the queue.
+// or run the queued jobs.
 constant onFlagsChanged = (message: ChannelMessage, context: Context): Result<void, Error> =>
     loadFlags(context);
 

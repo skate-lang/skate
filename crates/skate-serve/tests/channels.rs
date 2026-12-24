@@ -1,7 +1,7 @@
 //! Channels in a real server, on a real Redis (decisions: *WebSockets
 //! and pub/sub*, 22 to 26; *Application value*, 9 to 11;
 //! `@skate.channel.sk8`): a message published by anyone
-//! runs the handler in every subscribed process, in order, one lane per
+//! runs the handler in every subscribed process, in order, one queue per
 //! channel. The tests also cover:
 //!
 //! - patterns, and subscribing and unsubscribing from a request;
@@ -241,7 +241,7 @@ impl Client {
 /// scope), usually subscriptions.
 ///
 /// Its handler logs `heard TEXT on CHANNEL by LABEL`; a message `fail`
-/// fails, `sleep:N` holds its lane N milliseconds first (logging
+/// fails, `sleep:N` holds its queue N milliseconds first (logging
 /// `holding CHANNEL by LABEL` as it starts, for a test to wait for), and
 /// `quiet` logs nothing. Its
 /// `onMissed` logs `missed CHANNEL by LABEL`.
@@ -565,7 +565,7 @@ fn get(socket: &Path, target: &str) -> (u16, String) {
     )
 }
 
-/// Gives a lane time to run what it would have run, before asserting it
+/// Gives a queue time to run what it would have run, before asserting it
 /// didn't.
 fn settle() {
     std::thread::sleep(Duration::from_millis(300));
@@ -671,7 +671,7 @@ fn two_processes_each_run_every_message_in_order() {
     b.stop();
 }
 
-/// One channel is one lane: a handler that takes 500 ms on the first
+/// One channel has one queue: a handler that takes 500 ms on the first
 /// message holds up the second on its channel, but not a message on
 /// another channel, which runs meanwhile.
 #[test]
@@ -1173,7 +1173,7 @@ fn one_channel_over_the_maximum_panics_naming_the_setting() {
 }
 
 /// `unsubscribe` from a request while a message runs: what was waiting
-/// behind it in the lane is dropped with the subscription, and runs no
+/// behind it in the queue is dropped with the subscription, and runs no
 /// handler, though it arrived before the request.
 #[test]
 fn unsubscribing_drops_what_waits_in_the_lane() {
@@ -1201,9 +1201,9 @@ fn unsubscribing_drops_what_waits_in_the_lane() {
     server.stop();
 }
 
-/// Measures, rather than asserts, what a lane costs (the issue's
+/// Measures, rather than asserts, what a queue costs (the issue's
 /// estimates, replaced by numbers from this machine): how many messages
-/// a second one lane runs when its handler does nothing, so each is the
+/// a second one queue runs when its handler does nothing, so each is the
 /// cost of a run that forwards nothing, and how long one message takes
 /// from `PUBLISH` to its handler having run. Run it with `cargo test -p
 /// skate-serve --test channels -- --ignored --nocapture measure`, in a
@@ -1229,7 +1229,7 @@ fn measure_one_lane() {
     server.wait_for("heard done ");
     let elapsed = started.elapsed();
     shout(&format!(
-        "one lane: {COUNT} messages in {elapsed:?}, {:.0} a second, {:?} a run\n",
+        "one queue: {COUNT} messages in {elapsed:?}, {:.0} a second, {:?} a run\n",
         COUNT as f64 / elapsed.as_secs_f64(),
         elapsed / COUNT as u32
     ));

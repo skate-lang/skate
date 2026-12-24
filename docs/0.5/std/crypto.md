@@ -64,7 +64,7 @@ constant signIn = (password: Secret<string>, stored: string | null): Result<Pass
 constant checkWebhook = (secret: Secret<bytes>, body: bytes, signature: bytes): boolean =>
     isEqualInConstantTime(computeHmac(secret, body, 'sha256'), signature);
 
-constant seal = (key: EncryptionKey, userId: integer, secret: string): bytes =>
+constant encryptSecret = (key: EncryptionKey, userId: integer, secret: string): bytes =>
     key.encrypt(bytes(secret), `users/{userId}/totp`);
 
 constant checkCode = (totp: Totp, code: string, lastStep: integer | null): Result<integer, Forbidden> =>
@@ -86,7 +86,7 @@ constant checkCode = (totp: Totp, code: string, lastStep: integer | null): Resul
 - **Passwords:** [`hashPassword`](#hashPassword) gives a string to store, and
   [`verifyPassword`](#verifyPassword) answers `'correct'`, `'incorrect'`, or
   `'outdated'`.
-- **Encryption:** an [`EncryptionKey`](#EncryptionKey) seals bytes with
+- **Encryption:** an [`EncryptionKey`](#EncryptionKey) encrypts bytes with
   [`EncryptionKey.encrypt`](#EncryptionKey.encrypt) under a context. You must give the same
   context to [`EncryptionKey.decrypt`](#EncryptionKey.decrypt).
 - **One-time codes (TOTP)** for authenticator apps: [`Totp`](#Totp). Its
@@ -166,11 +166,11 @@ in the environment, not in the code.
 constant encrypt = (self: EncryptionKey, data: bytes, context: string): bytes
 ```
 
-`data`, encrypted and sealed against change (AES-256-GCM). `context`
-says what the data is and where it belongs
+`data`, encrypted so that `decrypt` finds any change (AES-256-GCM).
+`context` says what the data is and where it belongs
 (`` `users/{id}/totp` ``). It isn't secret and isn't stored. You
-must give `decrypt` the same one, so sealed bytes that were moved
-anywhere else won't open.
+must give `decrypt` the same one, so it can't decrypt bytes that
+were moved anywhere else.
 
 Each context gets a key of its own, derived from this one, and each
 key is good for about four billion messages. A context that never
@@ -184,7 +184,7 @@ bytes.
 constant decrypt = (self: EncryptionKey, sealed: bytes, context: string): Result<bytes, InvalidCiphertext>
 ```
 
-The data that `encrypt` sealed, if nothing about it was changed.
+The data that `encrypt` was given, if nothing in the bytes was changed.
 
 ### Totp {#Totp}
 
@@ -417,9 +417,9 @@ type InvalidCiphertext extends Error = {
 }
 ```
 
-Sealed bytes that didn't open. The key is wrong, the context is
-wrong, or the bytes were changed or cut short. These can't be told
-apart.
+Encrypted bytes that couldn't be decrypted. The key is wrong, the
+context is wrong, or the bytes were changed or cut short. These can't
+be told apart.
 
 ### InvalidSignature {#InvalidSignature}
 

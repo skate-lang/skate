@@ -100,7 +100,7 @@ export constant main = (start: integer, step: integer = 1, quiet: boolean = fals
   - A parameter with a default is an **option**, `--name value` or `--name=value`. If you leave it out, it takes its default. Skate computes the default when the script runs, from the parameters before it, as a call does.
   - A `boolean` is a flag (`--quiet`; `--quiet=false` too).
   - An array repeats (`--tag a --tag b`).
-  - A last `string[]` with no default takes the words left over.
+  - A last `string[]` with no default takes the remaining arguments.
   - `--` ends the options.
 - **An option is spelt as the parameter is**, `--dryRun`. `--dry-run` is refused, and the error names `--dryRun`. There are no short options, bundling, or abbreviations. Options before the script are `skate run`'s, and everything after it is the script's.
 - **A parameter's type is one that a form field takes**, read by the same decoder: `string`, the integer types, `float`, `decimal`, `boolean`, a union of literals (`'list' | 'remove'`, which makes subcommands), `Timestamp`, any of them `| null`, or a list of one of them.

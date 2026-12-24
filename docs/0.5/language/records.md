@@ -65,7 +65,7 @@ constant settings = Settings({ title: 'Guestbook' });   // theme: 'light', pageS
   - A default in a type that an `is` test or a `match` arm reads does nothing, because a test builds nothing. It is a warning (L0020).
 - **The standard library's records have defaults where a field's value means "nothing" or is one the library already applies:**
   - a request's `headers` (none), `body` (empty), and `clientAddress` (`null`), and its `url`'s `query` and `rawQuery` (empty);
-  - a response's `status` (200, as the seed response has);
+  - a response's `status` (200, as the initial response has);
   - an error's optional details (`null`), and a `DecodeError`'s `truncated` (`false`);
   - a handler's functions (`null`), and an `Application`'s `onStart` (nothing to do).
 

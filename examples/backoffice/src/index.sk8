@@ -1,6 +1,6 @@
 // A back office on Postgres, with no other service to run: feature
 // flags every process keeps in memory, read again whenever a trigger
-// says the table changed, and a queue of jobs worked as soon as one is
+// says the table changed, and a queue of jobs, each run as soon as it's
 // queued, with a sweep every minute for any whose news was lost
 // (`@skate.channel.sk8`). Its tables are `schema.sql`.
 //
@@ -101,7 +101,7 @@ export constant sweep = (context: Context): Result<void, Error> => {
 
 // On every notification, and whenever one may have been missed (the
 // connection dropped; this process fell behind), read the flags again,
-// or work the queue.
+// or run the queued jobs.
 constant onFlagsChanged = (message: ChannelMessage, context: Context): Result<void, Error> =>
     loadFlags(context);
 

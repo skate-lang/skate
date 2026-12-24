@@ -217,7 +217,7 @@ fn id(vm: &Vm<'_>, args: Args) -> Result<u64, Trap> {
 fn slot(id: u64) -> Result<Arc<Slot>, Trap> {
     slots().get(&id).cloned().ok_or_else(|| {
         panic(
-            "this `Shared` was made by a run that has ended, or by a version of the program that has been released: make it at the top level, where every run reaches the same one",
+            "this `Shared` was made by a run that has ended, or by a version of the program that a reload replaced: make it at the top level, where every run reaches the same one",
         )
     })
 }

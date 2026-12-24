@@ -269,7 +269,7 @@ fn doc_links_that_name_nothing_are_reported() {
 /// L0025 (`crates/skate-diagnostics/codes/L0025.md`) names a position
 /// kept by hand beside a `for` over an array, and no tally. The
 /// nearest wrong answers: flagging any counter stepped in a loop (would
-/// add `clean`'s `offers` and `read`, which count some rounds, and
+/// add `clean`'s `offers` and `read`, which count some iterations, and
 /// `seen`, read only after the loop), a rule looser in any one of its
 /// conditions (each other counter in `tallies` breaks exactly one),
 /// `index` where the step comes first (the fix would number lines from

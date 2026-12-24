@@ -44,7 +44,7 @@ pub(crate) const NATIVES: Natives = &[
     ),
 ];
 
-/// How much a writer holds back, and a reader reads ahead for lines.
+/// How much a writer buffers, and a reader reads ahead for lines.
 const BUFFER: usize = 8 * 1024;
 
 /// The longest line `readLine` gives: past it, the line is read through
@@ -76,7 +76,7 @@ struct Writing {
 }
 
 enum Out {
-    /// Held back and written 8 KiB at a time: `'create'` and `'replace'`.
+    /// Buffered and written 8 KiB at a time: `'create'` and `'replace'`.
     Held(BufWriter<File>),
     /// Each `write` handed to the operating system whole, at once:
     /// `'append'`, so a line written by one run is never split by
@@ -99,7 +99,7 @@ impl Writing {
         }
     }
 
-    /// Writes out what's held back and, for `'replace'`, puts the file
+    /// Writes out what's buffered and, for `'replace'`, puts the file
     /// in place. A replacement that couldn't be written whole is thrown
     /// away, leaving the old file.
     fn finish(mut self) -> std::io::Result<()> {
@@ -151,7 +151,7 @@ thread_local! {
 }
 
 /// Closes every file the thread's current run left open, writing out
-/// what a writer held back and putting each `'replace'` in place, and
+/// what a writer buffered and putting each `'replace'` in place, and
 /// forgets the closed ones. Called when a run ends; `log` is told of a
 /// writer whose end couldn't be written.
 pub(crate) fn close_all(log: &mut dyn FnMut(&str)) {
@@ -506,7 +506,7 @@ fn flush(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     })
 }
 
-/// `file.close()`, for either kind: writes out what a writer held back
+/// `file.close()`, for either kind: writes out what a writer buffered
 /// and puts a `'replace'` in place, and releases the file. Closing a
 /// closed file does nothing. It can't fail, so a failure (which `flush`
 /// would have reported) is logged; a replacement that failed leaves the

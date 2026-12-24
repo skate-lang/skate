@@ -598,7 +598,7 @@ fn status_shows_what_the_server_counts() {
         [
             "workers        2 (0 busy), 0 requests waiting",
             "connections    3 open of 2048 (2 WebSocket, 1 event stream)",
-            "groups         1 (3 members), 0 connections closed for falling behind since start",
+            "groups         1 (3 members), 0 connections closed since start because their buffer was full",
             "timers         1 waiting",
             "subscriptions  0",
         ]

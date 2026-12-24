@@ -13,7 +13,7 @@
 //! emptying the target and writing into it (a reader catches a part,
 //! and a panic leaves a part), `'create'` without `O_EXCL` (every run
 //! wins), and `'append'` handing a write over in two pieces (lines cut).
-//! A writer holding back 8 KiB doesn't cut lines shorter than that, so
+//! A writer buffering 8 KiB doesn't cut lines shorter than that, so
 //! the case shows `'append'` holds nothing back instead.
 //!
 //! The suite runs a few rounds. As a stress loop, run more:
@@ -176,7 +176,7 @@ fn race<T: Send>(
 }
 
 /// Text of `len` bytes that says whose it is all the way through: the
-/// letter for `n`, repeated. Long enough that a writer holding back
+/// letter for `n`, repeated. Long enough that a writer buffering
 /// 8 KiB writes it in many pieces, so a reader could catch it partway.
 fn content(n: usize, len: usize) -> String {
     let letter = char::from(b'a' + u8::try_from(n % 26).expect("small"));
@@ -301,7 +301,7 @@ fn racing_appends_keep_every_line_whole() {
         for round in 0..rounds() {
             let _ = std::fs::remove_file(shared.join("appended.txt"));
             // Each line names its run and number, then pads to 1,000
-            // bytes, so a writer holding back 8 KiB would cut lines.
+            // bytes, so a writer buffering 8 KiB would cut lines.
             let line = |n: usize, i: usize| format!("{n:02}-{i:03}-{}", content(n, 993));
             race(&project, &loaded, |n, run| {
                 let lines = (0..LINES).map(|i| Value::str(line(n, i))).collect();

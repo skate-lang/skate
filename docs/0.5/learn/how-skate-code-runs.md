@@ -19,7 +19,7 @@ Two things are made to outlast the request that made them, and your code asks fo
 When a request, a script, or a test is done, whether it succeeded, failed, or panicked:
 
 - **A database connection goes back to its pool**, and a transaction still open is rolled back ([`@skate.sql`](../std/sql.md)).
-- **A file left open is closed.** Unless the code panicked, what the file's writer held back is written, and a `'replace'` is put in place ([`@skate.io`](../std/io.md)).
+- **A file left open is closed.** Unless the code panicked, what the file's writer has buffered is written, and a `'replace'` is put in place ([`@skate.io`](../std/io.md)).
 - **A lock is given back**, and so is a session's lock ([`@skate.lock`](../std/lock.md), [`@skate.session`](../std/session.md)).
 - **A program it started is stopped**, along with anything that program left running. Skate sends `SIGTERM`, then `SIGKILL` two seconds later ([`@skate.command`](../std/command.md)).
 

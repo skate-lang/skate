@@ -293,7 +293,7 @@ fn an_intercepted_publish_on_postgres_is_heard_when_postgres_delivers_it() {
 
 /// The back office of the guide `guides/back-office-on-postgres`, on Postgres, its
 /// channels intercepted: flags read again when told and when news was
-/// lost, a job worked when it's queued, when its news was lost, and by
+/// lost, a job run when it's queued, when its news was lost, and by
 /// the sweep when nothing was said. Its two tests both run, and pass.
 /// `skate-serve`'s `postgres_channels.rs` serves it.
 #[test]
@@ -306,7 +306,7 @@ fn the_back_office_runs_on_postgres() {
 
 /// The progress bar of the guide `guides/progress`, on Postgres,
 /// its channels intercepted: a page's stream is sent where the import
-/// has got to and then each batch, an import is worked when it's posted
+/// has got to and then each batch, an import is processed when it's posted
 /// and by the sweep when nothing was said, a lost figure ends the
 /// streams, and the page is served. Its five tests all run, and pass.
 /// `skate-serve`'s `postgres_channels.rs` serves it.

@@ -206,8 +206,8 @@ impl Pool {
         let pool = Arc::clone(self);
         let number = self.next.fetch_add(1, Ordering::SeqCst);
         // Made before the thread starts, so a handler replaced while
-        // it starts still rings it.
-        let replaced = self.current.bell();
+        // it starts still notifies it.
+        let replaced = self.current.notify_replaced();
         let handle = std::thread::Builder::new()
             .name(format!("skate-worker-{number}"))
             .stack_size(STACK)

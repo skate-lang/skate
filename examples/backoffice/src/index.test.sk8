@@ -1,7 +1,7 @@
 // The back office on a real Postgres, its channels intercepted: a
 // publish runs this test's subscribers at once, `loseMessages` runs
 // their `onMissed`, and `advanceTime` runs the sweep. That a trigger's
-// notification reaches every process, and an order's job is worked at
+// notification reaches every process, and an order's job is run at
 // once, is `skate-serve`'s `postgres_channels.rs`, which serves this.
 
 import @skate.sql [sql, Database];
@@ -59,7 +59,7 @@ describe('the back office', () => {
         assertEqual(context.flags.get().newCheckout, true);
     });
 
-    test('works a job when it is queued, and the ones it never heard about', () => {
+    test('runs a job when it is queued, and the ones it never heard about', () => {
         constant context = started();
         queue(7);
         context.jobQueued.publish('') ?? panic('published');

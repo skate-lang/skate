@@ -529,7 +529,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
     .write(root)?;
     let label = |capabilities: &[String]| {
         if capabilities.is_empty() {
-            "pure".to_string()
+            "needs no capability".to_string()
         } else {
             capabilities.join(", ")
         }

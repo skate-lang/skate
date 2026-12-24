@@ -311,7 +311,7 @@ fn assigned_root(target: &SyntaxNode) -> Option<SyntaxNode> {
 }
 
 /// L0006: a `for (mutable item in items)` variable that the body only
-/// writes to: each round's changes are thrown away.
+/// writes to: each iteration's changes are thrown away.
 pub(crate) fn loop_variables(
     analysis: &Analysis,
     file: FileId,

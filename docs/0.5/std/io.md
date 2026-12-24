@@ -100,7 +100,7 @@ constant save = (picture: bytes): Result<bytes, Error> => {
 - **`close()` releases a file and can't fail**, so you can defer it:
   `defer file.close();`. `try file.flush();` reports the last
   write's failure. A file left open is closed when the request, the
-  test, or the script is done. What its writer held back is then
+  test, or the script is done. What its writer has buffered is then
   written, and a `'replace'` put in place, unless the request, test,
   or script panicked.
 - **A file belongs to the request, test, or script that opened it**,
@@ -162,7 +162,7 @@ type Writer = {
 ```
 
 Somewhere bytes can be written. `write` takes all of `data` or
-fails, and `flush` sends on anything held back.
+fails, and `flush` sends on anything buffered.
 
 #### writeLine {#Writer.writeLine}
 
@@ -197,7 +197,7 @@ whole.
 constant flush = (self: Stdout): Result<void, WriteError>
 ```
 
-Shows what's held back of a line that hasn't ended yet.
+Shows what's buffered of a line that hasn't ended yet.
 
 ### Stderr {#Stderr}
 
@@ -222,7 +222,7 @@ Writes all of `data` to standard error, at once.
 constant flush = (self: Stderr): Result<void, WriteError>
 ```
 
-Does nothing, because standard error holds nothing back. `flush` is
+Does nothing, because standard error buffers nothing. `flush` is
 there so that a `Stderr` is a [`Writer`](#Writer).
 
 ### Reader {#Reader}
@@ -384,7 +384,7 @@ in must already exist.
 constant write = (self: FileWriter, data: bytes): Result<void, WriteError>
 ```
 
-Writes all of `data`. It's held back with what's waiting, unless the
+Writes all of `data`. It's buffered with what's waiting, unless the
 mode is `'append'`.
 
 #### flush {#FileWriter.flush}
@@ -393,7 +393,7 @@ mode is `'append'`.
 constant flush = (self: FileWriter): Result<void, WriteError>
 ```
 
-Writes out what's held back, and says whether that worked.
+Writes out what's buffered, and says whether that worked.
 
 #### close {#FileWriter.close}
 
@@ -401,10 +401,10 @@ Writes out what's held back, and says whether that worked.
 constant close = (self: FileWriter): void
 ```
 
-Writes what's held back, puts a `'replace'` in place, and releases
+Writes what's buffered, puts a `'replace'` in place, and releases
 the file. Writing afterwards panics, and names where the file was
 closed. Closing it again does nothing. `flush` is what reports a
-failure to write what was held back, so this can be deferred:
+failure to write what was buffered, so this can be deferred:
 `defer file.close();`, then `try file.flush();`. If such a failure
 happens here anyway, it's logged, and a `'replace'` that couldn't be
 finished leaves the old file.

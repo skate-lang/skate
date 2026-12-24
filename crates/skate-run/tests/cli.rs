@@ -173,7 +173,7 @@ Usage: skate run src/scripts/arguments.sk8 <first> <second> [--batch <integer>] 
 Arguments:
   <first>             a `string`
   <second>            a `string`
-  [<rest>...]         the words left over
+  [<rest>...]         the remaining arguments
 
 Options:
   --batch <integer>   default: 500

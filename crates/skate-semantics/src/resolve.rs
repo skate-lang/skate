@@ -1076,7 +1076,7 @@ impl Resolver<'_> {
             format!("`{keyword}` can only appear inside a loop"),
         )
         .primary(span(self.file, trimmed_range(node)), "not inside a loop")
-        .note("`break` leaves the loop it's in and `continue` starts the loop's next round, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.");
+        .note("`break` leaves the loop it's in and `continue` starts the loop's next iteration, so each needs a `for` or `while` around it. A lambda's body is a function of its own, outside any loop around the lambda.");
         self.analysis.diagnostics.push(if in_function {
             diagnostic
                 .help("move it into the loop it belongs to, or use `return` to leave the function")

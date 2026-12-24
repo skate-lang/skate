@@ -931,15 +931,15 @@ impl<'l> Run<'l> {
     }
 
     /// An application's `onRequest`, called as the server calls it: with
-    /// the request, the seed response and the application's own context,
+    /// the request, the initial response and the application's own context,
     /// last, which a function that doesn't take it never sees.
     /// `app` is the constant that holds it.
-    pub fn on_request(&mut self, app: u32, request: Value, seed: Value) -> Result<Value, Trap> {
+    pub fn on_request(&mut self, app: u32, request: Value, initial: Value) -> Result<Value, Trap> {
         self.guarded(|vm| {
             let app = vm.global_value(app)?;
             let on_request = vm.field(&app, "onRequest");
             let context = vm.field(&app, "context");
-            vm.call_closure(&on_request, vec![request, seed, context])
+            vm.call_closure(&on_request, vec![request, initial, context])
         })
     }
 
@@ -1035,7 +1035,7 @@ impl<'l> Run<'l> {
         self.guarded(|vm| skate_std::event_stream::event(vm, kept, happened, outbound, id, false))
     }
 
-    /// One turn of a channel's lane, as the server runs it: `onMessage`
+    /// One turn of a channel's queue, as the server runs it: `onMessage`
     /// with a `ChannelMessage` and the context, or `onMissed` with the
     /// channel's name and the context. A failure it returns comes back as
     /// a trap, as a panic in it does, each naming the function and the

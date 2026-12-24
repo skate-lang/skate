@@ -132,8 +132,8 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
         Vec::new(),
         skate_std::http::Arrival::default(),
     );
-    let seed = skate_std::http::seed(run.vm());
-    let response = run.on_request(app, request, seed).unwrap();
+    let initial = skate_std::http::initial_response(run.vm());
+    let response = run.on_request(app, request, initial).unwrap();
     let sent = skate_std::http::sent(run.vm(), response);
     assert_eq!(sent.body.len(), SIZE);
     assert_eq!(&sent.body[..4], &[0, 1, 2, 3]);
@@ -150,8 +150,8 @@ fn a_body_is_handed_to_the_server_without_a_copy() {
         Vec::new(),
         skate_std::http::Arrival::default(),
     );
-    let seed = skate_std::http::seed(run.vm());
-    let response = run.call(page, vec![request, seed]).unwrap();
+    let initial = skate_std::http::initial_response(run.vm());
+    let response = run.call(page, vec![request, initial]).unwrap();
     let skate_vm::Value::Bytes(body) = run.vm().field(&response, "body") else {
         panic!("a body");
     };

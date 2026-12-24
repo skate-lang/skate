@@ -297,7 +297,7 @@ pub fn lines(counts: &Counts, age: Option<Duration>) -> Vec<(String, String)> {
         (
             "groups".to_string(),
             format!(
-                "{} ({}), {} closed for falling behind since start",
+                "{} ({}), {} closed since start because their buffer was full",
                 counts.groups.count,
                 count_of(counts.groups.members, "member", "members"),
                 count_of(
@@ -387,7 +387,7 @@ mod tests {
             [
                 "workers        8 (3 busy), 0 requests waiting",
                 "connections    3412 open of 10000 (3398 WebSocket, 14 event streams)",
-                "groups         212 (3398 members), 9 connections closed for falling behind since start",
+                "groups         212 (3398 members), 9 connections closed since start because their buffer was full",
                 "timers         14 waiting",
                 "subscriptions  1",
                 "counted        2s ago, at 2026-11-16T09:13:04Z",

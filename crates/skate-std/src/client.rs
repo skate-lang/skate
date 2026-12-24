@@ -363,8 +363,8 @@ fn send(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             .unwrap_or(Value::Null);
         let as_sent = vm.with_field(&as_sent, "url", full);
         REQUESTED.with(|r| r.borrow_mut().push(as_sent.clone()));
-        let seed = crate::http::seed(vm);
-        let reply = vm.call_value(&handler, vec![as_sent, seed])?;
+        let initial = crate::http::initial_response(vm);
+        let reply = vm.call_value(&handler, vec![as_sent, initial])?;
         let sent = crate::http::sent(vm, reply);
         Outcome::Reply {
             status: sent.status,

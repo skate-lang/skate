@@ -612,8 +612,8 @@ fn connect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let request = vm.with_field(&request, "headers", fields(pairs, Fields::Headers));
     let on_request = vm.field(&app, "onRequest");
     let context = vm.field(&app, "context");
-    let seed = crate::http::seed(vm);
-    let response = vm.call_value_as_run(&on_request, vec![request, seed, context])?;
+    let initial = crate::http::initial_response(vm);
+    let response = vm.call_value_as_run(&on_request, vec![request, initial, context])?;
     let status = vm.field(&response, "status").as_int();
     let kept = (status == 101)
         .then(|| take_upgrade(&headers_of(vm, &response)))

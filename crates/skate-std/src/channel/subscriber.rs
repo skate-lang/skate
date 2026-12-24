@@ -5,7 +5,7 @@
 //! messages arrive as push frames among the acknowledgements.
 //!
 //! The thread is always reading, so Redis never sees a slow reader: it
-//! hands each message to its lanes ([`super::serve`]) and goes back to
+//! hands each message to its queues ([`super::serve`]) and goes back to
 //! the socket. Between reads (every [`TICK`]) it makes what Redis is
 //! subscribed to match what the program wants, so a channel two
 //! versions want is subscribed once and kept between them, and after a

@@ -205,7 +205,7 @@ fn a_pure_package_is_added_and_locked() {
     let output = world.run(&["add", "@acme.math", &url, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.math 1.0.0  pure"),
+        stderr(&output).contains("@acme.math 1.0.0  needs no capability"),
         "{}",
         stderr(&output)
     );
@@ -363,7 +363,7 @@ fn capabilities_are_inferred_and_must_be_granted() {
     let output = world.run(&["add", "@acme.report", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.report 1.0.0  pure"),
+        stderr(&output).contains("@acme.report 1.0.0  needs no capability"),
         "{}",
         stderr(&output)
     );
@@ -401,7 +401,7 @@ fn a_package_making_an_http_client_needs_network() {
     let output = world.run(&["add", "@acme.notify", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.notify 1.0.0  pure"),
+        stderr(&output).contains("@acme.notify 1.0.0  needs no capability"),
         "{}",
         stderr(&output)
     );
@@ -546,15 +546,15 @@ fn a_package_running_a_program_needs_commands() {
     let output = world.run(&["add", "@acme.tags", &uses, "1.0.0"]);
     assert!(output.status.success(), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("@acme.tags 1.0.0  pure"),
+        stderr(&output).contains("@acme.tags 1.0.0  needs no capability"),
         "{}",
         stderr(&output)
     );
 }
 
-/// A grant covers the dependency's subtree: a pure-looking package that
-/// pulls in one needing `network` and `files` is refused under its own
-/// grant, the chain named.
+/// A grant covers the dependency's subtree: a package that seems to need no
+/// capability that pulls in one needing `network` and `files` is refused
+/// under its own grant, the chain named.
 #[test]
 fn a_transitive_capability_needs_the_direct_dependency_s_grant() {
     let world = World::new();

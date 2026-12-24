@@ -102,9 +102,9 @@ constant setPrice = (prices: Prices, price: Price): Result<void, Error> => {
   channel's `onMissed` runs once the server has the subscription.
   Redis Cluster and Sentinel aren't supported, as for
   [`@skate.redis.Redis.call`](redis.md#Redis.call).
-- **Falling behind:** each channel's messages wait in a lane, which
+- **Falling behind:** each channel's messages wait in a queue, which
   holds at most **`[profiles.<name>.subscriptions] buffer`** (1MB of
-  text). When a message would take the lane past that, everything
+  text). When a message would take the queue past that, everything
   waiting is dropped, that message too. `onMissed` then runs next, and
   the log gives the count. Messages after it queue as usual.
 - **A message over `message`** (64KB) isn't delivered, and runs
@@ -335,7 +335,7 @@ constant unsubscribe = (self: Channel): void
 ```
 
 Stops this version's subscription. A message that arrives from now on
-doesn't run its handler, and the messages still waiting in its lane
+doesn't run its handler, and the messages still waiting in its queue
 are dropped. It does nothing if there is no subscription.
 
 #### subscribed {#Channel.subscribed}

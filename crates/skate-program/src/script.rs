@@ -2,7 +2,7 @@
 //! parameters are its arguments. One without a default is positional, in
 //! order; one with a default is an option, `--name value` or
 //! `--name=value`, and left out takes its default. A `boolean` is a flag,
-//! an array repeats, and a last `string[]` takes the words left over.
+//! an array repeats, and a last `string[]` takes the remaining arguments.
 //! `--` ends the options, and `--help` is the runner's.
 //!
 //! The whole line is read before anything runs, so a line that doesn't
@@ -110,7 +110,7 @@ pub enum Given {
     /// Nothing: an option takes its default, a last `string[]` is empty.
     Nothing,
     One(String),
-    /// A repeated option, or the words left over.
+    /// A repeated option, or the remaining arguments.
     Many(Vec<String>),
 }
 
@@ -139,7 +139,7 @@ fn refuse(message: impl Into<String>, help: Option<String>) -> Refusal {
     }
 }
 
-/// Whether the last parameter takes the words left over: a `string[]`
+/// Whether the last parameter takes the remaining arguments: a `string[]`
 /// with no default.
 fn rest(script: &CompiledScript) -> Option<usize> {
     let last = script.parameters.len().checked_sub(1)?;
@@ -414,7 +414,7 @@ pub fn help(script: &CompiledScript, invoked: &str) -> String {
             if Some(index) == rest {
                 (
                     format!("[<{}>...]", p.name),
-                    "the words left over".to_string(),
+                    "the remaining arguments".to_string(),
                 )
             } else {
                 (format!("<{}>", p.name), format!("a `{}`", p.shown))

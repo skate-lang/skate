@@ -97,7 +97,7 @@ fn groups(vm: &Vm<'_>, args: Args) -> Result<Arc<Groups>, Trap> {
     let kept = KEPT.read().unwrap_or_else(|e| e.into_inner());
     kept.get(&resource.id).cloned().ok_or_else(|| {
         panic(
-            "these `ConnectionGroups` were made by a run that has ended, or by a version of the program that has been released: make them at the top level and pass them in the context, where every run reaches the same ones",
+            "these `ConnectionGroups` were made by a run that has ended, or by a version of the program that a reload replaced: make them at the top level and pass them in the context, where every run reaches the same ones",
         )
     })
 }

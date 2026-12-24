@@ -106,7 +106,7 @@ fn test(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         failure = crate::stopping_writers(|| vm.call_value_as_run(&body, Vec::new())).err();
     }
     crate::client::leave_test(outer);
-    // The files it left open are closed, and what they held back
+    // The files it left open are closed, and what they buffered
     // written, before its folder goes or is shown.
     crate::io_files::close_all(&mut |message| vm.log(skate_log::Level::Warning, message));
     // Its temporary folders go now, whether it passed or failed.

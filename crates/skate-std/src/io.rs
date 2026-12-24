@@ -30,10 +30,10 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.io.print", print),
 ];
 
-/// What standard output holds back: the end of a line not yet whole.
+/// What standard output has buffered: the end of a line not yet whole.
 static STDOUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
-/// Past this many bytes, what's held back is written even if its line
+/// Past this many bytes, what's buffered is written even if its line
 /// isn't whole, so one long line with no newline can't grow the buffer
 /// without end.
 const BUFFER: usize = 8 * 1024;
@@ -76,7 +76,7 @@ pub fn captured() -> Captured {
     CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default())
 }
 
-/// Writes what standard output holds back: as a run ends, and before a
+/// Writes what standard output has buffered: as a run ends, and before a
 /// report of why it stopped, so what it printed comes first.
 pub fn flush_stdout() -> std::io::Result<()> {
     let _line = skate_log::lines();
