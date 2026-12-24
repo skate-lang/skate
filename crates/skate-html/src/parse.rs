@@ -1621,8 +1621,6 @@ impl Parser {
         )
     }
 
-    /// Refuses the interpolations in a `<meta content>` when the tag has
-    /// `http-equiv`, which makes the browser act on the content.
     /// After a start tag: a `<link>` whose `rel` only names an address
     /// (`canonical`) is a link, as `<a href>` is, so its `href` takes any
     /// URL the scheme check allows; any other keeps the `ResourceUrl`
@@ -1642,6 +1640,8 @@ impl Parser {
         }
     }
 
+    /// Refuses the interpolations in a `<meta content>` when the tag has
+    /// `http-equiv`, which makes the browser act on the content.
     fn check_meta_content(&mut self, seen: &[(String, Loc)]) {
         let Some((_, http_equiv)) = seen.iter().find(|(name, _)| name == "http-equiv") else {
             return;

@@ -109,12 +109,13 @@ pub(crate) fn function(
         });
     }
     emitter.block(&f.body);
-    // A jump out of a block targets the instruction after it, and when
-    // that block ends the function there is nothing there to land on:
-    // valid code reaches this whenever every arm of a trailing `match`
-    // returns, and the jump offset was then out of range, so the VM
-    // refused the program as a compiler bug. The terminator is that
-    // landing place, dead code when every path has already returned.
+    // A jump out of a block targets the instruction after the block. A
+    // block that ends the function has no instruction after it, so the
+    // jump's offset would be out of range, and the VM would refuse the
+    // program as a compiler bug. (Valid code does this whenever every
+    // arm of a trailing `match` returns.) This terminator is the
+    // instruction such a jump targets. It never runs when every path
+    // has already returned.
     let end = emitter.ops.len();
     let lands_past_the_end = emitter
         .ops

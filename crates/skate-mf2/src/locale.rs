@@ -248,8 +248,8 @@ pub fn is_right_to_left(locale: &str) -> bool {
 }
 
 /// A language's name in English, for a message to a developer: `Italian`
-/// for `it`, `Canadian French` style names aside (`fr-CA` is `French
-/// (fr-CA)`). A language not in the list is its tag, in backticks.
+/// for `it`. A region is shown as its tag: `fr-CA` is `French (fr-CA)`,
+/// not `Canadian French`. A language not in the list is its tag, in backticks.
 pub fn name_language(tag: &str) -> String {
     const NAMES: &[(&str, &str)] = &[
         ("ar", "Arabic"),

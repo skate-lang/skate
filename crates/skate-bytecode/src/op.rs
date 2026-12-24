@@ -333,8 +333,8 @@ define_ops! {
     /// Whether `a`'s record type is `t` or extends it.
     IsTag { d: Reg, a: Reg, t: Tag }
     IsNull { d: Reg, a: Reg }
-    /// The value in `a` is anything but `null`. The dual of `IsNull`
-    /// rather than a negation of it, because an opaque type's arm in a
+    /// The value in `a` is anything but `null`. It's an instruction of its
+    /// own, not `IsNull` and a negation, because an opaque type's arm in a
     /// `match` is exactly this test and the language has no `!`.
     IsNotNull { d: Reg, a: Reg }
     IsKind { d: Reg, a: Reg, kind: Kind }
@@ -458,9 +458,9 @@ impl Op {
         }
     }
 
-    /// Sets a jump's offset, once its target is known.
-    /// Where this instruction jumps to, as an index, given its own: for
-    /// a caller that has to make sure something is there to land on.
+    /// The index of the instruction this one jumps to, given its own
+    /// index `at`: for a caller that has to make sure there is an
+    /// instruction there. `None` when this isn't a jump.
     pub fn jump_target(&self, at: usize) -> Option<usize> {
         let off = match self {
             Op::Jump { off } | Op::JumpIfFalse { off, .. } | Op::JumpIfTrue { off, .. } => off.0,
@@ -469,6 +469,7 @@ impl Op {
         usize::try_from(at as i64 + 1 + i64::from(off)).ok()
     }
 
+    /// Sets a jump's offset, once its target is known.
     pub fn set_jump(&mut self, to: Off) {
         match self {
             Op::Jump { off } | Op::JumpIfFalse { off, .. } | Op::JumpIfTrue { off, .. } => {

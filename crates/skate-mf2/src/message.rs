@@ -4,7 +4,7 @@
 //! The grammar is MF2's `message.abnf`, all of it: simple and complex
 //! messages, `.input` and `.local` declarations, `.match` with its
 //! variants, expressions with functions, options and attributes, and
-//! markup. Which functions exist is not this module's business: `{$x
+//! markup. This parser doesn't check which functions exist: `{$x
 //! :anything}` parses, and the caller decides what it may name.
 //!
 //! [`parse_message`] reports the first syntax error, or else every data

@@ -1,9 +1,9 @@
 //! The bytecode format's fingerprint: a hash of the source of every type
 //! a compiled program file holds, so a file is read only by the build of
-//! Skate whose types wrote it. Generated rather than a number someone
-//! bumps by hand, which is the number nobody remembers to bump.
+//! Skate whose types wrote it. It's generated, because a person can
+//! forget to change a number that is kept by hand.
 //!
-//! Strict: a change to a comment in these files changes it too, and
+//! It's strict: a change to a comment in these files changes it too, and
 //! files built before it are refused. Refusing a file that would have
 //! read correctly costs a rebuild; reading one that doesn't would run a
 //! different program.

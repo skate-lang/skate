@@ -149,9 +149,9 @@ fn moves_can_be_turned_off() {
 /// handle and a field-less record both disassemble to their bare name,
 /// so no snapshot can tell the two descriptors apart, and after the
 /// checker's refusal no Skate program can reach a decoding native with
-/// one. `TypeDesc::Other` is the descriptor those natives refuse, which
-/// is what keeps a handle from coming back as an empty record if a route
-/// ever reopens.
+/// one. Those natives refuse `TypeDesc::Other`. So if the checker ever
+/// let a handle through again, it still couldn't come back as an empty
+/// record.
 #[test]
 fn a_handle_is_described_as_other_not_as_a_record() {
     use skate_bytecode::TypeDesc;
@@ -180,19 +180,15 @@ fn a_handle_is_described_as_other_not_as_a_record() {
 
 /// The verifier refuses bytecode that is wrong.
 ///
-/// Every other test here hands it the compiler's own output, which is
-/// well formed, so a verifier that accepted **everything** would pass
-/// the whole suite -- measured 2026-11-02 by an evaluation that turned
-/// `verify_function` into `Ok(())` and watched all 243 tests pass
-/// (`research/testing-structure.md` §6.3). It is the mechanism the
-/// decisions call "the long-term answer to check-vs-run", and it has
-/// refused a real emitter defect once in production (`675d856`, a jump
-/// off the end of a function, found while writing a handler), so the
-/// class it guards is live rather than theoretical.
+/// Every other test here gives the verifier the compiler's own output,
+/// which is well formed. So a verifier that accepted **everything** would
+/// pass all of them: with `verify_function` changed to return `Ok(())`,
+/// the whole suite still passed. The verifier does find real compiler
+/// bugs: it once refused a program whose jump went past the end of a
+/// function.
 ///
-/// Three malformations, one per check it makes: an operand out of
-/// range, a block that doesn't end, and a frame too small for its own
-/// parameters.
+/// Three malformed programs, one for each check: an operand out of range,
+/// a block that doesn't end, and a frame too small for its own parameters.
 #[test]
 fn the_verifier_refuses_bytecode_that_is_wrong() {
     use skate_bytecode::Off;
@@ -214,7 +210,7 @@ fn the_verifier_refuses_bytecode_that_is_wrong() {
         skate_bytecode::verify(&code)
     };
 
-    // `675d856`'s own shape: a jump past the end of the function.
+    // A jump past the end of the function, as in the compiler bug above.
     let error = broken_at(&|f| {
         let last = f.ops.len() - 1;
         f.ops[last] = skate_bytecode::Op::Jump { off: Off(i32::MAX) };
