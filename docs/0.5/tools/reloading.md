@@ -75,7 +75,7 @@
   - **`groups`**: the groups with members, across every `ConnectionGroups`, and their members. A connection in two groups counts in each. This line also counts the connections that the server closed since it started because they fell more than their buffer (`websockets.buffer`, `eventStreams.buffer`) behind.
   - **`timers`** and **`subscriptions`**: the timers waiting, and the subscriptions.
 
-  While the server is releasing a reload's old version, a line says what that version still holds (`version 1      being let go of, with 2 WebSockets, 1 event stream, 1 timer and 0 subscriptions`).
+  While the server is releasing a reload's old version, a line says what that version still holds (`version 1      being released, with 2 WebSockets, 1 event stream, 1 timer, and 0 subscriptions`).
 
   In the JSON, the counts are the `server` object's `counts` (`connections`, with `webSockets` and `eventStreams`, `groups`, `timers`, `subscriptions`, and the same `versions` one by one). `counts` is `null` when the server isn't running or hasn't counted yet. It's an addition to the document, which still has `schemaVersion` 1.
 

@@ -101,9 +101,9 @@ fn read_one(
             return Err(vec![
                 Diagnostic::error("E0775", what)
                     .primary(dependency.source_span, "the library's folder")
-                    .note("A path dependency is a library project: a folder with a `skate.toml` holding `[package]`, found from the folder this `skate.toml` is in.")
+                    .note("A path dependency is a library project: a folder whose `skate.toml` has a `[package]` section. Its `path` starts from the folder that holds this `skate.toml`.")
                     .help(format!(
-                        "correct `path` to the library's folder, or make `{relative}` a library: a `skate.toml` there with `[package]`, `name = '{name}'`, `version = '0.0.0'` and `exports = ['index']`"
+                        "correct `path` to the library's folder, or make `{relative}` a library: a `skate.toml` there with `[package]`, `name = '{name}'`, `version = '0.0.0'`, and `exports = ['index']`"
                     )),
             ]);
         }
@@ -156,9 +156,9 @@ fn read_one(
                 format!("`{relative}` is an app, not a library: its skate.toml has no `[package]`"),
             )
             .primary(dependency.source_span, "the library's folder")
-            .note("A path dependency is a library project: its `[package]` gives the name it's imported by and the files a dependent may import.")
+            .note("A path dependency is a library project: its `[package]` gives the library's name, and the files that other projects may import.")
             .help(format!(
-                "add `[package]` to `{shown}`, with `name = '{name}'`, `version = '0.0.0'` and `exports = ['index']`"
+                "add `[package]` to `{shown}`, with `name = '{name}'`, `version = '0.0.0'`, and `exports = ['index']`"
             )),
         ]);
     };
@@ -173,7 +173,7 @@ fn read_one(
             )
             .primary(dependency.span, "the name this project imports it by")
             .secondary(package.name_at, "the library's own name")
-            .note("A library has one name, its `[package] name`, which every import and every dependent's `[dependencies]` key writes the same way.")
+            .note("A library has one name, its `[package] name`. Every import of the library, and every `[dependencies]` key for it, must use that name.")
             .help(format!(
                 "copy the library's name: `'{}' = {{ path = '{}'{} }}`",
                 package.name,

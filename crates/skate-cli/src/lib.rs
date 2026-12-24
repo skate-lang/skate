@@ -165,7 +165,7 @@ fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String>
     }
     for package in packages {
         hints.push(format!(
-            "`{package}`'s codes are explained in its documentation, beside the functions that raise them."
+            "`{package}`'s documentation explains its codes, beside the functions that raise them."
         ));
     }
     (!hints.is_empty()).then(|| hints.join("\n"))
@@ -263,7 +263,7 @@ pub fn refuse_bare_word(command: &str, given: &std::path::Path) -> Option<String
     (!is_written_as_path(given)).then(|| {
         let text = given.to_string_lossy();
         format!(
-            "`{text}` would name an app, which projects don't declare yet; to use the folder, write `{command} ./{text}`"
+            "`{text}` isn't a path. Skate keeps a name like this for an app, which a project can't declare yet. To use the folder, write `{command} ./{text}`"
         )
     })
 }
@@ -298,7 +298,7 @@ mod tests {
         ];
         assert_eq!(
             explain_hint(&diagnostics).unwrap(),
-            "For more detail on why, run `skate explain E0692`.\n`@acme.table`'s codes are explained in its documentation, beside the functions that raise them."
+            "For more detail on why, run `skate explain E0692`.\n`@acme.table`'s documentation explains its codes, beside the functions that raise them."
         );
         assert_eq!(explain_hint(&diagnostics[3..]), None);
     }
@@ -348,7 +348,7 @@ mod tests {
         assert_eq!(
             refused("guestbook").as_deref(),
             Some(
-                "`guestbook` would name an app, which projects don't declare yet; to use the folder, write `skate serve ./guestbook`"
+                "`guestbook` isn't a path. Skate keeps a name like this for an app, which a project can't declare yet. To use the folder, write `skate serve ./guestbook`"
             )
         );
         // A word that reads like a file but isn't one of the three.

@@ -438,7 +438,7 @@ pub fn installed(root: &Path, config: &skate_config::Config) -> Result<Vec<Insta
             };
             if !matches {
                 return Err(format!(
-                    "`{}` (in {}) depends on `{}`, and {FILE_NAME} doesn't record it as it says: run `skate package fetch`",
+                    "`{}` (in {}) depends on `{}`, and {FILE_NAME} doesn't record the same dependency: run `skate package fetch`",
                     library.name, library.path, dependency.name
                 ));
             }

@@ -512,7 +512,7 @@ impl Reloader {
             let message = if pending.again {
                 "SIGHUP while reloading: a reload is already waiting to start when this one finishes"
             } else {
-                "SIGHUP while reloading: another reload starts when this one finishes, so the server ends up on the files as they are then"
+                "SIGHUP while reloading: another reload starts when this one finishes, and loads the files as they are then"
             };
             pending.again = true;
             drop(pending);
@@ -535,7 +535,7 @@ impl Reloader {
                     if std::panic::catch_unwind(reload).is_err() {
                         reloader.log.line(
                             Level::Error,
-                            "reload failed: a bug in Skate stopped it, so the version serving goes on",
+                            "reload failed: a bug in Skate stopped it, so the old version keeps serving",
                         );
                     }
                     let mut pending = reloader.pending.lock().unwrap_or_else(|e| e.into_inner());
@@ -552,7 +552,9 @@ impl Reloader {
                 .loading = false;
             self.log.line(
                 Level::Error,
-                &format!("couldn't reload: no thread to load the new version on: {error}"),
+                &format!(
+                    "couldn't reload: couldn't start a thread to load the new version: {error}"
+                ),
             );
         }
     }
@@ -751,7 +753,7 @@ impl Reloader {
                 let mut refusal = *refusal;
                 if self.built() {
                     refusal = refusal.help(format!(
-                        "the `skate.toml` these settings come from is built into {}: change the project's and build it again with `skate build`",
+                        "the `skate.toml` these settings come from is built into {}: change the project's `skate.toml`, then build the program again with `skate build`",
                         self.project.display()
                     ));
                 }
@@ -821,7 +823,7 @@ impl Reloader {
         let settings = live_changes(&serving.profile, &profile);
         changed.extend(&settings);
         let what = if changed.is_empty() {
-            "nothing changed but the top-level values, computed again".to_string()
+            "only the top-level values were computed again, and nothing else changed".to_string()
         } else {
             format!("changed: {}", changed.join(", "))
         };

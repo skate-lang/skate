@@ -372,7 +372,7 @@ fn sighup_reloads_a_server_in_the_foreground() {
     let log = server.log();
     assert!(
         select_level(&log, "info").contains(&format!(
-            "reloaded: version 3 (code {second}) serves new requests, and requests already running finish on version 2; nothing changed but the top-level values, computed again"
+            "reloaded: version 3 (code {second}) serves new requests, and requests already running finish on version 2; only the top-level values were computed again, and nothing else changed"
         )),
         "{log}"
     );
@@ -418,7 +418,7 @@ fn skate_serve_reload_reloads_a_server_in_the_background() {
     assert_eq!(
         decode_text(&output.stderr),
         format!(
-            "sent SIGHUP to process {pid}: it reloads while it goes on serving, and its log says when the new version serves, or why the old one goes on; a server started with `-d` logs to {}\n",
+            "sent SIGHUP to process {pid}. It goes on serving while it reloads, and its log says when the new version is serving, or why the old one still is; a server started with `-d` logs to {}\n",
             project.file("app.log").display()
         )
     );
@@ -975,7 +975,7 @@ export constant app",
             .filter(|m| m.starts_with("SIGHUP while reloading"))
             .collect::<Vec<_>>(),
         [
-            "SIGHUP while reloading: another reload starts when this one finishes, so the server ends up on the files as they are then",
+            "SIGHUP while reloading: another reload starts when this one finishes, and loads the files as they are then",
             "SIGHUP while reloading: a reload is already waiting to start when this one finishes",
         ]
     );

@@ -411,7 +411,7 @@ fn a_heading_without_an_id_is_given_one() {
 7 │ //! # Draw a badge
   │     ━━━━━━━━━━━━━━ needs an id
   │
-  ╰ note: Every heading on a page is written with an id, `{#id}` at its end, which a link and the contents find it by however its words change.
+  ╰ note: Every heading on a page ends with an id, `{#id}`. Links and the contents use the id, so they still find the heading when its words change.
 help: give it one: `Draw a badge {#draw-a-badge}`
   ╭╴
 7 │ //! # Draw a badge {#draw-a-badge}

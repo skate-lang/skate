@@ -212,7 +212,7 @@ fn only_suggests_the_name_with_its_file() {
     );
     assert_eq!(
         refused(&app, &["--only", "index.respond"]),
-        "error: `--only` narrows a listing or the intermediate form, and a `.sk8r` must hold the whole program to run: to read one function, run `skate build --emit listing --only index.respond`\n"
+        "error: `--only` writes one function of a listing or of the intermediate form, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only index.respond`\n"
     );
 }
 
@@ -264,7 +264,7 @@ fn emit_corrects_other_names() {
     assert!(refused(&app, &["--emit", "native"]).contains("native binaries come later"));
     assert!(
         refused(&app, &["--emit", "pdf"])
-            .contains("`--emit` takes `bytecode`, `listing` or `intermediate`, not `pdf`")
+            .contains("`--emit` takes `bytecode`, `listing`, or `intermediate`, not `pdf`")
     );
     assert!(refused(&app, &["src/index.sk8"]).contains("builds a project, not one file"));
 }
@@ -620,7 +620,7 @@ fn a_bare_word_is_refused_and_a_path_is_built() {
     let parent = dir.path();
     assert_eq!(
         refused(parent, &["app"]),
-        "error: `app` would name an app, which projects don't declare yet; to use the folder, write `skate build ./app`\n"
+        "error: `app` isn't a path. Skate keeps a name like this for an app, which a project can't declare yet. To use the folder, write `skate build ./app`\n"
     );
     assert!(!app.join("app.sk8r").exists());
     // A folder with a `/`, then `skate.toml` with none: each builds the

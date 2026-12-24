@@ -105,7 +105,7 @@ impl PidLock {
         let pid = std::process::id();
         let record = Record {
             about: format!(
-                "The settings process {pid} read as it started, which a reload can't change: written by `skate serve` for `skate serve reload`, and removed when the server stops."
+                "The settings that process {pid} read as it started, and that a reload can't change. `skate serve` writes this file for `skate serve reload`, and removes it when the server stops."
             ),
             pid,
             settings: fixed.to_vec(),

@@ -1095,19 +1095,19 @@ fn the_server_rotates_and_trims_what_an_earlier_run_left_as_it_starts() {
     let shown = |name: &str| project.file(name).display().to_string();
     let expected = [
         format!(
-            "compressed {}, a rotated log that wasn't yet",
+            "compressed {}, a rotated log that wasn't compressed yet",
             shown("app.log.2020-03-03")
         ),
         format!(
-            "compressed {}, a rotated log that wasn't yet",
+            "compressed {}, a rotated log that wasn't compressed yet",
             shown("app.log.2020-03-04")
         ),
         format!(
-            "deleted {}, older than the 2 rotated logs keepLogs keeps",
+            "deleted {}: keepLogs keeps only the newest 2 rotated logs",
             shown("app.log.2020-03-01.gz")
         ),
         format!(
-            "deleted {}, older than the 2 rotated logs keepLogs keeps",
+            "deleted {}: keepLogs keeps only the newest 2 rotated logs",
             shown("app.log.2020-03-02.gz")
         ),
     ];

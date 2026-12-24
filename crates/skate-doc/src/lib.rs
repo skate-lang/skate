@@ -458,7 +458,7 @@ fn describe_unclaimed(shown: &str, path: &Path) -> Result<String, Refusal> {
     Ok(format!(
         "`{shown}` isn't in a project: the `skate.toml` above it, in `{}`, claims only the \
          `.sk8` files under its source folder, `{}/`, and a page is named by its file's import \
-         path, which starts there. Move it there, or document a file that is.",
+         path, which starts there. Move the file into that folder, or document a file that's in it.",
         folder.display(),
         read.config.project.source.trim_end_matches('/'),
     ))
@@ -481,8 +481,8 @@ fn describe_stray(shown: &str, project: &Project) -> String {
     format!(
         "`{shown}` isn't one of its project's files, so it has no import path to name its page \
          by: a project's files are the `.sk8` files under its source folder, `{source}/`, \
-         leaving out folders whose names start with `.`. Move it there, or document a file \
-         that is."
+         leaving out folders whose names start with `.`. Move the file into that folder, \
+         or document a file that's in it."
     )
 }
 
@@ -1233,8 +1233,8 @@ impl<'a> PageWriter<'a> {
             )
             .primary(span, "needs an id")
             .note(
-                "Every heading on a page is written with an id, `{#id}` at its end, which a \
-                 link and the contents find it by however its words change.",
+                "Every heading on a page ends with an id, `{#id}`. Links and the contents use \
+                 the id, so they still find the heading when its words change.",
             )
             .suggest(
                 format!("give it one: `{text} {{#{id}}}`"),

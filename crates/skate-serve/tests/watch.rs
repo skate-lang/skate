@@ -970,7 +970,7 @@ fn a_built_program_is_not_watched() {
     assert_eq!(
         server.lines("not watching "),
         [format!(
-            "not watching for changes: {} is built, with no source to watch. Serve the project's `skate.toml` to have changes picked up",
+            "not watching for changes: {} is a built program, with no source to watch. To reload on each change, serve the project's `skate.toml` instead",
             file.display()
         )]
     );

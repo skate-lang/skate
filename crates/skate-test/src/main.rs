@@ -30,9 +30,9 @@ struct Args {
     #[arg(default_value = "skate.toml")]
     project: PathBuf,
 
-    /// The profile whose parameters the program reads. Never
-    /// `production` unless named, so a test can't reach live services
-    /// by leaving this out
+    /// The profile whose parameters the program reads. It's never
+    /// `production` unless you name it, so a test can't reach live
+    /// services because this was left out
     #[arg(long, value_name = "NAME", default_value = "development")]
     profile: String,
 
@@ -93,7 +93,7 @@ fn main() -> ExitCode {
             .collect::<Vec<_>>()
             .join(", ");
         eprintln!(
-            "error: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and the rest, or pick one of those",
+            "error: {} has no profile `{}`; its profiles are {names}. Declare one as `[profiles.{}.server]` and any other settings it needs, or use one of those",
             config.display(),
             args.profile,
             args.profile

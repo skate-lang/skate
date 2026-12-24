@@ -302,7 +302,7 @@ fn unknown_option(script: &CompiledScript, name: &str) -> Refusal {
     if let Some(meant) = options.iter().find(|p| p.name == camel) {
         return refuse(
             format!(
-                "`--{name}` is spelt as the parameter is: `--{}`",
+                "`--{name}` must be spelt as the parameter is: `--{}`",
                 meant.name
             ),
             Some(format!("write `--{}`", meant.name)),
@@ -342,7 +342,8 @@ fn listed(items: impl Iterator<Item = String>) -> String {
     match items.as_slice() {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [one, other] => format!("{one} and {other}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     }
 }
 

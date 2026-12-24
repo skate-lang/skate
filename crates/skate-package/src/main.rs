@@ -6,12 +6,12 @@ use clap::{Parser, Subcommand};
 use skate_cli::{CommonArgs, exit};
 use skate_package::{Adding, Options};
 
-/// Add, remove, fetch and upgrade a project's packages
+/// Add, remove, fetch, and upgrade a project's packages
 ///
 /// Every command checks what each package's code needs (its
-/// capabilities) against what the project allows it, refuses versions
+/// capabilities) against what the project allows it. It refuses versions
 /// younger than `minimumReleaseAge`, and writes `skate.toml` and
-/// `skate.lock`. Nothing a package contains is ever run: there are no
+/// `skate.lock`. It never runs anything a package contains: there are no
 /// install scripts.
 #[derive(Parser)]
 #[command(

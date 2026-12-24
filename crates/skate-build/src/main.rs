@@ -22,13 +22,13 @@ use skate_semantics::Project;
 /// Build a project: a bytecode file to serve, or its listing or
 /// intermediate form to read
 ///
-/// By default, compiles the project the current directory belongs to into
-/// `<project>.sk8r` beside its `skate.toml`, which `skate serve
-/// <project>.sk8r` runs without the source, under the `skate.toml` it
-/// carries. `--emit` chooses what to
-/// write instead: `listing`, the bytecode as text, one instruction per
-/// line; or `intermediate`, the typed form the checker hands the compiler.
-/// Given a `.sk8r`, writes its listing.
+/// By default, compiles the project the current directory belongs to,
+/// and writes `<project>.sk8r` beside its `skate.toml`. `skate serve
+/// <project>.sk8r` runs that file without the source, under the
+/// `skate.toml` built into it. `--emit` chooses what to write instead:
+/// `listing`, the bytecode as text, one instruction per line; or
+/// `intermediate`, the typed form that the checker gives to the
+/// compiler. Given a `.sk8r`, writes its listing.
 #[derive(Parser)]
 #[command(
     name = "skate build",
@@ -42,7 +42,7 @@ struct Args {
     #[arg(default_value = ".")]
     input: PathBuf,
 
-    /// What to write: `bytecode` (a `.sk8r`), `listing` (`.sk8listing`)
+    /// What to write: `bytecode` (a `.sk8r`), `listing` (`.sk8listing`),
     /// or `intermediate` (`.sk8intermediate`)
     #[arg(long, value_name = "WHAT", default_value = "bytecode")]
     emit: String,
@@ -53,8 +53,8 @@ struct Args {
     output: Option<PathBuf>,
 
     /// Write only this function, and the functions written inside it, to
-    /// a listing or the intermediate form; named by file and name, as
-    /// the listing names it (`index.respond`)
+    /// a listing or the intermediate form. Give its file and name, as
+    /// the listing does (`index.respond`)
     #[arg(long, value_name = "NAME")]
     only: Option<String>,
 
@@ -112,7 +112,7 @@ fn run(args: &Args, output: &Output) -> Result<(), Stop> {
         && emit == Emit::Bytecode
     {
         return Err(Stop::Usage(format!(
-            "`--only` narrows a listing or the intermediate form, and a `.sk8r` must hold the whole program to run: to read one function, run `skate build --emit listing --only {name}`"
+            "`--only` writes one function of a listing or of the intermediate form, and a `.sk8r` must hold the whole program to run. To read one function, run `skate build --emit listing --only {name}`"
         )));
     }
     let input = &args.input;
@@ -156,7 +156,7 @@ fn emit(what: &str) -> Result<Emit, Stop> {
             "native binaries come later: for now `skate build` makes bytecode, which `skate serve` runs".to_string(),
         )),
         _ => Err(Stop::Usage(format!(
-            "`--emit` takes `bytecode`, `listing` or `intermediate`, not `{what}`"
+            "`--emit` takes `bytecode`, `listing`, or `intermediate`, not `{what}`"
         ))),
     }
 }

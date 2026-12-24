@@ -127,7 +127,7 @@ fn a_name_is_refused_with_the_command_without_it() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         text(&output.stderr),
-        "error: `--name` has gone: a page is named by where its file is, so leave out `--name \
+        "error: `--name` was removed: a page is named by where its file is, so leave out `--name \
          @skate.http` and give the file's path alone, `skate doc packages/skate/http.sk8`\n"
     );
 }

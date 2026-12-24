@@ -41,7 +41,7 @@ pub(crate) fn lines(trap: &Trap) -> (String, Vec<String>) {
 
 /// What a report adds to a check that refused once the program was
 /// running: where the check belongs.
-pub(crate) const REFUSED_LATE: &str = "This check ran after the program started. Kept in a top-level constant, it runs once as the program loads, and the server doesn't start until it passes.";
+pub(crate) const REFUSED_LATE: &str = "This check ran after the program started. If you keep it in a top-level constant, it runs once as the program loads, and the server doesn't start until it passes.";
 
 /// A trap that stopped a request, an event's or a timer's run, as log
 /// lines: as [`lines`] gives them, except that a check that refused the
@@ -101,7 +101,7 @@ pub(crate) fn limit_help(trap: &Trap, profile: &str, limits: AllowedLimits) -> O
                 ))
             } else {
                 Some(format!(
-                    "help: if this is meant to take longer, start its handler with `setLimits(time = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`), and more needs a higher `maximum` there",
+                    "help: if this is meant to take longer, start its handler with `setLimits(time = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`). To let it ask for more, raise `maximum` there",
                     duration_code(time.maximum),
                     show_duration(time.maximum),
                 ))
@@ -120,7 +120,7 @@ pub(crate) fn limit_help(trap: &Trap, profile: &str, limits: AllowedLimits) -> O
                 ))
             } else {
                 Some(format!(
-                    "help: if this is meant to take more memory, start its handler with `setLimits(memory = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`), and more needs a higher `maximum` there",
+                    "help: if this is meant to take more memory, start its handler with `setLimits(memory = {})` from `@skate.process`: `{heading}` lets a request ask for up to {} (`maximum`). To let it ask for more, raise `maximum` there",
                     bytes_code(memory.maximum),
                     show_size(memory.maximum),
                 ))

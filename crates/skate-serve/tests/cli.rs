@@ -934,15 +934,18 @@ fn a_refusal_during_a_request_is_a_500_saying_where_the_check_belongs() {
         json["problem"]["help"]
             .as_str()
             .unwrap()
-            .contains("Kept in a top-level constant"),
+            .contains("If you keep it in a top-level constant"),
         "{body}"
     );
     let (status, page) = server.get_with("/check", "Accept: text/html,*/*\r\n");
     assert_eq!(status, 500);
     assert!(page.contains("error[app/unknownRole]: there"), "{page}");
     assert!(page.contains("check(&#39;edtor&#39;) if"), "{page}");
-    assert!(page.contains("Kept in a top-level constant"), "{page}");
-    let log = server.log_with(&["GET /check 500 ", "Kept in a top-level constant"]);
+    assert!(
+        page.contains("If you keep it in a top-level constant"),
+        "{page}"
+    );
+    let log = server.log_with(&["GET /check 500 ", "If you keep it in a top-level constant"]);
     let reference = json["reference"].as_str().unwrap();
     let story: Vec<String> = request_lines(&log, reference)
         .into_iter()
@@ -961,7 +964,7 @@ fn a_refusal_during_a_request_is_a_500_saying_where_the_check_belongs() {
     assert!(rest.contains("check('edtor') if"), "{log}");
     assert!(
         story.last().unwrap().trim_start().starts_with(
-            "This check ran after the program started. Kept in a top-level constant, it runs once as the program loads"
+            "This check ran after the program started. If you keep it in a top-level constant, it runs once as the program loads"
         ),
         "{log}"
     );
@@ -1145,7 +1148,8 @@ fn development_mode_on_a_public_address_warns() {
     assert!(
         all.iter().any(|l| l.level == "warning"
             && l.reference == "-"
-            && l.message.starts_with("the development profile on 0.0.0.0:")),
+            && l.message
+                .starts_with("the development profile is listening on 0.0.0.0:")),
         "{log}"
     );
     assert!(
@@ -1694,7 +1698,7 @@ fn a_bare_word_is_refused_and_a_path_is_served() {
         assert_eq!(
             stderr,
             format!(
-                "error: `guestbook` would name an app, which projects don't declare yet; to use the folder, write `{fix}`\n"
+                "error: `guestbook` isn't a path. Skate keeps a name like this for an app, which a project can't declare yet. To use the folder, write `{fix}`\n"
             )
         );
     }
@@ -1751,7 +1755,7 @@ fn a_compiled_file_ignores_a_different_settings_file_beside_it() {
     assert_eq!(
         warned.message,
         format!(
-            "ignoring {}: {} runs under the `skate.toml` it was built with, and this one differs. To run with it, build the program again from it",
+            "ignoring {}: {} runs under the `skate.toml` it was built with, and this one is different. To use this one, build the program again with it",
             dir.path().join("skate.toml").display(),
             file.display()
         )
@@ -2454,7 +2458,7 @@ fn refuses_to_start_when_the_constants_take_more_than_shared() {
     assert!(stderr.contains("error[E0720]"), "{stderr}");
     assert!(
         stderr.contains(&format!(
-            "is built into {}: change the project's and build it again with `skate build`",
+            "is built into {}: change the project's `skate.toml`, then build the program again with `skate build`",
             file.display()
         )),
         "{stderr}"
@@ -2481,7 +2485,7 @@ fn computing_the_top_level_values_may_take_what_shared_allows() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("help: computing the top-level values may take as much as `[limits] shared` (1GB), or 512MB if that's more, since they're kept under it: keep less in them, or raise `shared` under `[profiles.production.limits]` in `skate.toml`"),
+        stderr.contains("help: the memory limit for computing the top-level values is `[limits] shared` (1GB), or 512MB if that's more. Keep less in the values, or raise `shared` under `[profiles.production.limits]` in `skate.toml`"),
         "{stderr}"
     );
     // Under a `shared` smaller than 512MB, the load still has 512MB:
@@ -2886,7 +2890,7 @@ fn a_request_changes_its_own_limits_up_to_the_maximum() {
     assert_eq!(server.get("/hungry").0, 500);
     assert_eq!(server.get("/locked").0, 500);
     let log = server.stop();
-    let time_help = "help: if this is meant to take longer, start its handler with `setLimits(time = Duration.fromSeconds(3))` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 3s (`maximum`), and more needs a higher `maximum` there";
+    let time_help = "help: if this is meant to take longer, start its handler with `setLimits(time = Duration.fromSeconds(3))` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 3s (`maximum`). To let it ask for more, raise `maximum` there";
     assert_eq!(
         request_log(&log, "/slow"),
         [
@@ -2923,7 +2927,7 @@ fn a_request_changes_its_own_limits_up_to_the_maximum() {
         [
             "GET /big 500 _ms: stopped when its values took more than 2 MB, the memory limit for a run",
             "at respond (src/index.sk8:34:19)",
-            "help: if this is meant to take more memory, start its handler with `setLimits(memory = 16_777_216)` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 16MB (`maximum`), and more needs a higher `maximum` there",
+            "help: if this is meant to take more memory, start its handler with `setLimits(memory = 16_777_216)` from `@skate.process`: `[profiles.production.limits]` lets a request ask for up to 16MB (`maximum`). To let it ask for more, raise `maximum` there",
         ]
     );
     assert_eq!(

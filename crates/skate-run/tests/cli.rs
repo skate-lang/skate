@@ -210,7 +210,7 @@ fn a_command_line_that_doesnt_fit_runs_nothing() {
     };
     refused(
         &["a", "b", "--dry-run"],
-        "`--dry-run` is spelt as the parameter is: `--dryRun`",
+        "`--dry-run` must be spelt as the parameter is: `--dryRun`",
     );
     refused(
         &["a", "b", "--batsh", "2"],
@@ -265,7 +265,7 @@ export constant main = (): Result<void, Error> => {
             "src/scripts/fails.sk8 failed: the disk is full",
             "  failed at step (src/scripts/fails.sk8:6:5)",
             "  passed on at main (src/scripts/fails.sk8:12:5)",
-            "  help: `main` returned this failure; to carry on past it, handle it where it happens, with `.catch((error) => …)`, or `??` and a value to use instead",
+            "  help: `main` returned this failure. To continue instead, handle the failure where it happens, with `.catch((error) => …)`, or `??` and a value to use instead",
         ],
         "{log}"
     );
@@ -1056,7 +1056,7 @@ fn what_cant_be_run_is_refused() {
     let output = run(dir.path(), &["src/lib/sums.test.sk8"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(
-        stderr(&output).contains("run by `skate test`"),
+        stderr(&output).contains("a test file, which `skate test` runs"),
         "{}",
         stderr(&output)
     );
@@ -1304,7 +1304,7 @@ fn a_flag_for_a_file_the_table_names_is_refused() {
     assert_eq!(output.status.code(), Some(2));
     assert!(
         stderr(&output).starts_with(
-            "error: `--log` names a file `[scripts.backfill.daemon]` already names, `logFile = 'backfill.log'`"
+            "error: `--log` names a file that `[scripts.backfill.daemon]` already names, `logFile = 'backfill.log'`"
         ),
         "{}",
         stderr(&output)
@@ -1324,7 +1324,7 @@ fn a_flag_for_a_file_the_table_names_is_refused() {
         &["--log", "echo.log", "src/scripts/echo.sk8", "a", "b"],
     );
     assert_eq!(output.status.code(), Some(2));
-    assert!(stderr(&output).contains("add `-d`"), "{}", stderr(&output));
+    assert!(stderr(&output).contains("Add `-d`"), "{}", stderr(&output));
     let output = run(dir.path(), &["-d", "src/scripts/echo.sk8", "a", "b"]);
     assert_eq!(output.status.code(), Some(2));
     assert!(

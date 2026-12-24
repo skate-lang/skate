@@ -163,7 +163,7 @@ impl NoApp {
                 "the project has nothing to serve",
             )
             .note("The server serves the `Application` that the entrypoint exports as `app`, and the project has no entrypoint.")
-            .help("create the file `[project] entrypoint` names in `skate.toml`: `src/index.sk8`, unless it names another");
+            .help("create the file that `[project] entrypoint` names in `skate.toml`, which is `src/index.sk8` by default");
         };
         let mut help = format!("add `{}` to {file}", self.line);
         if let Some(function) = &self.function {
@@ -177,13 +177,16 @@ impl NoApp {
         match imports.as_slice() {
             [] => {}
             [one] => help.push_str(&format!(", importing {one} from `@skate.http`")),
+            [one, other] => {
+                help.push_str(&format!(", importing {one} and {other} from `@skate.http`"));
+            }
             [rest @ .., last] => help.push_str(&format!(
-                ", importing {} and {last} from `@skate.http`",
+                ", importing {}, and {last} from `@skate.http`",
                 rest.join(", ")
             )),
         }
         skate_diagnostics::Diagnostic::error("E0727", format!("{file} has nothing to serve"))
-            .note("The server serves the `Application` that the entrypoint exports as `app`: it holds the context every request is given and the function that answers one.")
+            .note("The server serves the `Application` that the entrypoint exports as `app`. It holds the function that answers a request, and the context that every request is given.")
             .help(help)
     }
 }

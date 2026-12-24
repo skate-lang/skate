@@ -366,7 +366,7 @@ fn a_bare_word_is_refused_and_a_path_is_tested() {
     assert_eq!(code, Some(2), "{stdout}{stderr}");
     assert_eq!(
         stderr,
-        "error: `passing` would name an app, which projects don't declare yet; to use the folder, write `skate test ./passing`\n"
+        "error: `passing` isn't a path. Skate keeps a name like this for an app, which a project can't declare yet. To use the folder, write `skate test ./passing`\n"
     );
     assert!(stdout.is_empty(), "{stdout}");
     for given in ["./passing", "passing/skate.toml"] {

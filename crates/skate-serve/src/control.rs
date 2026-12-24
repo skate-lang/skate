@@ -78,7 +78,7 @@ pub(crate) fn run(control: &Control, profile: &str, output: &Output) -> ExitCode
     };
     #[cfg(not(unix))]
     return failed(&format!(
-        "`skate serve {name}` works on Linux, macOS and other Unix systems only: elsewhere, a server runs in the foreground, under a service manager that stops it"
+        "`skate serve {name}` works on Linux, macOS, and other Unix systems only. On another system, run the server in the foreground, under a service manager that stops it"
     ));
 }
 
@@ -198,11 +198,11 @@ fn reload(
             None => String::new(),
         };
         eprintln!(
-            "sent SIGHUP to process {pid}: it reloads while it goes on serving, and its log says when the new version serves, or why the old one goes on{log}"
+            "sent SIGHUP to process {pid}. It goes on serving while it reloads, and its log says when the new version is serving, or why the old one still is{log}"
         );
         if record.is_none() {
             eprintln!(
-                "note: the settings process {pid} started with weren't in {}, so it checks itself for a change that needs a restart, and its log says if there's one",
+                "note: {} doesn't say which settings process {pid} started with. The server itself checks for a change that needs a restart, and its log says if there is one",
                 record_path(path).display()
             );
         }
@@ -291,7 +291,7 @@ fn status(path: &Path, profile: &skate_config::Profile, output: &Output) -> Exit
                         }
                     }
                     None => println!(
-                        "{:<14} none yet: the server counts what it's doing every {}s, into {}",
+                        "{:<14} none yet: the server writes its counts every {}s, to {}",
                         "counted",
                         crate::status::EVERY.as_secs(),
                         crate::status::path(path).display()
@@ -422,7 +422,7 @@ fn stop(path: &Path, profile: &skate_config::Profile, project: &Path, output: &O
         }
         if started.elapsed() >= patience {
             return failed(&format!(
-                "process {pid} is still running {} after SIGTERM, longer than its `shutdown_timeout` ({}) lets requests finish. Its log says what it's doing; `kill -KILL {pid}` stops it at once, ending the requests it's running",
+                "process {pid} is still running {} after SIGTERM, and its `shutdown_timeout` gives requests only {} to finish. Its log says what it's doing. To stop it at once, and end the requests it's running, use `kill -KILL {pid}`",
                 skate_config::show_duration(patience),
                 skate_config::show_duration(timeout)
             ));

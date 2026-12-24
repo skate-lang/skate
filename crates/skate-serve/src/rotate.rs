@@ -400,7 +400,7 @@ impl State {
             self.log.line(
                 Level::Error,
                 &format!(
-                    "couldn't rotate the log file {}: renaming it to {} failed: {error}. The log goes on in the same file until the next boundary",
+                    "couldn't rotate the log file {}: renaming it to {} failed: {error}. The log goes on in the same file until the next rotation is due",
                     log_file.display(),
                     target.display()
                 ),
@@ -444,7 +444,7 @@ impl State {
             self.log.line(
                 Level::Error,
                 &format!(
-                    "couldn't compress {shown}: no thread to do it on: {error}. The next server to start compresses it"
+                    "couldn't compress {shown}: couldn't start a thread for it: {error}. The next server to start compresses it"
                 ),
             );
         }
@@ -460,7 +460,7 @@ impl State {
                         self.log.line(
                             Level::Info,
                             &format!(
-                                "compressed {}, a rotated log that wasn't yet",
+                                "compressed {}, a rotated log that wasn't compressed yet",
                                 path.display()
                             ),
                         );
@@ -504,7 +504,7 @@ fn trimmed(log: &Log, log_file: &Path, keep: usize) {
                 log.line(
                     Level::Info,
                     &format!(
-                        "deleted {}, older than the {keep} rotated logs keepLogs keeps",
+                        "deleted {}: keepLogs keeps only the newest {keep} rotated logs",
                         path.display()
                     ),
                 );
@@ -513,7 +513,7 @@ fn trimmed(log: &Log, log_file: &Path, keep: usize) {
         Err(error) => log.line(
             Level::Error,
             &format!(
-                "couldn't delete rotated logs beyond the {keep} keepLogs keeps, beside {}: {error}",
+                "couldn't delete the old rotated logs beside {}, where keepLogs keeps {keep}: {error}",
                 log_file.display()
             ),
         ),
@@ -958,8 +958,12 @@ mod tests {
                 .iter()
                 .any(|line| line == message)
         };
-        let compressed =
-            |name: &str| format!("compressed {}, a rotated log that wasn't yet", shown(name));
+        let compressed = |name: &str| {
+            format!(
+                "compressed {}, a rotated log that wasn't compressed yet",
+                shown(name)
+            )
+        };
         let rotated = |every: &str, name: &str| {
             format!(
                 "rotated the log file (rotateLog = '{every}'): the entries before this one are in {}, compressed next to {}",
@@ -969,7 +973,7 @@ mod tests {
         };
         let deleted = |name: &str, keep: usize| {
             format!(
-                "deleted {}, older than the {keep} rotated logs keepLogs keeps",
+                "deleted {}: keepLogs keeps only the newest {keep} rotated logs",
                 shown(name)
             )
         };

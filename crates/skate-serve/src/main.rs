@@ -45,46 +45,49 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// Loads every file the entrypoint reaches, computes the top-level
 /// values, and serves HTTP on the profile's address in `skate.toml` (by
 /// default 127.0.0.1:8080). The profile is `production` unless
-/// `--profile` names another. It refuses to start when the project has
-/// errors, or when its top-level values would take more memory across
-/// the workers than the profile's `[limits] shared` allows.
+/// `--profile` names another. The server doesn't start when the project
+/// has errors, or when its top-level values would take more memory
+/// across the workers than the profile's `[limits] shared` allows.
 ///
-/// It runs in the foreground, logging to standard error, which is what a
-/// supervisor such as systemd wants. With `-d` it runs in the
-/// background: `skate serve -d` returns once the server is serving, or
-/// says why it couldn't start and fails. That needs `pidFile` and
-/// `logFile` under the profile's `[daemon]` in `skate.toml`; a profile
-/// that names a `pidFile` has it written in the foreground too.
+/// By default the server runs in the foreground and logs to standard
+/// error, as a supervisor such as systemd expects. With `-d` it runs in
+/// the background: `skate serve -d` returns once the server is serving,
+/// or fails and says why the server couldn't start. `-d` needs `pidFile`
+/// and `logFile` under the profile's `[daemon]` in `skate.toml`. If the
+/// profile names a `pidFile`, a server in the foreground writes it too.
 ///
-/// Signals: SIGHUP reloads the server: it reads `skate.toml` again,
-/// compiles the project and computes the top-level values, then serves
-/// new requests on the new version while running ones finish on the
-/// old. A reload that fails, or that changes a setting the server reads
-/// only as it starts (`server.address`, `server.workers`,
+/// SIGHUP reloads the server. It reads `skate.toml` again, compiles the
+/// project, and computes the top-level values. Then the new version
+/// serves new requests, and running requests finish on the old version.
+/// If the reload fails, the old version keeps serving, and the log says
+/// why. The same happens if the reload changes a setting the server
+/// reads only as it starts: `server.address`, `server.workers`,
 /// `server.queue`, `server.shutdown_timeout`, `limits.time`,
-/// `limits.body`, `timers.maximum`, `workingDirectory`, the `[daemon]`
-/// files), leaves the old version serving, and the log says why.
+/// `limits.body`, `timers.maximum`, `workingDirectory`, or the
+/// `[daemon]` files.
 ///
-/// Under the `development` profile the server watches `skate.toml`,
-/// the project's `.sk8` files and the files `embedFile` names, and
-/// reloads the same way once a change has settled; while the latest
-/// build fails, every request gets a page showing why. Production never
-/// watches.
+/// Under the `development` profile the server watches `skate.toml`, the
+/// project's `.sk8` files, and the files `embedFile` names. When one
+/// changes, the server reloads in the same way. While the latest build
+/// fails, every request gets a page that shows why. Under `production`
+/// the server never watches files.
 ///
-/// SIGTERM or Ctrl-C stops the server, letting running requests finish
-/// for up to the profile's `shutdown_timeout`. SIGUSR1 opens `logFile`
-/// again, after log rotation has moved it away. With `rotateLog` under
-/// `[daemon]`, a server started with `-d` rotates `logFile` itself.
+/// SIGTERM or Ctrl-C stops the server, and running requests have up to
+/// the profile's `shutdown_timeout` to finish. SIGUSR1 opens `logFile`
+/// again, after another program's log rotation has moved it. With
+/// `rotateLog` under `[daemon]`, a server started with `-d` rotates
+/// `logFile` itself.
 ///
-/// `stop`, `status` and `reload` find the server through the profile's
-/// `pidFile`, so give them the `--profile` and project the server was
-/// started with. `reload` checks the project first, as the server
-/// would, and sends SIGHUP only when it finds nothing wrong. `status`
-/// exits with 0 when the server is running, 3 when it isn't (as LSB
-/// init scripts do), and 1 when it can't tell; `reload` exits with 3
-/// too when there's no server to reload. The project is written as a
-/// path (`./guestbook`, `./stop`): a bare word is one of these commands
-/// or refused, kept for naming an app later.
+/// `stop`, `status`, and `reload` find the server through the profile's
+/// `pidFile`, so give them the same `--profile` and project as the
+/// server was started with. `reload` checks the project first, as the
+/// server would, and sends SIGHUP only when it finds nothing wrong.
+/// `status` exits with 0 when the server is running, 3 when it isn't (as
+/// LSB init scripts do), and 1 when it can't tell. `reload` also exits
+/// with 3 when there's no server to reload. Write the project as a path
+/// (`./guestbook`, `./stop`). A bare word is read as one of these
+/// commands, and any other is refused: Skate keeps it for naming an app
+/// later.
 #[derive(Parser)]
 #[command(
     name = "skate serve",
@@ -98,7 +101,7 @@ struct Args {
     control: Option<Control>,
 
     /// The project's `skate.toml` (or its directory), or a `.sk8r` that
-    /// `skate build` wrote, to run without the source under the
+    /// `skate build` wrote, which runs without the source and uses the
     /// `skate.toml` built into it [default: skate.toml]
     project: Option<PathBuf>,
 
@@ -231,7 +234,7 @@ impl Found {
                 .collect::<Vec<_>>()
                 .join(", ");
             format!(
-                "{} has no profile `{name}`; its profiles are {names}. Declare one as `[profiles.{name}.server]` and the rest, or pick one of those",
+                "{} has no profile `{name}`; its profiles are {names}. Declare one as `[profiles.{name}.server]` and any other settings it needs, or use one of those",
                 self.shown
             )
         })
@@ -268,7 +271,7 @@ fn find(project: &Path) -> Result<Found, String> {
             .is_ok_and(|text| text != config.text)
             .then(|| {
                 format!(
-                    "ignoring {}: {} runs under the `skate.toml` it was built with, and this one differs. To run with it, build the program again from it",
+                    "ignoring {}: {} runs under the `skate.toml` it was built with, and this one is different. To use this one, build the program again with it",
                     beside.display(),
                     project.display()
                 )
@@ -349,7 +352,7 @@ fn loading_limits(profile: &Profile) -> Limits {
 fn loading_help(trap: &skate_vm::Trap, profile: &Profile) -> Option<String> {
     (trap.kind == skate_vm::TrapKind::MemoryLimit).then(|| {
         format!(
-            "help: computing the top-level values may take as much as `[limits] shared` ({}), or {} if that's more, since they're kept under it: keep less in them, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
+            "help: the memory limit for computing the top-level values is `[limits] shared` ({}), or {} if that's more. Keep less in the values, or raise `shared` under `[profiles.{}.limits]` in `skate.toml`",
             skate_config::show_size(profile.limits.shared),
             skate_config::show_size(LOADING_MEMORY),
             profile.name
@@ -545,7 +548,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
     if args.daemonize {
         if !cfg!(unix) {
             return startup.say(
-                "not starting: `-d` runs the server in the background, which works on Linux, macOS and other Unix systems only. Run it in the foreground, under a service manager",
+                "not starting: `-d` runs the server in the background, which works on Linux, macOS, and other Unix systems only. Run it in the foreground, under a service manager",
             );
         }
         if let Some(refusal) =
@@ -699,7 +702,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
                 log.line(
                     Level::Warning,
                     &format!(
-                        "couldn't rotate the log file {}, left by an earlier run, as the server starts: {error}. This run adds to it, and rotates it at the next boundary",
+                        "couldn't rotate the log file {}, left by an earlier run, as the server starts: {error}. The server adds to that file, and rotates it when the next rotation is due",
                         path.display()
                     ),
                 );
@@ -727,7 +730,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
                 log.line(
                     Level::Info,
                     &format!(
-                        "not watching for changes: {} is built, with no source to watch. Serve the project's `skate.toml` to have changes picked up",
+                        "not watching for changes: {} is a built program, with no source to watch. To reload on each change, serve the project's `skate.toml` instead",
                         project.display()
                     ),
                 );
@@ -897,7 +900,7 @@ fn waited(outcome: daemon::Outcome, log: &Log, log_file: &Path) -> ExitCode {
             log.line(
                 Level::Error,
                 &format!(
-                    "not starting: the server stopped before it was serving, without saying why; its log, {}, may",
+                    "not starting: the server stopped before it was serving, and didn't say why. Its log may say more: {}",
                     log_file.display()
                 ),
             );
@@ -965,7 +968,7 @@ fn run(
     if let Err(error) = skate_std::timers::serve(Box::new(move |due| dispatching.dispatch(due))) {
         listening.close();
         return startup.say(&format!(
-            "not starting: no thread to keep the program's timers on: {error}"
+            "not starting: couldn't start a thread for the program's timers: {error}"
         ));
     }
     // Its channels' messages likewise, each run on the version that
@@ -978,7 +981,7 @@ fn run(
     ) {
         listening.close();
         return startup.say(&format!(
-            "not starting: no thread to hand the program's channel messages over on: {error}"
+            "not starting: couldn't start a thread for the program's channel messages: {error}"
         ));
     }
     let announcements = compiled.code.announcements.clone();
@@ -1022,7 +1025,7 @@ fn run(
             let mut refusal = *refusal;
             if let Some(file) = built {
                 refusal = refusal.help(format!(
-                    "the `skate.toml` these settings come from is built into {}: change the project's and build it again with `skate build`",
+                    "the `skate.toml` these settings come from is built into {}: change the project's `skate.toml`, then build the program again with `skate build`",
                     file.display()
                 ));
             }
@@ -1084,7 +1087,7 @@ fn run(
         .map_err(|error| {
             log.line(
                 Level::Error,
-                &format!("couldn't start rotating the log: no thread to do it on: {error}. Restart the server to try again"),
+                &format!("not rotating the log: couldn't start a thread for it: {error}. Restart the server to try again"),
             );
         })
         .ok()
@@ -1151,7 +1154,7 @@ fn run(
             {
                 log.line(
                 Level::Warning,
-                &format!("the development profile on {address}, which isn't only this machine: error pages show source code and values to anyone who can connect"),
+                &format!("the development profile is listening on {address}, which other machines may reach: error pages show source code and values to anyone who can connect"),
             );
             }
             #[cfg(unix)]
@@ -1161,7 +1164,7 @@ fn run(
                     Err(error) => log.line(
                         Level::Warning,
                         &format!(
-                            "not counting for `skate serve status`: no thread to count on: {error}"
+                            "not counting for `skate serve status`: couldn't start a thread for it: {error}"
                         ),
                     ),
                 }

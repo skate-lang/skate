@@ -500,7 +500,7 @@ fn a_file_outside_the_source_folder_is_refused() {
         format!(
             "`{}` isn't in a project: the `skate.toml` above it, in `{}`, claims only the `.sk8` \
              files under its source folder, `src/`, and a page is named by its file's import \
-             path, which starts there. Move it there, or document a file that is.",
+             path, which starts there. Move the file into that folder, or document a file that's in it.",
             path.display(),
             folder.canonicalize().unwrap().display()
         )
@@ -518,7 +518,7 @@ fn a_file_outside_the_source_folder_is_refused() {
         format!(
             "`{}` isn't one of its project's files, so it has no import path to name its page \
              by: a project's files are the `.sk8` files under its source folder, `src/`, leaving \
-             out folders whose names start with `.`. Move it there, or document a file that is.",
+             out folders whose names start with `.`. Move the file into that folder, or document a file that's in it.",
             path.display()
         )
     );

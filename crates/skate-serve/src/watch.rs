@@ -363,11 +363,10 @@ impl Sources {
         match names.as_slice() {
             [] => String::new(),
             [one] => one.clone(),
-            [first @ .., last] if names.len() <= 3 => {
-                format!("{} and {last}", first.join(", "))
-            }
+            [first, second] => format!("{first} and {second}"),
+            [first, second, third] => format!("{first}, {second}, and {third}"),
             [first, second, rest @ ..] => {
-                format!("{first}, {second} and {} more files", rest.len())
+                format!("{first}, {second}, and {} more files", rest.len())
             }
         }
     }
@@ -446,7 +445,7 @@ pub(crate) fn start(start: Start, reloader: Arc<Reloader>, log: Arc<Log>) {
         ),
         Err(error) => log.line(
             Level::Warning,
-            &not_watching(&format!("no thread to watch on: {error}")),
+            &not_watching(&format!("couldn't start a thread for it: {error}")),
         ),
     }
 }
@@ -894,11 +893,11 @@ mod tests {
         );
         assert_eq!(
             sources.phrase(&paths(&["a.css", "src/b.sk8", "src/c.sk8"])),
-            "a.css, src/b.sk8 and src/c.sk8"
+            "a.css, src/b.sk8, and src/c.sk8"
         );
         assert_eq!(
             sources.phrase(&paths(&["a.css", "src/b.sk8", "src/c.sk8", "src/d.sk8"])),
-            "a.css, src/b.sk8 and 2 more files"
+            "a.css, src/b.sk8, and 2 more files"
         );
     }
 }

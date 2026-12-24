@@ -10,10 +10,11 @@ use skate_doc::Refusal;
 
 /// Print a file's documentation as Markdown
 ///
-/// The page is written from the file's doc comments: `//!` describes the
-/// file and holds its recipes, and `///` each item. Its title is the
-/// file's import path in its project (the nearest `skate.toml` above
-/// it whose source folder holds it), and the whole project is checked first. It's printed on
+/// The page comes from the file's doc comments: `//!` describes the file
+/// and holds its recipes, and `///` describes each item. The page's
+/// title is the file's import path in its project (the nearest
+/// `skate.toml` above the file whose source folder holds it). The
+/// command checks the whole project first, then prints the page on
 /// standard output.
 ///
 ///   skate doc src/lib/users.sk8
@@ -31,8 +32,8 @@ struct Args {
     /// The `.sk8` file to document
     path: PathBuf,
 
-    /// The level the page's title takes, 1 to 6; every heading below it
-    /// moves down as much, stopping at `######`
+    /// The heading level of the page's title, 1 to 6. Every heading below
+    /// it moves down by as many levels, stopping at `######`
     #[arg(long, value_name = "LEVEL", default_value_t = 1,
           value_parser = clap::value_parser!(u8).range(1..=6))]
     top_heading: u8,
@@ -56,7 +57,7 @@ fn main() -> ExitCode {
     }
     if let Some(name) = &args.name {
         eprintln!(
-            "error: `--name` has gone: a page is named by where its file is, so leave out \
+            "error: `--name` was removed: a page is named by where its file is, so leave out \
              `--name {name}` and give the file's path alone, `skate doc {}`",
             args.path.display()
         );

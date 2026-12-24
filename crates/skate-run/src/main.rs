@@ -37,8 +37,8 @@ use skate_vm::{Limits, Logging, Trap, TrapKind};
 /// SCRIPT is a path to a `.sk8` file that exports `main` (anything with
 /// a `/` or ending in `.sk8`), the name of a script under `[scripts]`
 /// in the nearest `skate.toml`, or a built `.sk8r` followed by such a
-/// name. Everything after it is the script's: `main`'s parameters are
-/// its arguments, and `<script> --help` describes them.
+/// name. Everything after SCRIPT goes to the script. Its arguments are
+/// `main`'s parameters, and `<script> --help` describes them.
 #[derive(Parser)]
 #[command(
     name = "skate run",
@@ -47,13 +47,13 @@ use skate_vm::{Limits, Logging, Trap, TrapKind};
     disable_help_flag = true
 )]
 struct Args {
-    /// The profile it runs under: its parameters, grants, working
-    /// directory and limits
+    /// The profile the script runs under: its parameters, grants,
+    /// working directory, and limits
     #[arg(long, value_name = "NAME", default_value = "production")]
     profile: String,
 
     /// Run in the background, returning once the script is ready to run:
-    /// compiled, its arguments read and its top-level values computed
+    /// compiled, its arguments read, and its top-level values computed
     #[arg(short = 'd', long = "daemonize")]
     daemonize: bool,
 
@@ -210,7 +210,7 @@ fn background(
     if !args.daemonize {
         if let Some((flag, _)) = flags.iter().find(|(_, given)| given.is_some()) {
             return Err(Stop::Usage(format!(
-                "`{flag}` is for a script in the background: add `-d`, `skate run -d {flag} <file> {invoked}`, or leave it out, and the output stays here"
+                "`{flag}` is for a script in the background. Add `-d`, `skate run -d {flag} <file> {invoked}`, or leave out `{flag}` to keep the output in this terminal"
             )));
         }
         return Ok(None);
@@ -222,7 +222,7 @@ fn background(
         given, written,
     ) {
         (Some(_), Some(written)) => Err(Stop::Usage(format!(
-            "`{flag}` names a file `{}` already names, `{key} = '{written}'`: one place says where the files go. Leave out `{flag}`, or remove the line from `skate.toml` to name the file at each launch",
+            "`{flag}` names a file that `{}` already names, `{key} = '{written}'`, and only one of them may name it. Leave out `{flag}`, or remove the line from `skate.toml` to name the file at each launch",
             heading.clone().unwrap_or_default()
         ))),
         (Some(path), None) => Ok(Some(Named::Shell(here.join(path)))),
@@ -244,7 +244,7 @@ fn background(
     let Some(log) = log else {
         let stem = declared.map_or("script", |script| script.name.as_str());
         let mut message = format!(
-            "name the file `skate run -d` writes to: `skate run -d --log {stem}.log {invoked}`. In the background the script has no terminal, so what it prints, its log and how it ended all go to that file"
+            "name the file `skate run -d` writes to: `skate run -d --log {stem}.log {invoked}`. In the background the script has no terminal, so what it prints, its log, and how it ended all go to that file"
         );
         if let Some(heading) = &heading {
             message.push_str(&format!(
@@ -318,14 +318,14 @@ fn from_source(named: &str, output: &Output) -> Result<Found, Stop> {
         let here = std::env::current_dir().map_err(|e| Stop::Failed(e.to_string()))?;
         let Some(config) = Project::find_nearest_config(&here).map_err(Stop::Failed)? else {
             return Err(Stop::Usage(format!(
-                "there's no script `{named}`: a name is looked up under `[scripts]` in the `skate.toml` of this folder or one above it, and there's none. To run a file, give its path: `skate run ./{named}.sk8`"
+                "there's no script `{named}`: a script's name is declared under `[scripts]` in `skate.toml`, and neither this folder nor any folder above it has a `skate.toml`. To run a file, give its path: `skate run ./{named}.sk8`"
             )));
         };
         (PathBuf::new(), Some(config), Some(named.to_string()))
     };
     if path.to_string_lossy().ends_with(".test.sk8") {
         return Err(Stop::Usage(format!(
-            "{named} is a test file, run by `skate test`: a script is an ordinary `.sk8` file that exports `main`"
+            "{named} is a test file, which `skate test` runs. A script is an ordinary `.sk8` file that exports `main`"
         )));
     }
     let Some(config_path) = config_path else {
@@ -471,7 +471,7 @@ fn built(file: &str, name: &str, output: &Output) -> Result<Found, Stop> {
     }
     if name.contains('/') || name.ends_with(".sk8") {
         return Err(Stop::Usage(format!(
-            "a script in {file} is named, not given by its path: {}",
+            "give a script in {file} by its name, not by its path: {}",
             names_in(&compiled)
         )));
     }
@@ -539,7 +539,7 @@ fn unknown_name(name: &str, config: &skate_config::Config, config_path: &Path) -
         ));
     } else {
         message.push_str(&format!(
-            ". A file is run by its path, `skate run src/scripts/{file}`, or named by adding `[scripts.{name}]` with its `entrypoint`"
+            ". To run a file, give its path, `skate run src/scripts/{file}`, or add `[scripts.{name}]` with the file as its `entrypoint`"
         ));
     }
     message
@@ -866,7 +866,7 @@ fn execute(
                 .collect();
             detail.push(match chosen {
                 Some(chosen) => chosen.refusal(),
-                None => "help: `main` returned this failure; to carry on past it, handle it where it happens, with `.catch((error) => …)`, or `??` and a value to use instead".to_string(),
+                None => "help: `main` returned this failure. To continue instead, handle the failure where it happens, with `.catch((error) => …)`, or `??` and a value to use instead".to_string(),
             });
             match output.format {
                 Format::Human => log.write(
@@ -951,7 +951,7 @@ fn waited(outcome: skate_daemon::Outcome, invoked: &str, log: &Path) -> Result<(
             Err(Stop::Reported(exit::FAILURE))
         }
         skate_daemon::Outcome::Gone => Err(Stop::Failed(format!(
-            "the script stopped before it was ready, without saying why: its log, {}, may",
+            "the script stopped before it was ready, and didn't say why. Its log may say more: {}",
             log.display()
         ))),
     }

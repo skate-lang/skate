@@ -180,7 +180,7 @@ fn write(path: &Path, counts: Counts) -> std::io::Result<()> {
     let pid = std::process::id();
     let file = File {
         about: format!(
-            "What process {pid} was doing, rewritten every {}s for `skate serve status`, and removed when it stops.",
+            "What process {pid} was doing. The server writes this file every {}s for `skate serve status`, and removes it when it stops.",
             EVERY.as_secs()
         ),
         pid,
@@ -318,7 +318,7 @@ pub fn lines(counts: &Counts, age: Option<Duration>) -> Vec<(String, String)> {
         lines.push((
             format!("version {}", version.version),
             format!(
-                "being let go of, with {}, {}, {} and {}",
+                "being released, with {}, {}, {}, and {}",
                 count_of(version.web_sockets, "WebSocket", "WebSockets"),
                 count_of(version.event_streams, "event stream", "event streams"),
                 count_of(version.timers, "timer", "timers"),
@@ -420,7 +420,7 @@ mod tests {
             shown[5],
             (
                 "version 1".to_string(),
-                "being let go of, with 2 WebSockets, 1 event stream, 1 timer and 0 subscriptions"
+                "being released, with 2 WebSockets, 1 event stream, 1 timer, and 0 subscriptions"
                     .to_string()
             )
         );
