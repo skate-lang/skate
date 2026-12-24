@@ -7,21 +7,27 @@
 //! (`[profiles.qa.server]`) must set every setting itself, so each is a
 //! decision its author made.
 //!
-//! Mistakes are diagnostics in the file: TOML that doesn't parse
-//! (E0700), a section or setting that doesn't exist (E0701, with the
-//! closest name), a value of the wrong type (E0702), a value that can't
-//! be right (E0703), a runtime setting outside any profile (E0704) and a
-//! declared profile that leaves settings out (E0705), and a parameter
-//! TOML can hold but the program can't read (E0706) and a URL with a
-//! password in it (E0707); and, for `skate serve` to report, a command
-//! that needs a `[daemon]` file the profile doesn't name (E0722, from
-//! [`Profile::daemon_refusal`]); and a `rotateLog` that isn't one of the
-//! intervals a log is rotated at (E0723), or one written without the
-//! settings it needs, `keepLogs` and `logFile` (E0724); and
-//! `trustedProxies` or `forwardedHeader` written without the other
-//! (E0768). [`example`] is the
-//! annotated file listing every setting, as `skate explain config`
-//! prints it.
+//! Mistakes are diagnostics in the file:
+//!
+//! - E0700: TOML that doesn't parse;
+//! - E0701: a section or setting that doesn't exist, with the closest
+//!   name;
+//! - E0702: a value of the wrong type;
+//! - E0703: a value that can't be right;
+//! - E0704: a runtime setting outside any profile;
+//! - E0705: a declared profile that leaves settings out;
+//! - E0706: a parameter TOML can hold but the program can't read;
+//! - E0707: a URL with a password in it;
+//! - E0722: a command that needs a `[daemon]` file the profile doesn't
+//!   name, for `skate serve` to report ([`Profile::daemon_refusal`]);
+//! - E0723: a `rotateLog` that isn't one of the intervals a log is
+//!   rotated at;
+//! - E0724: a `rotateLog` without the settings it needs, `keepLogs` and
+//!   `logFile`;
+//! - E0768: `trustedProxies` or `forwardedHeader` without the other.
+//!
+//! [`example`] is the annotated file listing every setting, as `skate
+//! explain config` prints it.
 
 pub mod cidr;
 mod commands;
@@ -2971,8 +2977,8 @@ impl Reader {
         );
     }
 
-    /// E0701: a section of a profile that doesn't exist.
-    /// E0701 for a profile: `table` when what's written is a section
+    /// E0701: a section or setting of a profile that doesn't exist.
+    /// `table` says that what's written is a section
     /// (`[profiles.qa.servr]`), not a setting (`workDirectory = …`).
     fn unknown_section(
         &mut self,
@@ -3176,7 +3182,6 @@ impl Reader {
             .push(diagnostic.help("`skate explain config` shows every setting with its default"));
     }
 
-    /// E0703: a value of the right type that can't be right.
     /// E0718 when the file doesn't say which Skate the project is for;
     /// E0717 when it names one `running` doesn't run. Malformed values
     /// were reported as they were read.
@@ -3870,7 +3875,6 @@ pub fn parse_size(text: &str) -> Result<u64, String> {
     Ok(number.saturating_mul(per))
 }
 
-/// Close enough to be a typo of `b`.
 /// Whether `a` is close enough to `b` to be offered as a "did you mean".
 pub fn close_enough(a: &str, b: &str) -> bool {
     let limit = if b.len() <= 4 { 1 } else { 2 };

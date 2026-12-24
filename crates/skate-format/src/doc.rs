@@ -22,11 +22,11 @@ pub enum Doc {
     SoftLine,
     /// Always a newline.
     HardLine,
-    /// A newline unless the line so far is only indentation: what a
-    /// comment on its own line starts with, wherever the layout has got
-    /// to. A `//` comment runs to the end of its line, so one printed
-    /// after other text, a trailing comment waiting there included,
-    /// would take that text into it.
+    /// A newline unless the line so far is only indentation. A comment on
+    /// its own line starts with one, wherever it comes in the layout. A
+    /// `//` comment runs to the end of its line, so without the newline,
+    /// a trailing comment still to be printed on that line would become
+    /// part of it.
     FreshLine,
     /// Printed flat if it fits, broken otherwise.
     Group(Vec<Doc>),

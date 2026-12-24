@@ -51,12 +51,11 @@
 //! 1-based line/column positions; columns count Unicode scalar values.
 //! `level` is `error`, `warning` or `notice`; `applicability` is
 //! `mechanical` (safe to apply automatically), `needsReview` (offer it,
-//! but a person decides) or `hasPlaceholders` (the replacement spells
-//! out `…` where the reader supplies something, so it can't be applied
-//! as it stands -- show it, and don't put it in the file unchanged).
-//! A reader that doesn't know a value should treat it as `needsReview`
-//! rather than `mechanical`: new values will only ever be added here,
-//! and the safe reading of an unknown one is "don't apply it".
+//! but a person decides), or `hasPlaceholders` (the replacement has `…`
+//! where the reader has to supply something: show it, but don't put it in
+//! the file unchanged). Later versions may add values, but never change
+//! or remove one. So a tool that reads a value it doesn't know should
+//! treat it as `needsReview`, and not apply it.
 //!
 //! `skate check app.sk8r` adds a `program` object beside the
 //! diagnostics, saying what the built file is:

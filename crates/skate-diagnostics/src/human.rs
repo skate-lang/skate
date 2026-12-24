@@ -124,7 +124,7 @@ fn fill(c: char) -> char {
 /// written with several (`👍🏽` with its skin tone, `❤️` with U+FE0F) is
 /// measured wider or narrower than it shows, and every mark under it
 /// and after it on the line slides. This redraws the marks under each
-/// such line by the width the line shows at, measured as `skate fmt`
+/// such line by the width the line shows at, measured as the formatter
 /// measures it. A joined emoji needs nothing: the renderer prints it
 /// without its joiners, as the emoji it joins, which it measures right.
 fn emoji_aligned(rendered: &str) -> String {
@@ -227,11 +227,11 @@ fn redraw(pieces: &[Piece<'_>], skip: usize, columns: &[Columns]) -> String {
     out
 }
 
-/// One mistake reported at each place it shows: the same error at
-/// several places, with the same explanation and advice (`unknown name
-/// `Entry`` at each use of a renamed type), read as one, with a label
-/// at each place. Only for the human form: the JSON keeps one
-/// diagnostic per place, which is what an editor marks.
+/// Merges the errors that one mistake causes at several places into one
+/// error with a label at each place. They have the same explanation and
+/// advice, such as ``unknown name `Entry` `` at each use of a renamed
+/// type. Only the human form does this: the JSON keeps one diagnostic
+/// per place, which is what an editor marks.
 ///
 /// Only errors about a name the program doesn't have: there the same
 /// headline means one cause, a name misspelt or renamed, wherever it's

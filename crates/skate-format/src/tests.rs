@@ -182,10 +182,10 @@ fn formatting_never_changes_meaning() {
     });
 }
 
-/// A list of one was reported as exploding onto its own lines. It
-/// doesn't now, and nothing pinned that, so this does -- for every kind
-/// of list, because the printer treats them alike and a regression in
-/// one would be a regression in all.
+/// A list of one item that fits stays on its line. It was once printed
+/// over several lines. This covers every kind of list, because the
+/// printer treats them alike and a regression in one would be a
+/// regression in all.
 #[test]
 fn a_list_of_one_stays_on_its_line() {
     for text in [

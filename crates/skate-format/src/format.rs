@@ -53,7 +53,6 @@ fn significant_tokens(node: &SyntaxNode) -> impl Iterator<Item = SyntaxToken> {
         .filter(|token| !token.kind().is_trivia())
 }
 
-/// The significant child elements (nodes and non-trivia tokens) of a node.
 /// How many method calls make a chain worth laying out call by call:
 /// two read fine either way, and keep the layout they had.
 const CHAIN: usize = 3;
@@ -77,6 +76,7 @@ fn chain_links(node: &SyntaxNode) -> Vec<(SyntaxNode, SyntaxNode)> {
     links
 }
 
+/// The significant child elements (nodes and non-trivia tokens) of a node.
 fn children(node: &SyntaxNode) -> Vec<skate_syntax::SyntaxElement> {
     node.children_with_tokens()
         .filter(|element| !element.kind().is_trivia())
@@ -250,9 +250,8 @@ impl Formatter {
             .is_some_and(|entry| entry.blank_before)
     }
 
-    /// A token as written, with its comments.
-    /// A token as written, except that a name is written composed
-    /// (NFC), the spelling Skate compares names in.
+    /// A token as written, with its comments, except that a name is
+    /// written composed (NFC), the spelling Skate compares names in.
     fn tok(&mut self, token: &SyntaxToken) -> Doc {
         let written = if is_name_token(token.kind()) {
             skate_syntax::names::normalized(token.text()).into_owned()

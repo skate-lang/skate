@@ -160,9 +160,8 @@ fn run(args: &Args, output: &Output) -> Result<u8, String> {
         }
     }
     let mut sources = Sources::read(&paths)?;
-    // Nothing checked is never a pass. It read as one -- "checked 0
-    // files: no problems found" -- for a path with no `.sk8` under it,
-    // which is a false negative to build a conclusion on.
+    // A run that checks nothing fails. For a path with no `.sk8` file
+    // under it, "checked 0 files: no problems found" would read as a pass.
     if sources.texts.is_empty() {
         let named: Vec<String> = args.paths.iter().map(|p| p.display().to_string()).collect();
         return Err(format!(
@@ -402,8 +401,8 @@ fn report(
                 "moved the project from Skate {from} to Skate {to} in {}. Before you run it, read Skate {to}'s entry in CHANGELOG.md: code that still checks may behave differently",
                 skate_config::FILE_NAME
             );
-            // The refusal that said what the move needs by hand was fixed,
-            // so it isn't shown: say it here instead.
+            // The error that said what to change by hand for the move has
+            // been fixed, so it isn't shown: say it here instead.
             for change in skate_config::changes(from, to) {
                 eprintln!("{} Now {}.", change.what, change.fix);
             }

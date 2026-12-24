@@ -105,19 +105,17 @@ pub enum Applicability {
     /// Changes behaviour or needs a decision: shown, never applied
     /// automatically.
     NeedsReview,
-    /// Spells out a [`PLACEHOLDER`] where the reader has to supply
-    /// something (`(x: …)`, `Result<integer, …>`): shown, and **cannot**
-    /// be applied as it stands, because the placeholder isn't part of
-    /// the language. The edits are still concrete, so the rendered
-    /// suggestion shows where the missing piece goes -- which is the
-    /// whole reason to offer them rather than prose.
+    /// Holds a [`PLACEHOLDER`] where the reader has to supply something
+    /// (`(x: …)`, `Result<integer, …>`). It's shown, but **can't** be
+    /// applied as it stands, because the placeholder isn't part of the
+    /// language. The edits are still concrete, so that the rendered
+    /// suggestion shows where the missing part goes.
     ///
-    /// Distinct from `NeedsReview` because the two ask different things
-    /// of whoever reads them: a decision, or some typing. A tool can
-    /// offer a `NeedsReview` edit for confirmation; offering one of
-    /// these unchanged would put text in the file that doesn't parse.
-    /// Rust draws the same line with `MaybeIncorrect` against
-    /// `HasPlaceholders`.
+    /// `NeedsReview` asks the reader for a decision; this asks for text.
+    /// A tool can offer a `NeedsReview` edit for confirmation, but one of
+    /// these, applied unchanged, would put text in the file that doesn't
+    /// parse. Rust's `MaybeIncorrect` and `HasPlaceholders` differ in the
+    /// same way.
     HasPlaceholders,
 }
 
@@ -213,13 +211,10 @@ impl Diagnostic {
 
     /// Adds a fix with concrete edits.
     ///
-    /// A fix whose replacement spells out a [`PLACEHOLDER`] is recorded
-    /// as [`Applicability::HasPlaceholders`] whatever the caller passed,
-    /// because that is a fact about the edit rather than a judgement
-    /// about it: text containing `…` cannot be applied as it stands, and
-    /// no caller can make it so. Deriving it here means a suggestion
-    /// written later can't be mislabelled by someone who hasn't read
-    /// this, which is the kind of staleness worth designing out.
+    /// A fix whose replacement holds a [`PLACEHOLDER`] is recorded as
+    /// [`Applicability::HasPlaceholders`], whatever the caller passed:
+    /// text with `…` in it can never be applied as it stands. Setting it
+    /// here means that no caller can give such a fix the wrong value.
     pub fn suggest(
         mut self,
         message: impl Into<String>,
