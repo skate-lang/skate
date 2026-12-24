@@ -65,9 +65,11 @@ constant comparisons = [
     }),
 ];
 
-// A page's heading in the top band, with a line under it.
-constant renderTitle = (title: string, sub: Html): Html =>
-    html`<section class="hero title"><div class="in"><div><h1>{title}</h1><p class="sub">{sub}</p></div></div></section>`;
+// A page's heading in the top band, with a line under it if there is one.
+constant renderTitle = (title: string, sub: Html | null = null): Html => {
+    constant line = (sub == null) ? html`` : html`<p class="sub">{sub}</p>`;
+    return html`<section class="hero title"><div class="in"><div><h1>{title}</h1>{line}</div></div></section>`;
+};
 
 /// `GET /`: what Skate is, why you might choose it over the languages
 /// it's compared with, and what its code looks like.
@@ -147,7 +149,7 @@ export constant renderNews = (site: Site): Html => {
         '/news',
         'News',
         'News about Skate: a post for each release.',
-        html`{renderTitle('News', html`A post for each release: what’s new, and what to change.`)}
+        html`{renderTitle('News')}
 <div class="prose"><ul class="posts">{site.posts.map(renderEntry)}</ul>
 <p><a href="{feedPath}">Follow the news in a feed reader</a> (Atom).</p></div>`,
     );
