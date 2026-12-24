@@ -1,10 +1,10 @@
 # What's settled, and what isn't
 
-A description of Skate as currently designed. Skate is young: this document will change, and parts of it describe features that don't exist yet. The [status](#status) section at the end says which parts are settled.
+This page describes Skate as currently designed. Skate is young, so this document will change, and parts of it describe features that don't exist yet. The [status](#status) section at the end says which parts are settled.
 
 ## Status markers {#markers}
 
-**Status markers.** Unmarked means decided. **(provisional)** means decided, but may be revised once there is real Skate code to judge it by. **(later)** means adopted in principle but not built yet.
+**Status markers.** Text with no marker is decided. **(provisional)** means decided, but may be revised once there is real Skate code to judge it by. **(later)** means adopted in principle but not built yet.
 
 ## Status {#status}
 
