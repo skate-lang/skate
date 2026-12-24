@@ -1,19 +1,19 @@
 # Skate for Zed
 
 A Zed extension for Skate: syntax highlighting (from the tree-sitter
-grammar in `editors/tree-sitter-skate`), and live diagnostics, formatting
-and go-to-definition from `skate lsp`.
+grammar in `editors/tree-sitter-skate`), and live diagnostics,
+formatting, and go-to-definition from `skate lsp`.
 
-Installing it and its settings: [`docs/0.5/tools/editors.md`](../../docs/0.5/tools/editors.md).
+To install and configure it, see [`docs/0.5/tools/editors.md`](../../docs/0.5/tools/editors.md).
 
 ## Development
 
-`make zed-dev` assembles an installable copy in `target/zed-extension`,
-with the grammar pinned to this checkout's current commit: commit grammar
-changes first. After changing the grammar, the queries or the extension,
-run it again and `zed: install dev extension` again
-(`zed: rebuild dev extension` isn't enough when the grammar's commit
-changed).
+`make zed-dev` assembles an installable copy in `target/zed-extension`.
+The copy's grammar is pinned to this checkout's current commit, so commit
+grammar changes first. After you change the grammar, the queries, or the
+extension, run `make zed-dev` again, then run `zed: install dev
+extension` again (`zed: rebuild dev extension` isn't enough when the
+grammar's commit changed).
 
 ## Files
 

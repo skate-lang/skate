@@ -1,13 +1,13 @@
 # Web benchmarks
 
-A small suite that serves the same pages from PHP, TypeScript, Python and
-Skate, to see roughly how Skate's web mode compares
-with them, to catch performance regressions and to find hotspots.
+A small suite that serves the same pages from PHP, TypeScript, Python,
+and Skate. Use it to see roughly how Skate's web mode compares with the
+others, to find performance regressions, and to find hotspots.
 
-It isn't part of `cargo test` or the git hooks: run it by hand now and
-then. Numbers from a laptop are noisy, so compare runs from the same
-machine, with as little else running as possible, and treat small
-differences as noise.
+It isn't part of `cargo test` or the git hooks, so run it by hand from
+time to time. Results from a laptop vary. Compare runs from the same
+machine, with as few other programs running as possible, and ignore
+small differences.
 
 ## Running
 
@@ -38,40 +38,40 @@ python3 bench/run.py --help               # the same options as flags
 - PHP 8.4+ with `php-fpm` and the PDO SQLite driver, and nginx.
 - Node 23.6+ (it runs `.ts` files directly and has `node:sqlite`).
 - Python 3.10+ with `venv`. The runner creates `bench/.venv` and installs
-  Flask, Jinja2 and gunicorn there from `stacks/python/requirements.txt`.
+  Flask, Jinja2, and gunicorn there from `stacks/python/requirements.txt`.
   It uses the Python that runs it, or `BENCH_PYTHON` if set.
 - Rust's `cargo`, for Skate: the runner builds `skate-serve` from this
-  checkout (`cargo build --release`), so a run measures the code you have.
-  Set `BENCH_SKATE` to a directory holding `skate-serve` to use other
-  programs instead (an installed release, say).
+  checkout (`cargo build --release`), so a run measures the code that you
+  have. To use other programs instead (an installed release, for example),
+  set `BENCH_SKATE` to a directory that holds `skate-serve`.
 
 Nothing is installed globally or needs `sudo`. nginx and php-fpm run in the
-foreground as you, from configs the runner generates in `bench/.work/`, on
-their own ports; they never read or touch a system nginx or php-fpm
-configuration or service.
+foreground as you, from configs that the runner generates in
+`bench/.work/`, on their own ports. They never read or change a system
+nginx or php-fpm configuration or service.
 
 ## What a run does
 
 For each scenario and stack, the runner:
 
-1. sets up what's missing: the scenario's SQLite database (in
+1. creates what's missing: the scenario's SQLite database (in
    `bench/.work/`), the virtualenv, generated configs;
 2. starts the server and waits until it answers;
 3. checks the response against the page the scenario expects;
 4. warms the server up;
 5. applies load with `oha`, sampling the servers' memory with `ps` four
    times a second;
-6. stops the server, then checks no process is left behind (also on
-   failure or Ctrl-C).
+6. stops the server, then checks that no process is still running (also
+   after a failure or Ctrl-C).
 
 It prints a table at the end, and writes the results to `bench/results/`
 (gitignored) as `<timestamp>.json`, with every measurement and oha's raw
 output, and `<timestamp>.txt`, the table. The server logs of the last run
 are in `bench/.work/<scenario>/<stack>.log`.
 
-Measured:
+The runner measures:
 
-- **Latency** in milliseconds at p50, p95 and p99, plus the maximum, both
+- **Latency** in milliseconds at p50, p95, and p99, plus the maximum, both
   to the first byte of the response (TTFB) and to the last byte. The table
   shows TTFB p50 only; the JSON has the rest.
 - **Throughput** in requests per second.
@@ -95,11 +95,11 @@ requests.
 
 Each app does what is natural for its stack: PHP and Flask connect per
 request, and a long-running Node worker keeps its connection open. Every
-stack uses HTTP keep-alive. gunicorn's default sync worker doesn't, so it
-uses gthread workers with one thread: they handle one request at a time,
-like the sync worker, but keep connections open. With the sync worker the
-load generator ran out of local ports within seconds (each closed
-connection holds one in TIME_WAIT).
+stack uses HTTP keep-alive. gunicorn's default sync worker doesn't, so
+the suite uses gthread workers with one thread. They handle one request
+at a time, like the sync worker, but keep connections open. With the sync
+worker, the load generator had no free local ports after a few seconds,
+because each closed connection keeps one in TIME_WAIT.
 
 The memory figure counts every process: nginx's master and worker plus
 PHP-FPM's master and workers; gunicorn's master and workers; Node's
@@ -110,41 +110,42 @@ primary and workers; Skate's one process.
 ### `products`
 
 A SQLite table of 100 products (id, name, category, a description of one
-to nine sentences, a price and a date), some with values that need
-escaping (`<`, `>`, `&` and quotes) and some with non-ASCII text. Per
-request, each app queries all the rows, maps them to its natural typed
-row (a readonly class, an interface, a dataclass), renders a complete HTML
-page with a table, escaping every value, and returns it (about 30 KB).
+to nine sentences, a price, and a date), some with values that need
+escaping (`<`, `>`, `&`, and quotes) and some with non-ASCII text. For each
+request, an app queries all the rows and maps them to the usual typed row
+of its language (a readonly class, an interface, a dataclass). It then
+renders a complete HTML page with a table, escapes every value, and
+returns the page (about 30 KB).
 
 ### `stylesheet` and `stylesheet-revalidated`
 
-A generated 150 KB CSS file (committed, in the Skate app), served at `/site.css` from memory with an
-`ETag` of its contents and `Cache-Control: no-cache`. Skate embeds it in
-the program (`embedFile` and `routes.addFile`); the TypeScript app reads
-it once at start. `stylesheet` asks for it as a browser does the first
-time (`200`, the whole file); `stylesheet-revalidated` sends its tag in
-`If-None-Match`, as a browser does on every later visit, and is answered
-`304` with no body. Only Skate and TypeScript have these apps: PHP and
-Python would hand the file to nginx or a static-file middleware, which
-measures something else.
+A generated 150 KB CSS file (committed, in the Skate app), served at
+`/site.css` from memory with an `ETag` of its contents and `Cache-Control:
+no-cache`. Skate embeds it in the program (`embedFile` and
+`routes.addFile`); the TypeScript app reads it once at start. `stylesheet`
+asks for the file as a browser does the first time (`200`, the whole file).
+`stylesheet-revalidated` sends the file's tag in `If-None-Match`, as a
+browser does on every later visit, and gets a `304` with no body. Only Skate
+and TypeScript have these apps. In PHP and Python, nginx or a static-file
+middleware would serve the file, and that measures something else.
 
 ### `routes`
 
 A `Routes` table of 20 routes, built at load: a listing and a detail
 route for each of seven sections of 100 items, whose handlers hold the
 section's items, and five pages whose handlers hold their text. The
-request is `GET /status`, whose handler holds nothing and answers `ok`,
-so it measures what a request pays for the routes it doesn't take.
-Only Skate has an app: the cost it looks for is how Skate's top-level
-constants reach a request.
+request is `GET /status`, whose handler holds nothing and answers `ok`.
+So the scenario measures how much time the other routes add to a
+request. Only Skate has an app, because the scenario measures the cost
+of making Skate's top-level constants available to a request.
 
 ### Response check
 
 `scenario.py` renders the expected page from the database. Before
-measuring, the runner fetches the page from the stack and compares it
-with that after normalising whitespace and the spelling of the quote
-references, which differ between `htmlspecialchars`, Jinja2 and the
-TypeScript escape function (`&#39;`, `&#039;` and `&apos;`; `&quot;` and
+measuring, the runner fetches the page from the stack and compares the
+two. First it normalises whitespace and the form of the quote
+references, which differ between `htmlspecialchars`, Jinja2, and the
+TypeScript escape function (`&#39;`, `&#039;`, and `&apos;`; `&quot;` and
 `&#34;`). Any other difference fails the stack, with a diff.
 
 ### Adding a scenario
@@ -152,14 +153,14 @@ TypeScript escape function (`&#39;`, `&#039;` and `&apos;`; `&quot;` and
 Create `scenarios/<name>/` with:
 
 - `scenario.py` defining `PATH` (the URL path to request),
-  `create_database(path)` (deterministic) and `expected_page(db_path)`;
+  `create_database(path)` (deterministic), and `expected_page(db_path)`;
 - one directory per stack, following the same conventions as
   `products`: `php/index.php` (the front controller nginx sends every
   request to), `typescript/server.ts`, `python/app.py` (a WSGI `app`).
   Every app reads the database path from `BENCH_DB`; the TypeScript app
   also reads `PORT` and `WORKERS`.
 
-A scenario can also set, all optional:
+A scenario can also set these optional names:
 
 - `create_files(directory)` instead of (or as well as) `create_database`:
   writes the files its apps serve. The runner writes them into a fresh
@@ -176,16 +177,16 @@ A scenario can also set, all optional:
 
 `expected_page` may return bytes, compared exactly, instead of text.
 
-A stack whose directory is missing is skipped. The runner finds the new
-scenario by itself.
+The runner finds the new scenario without other changes. If a stack has
+no directory, the runner skips that stack.
 
 ## Finding hotspots
 
 The runner only measures. To see where the time goes, start a stack's
 server by hand (the commands are in `run.py`, and `bench/.work/` holds the
 generated configs after a run) and profile it while `oha` applies load,
-for example `oha -z 20s -c 16 http://127.0.0.1:18082/`. None of these
-tools are installed by the suite.
+for example `oha -z 20s -c 16 http://127.0.0.1:18082/`. The suite doesn't
+install any of these tools.
 
 **TypeScript (Node)**
 
@@ -227,8 +228,9 @@ tools are installed by the suite.
 ## The checker
 
 `make bench-checker [FILES=300] [RUNS=10]` generates a project of valid
-Skate in `bench/.work/checker/` and times `skate check` on it. The time
-includes starting the program and parsing, so it's an upper bound on
-what the language server spends re-analysing a project after an edit.
-Run it after changes to the checker; the language server should stay
-well under about 100 ms per re-analysis.
+Skate in `bench/.work/checker/`, and measures how long `skate check`
+takes on it. The time includes starting the program and parsing. So the
+language server needs no more than this time to analyse a project again
+after an edit. Run this benchmark after changes to the checker. The
+language server should need much less than about 100 ms for each
+analysis.

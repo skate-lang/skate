@@ -1,6 +1,6 @@
 # skate-keys
 
-The `skate keys` program: makes a new key for `@skate.crypto`, so a
+The `skate keys` program. It makes a new key for `@skate.crypto`, so a
 deployment needs no other tool.
 
 ## What it's for
@@ -9,15 +9,15 @@ deployment needs no other tool.
 bytes in base64. `skate keys signing` prints an ML-DSA-87 key pair for
 `SigningKey.parse` and `VerifyingKey.parse`: the private key, then the
 public one, as PEM, with a reminder on standard error (unless `--quiet`)
-that the first block is the secret one. macOS's `openssl` (LibreSSL) can't
-make an ML-DSA key at all, which is why Skate ships its own.
+that the first block is the secret one. Skate has its own command because
+macOS's `openssl` (LibreSSL) can't make an ML-DSA key.
 
-A key is printed, never written to a file: it belongs in the deployment's
-environment or secret store, and where that is isn't this program's to
-guess.
+The program prints a key and never writes it to a file. The key belongs
+in the deployment's environment or secret store, and the program can't
+know where that is.
 
 It is **not** responsible for generating or parsing keys: both functions,
-`new_encryption_key` and `new_signing_key`, live in `skate-std`'s
+`new_encryption_key` and `new_signing_key`, are in `skate-std`'s
 `src/crypto.rs` (the one place that calls `aws-lc-rs`), next to the
 natives that read the keys back. This crate is only the command line.
 
@@ -68,10 +68,10 @@ natives that read the keys back. This crate is only the command line.
 
 ## Invariants and gotchas
 
-- **Never write a key to disk** from here; the printed-only design is
-  deliberate (see the crate doc comment).
-- The reminder goes to standard error so `skate keys signing > key.pem`
-  captures only the keys.
+- **Never write a key to disk** from this crate. It only prints keys,
+  deliberately (see the crate doc comment).
+- The reminder goes to standard error, so that `skate keys signing >
+  key.pem` writes only the keys to the file.
 - `--format json` is accepted through `CommonArgs` but changes nothing:
   the output is always the keys as text.
 
@@ -80,6 +80,6 @@ natives that read the keys back. This crate is only the command line.
 - [`../skate-std/README.md`](../skate-std/README.md): where the keys are
   made and read.
 - [`../skate-cli/README.md`](../skate-cli/README.md): the shared flags.
-- [`../README.md`](../README.md): the crates map.
+- [`../README.md`](../README.md): the crates overview.
 - `docs/<minor>/tools/keys.md` and
   `docs/<minor>/std/crypto.md`.

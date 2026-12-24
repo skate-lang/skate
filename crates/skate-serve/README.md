@@ -1,27 +1,29 @@
 # skate-serve
 
-The `skate serve` program: runs a project as a web server, in the
-foreground or in the background, and stops, reloads or reports on a
-running one.
+The `skate serve` program. It runs a project as a web server, in the
+foreground or in the background. It also stops, reloads, or reports on a
+running server.
 
 ## What it's for
 
-`skate-serve` is the server's *process*: it reads `skate.toml`, picks
-the profile, applies the profile's grants, compiles the project (or
-reads a `.sk8r`), computes the top-level values, runs the application's
-`onStart`, binds, and hands requests to the runtime. Then it handles the
-server's life: signals, reloading on SIGHUP, rebuilding on a saved file
-under the `development` profile, the pid file and log of `-d`, log
-rotation, the status file, and `skate serve stop | status | reload`.
+`skate-serve` is the server's *process*. To start, it reads
+`skate.toml`, picks the profile, applies the profile's grants, compiles
+the project (or reads a `.sk8r`), computes the top-level values, runs
+the application's `onStart`, binds, and passes requests to the runtime.
+
+While the server runs, `skate-serve` handles signals, a reload on
+SIGHUP, a rebuild when a file is saved (under the `development`
+profile), the pid file and log of `-d`, log rotation, the status file,
+and `skate serve stop | status | reload`.
 
 It is **not** responsible for:
 
-- HTTP, the I/O threads, the worker pool and the queue:
+- HTTP, the I/O threads, the worker pool, and the queue:
   [`skate-runtime`](../skate-runtime/README.md) (`serve_on`, `bind`,
   `Current`, `Handler`);
 - the held WebSockets and event streams, and header rules:
   [`skate-hub`](../skate-hub/README.md);
-- forking, the readiness pipe and the pid-file lock:
+- forking, the readiness pipe, and the pid-file lock:
   [`skate-daemon`](../skate-daemon/README.md);
 - reading and checking `skate.toml`:
   [`skate-config`](../skate-config/README.md);
@@ -34,10 +36,10 @@ It is **not** responsible for:
 
 ## Place in the system
 
-`skate serve` sits at the end of the pipeline: parse (`skate-syntax`) →
-check and lower (`skate-semantics`) → emit bytecode (`skate-compile`) →
-execute (`skate-program`/`skate-vm`), driven through `skate-program`'s
-`compile_to_run`, `load_compiled` and `Loaded::run`.
+`skate serve` runs the whole pipeline: parse (`skate-syntax`) → check
+and lower (`skate-semantics`) → emit bytecode (`skate-compile`) →
+execute (`skate-program`/`skate-vm`). It uses `skate-program`'s
+`compile_to_run`, `load_compiled`, and `Loaded::run`.
 
 - **In:** a project's `skate.toml` (or its folder), or a `.sk8r` that
   `skate build` wrote, which carries the `skate.toml` it was built with;
@@ -63,11 +65,13 @@ execute (`skate-program`/`skate-vm`), driven through `skate-program`'s
   - `skate-vm`: `Limits`, `Trap`, the VM's logging.
 - **Called by:** the `skate` dispatcher, as `skate serve …` (it runs the
   `skate-serve` binary). No crate depends on it. `skate-init`'s
-  `tests/every_starter.rs` runs the binary to prove each starter serves.
+  `tests/every_starter.rs` runs the binary to check that each starter
+  serves.
 
 ### The process model
 
-One process, two kinds of thread, and versions of the program:
+The server is one process with two kinds of thread, and it can hold more
+than one version of the program:
 
 - **I/O threads** (a Tokio runtime in `skate-runtime`) accept
   connections, read requests, enforce the head and body limits, and
@@ -78,39 +82,41 @@ One process, two kinds of thread, and versions of the program:
   full queue is a 503. Timers that fall due and channel messages run on
   the same workers, through the same queue (`Versions::dispatch`,
   `Versions::deliver`).
-- **Versions:** the program the workers run is a `Program` (the
-  `Handler`) held in a `skate_runtime::Current`. Version 1 is the one the
-  server started with. A reload builds the next version off the request
-  path and swaps it in; requests already running finish on the old one,
-  which lets go of its constants and connections when its last request
-  ends (`impl Drop for Program`). Each version has its own `Grants`, which
-  a worker applies to its thread with its first request of that version.
+- **Versions:** the program the workers run is a `Program` (the `Handler`)
+  held in a `skate_runtime::Current`. Version 1 is the one the server
+  started with. A reload builds the next version while the server keeps
+  answering requests, then replaces the old version. Requests already
+  running finish on the old version, which releases its constants and
+  connections when its last request ends (`impl Drop for Program`). Each
+  version has its own `Grants`, which a worker applies to its thread with
+  its first request of that version.
 - **`-d` forks once**, after compiling and binding and before starting
   any thread: the process you started waits on a pipe until the child
-  says it's serving, then exits. There's no pre-forked worker pool; the
-  child is the whole server.
+  says it's serving, then exits. There's no pre-forked worker pool,
+  because the child is the whole server.
 
 ### How `skate.toml` flows through it
 
 1. `find` (in `src/main.rs`) reads the project's `skate.toml` with
    `skate_config::read`, or for a `.sk8r`, the text built into it with
-   `skate_config::read_text` (warning if a different `skate.toml` sits
-   beside it).
+   `skate_config::read_text` (with a warning if there's a different
+   `skate.toml` beside it).
 2. `Found::profile` picks the profile named by `--profile`; the
    profile's `workingDirectory` is resolved with
    `Profile::usable_working_directory`.
 3. Checks before anything is compiled: `Profile::daemon_refusal` for
    `-d`, `Profile::check_serving` (hosts, body limits), the open-files
    limit from `skate_runtime::open_files`.
-4. Settings the whole process reads go into `skate-std` once:
-   `Commands::resolve` and `set_commands`, `Grants::apply_to_process`,
-   `timers::set_maximum`, `sql::set_pooled`, `websocket::set_settings`,
-   `event_stream::set_settings`, `channel::set_limits`.
-5. `reload::fixed` records the settings a reload can't change, written
-   beside the pid file by `PidLock::write_pid`.
-6. Request limits come from `request_limits`, the load's from
-   `loading_limits`; the runtime gets a `skate_runtime::Settings` built
-   from `profile.server`, `limits`, `websockets` and `event_streams`.
+4. `serve` sets the settings that the whole process reads in `skate-std`
+   once: `Commands::resolve` and `set_commands`,
+   `Grants::apply_to_process`, `timers::set_maximum`, `sql::set_pooled`,
+   `websocket::set_settings`, `event_stream::set_settings`,
+   `channel::set_limits`.
+5. `reload::fixed` records the settings that a reload can't change, and
+   `PidLock::write_pid` writes them beside the pid file.
+6. Request limits come from `request_limits`, and the load's limits from
+   `loading_limits`. The runtime gets a `skate_runtime::Settings` built
+   from `profile.server`, `limits`, `websockets`, and `event_streams`.
 7. On SIGHUP the `Reloader` reads `skate.toml` again, refuses a change
    to anything in `fixed`, and applies the rest (`live_changes` names
    them in the log).
@@ -120,56 +126,58 @@ One process, two kinds of thread, and versions of the program:
 Read in this order:
 
 1. **`src/main.rs`**
-   - `Args` and `Control`: the command line, with the long help that is
-     the best summary of the server's behaviour.
+   - `Args` and `Control`: the command line. The long help is the best
+     summary of the server's behaviour.
    - `main`: control commands go to `control::run`, everything else to
      `serve`.
    - `find`, `Found`, `Source`: where the program and settings come from.
    - `serve`: settings, checks, `skate-std` setup, the pid file, the log
-     file, compiling, `skate_runtime::bind`, and the fork for `-d`.
-     `Startup` is where a server that can't start says why: the terminal,
-     or for `-d` the log and (through the pipe) the waiting terminal.
+     file, compiling, `skate_runtime::bind`, and the fork for `-d`. If a
+     server can't start, `Startup` reports why: in the terminal, or for
+     `-d` in the log and (through the pipe) in the waiting terminal.
    - `run`: starts the timer and channel threads, loads the program with
      `skate_program::load_compiled`, checks `[limits] shared`
      (`Loaded::check_shared`), runs `onStart` (`start`), builds the first
      `Program`, starts rotation, the `Reloader` and the watcher, and calls
      `skate_runtime::serve_on`.
    - `signals`: SIGTERM and Ctrl-C stop; SIGHUP reloads; SIGUSR1 reopens
-     the log in the background. Shutdown stops channels and timers and
-     logs what they dropped.
+     the log in the background. Shutdown stops channels and timers, and
+     logs any messages or timers that didn't run.
    - `Program` and its `impl Handler`: `handle` (blocked CIDRs → 403,
      host checks → 400/421, the development "build failed" page, unknown
      methods → 501, then `onRequest`), `event` and `stream_event` (held
      connections), `run` (timers and channel turns), `settle`.
-   - `Versions`: the versions being served by number, so a timer or a
-     channel message runs on the version that registered it.
+   - `Versions`: the versions being served, by number, so that a timer
+     or a channel message runs on the version that registered it.
    - `Grants`: what the natives may reach under a version.
-2. **`src/problem.rs`**: what a failed request gets. Every request has a
-   reference in the log and in a 500; production sends a plain 500,
-   `development` an HTML page or JSON with the trace and source excerpt.
-   `broken` is the page for a failed rebuild; `limit_help` suggests the
-   setting that raises a limit.
+2. **`src/problem.rs`**: the answer to a failed request. Every request
+   has a reference in the log and in a 500; production sends a plain
+   500, `development` an HTML page or JSON with the trace and source
+   excerpt. `broken` is the page for a failed rebuild; `limit_help`
+   suggests the setting that raises a limit.
 3. **`src/reload.rs`**: `fixed`, `restart_only`, `live_changes`,
-   `compile`, and `Reloader` (`request` coalesces SIGHUPs into one
-   reload at a time on a `skate-reload` thread; `rebuild` is the
-   watcher's entry). `Failing` holds the latest failed build's
-   `Broken` page.
-4. **`src/watch.rs`**: the development profile's watcher, on
-   `notify`. It watches folders rather than files, waits `SETTLE`
-   (150ms) of quiet, and compares content fingerprints (`Snapshot`), so
-   a burst of saves is one rebuild and a touch is none. `embedded` works
-   out the files `embedFile`, `embedFiles` and `addMessages` read.
-5. **`src/control.rs`**: `skate serve stop | status | reload`, found
-   through the profile's `pidFile`. `reload` compiles and compares with
-   the `.settings` record before sending SIGHUP. `status` exits 0, 3 (not
-   running, as LSB init scripts do) or 1.
+   `compile`, and `Reloader`. `request` combines SIGHUPs, so that one
+   reload runs at a time, on a `skate-reload` thread. The watcher calls
+   `rebuild`. `Failing` holds the latest failed build's `Broken` page.
+4. **`src/watch.rs`**: the development profile's watcher, on `notify`.
+   It watches folders, not files. It waits until nothing has changed for
+   `SETTLE` (150ms), then compares fingerprints of the content
+   (`Snapshot`). So several quick saves cause one rebuild, and a save
+   that changes nothing causes none. `embedded` finds the files that
+   `embedFile`, `embedFiles`, and `addMessages` read.
+5. **`src/control.rs`**: `skate serve stop | status | reload`, which find
+   the server through the profile's `pidFile`. `reload` compiles and
+   compares with the `.settings` record before sending SIGHUP. `status`
+   exits 0, 3 (not running, as LSB init scripts do), or 1.
 6. **`src/status.rs`**: the counts a running server writes to
-   `<pidFile>.status` every `EVERY` (5s), written to another name and
-   renamed over, for `status` to read.
+   `<pidFile>.status` every `EVERY` (5s), for `status` to read. The
+   server writes a file with another name, then renames it to replace
+   the old one.
 7. **`src/rotate.rs`**: `rotateLog`/`keepLogs` for a server started with
-   `-d`: renames at each UTC boundary, gzips on its own thread, trims to
-   `keepLogs`, and rotates a stale log as the server starts. `Clock`
-   abstracts the time.
+   `-d`: it renames the log at each UTC boundary, compresses the old one
+   with gzip on its own thread, and deletes logs beyond `keepLogs`. When
+   the server starts, it rotates a log from an earlier period. `Clock`
+   supplies the time.
 
 ## Change recipes
 
@@ -179,19 +187,19 @@ another profile table):
 1. Add it to `skate-config` (schema, `Profile`, the reader): see the
    recipe in [`skate-config`](../skate-config/README.md). That also
    regenerates its reference page.
-2. Decide whether a reload may change it. If not, add it to
-   `reload::fixed` and extend `each_setting_fixed_at_start_is_named_when_it_changes`
-   in `src/reload.rs`. If it applies on reload, add it to
+2. Decide whether a reload may change it. If not, add it to `reload::fixed`
+   and extend `each_setting_fixed_at_start_is_named_when_it_changes` in
+   `src/reload.rs`. If it applies on reload, add it to
    `reload::live_changes` and to
-   `each_setting_a_reload_applies_is_named_when_it_changes`. Nothing
-   checks that every setting is in one list or the other.
+   `each_setting_a_reload_applies_is_named_when_it_changes`. No test checks
+   that every setting is in one of the two lists.
 3. Use it: in `serve`/`run` for something read once, in `Program::new`
    for something per version, or in `skate_runtime::Settings` for the
    I/O side.
 4. Test it through the binary in `tests/cli.rs` (or `tests/reload.rs`
    for reload behaviour), with a `// describes:` naming the page.
-5. Document it in `docs/<minor>/tools/` where it's more than its reference
-   entry, and add a `CHANGELOG.md` line.
+5. If it needs more than its reference entry, document it in
+   `docs/<minor>/tools/`. Add a `CHANGELOG.md` line.
 
 **Add a check before the server starts.** Put it in `serve` before
 `skate_runtime::bind` and report through `startup.refuse` with a
@@ -228,61 +236,62 @@ Almost everything is tested through the real binary
   watcher, in the foreground and with `-d`.
 - `tests/websocket.rs`, `event_stream.rs`, `connection_groups.rs`,
   `client_address.rs`, `timers.rs`: held connections, groups, the client
-  address behind proxies, timers and `Shared` values. `tests/client/` is a
+  address behind proxies, timers, and `Shared` values. `tests/client/` is a
   raw WebSocket and event-stream client.
 - `tests/channels.rs` and `tests/session_connections.rs` start throwaway
   `redis-server`s (`SKATE_TEST_REDIS_BIN` names its folder);
-  `tests/postgres_channels.rs`, `tests/postgres_pool.rs` and
+  `tests/postgres_channels.rs`, `tests/postgres_pool.rs`, and
   `session_connections.rs` start a throwaway Postgres
-  (`SKATE_TEST_POSTGRES_BIN`). Without the programs they are skipped
-  **loudly**; `SKATE_TEST_REDIS=required` or
+  (`SKATE_TEST_POSTGRES_BIN`). Without the programs, the tests are
+  skipped and **say so**. `SKATE_TEST_REDIS=required` or
   `SKATE_TEST_POSTGRES=required` makes that a failure.
 - Unit tests in `src/reload.rs`, `src/watch.rs`, `src/rotate.rs`,
-  `src/status.rs` and `src/main.rs`.
+  `src/status.rs`, and `src/main.rs`.
 - Each test file's header names the corpus cases that test the same
   feature without a server (`corpus/features/websocket`,
-  `corpus/features/timers`, `corpus/features/channels` and others).
+  `corpus/features/timers`, `corpus/features/channels`, and others).
 
 Run one target with `cargo nextest run -p skate-serve --test reload`.
 `.config/nextest.toml` gives `reload`'s
-`many_reloads_under_load_leave_nothing_behind` four test slots, since it
-keeps four workers busy. There are no snapshots, benches or fuzz targets
-here; the web benchmarks are `make bench` (see `bench/README.md`).
+`many_reloads_under_load_leave_nothing_behind` four test slots, because
+it keeps four workers busy. There are no snapshots, benches, or fuzz
+targets here; the web benchmarks are `make bench` (see
+`bench/README.md`).
 
 ## Invariants and gotchas
 
 - **Nothing may start a thread before the fork.** `serve` binds,
-  compiles and locks single-threaded; `run` starts the timer and channel
-  threads, the runtime, the rotator, the status writer and the watcher
-  only after it. A thread started earlier makes `-d` refuse to fork.
-- **Process-wide state.** The grants, commands, timers, channels and
-  WebSocket settings live in `skate-std` statics. Settings in
+  compiles, and locks on one thread. `run` starts the timer and channel
+  threads, the runtime, the rotator, the status writer, and the watcher
+  only after the fork. If a thread starts earlier, `-d` refuses to fork.
+- **Process-wide state.** The grants, commands, timers, channels, and
+  WebSocket settings are in `skate-std` statics. Settings in
   `reload::fixed` are set once; per-version grants are applied
   thread-locally by each worker on its first request of a version
   (`GRANTED`, `Grants::apply_here`). A request still on the old version
   keeps the old grants.
-- **The pid file is locked before compiling** and dropped before the
-  final "stopped" line, so a script waiting for that line finds the file
-  gone.
-- **Reload never overlaps.** Signals during a reload set one `again`
-  flag; the watcher's rebuild and a signal's reload share the `loading`
-  lock.
-- **Built `.sk8r` files carry their settings.** A `skate.toml` beside one
-  is ignored, with a warning when it differs, and a built program isn't
-  watched.
+- **The pid file is locked before compiling** and removed before the
+  final "stopped" line. So when a script that waits for that line sees
+  it, the file is gone.
+- **Two reloads never run at the same time.** Signals during a reload
+  set one `again` flag. The watcher's rebuild and a signal's reload
+  share the `loading` lock.
+- **Built `.sk8r` files carry their settings.** The server ignores a
+  `skate.toml` beside one, with a warning when it differs, and doesn't
+  watch a built program.
 - **Top-level values load with fixed limits**: `LOADING_TIME` (60s) and
   at least `LOADING_MEMORY` (512MB) or `[limits] shared`, not the
   request limits.
-- `development` on a non-loopback address is a loud warning: error pages
-  show source and values.
-- `rotate.rs` reads the time through a `Clock` it's passed: the server
-  passes the system's, and the `Rotator`'s in-process test a manual one
-  it moves, so it crosses a boundary without waiting. Nothing in the
-  binary sets the time: the daemon tests run on the real clock, and
-  test what rotation does as the server starts.
-- `status` reads counts from a file, not from the server: a killed
-  server's file can be stale. Whether the server runs is decided by the
-  pid file's lock.
+- The server warns if you use `development` on a non-loopback address,
+  because error pages show source and values.
+- `rotate.rs` reads the time from a `Clock` that the caller passes. The
+  server passes the system's clock. The `Rotator`'s in-process test
+  passes a manual one, so that it can cross a boundary without waiting.
+  Nothing in the binary sets the time, so the daemon tests run on the
+  real clock, and test what rotation does when the server starts.
+- `status` reads counts from a file, not from the server, so the file of
+  a killed server can be out of date. The pid file's lock shows whether
+  the server is running.
 
 ## See also
 

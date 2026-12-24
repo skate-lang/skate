@@ -1,16 +1,17 @@
 # skate-fix
 
-The fix stage of `skate check --write`: applies the mechanical fixes
-diagnostics suggest.
+The fix stage of `skate check --write`. It applies the mechanical fixes
+that diagnostics suggest.
 
 ## What it's for
 
-A diagnostic may carry suggested edits (`Help` entries with `Edit`s,
+A diagnostic may contain suggested edits (`Help` entries with `Edit`s,
 from [`skate-diagnostics`](../skate-diagnostics/README.md)). Those
-marked `Applicability::Mechanical` are meaning-preserving and
+marked `Applicability::Mechanical` keep the code's meaning and are
 unambiguous: adding a missing `;`, removing an unused import, adding an
-import only one file offers, moving a project to the running Skate.
-This crate applies them to text in memory, in one function, `apply`.
+import that only one file offers, or moving a project to the running
+Skate. This crate applies them to text in memory, in one function,
+`apply`.
 
 It is **not** responsible for:
 
@@ -25,9 +26,10 @@ It is **not** responsible for:
 
 ## Place in the system
 
-A tool stage after the pipeline's check: diagnostics from
-`skate-syntax`, `skate-semantics`, `skate-config` and `skate-lint` come
-in with the texts they point into; the same texts come out, edited.
+This crate runs after the pipeline's check stage. Its input is the
+diagnostics from `skate-syntax`, `skate-semantics`, `skate-config`, and
+`skate-lint`, with the texts that they point into. Its output is the
+same texts, edited.
 
 - **Depends on:** `skate-diagnostics` only (`Diagnostic`,
   `Applicability`, `FileId`).
@@ -44,8 +46,8 @@ There's one file, `src/lib.rs`, and one function:
 
 1. For each diagnostic, it takes the *first* help that is
    `Mechanical` and has edits; other helps are ignored.
-2. It skips the fix if any edit lands in a file that isn't in `texts`
-   (the standard library, a file not being fixed).
+2. It skips the fix if any edit is in a file that isn't in `texts` (the
+   standard library, a file not being fixed).
 3. It skips the fix if any edit overlaps one already chosen this round.
    Identical edits (same span, same replacement) don't count as
    overlapping and are applied once, so two diagnostics asking for the
@@ -64,20 +66,20 @@ can't change what the code means. Then:
 1. add a case to `skate-check`'s `tests/fix.rs` with the text before
    and after, written by hand (the helpers `fixed` and
    `fixed_in_project` run `skate check --write --no-format`);
-2. check `skate-conformance`'s `tests/suggestions.rs` still passes:
-   it applies every suggestion in the corpus and requires the result
-   to parse no worse and the diagnostic to be gone;
-3. say in `docs/<minor>/tools/check.md` if users would notice, and add a
-   `CHANGELOG.md` line.
+2. check `skate-conformance`'s `tests/suggestions.rs` still passes: it
+   applies every suggestion in the corpus, and requires that the result
+   has no new parse errors and that the diagnostic is gone;
+3. if users would notice the change, describe it in
+   `docs/<minor>/tools/check.md`, and add a `CHANGELOG.md` line.
 
 **Change how fixes combine** (overlap rules, ordering). Edit `apply`.
 `skate-check`'s `running_twice_changes_nothing`,
-`never_applies_fixes_that_need_a_decision` and
+`never_applies_fixes_that_need_a_decision`, and
 `leaves_code_it_cant_safely_fix_alone` must still hold.
 
 ## Testing it
 
-This crate has no tests of its own; it's tested through its one caller:
+This crate has no tests of its own. Other crates test it:
 
 - `skate-check`'s **`tests/fix.rs`**: `skate check --write --no-format`
   on temporary files and projects, with expected text written by hand
@@ -86,39 +88,40 @@ This crate has no tests of its own; it's tested through its one caller:
   and that `NeedsReview` fixes are never applied).
 - `skate-conformance`'s **`tests/suggestions.rs`**
   (`every_suggested_fix_can_be_applied`, in `.config/nextest.toml`'s
-  run-alone list): every suggestion's edits land inside their file on
-  character boundaries without overlapping, and the result parses no
-  worse and loses the diagnostic.
+  run-alone list): every suggestion's edits are inside their file, start
+  and end on character boundaries, and don't overlap. The result has no
+  new parse errors, and the diagnostic is gone.
 
 ```sh
 cargo nextest run -p skate-check --test fix
 cargo nextest run -p skate-conformance --test suggestions
 ```
 
-No snapshots, corpus folders, fuzz targets or benches of its own.
+The crate has no snapshots, corpus folders, fuzz targets, or benches of
+its own.
 
 ## Invariants and gotchas
 
 - **Only `Mechanical` is ever applied.** `NeedsReview` and
   `HasPlaceholders` fixes are for a person; applying a
   `HasPlaceholders` one would write `…`, which doesn't parse.
-- **One round is not a fixed point.** An overlapping fix is left for
-  the next round, which sees the changed text and fresh diagnostics;
-  `skate-check` runs at most `MAX_ROUNDS` (5) rounds, stopping early
-  when a round fixes nothing. One fix can enable another (a `;` that
-  lets an import be resolved).
-- **Spans are byte offsets into the text the diagnostic was made
-  from.** `apply` must be given exactly those texts; diagnostics from
-  an earlier round are stale once anything is applied.
-  `replace_range` panics on an offset inside a UTF-8 character, which
-  `tests/suggestions.rs` guards against for every suggestion.
+- **One round may not fix everything.** `apply` leaves an overlapping
+  fix for the next round, which gets the changed text and new
+  diagnostics. One fix can also make another possible (a `;` that lets
+  an import be resolved). `skate-check` runs at most `MAX_ROUNDS` (5)
+  rounds, and stops early when a round fixes nothing.
+- **Spans are byte offsets into the text the diagnostic was made from.**
+  Give `apply` exactly those texts. When it has applied any fix, the
+  diagnostics from that round are out of date. `replace_range` panics on
+  an offset inside a UTF-8 character. `tests/suggestions.rs` checks that
+  no suggestion has one.
 - **Edits are sorted by `(start, end)` and applied in reverse.** Two
   insertions at the same offset are both applied, in the order their
   diagnostics came.
 
 ## See also
 
-- [`../README.md`](../README.md): the map of every crate.
+- [`../README.md`](../README.md): what every crate is for.
 - [`../skate-check/README.md`](../skate-check/README.md): the stage
   that calls it, and its rounds.
 - [`../skate-diagnostics/README.md`](../skate-diagnostics/README.md):

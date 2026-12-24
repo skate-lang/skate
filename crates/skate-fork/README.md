@@ -1,29 +1,30 @@
 # skate-fork
 
-Forking the process behind a safe interface, refused unless it has one
-thread. The only crate in the workspace that allows `unsafe`.
+A safe interface for forking the process. It refuses to fork unless the
+process has exactly one thread. This is the only crate in the workspace
+that allows `unsafe`.
 
 ## What it's for
 
-`fork` copies only the thread that calls it. In a process with other
-threads, the child can inherit a lock held forever by a thread that
-didn't come with it (the allocator's, the standard library's), so
-`skate_fork::fork` counts the process's threads first and refuses
-unless there's exactly one.
+`fork` copies only the thread that calls it. If the process has other
+threads, one of them may hold a lock (the allocator's, or the standard
+library's). The child then gets a locked lock, but not the thread that
+would release it. So `skate_fork::fork` counts the process's threads
+first, and refuses unless there's exactly one.
 
 It is **not** responsible for anything that happens around a fork: the
-readiness pipe, leaving the terminal, the pid file and the log file are
+readiness pipe, leaving the terminal, the pid file, and the log file are
 [`skate-daemon`](../skate-daemon/README.md)'s.
 
 ## Place in the system
 
 - **In:** nothing but the process it runs in.
 - **Out:** `Forked::Parent { child }` or `Forked::Child`, or an
-  `io::Error` saying why it didn't fork.
+  `io::Error` that says why it didn't fork.
 - **Depends on:** no workspace crate; `libc` on Unix only.
-- **Called by:** `skate-daemon` alone (`skate_daemon::fork`), which
-  `skate serve -d` and `skate run -d` go through. Nothing else in the
-  workspace forks.
+- **Called by:** `skate-daemon` alone (`skate_daemon::fork`). `skate
+  serve -d` and `skate run -d` use that function, and nothing else in
+  the workspace forks.
 
 ## Important pieces
 
@@ -43,30 +44,30 @@ Everything is in `src/lib.rs` (about 140 lines):
 
 **Support another operating system.** Add a `#[cfg(target_os = "…")]`
 `threads()` that reads the count from the system, beside the Linux and
-macOS ones. Until one exists `fork` refuses there, and `skate serve -d`
-says to run in the foreground under a supervisor instead.
+macOS ones. Without one, `fork` refuses on that system, and `skate serve
+-d` says to run in the foreground under a supervisor instead.
 
-**Add an `unsafe` call.** Don't, if it can live anywhere else. The
-crate's `Cargo.toml` sets `unsafe_code = "deny"` (the workspace forbids
-it) so that `#[allow(unsafe_code)]` works here on the two calls that
-need it, and every other crate keeps the workspace's `forbid`. A new one
-needs its own `#[allow]` and a `SAFETY` comment.
+**Add an `unsafe` call.** Avoid this if there's another way. The crate's
+`Cargo.toml` sets `unsafe_code = "deny"` (the workspace forbids it) so
+that `#[allow(unsafe_code)]` works here on the two calls that need it,
+and every other crate keeps the workspace's `forbid`. A new one needs
+its own `#[allow]` and a `SAFETY` comment.
 
 ## Testing it
 
 - One unit test in `src/lib.rs`, `a_new_thread_is_counted`: a spawned
   thread raises the count by one, and `fork` refuses while it runs.
   `cargo nextest run -p skate-fork`.
-- The fork itself is exercised end to end by `skate-serve`'s
-  `tests/daemon.rs` and `skate-run`'s `tests/cli.rs` (`-d`).
+- `skate-serve`'s `tests/daemon.rs` and `skate-run`'s `tests/cli.rs`
+  (`-d`) test the fork itself end to end.
 - No fuzz targets or benches.
 
 ## Invariants and gotchas
 
 - **Fork before any thread starts.** An async runtime, a thread pool, a
-  file watcher or a logger with its own thread all make `fork` refuse.
+  file watcher, or a logger with its own thread makes `fork` refuse.
   `skate serve` forks after compiling and binding, and starts its timer,
-  channel, watcher and runtime threads only afterwards (see the comments
+  channel, watcher, and runtime threads only afterwards (see the comments
   in `skate-serve/src/main.rs`'s `serve` and `run`). A thread that has
   finished and been joined no longer counts.
 - **Flush buffered output first**, or both processes write it.

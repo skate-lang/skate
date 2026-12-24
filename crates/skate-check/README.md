@@ -1,14 +1,15 @@
 # skate-check
 
-The `skate check` program: validates, lints and lays out `.sk8` files,
-and with `--write` fixes and formats them. Given a `.sk8r`, checks it
-as `skate serve` would before running it.
+The `skate check` program. It validates and lints `.sk8` files and
+checks their layout. With `--write`, it also fixes and formats them. If
+you give it a `.sk8r`, it checks the file as `skate serve` does before
+it runs one.
 
 ## What it's for
 
-`skate check` is the one command for "is this code right?". It runs
-four stages, each of whose work lives in its own crate; this crate only
-adapts them to a run and reports:
+`skate check` is the one command that says whether code is correct. It
+runs four stages. The work of each stage is in its own crate, and this
+crate only runs them and reports the results:
 
 | stage | asks | from | runs |
 |---|---|---|---|
@@ -25,10 +26,10 @@ It is **not** responsible for:
 
 - any rule about the language: a new error belongs in the stage crate
   that finds it, not here;
-- running code: what top-level values compute is checked when a
+- running code: the values of top-level constants are checked when a
   program loads (`skate serve`, `skate test`, `skate run`), not here;
 - building a `.sk8r` or printing a listing: that's `skate build`
-  (`--emit` here is a hidden flag that refuses with that fix);
+  (`--emit` here is a hidden flag that refuses and names `skate build`);
 - the editor's checks, which `skate-lsp` runs on its own, from the
   same crates.
 
@@ -59,29 +60,28 @@ warning, 0 otherwise (notices never fail).
   - `skate-lock`: reading path dependencies before the code;
   - `skate-lint`, `skate-fix`, `skate-format`: the stages;
   - `skate-mf2`: message files, for `--translations`;
-  - `skate-program`, `skate-std`: unpacking, validating and inspecting
+  - `skate-program`, `skate-std`: unpacking, validating, and inspecting
     a `.sk8r`.
 - **Called by:** people as `skate check`, through the
-  [`skate`](../skate/README.md) dispatcher; the
-  `.githooks/pre-commit` hook, which runs `target/debug/skate-check
-  --quiet --no-lint` on each staged `.sk8` file (corpora of broken
-  files excepted); and other crates' tests that run the binary
-  (`skate-init`'s `every_starter.rs`, `skate-build`'s, `skate-serve`'s,
-  `skate-run`'s and `skate-test`'s CLI tests). No crate links to it.
+  [`skate`](../skate/README.md) dispatcher; the `.githooks/pre-commit`
+  hook, which runs `target/debug/skate-check --quiet --no-lint` on each
+  staged `.sk8` file (except the corpora of files with errors); and
+  other crates' tests that run the binary (`skate-init`'s
+  `every_starter.rs`, and the CLI tests of `skate-build`, `skate-serve`,
+  `skate-run`, and `skate-test`). No crate links to it.
 
 ## Important pieces
 
 Read in this order:
 
 1. **`src/main.rs`**: the run.
-   - `Args`: the paths and every flag; its doc comment is the help
-     text.
-   - `run`: splits `.sk8r` paths from source paths (and, under
-     `--translations`, words naming nothing on disk as `addMessages`
-     prefixes); refuses "nothing to check" as a failure; under
-     `--write` runs up to `MAX_ROUNDS` rounds of validate → lint → fix,
-     then format, then `Sources::save`; then validates, lints and
-     checks the layout of what's there, and that is the report.
+   - `Args`: the paths and every flag. Its doc comment is the help text.
+   - `run`: separates `.sk8r` paths from source paths. Under
+     `--translations`, it takes a word that names nothing on disk as an
+     `addMessages` prefix. If there's nothing to check, it fails. Under
+     `--write`, it runs up to `MAX_ROUNDS` rounds of validate → lint →
+     fix, then format, then `Sources::save`. Last, it validates, lints,
+     and checks the layout of the result, and reports that.
    - `check_compiled`: a `.sk8r` read with
      `skate_program::Compiled::from_bytes` (up to
      `skate_config::LARGEST_BUILD_SIZE`), validated with
@@ -90,32 +90,31 @@ Read in this order:
    - `report`: JSON or human output, the "fixed …, formatted …: wrote
      …" line, the note when a fix moved the project to this Skate, and
      the summary (with why names or lints weren't checked).
-2. **`src/stage/mod.rs`**: the comment explains the stage design: each
-   stage takes what it needs as an argument, so lint and fix can't
-   run before validate, and taking a stage out means deleting its calls
-   in `main.rs`.
-3. **`src/sources.rs`**: `Sources`, the files a run reads and writes:
-   each requested file's text by canonical path, the project's
-   `skate.toml` as `ConfigFile`, and the originals to know what
-   changed. `Sources::project` decides what kind of run this is,
-   returning a `Found`: a `Project`, `Refused` (a version this Skate
-   doesn't run, so only settings are checked), `Unreadable` (a path
-   dependency can't be read) or `None` (no `skate.toml`: syntax only).
-   `Sources::overlays` hands the in-memory texts to
+2. **`src/stage/mod.rs`**: the comment explains the stage design. Each
+   stage takes what it needs as an argument, so lint and fix can't run
+   before validate. To remove a stage, delete its calls in `main.rs`.
+3. **`src/sources.rs`**: `Sources`, the files that a run reads and
+   writes. It holds each requested file's text by canonical path, the
+   project's `skate.toml` as `ConfigFile`, and the original texts, to
+   know what changed. `Sources::project` decides what kind of run this
+   is, and returns a `Found`: a `Project`, `Refused` (a version this
+   Skate doesn't run, so only settings are checked), `Unreadable` (a
+   path dependency can't be read), or `None` (no `skate.toml`: syntax
+   only). `Sources::overlays` hands the in-memory texts to
    `Program::load_with_overlays`, so a `--write` round sees its own
    edits.
 4. **`src/stage/validate.rs`**: `run` and `Validated`. `in_project`
-   loads and analyses the whole project, keeps diagnostics for the
-   requested files (and the catalogues they read, and errors in path
-   dependencies and the standard library), checks doc-comment
-   examples once the code is valid, then the project's settings
-   against its code. `refused` and `syntax_only` are the other two
-   kinds of run.
+   loads and analyses the whole project. It keeps the diagnostics for
+   the requested files and the catalogues they read, and the errors in
+   path dependencies and the standard library. When the code is valid,
+   it checks the examples in doc comments, then checks the project's
+   settings against its code. `refused` and `syntax_only` handle the
+   other two kinds of run.
 5. **`src/stage/lint.rs`**, **`src/stage/fix.rs`**,
    **`src/stage/format.rs`**: thin adapters over `skate_lint::lint`,
-   `skate_fix::apply` and `skate_format::unformatted`/`format`.
+   `skate_fix::apply`, and `skate_format::unformatted`/`format`.
 6. **`src/translations.rs`**: `View` (`missing` or `all`), `Options`,
-   `build` and `Report` (human text and JSON) for `--translations`.
+   `build`, and `Report` (human text and JSON), for `--translations`.
 
 ## Change recipes
 
@@ -131,9 +130,9 @@ description in `docs/<minor>/tools/skate-toml/`, and a `CHANGELOG.md`
 line.
 
 **Add a flag.** Add it to `Args` with a doc comment (the help text),
-handle it in `run`, test it in `tests/check.rs` (or the stage's own
-test file), and describe it in `docs/<minor>/tools/check.md`. A flag every
-command should take belongs in `skate-cli`'s `CommonArgs` instead.
+handle it in `run`, test it in `tests/check.rs` (or the stage's own test
+file), and describe it in `docs/<minor>/tools/check.md`. If every command
+should take the flag, put it in `skate-cli`'s `CommonArgs` instead.
 
 **Add a stage.** Put its work in its own crate, add an adapter in
 `src/stage/` that takes what it needs from earlier stages as
@@ -155,7 +154,7 @@ shared corpus or on temporary projects:
 
 | target | covers | corpus |
 |---|---|---|
-| `tests/check.rs` | validate, output, exit codes, paths, JSON, `.sk8r`, settings checks, version moves, the docs site and bench apps | `corpus/ok`, `corpus/err`, `corpus/semantic/ok`, `corpus/semantic/err` |
+| `tests/check.rs` | validate, output, exit codes, paths, JSON, `.sk8r`, settings checks, version moves, the docs site, and bench apps | `corpus/ok`, `corpus/err`, `corpus/semantic/ok`, `corpus/semantic/err` |
 | `tests/lint.rs` | the lint stage | `corpus/lint/*` (snapshots) |
 | `tests/fix.rs` | `--write --no-format`, each fix written by hand | temporary files |
 | `tests/format.rs` | F0001 and `--write` formatting | `corpus/ok` |
@@ -177,44 +176,45 @@ cargo nextest run -p skate-check --test lint
 
 None of its tests is in `.config/nextest.toml`'s run-alone list. The
 `check` fuzz target (`make fuzz FUZZ=check`) exercises the analysis it
-drives, not this binary. `make bench-checker` times `skate check` on a
-generated project (`bench/checker.py`).
+drives, not this binary. `make bench-checker` measures the time that
+`skate check` takes on a generated project (`bench/checker.py`).
 
 ## Invariants and gotchas
 
 - **Nothing checked is a failure, not a pass.** A path with no `.sk8`
-  under it is an error ("no `.sk8` files to check"), because "checked 0
-  files: no problems found" was a false negative.
+  file under it is an error ("no `.sk8` files to check"). An earlier
+  version said "checked 0 files: no problems found", which hid the
+  mistake.
 - **Every path must belong to one project** (`find_config` in
-  `src/sources.rs`); a run checks one project. The pre-commit hook
-  calls it once per file for that reason.
-- **The whole project is analysed even when one file is named**, and
-  only that file's diagnostics are reported: names are checked across
-  files.
-- **`--write` changes nothing on disk until the end.** Rounds of fixes
-  and the formatting happen in `Sources` in memory; `save` writes only
-  files whose text changed, `skate.toml` included.
-- **Moving the project to this Skate (E0717) is a fix** applied by
-  `--write`, but reported on its own line rather than counted, with
-  the version's changes from `skate_config::changes`: code that still
-  checks may behave differently.
-- **A project this Skate can't run isn't read**, only its settings
-  (`Found::Refused`): the code may use what this Skate doesn't
-  understand.
+  `src/sources.rs`), because a run checks one project. For that reason,
+  the pre-commit hook runs the program once per file.
+- **The whole project is analysed even when you name one file**, because
+  names are checked across files. Only that file's diagnostics are
+  reported.
+- **`--write` changes nothing on disk until the end.** The rounds of
+  fixes and the formatting happen in memory, in `Sources`. `save` writes
+  only the files whose text changed, `skate.toml` included.
+- **Moving the project to this Skate (E0717) is a fix** that `--write`
+  applies. It isn't counted with the other fixes: it's reported on its
+  own line, with the version's changes from `skate_config::changes`,
+  because code that still checks may behave differently.
+- **The code of a project this Skate can't run isn't read**, only its
+  settings (`Found::Refused`). The code may use features that this Skate
+  doesn't understand.
 - **Errors in path dependencies and the standard library are reported
-  too**, though no requested file holds them, so a clean check never
-  precedes a refusal from the server.
+  too**, though they aren't in a requested file. Otherwise a check could
+  pass and the server could still refuse the project.
 - **JSON is always one document on stdout**, even for a `.sk8r` that
   couldn't be read (empty diagnostics, no `program`), with the error on
   stderr.
 - **A `.sk8r` check reports structure only**: the human line says
   "types aren't checked yet".
-- **A broken `skate-check` blocks commits** of `.sk8` files, since the
+- **A broken `skate-check` blocks commits** of `.sk8` files, because the
   pre-commit hook builds and runs it.
 
 ## See also
 
-- [`../README.md`](../README.md): the map of every crate.
+- [`../README.md`](../README.md): what every crate is for.
 - Its stages: [`../skate-lint/README.md`](../skate-lint/README.md),
   [`../skate-fix/README.md`](../skate-fix/README.md),
   [`../skate-format/README.md`](../skate-format/README.md).

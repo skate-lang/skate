@@ -1,7 +1,8 @@
 # skate-build
 
-The `skate build` program: compiles a project to a bytecode file
-(`.sk8r`), or writes its bytecode listing or intermediate form as text.
+The `skate build` program. It compiles a project to a bytecode file
+(`.sk8r`), or writes the project's bytecode listing or intermediate form
+as text.
 
 ## What it's for
 
@@ -13,16 +14,17 @@ The `skate build` program: compiles a project to a bytecode file
 | `listing`      | `.sk8listing`      | The bytecode as text, one instruction per line.              |
 | `intermediate` | `.sk8intermediate` | The typed IR the checker hands the compiler.                 |
 
-Each is written beside `skate.toml`, named after the project's folder,
-unless `-o` names another path; `-o -` writes to standard output (refused
-for bytecode on a terminal). `--only index.respond` narrows a text form
-to one function and the functions written inside it.
+Each file is written beside `skate.toml` and named after the project's
+folder, unless `-o` names another path. `-o -` writes to standard output,
+but `skate build` refuses to write bytecode to a terminal. `--only
+index.respond` narrows a text form to one function and the functions
+written inside it.
 
 Building goes **forward** through the pipeline (source → intermediate →
 bytecode) or **sideways** between bytecode's two forms (a `.sk8r` to its
-listing), **never back**: what a later stage drops can't be recovered.
-A `.sk8`, a listing or an intermediate file as input is refused with the
-command to run instead.
+listing), **never back**, because what a later stage drops can't be
+recovered. If the input is a `.sk8`, a listing, or an intermediate file,
+`skate build` refuses it and names the command to run instead.
 
 It is **not** responsible for compiling: every stage is
 [`skate-program`](../skate-program/README.md)'s (`compile`, `analyze`,
@@ -44,7 +46,8 @@ form's pretty-printer is `skate-semantics`' `ir::pretty_where`.
   - `skate-config`: reading `skate.toml` first, `build_size`,
     `LARGEST_BUILD_SIZE`.
   - `skate-diagnostics`: reporting.
-  - `skate-program`: compiling, analysing, reading and writing `.sk8r`.
+  - `skate-program`: compiling, analysing, and reading and writing
+    `.sk8r`.
   - `skate-semantics`: `Project::from_config`, `reach::reachable`, the
     IR printer.
 - **Called by:** the `skate` dispatcher, as `skate build …`. No crate
@@ -53,33 +56,34 @@ form's pretty-printer is `skate-semantics`' `ir::pretty_where`.
 
 ### `skate.toml` and the `.sk8r`
 
-`from_source` reads `skate.toml` *before* compiling: a built program
-carries its settings and runs under them, so a broken setting stops the
-build rather than the server. A project for another Skate version is
-left to compile, which refuses it with a line saying which to install. A
-library (a project with `[package]`) has no `app` to serve and isn't
-built to bytecode, though its text forms are. The `.sk8r` is capped at
-`[project] buildSize` (`DEFAULT_BUILD_SIZE`, 256MB, by default); reading
-one accepts up to `LARGEST_BUILD_SIZE`.
+`from_source` reads `skate.toml` *before* it compiles. A built program
+contains its settings and runs under them, so a wrong setting must stop
+the build and not the server. If a project is for another Skate version,
+`from_source` leaves the refusal to the compile step, which says which
+version to install. A library (a project with `[package]`) has no `app`
+to serve, so it can't be built to bytecode, but its text forms can be
+written. The `.sk8r` is capped at `[project] buildSize`
+(`DEFAULT_BUILD_SIZE`, 256MB, by default); reading one accepts up to
+`LARGEST_BUILD_SIZE`.
 
 ## Important pieces
 
 Everything is in `src/main.rs`:
 
-1. `Args` and `Emit`: the command line. `emit` reads `--emit`,
-   correcting the names people reach for (`ir`, `asm`, `native`).
+1. `Args` and `Emit`: the command line. `emit` reads `--emit`, and
+   corrects names that people might guess (`ir`, `asm`, `native`).
 2. `run`: dispatches on the input's extension, then calls `write`.
-3. `from_source`: reads the settings, refuses a library's bytecode,
-   loads the `Project`, and builds the form asked for. For bytecode it
-   refuses a program with no `app` (one would be refused where it's
-   deployed). Text forms show only what the program can reach, unless
-   `--only` names a function.
-4. `from_bytecode`: a `.sk8r` to its listing, and nothing else.
+3. `from_source`: reads the settings, refuses to build a library to
+   bytecode, loads the `Project`, and builds the requested form. For
+   bytecode it refuses a program with no `app`, because the server would
+   refuse that program after it's deployed. Text forms show only what
+   the program can reach, unless `--only` names a function.
+4. `from_bytecode`: turns a `.sk8r` into its listing, and nothing else.
 5. `listing`, `is_named`, `found`: the header and body of a listing, and
    `--only` matching (`index.main#1` for a lambda, `index.decode<User>`
    for an instance), with suggestions when nothing matches.
-6. `beside_project` and `write`: the default path and the `wrote …` line
-   with the next commands.
+6. `beside_project` and `write`: the default path, and the `wrote …`
+   line that names the next commands.
 
 ## Change recipes
 
@@ -91,36 +95,38 @@ case to `tests/cli.rs`'s `every_form_writes_a_file` and
 `docs/<minor>/tools/build.md`, and add a `CHANGELOG.md` line.
 
 **Change what a `.sk8r` holds.** That's `skate-program`'s `Compiled`
-(`src/compiled.rs`) and its `to_bytes`/`from_bytes`. Check here that
-`a_compiled_file_lists_as_its_source_does` still holds, and in
-`skate-serve`'s `serves_a_compiled_file_without_the_source_or_its_settings`
-that it still serves.
+(`src/compiled.rs`) and its `to_bytes`/`from_bytes`. Check that
+`a_compiled_file_lists_as_its_source_does` still passes here, and that
+`serves_a_compiled_file_without_the_source_or_its_settings` still passes in
+`skate-serve`.
 
 **Add a refusal.** Return `Stop::Usage` (exit 2) for a wrong command
 line, `Stop::Failed` (exit 1) for a build that can't be made, or report
-diagnostics and return `Stop::Reported`. Every message names what to run
+diagnostics and return `Stop::Reported`. Every message says what to run
 instead. Add a case to `tests/cli.rs`.
 
 ## Testing it
 
-- `tests/cli.rs`: the binary against copies of `corpus/semantic/ok/app`
-  and projects made in temporary folders: where each form is written, the
-  level rule (`bytecode_does_not_build_backwards`), `--only`, a library
-  refused, settings errors stopping the build, build size, tests left out
-  of the build, a later Skate refused.
-- `tests/packages.rs`: a built program records its packages with the
-  lock's hash and capabilities, embeds from a package's own folder, and
-  holds only the package files the project reaches. It writes a lock and
-  a cache by hand (`skate-lock` is a dev-dependency).
-- That a `.sk8r` runs the same as its source is `skate-program`'s
-  `programs_produce_their_results`.
-- `cargo nextest run -p skate-build`. No unit tests, snapshots, fuzz
-  targets or benches.
+- `tests/cli.rs`: runs the binary on copies of `corpus/semantic/ok/app`
+  and on projects made in temporary folders. It covers where each form is
+  written, the rule against building backwards
+  (`bytecode_does_not_build_backwards`), `--only`, a refused library,
+  settings errors that stop the build, the build size, tests left out of
+  the build, and a refused project for a later Skate.
+- `tests/packages.rs`: checks that a built program records its packages
+  with the lock's hash and capabilities, embeds files from a package's
+  own folder, and holds only the package files that the project reaches.
+  The test writes a lock and a cache itself (`skate-lock` is a
+  dev-dependency).
+- `skate-program`'s `programs_produce_their_results` checks that a
+  `.sk8r` runs the same as its source.
+- `cargo nextest run -p skate-build`. There are no unit tests,
+  snapshots, fuzz targets, or benches.
 
 ## Invariants and gotchas
 
-- **Never build backwards.** Bytecode has lost the types the
-  intermediate form needs; the refusal says to build from the project.
+- **Never build backwards.** Bytecode no longer has the types that the
+  intermediate form needs. The refusal says to build from the project.
 - **Settings are checked before code**, so a `.sk8r` never carries a
   `skate.toml` with errors.
 - **A `.sk8r` must hold the whole program**, which is why `--only` is

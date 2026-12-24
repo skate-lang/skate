@@ -1,38 +1,40 @@
 # skate
 
-The `skate` command: dispatches `skate <command>` to the
-`skate-<command>` program.
+The `skate` command. It runs the `skate-<command>` program for `skate
+<command>`.
 
 ## What it's for
 
-`skate` is the one program a user types. It knows nothing about any
-command: `skate check src` looks for a program called `skate-check`,
-first in the directory holding `skate` itself, then on each directory
-of `PATH`, and runs it with the rest of the arguments (`src`). It also
-lists the commands it can find (`skate help`), prints its version, and
-says what to do when a command doesn't exist.
+`skate` is the one program that a user types. It knows nothing about any
+command. For `skate check src`, it looks for a program called
+`skate-check`, first in the directory that holds `skate` itself, then in
+each directory of `PATH`. It runs that program with the rest of the
+arguments (`src`). `skate` also lists the commands that it can find
+(`skate help`), prints its version, and says what to do when a command
+doesn't exist.
 
-This is git-style dispatch, and it's deliberate: every official command
-is a separate binary, so other tools can add a command by putting a
-`skate-<name>` program on `PATH`, and any command can be replaced
-(*Tools and the server*, `docs/<minor>/tools/skate.md`).
+Git works in the same way, and Skate does so deliberately. Every
+official command is a separate binary. So another tool can add a command
+by putting a `skate-<name>` program on `PATH`, and any command can be
+replaced (*Tools and the server*, `docs/<minor>/tools/skate.md`).
 
 It is **not** responsible for:
 
-- anything a command does: each `skate-<command>` crate owns its own
-  arguments, help and output;
+- anything a command does: each `skate-<command>` crate defines its own
+  arguments, help, and output;
 - the flags and output conventions every command shares (`--quiet`,
   `--format`, colour, exit codes): those are in
   [`skate-cli`](../skate-cli/README.md), which this crate uses only for
   its exit codes;
 - installing the programs side by side: the `Makefile`'s `install`
-  target copies every crate with a `src/main.rs` into one `bin`
-  directory, which is what makes them "official".
+  target copies the program of every crate with a `src/main.rs` into one
+  `bin` directory. A command is "official" because it's in that
+  directory.
 
 ## Place in the system
 
-`skate` sits in front of everything. Nothing goes into it but a command
-line, and what comes out is another process.
+`skate` runs before every other program. Its only input is a command
+line, and its result is another process.
 
 ```
 skate check src  ──►  <skate's directory>/skate-check src   (official)
@@ -40,31 +42,31 @@ skate check src  ──►  <skate's directory>/skate-check src   (official)
 ```
 
 - **Depends on:** `skate-cli`, for the `exit` codes (`SUCCESS`,
-  `FAILURE`, `USAGE`) so the dispatcher's own failures match every
+  `FAILURE`, `USAGE`) so that the dispatcher's own failures match every
   other program's. Nothing else in the workspace.
-- **Called by:** people, scripts and editors. The VS Code and Zed
+- **Called by:** people, scripts, and editors. The VS Code and Zed
   extensions start the language server as `skate lsp`
   (`editors/vscode/package.json` has the setting naming the `skate`
-  program). The Makefile's `retired`, `docs`, `book` and `site`
-  targets build `skate` and put `target/debug` first on `PATH`, so the
-  scripts they run reach the freshly built `skate-*` programs through
-  it. No crate links to it.
+  program). The Makefile's `retired`, `docs`, `book`, and `site` targets
+  build `skate` and put `target/debug` first on `PATH`, so the scripts
+  that they run use the newly built `skate-*` programs. No crate links
+  to it.
 
 The commands it finds in a normal install are the workspace's binaries:
 `skate-check`, `skate-explain`, `skate-doc`, `skate-lsp`, `skate-init`,
 `skate-serve`, `skate-build`, `skate-run`, `skate-test`,
-`skate-package` and `skate-keys`.
+`skate-package`, and `skate-keys`.
 
 ## Important pieces
 
 Read them in this order; the crate is two files.
 
 1. **`src/main.rs`**: the whole command.
-   - `main` handles the four shapes of a command line: nothing (usage
-     on stderr, exit 2), `help`/`--help`/`-h` with or without a command
+   - `main` handles four forms of command line: nothing (usage on
+     stderr, exit 2), `help`/`--help`/`-h` with or without a command
      (`skate help check` runs `skate-check --help`), `--version`/`-V`,
-     and any other leading `-…` (refused: options go after the
-     command). Everything else is `dispatch`.
+     and any other leading `-…` (refused: options go after the command).
+     Everything else is `dispatch`.
    - `own_dir` is the directory of the running executable *after
      resolving symlinks*, so a `skate` symlinked into `~/bin` still
      finds the real install's programs.
@@ -82,7 +84,8 @@ Read them in this order; the crate is two files.
      `own_dir`.
    - `Programs::find` returns the first executable
      `skate-<command><EXE_SUFFIX>`; `Programs::list` scans every search
-     directory for the `help` listing, first one wins per name.
+     directory for the `help` listing, and keeps the first program with
+     each name.
    - `command_name` turns a file name back into a command name and
      rejects build by-products such as `skate-check.d`.
    - `similar` and `edit_distance` produce the "Did you mean" list:
@@ -96,7 +99,7 @@ Read them in this order; the crate is two files.
 `cargo build --release` and installed by `make install`, which installs
 every crate with a `src/main.rs`); flatten `skate_cli::CommonArgs`
 into its arguments and set `name = "skate <name>"`,
-`bin_name = "skate <name>"` and `disable_help_flag = true` in its clap
+`bin_name = "skate <name>"`, and `disable_help_flag = true` in its clap
 `#[command]`, as `skate-explain` does. Add it to the list in
 `docs/<minor>/tools/skate.md`, to the crates table in the root `README.md`,
 and a line in `CHANGELOG.md`.
@@ -104,12 +107,12 @@ and a line in `CHANGELOG.md`.
 **Change what `skate` itself accepts** (a new top-level flag, a change
 to `help`). Edit `main` in `src/main.rs`, add a test in
 `tests/dispatch.rs` that runs the real binary, and update
-`docs/<minor>/tools/skate.md`. Keep top-level flags rare: anything that
+`docs/<minor>/tools/skate.md`. Add few top-level flags. Anything that
 isn't about the dispatcher belongs to a command.
 
 **Change how programs are found.** Edit `Programs` in `src/lookup.rs`.
-The search order is a user-visible promise (official before `PATH`),
-so it needs a dispatch test that would fail if the order flipped, as
+Users rely on the search order (official before `PATH`), so a dispatch
+test must fail if the order changes, as
 `a_program_next_to_skate_wins_over_path` does.
 
 ## Testing it
@@ -117,13 +120,13 @@ so it needs a dispatch test that would fail if the order flipped, as
 - **Unit tests** in `src/lookup.rs`: edit distances, suggestions,
   `command_name`'s parsing, and `find` refusing names with path
   separators.
-- **`tests/dispatch.rs`** (Unix only, `#![cfg(unix)]`): copies the
-  real `skate` binary (`CARGO_BIN_EXE_skate`) into a temporary
-  directory, writes small shell scripts as fake `skate-<command>`
-  programs beside it and in a second directory used as the whole
-  `PATH`, and checks dispatch, exit-code pass-through, precedence,
-  non-executable files being ignored, unknown commands, `help`,
-  `--version` and refused leading options.
+- **`tests/dispatch.rs`** (Unix only, `#![cfg(unix)]`): copies the real
+  `skate` binary (`CARGO_BIN_EXE_skate`) into a temporary directory,
+  writes small shell scripts as fake `skate-<command>` programs beside
+  it and in a second directory used as the whole `PATH`, and checks
+  dispatch, that exit codes pass through, precedence, that files that
+  aren't executable are ignored, unknown commands, `help`, `--version`,
+  and refused leading options.
 
 Run just this crate with:
 
@@ -132,12 +135,12 @@ cargo nextest run -p skate
 cargo nextest run -p skate --test dispatch
 ```
 
-No snapshots, corpus, fuzz targets or benches touch it.
+No snapshots, corpus, fuzz targets, or benches cover it.
 
 ## Invariants and gotchas
 
 - **The dispatcher knows no command names.** Don't add a special case
-  for one in `main`: a command's behaviour lives in its own program.
+  for one in `main`: a command's behaviour belongs in its own program.
   The only names it treats specially are `help`, `--help`/`-h` and
   `--version`/`-V`.
 - **On Unix the program replaces `skate`** (`exec` in `run`), so
@@ -148,7 +151,7 @@ No snapshots, corpus, fuzz targets or benches touch it.
 - **Command names with `/` or `\` are never looked up**
   (`Programs::find`), so `skate ../evil` can't run an arbitrary file.
 - **"Executable" means the mode bits on Unix** (`is_executable`) and
-  merely "is a file" elsewhere.
+  only "is a file" elsewhere.
 - **A `PATH` entry equal to `own_dir` is skipped**, so an official
   command isn't also listed as external when `skate`'s own directory
   is on `PATH`. The comparison is of paths as written: `own_dir` is
@@ -159,7 +162,7 @@ No snapshots, corpus, fuzz targets or benches touch it.
 
 ## See also
 
-- [`../README.md`](../README.md): the map of every crate.
+- [`../README.md`](../README.md): what every crate is for.
 - [`../skate-cli/README.md`](../skate-cli/README.md): the conventions
   every dispatched program shares.
 - `docs/<minor>/tools/skate.md`: the

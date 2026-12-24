@@ -2,22 +2,22 @@
 
 A VS Code extension for Skate: syntax highlighting (from a TextMate
 grammar, including SQL, HTML, and XML inside `sql`, `html`, and `xml`
-templates), and live diagnostics, formatting and go-to-definition from
+templates), and live diagnostics, formatting, and go-to-definition from
 `skate lsp`.
 
-Installing it and its settings: [`docs/0.5/tools/editors.md`](../../docs/0.5/tools/editors.md).
+To install and configure it, see [`docs/0.5/tools/editors.md`](../../docs/0.5/tools/editors.md).
 
-Highlighting works without `skate`. When the extension can't find it, it
-says so once and offers to open the settings.
+Highlighting works without `skate`. If the extension can't find `skate`,
+it says so once and offers to open the settings.
 
 ## Templates
 
 `sql`, `html`, and `xml` templates are highlighted as SQL, HTML, and XML,
-using the grammars that ship with VS Code, so nothing else needs
-installing. Interpolations (`{expr}`) are highlighted as Skate, also inside SQL
-strings and HTML and XML attribute values; placeholders (`{$name}`) and escapes
-(`` \` ``, `\{`, `\\`) have their own colours. Bare backticks and any other
-label are text templates.
+using the grammars that come with VS Code, so you don't have to install
+anything else. Interpolations (`{expr}`) are highlighted as Skate, also
+inside SQL strings and HTML and XML attribute values; placeholders
+(`{$name}`) and escapes (`` \` ``, `\{`, `\\`) have their own colours. A
+template with no label, or with any other label, is a text template.
 
 ## Development
 
@@ -39,7 +39,7 @@ label are text templates.
 - `syntaxes/skate.tmLanguage.json`: the TextMate grammar, written by hand.
   The token set follows the tree-sitter grammar in
   `editors/tree-sitter-skate`.
-- `language-configuration.json`: comments, brackets, auto-closing pairs
+- `language-configuration.json`: comments, brackets, auto-closing pairs,
   and indentation.
 - `src/extension.ts`: finds `skate` and starts `skate lsp` with
   `vscode-languageclient`. It's bundled into `out/extension.js` with

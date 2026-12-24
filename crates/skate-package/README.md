@@ -1,33 +1,34 @@
 # skate-package
 
-The `skate package` program: adds, removes, fetches and upgrades a
+The `skate package` program. It adds, removes, fetches, and upgrades a
 project's dependencies, and writes `skate.lock`.
 
 ## What it's for
 
-Every command (`add`, `remove`, `fetch`, `upgrade`) ends the same way,
-in `sync`:
+Every command (`add`, `remove`, `fetch`, `upgrade`) ends with a call to
+`sync`, which does these steps:
 
-1. the versions are resolved (minimal version selection), fetching from
-   git what isn't in the cache;
-2. each package's capabilities are **inferred from its code** by the
-   checker, and must equal what the package declares in its own
-   `[package] capabilities`;
-3. each direct dependency's whole subtree must fit what the project
-   granted it (`allow = [...]`), asking in a terminal or taking
-   `--allow`;
+1. it resolves the versions (minimal version selection), and fetches
+   from git what isn't in the cache;
+2. the checker **infers each package's capabilities from its code**, and
+   they must equal what the package declares in its own `[package]
+   capabilities`;
+3. the project must allow each direct dependency the capabilities of its
+   whole subtree (`allow = [...]`). If one isn't allowed, `sync` asks in
+   a terminal, or takes `--allow`;
 4. a version new to the lock must be older than `minimumReleaseAge`,
    unless `--skip-release-age` names it;
-5. only then are `skate.toml` and `skate.lock` written.
+5. only then does it write `skate.toml` and `skate.lock`.
 
-Nothing a package contains is ever run: git hooks are off, files are
-written out without a checkout, and there are no install scripts.
+`skate package` never runs anything that a package contains. Git hooks
+are off, files are written without a checkout, and there are no install
+scripts.
 
 It is **not** responsible for:
 
 - the lock's format, the tree hash, the cache's location, or loading
   packages for other commands: [`skate-lock`](../skate-lock/README.md);
-- reading `[package]`, `[dependencies]` and `[packages]`:
+- reading `[package]`, `[dependencies]`, and `[packages]`:
   [`skate-config`](../skate-config/README.md);
 - inferring capabilities: `skate-semantics`' `capabilities` module
   (`skate_semantics::capabilities::capabilities`).
@@ -55,14 +56,14 @@ It is **not** responsible for:
 ## Important pieces
 
 1. **`src/main.rs`**: the `clap` command line (`Add`, `Remove`, `Fetch`,
-   `Upgrade`), mapped onto the library's functions with an `Options`.
+   `Upgrade`), which calls the library's functions with an `Options`.
    Errors go to standard error as `error: …`, exit 1.
 2. **`src/lib.rs`**:
    - `add`, `remove`, `fetch`, `upgrade`: each edits the `skate.toml`
      text with `manifest` and calls `sync`. `Adding::Git { git, at }` or
      `Adding::Path(path)` says what `add` adds.
-   - `sync`: the five steps above, in order. Loud capability changes
-     since the old lock are reported in a block of their own.
+   - `sync`: the five steps above, in order. Important capability
+     changes since the old lock are reported in a separate block.
    - `infer`: builds a `skate_semantics::Program` from every package's
      and path library's source (test files left out), runs
      `skate_semantics::analyze`, refuses a package with errors, and
@@ -71,21 +72,21 @@ It is **not** responsible for:
      `interactive()` (standard input is a terminal).
 3. **`src/resolve.rs`**: `resolve` reads path libraries, then picks each
    git package's version by minimal version selection (`choose`): every
-   requirement is an exact version that counts as a minimum, each
-   package gets the newest any requirement names, and two incompatible
-   versions (another major, or below 1.0 another minor) are an error,
-   never two copies. A commit already in the lock for a version is kept,
-   so `fetch` reproduces it.
+   requirement is an exact version that counts as a minimum, and each
+   package gets the newest version that any requirement names. Two
+   incompatible versions (another major, or below 1.0 another minor) are
+   an error, and never two copies. If the lock already has a commit for
+   a version, `resolve` keeps it, so `fetch` gets the same code.
 4. **`src/git.rs`**: `Mirror` (a bare clone per URL under the cache's
    sibling `git/` folder), `Mirror::versions` (only `vMAJOR.MINOR.PATCH`
    tags), `commit_time`, and `export` (`read-tree` plus `checkout-index`
    into a `.partial` folder, then renamed into the cache). The `git`
    helper switches hooks off, never prompts for a password, and clears
-   `GIT_DIR` and its relatives so a git hook running Skate can't aim it
-   at the wrong repository.
-5. **`src/manifest.rs`**: `entry`, `set` and `remove` edit
+   `GIT_DIR` and its relatives so that when a git hook runs Skate, the
+   helper can't use the wrong repository.
+5. **`src/manifest.rs`**: `entry`, `set`, and `remove` edit
    `[dependencies]` as text, so the rest of `skate.toml` (comments,
-   order, layout) stays as its author wrote it.
+   order, layout) stays as the author wrote it.
 
 ## Change recipes
 
@@ -118,27 +119,27 @@ near the end of `sync`.
   `GIT_DIR` left alone. It needs `git` installed.
 - Unit tests in `src/lib.rs` and `src/manifest.rs`.
 - `cargo nextest run -p skate-package`.
-- No snapshots, fuzz targets or benches.
+- No snapshots, fuzz targets, or benches.
 
 ## Invariants and gotchas
 
-- **Write last.** Nothing is written until every check has passed, so a
-  refused command leaves `skate.toml` and `skate.lock` as they were.
-- **Never run a package's code**, and never let git do so: keep hooks
-  off (`core.hooksPath=/dev/null`) and keep using `read-tree` and
-  `checkout-index`, never a checkout with a working tree that git
+- **Write last.** `sync` writes nothing until every check has passed, so
+  a refused command leaves `skate.toml` and `skate.lock` as they were.
+- **Never run a package's code**, and never let git run it. Keep hooks
+  off (`core.hooksPath=/dev/null`). Keep using `read-tree` and
+  `checkout-index`, and never a checkout with a working tree that git
   manages.
 - **Clear git's environment.** The `git` helper removes `GIT_DIR`,
-  `GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest, since a pre-push
+  `GIT_WORK_TREE`, `GIT_INDEX_FILE`, and the rest, because a pre-push
   hook in a git worktree runs the tests with `GIT_DIR` set
   (`skate_package_leaves_an_inherited_git_dir_alone`). The test helpers
   clear it for their own `git` calls too.
-- **The publish time is the author's.** A tag's (or commit's) date is
-  set by whoever made it, so the age can't be trusted the way a
-  registry's could; every command says so, and so do the docs.
+- **The publish time is the author's.** The person who makes a tag (or a
+  commit) sets its date, so this age is less reliable than one from a
+  registry. Every command says so, and so do the docs.
 - `find_project` takes the nearest `skate.toml`, whatever its `source`
-  holds: unlike the other commands, `skate package` names a project by
-  folder, not by a file it claims.
+  holds. Unlike the other commands, `skate package` finds a project by
+  folder, not by a file that belongs to it.
 - `infer` analyses every file of every package and path library on each
   command, not only the ones that changed.
 

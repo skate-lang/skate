@@ -1,21 +1,20 @@
 # skate-conformance
 
-The cross-stage test harness: runs every language-feature case in
-`corpus/features/` through every stage of the pipeline, measures how
-much of the language the corpora reach, and holds the
-repository-wide consistency checks (docs, standard-library names,
-editor package versions).
+The cross-stage test harness. It runs every language-feature case in
+`corpus/features/` through every stage of the pipeline, and measures how
+much of the language the corpora reach. It also holds the
+repository-wide consistency checks (docs, standard-library names, editor
+package versions).
 
 ## What it's for
 
 The pipeline has four stages in four crates — parse (`skate-syntax`),
 check and lower (`skate-semantics`), emit bytecode (`skate-compile`),
 execute (`skate-program`/`skate-vm`) — and each crate tests its own
-stage against its own corpus. A case in one of those proves nothing
-about the others: a form can parse in every test and run in none. This
-crate exists so that one program is read by all four stages, side by
-side, and so that "a feature is done when it runs" is checked rather
-than hoped for.
+stage against its own corpus. A case in one corpus proves nothing about
+the other stages: a form can parse in every test and run in none. This
+crate gives one program to all four stages, and checks the project's
+rule that a feature is done when it runs.
 
 For each case in `corpus/features/` it:
 
@@ -27,27 +26,27 @@ For each case in `corpus/features/` it:
 4. **runs** `main` and compares its rendered result with the value
    written by hand in the case's header — never a snapshot.
 
-The snapshots are written **beside each case**, not under `tests/`, so
-one directory holds everything about one feature.
+The harness writes the snapshots **beside each case**, not under
+`tests/`, so one directory holds everything about one feature.
 
-The library (`src/lib.rs`) is shared by the test targets: reading cases
-and their headers, the stage functions, the docs manifest and page ids,
-the coverage measures, and a scoped-thread runner.
+The test targets share the library (`src/lib.rs`). It reads cases and
+their headers, and holds the stage functions, the docs manifest and page
+ids, the coverage measures, and a scoped-thread runner.
 
-It is not responsible for each stage's own detailed tests (the
-per-crate corpora below), and it produces nothing any program uses: it
-is a test crate with a library so its targets can share code.
-Nothing in the workspace depends on it.
+It is not responsible for each stage's own detailed tests (the per-crate
+corpora below), and no program uses it. It's a test crate that has a
+library only so that its targets can share code. Nothing in the
+workspace depends on it.
 
 ## Place in the system
 
-It sits beside the pipeline, not in it. It depends on every pipeline
-crate to drive the stages itself:
+It isn't part of the pipeline. It depends on every pipeline crate,
+because it runs the stages itself:
 
 - `skate-syntax` — `parse`, and `SyntaxKind::NODES` and `KEYWORDS`
   for coverage;
 - `skate-semantics` — `Project::load_case`, `Program::load`,
-  `analyze`, `ir::pretty_files`, `STD_FILES` and `docs::file_id`;
+  `analyze`, `ir::pretty_files`, `STD_FILES`, and `docs::file_id`;
 - `skate-compile` — `compile`;
 - `skate-bytecode` — `verify`, `disassemble_files`, `Op::name`, and
   `Op::NAMES` for coverage;
@@ -60,7 +59,7 @@ crate to drive the stages itself:
 
 Dev-dependencies add `skate-format` (the formatter check),
 `skate-lint` (lints carry suggested fixes too), `skate-config`, `rayon`,
-`unicode-normalization` and `serde_json`.
+`unicode-normalization`, and `serde_json`.
 
 ## The shared `corpus/`
 
@@ -83,7 +82,7 @@ Which harness reads which part:
 Several checks read **every project in `corpus/` and `examples/`**:
 `skate-semantics`' `a_project_without_errors_lowers_every_function`,
 this crate's `std_cache` and `suggestions`. `make fuzz` seeds the
-`parse`, `format` and `check` targets with every `.sk8` under
+`parse`, `format`, and `check` targets with every `.sk8` under
 `corpus/` (`fuzz/seed-sk8`).
 
 ### A feature case
@@ -113,21 +112,22 @@ corpus/features/is_bindings/rejects/binding_in_a_ternary/
   `docs/<minor>/`: a page (`"language/records"`), a heading
   (`"language/records#field-defaults"`), or a standard-library file
   (`"@skate.redis.sk8"`). Checked against `list_documented_ids`.
-- `expect` — the text `main`'s result renders as, followed by
-  ` stdout: "…"` and ` stderr: "…"` when it wrote any; or
-  `error E0123` (turned down; parser codes `E00xx`/`E01xx` mean it
-  isn't expected to parse cleanly); or `refused E0123` (checks and
+- `expect` — the text `main`'s result renders as, followed by ` stdout:
+  "…"` and ` stderr: "…"` when it wrote any; or `error E0123` (the case
+  has this error; a parser code, `E00xx`/`E01xx`, means that it isn't
+  expected to parse cleanly); or `refused E0123` (it checks and
   compiles, then a load-time check refuses it; `refusal.snap`).
 
-A case has a `skate.toml` only when it needs a setting; without one it
-is loaded with `Project::load_case`, as if the file named only this
-Skate's version. A case's `packages/` folder holds libraries it
-depends on by path and isn't read as cases (`list_case_folders`).
+A case has a `skate.toml` only when it needs a setting. Without one,
+`Project::load_case` loads it as if it had a `skate.toml` that named
+only this Skate's version. A case's `packages/` folder holds the
+libraries that it depends on by path. The harness doesn't read them as
+cases (`list_case_folders`).
 
 `corpus/features/` also holds the waiver files: `not-covered.txt`
 (coverage gaps; currently empty), `sweep-waivers.txt` (the check-vs-run
-sweep), and `suggestions-not-applied.txt` if a suggestion ever needs
-one (absent today, which means no waivers).
+sweep), and `suggestions-not-applied.txt`, for suggested fixes. The last
+file doesn't exist now, which means that no suggestion is waived.
 
 ## Important pieces
 
@@ -150,15 +150,15 @@ one (absent today, which means no waivers).
      `read_contents` (`contents.toml`), `read_pages`, `Page`,
      `Heading`, `list_documented_ids`, `list_generated_pages`;
    - coverage: `list_corpora`, `list_node_kinds`, `find_kind_name`,
-     `list_emitted_ops`, `list_ir_nodes`, `list_ir_node_names`
-     (the forms of IR node, named by exhaustive matches in
-     `name_forms!`, so a new IR variant doesn't build until it's
-     named), and `UNRUNNABLE_IR_NODES`.
+     `list_emitted_ops`, `list_ir_nodes`, `list_ir_node_names` (the
+     forms of IR node, which exhaustive matches in `name_forms!` name,
+     so the crate doesn't build until you name a new IR variant), and
+     `UNRUNNABLE_IR_NODES`.
 2. **`tests/features.rs`** — the four stages. `cases_parse_to_their_tree`
    and `cases_check_compile_and_run` (one test for the three later
-   stages, so each case is analysed once). `check_cases` collects every
-   failing case instead of stopping at the first, so one run writes
-   every pending snapshot. Also `every_case_says_what_it_proves`,
+   stages, so each case is analysed once). `check_cases` doesn't stop at
+   the first failing case. It collects them all, so one run writes every
+   pending snapshot. Also `every_case_says_what_it_proves`,
    `the_corpus_lists_its_features` (a snapshot of every case and its
    expectation), `the_formatter_leaves_every_case_as_it_found_it`, and
    `a_case_without_a_skate_toml_runs_at_every_stage`.
@@ -171,23 +171,24 @@ one (absent today, which means no waivers).
    (`tests/snapshots/coverage__the_coverage_matrix.snap`).
 4. **The property sweeps**, which need no hand-written expected values:
    - `tests/sweep.rs` — every guarded operation against every kind of
-     type, both axes derived from the checker's source (`TypeKind`
-     variants and refusal predicates): a program `skate check` accepts
-     must run without an internal trap, and a refusal of the direct
-     form must also refuse the generic form;
-   - `tests/suggestions.rs` — every suggested fix in every corpus
-     project is applied: edits are well formed, the result parses no
-     worse, and the diagnostic is gone;
+     type. It reads both lists from the checker's source (refusal
+     predicates and `TypeKind` variants). A program that `skate check`
+     accepts must run without an internal trap, and if the checker
+     refuses the direct form, it must also refuse the generic form;
+   - `tests/suggestions.rs` — applies every suggested fix in every
+     corpus project. The edits must be well formed, the result must have
+     no new parse errors, and the diagnostic must be gone;
    - `tests/normalization.rs` — the feature corpus again with every
      name decomposed (NFD) and every emoji without U+FE0F: same IR,
-     bytecode and result;
-   - `tests/std_cache.rs` — every program analysed with the kept
-     standard library and without it gives identical results.
+     bytecode, and result;
+   - `tests/std_cache.rs` — every program must give identical results
+     whether the process keeps the standard library's analysis or
+     repeats it.
 5. **Repository-wide checks**: `documentation.rs` (every code block in
    `docs/<minor>/` parses and names only real types; `<!-- fragment:
    … -->` and `<!-- example: path -->` markers), `contents.rs`
    (`contents.toml`, headings, links, versions, the homepage's pin),
-   `std_pages.rs` and `config_pages.rs` (generated pages are current;
+   `std_pages.rs`, and `config_pages.rs` (generated pages are current;
    `make docs` rewrites them), `std_names.rs` (every exported std
    function starts with a verb; `VERBS` and `EXCEPTIONS`),
    `doc_paths.rs` (no file names a versioned docs folder, except those
@@ -204,35 +205,37 @@ one (absent today, which means no waivers).
    `skate.toml`. Run `skate check --write` on it so it's in formatted
    form (`the_formatter_leaves_every_case_as_it_found_it` fails
    otherwise).
-2. Add the header. Write `expect` by hand, and make its value able to
-   fail: equal operands for an ordering, same-size sets with different
-   members for equality, every escapable character for an encoder.
-   Record fields in `expect` are sorted by name.
+2. Add the header. Write `expect` by hand, and choose a value that a
+   wrong implementation wouldn't give: equal operands for an ordering,
+   same-size sets with different members for equality, every escapable
+   character for an encoder. Record fields in `expect` are sorted by
+   name.
 3. `CASE=<feature> cargo nextest run -p skate-conformance --test features`
    to see it fail, then `make bless` and read every new snapshot.
 4. If the docs describe the feature, `describes` must name the page or
-   section; if not, describe it in `docs/<minor>/` (or mark it
-   **(later)**).
+   section. If they don't, describe the feature in `docs/<minor>/` (or
+   mark it **(later)**).
 
 ### Close a coverage gap
 
-A new `SyntaxKind` node or `Op` fails `coverage.rs` until a feature
-case reaches it. Write the case. Waiving it in
-`corpus/features/not-covered.txt` (`<stage> <element> -- <reason>`)
-needs a reason and a **(later)** marker in the docs, and the waiver
-fails as soon as it isn't needed.
+A new `SyntaxKind` node or `Op` fails `coverage.rs` until a feature case
+reaches it. Write the case. If you waive the gap in
+`corpus/features/not-covered.txt` instead (`<stage> <element> --
+<reason>`), give a reason and add a **(later)** marker to the docs. The
+test fails when the waiver is no longer needed.
 
 ### Extend the sweep
 
-A new `TypeKind` variant or a new refusal predicate in the checker
-fails `sweep.rs` until it has a template in `VALUES`/`OPERATIONS` there
-or a line in `corpus/features/sweep-waivers.txt` saying why not.
+A new `TypeKind` variant or a new refusal predicate in the checker fails
+`sweep.rs` until it has a template in `VALUES`/`OPERATIONS` there or a
+line in `corpus/features/sweep-waivers.txt` that says why not.
 
 ### Approve a new std name
 
-`std_names.rs` fails for an exported function whose first word isn't
-in `VERBS`. Add the verb if it is one; anything else is renamed or
-needs the owner's approval, recorded in `EXCEPTIONS` with its reason.
+`std_names.rs` fails for an exported function whose first word isn't in
+`VERBS`. If the word is a verb, add it. If it isn't, rename the
+function, or get the owner's approval and record the name in
+`EXCEPTIONS` with the reason.
 
 ## Testing it
 
@@ -245,9 +248,9 @@ make bless                                                       # write snapsho
 make docs                                                        # rewrite generated pages
 ```
 
-- `CASE=name` narrows `features.rs` to cases whose name contains
-  `name`. It deliberately doesn't narrow `coverage.rs`.
-- Snapshots: the feature snapshots live beside each case; the others
+- `CASE=name` narrows `features.rs` to cases whose name contains `name`.
+  Deliberately, it doesn't narrow `coverage.rs`.
+- Snapshots: the feature snapshots are beside each case; the others
   (`features__the_corpus_lists_its_features.snap`,
   `coverage__the_coverage_matrix.snap`) in `tests/snapshots/`.
 - **Run alone** (in `.config/nextest.toml`, because they spread over
@@ -266,31 +269,31 @@ make docs                                                        # rewrite gener
 ## Invariants and gotchas
 
 - **The `expect:` value is compared, never blessed.** A re-blessed
-  snapshot isn't evidence a behaviour is right; only a moved `expect:`
-  or a new case is.
+  snapshot isn't evidence that a behaviour is right. Only a changed
+  `expect:` or a new case is.
 - **Everything is measured from generated tables** (`SyntaxKind::NODES`,
   `Op::NAMES`, `TypeKind`, the checker's predicates), never a list kept
   by hand, so a new element fails a test until it's covered.
 - **Rejections don't count for coverage**: they're parsed and checked
   but never run (`list_corpora` filters `rejects/`).
-- **A run changes per-thread `skate-std` state** and handle ids are
-  numbered per process. That's why each run gets its own thread, and
-  why `handle_ids.rs` runs `corpus/features/handle_equality` alone in
-  its own process: in `features.rs` other cases' handles come first.
-- **One test for three stages** (`cases_check_compile_and_run`):
-  nextest runs each test in its own process, so splitting them would
-  analyse every case once per stage. Coverage is one test for the same
-  reason.
-- **Checking a case checks the whole standard library**; the process
-  keeps the std analysis (`skate_semantics::analyze`), which is what
-  makes the corpus affordable, and why `std_cache.rs` must hold.
-- **Each case runs with `Limits::checked`**, so a value of the wrong type
-  reaching a call traps as a compiler bug even when the result would
-  have looked right.
+- **A run changes per-thread `skate-std` state**, so each run gets its
+  own thread. **Handle ids are numbered per process**, so
+  `handle_ids.rs` runs `corpus/features/handle_equality` alone in its
+  own process. In `features.rs`, other cases' handles come first.
+- **One test for three stages** (`cases_check_compile_and_run`): nextest
+  runs each test in its own process, so three tests would analyse every
+  case three times. Coverage is one test for the same reason.
+- **Checking a case checks the whole standard library.** The process
+  keeps the std analysis (`skate_semantics::analyze`), or the corpus
+  would take too long to run. `std_cache.rs` checks that keeping it
+  changes no result.
+- **Each case runs with `Limits::checked`**, so if a value of the wrong
+  type reaches a call, the run traps as a compiler bug, even if the
+  result would look right.
 
 ## See also
 
-- [`../README.md`](../README.md) — the crates map.
+- [`../README.md`](../README.md) — the crates overview.
 - [`../../corpus/features/README.md`](../../corpus/features/README.md) —
   writing a case.
 - The stages: [`../skate-syntax/README.md`](../skate-syntax/README.md),
