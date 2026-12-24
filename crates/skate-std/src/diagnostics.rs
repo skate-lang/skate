@@ -51,7 +51,7 @@ fn refuse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let message = match &found[..] {
         [one] => one.message.clone(),
         [first, ..] => format!(
-            "{} problems refuse the program, the first: {}",
+            "{} problems stop the program from running, the first: {}",
             found.len(),
             first.message
         ),
@@ -131,7 +131,7 @@ fn prefix(origin: &Origin, code: &str) -> Result<String, Trap> {
     }
     if !is_library_name(code) {
         return Err(panic(format!(
-            "`{}` can't be a diagnostic's code: write a name that starts with a letter and has only letters, digits, `-` and `_`, such as `duplicateRoute`; Skate puts your package's name, or `app`, in front of it",
+            "`{}` can't be a diagnostic's code: write a name that starts with a letter and has only letters, digits, `-`, and `_`, such as `duplicateRoute`; Skate puts your package's name, or `app`, in front of it",
             clean(code, true)
         )));
     }

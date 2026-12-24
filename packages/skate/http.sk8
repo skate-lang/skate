@@ -1535,7 +1535,7 @@ constant checkCookie = (
     sameSite: SameSite,
 ): void => {
     if (cookieName.matches(name) == false) {
-        panic(`\`{name}\` isn't a cookie name: use letters, digits and \`-\`, \`_\` or \`.\``);
+        panic(`\`{name}\` isn't a cookie name: use letters, digits, \`-\`, \`_\`, or \`.\``);
     }
     // Checked first, so the messages below never print one.
     if (holdsControlCharacter(path)) {
@@ -1549,25 +1549,25 @@ constant checkCookie = (
         );
     }
     if (path.startsWith('/') == false || path.contains(';')) {
-        panic(`a cookie's path starts with \`/\` and has no \`;\`, and \`{path}\` doesn't`);
+        panic(`\`{path}\` can't be a cookie's path: a path starts with \`/\` and has no \`;\``);
     }
     if (domain != null && domain.contains(';')) {
-        panic(`a cookie's domain has no \`;\`, and \`{domain}\` does`);
+        panic(`\`{domain}\` can't be a cookie's domain: a domain has no \`;\``);
     }
     constant lower = name.toLowerCase();
     if (lower.startsWith('__host-') && name.startsWith('__Host-') == false) {
         panic(
-            `write \`__Host-{name.slice(7)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Host-\` rules`,
+            `write \`__Host-{name.slice(7)}\`, not \`{name}\`: a browser may not apply the \`__Host-\` rules to a prefix in other capitals`,
         );
     }
     if (lower.startsWith('__secure-') && name.startsWith('__Secure-') == false) {
         panic(
-            `write \`__Secure-{name.slice(9)}\`, not \`{name}\`: a browser may not hold a prefix in other capitals to the \`__Secure-\` rules`,
+            `write \`__Secure-{name.slice(9)}\`, not \`{name}\`: a browser may not apply the \`__Secure-\` rules to a prefix in other capitals`,
         );
     }
     if (name.startsWith('__Host-') && (secure == false || domain != null || path != '/')) {
         panic(
-            `a \`__Host-\` cookie needs \`secure\`, path \`/\` and no domain, or the browser drops it`,
+            `a \`__Host-\` cookie needs \`secure\`, path \`/\`, and no domain, or the browser drops it`,
         );
     }
     if (name.startsWith('__Secure-') && secure == false) {
@@ -2646,7 +2646,7 @@ constant findFilesProblems = (
                 message: `\`addFiles\` can't serve {describeCount(described.length)} at {(described.length == 1) ? 'a route' : 'routes'} as {(described.length == 1) ? 'its name is' : 'their names are'}`,
                 primary: Label({ location: at, message: 'adds a route for each file' }),
                 notes: [
-                    `{listPaths(described, quoted = false)}. A route holds a file's path as it's written, so the path keeps to ASCII letters and digits, \`-\`, \`.\`, \`_\`, \`~\` and \`/\`.`,
+                    `{listPaths(described, quoted = false)}. A route holds a file's path as it's written, so the path can have only ASCII letters, digits, \`-\`, \`.\`, \`_\`, \`~\`, and \`/\`.`,
                 ],
                 help: `rename {(described.length == 1) ? 'it' : 'them'} with only those characters, or leave {(described.length == 1) ? 'it' : 'them'} out of \`files\` and serve {(described.length == 1) ? 'it' : 'each'} with \`add\` and \`response.setFile\``,
             }),
@@ -2765,12 +2765,12 @@ constant findCommonFolder = (folder: string, paths: string[]): string => {
 // `1 file` or `3 files`.
 constant describeCount = (count: integer): string => (count == 1) ? '1 file' : `{count} files`;
 
-// `` `a` ``, `` `a` and `b` `` or `` `a`, `b` and `c` ``: each in
+// `` `a` ``, `` `a` and `b` ``, or `` `a`, `b`, and `c` ``: each in
 // backticks unless `quoted` is false, for items that hold their own.
 constant listPaths = (paths: string[], quoted: boolean = true): string => {
     constant shown = (quoted) ? paths.map((path) => `\`{path}\``) : paths;
-    constant last = shown[shown.length - 1] ?? '';
-    return (shown.length < 2) ? last : `{shown.slice(0, shown.length - 1).join(', ')} and {last}`;
+    constant end = shown.length - 1;
+    return (end < 2) ? shown.join(' and ') : `{shown.slice(0, end).join(', ')}, and {shown[end]}`;
 };
 
 /// Runs the handler of the most specific route that takes the request,

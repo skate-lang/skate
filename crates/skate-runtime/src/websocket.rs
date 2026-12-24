@@ -78,7 +78,7 @@ pub const IDLE: u64 = 6 << 10;
 pub(crate) fn upgrade_required(refusal: Refusal) -> (Response, &'static str) {
     let mut response = Response::text(
         426,
-        "Upgrade Required: this is a WebSocket, opened with a GET carrying `Upgrade: websocket`, `Connection: Upgrade`, `Sec-WebSocket-Version: 13` and a `Sec-WebSocket-Key`\n",
+        "Upgrade Required: this is a WebSocket, opened with a GET carrying `Upgrade: websocket`, `Connection: Upgrade`, `Sec-WebSocket-Version: 13`, and a `Sec-WebSocket-Key`\n",
     );
     response
         .headers
@@ -437,7 +437,7 @@ impl Connection {
             let limit = usize::try_from(self.settings.websockets.message).unwrap_or(usize::MAX);
             if self.phase == Phase::Open && self.framed > limit.saturating_add(FRAMING) {
                 let why = format!(
-                    "a message came in more pieces than its bytes need: their headers passed {}",
+                    "a message came in too many pieces for its size: the pieces' own headers took more than {}",
                     skate_config::show_size(FRAMING as u64)
                 );
                 self.log(Level::Warning, 1008, &why);
@@ -702,7 +702,7 @@ impl Connection {
                 }
                 Err(_) => {
                     let why = format!(
-                        "no event could be queued for {}, server.queue.wait: the queue is full (server.queue.capacity {})",
+                        "no event could be queued within server.queue.wait ({}): the queue is full (server.queue.capacity {})",
                         skate_config::show_duration(wait),
                         self.settings.server.queue.capacity
                     );

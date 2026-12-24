@@ -297,7 +297,7 @@ fn database_refusal(url: &str, name: &str, pattern: bool) -> Option<String> {
         return Some("a SQLite database has no channels, since nothing else can listen to it: put the channel on a `Redis`, `Channel.configure(cache, …)`, or on a Postgres `Database`".to_string());
     }
     if pattern {
-        return Some("a pattern is Redis's alone: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis`".to_string());
+        return Some("only a `Redis` can take a pattern: Postgres listens to channels by their exact names, so name each channel, or put them on a `Redis`".to_string());
     }
     if name.len() > POSTGRES_NAME_BYTES {
         return Some(format!(
@@ -342,7 +342,7 @@ pub(crate) struct Handlers {
 pub(crate) fn over_maximum(name: &str, maximum: usize) -> Trap {
     let profile = crate::process::profile();
     panic(format!(
-        "subscribing to `{name}` would be one more channel than `subscriptions.maximum` lets this process hold ({maximum}): unsubscribe from channels you're done with, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.{profile}.subscriptions]` in `skate.toml`"
+        "this process can't subscribe to `{name}`: it already holds as many channels as `subscriptions.maximum` allows ({maximum}). Unsubscribe from channels you no longer need, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.{profile}.subscriptions]` in `skate.toml`"
     ))
 }
 
@@ -572,7 +572,7 @@ pub(crate) fn release_test() {
 fn intercept_channels(_vm: &mut Vm<'_>, _args: Args) -> Result<Value, Trap> {
     if serve::active() {
         return Err(panic(
-            "`interceptChannels` keeps a test's channels off the network, under `skate test`; a server's channels reach their servers",
+            "`interceptChannels` works only under `skate test`, where it keeps a test's channels off the network",
         ));
     }
     TEST.with(|test| test.borrow_mut().intercepting = true);
@@ -876,7 +876,8 @@ mod tests {
                 .starts_with("a SQLite database has no channels")
         );
         assert!(
-            refused("postgres://db/app", "jobs", true).starts_with("a pattern is Redis's alone")
+            refused("postgres://db/app", "jobs", true)
+                .starts_with("only a `Redis` can take a pattern")
         );
         assert!(refused("postgres://db/app", &"j".repeat(64), false).contains("is 64 bytes"));
         assert!(refused("postgres://db/app", "a\0b", false).contains("can't hold a NUL character"));

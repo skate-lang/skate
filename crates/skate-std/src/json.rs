@@ -349,7 +349,7 @@ impl Parser<'_> {
             _ => {
                 let what: String = self.text[self.at..].chars().take(2).collect();
                 return Err(self.invalid(format!(
-                    "`{what}` isn't an escape: JSON has `\\\"`, `\\\\`, `\\/`, `\\b`, `\\f`, `\\n`, `\\r`, `\\t` and `\\uXXXX`"
+                    "`{what}` isn't an escape: JSON has `\\\"`, `\\\\`, `\\/`, `\\b`, `\\f`, `\\n`, `\\r`, `\\t`, and `\\uXXXX`"
                 )));
             }
         };
@@ -1077,7 +1077,7 @@ impl Decoding<'_, '_> {
             (TypeDesc::Json, _) if self.from == Source::Toml => {
                 self.issues.push(
                     path,
-                    "should be `Json`, which `Toml.decode` doesn't read: TOML has dates and times that JSON can't hold, so name the shape with a record, array or `Map` type",
+                    "should be `Json`, which `Toml.decode` doesn't read: TOML has dates and times that JSON can't hold, so name the shape with a record, array, or `Map` type",
                 );
                 None
             }
@@ -1298,7 +1298,7 @@ impl Decoding<'_, '_> {
         let what = moment.kind.to_name();
         let reason = match moment.kind {
             MomentKind::Offset if timestamp && moment.leap_second => format!(
-                "should be `{expected}`, but it's {found}, a leap second, which a `Timestamp` has none of; write the second before it, :59"
+                "should be `{expected}`, but it's {found}, a leap second, which a `Timestamp` can't hold; write the second before it, :59"
             ),
             // Every instant TOML writes is in range but the year 9999's
             // last 26 hours, in UTC.

@@ -707,7 +707,7 @@ fn set(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 fn over_maximum(key: &str, maximum: usize) -> Trap {
     let profile = crate::process::profile();
     panic(format!(
-        "the timer `{key}` would be one more than `timers.maximum` lets wait ({maximum}): set fewer, such as one timer that sweeps a table rather than one per row, or raise it under `[profiles.{profile}.timers]` in `skate.toml`"
+        "the timer `{key}` can't be set: as many timers as `timers.maximum` allows ({maximum}) are already waiting. Set fewer, such as one timer that goes through a table rather than one per row, or raise it under `[profiles.{profile}.timers]` in `skate.toml`"
     ))
 }
 
@@ -745,7 +745,7 @@ fn advance_time(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let by = vm.arg(args, 0).as_int();
     if server().is_some() {
         return Err(panic(
-            "`advanceTime` moves a test's clock, under `skate test`; a server's timers run by the real clock",
+            "`advanceTime` works only under `skate test`, where it moves the test's clock: a server's timers use the real clock",
         ));
     }
     if by < 0 {

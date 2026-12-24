@@ -950,7 +950,7 @@ fn which(at: usize, of: usize, others: Others) -> String {
     match others {
         Others::Ran => format!("{place}, and the others ran"),
         Others::RanAtomic => format!(
-            "{place}, and the others still ran: `atomic` keeps other clients' commands out from between them, but undoes nothing when one fails"
+            "{place}, and the others still ran: `atomic` stops other clients' commands from running between them, but undoes nothing when one fails"
         ),
         Others::Discarded => {
             format!("{place}, and Redis refused it before running any, so none of them ran")

@@ -185,7 +185,7 @@ fn count(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         vm.log(
             Level::Warning,
             &format!(
-                "rate limiter `{name}` holds its {capacity} keys, so the one nearest the end of its window was forgotten to make room: raise its `capacity` if this happens under ordinary traffic (said once)"
+                "rate limiter `{name}` is full ({capacity} keys), so it forgot the key whose window ends soonest to make room: raise its `capacity` if this happens under ordinary traffic (logged only once)"
             ),
         );
     }

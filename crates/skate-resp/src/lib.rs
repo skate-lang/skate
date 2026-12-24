@@ -366,7 +366,7 @@ impl Decoder {
     ) -> Result<Progress, E> {
         if self.failed {
             return Err(Failure::Protocol(
-                "an earlier reply on this connection couldn't be read, so nothing after it can be"
+                "an earlier reply on this connection couldn't be read, so the replies after it can't be read either"
                     .to_string(),
             ));
         }
@@ -468,7 +468,7 @@ impl Decoder {
             }
             _ => {
                 return self.protocol(format!(
-                    "a value should start with a type byte such as `+`, `$` or `*`, \
+                    "a value should start with a type byte such as `+`, `$`, or `*`, \
                      but this one starts with {}",
                     shown(byte)
                 ));
@@ -802,8 +802,8 @@ impl Decoder {
             Texted::Double => {
                 let Some(value) = double(&self.line) else {
                     return self.line_refused(
-                        "a double should be digits with an optional sign, fraction and \
-                         exponent, or `inf`, `-inf` or `nan`",
+                        "a double should be digits with an optional sign, fraction, and \
+                         exponent, or `inf`, `-inf`, or `nan`",
                     );
                 };
                 Frame::Double(Double {
@@ -835,7 +835,7 @@ impl Decoder {
         }
         if self.open.len() == MAX_DEPTH {
             return self.protocol(format!(
-                "the reply nests more than {MAX_DEPTH} arrays, maps or sets inside each other"
+                "the reply nests more than {MAX_DEPTH} arrays, maps, or sets inside each other"
             ));
         }
         // An announced count the rest of the reply can't hold is refused

@@ -175,7 +175,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Ok(configuration_error(
             vm,
             format!(
-                "`{text}` isn't a destination: a client is for a scheme, a host and a port, and each request gives its own path"
+                "`{text}` isn't a destination: a client is for a scheme, a host, and a port, and each request gives its own path"
             ),
         ));
     }

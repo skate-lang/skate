@@ -141,13 +141,15 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     );
     if !readable {
         let reason = match (format, unsupported_name(&data)) {
-            (_, Some(name)) => format!("{name} isn't read yet: send a JPEG, PNG, WebP or GIF"),
+            (_, Some(name)) => {
+                format!("Skate doesn't read {name} yet: send a JPEG, PNG, WebP, or GIF")
+            }
             (Some(other), None) => format!(
-                "{} isn't read: send a JPEG, PNG, WebP or GIF",
+                "Skate doesn't read {}: send a JPEG, PNG, WebP, or GIF",
                 format_name(other)
             ),
             (None, None) => {
-                "these bytes aren't a picture Skate recognises: send a JPEG, PNG, WebP or GIF"
+                "these bytes aren't a picture Skate recognises: send a JPEG, PNG, WebP, or GIF"
                     .to_string()
             }
         };

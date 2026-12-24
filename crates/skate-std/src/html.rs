@@ -92,7 +92,7 @@ fn find_refusal(url: &str, origins: &[Origin]) -> Option<String> {
         Some(scheme) => scheme,
     };
     let Some(after) = url[scheme.len() + 1..].strip_prefix("//") else {
-        return Some("an `https` URL starts `https://` and a host".to_string());
+        return Some("an `https` URL starts with `https://` and a host".to_string());
     };
     let authority = &after[..after.find(['/', '?', '#', '\\']).unwrap_or(after.len())];
     let (host, port) = match skate_config::destination(&format!("https://{authority}")) {
@@ -144,7 +144,7 @@ mod tests {
             ("http://cdn.example/x.js", "this is `http:`"),
             ("javascript:alert(1)", "this is `javascript:`"),
             ("data:text/javascript,1", "this is `data:`"),
-            ("https:cdn.example/x.js", "starts `https://`"),
+            ("https:cdn.example/x.js", "starts with `https://`"),
             (
                 "https://evil.example/x.js",
                 "`https://evil.example` isn't listed",

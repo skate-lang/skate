@@ -231,12 +231,13 @@ fn seconds(seconds: u64) -> i64 {
         .saturating_mul(1_000_000)
 }
 
-/// "`a`", "`a` and `b`", "`a`, `b` and `c`".
+/// "`a`", "`a` and `b`", "`a`, `b`, and `c`".
 fn listed(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [first, last] => format!("{first} and {last}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
     }
 }
 
@@ -299,7 +300,7 @@ mod tests {
                 None
             ),
             format!(
-                "the server's certificate is for `cache.example.com`, `10.0.0.5` and `*.cache.example.com`, not `127.0.0.1`: {elsewhere}"
+                "the server's certificate is for `cache.example.com`, `10.0.0.5`, and `*.cache.example.com`, not `127.0.0.1`: {elsewhere}"
             )
         );
         assert_eq!(

@@ -1197,7 +1197,7 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     );
     if !matches!(status, 301 | 302 | 303 | 307 | 308) {
         return Err(panic(format!(
-            "{status} isn't a redirect status: use `Status.seeOther` (303, after a form), `Status.temporaryRedirect` (307) or `Status.permanentRedirect` (308)"
+            "{status} isn't a redirect status: use `Status.seeOther` (303, after a form), `Status.temporaryRedirect` (307), or `Status.permanentRedirect` (308)"
         )));
     }
     if url.is_empty() {
@@ -1225,12 +1225,12 @@ fn response_redirect(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         && scheme != "https"
     {
         return Err(panic(format!(
-            "can't redirect to {url:?}: only `http:` and `https:` URLs are redirected to, even with `otherSite = true`; check a URL from a request before passing it to `redirect`"
+            "can't redirect to {url:?}: `redirect` takes only `http:` and `https:` URLs, even with `otherSite = true`; check a URL from a request before passing it to `redirect`"
         )));
     }
     if skate_html::names_other_site(&url) && !vm.arg(args, 3).as_bool() {
         return Err(panic(format!(
-            "can't redirect to {url:?}: it's on another site, and `otherSite` is `false`; check a URL from a request is a path on this site (`/…`, not `//…`) before passing it to `redirect`, or pass `otherSite = true` when another site is meant"
+            "can't redirect to {url:?}: it's on another site, and `otherSite` is `false`; check that a URL from a request is a path on this site (`/…`, not `//…`) before passing it to `redirect`, or pass `otherSite = true` when another site is meant"
         )));
     }
     let response = vm.arg(args, 0).clone();
@@ -1716,7 +1716,7 @@ fn unsupported_media_type_message(vm: &mut Vm<'_>, args: Args) -> Result<Value, 
         matches!(vm.field(error, "contentType"), Value::Str(found) if reads(found.as_str()));
     if let (Value::Str(coding), true) = (vm.field(error, "contentEncoding"), right_type) {
         return Ok(Value::str(format!(
-            "the request's body is compressed (`content-encoding: {}`), and it's read as `{expected}` as it arrives: send it uncompressed",
+            "the request's body is compressed (`content-encoding: {}`), but the server reads it as `{expected}` while it arrives: send it uncompressed",
             coding.as_str()
         )));
     }

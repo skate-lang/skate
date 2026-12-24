@@ -502,7 +502,7 @@ pub(crate) fn subscribe(
         None => {
             let link = Link::start(key.server.clone()).map_err(|error| {
                 crate::panic(format!(
-                    "there's no thread to hold the subscriber connection to {} on: {error}",
+                    "couldn't start a thread for the subscriber connection to {}: {error}",
                     key.server.shown()
                 ))
             })?;

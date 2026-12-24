@@ -593,7 +593,7 @@ fn a_reply_nested_past_the_limit_is_refused() {
     // The 65th array starts 64 headers of four bytes in.
     assert_eq!(
         program.text("count"),
-        "null: `GET k` failed: the reply isn't RESP3 that Skate can read: the reply nests more than 64 arrays, maps or sets inside each other (byte 256), so the command may have run"
+        "null: `GET k` failed: the reply isn't RESP3 that Skate can read: the reply nests more than 64 arrays, maps, or sets inside each other (byte 256), so the command may have run"
     );
     assert_eq!(program.text("ping"), "PONG");
     assert_eq!(listener.accepted.load(Ordering::SeqCst), 2);

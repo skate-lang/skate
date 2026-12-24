@@ -58,7 +58,7 @@ fn render_markdown(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         return Err(Trap::new(
             TrapKind::Panic,
             format!(
-                "give `renderMarkdown` a `linkRel` of words of ASCII letters, digits and `-`, one space apart, such as 'nofollow ugc', or '' for none: it's {rel:?}"
+                "`renderMarkdown`'s `linkRel` is {rel:?}: give it words of ASCII letters, digits, and `-`, one space apart, such as 'nofollow ugc', or '' for none"
             ),
         ));
     }
@@ -104,7 +104,7 @@ fn top_heading(vm: &Vm<'_>, args: Args, function: &str) -> Result<usize, Trap> {
         return Err(Trap::new(
             TrapKind::Panic,
             format!(
-                "give `{function}` a `topHeading` from 1 to 6: it's {top}, and HTML's headings go from `<h1>` to `<h6>`"
+                "`{function}`'s `topHeading` is {top}: give it a number from 1 to 6, since HTML's headings go from `<h1>` to `<h6>`"
             ),
         ));
     }
@@ -127,7 +127,7 @@ fn id_prefix(
         return Err(Trap::new(
             TrapKind::Panic,
             format!(
-                "give `{function}` an `idPrefix` of ASCII letters, digits and `- _ . $ @ ( ) , [ ]`, the characters an id may hold: it's {prefix:?}"
+                "`{function}`'s `idPrefix` is {prefix:?}: give it only the characters an id may hold, which are ASCII letters, digits, and `- _ . $ @ ( ) , [ ]`"
             ),
         ));
     }

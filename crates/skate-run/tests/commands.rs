@@ -411,8 +411,8 @@ export constant main = (bin: string): void => {{
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     assert_eq!(
         stdout(&output),
-        "`LD_PRELOAD` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `LD_` makes a program load a library of the setter's choosing before its own code)\n\
-         `DYLD_INSERT_LIBRARIES` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `DYLD_` makes a program load a library of the setter's choosing before its own code)\n\
+        "`LD_PRELOAD` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `LD_` can make a program load any library before its own code)\n\
+         `DYLD_INSERT_LIBRARIES` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `DYLD_` can make a program load any library before its own code)\n\
          ok LDFLAGS=-L.\nXLD_PRELOAD=own.so\nld_preload=own.so\n\n"
     );
 }
@@ -493,8 +493,8 @@ export constant main = (bin: string): void => {{
     assert_eq!(
         stdout(&output),
         format!(
-            "`{args}` isn't in `skate.toml`'s `[commands] run`, so the program may not run it: add `'{args}'` there (a program, once started, is outside every check Skate makes, so list only one you trust with what this process can reach)\n\
-             `tidy` is in `[profiles.development.commands] run`, but not in the `production` profile's, so the program may not run it here: add `'tidy'` to `[commands] run`, or to `[profiles.production.commands] run` (a program, once started, is outside every check Skate makes, so list only one you trust with what this process can reach)\n",
+            "`{args}` isn't in `skate.toml`'s `[commands] run`, so the program may not run it: add `'{args}'` there (Skate checks nothing a program does once it starts, so list only one you trust with everything this process can reach)\n\
+             `tidy` is in `[profiles.development.commands] run`, but not in the `production` profile's, so the program may not run it here: add `'tidy'` to `[commands] run`, or to `[profiles.production.commands] run` (Skate checks nothing a program does once it starts, so list only one you trust with everything this process can reach)\n",
             args = args.display()
         )
     );
@@ -545,7 +545,7 @@ export constant main = (bin: string): void => {{
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
         stderr(&output).contains(
-            "`interceptCommand` answers a command's runs in a test, under `skate test`; outside one a command runs its program"
+            "`interceptCommand` works only under `skate test`, where it answers a command's runs in place of the program"
         ),
         "{}",
         stderr(&output)

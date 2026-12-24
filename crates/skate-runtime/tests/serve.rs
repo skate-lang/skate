@@ -837,7 +837,7 @@ fn a_client_that_stops_reading_is_closed_after_the_stall() {
     assert!(line.contains(" warning "), "{line}");
     assert!(
         line.ends_with(
-            "closed a connection whose client hadn't read what it was sent for server.connections.stall (1s)"
+            "closed a connection: for server.connections.stall (1s), its client didn't read what the server sent"
         ),
         "{line}"
     );
@@ -925,7 +925,7 @@ fn a_head_past_its_limits_is_refused_and_logged() {
     assert_eq!(
         lines_with(
             &written,
-            "a request had more than 100 headers, so it was answered 431"
+            "a request had more than 100 headers, so the server answered 431"
         )
         .len(),
         1,
@@ -935,7 +935,7 @@ fn a_head_past_its_limits_is_refused_and_logged() {
     assert_eq!(
         lines_with(
             &written,
-            "a request's head (its request line and headers) was over 64KB, so it was answered 431"
+            "a request's head (its request line and headers) was over 64KB, so the server answered 431"
         )
         .len(),
         1,
@@ -995,11 +995,11 @@ fn a_malformed_request_is_refused_before_the_handler_and_logged() {
         ),
         (
             b"GET http://t/a HTTP/1.1\r\nHost: t",
-            "its target names a host, where only a path is answered: the host goes in `Host`",
+            "its target names a host, but the server accepts only a path there: the host goes in the `Host` header",
         ),
         (
             b"GET * HTTP/1.1\r\nHost: t",
-            "its target is `*`, which only `OPTIONS` may ask for, not `GET`",
+            "its target is `*`, which only `OPTIONS` may use, not `GET`",
         ),
         (
             b"GET / HTTP/1.1\r\nHost: t\r\nX-Name: caf\xe9",
@@ -1135,7 +1135,7 @@ fn a_body_that_doesn_t_fit_in_the_bodies_left_is_answered_503() {
     assert!(full[0].contains(" error "), "{}", full[0]);
     assert!(
         full[0].ends_with(
-            "ms: the bodies arriving and waiting fill limits.bodies (2KB), with no room for this one's 1B"
+            "ms: the bodies already arriving or waiting fill limits.bodies (2KB), so there's no room for this one's 1B"
         ),
         "{}",
         full[0]

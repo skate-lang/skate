@@ -726,7 +726,7 @@ fn a_sign_out_with_the_channel_down_still_signs_out_and_closes_here() {
     let warning = server.wait_for("sessions: a session ended");
     assert!(warning.contains(" warning "), "{warning}");
     assert!(
-        warning.contains("its connections in other processes close at their next check, within the hour, since telling them failed: publishing to the channel `session_ended` failed"),
+        warning.contains("telling the other processes failed, so its connections there close at their next check, within the hour: publishing to the channel `session_ended` failed"),
         "{warning}"
     );
 }

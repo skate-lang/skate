@@ -676,7 +676,7 @@ pub(crate) fn open(text: &str, opening: Opening) -> Result<Opened, Failure> {
             // A name no other writer has: `create_new` refuses a taken
             // one, so a clash only means trying another.
             let mut made = Err(std::io::Error::other(
-                "no name for its temporary file was free",
+                "every name tried for its temporary file was taken",
             ));
             for _ in 0..8 {
                 let temporary = folder.join(format!(".{name}.{}.replacing", unique()));
@@ -908,7 +908,7 @@ pub(crate) fn move_path(from: &str, to: &str, replace: bool) -> Result<(), (Fail
                 Failure::new(
                     Problem::Other,
                     format!(
-                        "`{from}` and `{to}` are on different filesystems, and a move is one step only on one: copy it with `File.copy` and then remove it, if a copy that isn't one step will do"
+                        "`{from}` and `{to}` are on different filesystems, and a move is a single step only within one filesystem: if a copy that takes more than one step is acceptable, copy it with `File.copy` and then remove it"
                     ),
                 ),
                 Side::From,
@@ -921,7 +921,7 @@ pub(crate) fn move_path(from: &str, to: &str, replace: bool) -> Result<(), (Fail
                 Failure::new(
                     Problem::Other,
                     format!(
-                        "the filesystem `{to}` is on can't move a file without replacing one in a single step, or `{to}` is inside `{from}`"
+                        "either `{to}` is inside `{from}`, or the filesystem `{to}` is on can't check that a name is free and move to it in a single step"
                     ),
                 ),
                 Side::To,
@@ -1090,7 +1090,7 @@ pub(crate) fn create_folder(text: &str) -> Result<(), Failure> {
         let named = entry.text.trim_end_matches('/');
         let written_above = named.rsplit_once('/').map_or("", |(above, _)| above);
         let why = format!(
-            "the program may make `{named}`, which `'{}'` in `[files] write` names, but nothing above it",
+            "the program may make `{named}`, which `'{}'` in `[files] write` names, but not the folders above it",
             entry.text
         );
         match std::fs::metadata(above) {
@@ -1281,7 +1281,7 @@ pub(crate) fn create_temporary_folder(inside: &str) -> Result<String, Failure> {
     }
     Err(Failure::new(
         Problem::Other,
-        "no name for a temporary folder was free",
+        "every name tried for the temporary folder was taken",
     ))
 }
 
@@ -1841,7 +1841,7 @@ fn refuse_hidden(
     };
     let key = wanted.key();
     Some(format!(
-        "`{text}` is in `'{}'`, but a folder in `[files]` doesn't reach a name starting with `.` (`{part}`), since `.env`, `.git` and the like are often deployed by accident: if the program should {open} it, add `'{line}'` to `[files] {key}`",
+        "`{text}` is in `'{}'`, but a folder in `[files]` doesn't include a name that starts with `.` (`{part}`), since `.env`, `.git`, and similar names are often deployed by accident: if the program should {open} it, add `'{line}'` to `[files] {key}`",
         entry.text
     ))
 }
@@ -2063,11 +2063,11 @@ mod tests {
         assert_eq!(says(check("public/x.y/z.", Access::Read)), "Read");
         assert_eq!(
             says(check("public/.env", Access::Read)),
-            "`public/.env` is in `'public/'`, but a folder in `[files]` doesn't reach a name starting with `.` (`.env`), since `.env`, `.git` and the like are often deployed by accident: if the program should read it, add `'public/.env'` to `[files] read`"
+            "`public/.env` is in `'public/'`, but a folder in `[files]` doesn't include a name that starts with `.` (`.env`), since `.env`, `.git`, and similar names are often deployed by accident: if the program should read it, add `'public/.env'` to `[files] read`"
         );
         assert_eq!(
             says(check("public/.git/config", Access::Read)),
-            "`public/.git/config` is in `'public/'`, but a folder in `[files]` doesn't reach a name starting with `.` (`.git`), since `.env`, `.git` and the like are often deployed by accident: if the program should read it, add `'public/.git/'` to `[files] read`"
+            "`public/.git/config` is in `'public/'`, but a folder in `[files]` doesn't include a name that starts with `.` (`.git`), since `.env`, `.git`, and similar names are often deployed by accident: if the program should read it, add `'public/.git/'` to `[files] read`"
         );
         assert!(says(check("public/a/.htpasswd", Access::Read)).contains("`.htpasswd`"));
         // Named by an entry: the folder, or the file.

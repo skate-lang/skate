@@ -82,7 +82,7 @@ fn one_timer_over_the_maximum_panics_naming_the_setting() {
     let stopped = run("[profiles.development.timers]\nmaximum = 2\n", SETS).unwrap_err();
     assert_eq!(
         stopped,
-        "the timer `d` would be one more than `timers.maximum` lets wait (2): set fewer, such as one timer that sweeps a table rather than one per row, or raise it under `[profiles.development.timers]` in `skate.toml`\n    at set (src/index.sk8:12:46)\n    at main (src/index.sk8:21:5)"
+        "the timer `d` can't be set: as many timers as `timers.maximum` allows (2) are already waiting. Set fewer, such as one timer that goes through a table rather than one per row, or raise it under `[profiles.development.timers]` in `skate.toml`\n    at set (src/index.sk8:12:46)\n    at main (src/index.sk8:21:5)"
     );
     // One more room, and the same timers all wait.
     assert_eq!(

@@ -575,7 +575,7 @@ export constant updateExisting = (
 /// has ended (it was signed out, renewed, or past its time).
 export type SessionEnded extends Error = {
     getter message: string = (self) =>
-        'there is no session to change: the visitor has none, or theirs has ended, and starting one needs a response to send its cookie: start it in a request handler, with `update` or `lock`',
+        'there is no session to change: the visitor has none, or theirs has ended. A new session needs a response to send its cookie, so start it in a request handler, with `update` or `lock`',
 };
 
 /// Stores `data` and gives the lock back. A new session gets a new
@@ -673,7 +673,7 @@ export constant release = (self: Session<$Data>): void => self.lock.release();
 constant mustHold = (self: Session<$Data>, verb: string): void => {
     if (self.lock.held == false) {
         panic(
-            `can't {verb} this session: its lock was already given back (by \`save\`, \`remove\` or \`release\`), so another request may have changed it since. Call \`lock(request)\` on your \`SessionStore\` again, which waits for other requests and reads the session fresh, and {verb} that`,
+            `can't {verb} this session: its lock was already given back (by \`save\`, \`remove\`, or \`release\`), so another request may have changed it since. Call \`lock(request)\` on your \`SessionStore\` again, which waits for other requests and reads the session as it is now, and {verb} that`,
         );
     }
 };
@@ -956,7 +956,7 @@ constant announce = (self: SessionStore<$Data>, key: string): void => {
         if (sent is failed: PublishError) {
             log(
                 'warning',
-                `sessions: a session ended, and its connections in other processes close at their next check, within the hour, since telling them failed: {failed.message}`,
+                `sessions: a session ended, but telling the other processes failed, so its connections there close at their next check, within the hour: {failed.message}`,
             );
         }
     }

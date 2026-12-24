@@ -110,17 +110,19 @@ fn padded_reason(
     let length = text.chars().count();
     match text.chars().nth(at) {
         _ if at == length => {
-            format!("it is {length} characters, and it comes in groups of {group}, padded with `=`")
+            format!(
+                "it has {length} characters, but this encoding comes in groups of {group}, padded with `=`"
+            )
         }
         Some('=') => format!(
-            "the padding at {at} isn't padding this encoding can end with (at most {max_padding} `=`)"
+            "the padding at {at} isn't allowed there: this encoding can end with at most {max_padding} `=`"
         ),
         // A character of the alphabet where the reader stopped is the
         // stray-bits case: well formed, but saying more than the
         // padding leaves room for.
-        Some(found) if member(found) => format!(
-            "the character at {at} carries bits the padding leaves no room for, so it means nothing"
-        ),
+        Some(found) if member(found) => {
+            format!("the character at {at} has bits set past the last byte, which mean nothing")
+        }
         Some(_) => format!("the character at {at} isn't in the alphabet"),
         None => String::from("it isn't in this encoding"),
     }
@@ -261,7 +263,7 @@ fn from_base64_url(vm: &mut Vm<'_>, text: &str) -> Value {
             "url-safe base64 is written without `=` padding".to_string()
         } else {
             format!(
-                "`{}` isn't url-safe base64: it uses `A`-`Z`, `a`-`z`, `0`-`9`, `-` and `_`",
+                "`{}` isn't url-safe base64: it uses `A`-`Z`, `a`-`z`, `0`-`9`, `-`, and `_`",
                 characters[at]
             )
         };

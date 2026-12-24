@@ -98,7 +98,7 @@ fn set_limits(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if let Some(micros) = time {
         if micros <= 0 {
             return Err(panic(format!(
-                "`setLimits` was given a time of {}: a run needs more than no time at all, so give it a span of more than 0, such as `time = Duration.fromSeconds(30)`",
+                "`setLimits` was given a time of {}: a run needs more than 0, so give it a longer time, such as `time = Duration.fromSeconds(30)`",
                 show_span(micros)
             )));
         }

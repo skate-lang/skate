@@ -29,7 +29,7 @@ const HOUR: i128 = 60 * MINUTE;
 const DAY: i128 = 24 * HOUR;
 
 /// What every refusal ends with: the two forms, with examples.
-pub const FORMS: &str = "a duration is written `14d`, `36h`, `1h30m` or `250ms` (units `d`, `h`, `m`, `s`, `ms`, largest first), or in ISO 8601 as `P14D`, `PT36H`, `PT1H30M` or `PT0.25S` (days, hours, minutes and seconds only)";
+pub const FORMS: &str = "a duration is written `14d`, `36h`, `1h30m`, or `250ms` (units `d`, `h`, `m`, `s`, `ms`, largest first), or in ISO 8601 as `P14D`, `PT36H`, `PT1H30M`, or `PT0.25S` (days, hours, minutes, and seconds only)";
 
 /// The span `text` writes, in microseconds, or why it isn't one.
 pub fn parse(text: &str) -> Result<i64, String> {
@@ -45,7 +45,7 @@ pub fn parse(text: &str) -> Result<i64, String> {
     .map_err(|why| format!("`{text}` isn't a duration: {why}; {FORMS}"))?;
     let micros = if negative { -micros } else { micros };
     i64::try_from(micros).map_err(|_| {
-        format!("`{text}` is too long a duration: a `Duration` reaches about 292,000 years")
+        format!("`{text}` is too long a duration: a `Duration` holds at most about 292,000 years")
     })
 }
 
@@ -87,7 +87,7 @@ fn short_form(text: &str) -> Result<i128, String> {
             return Err(if what.is_empty() {
                 format!("`{number}` has no unit")
             } else if what.starts_with('.') || what.starts_with(',') {
-                "a number has no fraction: write `1h30m`, not `1.5h`".to_string()
+                "a number can't have a fraction: write `1h30m`, not `1.5h`".to_string()
             } else {
                 format!("`{what}` isn't a unit")
             });
@@ -129,7 +129,7 @@ fn iso_form(text: &str) -> Result<i128, String> {
         let Some(days) = date.strip_suffix('D') else {
             return Err(
                 if date.contains('Y') || date.contains('M') || date.contains('W') {
-                    "years, months and weeks have no fixed length: write days (`P14D`) or hours"
+                    "years, months, and weeks have no fixed length: write days (`P14D`) or hours"
                         .to_string()
                 } else {
                     format!("`{date}` isn't a number of days (`14D`)")
@@ -157,10 +157,10 @@ fn iso_form(text: &str) -> Result<i128, String> {
                 "H" => 1,
                 "M" => 2,
                 "S" => 3,
-                _ => return Err(format!("`{unit}` isn't an hour, minute or second")),
+                _ => return Err(format!("`{unit}` isn't an hour, minute, or second")),
             };
             if order <= last {
-                return Err("hours, minutes and seconds go in that order, each once".to_string());
+                return Err("hours, minutes, and seconds go in that order, each once".to_string());
             }
             last = order;
             let part = if unit == "S" {

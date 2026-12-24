@@ -116,7 +116,7 @@ export constant main = (): string => {{
             &index
         )
         .unwrap_err(),
-        "subscribing to `d` would be one more channel than `subscriptions.maximum` lets this process hold (2): unsubscribe from channels you're done with, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.development.subscriptions]` in `skate.toml`\n    at subscribe (src/index.sk8:15:58)\n    at main (src/index.sk8:24:5)"
+        "this process can't subscribe to `d`: it already holds as many channels as `subscriptions.maximum` allows (2). Unsubscribe from channels you no longer need, or subscribe to one channel and put what varies in the message, or raise it under `[profiles.development.subscriptions]` in `skate.toml`\n    at subscribe (src/index.sk8:15:58)\n    at main (src/index.sk8:24:5)"
     );
     // One more room, and the same channels are all subscribed.
     assert_eq!(

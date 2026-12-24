@@ -347,8 +347,8 @@ fn refuses_doubles_outside_the_grammar() {
         assert_eq!(
             refused(bytes.as_bytes()),
             format!(
-                "a double should be digits with an optional sign, fraction and exponent, \
-                 or `inf`, `-inf` or `nan`, but it's `{text}` (byte 0)"
+                "a double should be digits with an optional sign, fraction, and exponent, \
+                 or `inf`, `-inf`, or `nan`, but it's `{text}` (byte 0)"
             ),
             "{text:?}"
         );
@@ -361,12 +361,12 @@ fn refuses_doubles_outside_the_grammar() {
 fn refuses_an_unknown_type_byte() {
     assert_eq!(
         refused(b"?\r\n"),
-        "a value should start with a type byte such as `+`, `$` or `*`, but this one starts \
+        "a value should start with a type byte such as `+`, `$`, or `*`, but this one starts \
          with `?` (byte 0)"
     );
     assert_eq!(
         refused(b"*1\r\n\x00"),
-        "a value should start with a type byte such as `+`, `$` or `*`, but this one starts \
+        "a value should start with a type byte such as `+`, `$`, or `*`, but this one starts \
          with the byte 0x00 (byte 4)"
     );
 }
@@ -551,7 +551,7 @@ fn nests_64_deep_and_no_deeper() {
     assert_eq!(frame(&nested(64)), value);
     assert_eq!(
         refused(&nested(65)),
-        "the reply nests more than 64 arrays, maps or sets inside each other (byte 256)"
+        "the reply nests more than 64 arrays, maps, or sets inside each other (byte 256)"
     );
     // Attributes are aggregates too.
     let mut bytes = b"|1\r\n".repeat(65);
@@ -646,7 +646,7 @@ fn a_refusal_of_room_ends_the_reply() {
     assert_eq!(
         decoder.decode(b"+OK\r\n", |_| Ok::<_, usize>(())),
         Err(Failure::Protocol(
-            "an earlier reply on this connection couldn't be read, so nothing after it can be"
+            "an earlier reply on this connection couldn't be read, so the replies after it can't be read either"
                 .to_string()
         ))
     );

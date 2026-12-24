@@ -591,7 +591,7 @@ fn connection<S>(
             .saturating_sub(answered.load(Ordering::Relaxed));
         if stalled.load(Ordering::Relaxed) {
             let message = format!(
-                "closed a connection whose client hadn't read what it was sent for server.connections.stall ({})",
+                "closed a connection: for server.connections.stall ({}), its client didn't read what the server sent",
                 skate_config::show_duration(stall)
             );
             log.write(&Entry::new(Level::Warning, &message).reference(&Reference::new()));
@@ -737,12 +737,12 @@ fn rejection(error: &hyper::Error, pending: u64) -> Option<(Level, String)> {
     let message = if error.is_parse_too_large() {
         if pending >= head::HEAD as u64 {
             format!(
-                "a request's head (its request line and headers) was over {}KB, so it was answered 431",
+                "a request's head (its request line and headers) was over {}KB, so the server answered 431",
                 head::HEAD >> 10
             )
         } else {
             format!(
-                "a request had more than {} headers, so it was answered 431",
+                "a request had more than {} headers, so the server answered 431",
                 head::HEADERS
             )
         }
@@ -953,7 +953,7 @@ async fn receive(
         refuse(
             503,
             format!(
-                "the bodies arriving and waiting fill limits.bodies ({}), with no room for this one's {}",
+                "the bodies already arriving or waiting fill limits.bodies ({}), so there's no room for this one's {}",
                 skate_config::show_size(settings.bodies),
                 show_bytes(wanted)
             ),

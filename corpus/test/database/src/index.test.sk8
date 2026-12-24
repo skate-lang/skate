@@ -428,11 +428,11 @@ describe('reading instants', () => {
             panic('insert');
         assertEqual(
             said(readAt(db, 'seconds')),
-            '`at` should be `Timestamp`, but it\'s the integer 1767268800, which doesn\'t say whether it counts seconds, milliseconds or days (read it with `datetime(column, \'unixepoch\')`)',
+            '`at` should be `Timestamp`, but it\'s the integer 1767268800, which doesn\'t say whether it counts seconds, milliseconds, or days (read it with `datetime(column, \'unixepoch\')`)',
         );
         assertEqual(
             said(readAt(db, 'julian')),
-            '`at` should be `Timestamp`, but it\'s the real number 2461042.5: a Julian day can\'t hold a microsecond, and the spacing is 40µs near today',
+            '`at` should be `Timestamp`, but it\'s the real number 2461042.5: a Julian day can\'t hold an exact microsecond, since near today its values are 40µs apart',
         );
     });
     // SQLite reads all of these, and each is a wrong answer it hands

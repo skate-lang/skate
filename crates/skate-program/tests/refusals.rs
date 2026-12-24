@@ -206,7 +206,7 @@ fn without_the_source_a_refusal_says_its_diagnostics_with_their_lines() {
     let (summary, rest) = text.split_once('\n').unwrap();
     assert_eq!(
         summary,
-        "2 problems refuse the program, the first: the name alpha is added twice"
+        "2 problems stop the program from running, the first: the name alpha is added twice"
     );
     let diagnostics = &rest[rest.find("error[").unwrap()..];
     assert_eq!(

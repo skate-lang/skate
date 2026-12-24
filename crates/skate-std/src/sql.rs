@@ -787,7 +787,7 @@ fn control_refused(vm: &Vm<'_>, word: &str, text: &str) -> Value {
     query_error(
         vm,
         &format!(
-            "a query can't `{word}` a transaction itself; use `db.beginTransaction()`, `db.commit()` and `db.rollback()`"
+            "a query can't `{word}` a transaction itself; use `db.beginTransaction()`, `db.commit()`, and `db.rollback()`"
         ),
         text,
     )
@@ -1309,10 +1309,10 @@ fn wants_instant(ty: &TypeDesc) -> bool {
 fn shown(expected: &TypeDesc, value: &SqlValue) -> String {
     match value {
         SqlValue::Integer(i) if wants_instant(expected) => format!(
-            "the integer {i}, which doesn't say whether it counts seconds, milliseconds or days (read it with `datetime(column, 'unixepoch')`)"
+            "the integer {i}, which doesn't say whether it counts seconds, milliseconds, or days (read it with `datetime(column, 'unixepoch')`)"
         ),
         SqlValue::Real(f) if wants_instant(expected) => format!(
-            "the real number {f}: a Julian day can't hold a microsecond, and the spacing is 40µs near today"
+            "the real number {f}: a Julian day can't hold an exact microsecond, since near today its values are 40µs apart"
         ),
         SqlValue::Null => "NULL".to_string(),
         SqlValue::Integer(i) => format!("the integer {i}"),

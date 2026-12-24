@@ -80,7 +80,7 @@ pub(crate) fn check_head(
     }
     if names_host {
         return Err(Refusal::bad(
-            "its target names a host, where only a path is answered: the host goes in `Host`"
+            "its target names a host, but the server accepts only a path there: the host goes in the `Host` header"
                 .to_string(),
         ));
     }
@@ -88,7 +88,7 @@ pub(crate) fn check_head(
     if path == "*" {
         if method != hyper::Method::OPTIONS {
             return Err(Refusal::bad(format!(
-                "its target is `*`, which only `OPTIONS` may ask for, not `{method}`"
+                "its target is `*`, which only `OPTIONS` may use, not `{method}`"
             )));
         }
     } else if !path.starts_with('/') {
@@ -163,7 +163,7 @@ fn check_escapes(text: &str, allowed: &[u8]) -> Result<(), String> {
             if (byte < 0x20 || byte == 0x7f) && !allowed.contains(&byte) {
                 let escape = std::str::from_utf8(hex).unwrap_or_default();
                 return Err(format!(
-                    "has `%{escape}`, a control character, which has no place in it"
+                    "has `%{escape}`, a control character, which it can't hold"
                 ));
             }
             decoded.push(byte);
@@ -273,27 +273,27 @@ mod tests {
             ("/?q=%C3", "its query decodes to bytes that aren't UTF-8"),
             (
                 "/a%01b",
-                "its path has `%01`, a control character, which has no place in it",
+                "its path has `%01`, a control character, which it can't hold",
             ),
             (
                 "/a%1Fb",
-                "its path has `%1F`, a control character, which has no place in it",
+                "its path has `%1F`, a control character, which it can't hold",
             ),
             (
                 "/a%7fb",
-                "its path has `%7f`, a control character, which has no place in it",
+                "its path has `%7f`, a control character, which it can't hold",
             ),
             (
                 "/a%0Ab",
-                "its path has `%0A`, a control character, which has no place in it",
+                "its path has `%0A`, a control character, which it can't hold",
             ),
             (
                 "/?q=a%0Bb",
-                "its query has `%0B`, a control character, which has no place in it",
+                "its query has `%0B`, a control character, which it can't hold",
             ),
             (
                 "/?q%1B=1",
-                "its query has `%1B`, a control character, which has no place in it",
+                "its query has `%1B`, a control character, which it can't hold",
             ),
         ] {
             let refused = get(target).unwrap_err();

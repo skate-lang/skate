@@ -461,7 +461,7 @@ fn a_message_in_endless_empty_pieces_closes_1008() {
     server.wait_for("GET /measure closed 1008 after ");
     assert!(
         server.log().contains(
-            "a message came in more pieces than its bytes need: their headers passed 64KB"
+            "a message came in too many pieces for its size: the pieces' own headers took more than 64KB"
         ),
         "{}",
         server.log()

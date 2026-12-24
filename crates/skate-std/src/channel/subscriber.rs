@@ -315,7 +315,7 @@ fn heard(link: &Link, open: &mut Open, frame: Frame) {
             server.log.line(
                 Level::Warning,
                 &format!(
-                    "the subscriber connection to {} was refused a command: {}",
+                    "on the subscriber connection to {}, the server refused a command: {}",
                     link.server.shown(),
                     String::from_utf8_lossy(&text)
                 ),

@@ -527,7 +527,7 @@ describe('pipelines', () => {
         run(redis`SET client:t 1`);
         assertEqual(
             said(failing(true)),
-            'WRONGTYPE: `LPUSH client:t x` failed: WRONGTYPE Operation against a key holding the wrong kind of value; it was the 2nd of 3 commands, and the others still ran: `atomic` keeps other clients\' commands out from between them, but undoes nothing when one fails',
+            'WRONGTYPE: `LPUSH client:t x` failed: WRONGTYPE Operation against a key holding the wrong kind of value; it was the 2nd of 3 commands, and the others still ran: `atomic` stops other clients\' commands from running between them, but undoes nothing when one fails',
         );
         // The `INCR` after the failed `LPUSH` ran, and stayed done.
         assertEqual(cache.call(integer, redis`GET client:t`) ?? panic('get'), 2);
@@ -542,7 +542,7 @@ describe('pipelines', () => {
                     atomic = true,
                 ),
             ),
-            'WRONGTYPE: `EVAL ? 0` failed: WRONGTYPE nope; it was the 2nd of 3 commands, and the others still ran: `atomic` keeps other clients\' commands out from between them, but undoes nothing when one fails',
+            'WRONGTYPE: `EVAL ? 0` failed: WRONGTYPE nope; it was the 2nd of 3 commands, and the others still ran: `atomic` stops other clients\' commands from running between them, but undoes nothing when one fails',
         );
         assertEqual(cache.call(integer, redis`GET client:e`) ?? panic('get'), 2);
     });

@@ -264,7 +264,7 @@ fn parse(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             let mut reason = error.to_string();
             if !has_offset(&text) {
                 reason = format!(
-                    "{reason} (no offset, so this doesn't say which place's clock it is -- add `Z` if it's UTC)"
+                    "{reason} (it has no offset, so it doesn't say which time zone it's in: add `Z` if it's UTC)"
                 );
             }
             let error = vm.std_record(

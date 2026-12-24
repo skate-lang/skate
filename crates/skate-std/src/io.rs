@@ -166,7 +166,7 @@ fn outcome(vm: &Vm<'_>, stream: Stream, written: std::io::Result<()>) -> Result<
 fn closed(stream: Stream) -> Trap {
     Trap::new(
         TrapKind::OutputClosed,
-        format!("{} was closed by whoever read it", stream.name()),
+        format!("the program that was reading {} closed it", stream.name()),
     )
 }
 

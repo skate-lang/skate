@@ -338,7 +338,7 @@ impl Stream {
                 Err(_) => {
                     if !closing {
                         let why = format!(
-                            "no event could be queued for {}, server.queue.wait: the queue is full (server.queue.capacity {})",
+                            "no event could be queued within server.queue.wait ({}): the queue is full (server.queue.capacity {})",
                             skate_config::show_duration(wait),
                             self.settings.server.queue.capacity
                         );

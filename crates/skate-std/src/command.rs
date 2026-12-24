@@ -207,7 +207,7 @@ pub(crate) fn release_test() {
 fn intercept_command(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     if !crate::client::in_test() {
         return Err(panic(
-            "`interceptCommand` answers a command's runs in a test, under `skate test`; outside one a command runs its program",
+            "`interceptCommand` works only under `skate test`, where it answers a command's runs in place of the program",
         ));
     }
     let Value::Resource(resource) = vm.arg(args, 0) else {
@@ -313,7 +313,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
                 return Ok(configuration_error(
                     vm,
                     format!(
-                        "`{name}` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `{prefix}` makes a program load a library of the setter's choosing before its own code)"
+                        "`{name}` can't be in a command's `environment`: if the program really needs it, list a wrapper script in `[commands] run` that sets it and then runs the program (a variable starting with `{prefix}` can make a program load any library before its own code)"
                     ),
                 ));
             }
@@ -391,7 +391,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 /// Why `program` may not run: the line to add, and the profile that
 /// lacks it when another lists it.
 fn unlisted(commands: &Commands, program: &str) -> String {
-    let warning = "a program, once started, is outside every check Skate makes, so list only one you trust with what this process can reach";
+    let warning = "Skate checks nothing a program does once it starts, so list only one you trust with everything this process can reach";
     if let (Some(profile), Some((_, other))) = (
         &commands.profile,
         commands.elsewhere.iter().find(|(p, _)| p == program),
@@ -561,7 +561,7 @@ fn run(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             vm,
             program,
             format!(
-                "{} programs are running already, the profile's `[commands] maximum`: try again later, or raise `maximum` under `[profiles.<name>.commands]`",
+                "as many programs as the profile's `[commands] maximum` allows ({}) are already running: try again later, or raise `maximum` under `[profiles.<name>.commands]`",
                 command.maximum
             ),
         ));

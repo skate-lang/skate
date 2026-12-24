@@ -209,10 +209,10 @@ export constant RateLimiter.create = (
     panic(
         'a rate limiter needs a name, which keeps its keys apart from other limiters\'',
     ) if (name == '');
-    panic(`rate limiter \`{name}\` allows {limit} counts, and allows at least 1`) if (limit < 1);
-    panic(`rate limiter \`{name}\` keeps {capacity} keys, and keeps at least 1`) if (capacity < 1);
+    panic(`rate limiter \`{name}\`'s limit is {limit}: use at least 1`) if (limit < 1);
+    panic(`rate limiter \`{name}\`'s capacity is {capacity}: use at least 1`) if (capacity < 1);
     panic(
-        `rate limiter \`{name}\`'s window is {window}, and is at least a millisecond`,
+        `rate limiter \`{name}\`'s window is {window}: use at least a millisecond`,
     ) if (window < Duration.fromMilliseconds(1));
     return RateLimiter({
         name,

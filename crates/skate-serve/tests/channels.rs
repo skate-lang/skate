@@ -1161,7 +1161,7 @@ fn one_channel_over_the_maximum_panics_naming_the_setting() {
     // The request's line is written as its run ends, after the response.
     let line = server.wait_for("GET /subscribe 500 ");
     assert!(
-        line.contains(": subscribing to `more` would be one more channel than `subscriptions.maximum` lets this process hold (1): "),
+        line.contains(": this process can't subscribe to `more`: it already holds as many channels as `subscriptions.maximum` allows (1). "),
         "{}",
         server.log()
     );

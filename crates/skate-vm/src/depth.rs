@@ -72,7 +72,7 @@ pub(crate) fn stop_comparison() -> Trap {
     Trap::new(
         TrapKind::Panic,
         format!(
-            "can't compare these values: they hold maps or sets whose keys hold maps or sets, more than {MAX_DEPTH} deep; key each map or set by something flat instead, such as an id"
+            "can't compare these values: they hold maps or sets whose keys hold maps or sets, more than {MAX_DEPTH} deep; use a simple key for each map or set instead, such as an id"
         ),
     )
 }
@@ -82,7 +82,7 @@ pub(crate) fn stop_template() -> Trap {
     Trap::new(
         TrapKind::Panic,
         format!(
-            "can't fill this template: the result would nest messages more than {MAX_DEPTH} deep, each waiting for a value inside the one before; fill each message's placeholders before giving it to another"
+            "can't fill this template: the result would nest messages with unfilled placeholders more than {MAX_DEPTH} deep; fill each message's placeholders before you put it in another"
         ),
     )
 }
