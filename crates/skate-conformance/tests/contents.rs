@@ -39,15 +39,18 @@ fn the_manifest_is_this_versions() {
 }
 
 /// What's wrong with `released`, the `released` line of `version`'s
-/// manifest, while `main` carries `current`, if anything. The version
+/// manifest, while the workspace is `current`, if anything. The version
 /// `main` carries is never released, so it has no line; every older one
-/// was, so `make release` wrote its day there as a quoted `YYYY-MM-DD`
+/// was, and so is `current` on a release branch, where
+/// `current_released` says a patch of it, `X.Y.Z` with `Z` above 0, is
+/// being made, so `make release` wrote its day there as a quoted `YYYY-MM-DD`
 /// (`@skate.toml`, which the site and the book read it with, refuses a
 /// TOML date); a folder newer than `main`'s is for no version yet.
 fn check_released(
     version: &str,
     released: Option<&toml::Value>,
     current: &str,
+    current_released: bool,
 ) -> Result<(), String> {
     let file = format!("docs/{version}/contents.toml");
     let order = |v: &str| -> (u32, u32) {
@@ -62,8 +65,15 @@ fn check_released(
         ));
     }
     let Some(released) = released else {
-        if version == current {
+        if version == current && !current_released {
             return Ok(());
+        }
+        if version == current {
+            return Err(format!(
+                "{file} has no `released` line, but {version} was released: this is a patch \
+                 of it. Add `released = 'YYYY-MM-DD'` below `skate = \"{version}\"`, with the \
+                 date of CHANGELOG.md's `## {version}` entry."
+            ));
         }
         return Err(format!(
             "{file} has no `released` line, but {version} is older than {current}, the \
@@ -71,7 +81,7 @@ fn check_released(
              `skate = \"{version}\"`, with the date of CHANGELOG.md's `## {version}` entry."
         ));
     };
-    if version == current {
+    if version == current && !current_released {
         let released = match released {
             toml::Value::String(text) => format!("'{text}'"),
             other => other.to_string(),
@@ -152,7 +162,11 @@ fn only_released_versions_say_when() {
         read_docs_version()
     );
     for (version, released) in &versions {
-        if let Err(message) = check_released(version, released.as_ref(), read_docs_version()) {
+        // A patch, `X.Y.Z` with `Z` above 0, is made on a release
+        // branch, after `X.Y.0`.
+        let patch = env!("CARGO_PKG_VERSION").rsplit('.').next() != Some("0");
+        if let Err(message) = check_released(version, released.as_ref(), read_docs_version(), patch)
+        {
             panic!("{message}");
         }
     }
@@ -166,13 +180,13 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
     let day = |text: &str| Some(toml::Value::String(text.to_string()));
     // An older version with its day, and main's without one: accepted.
     assert_eq!(
-        check_released("0.1", day("2026-11-16").as_ref(), "0.2"),
+        check_released("0.1", day("2026-11-16").as_ref(), "0.2", false),
         Ok(())
     );
-    assert_eq!(check_released("0.2", None, "0.2"), Ok(()));
+    assert_eq!(check_released("0.2", None, "0.2", false), Ok(()));
     // Main's with one: refused.
     assert_eq!(
-        check_released("0.2", day("2026-11-25").as_ref(), "0.2"),
+        check_released("0.2", day("2026-11-25").as_ref(), "0.2", false),
         Err(
             "docs/0.2/contents.toml says `released = '2026-11-25'`, but 0.2 is the version \
              main carries, which isn't released yet: take the line out. `make release` writes \
@@ -180,9 +194,24 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
                 .to_string()
         )
     );
+    // The workspace's own version on a release branch, making a patch
+    // of it: its day required, as an older one's.
+    assert_eq!(
+        check_released("0.2", day("2026-11-25").as_ref(), "0.2", true),
+        Ok(())
+    );
+    assert_eq!(
+        check_released("0.2", None, "0.2", true),
+        Err(
+            "docs/0.2/contents.toml has no `released` line, but 0.2 was released: this is a \
+             patch of it. Add `released = 'YYYY-MM-DD'` below `skate = \"0.2\"`, with the date \
+             of CHANGELOG.md's `## 0.2` entry."
+                .to_string()
+        )
+    );
     // An older one without: required.
     assert_eq!(
-        check_released("0.1", None, "0.2"),
+        check_released("0.1", None, "0.2", false),
         Err(
             "docs/0.1/contents.toml has no `released` line, but 0.1 is older than 0.2, the \
              version main carries, so it was released: add `released = 'YYYY-MM-DD'` below \
@@ -191,8 +220,8 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
         )
     );
     // Ordered as numbers: 0.10 is newer than 0.9, not older.
-    assert!(check_released("0.9", None, "0.10").is_err());
-    assert!(check_released("0.10", None, "0.9").is_err());
+    assert!(check_released("0.9", None, "0.10", false).is_err());
+    assert!(check_released("0.10", None, "0.9", false).is_err());
     // Its form: a quoted day, YYYY-MM-DD.
     for wrong in [
         "2026-11-5",
@@ -202,14 +231,14 @@ fn a_released_line_is_required_refused_or_checked_by_version() {
         "yesterday",
     ] {
         assert!(
-            check_released("0.1", day(wrong).as_ref(), "0.2")
+            check_released("0.1", day(wrong).as_ref(), "0.2", false)
                 .is_err_and(|message| message.contains(&format!("'{wrong}'"))),
             "{wrong}"
         );
     }
     let table: toml::Table = toml::from_str("released = 2026-11-16").unwrap();
     assert_eq!(
-        check_released("0.1", table.get("released"), "0.2"),
+        check_released("0.1", table.get("released"), "0.2", false),
         Err(
             "docs/0.1/contents.toml says `released = 2026-11-16`, a TOML date, which \
              `@skate.toml` doesn't read: quote it, `released = '2026-11-16'`."

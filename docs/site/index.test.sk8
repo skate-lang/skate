@@ -158,6 +158,12 @@ describe('the docs site', () => {
         assert(text.contains('Prism.languages.sk8 = skate;'));
     });
     test('serves the unreleased version the grammar editors/prism holds', () => {
+        // A release branch, where a patch is made, carries no unreleased
+        // version, so there's no `/next/`.
+        if (app.context.next == null) {
+            assertEqual(get('/next/').status, 404);
+            return;
+        }
         constant next = app.context.next ?? panic('main carries an unreleased version');
         assert(
             readText(
