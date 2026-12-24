@@ -1043,14 +1043,30 @@ fn the_progress_bar_runs_in_two_processes() {
         assert_eq!(page.event(), "data: {\"done\":0,\"total\":25}\n\n");
     }
     pg.psql("SELECT pg_notify('batch_queued', '');");
-    for page in &mut pages {
-        for done in [10, 20, 25] {
-            assert_eq!(
-                page.event(),
-                format!("data: {{\"done\":{done},\"total\":25}}\n\n")
-            );
-        }
-    }
+    // The batches finish in whichever order the processes take them
+    // (10, 20, 25 or 10, 15, 25), so each page is checked for the order it
+    // was sent, and against the other page.
+    let sent = pages.each_mut().map(|page| {
+        (0..3)
+            .map(|_| {
+                let event = page.event();
+                event
+                    .strip_prefix("data: {\"done\":")
+                    .and_then(|rest| rest.strip_suffix(",\"total\":25}\n\n"))
+                    .and_then(|done| done.parse::<i64>().ok())
+                    .unwrap_or_else(|| panic!("not a progress event: {event:?}"))
+            })
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(sent[0], sent[1], "both pages are sent the same figures");
+    let mut steps: Vec<i64> = std::iter::once(0)
+        .chain(sent[0].iter().copied())
+        .collect::<Vec<_>>()
+        .windows(2)
+        .map(|w| w[1] - w[0])
+        .collect();
+    steps.sort();
+    assert_eq!(steps, [5, 10, 10], "one figure per batch: {:?}", sent[0]);
     assert_eq!(pg.psql("SELECT count(*) FROM batches;"), "0\n");
     drop(pages);
     a.stop();

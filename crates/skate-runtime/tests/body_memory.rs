@@ -42,6 +42,12 @@ impl Handler for Length {
 
 const BODY: usize = 8 << 20;
 
+/// What the process may hold beyond the body's buffers: the client's
+/// writes, the server's read buffers, and the allocator's own (on Linux
+/// an 8MB body of known length once peaked 16KB past 2MB of slack). A
+/// second copy of the body is 8MB, so the bounds still tell one from it.
+const SLACK: usize = 4 << 20;
+
 /// Serves [`Length`] with a body limit of 8MB, returning where.
 fn start() -> (std::net::SocketAddr, tokio::sync::oneshot::Sender<()>) {
     let settings = Settings {
@@ -146,11 +152,7 @@ fn a_body_of_one_byte_chunks_is_held_once() {
         },
     );
     assert!(response.ends_with("\r\n\r\n8388608"), "{response}");
-    assert!(
-        peak < BODY + BODY / 2 + (2 << 20),
-        "peaked at {}KB",
-        peak >> 10
-    );
+    assert!(peak < BODY + BODY / 2 + SLACK, "peaked at {}KB", peak >> 10);
 }
 
 /// 8MB with a `Content-Length`: one buffer of exactly that size, never
@@ -169,5 +171,5 @@ fn a_body_of_known_length_is_held_once() {
         },
     );
     assert!(response.ends_with("\r\n\r\n8388608"), "{response}");
-    assert!(peak < BODY + (2 << 20), "peaked at {}KB", peak >> 10);
+    assert!(peak < BODY + SLACK, "peaked at {}KB", peak >> 10);
 }
