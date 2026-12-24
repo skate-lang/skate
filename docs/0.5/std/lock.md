@@ -6,9 +6,10 @@ import @skate.lock [Lock, LockBusy];
 
 Needs no [grants](../tools/grants.md).
 
-A lock by key across the requests of one process: for a change that
-must not run twice at once, such as a session being saved, a payment
-being taken or a counter being raised. `import @skate.lock [Lock];`
+A lock by key across the requests of one process. Use it for a
+change that must not run twice at once, such as saving a session,
+taking a payment, or raising a counter.
+`import @skate.lock [Lock];`
 
 **On this page:** [Types](#types) · [Errors](#errors)
 
@@ -28,10 +29,10 @@ constant raise = (id: string): Result<void, LockBusy> => {
 Start a key with what it's for, since keys share one namespace:
 `` `session/{key}` ``, `` `idempotency/{requestKey}` ``, `'reindex'`.
 
-**It holds across one process only**: two servers behind a balancer
-each have their own. For a lock among them, take it on the Redis
-server they share, [`@skate.redis.Redis.lock`](redis.md#Redis.lock), which gives the same
-[`Lock`](#Lock).
+**It holds across one process only**: two servers behind a load
+balancer each have their own. For a lock that both of them see, take
+it on the Redis server they share: [`@skate.redis.Redis.lock`](redis.md#Redis.lock) gives
+the same [`Lock`](#Lock).
 
 ## Types {#types}
 
@@ -41,10 +42,10 @@ server they share, [`@skate.redis.Redis.lock`](redis.md#Redis.lock), which gives
 type Lock = native
 ```
 
-A lock this request holds on a key. It's given back by
-[`Lock.release`](#Lock.release), or when the request, timer or test is done, however
-it ends. A lock is a lease: a request held past its deadline (plus
-five seconds) loses it to the next waiter.
+A lock that this request holds on a key. [`Lock.release`](#Lock.release) gives it
+back, or it's given back when the request, timer, or test is done,
+however that ends. A lock is a lease: if a request runs past its
+deadline (plus five seconds), it loses the lock to the next waiter.
 
 #### Lock.acquire {#Lock.acquire}
 
@@ -52,17 +53,18 @@ five seconds) loses it to the next waiter.
 constant Lock.acquire = (key: string, wait: Duration, queue: integer = 4): Result<Lock, LockBusy>
 ```
 
-Takes the lock on `key`, waiting until no other request holds it, up
-to `wait` and never past this request's own deadline, whichever is
-first. Waiters are served in the order they came, and at most `queue`
-wait for one key: one more fails at once, so a busy key refuses
-rather than piling up workers. Either way the result is a [`LockBusy`](#LockBusy),
-with how long it waited.
+Takes the lock on `key`. It waits until no other request holds the
+lock, up to `wait` and never past this request's own deadline.
+Waiters are served in the order they came, and at most `queue` wait
+for one key. One more fails at once, so a busy key refuses requests
+instead of holding more workers. Either way, the result is a
+[`LockBusy`](#LockBusy) that says how long it waited.
 
 With no wait, `Duration.fromSeconds(0)`, it takes the lock only if
-it's free, and a key this request already holds isn't: that's a
-`LockBusy`, as a key another request holds is. Waiting for a key this
-request already holds panics, since it would wait for itself.
+the lock is free. A key that this request already holds isn't free:
+that's a `LockBusy`, as for a key that another request holds.
+Waiting for a key that this request already holds panics, because
+the request would wait for itself.
 
 #### release {#Lock.release}
 
@@ -78,8 +80,9 @@ Gives the lock back. Does nothing if it was already given back.
 property held = (self: Lock): boolean
 ```
 
-Whether this request still holds it: not given back, and not passed
-on to a waiter after this request outlived its deadline.
+Whether this request still holds the lock: it hasn't given the lock
+back, and it hasn't lost the lock to a waiter by running past its
+deadline.
 
 ## Errors {#errors}
 

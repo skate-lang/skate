@@ -3,14 +3,13 @@
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
-//! A `string` is immutable Unicode text, and every function here gives
-//! back new text rather than changing it. Lengths and positions count
-//! characters, which are Unicode code points, never bytes:
-//! [`byteLength`](#string.byteLength) is the one count in bytes. What a `string` is,
-//! its literals and templates are in
+//! A `string` is immutable Unicode text, so every function here returns
+//! new text rather than changing it. Lengths and positions count
+//! characters, which are Unicode code points, never bytes. Only
+//! [`byteLength`](#string.byteLength) counts bytes.
 //! [*Primitive types and numbers*](../language/primitive-types.md) and
-//! [*Templates*](../language/templates.md); patterns are
-//! `@skate.regex`'s.
+//! [*Templates*](../language/templates.md) describe what a `string` is,
+//! its literals, and its templates. Patterns are in `@skate.regex`.
 
 import @skate.errors [InvalidCodePoint];
 
@@ -33,10 +32,10 @@ export constant startsWith = (self: string, prefix: string): boolean => native;
 /// Whether the text ends with `suffix`.
 export constant endsWith = (self: string, suffix: string): boolean => native;
 /// The characters from `start` up to (not including) `end`, as new
-/// text. Counted in code points, as `length` and `indexOf` count, so a
-/// cut can split what reads as one character (a flag, or a letter and
-/// its combining accent). An `end` past the last character stops there;
-/// a negative index panics.
+/// text. Positions count code points, as `length` and `indexOf` do, so
+/// a cut can split what reads as one character (a flag, or a letter and
+/// its combining accent). An `end` past the last character stops there,
+/// and a negative index panics.
 export constant slice = (
     self: string,
     start: integer,
@@ -48,16 +47,17 @@ export constant indexOf = (self: string, part: string): integer | null => native
 /// Where `part` last appears, or `null` if it doesn't:
 /// `'a=b=c'.lastIndexOf('=')` is `3`.
 export constant lastIndexOf = (self: string, part: string): integer | null => native;
-/// The parts between each `separator`. With a `limit`, at most that many
-/// parts, the last holding the rest: `'a=b=c'.split('=', 2)` is
-/// `['a', 'b=c']`.
+/// The parts of the text between each `separator`. With a `limit`,
+/// there are at most that many parts, and the last holds the rest:
+/// `'a=b=c'.split('=', 2)` is `['a', 'b=c']`.
 export constant split = (
     self: string,
     separator: string,
     limit: integer | null = null,
 ): string[] => native;
-/// Every occurrence of `from` replaced by `to`; with a `limit`, only the
-/// first that many. `from` is text, never a pattern.
+/// The text with every `from` replaced by `to`. With a `limit`, only
+/// the first `limit` of them are replaced. `from` is text, never a
+/// pattern.
 export constant replace = (
     self: string,
     from: string,
@@ -65,27 +65,27 @@ export constant replace = (
     limit: integer | null = null,
 ): string => native;
 
-/// Made `length` characters long by adding `filler` at the start,
-/// repeated as needed: `'7'.padStart(3, '0')` is `'007'`. Text that long
-/// already comes back unchanged.
+/// The text made `length` characters long by adding `filler` at the
+/// start, repeated as needed: `'7'.padStart(3, '0')` is `'007'`. Text
+/// that's already that long comes back unchanged.
 export constant padStart = (self: string, length: integer, filler: string = ' '): string => native;
-/// Made `length` characters long by adding `filler` at the end, as
-/// [`padStart`](#string.padStart) adds it at the start.
+/// The text made `length` characters long by adding `filler` at the
+/// end, as [`padStart`](#string.padStart) adds it at the start.
 export constant padEnd = (self: string, length: integer, filler: string = ' '): string => native;
 
 /// The text's characters as numbers, their Unicode code points:
 /// `'é!'.toCodePoints()` is `[233, 33]`.
 /// [`string.fromCodePoints`](#string.fromCodePoints) turns them back.
 export constant toCodePoints = (self: string): integer[] => native;
-/// Text made of the characters with these Unicode code points:
-/// `string.fromCodePoints([0x48, 0x69])` is `'Hi'`. A number that isn't
-/// a character, negative, past `0x10FFFF` or a surrogate (`0xD800` to
-/// `0xDFFF`, which UTF-16 uses only in pairs), is an [InvalidCodePoint]
-/// naming the first one.
+/// The text made of the characters with these Unicode code points:
+/// `string.fromCodePoints([0x48, 0x69])` is `'Hi'`. A number isn't a
+/// character if it's negative, past `0x10FFFF`, or a surrogate
+/// (`0xD800` to `0xDFFF`, which UTF-16 uses only in pairs). That's an
+/// [InvalidCodePoint], which names the first one.
 export constant string.fromCodePoints = (
     points: integer[],
 ): Result<string, InvalidCodePoint> => native;
 
-/// Whether this text comes before `other` (by code point, so `'Z'`
-/// comes before `'a'`): `'less'`, `'equal'` or `'greater'`, for `sort`.
+/// Compares this text with `other` by code point (so `'Z'` comes before
+/// `'a'`): `'less'`, `'equal'`, or `'greater'`, for `sort`.
 export constant compare = (self: string, other: string): Ordering => native;

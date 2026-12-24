@@ -6,8 +6,8 @@ import @skate.image [Image, InvalidImage, Fit];
 
 Needs no [grants](../tools/grants.md).
 
-Pictures: reading one from bytes, resizing it, and writing it back
-out, enough for thumbnails, with room for more.
+Pictures: read one from bytes, resize it, and write it back out.
+There's enough here for thumbnails, and room to add more.
 `import @skate.image [Image];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
@@ -32,18 +32,19 @@ constant handleUpload = (request: Request, response: Response): Result<Response,
 ```
 
 - **[`Image.parse`](#Image.parse) does all its work at once**, so nothing after it
-  can fail. **It always turns the picture upright** from the camera's
-  orientation tag **and drops everything else in the file**, GPS
-  position included, so what's made from it can't leak where a photo
-  was taken.
-- **An `Image` holds its pixels**, so it isn't plain data; it's
-  written out with [`Image.toJpeg`](#Image.toJpeg) or [`Image.toPng`](#Image.toPng).
+  can fail. **It always turns the picture upright**, from the
+  camera's orientation tag, **and drops everything else in the
+  file**, including the GPS position. So what's made from it can't
+  reveal where a photo was taken.
+- **An `Image` holds its pixels**, so it isn't plain data. Write it
+  out with [`Image.toJpeg`](#Image.toJpeg) or [`Image.toPng`](#Image.toPng).
 - **A thumbnail takes a worker's time** (tens of milliseconds for a
-  phone photo), so make it once, when the picture arrives, and store
-  it (`bytes` binds as a BLOB), rather than for each view. Reading a
-  picture stops when the request's time is up (`limits.time`), as a
-  loop would, however the file was made to be slow to decode: the
-  decoder reads the clock each time it reads more of the file.
+  phone photo). Make it once, when the picture arrives, and store it
+  (`bytes` binds as a BLOB), rather than make it for each view.
+  Reading a picture stops when the request's time is up
+  (`limits.time`), as a loop would, even if the file was made to be
+  slow to decode: the decoder reads the clock each time it reads
+  more of the file.
 - **(later):** WebP output, crop and rotate, `'contain'` with a
   background colour, blur and sharpen, overlays and text, AVIF and
   HEIC, animation, reading at a reduced size, and converting a file's
@@ -58,8 +59,8 @@ type Image = opaque(ImagePixels)
 ```
 
 A picture: a grid of pixels, as immutable as `bytes`. It's always
-upright, and it carries none of the file's metadata, so what's made
-from it can't leak where a photo was taken.
+upright. It carries none of the file's metadata, so what's made from
+it can't reveal where a photo was taken.
 
 #### Image.parse {#Image.parse}
 
@@ -67,20 +68,20 @@ from it can't leak where a photo was taken.
 constant Image.parse = (data: bytes, maxPixels: integer = 25_000_000): Result<Image, InvalidImage>
 ```
 
-The picture in `data`: a JPEG, PNG, WebP or GIF (its first frame),
-told apart by the bytes themselves. It's turned upright from the
-camera's orientation tag, and everything else in the file is
-dropped. Colours are kept as the file has them; converting a file's
-own colour profile to sRGB is **(later)**.
+Reads the picture in `data`: a JPEG, PNG, WebP, or GIF (its first
+frame). The bytes themselves say which format it is. The picture is
+turned upright from the camera's orientation tag, and everything
+else in the file is dropped. Colours are kept as the file has them;
+converting a file's own colour profile to sRGB is **(later)**.
 
-A picture with more than `maxPixels` pixels is refused from its
-header, as `'tooLarge'`, before any memory is taken for it: raise
-`maxPixels` to read a larger one, such as a long panorama
-(`maxPixels = 40_000_000` reads one 20,000 by 2,000). A side longer
-than 65,535 is refused the same way, whatever `maxPixels` says: it's
-the most a JPEG can hold, so every `Image` can be written as one. A
-picture that would pass the request's memory limit stops the request
-as any other value would.
+A picture with more than `maxPixels` pixels is refused as
+`'tooLarge'`, from its header, before any memory is taken for it. To
+read a larger one, such as a long panorama, raise `maxPixels`
+(`maxPixels = 40_000_000` reads one of 20,000 by 2,000). A side
+longer than 65,535 is refused the same way, whatever `maxPixels`
+says. That's the most a JPEG can hold, so every `Image` can be
+written as one. A picture that would go past the request's memory
+limit stops the request, as any other value would.
 
 #### width {#Image.width}
 
@@ -104,8 +105,9 @@ The picture's height, in pixels.
 property hasAlpha = (self: Image): boolean
 ```
 
-Whether any pixel is at all see-through. JPEG can't keep that, so
-this is what chooses between [`Image.toPng`](#Image.toPng) and [`Image.toJpeg`](#Image.toJpeg).
+Whether any pixel is see-through, even slightly. JPEG can't keep
+transparency, so use this to choose between [`Image.toPng`](#Image.toPng) and
+[`Image.toJpeg`](#Image.toJpeg).
 
 #### resize {#Image.resize}
 
@@ -115,11 +117,11 @@ constant resize = (self: Image, width: integer, height: integer, fit: Fit, enlar
 
 The picture fitted to a box of `width` by `height`, resampled with
 Lanczos3. Its shape is never distorted. A picture smaller than the
-box isn't enlarged unless `enlarge` says so: under `'cover'` it's
-cropped to the box's shape at its own size instead. A size below 1,
-or a side above 65,535 (the longest an `Image` has), panics. To fix
-only the width, give the picture's own height with `'inside'`:
-`resize(1600, photo.height, 'inside')`.
+box isn't enlarged unless you set `enlarge`. Under `'cover'`, it's
+cropped to the box's shape at its own size instead. A size below 1
+panics, and so does a side above 65,535 (the longest an `Image`
+has). To fix only the width, give the picture's own height with
+`'inside'`: `resize(1600, photo.height, 'inside')`.
 
 #### toJpeg {#Image.toJpeg}
 
@@ -144,8 +146,8 @@ The picture as a PNG: exact, and keeps transparency.
 type Fit = 'cover' | 'inside'
 ```
 
-How a picture is fitted to a box: `'cover'` fills the box and crops
-what overflows, from the centre; `'inside'` keeps the whole picture,
+How a picture is fitted to a box. `'cover'` fills the box and crops
+what overflows, from the centre. `'inside'` keeps the whole picture,
 as large as fits. There's no default.
 
 ## Errors {#errors}
@@ -161,10 +163,10 @@ type InvalidImage extends Error = {
 ```
 
 Bytes that [`Image.parse`](#Image.parse) couldn't read as a picture. `problem` says
-which kind of trouble, for code that answers each differently;
-`reason` says it for a person, naming the format or the numbers. It
-carries no HTTP status: where the bytes came from decides whose
-mistake it is. A decoder that fails on broken data is `'damaged'`,
-never a crash.
+which kind of problem it is, for code that handles each one
+differently. `reason` explains it to a person, and names the format
+or the numbers. The error carries no HTTP status, because where the
+bytes came from decides whose mistake it is. If a decoder fails on
+broken data, that's `'damaged'`, never a crash.
 
 Source: `packages/skate/image.sk8`

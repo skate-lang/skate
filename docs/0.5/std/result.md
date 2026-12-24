@@ -4,16 +4,16 @@ Built in: never imported.
 
 Needs no [grants](../tools/grants.md).
 
-The built-in `Result` type's companion: the abstract [`Error`](#Error) that
-every error type extends.
+The abstract [`Error`](#Error) that every error type extends, for use with the
+built-in `Result` type.
 
 **On this page:** [Errors](#errors)
 
 **All names:** [`Error`](#Error)
 
-`Result`, `ok`, `failure`, `try` and `fail` are built into the
-language ([*Errors*](../language/errors.md)); the error types the
-standard library's own operations give are `@skate.errors`'s.
+`Result`, `ok`, `failure`, `try`, and `fail` are built into the
+language ([*Errors*](../language/errors.md)). The error types that
+the standard library's own operations give are in `@skate.errors`.
 
 ## Errors {#errors}
 
@@ -25,8 +25,8 @@ type Error = {
 }
 ```
 
-What every error is: a type that extends `Error` has a `message`,
-usually a getter worked out from its fields, which says what went
-wrong for a person to read.
+The type that every error extends. It has a `message`, which says
+what went wrong, for a person to read. The `message` is usually a
+getter that's worked out from the error's fields.
 
 Source: `packages/skate/result.sk8`

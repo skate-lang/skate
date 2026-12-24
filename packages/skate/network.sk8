@@ -1,14 +1,15 @@
-//! Addresses on a network: [IpAddress], one type for both IPv4 and
-//! IPv6, so code that keeps or compares addresses (an allowlist, a
-//! database's host, a rate limit's key) needn't know which family a
-//! value is in, and [Cidr], a range of them (`198.51.100.0/24`).
+//! Addresses on a network: [IpAddress] and [Cidr]. An `IpAddress` is
+//! one type for both IPv4 and IPv6, so code that keeps or compares
+//! addresses (an allowlist, a database's host, or a rate limit's key)
+//! doesn't need to know which family a value is in. A `Cidr` is a range
+//! of addresses (`198.51.100.0/24`).
 //! `import @skate.network [IpAddress];`
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
-//! `IpAddress.parse('203.0.113.9')` and `IpAddress.parse('2001:db8::1')`
-//! give an `IpAddress`; `{address}` in a template writes it back in its
-//! one canonical spelling.
+//! `IpAddress.parse('203.0.113.9')` and
+//! `IpAddress.parse('2001:db8::1')` each give an `IpAddress`. In a
+//! template, `{address}` writes it back in its one canonical spelling.
 //!
 //! ## IP addresses {#ip-addresses}
 //!
@@ -20,22 +21,24 @@
 //!
 //! - **`==` compares addresses, not spellings**: `2001:db8::1` and
 //!   `2001:DB8:0:0:0:0:0:1` are equal. `<` and the other orderings put
-//!   every IPv4 address before every IPv6 one, then go in numeric order,
-//!   so `10.0.0.9 < 10.0.0.10`, which comparing the text gets wrong.
+//!   every IPv4 address before every IPv6 one, then go in numeric
+//!   order. So `10.0.0.9 < 10.0.0.10`, which a comparison of the text
+//!   gets wrong.
 //! - **An IPv4-mapped address is an IPv6 address.** `::ffff:192.0.2.1`
-//!   has version `6`, 16 bytes, is written back as `::ffff:192.0.2.1`
-//!   and isn't equal to `192.0.2.1`. The two reach the same host, but
-//!   folding one into the other would make `==` answer a question about
-//!   routing that the text didn't ask, and an allowlist written in one
-//!   family would quietly start matching the other.
-//! - **An `IpAddress` isn't `Data`**: it holds bytes, which JSON has no
-//!   form for, so `Json.encode` refuses a value with one in it (E0416,
-//!   naming the field). Write `` `{address}` `` into a `string` field,
-//!   and read it back with [IpAddress.parse].
-//! - **It needs no capability**: parsing and writing are work on the
+//!   has version `6`, has 16 bytes, is written back as
+//!   `::ffff:192.0.2.1`, and isn't equal to `192.0.2.1`. The two reach
+//!   the same host. But if Skate treated them as one address, `==`
+//!   would answer a question about routing that the text didn't ask,
+//!   and an allowlist written in one family would also match the other
+//!   without saying so.
+//! - **An `IpAddress` isn't `Data`.** It holds bytes, which JSON has no
+//!   form for, so `Json.encode` refuses a value that contains one
+//!   (E0416, which names the field). Write `` `{address}` `` into a
+//!   `string` field, and read it back with [IpAddress.parse].
+//! - **It needs no capability**: parsing and writing work only on the
 //!   text.
 //! - **A request's client is an `IpAddress`**: `request.clientAddress`,
-//!   read behind a list of trusted proxies
+//!   which the server can read behind a list of trusted proxies
 //!   ([*The client's address*](http.md#client-address)).
 //! - **(later):** ports, an address from its bytes, and the IPv4
 //!   address inside a mapped one.
@@ -43,8 +46,8 @@
 //! ## IP ranges {#ip-ranges}
 //!
 //! A [Cidr] is a range of addresses written as CIDR: the first address,
-//! `/`, and how many of its leading bits every address in the range
-//! shares, its prefix length.
+//! `/`, and the prefix length. The prefix length is how many leading
+//! bits every address in the range shares.
 //!
 //! ```sk8
 //! // Whether a client is on the office network.
@@ -59,36 +62,36 @@
 //!
 //! - **A range is written from its first address**: `198.51.100.7/24`
 //!   is refused, and the reason gives the range it's in,
-//!   `198.51.100.0/24`. A bare address is refused too, with its range
-//!   of one, `/32` or `/128`.
+//!   `198.51.100.0/24`. A bare address is refused too, and the reason
+//!   gives the range that holds only that address, `/32` or `/128`.
 //! - **A range holds addresses of its own family only.** `0.0.0.0/0`
-//!   doesn't contain an IPv6 address, and an IPv4 range doesn't contain
-//!   an IPv4-mapped one (`::ffff:192.0.2.1`), as `IpAddress`'s `==`
+//!   doesn't contain an IPv6 address. An IPv4 range doesn't contain an
+//!   IPv4-mapped one (`::ffff:192.0.2.1`), as `==` on an `IpAddress`
 //!   keeps the two apart.
-//! - **`==` compares ranges**, and the orderings put IPv4 ranges first,
-//!   then go by first address, then the wider range first:
+//! - **`==` compares ranges.** The orderings put IPv4 ranges first,
+//!   then go by first address, then put the wider range first:
 //!   `10.0.0.0/8 < 10.0.0.0/16 < 10.1.0.0/16`.
-//! - **A `Cidr` isn't `Data`**, as an `IpAddress` isn't: write
-//!   `` `{range}` `` into a `string` field and read it back with
+//! - **A `Cidr` isn't `Data`**, as an `IpAddress` isn't. Write
+//!   `` `{range}` `` into a `string` field, and read it back with
 //!   [Cidr.parse].
-//! - **[Cidr.containsCidr] asks whether a whole CIDR is inside another**,
-//!   where [Cidr.contains] asks it of one address.
-//! - **(later):** whether two
-//!   overlap, splitting one and going through its addresses.
+//! - **[Cidr.containsCidr] asks whether a whole CIDR is inside
+//!   another.** [Cidr.contains] asks it of one address.
+//! - **(later):** whether two overlap, splitting one, and going through
+//!   its addresses.
 
 import @skate.typing [opaque];
 
-/// An IPv4 or IPv6 address, read and checked. What it holds is its
+/// An IPv4 or IPv6 address, read and checked. It holds the address's
 /// bytes in network order: 4 for IPv4, 16 for IPv6.
 ///
 /// An IPv4-mapped IPv6 address (`::ffff:192.0.2.1`) is an IPv6 address,
 /// as it was written: it isn't equal to `192.0.2.1`, and it's written
-/// back as `::ffff:192.0.2.1`. Treating the two as one would make `==`
+/// back as `::ffff:192.0.2.1`. If the two were one address, `==` would
 /// answer a question about routing that the text didn't ask.
 export type IpAddress = opaque(bytes);
 
-/// Text that isn't an IP address: `reason` says why, and what to write
-/// instead where there's one thing it could have meant.
+/// Text that isn't an IP address: `reason` says why. It also says what
+/// to write instead, when the text could have meant only one thing.
 ///
 /// `kind` says which was asked for: `'address'` from
 /// [IpAddress.parse], `'cidr'` from [Cidr.parse].
@@ -102,85 +105,97 @@ export type InvalidAddress extends Error = {
             : `\`{self.text}\` isn't an IP address: {self.reason}`,
 };
 
-/// `text` read as an IPv4 address, four decimal numbers from 0 to 255
-/// (`192.0.2.1`), or an IPv6 address as RFC 4291 writes it, in either
-/// case, with `::` and an IPv4 tail (`2001:DB8::1`,
-/// `::ffff:192.0.2.1`).
+/// Reads `text` as an IP address. An IPv4 address is four decimal
+/// numbers from 0 to 255 (`192.0.2.1`). An IPv6 address is written as
+/// RFC 4291 says, in either case, and may use `::` and an IPv4 tail
+/// (`2001:DB8::1`, `::ffff:192.0.2.1`).
 ///
-/// **It reads nothing else**, and each refusal is an [InvalidAddress]
-/// whose `reason` says what to write instead: a leading zero
-/// (`010.0.0.1`, which some readers take as octal 8 and others as 10),
-/// a shortened or single-number IPv4 (`127.1`, `2130706433`), hex IPv4
-/// (`0x7f.0.0.1`), spaces, brackets (`[::1]`, a URL's way of writing
-/// it), a port (`192.0.2.1:80`), a range (`10.0.0.0/8`) and a host
-/// name. **A zone (`fe80::1%eth0`) is refused**: it names a network
-/// interface on one machine, so it means nothing anywhere else, and the
-/// reason says to write `fe80::1`.
+/// **It reads nothing else.** Each refusal is an [InvalidAddress] whose
+/// `reason` says what to write instead. It refuses:
+///
+/// - a leading zero (`010.0.0.1`, which some readers take as octal 8
+///   and others as 10);
+/// - a shortened or single-number IPv4 address (`127.1`, `2130706433`);
+/// - a hexadecimal IPv4 address (`0x7f.0.0.1`);
+/// - spaces;
+/// - brackets (`[::1]`, as a URL writes it);
+/// - a port (`192.0.2.1:80`);
+/// - a range (`10.0.0.0/8`);
+/// - a host name;
+/// - **a zone (`fe80::1%eth0`)**, which names a network interface on
+///   one machine, so it means nothing anywhere else. The reason says to
+///   write `fe80::1`.
 export constant IpAddress.parse = (text: string): Result<IpAddress, InvalidAddress> => native;
 
-/// The address as it travels, its wire form: 4 bytes for IPv4, 16 for
-/// IPv6, in network order (`192.0.2.1` is `c0000201`).
+/// The address's bytes in network order, the form it has on the wire: 4
+/// bytes for IPv4, 16 for IPv6 (`192.0.2.1` is `c0000201`).
 export property bytes = (self: IpAddress): bytes => self;
 
-/// `4` or `6`: which family the address is in. A mapped address
+/// Which family the address is in: `4` or `6`. A mapped address
 /// (`::ffff:192.0.2.1`) is `6`.
 export property version = (self: IpAddress): 4 | 6 => (self.bytes.length == 4) ? 4 : 6;
 
-/// IPv4 addresses come before IPv6 ones, and within a family addresses
-/// are in numeric order, so `10.0.0.9 < 10.0.0.10`, which text order
+/// Puts IPv4 addresses before IPv6 ones, and the addresses of one
+/// family in numeric order. So `10.0.0.9 < 10.0.0.10`, which text order
 /// gets wrong.
 export constant @compare = (left: IpAddress, right: IpAddress): Ordering => native;
 
-/// `{address}` in a template writes the canonical text (RFC 5952): IPv4
-/// as four decimal numbers, IPv6 in lowercase with leading zeros
-/// dropped and the longest run of two or more zero groups written `::`
-/// (the first, if two are as long). So
+/// `{address}` in a template writes the canonical text (RFC 5952). IPv4
+/// is four decimal numbers. IPv6 is in lowercase, without leading
+/// zeros, and with the longest run of two or more zero groups written
+/// `::` (the first run, if two are as long). So
 /// `2001:0DB8:0000:0000:0000:0000:0000:0001` is written `2001:db8::1`.
-/// Every spelling of one address is written the same way, and what's
-/// written reads back as the same address. A mapped address keeps its
-/// IPv4 tail: `::ffff:192.0.2.1`.
+/// Every spelling of one address is written the same way, and the text
+/// reads back as the same address. A mapped address keeps its IPv4
+/// tail: `::ffff:192.0.2.1`.
 export constant @toString = (self: IpAddress): string => native;
 
-/// A range of IP addresses, written as CIDR: `198.51.100.0/24` is every
+/// A range of IP addresses, written as CIDR. `198.51.100.0/24` is every
 /// address whose first 24 bits are `198.51.100`'s, and `2001:db8::/32`
-/// every one starting `2001:db8:`. What it holds is the first address's
-/// bytes and the prefix length.
+/// is every address that starts with `2001:db8:`. It holds the first
+/// address's bytes and the prefix length.
 export type Cidr = opaque(bytes);
 
-/// `text` read as a range: an address as [IpAddress.parse] reads it,
-/// `/`, and a prefix length, a whole number from 0 to 32 for IPv4 or to
-/// 128 for IPv6, without leading zeros.
+/// Reads `text` as a range: an address as [IpAddress.parse] reads it,
+/// `/`, and a prefix length. The prefix length is a whole number
+/// without leading zeros, from 0 to 32 for IPv4 or to 128 for IPv6.
 ///
-/// **It reads nothing else**, and each refusal is an [InvalidAddress]
-/// (its `kind` is `'range'`) whose `reason` says what to write instead:
-/// an address with bits set past the prefix (`198.51.100.7/24`, which
-/// is in `198.51.100.0/24`), a bare address (its range of one is
-/// `192.0.2.1/32`, or `/128` for IPv6), a prefix too long for the
-/// family (`10.0.0.0/33`) or with a leading zero (`/08`), and anything
-/// [IpAddress.parse] refuses before the `/`.
+/// **It reads nothing else.** Each refusal is an [InvalidAddress] (its
+/// `kind` is `'range'`) whose `reason` says what to write instead. It
+/// refuses:
+///
+/// - an address with bits set past the prefix (`198.51.100.7/24`, which
+///   is in `198.51.100.0/24`);
+/// - a bare address (the range that holds only that address is
+///   `192.0.2.1/32`, or `/128` for IPv6);
+/// - a prefix that's too long for the family (`10.0.0.0/33`), or has a
+///   leading zero (`/08`);
+/// - anything before the `/` that [IpAddress.parse] refuses.
 export constant Cidr.parse = (text: string): Result<Cidr, InvalidAddress> => native;
 
-/// The range `address` is in, of `ipv4Bits` for an IPv4 address and
-/// `ipv6Bits` for an IPv6 one: by default the address alone for IPv4,
-/// and its `/64` for IPv6, since a client is usually given a whole `/64`
-/// and can move between its addresses at will. A number of bits past
-/// the family's (33 for IPv4, 129 for IPv6) panics.
+/// The range that `address` is in, with a prefix of `ipv4Bits` for an
+/// IPv4 address and `ipv6Bits` for an IPv6 one. By default, that's the
+/// address alone for IPv4, and its `/64` for IPv6, because a client is
+/// usually given a whole `/64` and can move between its addresses at
+/// will. More bits than the family has (33 for IPv4, 129 for IPv6)
+/// panics.
 export constant Cidr.fromAddress = (
     address: IpAddress,
     ipv4Bits: integer = 32,
     ipv6Bits: integer = 64,
 ): Cidr => native;
 
-/// Whether `address` is in this range: the same family, and the same
-/// first `prefixLength` bits. An IPv4 range never contains an IPv6
-/// address, an IPv4-mapped one (`::ffff:192.0.2.1`) included.
+/// Whether `address` is in this range: it has the same family, and the
+/// same first `prefixLength` bits. An IPv4 range never contains an IPv6
+/// address, not even an IPv4-mapped one (`::ffff:192.0.2.1`).
 export constant contains = (self: Cidr, address: IpAddress): boolean => native;
 
-/// Whether every address of `other` is in this one: the same family, a
-/// prefix at least as long, and its first address inside this one. A
-/// CIDR contains itself; one that only overlaps isn't contained
-/// (`10.0.0.0/8` doesn't contain `0.0.0.0/0`), and one of the other
-/// family never is. [Cidr.contains] asks the same of one address.
+/// Whether every address of `other` is in this range. That's so when
+/// the two have the same family, `other`'s prefix is at least as long,
+/// and its first address is inside this range. A CIDR contains itself.
+/// A range that only overlaps isn't contained (`10.0.0.0/8` doesn't
+/// contain `0.0.0.0/0`), and a range of the other family never is.
+/// [Cidr.contains] asks the same of one address.
 export constant containsCidr = (self: Cidr, other: Cidr): boolean => native;
 
 /// The range's first address: `10.0.0.0` for `10.0.0.0/8`.
@@ -190,16 +205,16 @@ export property address = (self: Cidr): IpAddress => native;
 /// `10.0.0.0/8`.
 export property prefixLength = (self: Cidr): integer => native;
 
-/// IPv4 ranges come before IPv6 ones; within a family, ranges are in
-/// order of their first address, and of two with the same first
-/// address the wider comes first: `10.0.0.0/8 < 10.0.0.0/16`.
+/// Puts IPv4 ranges before IPv6 ones, and the ranges of one family in
+/// order of their first address. Of two ranges with the same first
+/// address, the wider comes first: `10.0.0.0/8 < 10.0.0.0/16`.
 export constant @compare = (left: Cidr, right: Cidr): Ordering => compareRanges(left, right);
 
-// The order `@compare` gives, for which the hook's own native name,
-// shared with `IpAddress`'s, is taken.
+// The order that `@compare` gives. It's a function of its own because
+// `IpAddress`'s `@compare` already uses the hook's native name.
 constant compareRanges = (left: Cidr, right: Cidr): Ordering => native;
 
 /// `{range}` in a template writes the first address in its canonical
-/// text, `/` and the prefix length: `2001:db8::/32`. What's written
-/// reads back as the same range.
+/// text, `/`, and the prefix length: `2001:db8::/32`. The text reads
+/// back as the same range.
 export constant @toString = (self: Cidr): string => `{self.address}/{self.prefixLength}`;

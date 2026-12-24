@@ -4,8 +4,8 @@ Built in: never imported.
 
 Needs no [grants](../tools/grants.md).
 
-Iterators: the `self` functions of `Iterator<$Item>`, items given one
-at a time, in order, such as a map's `keys`.
+Iterators: the `self` functions of `Iterator<$Item>`, which gives
+items one at a time, in order, as a map's `keys` does.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
@@ -22,6 +22,7 @@ at a time, in order, such as a map's `keys`.
 constant toArray = (self: Iterator<$Item>): $Item[]
 ```
 
-The items left, in order, as an array: `prices.keys.toArray()`.
+The items that are left, in order, as an array:
+`prices.keys.toArray()`.
 
 Source: `packages/skate/iterator.sk8`

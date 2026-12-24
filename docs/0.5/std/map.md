@@ -4,16 +4,17 @@ Built in: never imported.
 
 Needs no [grants](../tools/grants.md).
 
-Maps: the `self` functions of `Map<$Key, $Value>`, entries looked up
-by key, kept in the order they were added.
+Maps: the `self` functions of `Map<$Key, $Value>`. A map holds
+entries that you look up by key, in the order they were added.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
 **All names:** [`Map.has`](#Map.has) · [`Map.keys`](#Map.keys) · [`Map.length`](#Map.length) · [`Map.remove`](#Map.remove) · [`Map.set`](#Map.set) · [`Map.values`](#Map.values)
 
-`Map(…)`, `map[key]`, `map.lookup(key)` and `for` are built into the
-language ([*Collections and lookup*](../language/collections.md)).
-`set` and `remove` take a `mutable` map.
+`Map(…)`, `map[key]`, `map.lookup(key)`, and `for` are built into
+the language
+([*Collections and lookup*](../language/collections.md)). `set` and
+`remove` take a `mutable` map.
 
 ## Functions and constants {#functions-and-constants}
 

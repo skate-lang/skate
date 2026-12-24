@@ -25,31 +25,32 @@ import @skate.test [
 Needs each path in [`test`](#test)'s `files` in
 [`[files] read` or `write`](../tools/grants.md#files).
 
-Writing tests in `*.test.sk8` files: [`test`](#test), [`describe`](#describe) and the
-assertions, and the stand-ins a test uses for the network, the
-clock, programs and channels.
+Writing tests in `*.test.sk8` files: [`test`](#test), [`describe`](#describe), the
+assertions, and the stand-ins that a test uses for the network, the
+clock, programs, and channels.
 `import @skate.test [describe, test, assertEqual];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants)
 
 **All names:** [`EventStreamClient`](#EventStreamClient) · [`LogEntry`](#LogEntry) · [`WebSocketClient`](#WebSocketClient) · [`advanceTime`](#advanceTime) · [`assert`](#assert) · [`assertEqual`](#assertEqual) · [`close` (EventStreamClient)](#EventStreamClient.close) · [`close` (WebSocketClient)](#WebSocketClient.close) · [`closed` (EventStreamClient)](#EventStreamClient.closed) · [`closed` (WebSocketClient)](#WebSocketClient.closed) · [`connectEventStream`](#connectEventStream) · [`connectWebSocket`](#connectWebSocket) · [`createResponse`](#createResponse) · [`describe`](#describe) · [`intercept`](#intercept) · [`interceptChannels`](#interceptChannels) · [`interceptCommand`](#interceptCommand) · [`loseMessages`](#loseMessages) · [`readLog`](#readLog) · [`readRequests`](#readRequests) · [`received` (EventStreamClient)](#EventStreamClient.received) · [`received` (WebSocketClient)](#WebSocketClient.received) · [`receivedBytes`](#WebSocketClient.receivedBytes) · [`response` (EventStreamClient)](#EventStreamClient.response) · [`response` (WebSocketClient)](#WebSocketClient.response) · [`sendBytes`](#WebSocketClient.sendBytes) · [`sendText`](#WebSocketClient.sendText) · [`test`](#test)
 
-How test files are found and run is in
-[*Test files*](../language/files-and-imports.md#test-files), and the
-command that runs them is [`skate test`](../tools/test.md).
+[*Test files*](../language/files-and-imports.md#test-files) says how
+test files are found and run. The command that runs them is
+[`skate test`](../tools/test.md).
 
 ## Recipes {#recipes}
 
 #### Calling the app {#calling-the-app}
 
-A test calls the app's functions the way the server does, with a
-context of its own: `app.onRequest(request, createResponse(), mine)`
-and `app.onStart(mine)`. It builds its request with
-[`@skate.http.Request.create`](http.md#Request.create), as a program builds one to send:
+A test calls the app's functions as the server does, with a context
+of its own: `app.onRequest(request, createResponse(), mine)` and
+`app.onStart(mine)`. It builds its request with
+[`@skate.http.Request.create`](http.md#Request.create), as a program builds one to send.
 `Request.create('GET', '/users?page=2')` takes the path apart as the
-server does (a `query`, headers and a body are optional parameters).
-[`createResponse`](#createResponse) gives the seed response with the server's defaults.
-`onRequest` returns its response, so the test reads it directly:
+server does (a `query`, headers, and a body are optional
+parameters). [`createResponse`](#createResponse) gives the seed response with the
+server's defaults. `onRequest` returns its response, so the test
+reads it directly:
 
 ```sk8
 import @skate.http [Application, Request, Response];
@@ -68,30 +69,32 @@ test('says hello', () => {
 [`readLog`](#readLog) gives what the code has logged so far, oldest first, as
 [`LogEntry`](#LogEntry) records (`level`, and `message` as written):
 `assertEqual(readLog().map((e) => e.message), ['read 3 entries'])`.
-A test reads its log there rather than through a logger it passes
-in, since a logger that kept entries would need state Skate programs
-don't have; a `Log` that does nothing is easy to write if a test
-wants silence. Under `skate test`, each test's entries are kept,
-every level whatever `skate.toml` says, and a failing test's report
-shows them under its failure (`--format=json` lists them per test);
-a passing test's stay out of the way.
+A test reads its log there, not through a logger that it passes in,
+because a logger that kept entries would need state that Skate
+programs don't have. If a test wants silence, a `Log` that does
+nothing is easy to write.
+
+`skate test` keeps each test's entries, at every level, whatever
+`skate.toml` says. A failing test's report shows them under its
+failure (`--format=json` lists them for each test). A passing test's
+entries aren't shown there.
 
 #### The files a test starts with {#files}
 
-**A test declares the files its world starts with**, and the runner
-puts them in the folder before the body runs, as a deployment puts
+**A test declares the files that its folder starts with.** The
+runner puts them there before the body runs, as a deployment puts
 files in place: `test('makes a thumbnail', files = Map({
 'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { …
-})`. That's how a test gets a file the program may only read
-(`[files] read`), which the program can't make.
+})`. That's how a test gets a file that the program may only read
+(`[files] read`), because the program can't make it.
 
-**Nothing the program can call gets round `[files]`**: the body and
+**Nothing that the program can call avoids `[files]`.** The body and
 everything it calls run under the grants as they are, so code that
 writes into a read-only folder is refused in a test exactly as in
 production. A declared path must be relative, inside the folder (no
-`..`, no `/` at either end) and one `[files]` lets the code under
-test open; otherwise the test fails before its body runs, saying
-which rule and what to write.
+`..`, and no `/` at either end), and one that `[files]` lets the
+code under test open. Otherwise, the test fails before its body
+runs, and says which rule was broken and what to write.
 
 ## Types {#types}
 
@@ -104,8 +107,8 @@ type LogEntry = {
 }
 ```
 
-One entry the program logged: its level, and the message as it was
-written, before the log escaped it.
+One entry that the program logged: its level, and the message as the
+program wrote it, before the log escaped it.
 
 ### WebSocketClient {#WebSocketClient}
 
@@ -121,7 +124,7 @@ The client's end of a WebSocket connection, from [`connectWebSocket`](#connectWe
 property response = (self: WebSocketClient): Response
 ```
 
-What the app answered the handshake with: the 101, or the refusal.
+The app's answer to the handshake: the 101, or the refusal.
 
 #### sendText {#WebSocketClient.sendText}
 
@@ -145,7 +148,7 @@ Sends `data` as a binary message from the client.
 property received = (self: WebSocketClient): string[]
 ```
 
-Every text message the server sent so far, oldest first.
+Every text message the server has sent so far, oldest first.
 
 #### receivedBytes {#WebSocketClient.receivedBytes}
 
@@ -153,7 +156,7 @@ Every text message the server sent so far, oldest first.
 property receivedBytes = (self: WebSocketClient): bytes[]
 ```
 
-Every binary message the server sent so far, oldest first: the
+Every binary message the server has sent so far, oldest first: the
 counterpart of `received`, as `sendBytes` is of `sendText`.
 
 #### close {#WebSocketClient.close}
@@ -162,8 +165,8 @@ counterpart of `received`, as `sendBytes` is of `sendText`.
 constant close = (self: WebSocketClient, code: integer = CloseCode.normal, reason: string = ''): void
 ```
 
-Closes the connection from the client's side, and the handler's
-`onClose` is told `code` and `reason`. Closing again does nothing.
+Closes the connection from the client's side. The handler's
+`onClose` gets `code` and `reason`. Closing again does nothing.
 
 #### closed {#WebSocketClient.closed}
 
@@ -187,8 +190,7 @@ The browser's end of an event stream, from [`connectEventStream`](#connectEventS
 property response = (self: EventStreamClient): Response
 ```
 
-What the app answered with: the stream's 200, or what it answered
-instead.
+The app's answer: the stream's 200, or what it answered instead.
 
 #### received {#EventStreamClient.received}
 
@@ -196,8 +198,8 @@ instead.
 property received = (self: EventStreamClient): string[]
 ```
 
-The data of every message the server sent so far, oldest first, as
-the browser's `onmessage` would be given it.
+The data of every message the server has sent so far, oldest first,
+as the browser's `onmessage` would get it.
 
 #### close {#EventStreamClient.close}
 
@@ -205,8 +207,8 @@ the browser's `onmessage` would be given it.
 constant close = (self: EventStreamClient): void
 ```
 
-Closes the stream from the client's side, as a closed tab does, and
-the handler's `onClose` runs. Closing again does nothing.
+Closes the stream from the client's side, as closing a browser tab
+does, and runs the handler's `onClose`. Closing again does nothing.
 
 #### closed {#EventStreamClient.closed}
 
@@ -233,15 +235,15 @@ Groups the tests `body` declares under `name`:
 constant test = (name: string, body: () => void, files: Map<string, EmbeddedFile> = Map()): void
 ```
 
-Runs `body` as a test named `name`, as a run of its own, in a fresh,
-empty folder of its own where relative paths start. Every folder
-`skate.toml`'s `[files]` lists is in it, empty, and so is each of
-`files`, placed by the runner before `body` runs, as a deployment puts
-files in place: `test('makes a thumbnail', files = Map({
-'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { … })`.
-A path is relative to the folder, and must be one `[files]` lets the
-code under test open; `body` runs under the grants as they are, so a
-file it may only read, it can't write.
+Runs `body` as a test named `name`. The test is a run of its own, in
+a new, empty folder of its own where relative paths start. The
+runner puts every folder that `skate.toml`'s `[files]` lists in it,
+empty, and then each of `files`, before `body` runs, as a deployment
+puts files in place: `test('makes a thumbnail', files = Map({
+'photos/cat.png': embedFile('test/fixtures/cat.png') }), () => { …
+})`. A path is relative to the folder, and must be one that
+`[files]` lets the code under test open. `body` runs under the
+grants as they are, so it can't write a file that it may only read.
 
 ### assert {#assert}
 
@@ -249,11 +251,12 @@ file it may only read, it can't write.
 constant assert = (condition: boolean): void
 ```
 
-Fails the test when `condition` is `false`, and says only that: to
-see what the values were, use [`assertEqual`](#assertEqual). It doesn't look inside
-its condition, so evaluating it anywhere else would behave the same.
-A failed assertion panics and fails that test; the others still run,
-and the report shows its trace.
+Fails the test when `condition` is `false`, and says only that. To
+see what the values were, use [`assertEqual`](#assertEqual). `assert` doesn't look
+inside its condition, so evaluating the condition anywhere else
+would behave the same. A failed assertion panics and fails that
+test. The others still run, and the report shows the assertion's
+trace.
 
 ### assertEqual {#assertEqual}
 
@@ -261,8 +264,8 @@ and the report shows its trace.
 constant assertEqual = (actual: $Value, expected: $Value): void
 ```
 
-Fails the test when `actual` isn't `expected`, showing both and, for
-records, the fields that differ.
+Fails the test when `actual` isn't equal to `expected`. It shows
+both and, for records, the fields that differ.
 
 ### createResponse {#createResponse}
 
@@ -270,8 +273,8 @@ records, the fields that differ.
 constant createResponse = (): Response
 ```
 
-The seed response the server would hand `onRequest`, carrying the
-same defaults, so a test and the server reach one by the same route.
+The seed response that the server would give `onRequest`, with the
+same defaults. A test and the server get it in the same way.
 
 ### readLog {#readLog}
 
@@ -279,10 +282,10 @@ same defaults, so a test and the server reach one by the same route.
 constant readLog = (): LogEntry[]
 ```
 
-Every entry this test has logged so far, oldest first, at every level
-whatever `skate.toml` says. A test reads what its code logged here
-rather than through a logger of its own, since a logger that kept
-entries would need state Skate programs don't have.
+Every entry this test has logged so far, oldest first, at every
+level, whatever `skate.toml` says. A test reads what its code logged
+here, not through a logger of its own, because a logger that kept
+entries would need state that Skate programs don't have.
 
 ### intercept {#intercept}
 
@@ -290,12 +293,13 @@ entries would need state Skate programs don't have.
 constant intercept = (client: HttpClient, handler: (request: Request, response: Response) => Response): void
 ```
 
-Answers `client`'s requests with `handler` for the rest of this test,
-instead of the network: the handler gets each request as it would have
-been sent (the client's headers added, the URL the client's
-destination) and a fresh response, and returns the reply, as a route
-does. Under `skate test` a client that isn't intercepted refuses to
-send, so a test never reaches a real service by accident.
+Answers `client`'s requests with `handler` for the rest of this
+test, instead of the network. The handler gets each request as it
+would have been sent (with the client's headers added, and the
+client's destination as its URL) and a fresh response. It returns
+the reply, as a route does. Under `skate test`, a client that isn't
+intercepted refuses to send, so a test never reaches a real service
+by accident.
 
 ### interceptCommand {#interceptCommand}
 
@@ -304,12 +308,13 @@ constant interceptCommand = (command: Command, handler: (arguments: string[], in
 ```
 
 Answers `command`'s runs with `handler` for the rest of this test,
-instead of a program: the handler gets the arguments the program would
-(the command's `fixedArguments`, then the run's), its input, and the
-folder it would start in, after the checks a run makes first (an
-argument holding a NUL, a `directory` `[files]` doesn't grant), and
-returns what `run` returns, so a test can answer with an `ExitError`
-as well as a `CommandOutput`. Under `skate test` a command that isn't
+instead of a program. The handler gets the arguments that the
+program would get (the command's `fixedArguments`, then the run's),
+its input, and the folder it would start in. The checks that a run
+makes come first (an argument that holds a NUL, or a `directory`
+that `[files]` doesn't grant). The handler returns what `run`
+returns, so a test can answer with an `ExitError` as well as a
+`CommandOutput`. Under `skate test`, a command that isn't
 intercepted refuses to run, so a test never starts a program by
 accident.
 
@@ -319,8 +324,9 @@ accident.
 constant readRequests = (): Request[]
 ```
 
-Every request this test sent through an intercepted client, oldest
-first, as it was sent: what a test checks a call was made with.
+Every request that this test sent through an intercepted client,
+oldest first, as it was sent. A test uses it to check what a call
+was made with.
 
 ### advanceTime {#advanceTime}
 
@@ -328,12 +334,12 @@ first, as it was sent: what a test checks a call was made with.
 constant advanceTime = (by: Duration): void
 ```
 
-Moves this test's clock forward by `by`, running every timer that
+Moves this test's clock forward by `by`. It runs every timer that
 comes due on the way, in order, each as a run of its own at its own
-time: a timer that sets itself again runs as often as the span covers.
-`Timestamp.now()` follows the test's clock once this is called; a test
-that never calls it sees the real time. A timer that's due already
-runs at `advanceTime(Duration.fromSeconds(0))`.
+time. A timer that sets itself again runs as often as `by` covers.
+`Timestamp.now()` follows the test's clock once a test calls this,
+and a test that never calls it sees the real time. To run a timer
+that's due already, call `advanceTime(Duration.fromSeconds(0))`.
 
 ### connectWebSocket {#connectWebSocket}
 
@@ -342,19 +348,24 @@ constant connectWebSocket = (application: Application<$Context>, request: Reques
 ```
 
 A WebSocket connection to `application`, with no network and no
-server: `request` is sent to its `onRequest` as a handshake (the
-handshake's headers are added; give it `origin` and `host` to test
-what `upgrade` checks), and if it upgrades, the connection opens and
-its handler's `onOpen` has run when this returns. Each `sendText` or
-`sendBytes` runs the handler's function there and then, as a run of
-its own, so what it sent is in `received` (or `receivedBytes`) on
-the next line. What was sent to the connection from elsewhere (a
-group's send, another connection's run) is read when the test next
-uses the client, and a close sent that way closes it then, running
-`onClose`: a client the test leaves alone isn't reading, and falls
-behind as a slow one would. The profile's
-`[websockets]` limits apply, and close it with the codes the server
-uses. A failure in a function is logged, as the server logs it.
+server. `request` is sent to its `onRequest` as a handshake. The
+handshake's headers are added; to test what `upgrade` checks, give
+the request `origin` and `host`. If the application upgrades, the
+connection is open and its handler's `onOpen` has run when this
+returns.
+
+Each `sendText` or `sendBytes` runs the handler's function at once,
+as a run of its own, so what the handler sent is in `received` (or
+`receivedBytes`) on the next line. A message can also be sent to the
+connection from elsewhere (a group's send, or another connection's
+run). The client reads it when the test next uses the client. A
+close sent that way closes the connection then, and runs `onClose`.
+A client that the test leaves alone isn't reading, so it falls
+behind as a slow one would.
+
+The profile's `[websockets]` limits apply, and close the connection
+with the codes that the server uses. A failure in a function is
+logged, as the server logs it.
 
 ### connectEventStream {#connectEventStream}
 
@@ -362,17 +373,20 @@ uses. A failure in a function is logged, as the server logs it.
 constant connectEventStream = (application: Application<$Context>, request: Request): EventStreamClient
 ```
 
-An event stream from `application`, read as a browser's `EventSource`
-reads one, with no network and no server: `request` is sent to its
-`onRequest`, and if it answers with `setEventStream`, the stream opens
-and its handler's `onOpen` has run when this returns. What was sent to
-the stream (by `onOpen`, a group, another connection's run) is read
-when the test next uses the client, written in the stream's format
-and read back as the browser reads it, and an end sent that way ends
-it then, running `onClose`: a client the test leaves alone isn't
-reading, and falls behind as a slow one would. The profile's
-`[eventStreams]` limits apply. A failure in a function is logged, as
-the server logs it.
+An event stream from `application`, read as a browser's
+`EventSource` reads one, with no network and no server. `request` is
+sent to its `onRequest`. If that answers with `setEventStream`, the
+stream is open and its handler's `onOpen` has run when this returns.
+
+What was sent to the stream (by `onOpen`, a group, or another
+connection's run) is read when the test next uses the client. It's
+written in the stream's format, and read back as the browser reads
+it. An end sent that way ends the stream then, and runs `onClose`. A
+client that the test leaves alone isn't reading, so it falls behind
+as a slow one would.
+
+The profile's `[eventStreams]` limits apply. A failure in a function
+is logged, as the server logs it.
 
 ### interceptChannels {#interceptChannels}
 
@@ -380,13 +394,15 @@ the server logs it.
 constant interceptChannels = (): void
 ```
 
-For the rest of this test, a publish to any channel runs this test's
-subscriber to it here, as a run of its own: on a Redis at once, before
-`publish` returns, with nothing sent; on Postgres when the database
-delivers it, at once outside a transaction and at commit inside one,
-since the publish goes through the database. Without it, `subscribe`
-and `publish` panic under `skate test`, so a test never reaches a
-real server by accident.
+Runs this test's subscriber here when code publishes to a channel,
+for the rest of this test. This covers every channel, and each
+message is a run of its own. On Redis, the subscriber runs at once,
+before `publish` returns, and nothing is sent. On Postgres, the
+publish goes through the database, so the subscriber runs when the
+database delivers the message: at once outside a transaction, and at
+commit inside one. If a test doesn't call this, `subscribe` and
+`publish` panic under `skate test`, so a test never reaches a real
+server by accident.
 
 ### loseMessages {#loseMessages}
 
@@ -394,9 +410,9 @@ real server by accident.
 constant loseMessages = (channel: Channel): void
 ```
 
-Runs the `onMissed` of this test's subscription to `channel`, at once,
-as a run of its own, as a lost connection or a process falling behind
-would: the function that matters most on a bad day is otherwise the
-one no test runs.
+Runs the `onMissed` of this test's subscription to `channel`, at
+once, as a run of its own, as a lost connection or a process that
+falls behind would. Without this, no test would run that function,
+and it matters most when something goes wrong.
 
 Source: `packages/skate/test.sk8`

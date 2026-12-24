@@ -11,12 +11,12 @@ of one type: `entries.map((entry) => entry.title)`.
 
 **All names:** [`$Item[].enumerate`](#$Item[].enumerate) · [`$Item[].every`](#$Item[].every) · [`$Item[].filter`](#$Item[].filter) · [`$Item[].find`](#$Item[].find) · [`$Item[].findIndex`](#$Item[].findIndex) · [`$Item[].has`](#$Item[].has) · [`$Item[].indexOf`](#$Item[].indexOf) · [`$Item[].insert`](#$Item[].insert) · [`$Item[].lastIndexOf`](#$Item[].lastIndexOf) · [`$Item[].length`](#$Item[].length) · [`$Item[].map`](#$Item[].map) · [`$Item[].pop`](#$Item[].pop) · [`$Item[].push`](#$Item[].push) · [`$Item[].reduce`](#$Item[].reduce) · [`$Item[].remove`](#$Item[].remove) · [`$Item[].shift`](#$Item[].shift) · [`$Item[].slice`](#$Item[].slice) · [`$Item[].some`](#$Item[].some) · [`$Item[].sort`](#$Item[].sort) · [`$Item[].tryMap`](#$Item[].tryMap) · [`string[].join`](#string[].join)
 
-Literals, `items[index]`, spreads and `for` are built into the
+Literals, `items[index]`, spreads, and `for` are built into the
 language ([*Collections and lookup*](../language/collections.md)).
-The functions that change an array in place (`push`, `pop`, `shift`,
-`insert` and `remove`) take a `mutable` one; every other function,
-`sort` among them, gives back a new array, or another value, and
-leaves it as it was.
+`push`, `pop`, `shift`, `insert`, and `remove` change an array in
+place, so they take a `mutable` one. Every other function, `sort`
+included, returns a new array or another value, and leaves the array
+as it was.
 
 ## Functions and constants {#functions-and-constants}
 
@@ -50,7 +50,7 @@ The items `keep` returns `true` for, in order.
 constant reduce = (self: $Item[], combine: (total: $Total, item: $Item) => $Total, initial: $Total): $Total
 ```
 
-The items combined from the first, starting with `initial`:
+The items combined in order, starting with `initial`:
 `prices.reduce((total, price) => total + price, 0)`.
 
 ### $Item[].enumerate {#$Item[].enumerate}
@@ -126,7 +126,7 @@ Whether `test` returns `true` for every item (`true` when empty).
 constant tryMap = (self: $Item[], transform: (item: $Item) => Result<$Result, $Error>): Result<$Result[], $Error>
 ```
 
-Each item transformed, stopping at the first failure, which is the
+Each item transformed. The first failure stops this, and is the
 result: `try ids.tryMap((id) => readEntry(id))`.
 
 ### string[].join {#string[].join}
@@ -145,7 +145,8 @@ constant slice = (self: $Item[], start: integer, end: integer = self.length): $I
 ```
 
 The items from `start` up to (not including) `end`, as a new array.
-An `end` past the last item stops there; a negative index panics.
+An `end` past the last item stops there, and a negative index
+panics.
 
 ### $Item[].sort {#$Item[].sort}
 
@@ -153,11 +154,11 @@ An `end` past the last item stops there; a negative index panics.
 constant sort = (self: $Item[], compare: ((a: $Item, b: $Item) => Ordering) | null = null): $Item[]
 ```
 
-The items in order, as a new array, keeping equal items in their
-order. The array itself is left as it was, so sorting a binding is
-`items = items.sort()`. Numbers and strings sort on their own;
-anything else needs `compare`, saying whether `a` comes before `b`:
-`products.sort((a, b) => a.price.compare(b.price))`.
+The items in order, as a new array. Equal items keep their order.
+The array itself is left as it was, so to sort a binding, write
+`items = items.sort()`. Numbers and strings sort on their own.
+Anything else needs `compare`, which says whether `a` comes before
+`b`: `products.sort((a, b) => a.price.compare(b.price))`.
 
 ### $Item[].push {#$Item[].push}
 
@@ -173,7 +174,7 @@ Adds an item at the end.
 constant pop = (self: mutable $Item[]): $Item | null
 ```
 
-Takes the last item out, or `null` when there's none.
+Takes the last item out and returns it, or `null` when there's none.
 
 ### $Item[].shift {#$Item[].shift}
 
@@ -181,7 +182,8 @@ Takes the last item out, or `null` when there's none.
 constant shift = (self: mutable $Item[]): $Item | null
 ```
 
-Takes the first item out, or `null` when there's none.
+Takes the first item out and returns it, or `null` when there's
+none.
 
 ### $Item[].insert {#$Item[].insert}
 
@@ -189,8 +191,8 @@ Takes the first item out, or `null` when there's none.
 constant insert = (self: mutable $Item[], index: integer, item: $Item): void
 ```
 
-Adds an item before `index` (`length` adds it at the end); panics
-past the end.
+Adds an item before `index` (`length` adds it at the end). An index
+past the end panics.
 
 ### $Item[].remove {#$Item[].remove}
 
@@ -198,6 +200,7 @@ past the end.
 constant remove = (self: mutable $Item[], index: integer): $Item
 ```
 
-Takes the item at `index` out and gives it back; panics past the end.
+Takes the item at `index` out and returns it. An index past the end
+panics.
 
 Source: `packages/skate/array.sk8`

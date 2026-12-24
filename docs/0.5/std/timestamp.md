@@ -6,8 +6,8 @@ import @skate.timestamp [Timestamp, Duration];
 
 Needs no [grants](../tools/grants.md).
 
-Points in time and spans of it: [`Timestamp`](#Timestamp), an instant on the UTC
-timeline, and [`Duration`](#Duration), a length of time.
+Points in time and spans of time: a [`Timestamp`](#Timestamp) is an instant on the
+UTC timeline, and a [`Duration`](#Duration) is a length of time.
 `import @skate.timestamp [Duration, Timestamp];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types)
@@ -15,24 +15,24 @@ timeline, and [`Duration`](#Duration), a length of time.
 **All names:** [`@add(Duration,Duration)`](#@add(Duration,Duration)) · [`@add(Timestamp,Duration)`](#@add(Timestamp,Duration)) · [`@compare(Duration,Duration)`](#@compare(Duration,Duration)) · [`@compare(Timestamp,Timestamp)`](#@compare(Timestamp,Timestamp)) · [`@multiply(Duration,integer)`](#@multiply(Duration,integer)) · [`@negate(Duration)`](#@negate(Duration)) · [`@subtract(Duration,Duration)`](#@subtract(Duration,Duration)) · [`@subtract(Timestamp,Duration)`](#@subtract(Timestamp,Duration)) · [`@subtract(Timestamp,Timestamp)`](#@subtract(Timestamp,Timestamp)) · [`@toString(Duration)`](#@toString(Duration)) · [`@toString(Timestamp)`](#@toString(Timestamp)) · [`Duration`](#Duration) · [`Duration.fromDays`](#Duration.fromDays) · [`Duration.fromHours`](#Duration.fromHours) · [`Duration.fromMilliseconds`](#Duration.fromMilliseconds) · [`Duration.fromMinutes`](#Duration.fromMinutes) · [`Duration.fromSeconds`](#Duration.fromSeconds) · [`Duration.parse`](#Duration.parse) · [`Timestamp`](#Timestamp) · [`Timestamp.fromMicroseconds`](#Timestamp.fromMicroseconds) · [`Timestamp.fromMilliseconds`](#Timestamp.fromMilliseconds) · [`Timestamp.fromSeconds`](#Timestamp.fromSeconds) · [`Timestamp.now`](#Timestamp.now) · [`Timestamp.parse`](#Timestamp.parse) · [`toDays`](#Duration.toDays) · [`toHours`](#Duration.toHours) · [`toIso` (Duration)](#Duration.toIso) · [`toIso` (Timestamp)](#Timestamp.toIso) · [`toMicroseconds`](#Timestamp.toMicroseconds) · [`toMilliseconds` (Duration)](#Duration.toMilliseconds) · [`toMilliseconds` (Timestamp)](#Timestamp.toMilliseconds) · [`toMinutes`](#Duration.toMinutes) · [`toSeconds` (Duration)](#Duration.toSeconds) · [`toSeconds` (Timestamp)](#Timestamp.toSeconds)
 
 What a `Timestamp` holds is hidden: microseconds since the Unix
-epoch in an `s64`, which is Postgres's precision, so a `timestamptz`
-column round trips exactly, and ±292,000 years of range. Because it
-is hidden, the number is not a `Timestamp` and a `Timestamp` is not
-the number: they can't be mixed up with a count of anything, and the
-only ways to make one are the functions below. A `Duration` holds
+epoch, in an `s64`. That's Postgres's precision, so a `timestamptz`
+column round trips exactly, and the range is ±292,000 years. Because
+it's hidden, the number is not a `Timestamp` and a `Timestamp` is
+not the number. You can't mix one up with a count of anything, and
+only the functions below can make one. A `Duration` holds
 microseconds too, so `later - earlier` is exact.
 
 There are no time zones, no calendar arithmetic (adding a month,
-showing a local time) and no `format(pattern)` yet: those come
-together, since formatting a date without a zone is half a feature.
+showing a local time), and no `format(pattern)` yet. Those come
+together, because formatting a date is incomplete without a zone.
 
 ## Recipes {#recipes}
 
 #### Instants and spans together {#arithmetic}
 
 `instant + span` and `instant - span` give a `Timestamp`, and
-`later - earlier` gives a `Duration`; spans add, subtract, negate
-(`-span`), multiply by an `integer` and compare, and instants compare
+`later - earlier` gives a `Duration`. Spans add, subtract, negate
+(`-span`), multiply by an `integer`, and compare. Instants compare
 with `<` and `>`. Overflow panics, as for any integer.
 
 ```sk8
@@ -44,44 +44,51 @@ assert(end - start == Duration.fromHours(1) + Duration.fromMinutes(30));
 assert(start < end);
 ```
 
-**On a JSON wire both are RFC 3339 and ISO 8601 text**, not the
-number they hold: `Json.encode(order)` writes
-`"2026-11-02T01:39:35.664102Z"` for a `Timestamp` field, and `{t}` in
-a template writes `toIso()`, as `{span}` does for a `Duration`.
+**In JSON, both are RFC 3339 and ISO 8601 text**, not the number
+they hold: `Json.encode(order)` writes
+`"2026-11-02T01:39:35.664102Z"` for a `Timestamp` field. In a
+template, `{t}` writes `toIso()`, as `{span}` does for a `Duration`.
 
 #### A span as text {#duration-text}
 
-**A span as text is read in exactly two forms, and nothing else**:
-by [`Duration.parse`](#Duration.parse), by a `Duration` field in JSON, and by a
-`Duration` in `skate.toml` (a profile parameter, or a setting such as
-a timeout).
+**A span as text is read in exactly two forms, and nothing else.**
+That's so for [`Duration.parse`](#Duration.parse), for a `Duration` field in JSON, and
+for a `Duration` in `skate.toml` (a profile parameter, or a setting
+such as a timeout).
 
-1. **The short form:** an optional `-`, then one or more parts, each
-   a whole number followed by a unit, with nothing between: `14d`,
-   `36h`, `1h30m`, `250ms`, `-5m`, `0s`. The units are `d` (24
-   hours), `h`, `m` (minutes), `s` and `ms`; they go from largest to
-   smallest and each appears at most once. A number has no leading
-   zeros (`0` alone is fine), no fraction and no sign of its own.
+1. **The short form:** an optional `-`, then one or more parts, with
+   nothing between them: `14d`, `36h`, `1h30m`, `250ms`, `-5m`,
+   `0s`. Each part is a whole number followed by a unit. The units
+   are `d` (24 hours), `h`, `m` (minutes), `s`, and `ms`. They go
+   from largest to smallest, and each appears at most once. A number
+   has no leading zeros (`0` alone is fine), no fraction, and no
+   sign of its own.
 2. **ISO 8601, exact units only:** an optional `-`, then `P`, then
-   days (`nD`) and/or `T` followed by hours, minutes and seconds
-   (`nH`, `nM`, `nS`, in that order, each at most once); seconds may
+   days (`nD`) and/or `T` followed by hours, minutes, and seconds
+   (`nH`, `nM`, `nS`, in that order, each at most once). Seconds may
    have one to six digits after a `.`: `P14D`, `PT36H`, `PT1H30M`,
    `PT0.25S`, `P1DT1H`.
 
-**Refused:** a fraction outside ISO seconds (`1.5h`: write `1h30m`),
-a leading zero (`01h`), units out of order or repeated (`1m30h`),
-years, months and weeks (`P1Y`, `P1M`, `P1W`: their length isn't
-fixed; write days), a `,` as the decimal point, spaces (`3 weeks`), a
-`+`, a unit that isn't one (`30sec`), a number with no unit (`14`),
-and a span too long for the range. The error ([`InvalidDuration`](errors.md#InvalidDuration),
-which carries no HTTP status) lists both forms.
+**Refused:**
+
+- a fraction outside ISO seconds (`1.5h`: write `1h30m`);
+- a leading zero (`01h`);
+- units out of order or repeated (`1m30h`);
+- years, months, and weeks (`P1Y`, `P1M`, `P1W`): their length isn't
+  fixed, so write days;
+- a `,` as the decimal point, spaces (`3 weeks`), or a `+`;
+- a unit that isn't one (`30sec`), or a number with no unit (`14`);
+- a span that's too long for the range.
+
+The error ([`InvalidDuration`](errors.md#InvalidDuration), which carries no HTTP status) lists
+both forms.
 
 **Written out, a span is ISO 8601 with days as hours** (`PT336H` for
 14 days, `PT1H30M`, `PT0.25S`, `-PT5M`, `PT0S`), so any reader gets
-it back exactly; that's what [`Duration.toIso`](#Duration.toIso) and JSON give.
+it back exactly. [`Duration.toIso`](#Duration.toIso) and JSON give that.
 
 **A `Duration` in a database column is (later)**, and refused today
-(E0416): SQL has no portable type for a span, so store a count
+(E0416). SQL has no portable type for a span, so store a count
 (`toSeconds()`) and read it back with [`Duration.fromSeconds`](#Duration.fromSeconds).
 
 ## Types {#types}
@@ -92,9 +99,9 @@ it back exactly; that's what [`Duration.toIso`](#Duration.toIso) and JSON give.
 type Timestamp = opaque(s64)
 ```
 
-A point on the UTC timeline. What it holds is hidden, so it can't be
-mixed up with a count of anything: it's made by [`Timestamp.now`](#Timestamp.now), a
-count since the Unix epoch or [`Timestamp.parse`](#Timestamp.parse).
+A point on the UTC timeline. What it holds is hidden, so you can't
+mix it up with a count of anything. To make one, use
+[`Timestamp.now`](#Timestamp.now), a count since the Unix epoch, or [`Timestamp.parse`](#Timestamp.parse).
 
 #### Timestamp.now {#Timestamp.now}
 
@@ -137,13 +144,13 @@ The instant `microseconds` after the Unix epoch, as for
 constant Timestamp.parse = (text: string): Result<Timestamp, InvalidTimestamp>
 ```
 
-The instant written in RFC 3339, the strict profile of ISO 8601:
-`'2026-10-29T14:03:00Z'`, or `'2026-10-29T14:03:00+02:00'`.
+Reads an instant written in RFC 3339, the strict profile of ISO
+8601: `'2026-10-29T14:03:00Z'`, or `'2026-10-29T14:03:00+02:00'`.
 
-**An offset is required** (`Z` or `+02:00`). Text without one doesn't
-say whose clock it is, so it isn't an instant: it's an
-[`InvalidTimestamp`](errors.md#InvalidTimestamp), which suggests `Z` if it was meant as UTC. The
-offset is applied and the instant kept as UTC, so
+**An offset is required** (`Z` or `+02:00`). Text without one
+doesn't say whose clock it is, so it isn't an instant. It's an
+[`InvalidTimestamp`](errors.md#InvalidTimestamp), which suggests `Z` if the text was meant as UTC.
+The offset is applied, and the instant is kept as UTC, so
 `'…T16:03:00+02:00'` and `'…T14:03:00Z'` are the same value.
 
 #### toSeconds {#Timestamp.toSeconds}
@@ -152,8 +159,8 @@ offset is applied and the instant kept as UTC, so
 constant toSeconds = (self: Timestamp): s64
 ```
 
-The count of seconds since the epoch, rounded **toward the past**:
-an instant in 1969 gives a smaller number rather than a larger one,
+The count of seconds since the epoch, rounded **toward the past**.
+An instant in 1969 gives a smaller number rather than a larger one,
 so truncating never moves an instant forward.
 
 #### toMilliseconds {#Timestamp.toMilliseconds}
@@ -171,8 +178,8 @@ as for [`Timestamp.toSeconds`](#Timestamp.toSeconds).
 constant toMicroseconds = (self: Timestamp): s64
 ```
 
-The count of microseconds since the epoch: exact, since that's what
-a `Timestamp` holds.
+The count of microseconds since the epoch. It's exact, because
+that's what a `Timestamp` holds.
 
 #### toIso {#Timestamp.toIso}
 
@@ -180,10 +187,10 @@ a `Timestamp` holds.
 constant toIso = (self: Timestamp): string
 ```
 
-RFC 3339 with `Z`, the fraction written only when it isn't zero and
-without trailing zeros: `'2026-10-29T14:03:00Z'`,
-`'2026-10-29T14:03:00.25Z'`. This is what a text template shows, and
-what JSON holds.
+The instant as RFC 3339 text with `Z`. The fraction is written only
+when it isn't zero, and without trailing zeros:
+`'2026-10-29T14:03:00Z'`, `'2026-10-29T14:03:00.25Z'`. A text
+template shows this, and JSON holds it.
 
 #### @compare(Timestamp,Timestamp) {#@compare(Timestamp,Timestamp)}
 
@@ -191,9 +198,9 @@ what JSON holds.
 constant @compare = (left: Timestamp, right: Timestamp): Ordering
 ```
 
-Instants are ordered, earlier first: `<` and `>` compare them. A
-hook is how an opaque type gets any operator, since the `s64` inside
-keeps its own `<` to itself.
+Instants are ordered, earlier first: `<` and `>` compare them. An
+opaque type gets any operator from a hook such as this one, because
+code outside can't use the `<` of the `s64` inside.
 
 #### @toString(Timestamp) {#@toString(Timestamp)}
 
@@ -235,10 +242,11 @@ negative when `left` is the earlier one.
 type Duration = opaque(s64)
 ```
 
-A span of time: microseconds, like a [`Timestamp`](#Timestamp), so `later -
-earlier` is exact; signed, since a span can run backwards; about
-±292,000 years. A day is exactly 24 hours: there is no calendar
-here, so no months or years, whose length depends on which.
+A span of time. It holds microseconds, like a [`Timestamp`](#Timestamp), so
+`later - earlier` is exact. It's signed, because a span can run
+backwards, and its range is about ±292,000 years. A day is exactly
+24 hours. There is no calendar here, so there are no months or
+years, whose length depends on which.
 
 #### Duration.fromMilliseconds {#Duration.fromMilliseconds}
 
@@ -288,20 +296,22 @@ A span of `days`, each exactly 24 hours, as for
 constant Duration.parse = (text: string): Result<Duration, InvalidDuration>
 ```
 
-A span written as text, in exactly one of two forms, anything else
-failing with an error that lists both:
+Reads a span written as text, in exactly one of two forms. Anything
+else fails with an error that lists both:
 
 - the short form: an optional `-`, then parts of a whole number and
-  a unit, units largest first and each once, nothing between: `14d`,
-  `36h`, `1h30m`, `250ms`, `-5m`, `0s`. Units: `d` (24 hours), `h`,
-  `m` (minutes), `s`, `ms`. No leading zeros, fractions or spaces.
-- ISO 8601 with exact units: an optional `-`, `P`, days (`nD`) and/or
-  `T` with hours, minutes and seconds (`nH`, `nM`, `nS`, in order),
-  seconds with up to six digits after a `.`: `P14D`, `PT36H`,
-  `PT1H30M`, `PT0.25S`. Years, months and weeks are refused.
+  a unit, with nothing between them: `14d`, `36h`, `1h30m`, `250ms`,
+  `-5m`, `0s`. The units are `d` (24 hours), `h`, `m` (minutes),
+  `s`, and `ms`, largest first and each once. There are no leading
+  zeros, fractions, or spaces.
+- ISO 8601 with exact units: an optional `-`, `P`, days (`nD`)
+  and/or `T` with hours, minutes, and seconds (`nH`, `nM`, `nS`, in
+  order). Seconds may have up to six digits after a `.`: `P14D`,
+  `PT36H`, `PT1H30M`, `PT0.25S`. Years, months, and weeks are
+  refused.
 
 A `Duration` field read from JSON or from `skate.toml` follows the
-same rules (the file's own documentation has every one).
+same rules (the documentation of `@skate.timestamp` has every one).
 
 #### toMilliseconds {#Duration.toMilliseconds}
 
@@ -350,9 +360,10 @@ The span in whole days of 24 hours, rounded toward zero.
 constant toIso = (self: Duration): string
 ```
 
-ISO 8601, days written as hours so any reader gets it back exactly:
-`'PT336H'` for 14 days, `'PT1H30M'`, `'PT0.25S'`, `'-PT5M'`, `'PT0S'`.
-What a text template shows, and what JSON holds.
+The span as ISO 8601 text, with days written as hours so that any
+reader gets it back exactly: `'PT336H'` for 14 days, `'PT1H30M'`,
+`'PT0.25S'`, `'-PT5M'`, `'PT0S'`. A text template shows this, and
+JSON holds it.
 
 #### @toString(Duration) {#@toString(Duration)}
 

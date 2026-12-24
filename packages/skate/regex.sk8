@@ -3,25 +3,26 @@
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
-//! A pattern runs in time proportional to the text it reads, whatever the
-//! pattern, so no input can make one hang. That rules out lookaround and
-//! backreferences, which say what to write instead. `\d` is `[0-9]`; a
-//! digit in any script is `\p\{Nd}`. A counted repeat is written
-//! `\d\{4}`, since `{` starts an interpolation in a template. An
-//! interpolation holding a `string` matches that text exactly, never as
-//! pattern syntax; an interpolation holding a `Regex` splices it in,
-//! groups and all.
+//! A pattern runs in time proportional to the text it reads, whatever
+//! the pattern, so no input can make one hang. That rules out
+//! lookaround and backreferences. If you write one, the error says what
+//! to write instead. `\d` is `[0-9]`, and a digit in any script is
+//! `\p\{Nd}`. A counted repeat is written `\d\{4}`, because `{` starts
+//! an interpolation in a template. An interpolation that holds a
+//! `string` matches that text exactly, never as pattern syntax. An
+//! interpolation that holds a `Regex` splices it in, with its groups.
 //!
 //! ## Matching {#matching}
 //!
 //! [Regex.matchWhole] gives a [Match] when the whole text fits, and
-//! [Regex.matchFirst] the first one anywhere, or `null`; [Regex.matchAll] gives
-//! every one, and [Regex.matches] says whether the whole text fits, which is
-//! what a rule wants (`matchFirst(text) != null` asks whether it occurs
-//! anywhere). A `Match` is `{ text, start, groups }`, `start` in
-//! characters. [Regex.replace] replaces each match with text whose
-//! `{$name}` placeholders are the groups, and [Regex.split] gives the parts
-//! between matches:
+//! [Regex.matchFirst] gives the first one anywhere. Each gives `null`
+//! when there's none. [Regex.matchAll] gives every match.
+//! [Regex.matches] says whether the whole text fits, which is what a
+//! rule wants (`matchFirst(text) != null` asks whether the pattern
+//! occurs anywhere). A `Match` is `{ text, start, groups }`, with
+//! `start` in characters. [Regex.replace] replaces each match with text
+//! whose `{$name}` placeholders are the groups. [Regex.split] gives the
+//! parts between matches:
 //!
 //! ```sk8
 //! constant isoDate = regex`(?<year>\d\{4})-(?<month>\d\{2})-(?<day>\d\{2})`;
@@ -34,29 +35,29 @@
 //!
 //! ## Common patterns {#patterns}
 //!
-//! Patterns for common formats are associated constants on [Regex],
-//! each following the standard it names and matching only what that
+//! Patterns for common formats are associated constants on [Regex].
+//! Each follows the standard it names, and matches only what that
 //! standard says: [Regex.email], [Regex.hostname], [Regex.ipv4],
 //! [Regex.ipv6], [Regex.ipv4Cidr], [Regex.ipv6Cidr], [Regex.uuid],
-//! [Regex.e164], [Regex.slug], [Regex.hexColor] and
-//! [Regex.semanticVersion]. Use them with [Regex.matches] or [Regex.matchWhole] to
-//! test a whole field, or splice one into a pattern of your own:
-//! `` regex`mailto:{Regex.email}` ``.
+//! [Regex.e164], [Regex.slug], [Regex.hexColor], and
+//! [Regex.semanticVersion]. Use them with [Regex.matches] or
+//! [Regex.matchWhole] to test a whole field, or splice one into a
+//! pattern of your own: `` regex`mailto:{Regex.email}` ``.
 //!
-//! URLs, dates, card and postal numbers aren't offered, because a
-//! pattern can't tell: those need a parser (`Url.parse` is
-//! **(later)**). Telling one IP address from another, or a private one,
-//! needs a parser too **(later)**, as does reading a UUID's version
-//! **(later)**.
+//! There are no patterns for URLs, dates, card numbers, or postal
+//! numbers, because a pattern can't check them. Those need a parser
+//! (`Url.parse` is **(later)**). A parser is also needed to tell one IP
+//! address from another, or a private one **(later)**, and to read a
+//! UUID's version **(later)**.
 
 /// A pattern whose named groups (`(?<year>\d\{4})`) are the fields of
-/// `$Groups`: `string`, or `string | null` for a group that may not take
-/// part in a match.
+/// `$Groups`. Each field is a `string`, or `string | null` for a group
+/// that may not take part in a match.
 export type Regex<$Groups> = native;
 
-/// Writes a [Regex]: regex`[a-z0-9]+`, its pattern checked when the
-/// program is checked, each interpolation escaped (a `string`) or
-/// spliced in (a `Regex`) when the expression runs.
+/// Writes a [Regex]: regex`[a-z0-9]+`. Skate checks the pattern when it
+/// checks the program. When the expression runs, each interpolation is
+/// escaped (a `string`) or spliced in (a `Regex`).
 export constant regex = native;
 
 /// A match: the text it covers, where that starts (in characters), and
@@ -69,23 +70,25 @@ export constant matchWhole = (self: Regex<$Groups>, text: string): Match<$Groups
 /// The first match anywhere in `text`, or `null`.
 export constant matchFirst = (self: Regex<$Groups>, text: string): Match<$Groups> | null => native;
 
-/// Every match in `text`, in order and not overlapping; with a `limit`,
-/// at most that many.
+/// Every match in `text`, in order and not overlapping. With a `limit`,
+/// there are at most that many.
 export constant matchAll = (
     self: Regex<$Groups>,
     text: string,
     limit: integer | null = null,
 ): Match<$Groups>[] => native;
 
-/// Whether the whole of `text` fits: what a rule wants. Whether it occurs
-/// anywhere is `matchFirst(text) != null`.
+/// Whether the whole of `text` fits, which is what a rule wants. To ask
+/// whether the pattern occurs anywhere, write
+/// `matchFirst(text) != null`.
 export constant matches = (self: Regex<$Groups>, text: string): boolean => native;
 
-/// `text` with each match replaced by `to`; with a `limit`, only the first
-/// that many. `to` is text whose `{$name}` placeholders are the groups:
-/// `` isoDate.replace(text, `{$day}/{$month}/{$year}`) ``. Nothing else in
-/// it is special, so `$` and `\` are themselves, and a group that
-/// didn't take part writes nothing.
+/// `text` with each match replaced by `to`. With a `limit`, only the
+/// first `limit` matches are replaced. `to` is text whose `{$name}`
+/// placeholders are the groups:
+/// `` isoDate.replace(text, `{$day}/{$month}/{$year}`) ``.
+/// Nothing else in `to` is special, so `$` and `\` are themselves. A
+/// group that didn't take part writes nothing.
 export constant replace = (
     self: Regex<$Groups>,
     text: string,
@@ -93,33 +96,35 @@ export constant replace = (
     limit: integer | null = null,
 ): string => native;
 
-/// The parts of `text` between matches; with a `limit`, at most that many
-/// parts, the last holding the rest.
+/// The parts of `text` between matches. With a `limit`, there are at
+/// most that many parts, and the last holds the rest.
 export constant split = (
     self: Regex<$Groups>,
     text: string,
     limit: integer | null = null,
 ): string[] => native;
 
-/// A host name (RFC 1123): labels of 1 to 63 letters, digits and hyphens,
-/// joined by dots, a label not starting or ending with a hyphen.
-/// Accepts `localhost`, `example.com`, `xn--bcher-kva.example` (an
-/// internationalised name arrives as punycode) and, as the standard
-/// allows, `1.2.3.4`. Refuses a trailing dot, `_` and `*`. It can't check
-/// the 253-character limit on the whole name: compare `length` too.
+/// A host name (RFC 1123): labels joined by dots. Each label is 1 to 63
+/// letters, digits, and hyphens, and doesn't start or end with a
+/// hyphen. Accepts `localhost`, `example.com`, `xn--bcher-kva.example`
+/// (an internationalised name arrives as punycode), and, as the
+/// standard allows, `1.2.3.4`. Refuses a trailing dot, `_`, and `*`. It
+/// can't check the 253-character limit on the whole name, so compare
+/// `length` too.
 export constant Regex.hostname = regex`[a-zA-Z0-9](?:[a-zA-Z0-9-]\{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]\{0,61}[a-zA-Z0-9])?)*`;
 
-/// An email address as a browser's `<input type="email" />` accepts it (the
-/// WHATWG HTML rule, not RFC 5322, whose full grammar no pattern can
-/// hold): `ann+tag@example.co.uk`, and also `a@b` and `a..b@example.com`.
-/// Refuses quoted local parts, `Ann <ann@example.com>` and
-/// internationalised addresses (`josé@…`). Only sending a message shows
-/// that an address exists.
+/// An email address as a browser's `<input type="email" />` accepts it.
+/// This is the WHATWG HTML rule, not RFC 5322, whose full grammar no
+/// pattern can hold. Accepts `ann+tag@example.co.uk`, and also `a@b`
+/// and `a..b@example.com`. Refuses quoted local parts,
+/// `Ann <ann@example.com>`, and internationalised addresses (`josé@…`).
+/// Only sending a message shows that an address exists.
 export constant Regex.email = regex`[a-zA-Z0-9.!#$%&'*+/=?^_\`\{|}~-]+@{Regex.hostname}`;
 
-/// An IPv4 address in dotted decimal: four numbers from 0 to 255, without
-/// leading zeros (`01.2.3.4` is octal to some parsers) or the short forms
-/// (`127.1`). Says nothing about whether it's private or loopback.
+/// An IPv4 address in dotted decimal: four numbers from 0 to 255.
+/// Refuses leading zeros (`01.2.3.4` is octal to some parsers) and the
+/// short forms (`127.1`). It doesn't say whether the address is private
+/// or loopback.
 export constant Regex.ipv4 = regex`(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.)\{3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)`;
 
 // One group of an IPv6 address: one to four hexadecimal digits.
@@ -128,49 +133,52 @@ constant hextet = regex`[0-9a-fA-F]\{1,4}`;
 // The last 32 bits of an IPv6 address: two groups, or an IPv4 address.
 constant lowBits = regex`(?:{hextet}:{hextet}|{Regex.ipv4})`;
 
-/// An IPv6 address in any of its text forms (RFC 4291, section 2.2, as RFC 3986's
-/// `IPv6address` spells it): eight groups, `::` standing for one run of
-/// zero groups (`2001:db8::1`, `::`), and an IPv4 address in the last 32
-/// bits (`::ffff:192.0.2.1`), in either case. Not a zone (`fe80::1%eth0`),
-/// which only some contexts allow. One address has many spellings, so
-/// comparing two needs a parser, not this.
+/// An IPv6 address in any of its text forms (RFC 4291, section 2.2, as
+/// RFC 3986's `IPv6address` spells it), in either case. It has eight
+/// groups. `::` can stand for one run of zero groups (`2001:db8::1`,
+/// `::`), and the last 32 bits can be an IPv4 address
+/// (`::ffff:192.0.2.1`). Refuses a zone (`fe80::1%eth0`), which only
+/// some contexts allow. One address has many spellings, so to compare
+/// two, you need a parser, not this.
 export constant Regex.ipv6 = regex`(?:(?:{hextet}:)\{6}{lowBits}|::(?:{hextet}:)\{5}{lowBits}|(?:{hextet})?::(?:{hextet}:)\{4}{lowBits}|(?:(?:{hextet}:)?{hextet})?::(?:{hextet}:)\{3}{lowBits}|(?:(?:{hextet}:)\{0,2}{hextet})?::(?:{hextet}:)\{2}{lowBits}|(?:(?:{hextet}:)\{0,3}{hextet})?::{hextet}:{lowBits}|(?:(?:{hextet}:)\{0,4}{hextet})?::{lowBits}|(?:(?:{hextet}:)\{0,5}{hextet})?::{hextet}|(?:(?:{hextet}:)\{0,6}{hextet})?::)`;
 
-/// An IPv4 network in CIDR form: an address and a prefix length from 0 to
-/// 32, without leading zeros (`10.0.0.0/8`). The shape only: the bits
-/// after the prefix aren't checked, so `10.0.0.1/8` matches although its
-/// network is `10.0.0.0/8`.
+/// An IPv4 network in CIDR form: an address and a prefix length from 0
+/// to 32, without leading zeros (`10.0.0.0/8`). This checks only the
+/// shape, not the bits after the prefix, so `10.0.0.1/8` matches
+/// although its network is `10.0.0.0/8`.
 export constant Regex.ipv4Cidr = regex`{Regex.ipv4}/(?:3[0-2]|[12]?\d)`;
 
-/// An IPv6 network in CIDR form: an address and a prefix length from 0 to
-/// 128, without leading zeros (`2001:db8::/32`). The shape only, as for
-/// `ipv4Cidr`: the bits after the prefix aren't checked.
+/// An IPv6 network in CIDR form: an address and a prefix length from 0
+/// to 128, without leading zeros (`2001:db8::/32`). This checks only
+/// the shape, as `ipv4Cidr` does, not the bits after the prefix.
 export constant Regex.ipv6Cidr = regex`{Regex.ipv6}/(?:12[0-8]|1[01]\d|[1-9]?\d)`;
 
-/// A UUID's shape (RFC 9562): 32 hexadecimal digits as 8-4-4-4-12, either
-/// case, any version, and the nil and max UUIDs. Refuses braces,
-/// `urn:uuid:` and the form without hyphens. The version and variant
-/// digits aren't checked: a parser of UUIDs is the way to read those.
+/// A UUID's shape (RFC 9562): 32 hexadecimal digits as 8-4-4-4-12, in
+/// either case. Accepts any version, and the nil and max UUIDs. Refuses
+/// braces, `urn:uuid:`, and the form without hyphens. It doesn't check
+/// the version and variant digits. To read those, you need a parser of
+/// UUIDs.
 export constant Regex.uuid = regex`[0-9a-fA-F]\{8}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{4}-[0-9a-fA-F]\{12}`;
 
-/// A phone number as stored (ITU-T E.164): `+`, then up to 15 digits, the
-/// first not `0`: `+15555550123`. Not a phone number as people type it
-/// (`(555) 555-0123`): remove spaces and punctuation first. Says nothing
-/// about whether the number is in use.
+/// A phone number as stored (ITU-T E.164): `+`, then up to 15 digits,
+/// the first not `0`: `+15555550123`. It isn't a phone number as people
+/// type it (`(555) 555-0123`), so remove spaces and punctuation first.
+/// It doesn't say whether the number is in use.
 export constant Regex.e164 = regex`\+[1-9]\d\{1,14}`;
 
 /// A URL slug: lowercase ASCII letters and digits, in runs joined by
 /// single hyphens: `hello-world`, `2026-11-11`. Refuses `Hello`, `-a`,
-/// `a--b` and the empty text.
+/// `a--b`, and the empty text.
 export constant Regex.slug = regex`[a-z0-9]+(?:-[a-z0-9]+)*`;
 
-/// A colour in CSS hex notation (CSS Color 4): `#` and 3, 4, 6 or 8
+/// A colour in CSS hex notation (CSS Color 4): `#` and 3, 4, 6, or 8
 /// hexadecimal digits: `#fff`, `#1a2b3c80`.
 export constant Regex.hexColor = regex`#(?:[0-9a-fA-F]\{3,4}|[0-9a-fA-F]\{6}|[0-9a-fA-F]\{8})`;
 
 /// A semantic version (semver.org 2.0.0, its own pattern): `1.2.3`,
 /// `1.0.0-alpha.1+build.5`, with each part as a group. Refuses `v1.2.3`
-/// and leading zeros. Comparing versions needs code, not the pattern.
+/// and leading zeros. To compare versions, you need code, not the
+/// pattern.
 export constant Regex.semanticVersion = regex`(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)(?:-(?<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+(?<build>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?`;
 
 // What a `regex` template compiles to: the pattern text, built when the

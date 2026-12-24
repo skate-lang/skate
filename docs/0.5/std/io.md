@@ -29,8 +29,9 @@ for [`File.createFolder`](#File.createFolder) and [`File.createTemporaryFolder`]
 [`File.move`](#File.move) needs both its paths in `write`, and [`File.copy`](#File.copy) its
 `from` in either and its `to` in `write`.
 
-Standard output and standard error, files, and `Writer` and `Reader`,
-the requirements anything written to or read from meets.
+Standard output and standard error, files, and `Writer` and
+`Reader`, the requirements that anything you write to or read from
+meets.
 `import @skate.io [print, stdout, stderr];`
 `import @skate.io [FileReader, FileWriter, File];`
 
@@ -42,38 +43,40 @@ the requirements anything written to or read from meets.
 
 #### Standard output and error {#standard-output}
 
-[`print`](#print) says something: a line on standard output, with nothing to
-check. [`stdout`](#stdout) and [`stderr`](#stderr) are [`Writer`](#Writer)s: `stdout.writeLine(text)`
-writes to a stream and says how it went, and is what code taking any
-`Writer` calls.
+[`print`](#print) says something: it writes a line on standard output, with
+nothing to check. [`stdout`](#stdout) and [`stderr`](#stderr) are [`Writer`](#Writer)s:
+`stdout.writeLine(text)` writes to a stream and says how it went.
+Code that takes any `Writer` calls it the same way.
 
 - **`Writer` is a requirement**
-  ([Requirements and abstract types](../language/records.md#requirements))
-  a program's own type can meet by providing `write` and `flush`;
-  [`Writer.writeLine`](#Writer.writeLine) comes with it. A function that takes a `Writer` writes
-  to standard output, standard error or a type of the program's own
-  alike.
+  ([Requirements and abstract types](../language/records.md#requirements)).
+  A program's own type can meet it by providing `write` and `flush`,
+  and [`Writer.writeLine`](#Writer.writeLine) comes with it. A function that takes a
+  `Writer` writes to standard output, standard error, or a type of
+  the program's own alike.
 - **Standard output is line-buffered and standard error isn't
-  buffered**, everywhere, with no look at whether either is a
-  terminal: a write appears once its line is whole (or on `flush`, or
-  when the request, script or test is done), in the order it was
-  written, in a terminal, a pipe or a file alike. A line written to
-  either is never split by a log entry, which is written to standard
-  error a whole entry at a time under the same lock.
+  buffered**, everywhere. Skate doesn't check whether either is a
+  terminal. A write to standard output appears once its line is
+  whole (or on `flush`, or when the request, script, or test is
+  done). Writes appear in the order they were written, in a
+  terminal, a pipe, or a file alike. A log entry never splits a line
+  written to either, because the log writes each whole entry to
+  standard error under the same lock.
 - **A reader that has gone** (`skate run export | head`) **stops the
-  script quietly**, with no report, and the process ends as by
-  SIGPIPE, as command-line tools do: through `print` or
-  `stdout.write`, it's never a failure the script has to handle. Any
-  other failed write (a full disk behind a redirect) is a
-  [`WriteError`](#WriteError), and from `print`, a panic.
-- **In the server** they work too, beside the log rather than in it:
-  `print` is for debugging, and `log` is what an operator reads.
-- `stdin`, an in-memory buffer and the adapters over a reader or
+  script quietly**, with no report. The process ends as by SIGPIPE,
+  as command-line tools do. Through `print` or `stdout.write`, this
+  is never a failure that the script has to handle. Any other failed
+  write (a full disk behind a redirect) is a [`WriteError`](#WriteError), and from
+  `print`, a panic.
+- **In the server**, they work too, beside the log rather than in
+  it: `print` is for debugging, and `log` is what an operator reads.
+- `stdin`, an in-memory buffer, and the adapters over a reader or
   writer are **(later)**.
 
 #### Files {#files}
 
-Saving an upload under a name the app makes, and reading it back:
+This saves an upload under a name that the app makes, and reads it
+back:
 
 ```sk8
 constant save = (picture: bytes): Result<bytes, Error> => {
@@ -86,42 +89,47 @@ constant save = (picture: bytes): Result<bytes, Error> => {
 ```
 
 - **[`File.write`](#File.write) and [`FileWriter.open`](#FileWriter.open) say what happens to a file
-  that's already there**, with a [`WriteMode`](#WriteMode) that has no default, and
-  each mode is safe when two requests, or a request and a script,
-  race for one file. [`File.write`](#File.write) writes a whole file in one step;
-  a [`FileWriter`](#FileWriter) writes one a piece at a time.
-- **Files are bytes**, as a body is: `write(data: bytes)`, and a
+  that's already there**, with a [`WriteMode`](#WriteMode) that has no default.
+  Each mode is safe when two requests, or a request and a script,
+  write to one file at the same time. [`File.write`](#File.write) writes a whole
+  file in one step, and a [`FileWriter`](#FileWriter) writes one a piece at a time.
+- **Files are bytes**, as a body is: `write(data: bytes)`. A
   [`FileWriter`](#FileWriter) is a [`Writer`](#Writer), so `writeLine(text)` works too. A
   [`FileReader`](#FileReader) is a [`LineReader`](#LineReader), a requirement that extends
-  [`Reader`](#Reader), so it has `read`, [`Reader.readAll`](#Reader.readAll) and `readLine`.
-- **`close()` releases a file and can't fail**, so it's deferred:
-  `defer file.close();`, and `try file.flush();` reports the last
+  [`Reader`](#Reader), so it has `read`, [`Reader.readAll`](#Reader.readAll), and `readLine`.
+- **`close()` releases a file and can't fail**, so you can defer it:
+  `defer file.close();`. `try file.flush();` reports the last
   write's failure. A file left open is closed when the request, the
-  test or the script is done, and what its writer held back is
-  written and a `'replace'` put in place, unless it panicked.
-- **A file belongs to the request, test or script that opened it**,
+  test, or the script is done. What its writer held back is then
+  written, and a `'replace'` put in place, unless the request, test,
+  or script panicked.
+- **A file belongs to the request, test, or script that opened it**,
   so a top-level constant can't hold one.
 - **[`File.read`](#File.read) reads a whole file in one step**, as bytes, with
-  nothing to close: `string(try File.read('notes.txt'))` for its
-  text.
+  nothing to close. For its text, write
+  `string(try File.read('notes.txt'))`.
 - **[`File.list`](#File.list) lists a folder**, in an order that's the same on
-  every computer, and with `recursive = true`, everything under it.
-- **[`File.createFolder`](#File.createFolder) makes a folder**, with any missing above it,
-  and is happy with one that's there; **[`File.remove`](#File.remove)** removes a
-  file, an empty folder, or with `recursive = true` a folder and
-  everything in it, never following a symbolic link. **[`File.move`](#File.move)**
-  moves or renames one in a single step, and **[`File.copy`](#File.copy)** copies
-  a file; neither replaces what's at the new path without `replace =
-  true`. **[`File.createTemporaryFolder`](#File.createTemporaryFolder)** makes a folder that's
-  removed when the request, script or test is done.
-- **[`File.inspect`](#File.inspect) says what's at a path**: a file, a folder, its
-  size and when it last changed, or `null` when nothing is there.
-  It says what was there when it looked, so never decide a write by
-  it: `'create'` refuses a file that's there in the same step.
-- **A failure says which kind it is**: a [`FileError`](#FileError)'s `problem` is
+  every computer. With `recursive = true`, it lists everything under
+  the folder.
+- **[`File.createFolder`](#File.createFolder) makes a folder**, with any missing above it.
+  A folder that's already there isn't a failure.
+- **[`File.remove`](#File.remove)** removes a file or an empty folder. With
+  `recursive = true`, it removes a folder and everything in it. It
+  never follows a symbolic link.
+- **[`File.move`](#File.move)** moves or renames a file or folder in a single
+  step, and **[`File.copy`](#File.copy)** copies a file. Neither replaces what's
+  at the new path without `replace = true`.
+- **[`File.createTemporaryFolder`](#File.createTemporaryFolder)** makes a folder that's removed
+  when the request, script, or test is done.
+- **[`File.inspect`](#File.inspect) says what's at a path**: a file or a folder, its
+  size, and when it last changed, or `null` when nothing is there.
+  It says what was there when it looked, so never use it to decide a
+  write: `'create'` looks and makes the file in one step, and
+  refuses one that's there.
+- **A failure says which kind it is.** A [`FileError`](#FileError)'s `problem` is
   `'missing'` for a file that isn't there, so a program can skip it
-  and still stop for anything else, with no moment between looking
-  and reading in which the file could go:
+  and still stop for anything else. There's no moment between
+  looking and reading in which the file could go:
 
 ```sk8
 // The file's text, or `null` when there's no such file.
@@ -137,7 +145,8 @@ constant readIfThere = (path: string): Result<string | null, Error> => {
 - **Every `File` function, and opening a file by its path, needs the
   `files` capability** in a package
   ([Packages](../tools/packages.md)), and the path in `skate.toml`'s
-  `[files]`; reading or writing one the app opened needs nothing.
+  `[files]`. Reading or writing a file that the app opened needs
+  nothing.
 - Permissions other than the owner's, and copying a folder, are
   **(later)**.
 
@@ -152,8 +161,8 @@ type Writer = {
 }
 ```
 
-Somewhere bytes can be written. `write` takes all of `data` or fails;
-`flush` sends on anything held back.
+Somewhere bytes can be written. `write` takes all of `data` or
+fails, and `flush` sends on anything held back.
 
 #### writeLine {#Writer.writeLine}
 
@@ -161,7 +170,7 @@ Somewhere bytes can be written. `write` takes all of `data` or fails;
 constant writeLine = (self: Writer, text: string): Result<void, WriteError>
 ```
 
-`text` and a newline, written to any `Writer`.
+Writes `text` and a newline to any `Writer`.
 
 ### Stdout {#Stdout}
 
@@ -169,9 +178,9 @@ constant writeLine = (self: Writer, text: string): Result<void, WriteError>
 type Stdout extends Writer = { … }
 ```
 
-The process's standard output, [`stdout`](#stdout). Line-buffered: a write
-shows once it ends a line, or when `flush` is called, or when the
-request, script or test is done.
+The process's standard output, [`stdout`](#stdout). It's line-buffered: a write
+shows once it ends a line, when `flush` is called, or when the
+request, script, or test is done.
 
 #### write {#Stdout.write}
 
@@ -188,7 +197,7 @@ whole.
 constant flush = (self: Stdout): Result<void, WriteError>
 ```
 
-Shows what's held back of a line not yet ended.
+Shows what's held back of a line that hasn't ended yet.
 
 ### Stderr {#Stderr}
 
@@ -213,8 +222,8 @@ Writes all of `data` to standard error, at once.
 constant flush = (self: Stderr): Result<void, WriteError>
 ```
 
-Standard error holds nothing back, so there is nothing to send on;
-`flush` is there so a `Stderr` is a [`Writer`](#Writer).
+Does nothing, because standard error holds nothing back. `flush` is
+there so that a `Stderr` is a [`Writer`](#Writer).
 
 ### Reader {#Reader}
 
@@ -235,9 +244,9 @@ Somewhere bytes are read from, in order, once.
 constant readAll = (self: Reader): Result<bytes, ReadError>
 ```
 
-Everything left to read, as bytes: `try file.readAll()`. Every
-[`Reader`](#Reader) has it. It can't end early, so there's no `null`; it's
-bounded only by the memory of the request or script reading.
+Reads everything that's left, as bytes: `try file.readAll()`. Every
+[`Reader`](#Reader) has it. It can't end early, so there's no `null`. Only the
+memory of the request or script that reads limits it.
 
 ### LineReader {#LineReader}
 
@@ -251,8 +260,9 @@ A `Reader` that also gives lines.
 
 - `readLine: (self: Self) => Result<string | null, ReadError>`: The next line as text, without its ending (`'\n'` or `'\r\n'`),
   or `null` once there are none left. The last line needs no
-  ending. A line that isn't UTF-8 is a `ReadError` naming the byte,
-  and is read past, so the next call gives the line after it.
+  ending. A line that isn't UTF-8 is a `ReadError` that names the
+  byte. That line is read past, so the next call gives the line
+  after it.
 
 ### WriteMode {#WriteMode}
 
@@ -261,28 +271,28 @@ type WriteMode = 'create' | 'replace' | 'append'
 ```
 
 What [`FileWriter.open`](#FileWriter.open) does with a file that's already there. It has
-no default, and each mode is safe when two requests, or a request
-and a script, race for one file:
+no default. Each mode is safe when two requests, or a request and a
+script, write to one file at the same time:
 
 - **`'create'`** refuses it: the [`FileError`](#FileError) says it already exists.
-  The check and the making are one step for the operating system
-  (`O_EXCL`), so of two making one name exactly one wins, and the
+  The operating system checks for the file and makes it in one step
+  (`O_EXCL`). So if two make one name, exactly one succeeds, and the
   other can choose another name.
-- **`'replace'`** writes a hidden file beside it and **renames that
-  over it when the writer is closed**, or when the request, script or
-  test is done. The rename is atomic, so a reader sees the old file
-  or the whole new one, never part; of two replacing one file, the
-  file ends as exactly one's; and **one that panics leaves the old
-  file, and no hidden file**. Until the writer is closed, reading the
-  path gives the old file, in the same request too. (`'truncate'` was
-  its old name, and the fix says so.)
-- **`'append'`** writes after what it holds, **handing each `write`
-  to the operating system whole**, at once and held back across
-  none, so a `writeLine` stays a whole line when several append to
-  one log; the order between them is the scheduler's.
+- **`'replace'`** writes a hidden file beside it, and **renames that
+  over it when the writer is closed**, or when the request, script,
+  or test is done. The rename is atomic, so a reader sees the old
+  file or the whole new one, never part. If two replace one file,
+  the file ends as exactly one's. **One that panics leaves the old
+  file, and no hidden file.** Until the writer is closed, reading
+  the path gives the old file, in the same request too.
+  (`'truncate'` was its old name, and the fix says so.)
+- **`'append'`** writes after what the file holds. It **hands each
+  `write` to the operating system whole**, at once, and holds
+  nothing back. So a `writeLine` stays a whole line when several
+  append to one log. The order between them is the scheduler's.
 
-Each makes the file when there's none, readable and writable by its
-owner only; the folder it goes in must exist.
+Each mode makes the file when there's none, and only its owner can
+read and write it. The folder it goes in must exist.
 
 ### FileReader {#FileReader}
 
@@ -293,9 +303,9 @@ type FileReader extends LineReader = {
 }
 ```
 
-A file open for reading, from [`FileReader.open`](#FileReader.open). `defer
-file.close();` releases it; it's closed anyway when the request,
-script or test is done.
+A file open for reading, from [`FileReader.open`](#FileReader.open).
+`defer file.close();` releases it. It's closed anyway when the
+request, script, or test is done.
 
 - `getter path: string`: The path as the program wrote it.
 
@@ -307,7 +317,8 @@ constant FileReader.open = (path: string): Result<FileReader, FileError>
 
 Opens the file at `path` for reading. A relative path starts at the
 profile's `workingDirectory` (under `skate test`, the test's own
-folder), and it must be in `skate.toml`'s `[files] read` or `write`.
+folder). The path must be in `skate.toml`'s `[files] read` or
+`write`.
 
 #### read {#FileReader.read}
 
@@ -323,10 +334,10 @@ Up to `limit` bytes, or `null` at the end. A `limit` below 1 panics.
 constant readLine = (self: FileReader): Result<string | null, ReadError>
 ```
 
-The next line as text without its `\n` or `\r\n`, or `null` at the
-end; the last line needs no ending. A line that isn't UTF-8 is a
-[`ReadError`](#ReadError) naming the byte it's at, and the next call goes on after
-it; a line over 1 MiB is a `ReadError` too.
+The next line as text, without its `\n` or `\r\n`, or `null` at the
+end. The last line needs no ending. A line that isn't UTF-8 is a
+[`ReadError`](#ReadError) that names the byte it's at, and the next call goes on
+after that line. A line over 1 MiB is a `ReadError` too.
 
 #### close {#FileReader.close}
 
@@ -334,10 +345,10 @@ it; a line over 1 MiB is a `ReadError` too.
 constant close = (self: FileReader): void
 ```
 
-Releases the file now rather than when the request, script or test
-is done. Reading
-afterwards panics, naming where it was closed; closing it again does
-nothing. It can't fail, so it can be deferred.
+Releases the file now, rather than when the request, script, or test
+is done. Reading afterwards panics, and names where the file was
+closed. Closing it again does nothing. It can't fail, so it can be
+deferred.
 
 ### FileWriter {#FileWriter}
 
@@ -348,10 +359,10 @@ type FileWriter extends Writer = {
 }
 ```
 
-A file open for writing, from [`FileWriter.open`](#FileWriter.open). Writes are held back
-and written 8 KiB at a time, except under `'append'`, which writes
-each at once: `try file.flush();` writes what's held and says whether
-that worked, and `defer file.close();` releases it.
+A file open for writing, from [`FileWriter.open`](#FileWriter.open). Writes are held
+back and written 8 KiB at a time, except under `'append'`, which
+writes each at once. `try file.flush();` writes what's held and says
+whether that worked. `defer file.close();` releases the file.
 
 - `getter path: string`: The path as the program wrote it.
 
@@ -361,11 +372,11 @@ that worked, and `defer file.close();` releases it.
 constant FileWriter.open = (path: string, mode: WriteMode): Result<FileWriter, FileError>
 ```
 
-Opens the file at `path` for writing, saying with `mode` what happens
-to what it already holds. A relative path starts at the profile's
-`workingDirectory` (under `skate test`, the test's own folder), and it
-must be in `skate.toml`'s `[files] write`. The folder it's in must
-already exist.
+Opens the file at `path` for writing. `mode` says what happens to
+what the file already holds. A relative path starts at the profile's
+`workingDirectory` (under `skate test`, the test's own folder). The
+path must be in `skate.toml`'s `[files] write`, and the folder it's
+in must already exist.
 
 #### write {#FileWriter.write}
 
@@ -373,8 +384,8 @@ already exist.
 constant write = (self: FileWriter, data: bytes): Result<void, WriteError>
 ```
 
-Writes all of `data`, held back with what's waiting unless the mode
-is `'append'`.
+Writes all of `data`. It's held back with what's waiting, unless the
+mode is `'append'`.
 
 #### flush {#FileWriter.flush}
 
@@ -391,11 +402,12 @@ constant close = (self: FileWriter): void
 ```
 
 Writes what's held back, puts a `'replace'` in place, and releases
-the file. Writing afterwards panics, naming where it was closed;
-closing it again does nothing. A failure to write what was held back
-is `flush`'s to report, so this can be deferred: `defer file.close();`,
-then `try file.flush();`. One that happens here anyway is logged, and
-a `'replace'` that couldn't be finished leaves the old file.
+the file. Writing afterwards panics, and names where the file was
+closed. Closing it again does nothing. `flush` is what reports a
+failure to write what was held back, so this can be deferred:
+`defer file.close();`, then `try file.flush();`. If such a failure
+happens here anyway, it's logged, and a `'replace'` that couldn't be
+finished leaves the old file.
 
 ### File {#File}
 
@@ -403,7 +415,7 @@ a `'replace'` that couldn't be finished leaves the old file.
 type File = native
 ```
 
-What's done to a file by its path, rather than through an open one.
+What you do to a file by its path, rather than through an open one.
 
 #### File.remove {#File.remove}
 
@@ -411,17 +423,17 @@ What's done to a file by its path, rather than through an open one.
 constant File.remove = (path: string, recursive: boolean = false): Result<void, FileError>
 ```
 
-Removes the file at `path`, or the folder when it's empty; with
-`recursive`, a folder and everything in it. `path` must be in
-`skate.toml`'s `[files] write`: a file there, or anything in a folder
-there. The folder an entry names is never removed, since the
-deployment put it there: to empty it, [`File.list`](#File.list) it and remove each
-name.
+Removes the file at `path`, or the folder when it's empty. With
+`recursive`, it removes a folder and everything in it. `path` must
+be in `skate.toml`'s `[files] write`: a file there, or anything in a
+folder there. The folder that an entry names is never removed,
+because the deployment put it there. To empty it, [`File.list`](#File.list) it and
+remove each name.
 
-Something that isn't there is a [`FileError`](#FileError) whose `problem` is
-`'missing'`, and a folder with something in it, without `recursive`,
-is one whose `problem` is `'other'`, so removing more than one thing
-is always written at the call. **A symbolic link is removed itself,
+If nothing is there, that's a [`FileError`](#FileError) whose `problem` is
+`'missing'`. A folder with something in it, without `recursive`, is
+one whose `problem` is `'other'`, so removing more than one thing is
+always written in the call. **A symbolic link is removed itself,
 never what it points at, and never looked into**, at any depth.
 
 #### File.createFolder {#File.createFolder}
@@ -431,16 +443,16 @@ constant File.createFolder = (path: string): Result<void, FileError>
 ```
 
 Makes the folder at `path`, and any folder above it that's missing.
-A folder that's already there is fine, so this never needs a look
-first. Each new folder is its owner's only.
+A folder that's already there isn't a failure, so you never need to
+look first. Only its owner can use a new folder.
 
-`path` must be a folder `skate.toml`'s `[files] write` lists, or be
-in one. The folder the entry names may be made, but nothing above
-it: with `write = ['target/book/']`, this makes `target/book` and
-what's in it, and `target` must be there already. A file where a
-folder should be is a [`FileError`](#FileError) whose `problem` is `'exists'`, and
-a missing folder above the entry's is one whose `problem` is
-`'missing'`.
+`path` must be a folder that `skate.toml`'s `[files] write` lists,
+or be in one. The folder that the entry names may be made, but
+nothing above it. With `write = ['target/book/']`, this makes
+`target/book` and what's in it, and `target` must be there already.
+A file where a folder should be is a [`FileError`](#FileError) whose `problem` is
+`'exists'`. A missing folder above the entry's is one whose
+`problem` is `'missing'`.
 
 #### File.createTemporaryFolder {#File.createTemporaryFolder}
 
@@ -448,18 +460,19 @@ a missing folder above the entry's is one whose `problem` is
 constant File.createTemporaryFolder = (inside: string): Result<string, FileError>
 ```
 
-Makes a folder inside `inside` with a name nothing else has, and
-returns its path (`uploads/skate-3f9c…`): somewhere to put files for
-a while, such as what a program run through `@skate.command` works
-on. **It's removed, with everything in it, when the request, script
-or test that made it is done**, a server's when its response is
-made, never following a symbolic link. It's its owner's only, and
-its name is random, from the operating system's generator.
+Makes a folder inside `inside` with a name that nothing else has,
+and returns its path (`uploads/skate-3f9c…`). Use it to keep files
+for a while, such as the ones that a program run through
+`@skate.command` works on. **It's removed, with everything in it,
+when the request, script, or test that made it is done** (in a
+server, when the response is made). Removing it never follows a
+symbolic link. Only its owner can use it, and its name is random,
+from the operating system's generator.
 
-`inside` must be a folder `skate.toml`'s `[files] write` lists, or
-be in one, and must be there: Skate has no temporary folder of its
-own, so where temporary files go is the deployment's choice. A
-process that stops without finishing (a crash, `kill -9`) leaves
+`inside` must be a folder that `skate.toml`'s `[files] write` lists,
+or be in one, and must be there. Skate has no temporary folder of
+its own, so the deployment chooses where temporary files go. A
+process that stops without finishing (a crash, or `kill -9`) leaves
 its folder behind.
 
 #### File.move {#File.move}
@@ -470,17 +483,17 @@ constant File.move = (from: string, to: string, replace: boolean = false): Resul
 
 Moves the file or folder at `from` to `to`, in one step: a reader
 sees it at one path or the other, never neither. A rename is a move
-within a folder. Both paths must be in `skate.toml`'s `[files]
-write`, as for [`File.remove`](#File.remove), and a folder needs a folder entry at
-both ends; the folder `to` goes in must exist. A symbolic link at
-`from` is moved itself, never what it points at.
+within a folder. Both paths must be in `skate.toml`'s
+`[files] write`, as for [`File.remove`](#File.remove), and a folder needs a folder
+entry at both ends. The folder that `to` goes in must exist. A
+symbolic link at `from` is moved itself, never what it points at.
 
 Without `replace`, something already at `to` is a [`FileError`](#FileError) whose
-`problem` is `'exists'`, said by the operating system in the same
-step as the move, so of two moving to one name exactly one wins.
-With it, a file at `to` is replaced, atomically. A move is one step
-only on one filesystem, so across two it's refused, saying so, and
-never done quietly as a copy and a removal.
+`problem` is `'exists'`. The operating system says so in the same
+step as the move, so if two move to one name, exactly one succeeds.
+With `replace`, a file at `to` is replaced, atomically. A move is
+one step only on one filesystem. Across two, it's refused, and the
+error says so: it's never done as a copy and a removal instead.
 
 #### File.copy {#File.copy}
 
@@ -488,19 +501,19 @@ never done quietly as a copy and a removal.
 constant File.copy = (from: string, to: string, replace: boolean = false): Result<void, FileError>
 ```
 
-Copies the file at `from` to `to`, read and written a piece at a
-time, so a big file isn't held whole. `from` must be in `skate.toml`'s
-`[files] read` or `write` and `to` in `write`, and the folder `to`
-goes in must exist. A symbolic link at `from` is followed inside the
-grant, as opening follows it. The copy is its owner's only. Only a
-file is copied: a folder is a [`FileError`](#FileError) whose `problem` is
+Copies the file at `from` to `to`, a piece at a time, so a big file
+isn't held whole. `from` must be in `skate.toml`'s `[files] read` or
+`write`, and `to` in `write`. The folder that `to` goes in must
+exist. A symbolic link at `from` is followed inside the grant, as
+opening follows it. Only its owner can read and write the copy. This
+copies only a file: a folder is a [`FileError`](#FileError) whose `problem` is
 `'other'`.
 
 Without `replace`, a file already at `to` is a `FileError` whose
-`problem` is `'exists'`, refused in the same step as making the copy,
-and a copy that fails part way removes what it made. With it, the
-copy is written beside `to` and put in its place whole, as
-`'replace'` does, so a reader never sees part of it.
+`problem` is `'exists'`, refused in the same step as making the
+copy. A copy that fails part way removes what it made. With
+`replace`, the copy is written beside `to` and put in its place
+whole, as `'replace'` does, so a reader never sees part of it.
 
 #### File.inspect {#File.inspect}
 
@@ -508,21 +521,21 @@ copy is written beside `to` and put in its place whole, as
 constant File.inspect = (path: string): Result<FileDetails | null, FileError>
 ```
 
-What's at `path`, or `null` when nothing is: opening it would say
-`'missing'`. `path` must be in `skate.toml`'s `[files] read` or
-`write`, as a file, a folder listed there, or anything in one; one
-that isn't is refused before the disk is looked at, so nothing is
-learnt about the rest of the disk.
+What's at `path`, or `null` when nothing is (opening it would say
+`'missing'`). `path` must be in `skate.toml`'s `[files] read` or
+`write`, as a file, a folder listed there, or anything in one. A
+path that isn't is refused before the disk is looked at, so the
+program learns nothing about the rest of the disk.
 
 A symbolic link is followed as opening follows it, so this says what
-opening the path would find: one inside the grant is what it leads
-to, one whose target is gone is `null`, and one leading out of the
-grant is a [`FileError`](#FileError) whose `problem` is `'notAllowed'`.
+opening the path would find. A link inside the grant is what it
+leads to, one whose target is gone is `null`, and one that leads out
+of the grant is a [`FileError`](#FileError) whose `problem` is `'notAllowed'`.
 
 It says what was there when it looked. **Don't use it to decide a
-write**: something can come or go before the next call. Make a file
-with `'create'`, which refuses one that's there; and remove one with
-[`File.remove`](#File.remove), whose `problem` says `'missing'` when it's gone.
+write**, because something can come or go before the next call. Make
+a file with `'create'`, which refuses one that's there. Remove one
+with [`File.remove`](#File.remove), whose `problem` says `'missing'` when it's gone.
 
 #### File.read {#File.read}
 
@@ -530,12 +543,12 @@ with `'create'`, which refuses one that's there; and remove one with
 constant File.read = (path: string): Result<bytes, FileError | ReadError>
 ```
 
-The whole of the file at `path`, as bytes, in one step: it's opened,
-read to the end and closed, so there's nothing to close. Its text is
-`string(try File.read(path))`. It needs what [`FileReader.open`](#FileReader.open)
-needs, and is bounded only by the memory of the request or script
-reading; read a file too big to hold a line at a time, through a
-[`FileReader`](#FileReader).
+The whole of the file at `path`, as bytes, in one step. It opens the
+file, reads to the end, and closes it, so there's nothing to close.
+For its text, write `string(try File.read(path))`. It needs what
+[`FileReader.open`](#FileReader.open) needs. Only the memory of the request or script
+that reads limits it. If a file is too big to hold, read it a line
+at a time, through a [`FileReader`](#FileReader).
 
 #### File.write {#File.write}
 
@@ -543,14 +556,15 @@ reading; read a file too big to hold a line at a time, through a
 constant File.write = (path: string, data: bytes, mode: WriteMode): Result<void, FileError | WriteError>
 ```
 
-Writes `data` as the file at `path`, in one step: it's opened as
-[`FileWriter.open`](#FileWriter.open) opens it with `mode`, written and closed, so a
-`'replace'` is in place when this returns. Text is `bytes(text)`. It
-needs what [`FileWriter.open`](#FileWriter.open) needs, and the folder must exist.
+Writes `data` as the file at `path`, in one step. It opens the file
+as [`FileWriter.open`](#FileWriter.open) does with `mode`, writes it, and closes it, so
+a `'replace'` is in place when this returns. For text, pass
+`bytes(text)`. It needs what [`FileWriter.open`](#FileWriter.open) needs, and the folder
+must exist.
 
-`mode` has no default, as for [`FileWriter.open`](#FileWriter.open), so writing over a
-file is never the quiet choice. A `'create'` write that fails part
-way removes the file it made, so no part of one is left behind.
+`mode` has no default, as for [`FileWriter.open`](#FileWriter.open), so a call that
+writes over a file always says so. A `'create'` write that fails
+part way removes the file it made, so no part of one is left behind.
 
 #### File.list {#File.list}
 
@@ -559,24 +573,26 @@ constant File.list = (path: string, recursive: boolean = false): Result<string[]
 ```
 
 What's in the folder at `path`, which must be, or be in, a folder
-`skate.toml`'s `[files] read` or `write` lists. Each name is its path
-from the folder, and a folder's ends in `/`, as in `[files]`: listing
-`docs/` gives `['index.md', 'std/']`. With `recursive`, what's in
-each folder comes straight after it: `['index.md', 'std/',
-'std/http/', 'std/http/status.md', 'std/http.md']`.
+that `skate.toml`'s `[files] read` or `write` lists. Each name is
+its path from the folder, and a folder's ends in `/`, as in
+`[files]`: listing `docs/` gives `['index.md', 'std/']`. With
+`recursive`, what's in each folder comes straight after it:
+`['index.md', 'std/', 'std/http/', 'std/http/status.md',
+'std/http.md']`.
 
-**The order is the same on every computer**: each folder's names in
-the order of their characters' code points (so `Z` before `a`, and a
-folder `http` before `http.md`), never the disk's or the locale's.
-A name starting with `.` (`.env`, `.git/`) is left out, as a folder
-entry doesn't reach it, unless an entry names it, such as
-`'public/.well-known/'` ([`[files]`](../tools/skate-toml/files.md)).
+**The order is the same on every computer.** Each folder's names are
+in the order of their characters' code points (so `Z` before `a`,
+and a folder `http` before `http.md`), never the disk's order or the
+locale's. A name that starts with `.` (`.env`, `.git/`) is left out,
+because a folder entry doesn't reach it, unless an entry names it,
+such as `'public/.well-known/'`
+([`[files]`](../tools/skate-toml/files.md)).
 
-**A symbolic link is never followed**: it's listed by its own name,
+**A symbolic link is never followed.** It's listed by its own name,
 without a `/` whatever it leads to, and never looked into, so a
-listing can't leave the folder; opening one follows it only inside a
+listing can't leave the folder. Opening one follows it only inside a
 grant, as for any path. A folder that can't be read, or a name that
-isn't UTF-8, is a [`ReadError`](#ReadError) for the whole listing; a `path` that
+isn't UTF-8, is a [`ReadError`](#ReadError) for the whole listing. A `path` that
 isn't a folder is a [`FileError`](#FileError) whose `problem` is `'other'`.
 
 ### FileDetails {#FileDetails}
@@ -620,15 +636,16 @@ The process's standard error: `stderr.writeLine(text)`.
 constant print = (text: string): void
 ```
 
-Writes `text` and a newline to standard output, with nothing to check:
-it returns `void`, and takes a `string` only, so `print(count)` is an
-error whose fix is `` print(`{count}`) ``.
+Writes `text` and a newline to standard output, with nothing to
+check. It returns `void`, and takes a `string` only, so
+`print(count)` is an error whose fix is `` print(`{count}`) ``.
 
-If whoever reads the output has gone (`skate run export | head`), the
-script stops quietly, as command-line tools do; any other failure (a
-full disk behind a redirect) stops it as a panic does. In a server it
-writes to the process's standard output, beside the log rather than
-in it: for debugging, where `log` is what the operator reads.
+If whoever reads the output has gone (`skate run export | head`),
+the script stops quietly, as command-line tools do. Any other
+failure (a full disk behind a redirect) stops it as a panic does. In
+a server, `print` writes to the process's standard output, beside
+the log rather than in it. Use `print` for debugging, and `log` for
+what the operator reads.
 
 ## Errors {#errors}
 
@@ -642,8 +659,9 @@ type WriteError extends Error = {
 }
 ```
 
-Writing failed: `target` is where the bytes were going (`'standard
-output'`), `reason` what the operating system said.
+Writing failed: `target` is where the bytes were going
+(`'standard output'`), and `reason` is what the operating system
+said.
 
 ### ReadError {#ReadError}
 
@@ -655,9 +673,9 @@ type ReadError extends Error = {
 }
 ```
 
-Reading failed: `target` is what was being read (a file's path),
-`reason` what went wrong, which for text that isn't UTF-8 names the
-byte it starts at (`it isn't UTF-8 at byte 1024`).
+Reading failed: `target` is what was being read (a file's path), and
+`reason` is what went wrong. For text that isn't UTF-8, `reason`
+names the byte where that starts (`it isn't UTF-8 at byte 1024`).
 
 ### FileError {#FileError}
 
@@ -671,25 +689,27 @@ type FileError extends Error = {
 }
 ```
 
-Something about a path went wrong: opening, listing or removing it.
-`path` is the path as the program wrote it, `problem` which kind of
-trouble, for code that answers each differently, and `reason` why,
-for a person, which for a path `skate.toml` doesn't list is the line
-to add. Its `message` says what was being done: ``couldn't remove
-`notes.txt`: there's no such file``.
+Something about a path went wrong, such as opening, listing, or
+removing it. `path` is the path as the program wrote it. `problem`
+is which kind of problem it is, for code that handles each one
+differently. `reason` says why, for a person. For a path that
+`skate.toml` doesn't list, `reason` is the line to add. The
+`message` says what was being done:
+``couldn't remove `notes.txt`: there's no such file``.
 
-- **`'missing'`**: there's no such file, or folder for [`File.list`](#File.list);
-  for [`FileWriter.open`](#FileWriter.open), no folder to put it in.
+- **`'missing'`**: there's no such file, or no such folder for
+  [`File.list`](#File.list). For [`FileWriter.open`](#FileWriter.open), there's no folder to put the
+  file in.
 - **`'exists'`**: `'create'` found a file already there.
 - **`'notAllowed'`**: `skate.toml`'s `[files]` doesn't allow it, or
-  the path can't be used through it at all: one with a `..` part,
-  a symbolic link leading out of its grant, or capitals other than
-  the disk's.
+  the path can't be used through it at all. Such a path has a `..`
+  part, a symbolic link that leads out of its grant, or capitals
+  other than the disk's.
 - **`'other'`**: anything else, such as a folder where a file was
   meant, or the operating system refusing.
 
 A `FileError` is about the path, and a [`ReadError`](#ReadError) or a [`WriteError`](#WriteError)
-about the bytes. Only `@skate.io` makes one. (`OpenError` and
+is about the bytes. Only `@skate.io` makes one. (`OpenError` and
 `RemoveError` were its old names, and the fix says so.)
 
 Source: `packages/skate/io.sk8`

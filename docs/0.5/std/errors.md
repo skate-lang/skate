@@ -26,27 +26,29 @@ import @skate.errors [
 
 Needs no [grants](../tools/grants.md).
 
-Errors for general use, and the ones the language's own operations
-produce: `import @skate.errors [SimpleError];`. It also holds what
-every decoder reports with, a [`DecodeError`](#DecodeError) of [`Issue`](#Issue)s, and the
-[`Validator`](#Validator) that states rules beyond a type.
+Errors for general use, and the ones that the language's own
+operations produce:
+`import @skate.errors [SimpleError];`.
+This file also holds what every decoder reports with, a
+[`DecodeError`](#DecodeError) of [`Issue`](#Issue)s, and the [`Validator`](#Validator), which states rules
+beyond a type.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
 **All names:** [`ConfigurationError`](#ConfigurationError) · [`ConnectError`](#ConnectError) · [`DecodeError`](#DecodeError) · [`IndexOutOfRange`](#IndexOutOfRange) · [`InvalidBase32`](#InvalidBase32) · [`InvalidBase64`](#InvalidBase64) · [`InvalidCodePoint`](#InvalidCodePoint) · [`InvalidDuration`](#InvalidDuration) · [`InvalidHex`](#InvalidHex) · [`InvalidNumber`](#InvalidNumber) · [`InvalidTimestamp`](#InvalidTimestamp) · [`InvalidUtf8`](#InvalidUtf8) · [`Issue`](#Issue) · [`MissingKey`](#MissingKey) · [`OutOfRange`](#OutOfRange) · [`Rule`](#Rule) · [`ScriptExit`](#ScriptExit) · [`SimpleError`](#SimpleError) · [`Validator`](#Validator) · [`Validator.create`](#Validator.create) · [`check`](#Validator.check) · [`require`](#Validator.require)
 
-A script ends with an exit status of its own choosing by failing
-with a [`ScriptExit`](#ScriptExit) from `main`, which [`skate run`](../tools/run.md)
-ends with quietly, as the script asked.
+To end with an exit status of its own choosing, a script fails with
+a [`ScriptExit`](#ScriptExit) from `main`. [`skate run`](../tools/run.md) then ends
+quietly with that status, as the script asked.
 
 ## Recipes {#recipes}
 
 #### Rules beyond the type {#validators}
 
-**Rules beyond the type are a [`Validator`](#Validator)**, written against the
-type rather than a value, so they can live in a file of their own.
-Each [`Validator.require`](#Validator.require) gives back a new validator, so they chain
-and can be a top-level constant:
+**Rules beyond the type are a [`Validator`](#Validator).** You write them against
+the type rather than a value, so they can be in a file of their own.
+Each [`Validator.require`](#Validator.require) returns a new validator, so the calls
+chain, and the result can be a top-level constant:
 
 ```sk8
 type NewEntry = { name: string };
@@ -59,11 +61,11 @@ constant entryRules = Validator.create(NewEntry)
 entryRules)`, and checks them once the body fits its type: every
 broken rule is an issue of the same `InvalidBody`. Elsewhere,
 `try entryRules.check(value, DecodeError)` fails with the error type
-named (one whose only fields are `issues` and `truncated`). Rules run
-only on a value that fits, so a shape mismatch and a broken rule
-aren't reported together. Every decoder takes `rules` and
-`maxIssues`, except a database read's, whose row has only so many
-columns.
+that you name (one whose only fields are `issues` and `truncated`).
+Rules run only on a value that fits, so a shape mismatch and a
+broken rule aren't reported together. Every decoder takes `rules`
+and `maxIssues`, except a database read's, because its row has only
+so many columns.
 
 ## Types {#types}
 
@@ -76,10 +78,10 @@ type Issue = {
 }
 ```
 
-One thing wrong with a value that was read: `path` says where, a
-JSON Pointer into the value (`/lines/0/price`, or the empty string
-for the whole of it) or a bare name where there's no document (a
-variable, `PORT`, or a column, `created_at`), and `reason` what's
+One thing wrong with a value that was read. `path` says where. It's
+a JSON Pointer into the value (`/lines/0/price`, or the empty string
+for the whole of it), or a bare name where there's no document (a
+variable, `PORT`, or a column, `created_at`). `reason` says what's
 wrong there (``should be `integer`, but it's the string "x"``, or a
 rule's own reason).
 
@@ -93,8 +95,8 @@ type Rule<$Value> = {
 }
 ```
 
-One rule of a [`Validator`](#Validator): what must hold of the value, where in it
-to report, and why.
+One rule of a [`Validator`](#Validator): what must hold of the value, where in the
+value to report it, and why.
 
 ### Validator {#Validator}
 
@@ -104,12 +106,13 @@ type Validator<$Value> = {
 }
 ```
 
-Rules for values of one type, written against the type rather than
-a value, so they can be kept in a file of their own and reused
-(the file's own documentation has an example). Run them on a value
-with [`Validator.check`](#Validator.check), or hand them to a decoder:
-`request.decodeJson(NewEntry, rules = entryRules)` reads the body and
-then checks it, and every broken rule is an issue of the one error.
+Rules for values of one type. You write them against the type rather
+than a value, so you can keep them in a file of their own and reuse
+them (the documentation of `@skate.errors` has an example). Run them
+on a value with [`Validator.check`](#Validator.check), or give them to a decoder:
+`request.decodeJson(NewEntry, rules = entryRules)` reads the body
+and then checks it, and every broken rule is an issue of the one
+error.
 
 #### Validator.create {#Validator.create}
 
@@ -125,9 +128,10 @@ A validator for values of `$Value`, with no rules yet.
 constant require = (self: Validator<$Value>, path: string, holds: (value: $Value) => boolean, reason: string): Validator<$Value>
 ```
 
-A copy with one more rule: `holds` must be true of the value, or the
-check reports `reason` at `path`. It copies rather than changes, so a
-validator can be a top-level constant and the calls chain.
+A copy with one more rule: `holds` must return `true` for the value,
+or the check reports `reason` at `path`. The original doesn't
+change, so a validator can be a top-level constant, and the calls
+chain.
 
 #### check {#Validator.check}
 
@@ -135,9 +139,10 @@ validator can be a top-level constant and the calls chain.
 constant check = (self: Validator<$Value>, value: $Value, $Failure: type extends DecodeError): Result<void, $Failure>
 ```
 
-Every rule run on `value`: success if all hold, otherwise a failure
-of the type asked for (`InvalidBody` for a request's body, which
-answers 422; [`DecodeError`](#DecodeError) anywhere else) holding every broken rule.
+Runs every rule on `value`. It succeeds if all of them hold.
+Otherwise, it fails with the type you ask for, which holds every
+broken rule. That's `InvalidBody` for a request's body, which
+answers 422, and [`DecodeError`](#DecodeError) anywhere else.
 
 ## Errors {#errors}
 
@@ -163,17 +168,18 @@ type ScriptExit extends Error = {
 }
 ```
 
-The ending a script chose: when `main` returns it as its failure,
-`skate run` exits with `status` and writes `reason`, unless it's
-empty, to standard error as it is, without the report a failure
-gets, since the script chose to end this way: `fail ScriptExit({
-status: 1, reason: '3 names are retired' })`.
+The ending that a script chose. When `main` returns it as its
+failure, `skate run` exits with `status`, and writes `reason` as it
+is to standard error, unless `reason` is empty. It leaves out the
+report that a failure gets, because the script chose to end this
+way:
+`fail ScriptExit({ status: 1, reason: '3 names are retired' })`.
 
-`status` must be 1, or 3 to 125: 0 is success, 2 says the command
-line was wrong, and 126 and up are the shell's and the signals'. One
-outside them is reported in full, as any failure is, with status 1.
-Anywhere else, under `skate test` or in the server, it's an error
-like any other.
+`status` must be 1, or 3 to 125: 0 is success, 2 says that the
+command line was wrong, and 126 and up are the shell's and the
+signals'. Any other status is reported in full, as any failure is,
+with status 1. Anywhere else, under `skate test` or in the server,
+it's an error like any other.
 
 ### OutOfRange {#OutOfRange}
 
@@ -233,10 +239,10 @@ type InvalidCodePoint extends Error = {
 ```
 
 A number that `string.fromCodePoints` can't make a character of:
-`value` is the first such number, and `at` where it is in the list,
-counting from 0. A character is a Unicode code point, from `0` to
-`0x10FFFF`, but not a surrogate (`0xD800` to `0xDFFF`), which UTF-16
-uses only in pairs, to write one character.
+`value` is the first such number, and `at` is where it is in the
+list, counting from 0. A character is a Unicode code point, from `0`
+to `0x10FFFF`, but not a surrogate (`0xD800` to `0xDFFF`), which
+UTF-16 uses only in pairs, to write one character.
 
 ### InvalidHex {#InvalidHex}
 
@@ -250,7 +256,8 @@ type InvalidHex extends Error = {
 
 Text that `bytes.fromHex` couldn't read as hexadecimal: `at` is the
 character that stopped it, counting from 0, and `reason` says why.
-The text isn't kept, since what's decoded is often a secret.
+The error doesn't keep the text, because what's decoded is often a
+secret.
 
 ### InvalidBase64 {#InvalidBase64}
 
@@ -264,7 +271,7 @@ type InvalidBase64 extends Error = {
 
 Text that `bytes.fromBase64` couldn't read as base64: `at` is the
 character that stopped it, or the length when the padding is wrong.
-The text isn't kept, as for [`InvalidHex`](#InvalidHex).
+The error doesn't keep the text, as for [`InvalidHex`](#InvalidHex).
 
 ### InvalidBase32 {#InvalidBase32}
 
@@ -300,8 +307,8 @@ type ConfigurationError extends Error = {
 }
 ```
 
-A service's settings can't work, found by `Type.configure(…)`:
-`Database.configure('postgress://…')`.
+The settings of a service can't work. `Type.configure(…)` finds
+this: `Database.configure('postgress://…')`.
 
 ### ConnectError {#ConnectError}
 
@@ -325,10 +332,11 @@ type DecodeError extends Error = {
 }
 ```
 
-Data didn't fit the type it was read as, or broke a rule a
-[`Validator`](#Validator) states: every issue found, in the order of the type's
-fields. A decoder stops after `maxIssues` (100 by default), and then
-`truncated` is `true`: there was more wrong than `issues` holds.
+Data didn't fit the type it was read as, or broke a rule that a
+[`Validator`](#Validator) states. `issues` holds every issue found, in the order
+of the type's fields. A decoder stops after `maxIssues` (100 by
+default). `truncated` is then `true`: there was more wrong than
+`issues` holds.
 
 ### InvalidDuration {#InvalidDuration}
 
@@ -353,8 +361,8 @@ type InvalidTimestamp extends Error = {
 }
 ```
 
-Text wasn't an instant: `reason` says why, `text` is what was read.
-A missing offset is the usual cause: text without one doesn't say
-where it was local to.
+Text that isn't an instant: `reason` says why, and `text` is what
+was read. A missing offset is the usual cause: text without one
+doesn't say where it was local to.
 
 Source: `packages/skate/errors.sk8`

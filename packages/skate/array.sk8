@@ -3,12 +3,12 @@
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
-//! Literals, `items[index]`, spreads and `for` are built into the
+//! Literals, `items[index]`, spreads, and `for` are built into the
 //! language ([*Collections and lookup*](../language/collections.md)).
-//! The functions that change an array in place (`push`, `pop`, `shift`,
-//! `insert` and `remove`) take a `mutable` one; every other function,
-//! `sort` among them, gives back a new array, or another value, and
-//! leaves it as it was.
+//! `push`, `pop`, `shift`, `insert`, and `remove` change an array in
+//! place, so they take a `mutable` one. Every other function, `sort`
+//! included, returns a new array or another value, and leaves the array
+//! as it was.
 
 /// The number of items.
 export property length = (self: $Item[]): integer => native;
@@ -17,7 +17,7 @@ export property length = (self: $Item[]): integer => native;
 export constant map = (self: $Item[], transform: (item: $Item) => $Result): $Result[] => native;
 /// The items `keep` returns `true` for, in order.
 export constant filter = (self: $Item[], keep: (item: $Item) => boolean): $Item[] => native;
-/// The items combined from the first, starting with `initial`:
+/// The items combined in order, starting with `initial`:
 /// `prices.reduce((total, price) => total + price, 0)`.
 export constant reduce = (
     self: $Item[],
@@ -52,7 +52,7 @@ export constant has = (self: $Item[], item: $Item): boolean => native;
 export constant some = (self: $Item[], test: (item: $Item) => boolean): boolean => native;
 /// Whether `test` returns `true` for every item (`true` when empty).
 export constant every = (self: $Item[], test: (item: $Item) => boolean): boolean => native;
-/// Each item transformed, stopping at the first failure, which is the
+/// Each item transformed. The first failure stops this, and is the
 /// result: `try ids.tryMap((id) => readEntry(id))`.
 export constant tryMap = (
     self: $Item[],
@@ -64,18 +64,19 @@ export constant tryMap = (
 export constant join = (self: string[], separator: string): string => native;
 
 /// The items from `start` up to (not including) `end`, as a new array.
-/// An `end` past the last item stops there; a negative index panics.
+/// An `end` past the last item stops there, and a negative index
+/// panics.
 export constant slice = (
     self: $Item[],
     start: integer,
     end: integer = self.length,
 ): $Item[] => native;
 
-/// The items in order, as a new array, keeping equal items in their
-/// order. The array itself is left as it was, so sorting a binding is
-/// `items = items.sort()`. Numbers and strings sort on their own;
-/// anything else needs `compare`, saying whether `a` comes before `b`:
-/// `products.sort((a, b) => a.price.compare(b.price))`.
+/// The items in order, as a new array. Equal items keep their order.
+/// The array itself is left as it was, so to sort a binding, write
+/// `items = items.sort()`. Numbers and strings sort on their own.
+/// Anything else needs `compare`, which says whether `a` comes before
+/// `b`: `products.sort((a, b) => a.price.compare(b.price))`.
 export constant sort = (
     self: $Item[],
     compare: ((a: $Item, b: $Item) => Ordering) | null = null,
@@ -83,12 +84,14 @@ export constant sort = (
 
 /// Adds an item at the end.
 export constant push = (self: mutable $Item[], item: $Item): void => native;
-/// Takes the last item out, or `null` when there's none.
+/// Takes the last item out and returns it, or `null` when there's none.
 export constant pop = (self: mutable $Item[]): $Item | null => native;
-/// Takes the first item out, or `null` when there's none.
+/// Takes the first item out and returns it, or `null` when there's
+/// none.
 export constant shift = (self: mutable $Item[]): $Item | null => native;
-/// Adds an item before `index` (`length` adds it at the end); panics
-/// past the end.
+/// Adds an item before `index` (`length` adds it at the end). An index
+/// past the end panics.
 export constant insert = (self: mutable $Item[], index: integer, item: $Item): void => native;
-/// Takes the item at `index` out and gives it back; panics past the end.
+/// Takes the item at `index` out and returns it. An index past the end
+/// panics.
 export constant remove = (self: mutable $Item[], index: integer): $Item => native;

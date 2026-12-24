@@ -4,8 +4,8 @@ Built in: never imported.
 
 Needs no [grants](../tools/grants.md).
 
-Sets: the `self` functions of `Set<$Item>`, items held once each,
-kept in the order they were added.
+Sets: the `self` functions of `Set<$Item>`. A set holds each item
+once, in the order they were added.
 
 **On this page:** [Functions and constants](#functions-and-constants)
 
@@ -13,8 +13,8 @@ kept in the order they were added.
 
 `Set(…)` and `for` are built into the language
 ([*Collections and lookup*](../language/collections.md)). `add` and
-`remove` take a `mutable` set; `union`, `intersection` and
-`difference` give back a new one.
+`remove` take a `mutable` set. `union`, `intersection`, and
+`difference` return a new one.
 
 ## Functions and constants {#functions-and-constants}
 
@@ -56,7 +56,7 @@ Removes an item, if it's there.
 constant union = (self: Set<$Item>, other: Set<$Item>): Set<$Item>
 ```
 
-The items of both, this set's first.
+The items of both sets, this set's first.
 
 ### Set.intersection {#Set.intersection}
 
@@ -64,7 +64,7 @@ The items of both, this set's first.
 constant intersection = (self: Set<$Item>, other: Set<$Item>): Set<$Item>
 ```
 
-The items in both, in this set's order.
+The items in both sets, in this set's order.
 
 ### Set.difference {#Set.difference}
 

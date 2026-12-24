@@ -1,16 +1,16 @@
 //! Bytes: the `self` functions of `bytes`, an immutable sequence of
-//! `u8` beside `string`, and reading bytes from hexadecimal, base64 and
-//! base32 text.
+//! `u8` beside `string`, and functions that read bytes from
+//! hexadecimal, base64, and base32 text.
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
 //! `bytes(text)` and `string(data)` are conversions, built into the
-//! language; `string(data)` gives a `Result`, since bytes needn't be
-//! UTF-8. A request's body, a file and an upload are `bytes`.
+//! language. `string(data)` gives a `Result`, because bytes may not be
+//! UTF-8. A request's body, a file, and an upload are `bytes`.
 //!
-//! Text that doesn't decode is an `InvalidHex`, `InvalidBase64` or
-//! `InvalidBase32`, which say where and why but never hold the text,
-//! since what's decoded is often a secret.
+//! Text that doesn't decode is an `InvalidHex`, `InvalidBase64`, or
+//! `InvalidBase32`. Each says where and why, but never holds the text,
+//! because what's decoded is often a secret.
 
 import @skate.errors [InvalidBase32, InvalidBase64, InvalidHex];
 
@@ -21,21 +21,21 @@ export property length = (self: bytes): integer => native;
 /// An `end` past the last byte stops there; a negative index panics.
 export constant slice = (self: bytes, start: integer, end: integer = self.length): bytes => native;
 
-/// Bytes written as pairs of hexadecimal digits:
-/// `bytes.fromHex('89 50 4e 47')`. ASCII whitespace may separate bytes
-/// and nothing else may, because every digit of an address is also a hex
-/// digit, so a permissive reader would turn `10.0.0.1` into three bytes
-/// without complaining.
+/// Reads bytes from pairs of hexadecimal digits:
+/// `bytes.fromHex('89 50 4e 47')`. ASCII whitespace may separate the
+/// bytes, and nothing else may. Every digit of an IP address is also a
+/// hexadecimal digit, so a looser reader would turn `10.0.0.1` into
+/// three bytes without an error.
 export constant bytes.fromHex = (hex: string): Result<bytes, InvalidHex> => native;
 
 /// The bytes as pairs of lowercase hexadecimal digits, with nothing
 /// between them.
 export constant toHex = (self: bytes): string => native;
 
-/// Bytes written as base64: the standard alphabet, padded with `=`, and
-/// nothing else allowed, not even a line break. With `urlSafe`,
-/// base64url (RFC 4648, section 5): `-` and `_` in place of `+` and `/`,
-/// and no padding, as a JWT or a token in a URL writes it.
+/// Reads bytes from base64: the standard alphabet, padded with `=`, and
+/// nothing else, not even a line break. With `urlSafe`, it reads
+/// base64url (RFC 4648, section 5): `-` and `_` in place of `+` and
+/// `/`, and no padding, as a JWT or a token in a URL writes it.
 export constant bytes.fromBase64 = (
     text: string,
     urlSafe: boolean = false,
@@ -47,13 +47,14 @@ export constant bytes.fromBase64 = (
 /// in a URL or a cookie.
 export constant toBase64 = (self: bytes, urlSafe: boolean = false): string => native;
 
-/// Bytes written as base32 (RFC 4648): `A`-`Z` and `2`-`7`, padded with
-/// `=`, and nothing else allowed. Lowercase is refused.
+/// Reads bytes from base32 (RFC 4648): `A`-`Z` and `2`-`7`, padded with
+/// `=`, and nothing else. Lowercase is refused.
 export constant bytes.fromBase32 = (text: string): Result<bytes, InvalidBase32> => native;
 
 /// The bytes as base32: uppercase, padded with `=`.
 export constant toBase32 = (self: bytes): string => native;
 
-/// `length` unpredictable bytes from the secure generator, the only one
-/// there is: for tokens, keys and salts. A negative length panics.
+/// `length` unpredictable bytes, for tokens, keys, and salts. They come
+/// from the secure generator, the only one there is. A negative length
+/// panics.
 export constant bytes.generateRandom = (length: integer): bytes => native;

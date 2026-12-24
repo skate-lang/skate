@@ -23,8 +23,9 @@ import @skate.crypto [
 
 Needs no [grants](../tools/grants.md).
 
-Cryptography: hashes, HMACs, passwords, encryption, one-time codes
-and signatures, one function or type for each job a web app has.
+Cryptography: hashes, HMACs, passwords, encryption, one-time codes,
+and signatures, with one function or type for each job that a web
+app has.
 `import @skate.crypto [hash, computeHmac, EncryptionKey];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
@@ -33,19 +34,19 @@ and signatures, one function or type for each job a web app has.
 
 Every algorithm is NIST-approved, and Skate's own choices follow
 CNSA 2.0 (AES-256, SHA-512). This is **not a FIPS 140-3 validated
-build**: the algorithms are approved; the module running them
-(`aws-lc-rs`) isn't certified here, and nothing in the design keeps
-one from being. What another system reads (a digest, an HMAC) names
-its algorithm at the call; what Skate reads back (a password hash, a
-ciphertext) carries its own, so a later release can move on without
-breaking what's stored.
+build**: the algorithms are approved, but the module that runs them
+(`aws-lc-rs`) isn't certified here. Nothing in the design prevents a
+validated build. If another system reads a result (a digest, an
+HMAC), the call names its algorithm. If Skate reads it back (a
+password hash, a ciphertext), the result carries its own, so a later
+release can change it without breaking what's stored.
 
 **`aws-lc-rs` is the only cryptography in Skate, with one
-exception**: logging in to PostgreSQL with a password (SCRAM-SHA-256)
-hashes it with the RustCrypto implementations inside the Postgres
-protocol library, which has no way to use another. That hashing
-proves the password to the server; the connection's encryption is
-still `aws-lc-rs`'s.
+exception.** To log in to PostgreSQL with a password
+(SCRAM-SHA-256), Skate hashes the password with the RustCrypto
+implementations inside the Postgres protocol library, which has no
+way to use another. That hashing proves the password to the server.
+`aws-lc-rs` still encrypts the connection.
 
 ## Recipes {#recipes}
 
@@ -71,37 +72,40 @@ constant checkCode = (totp: Totp, code: string, lastStep: integer | null): Resul
 ```
 
 - **Random bytes:** `bytes.generateRandom(length)`, from the secure
-  generator, the only one there is:
+  generator, the only one there is.
   `bytes.generateRandom(32).toBase64(urlSafe = true)` is a token.
 - **Digests and HMACs name their algorithm at every call**, with no
-  default: [`hash`](#hash) and [`computeHmac`](#computeHmac), `bytes` in and out. `md5` or
-  `sha1(…)` gets a pointer to these. A MAC is checked with
-  [`isEqualInConstantTime`](#isEqualInConstantTime), never `==`.
+  default: [`hash`](#hash) and [`computeHmac`](#computeHmac) take and return `bytes`. If you
+  write `md5` or `sha1(…)`, the error points to these. Check a MAC
+  with [`isEqualInConstantTime`](#isEqualInConstantTime), never `==`.
 - **Keys and passwords are taken as a `Secret`** (see
   [*Secrets*](secret.md#secrets)): [`hashPassword`](#hashPassword), [`verifyPassword`](#verifyPassword),
-  `computeHmac`'s key, [`EncryptionKey.parse`](#EncryptionKey.parse), [`SigningKey.parse`](#SigningKey.parse) and
-  [`Totp.parse`](#Totp.parse). Text in hand is wrapped with `Secret.create(text)`.
+  `computeHmac`'s key, [`EncryptionKey.parse`](#EncryptionKey.parse), [`SigningKey.parse`](#SigningKey.parse),
+  and [`Totp.parse`](#Totp.parse). Wrap text that you already have with
+  `Secret.create(text)`.
 - **Passwords:** [`hashPassword`](#hashPassword) gives a string to store, and
-  [`verifyPassword`](#verifyPassword) answers `'correct'`, `'incorrect'` or `'outdated'`.
+  [`verifyPassword`](#verifyPassword) answers `'correct'`, `'incorrect'`, or
+  `'outdated'`.
 - **Encryption:** an [`EncryptionKey`](#EncryptionKey) seals bytes with
-  [`EncryptionKey.encrypt`](#EncryptionKey.encrypt) under a context that must be given again to
-  [`EncryptionKey.decrypt`](#EncryptionKey.decrypt).
-- **One-time codes (TOTP)** for authenticator apps: [`Totp`](#Totp), whose
-  [`Totp.createSetupLink`](#Totp.createSetupLink) is the link an authenticator app scans,
-  which `@skate.qr` draws as a QR code (see
+  [`EncryptionKey.encrypt`](#EncryptionKey.encrypt) under a context. You must give the same
+  context to [`EncryptionKey.decrypt`](#EncryptionKey.decrypt).
+- **One-time codes (TOTP)** for authenticator apps: [`Totp`](#Totp). Its
+  [`Totp.createSetupLink`](#Totp.createSetupLink) is the link that an authenticator app
+  scans, and `@skate.qr` draws that link as a QR code (see
   [*QR codes*](qr.md#qr-codes)).
-- **Errors never repeat what was read**: a bad key, a bad TOTP
-  secret, and `InvalidHex`, `InvalidBase64` and `InvalidBase32` say
-  where and why, not what, since what's decoded is often a secret.
+- **Errors never repeat what was read.** A bad key, a bad TOTP
+  secret, and `InvalidHex`, `InvalidBase64`, and `InvalidBase32` say
+  where and why, not what, because what's decoded is often a secret.
 - **Signatures:** a [`SigningKey`](#SigningKey) signs and a [`VerifyingKey`](#VerifyingKey) checks,
-  with ML-DSA-87, for a service that checks what another signed with
-  only the public key. `skate keys signing` makes a pair, and
-  `skate keys encryption` an `EncryptionKey`.
-- **Not provided:** checking RSA, ECDSA or Ed25519 signatures (bearer
-  tokens from an identity provider, passkeys, webhooks signed that
-  way), MD5, and reading bcrypt or Argon2 hashes. No outside service
-  checks ML-DSA signatures yet, and a pairing with a classical
-  signature (as Germany's BSI and the EU recommend) is **(later)**.
+  with ML-DSA-87. They're for a service that checks what another
+  signed, with only the public key. `skate keys signing` makes a
+  pair, and `skate keys encryption` makes an `EncryptionKey`.
+- **Not provided:** checking RSA, ECDSA, or Ed25519 signatures
+  (bearer tokens from an identity provider, passkeys, and webhooks
+  signed that way), MD5, and reading bcrypt or Argon2 hashes. No
+  outside service checks ML-DSA signatures yet. Pairing one with a
+  classical signature (as Germany's BSI and the EU recommend) is
+  **(later)**.
 
 ## Types {#types}
 
@@ -111,9 +115,9 @@ constant checkCode = (totp: Totp, code: string, lastStep: integer | null): Resul
 type Digest = 'sha256' | 'sha512'
 ```
 
-The digests `hash` takes. `'sha512'` is the one to choose; `'sha256'`
-is there because other systems ask for it (Subresource Integrity,
-PKCE, content addresses).
+The digests that `hash` takes. Choose `'sha512'`. `'sha256'` is
+there because other systems ask for it (Subresource Integrity, PKCE,
+and content addresses).
 
 ### HmacDigest {#HmacDigest}
 
@@ -121,9 +125,10 @@ PKCE, content addresses).
 type HmacDigest = 'sha1' | 'sha256' | 'sha512'
 ```
 
-The digests [`computeHmac`](#computeHmac) takes: [`hash`](#hash)'s, and `'sha1'`, which only
-HMAC may use. HMAC-SHA-1 is still sound and still approved, and it's what
-authenticator apps compute (see `Totp`); SHA-1 alone is not.
+The digests that [`computeHmac`](#computeHmac) takes: [`hash`](#hash)'s, and `'sha1'`, which
+only HMAC may use. HMAC-SHA-1 is still sound and still approved, and
+it's what authenticator apps compute (see `Totp`). SHA-1 alone is
+not.
 
 ### PasswordCheck {#PasswordCheck}
 
@@ -131,9 +136,9 @@ authenticator apps compute (see `Totp`); SHA-1 alone is not.
 type PasswordCheck = 'correct' | 'outdated' | 'incorrect'
 ```
 
-What `verifyPassword` found. `'outdated'` is a correct password whose
-stored hash was made with other settings than this release's: store
-a new one with `hashPassword` while the password is at hand.
+What `verifyPassword` found. `'outdated'` is a correct password
+whose stored hash was made with settings other than this release's.
+Store a new one with `hashPassword` while you have the password.
 
 ### EncryptionKey {#EncryptionKey}
 
@@ -142,8 +147,8 @@ type EncryptionKey = native
 ```
 
 A key for [`EncryptionKey.encrypt`](#EncryptionKey.encrypt) and [`EncryptionKey.decrypt`](#EncryptionKey.decrypt). It
-can't be printed, logged, encoded or compared, and there is no way to
-read it back out.
+can't be printed, logged, encoded, or compared, and there is no way
+to read it back out.
 
 #### EncryptionKey.parse {#EncryptionKey.parse}
 
@@ -162,13 +167,16 @@ constant encrypt = (self: EncryptionKey, data: bytes, context: string): bytes
 ```
 
 `data`, encrypted and sealed against change (AES-256-GCM). `context`
-says what the data is and where it belongs (`` `users/{id}/totp` ``):
-it isn't secret and isn't stored, `decrypt` must be given the same
-one, and sealed bytes moved anywhere else won't open. Each context
-gets a key of its own, derived from this one, and each key is good
-for about four billion messages: one that never changes, such as
-`'session'`, reaches that in about 50 days at a thousand a second, so
-put an id in it. Each call gives different bytes.
+says what the data is and where it belongs
+(`` `users/{id}/totp` ``). It isn't secret and isn't stored. You
+must give `decrypt` the same one, so sealed bytes that were moved
+anywhere else won't open.
+
+Each context gets a key of its own, derived from this one, and each
+key is good for about four billion messages. A context that never
+changes, such as `'session'`, reaches that in about 50 days at a
+thousand a second, so put an id in it. Each call gives different
+bytes.
 
 #### decrypt {#EncryptionKey.decrypt}
 
@@ -176,7 +184,7 @@ put an id in it. Each call gives different bytes.
 constant decrypt = (self: EncryptionKey, sealed: bytes, context: string): Result<bytes, InvalidCiphertext>
 ```
 
-The data `encrypt` sealed, if nothing about it was changed.
+The data that `encrypt` sealed, if nothing about it was changed.
 
 ### Totp {#Totp}
 
@@ -184,10 +192,11 @@ The data `encrypt` sealed, if nothing about it was changed.
 type Totp = opaque(bytes)
 ```
 
-A secret for time-based one-time passwords (TOTP, RFC 6238): what a
-user's authenticator app and the server share. Six digits, a new code
-every 30 seconds, HMAC-SHA-1: the form every authenticator app reads.
-It can't reach a template, a log line or JSON by accident;
+A secret for time-based one-time passwords (TOTP, RFC 6238), which a
+user's authenticator app and the server share. A code has six
+digits, and there's a new one every 30 seconds, made with
+HMAC-SHA-1: the form that every authenticator app reads. The secret
+can't reach a template, a log line, or JSON by accident.
 [`Totp.toBase32`](#Totp.toBase32) is the way out, to store it (encrypted) and to show
 it, and [`Totp.parse`](#Totp.parse) reads it back.
 
@@ -213,9 +222,9 @@ A secret from its stored text, base32 as [`Totp.toBase32`](#Totp.toBase32) write
 constant toBase32 = (self: Totp): Secret<string>
 ```
 
-The secret as base32, to store and to show for typing in by hand. It's
-as sensitive as the secret, so it's a `Secret<string>`: `.reveal()` it
-where it has to be shown, as on the setup page.
+The secret as base32, to store, and to show so that a user can type
+it in. It's as sensitive as the secret, so it's a `Secret<string>`.
+Where you have to show it, as on the setup page, use `.reveal()`.
 
 #### createSetupLink {#Totp.createSetupLink}
 
@@ -232,8 +241,8 @@ draws: `otpauth://totp/Guestbook:ann%40example.com?secret=…&issuer=Guestbook`.
 constant generateCode = (self: Totp, at: Timestamp = Timestamp.now()): string
 ```
 
-The code at an instant: for tests, and for showing what to expect.
-Checking one is `verify`.
+The code at an instant, for tests, and for showing what to expect.
+To check a code, use `verify`.
 
 #### verify {#Totp.verify}
 
@@ -241,12 +250,12 @@ Checking one is `verify`.
 constant verify = (self: Totp, code: string, after: integer | null, drift: integer = 1, at: Timestamp = Timestamp.now()): integer | null
 ```
 
-The time step `code` belongs to, or `null` if it's wrong. `after` is
-the step this user's last accepted code matched, or `null` for none:
-that step and earlier ones are refused, so a code works once. Store
-the step returned and pass it next time. `drift` is how many steps
-either side of now are tried (from 0 to 10). Limiting how often an
-account may try is the app's job.
+The time step that `code` belongs to, or `null` if the code is
+wrong. `after` is the step that this user's last accepted code
+matched, or `null` for none. That step and earlier ones are refused,
+so a code works once. Store the step that this returns, and pass it
+next time. `drift` is how many steps either side of now are tried
+(from 0 to 10). The app must limit how often an account may try.
 
 ```sk8
 constant checkCode = (totp: Totp, code: string, lastStep: integer | null): integer | null =>
@@ -259,9 +268,9 @@ constant checkCode = (totp: Totp, code: string, lastStep: integer | null): integ
 type SigningKey = native
 ```
 
-A private key that signs, ML-DSA-87 (FIPS 204, the post-quantum
-signature CNSA 2.0 asks for). Like `EncryptionKey`, it can't leave.
-Make a pair with `skate keys signing`.
+A private key that signs, with ML-DSA-87 (FIPS 204, the post-quantum
+signature that CNSA 2.0 asks for). Like an `EncryptionKey`, it can't
+be read back out. Make a pair with `skate keys signing`.
 
 #### SigningKey.parse {#SigningKey.parse}
 
@@ -310,7 +319,7 @@ A verifying key from PEM text, an SPKI public key.
 constant toPem = (self: VerifyingKey): string
 ```
 
-The public key as PEM, to hand to whoever checks the signatures.
+The public key as PEM, to give to whoever checks the signatures.
 
 #### verify {#VerifyingKey.verify}
 
@@ -328,8 +337,9 @@ Succeeds when `signature` is this key's signature over `data`.
 constant hash = (data: bytes, algorithm: Digest): bytes
 ```
 
-The digest of `data`: 32 bytes for `'sha256'`, 64 for `'sha512'`. For
-fingerprints and checksums, never for passwords: use `hashPassword`.
+The digest of `data`: 32 bytes for `'sha256'`, 64 for `'sha512'`.
+Use it for fingerprints and checksums, never for passwords. For
+those, use `hashPassword`.
 
 ### computeHmac {#computeHmac}
 
@@ -337,8 +347,8 @@ fingerprints and checksums, never for passwords: use `hashPassword`.
 constant computeHmac = (key: Secret<bytes>, data: bytes, algorithm: HmacDigest): bytes
 ```
 
-The HMAC of `data` under `key`: proof that whoever made it holds the
-key, as a webhook's signature is. Check one with
+The HMAC of `data` under `key`. It proves that whoever made it holds
+the key, as a webhook's signature does. Check one with
 [`isEqualInConstantTime`](#isEqualInConstantTime), never `==`. The key is a `Secret<bytes>`.
 
 ### isEqualInConstantTime {#isEqualInConstantTime}
@@ -347,8 +357,9 @@ key, as a webhook's signature is. Check one with
 constant isEqualInConstantTime = (left: bytes, right: bytes): boolean
 ```
 
-Whether two byte sequences are equal, in time that depends only on
-their lengths, so a wrong guess doesn't reveal how close it was.
+Whether two byte sequences are equal. The time this takes depends
+only on their lengths, so a wrong guess doesn't reveal how close it
+was.
 
 ### hashPassword {#hashPassword}
 
@@ -356,12 +367,12 @@ their lengths, so a wrong guess doesn't reveal how close it was.
 constant hashPassword = (password: Secret<string>): string
 ```
 
-A password hash to store, its salt and settings inside it:
+A password hash to store, with its salt and settings inside it:
 `'$pbkdf2-sha512$i=220000,l=32$…$…'` (PBKDF2 with HMAC-SHA-512, as
-OWASP advises, 220,000 iterations, in the PHC format). Deliberately
-slow, about 50 ms. Any length of
-password is taken; a deployment that must run in FIPS approved mode
-requires 14 characters or more in its own form rules.
+OWASP advises, 220,000 iterations, in the PHC format). It's
+deliberately slow, about 50 ms. A password can be any length. A
+deployment that must run in FIPS approved mode requires 14
+characters or more in its own form rules.
 
 ### verifyPassword {#verifyPassword}
 
@@ -370,7 +381,7 @@ constant verifyPassword = (password: Secret<string>, stored: string | null): Res
 ```
 
 Checks a password against a stored hash. `stored` may be `null` for
-"no such user": the work is done anyway, so the time taken doesn't
+"no such user". The work is done anyway, so the time taken doesn't
 say whether the account exists.
 
 ## Errors {#errors}
@@ -395,8 +406,8 @@ type InvalidKey extends Error = {
 }
 ```
 
-Text that isn't a key or a secret of the kind asked for. It never
-holds the text.
+Text that isn't a key or a secret of the kind you asked for. The
+error never holds the text.
 
 ### InvalidCiphertext {#InvalidCiphertext}
 
@@ -406,8 +417,9 @@ type InvalidCiphertext extends Error = {
 }
 ```
 
-Sealed bytes that didn't open: a wrong key, a wrong context, or bytes
-that were changed or cut short. They can't be told apart.
+Sealed bytes that didn't open. The key is wrong, the context is
+wrong, or the bytes were changed or cut short. These can't be told
+apart.
 
 ### InvalidSignature {#InvalidSignature}
 
