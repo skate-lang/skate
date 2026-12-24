@@ -50,7 +50,7 @@ anything. It reads the IR that the analysis already built.
     the requested files and the message catalogs that they read;
   - `skate-lsp`, in `Server::snapshot`, keeping the lints in the open
     document;
-  - tests: `skate-explain`'s catalogue (each L and N code's examples),
+  - tests: `skate-explain`'s error index test (each L and N code's examples),
     `skate-conformance`'s `normalization.rs` (lints don't change when
     names are decomposed) and `suggestions.rs` (lints' fixes apply).
 
@@ -102,7 +102,7 @@ anything. It reads the IR that the analysis already built.
 3. Build it with `Diagnostic::warning("L00xx", …)`, a primary label, and
    a help; offer a `Mechanical` fix only if it can't change meaning.
 4. Write `codes/L00xx.md` (title, *Why*, *Wrong*, *Right*, *How to fix
-   it*); `skate-explain`'s catalogue test runs its examples with lints
+   it*); `skate-explain`'s error index test runs its examples with lints
    on, so the wrong one must produce the code, and the right one must
    produce nothing.
 5. Add a finding to a project in `corpus/lint/` (`findings` holds one
@@ -137,14 +137,14 @@ other crates cover it:
   snapshots the human report with the exit code
   (`crates/skate-check/tests/snapshots/lint__reports_each_lint@*.snap`);
   the other tests read the JSON and assert exact findings by hand.
-- **`crates/skate-explain/tests/catalogue.rs`**: every L and N page's
+- **`crates/skate-explain/tests/error_index.rs`**: every L and N page's
   examples.
 - **`skate-conformance`**: `tests/normalization.rs` and
   `tests/suggestions.rs`.
 
 ```sh
 cargo nextest run -p skate-check --test lint
-cargo nextest run -p skate-explain --test catalogue
+cargo nextest run -p skate-explain --test error_index
 make bless       # then read the diff of crates/skate-check/tests/snapshots/
 ```
 
@@ -183,6 +183,6 @@ analysis that produces `Analysis::lints`.
 - [`../skate-lsp/README.md`](../skate-lsp/README.md): lints in the
   editor.
 - [`../skate-diagnostics/README.md`](../skate-diagnostics/README.md):
-  codes and the catalogue.
+  codes and the error index.
 - `docs/<minor>/tools/check.md`: every
   lint and the `allow` comment, as users read them.

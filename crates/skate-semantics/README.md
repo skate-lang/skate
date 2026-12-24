@@ -142,7 +142,7 @@ Read them in this order.
    the headline with the reader's own names and types, and give a suggested
    fix with edits when there is one.
 2. Write `crates/skate-diagnostics/codes/E0xxx.md` (or `L00xx.md`) with **Wrong** and
-   **Right** examples; `skate-explain`'s catalogue test checks the Wrong
+   **Right** examples; `skate-explain`'s error index test checks the Wrong
    one reports the code and the Right one reports nothing.
 3. Add a `rejects/<name>/` case beside the feature in
    `corpus/features/` with `// expect: error E0xxx` (its

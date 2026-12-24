@@ -1,4 +1,4 @@
-//! Embeds the diagnostic code catalogue (`codes/*.md`) into the crate.
+//! Embeds the error index (`codes/*.md`) into the crate.
 
 use std::fmt::Write;
 use std::path::Path;
@@ -20,7 +20,7 @@ fn main() {
     entries.sort();
 
     let mut code = String::from(
-        "/// Every documented code and its Markdown explanation, sorted.\npub static CATALOGUE: &[(&str, &str)] = &[\n",
+        "/// Every documented code and its Markdown explanation, sorted.\npub static ERROR_INDEX: &[(&str, &str)] = &[\n",
     );
     for name in entries {
         let path = dir.join(format!("{name}.md"));
@@ -33,6 +33,6 @@ fn main() {
         .unwrap();
     }
     code.push_str("];\n");
-    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("catalogue.rs");
-    std::fs::write(out, code).expect("write catalogue");
+    let out = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("error_index.rs");
+    std::fs::write(out, code).expect("write error index");
 }

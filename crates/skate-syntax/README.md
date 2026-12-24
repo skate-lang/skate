@@ -164,9 +164,9 @@ every keyword in the lexer's table is highlighted, so update
 1. Push a `SyntaxError` from the grammar rule (see `error.rs` for the
    fields). Lead with the fix, and give a `Fix` with edits when the fix
    is mechanical.
-2. Write its catalogue page,
+2. Write its error index page,
    `crates/skate-diagnostics/codes/E0xxx.md`, with a **Wrong** and a
-   **Right** example: `skate-explain`'s catalogue test runs both.
+   **Right** example: `skate-explain`'s error index test runs both.
 3. Cover it with a file in `corpus/err/` (snapshot) and, where it
    belongs to a feature, a `rejects/` case under that feature in
    `corpus/features/` with `// expect: error E0xxx`. Parser codes are

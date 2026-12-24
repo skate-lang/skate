@@ -8,7 +8,7 @@
 //! So every text file in the repository is searched for a web `main`:
 //! a `main` declared with a request as its first parameter, or called
 //! with one. A file that shows one on purpose (E0725's own cases, its
-//! catalogue page, the changelog saying what changed) is listed below
+//! error index page, the changelog saying what changed) is listed below
 //! with how many it holds and why, so a stale entry fails as a new one
 //! does.
 
@@ -52,7 +52,7 @@ const ON_PURPOSE: &[(&str, usize, &str)] = &[
     (
         "crates/skate-diagnostics/codes/E0725.md",
         2,
-        "E0725's catalogue page",
+        "E0725's error index page",
     ),
     (
         "crates/skate-semantics/src/entrypoint.rs",

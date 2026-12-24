@@ -82,7 +82,7 @@ read one feature's cases side by side.
 
 | Crate | What it's for |
 |---|---|
-| [skate-diagnostics](skate-diagnostics/README.md) | The one diagnostic type, its human and JSON renderings (the JSON is a public interface), and the catalogue of codes. |
+| [skate-diagnostics](skate-diagnostics/README.md) | The one diagnostic type, its human and JSON renderings (the JSON is a public interface), and the error index. |
 | [skate-cli](skate-cli/README.md) | Common flags, output settings, and exit codes for every program. |
 | [skate-format](skate-format/README.md) | The formatter. |
 | [skate-lint](skate-lint/README.md) | Lint warnings and notices. |
@@ -138,7 +138,7 @@ them.
   `packages/skate/`, and the native goes in
   [skate-std](skate-std/README.md).
 - **Adding or changing a diagnostic:** [skate-diagnostics](skate-diagnostics/README.md)
-  covers the type, the catalogue pages under `codes/`, and the tests that
+  covers the type, the error index pages under `codes/`, and the tests that
   require every emitted code to have a page.
 - **The server:** [skate-serve](skate-serve/README.md) for the program and
   reloads, [skate-runtime](skate-runtime/README.md) for requests.

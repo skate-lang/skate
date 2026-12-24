@@ -41,7 +41,7 @@ Every program uses it, but it isn't part of the pipeline, and it knows
 nothing about the language.
 
 - **Depends on:** `skate-diagnostics`, for `Diagnostic`, `Files`, the
-  two renderers, and `catalogue` (to know which codes `skate explain`
+  two renderers, and `error_index` (to know which codes `skate explain`
   can explain); and `clap` for `CommonArgs`.
 - **Called by** every binary crate: `skate` (only `exit`),
   `skate-check`, `skate-explain`, `skate-doc`, `skate-init`,
@@ -81,7 +81,7 @@ It's one file, `src/lib.rs`. Read it top to bottom:
    stderr, with colour when `Output::color` says so. The hint from
    `explain_hint` follows it, unless `--quiet` is given.
 6. **`explain_hint`** (private): "For more detail on why, run `skate
-   explain E…`" for every code that the catalogue has. For a package's
+   explain E…`" for every code that the error index has. For a package's
    code (`@acme.table/duplicateRoute`), a line that says the package's
    documentation explains it. The app's own codes (`app/…`) get neither.
 7. **`sk8_files`**: turns command-line paths into a sorted list of

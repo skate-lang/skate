@@ -177,7 +177,7 @@ does). Document it in `docs/<minor>/tools/packages.md`.
 - `cargo nextest run -p skate-config`.
 - Elsewhere: `skate-conformance`'s `tests/config_pages.rs` checks the
   committed reference pages against `write_reference_pages()`;
-  `skate-explain`'s `tests/catalogue.rs` checks `skate explain config`
+  `skate-explain`'s `tests/error_index.rs` checks `skate explain config`
   prints `example()`; each command's CLI tests cover how it applies a
   setting.
 - No fuzz targets or benches. (`fuzz_targets/toml_build.rs` is the

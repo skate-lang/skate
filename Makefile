@@ -130,7 +130,7 @@ DOCS_MINOR := $(shell sed -n 's/^version = "\([0-9]*\.[0-9]*\)\.[0-9]*"$$/\1/p' 
 
 # The docs in `docs/<minor>/` have an oracle -- the documentation test
 # runs every block and refuses a type that doesn't exist -- and so does
-# the diagnostic catalogue. The decisions log, which is the source of
+# the error index. The decisions log, which is the source of
 # truth, has none, because it isn't committed and no test can read it.
 # This is its oracle: a cut or renamed name has to say that it was cut,
 # near enough to the mention to be about it. It's tools/retired.sk8

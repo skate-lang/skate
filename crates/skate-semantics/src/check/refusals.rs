@@ -5,11 +5,11 @@
 //! here, when the program is checked, rather than by `refuse` as the
 //! program loads. A code built while the program runs is `refuse`'s to
 //! check. The standard library writes Skate's own codes (`E0692`), held
-//! to the catalogue by a test instead.
+//! to the error index by a test instead.
 
 use super::*;
 use crate::collect::span;
-use skate_diagnostics::catalogue::is_library_name;
+use skate_diagnostics::error_index::is_library_name;
 use skate_diagnostics::{Applicability, Diagnostic, Edit};
 
 /// `code` written as such a name, when its words can be read from it:

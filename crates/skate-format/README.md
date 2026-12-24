@@ -49,7 +49,7 @@ with type errors.
     and `format` under `--write`;
   - `skate-lsp`: the `textDocument/formatting` request;
   - `skate-doc`: formats the `import …` line at the top of a page;
-  - tests: `skate-explain`'s catalogue test (F0001's examples),
+  - tests: `skate-explain`'s error index test (F0001's examples),
     `skate-conformance`'s `features.rs` (every feature case is already
     formatted) and `normalization.rs`, `skate-program`'s
     `tests/natives.rs`;

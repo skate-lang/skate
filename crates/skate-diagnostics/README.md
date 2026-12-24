@@ -1,7 +1,7 @@
 # skate-diagnostics
 
 The diagnostic type that every stage and tool shares, with its human and
-JSON renderings, and the catalogue of codes that `skate explain` shows.
+JSON renderings, and the error index that `skate explain` shows.
 
 ## What it's for
 
@@ -14,7 +14,7 @@ and the two ways it is rendered: for people (`render_human`, in the
 style of rustc) and for tools (`render_json`, a versioned public
 interface).
 
-It also holds the **code catalogue**, `codes/`: one Markdown page per
+It also holds the **error index**, `codes/`: one Markdown page per
 code, embedded in the binary at build time. `skate explain` prints these
 pages, and the human report names the command that shows them.
 
@@ -29,8 +29,8 @@ It is **not** responsible for:
   that for `Mechanical` ones;
 - the editor's form: [`skate-lsp`](../skate-lsp/README.md) converts a
   `Diagnostic` into the protocol's in its `src/convert.rs`;
-- checking the catalogue against the compiler: that's
-  [`skate-explain`](../skate-explain/README.md)'s `tests/catalogue.rs`.
+- checking the error index against the compiler: that's
+  [`skate-explain`](../skate-explain/README.md)'s `tests/error_index.rs`.
 
 ## Place in the system
 
@@ -88,18 +88,18 @@ Read in this order:
    label at each place, in the human form only. The emoji-alignment pass
    (`emoji_aligned`) redraws underlines, so that they line up with emoji
    made of several code points.
-5. **`src/catalogue.rs`**: the catalogue. `CATALOGUE` (generated, see
+5. **`src/error_index.rs`**: the error index. `ERROR_INDEX` (generated, see
    below) is a sorted `(code, page)` slice; `explain` looks a code up
    and fills in `CURRENT_MINOR`; `title` and `examples` get the title
    and the `## Wrong`/`## Right` code blocks from a page;
    `split_library_code` and `is_library_name` recognise a package's or
    the app's own code (`@acme.table/duplicateRoute`, `app/unknownRole`).
 6. **`build.rs`**: reads every `codes/*.md` and writes
-   `$OUT_DIR/catalogue.rs`, a `CATALOGUE` of `include_str!`s. So a
+   `$OUT_DIR/error_index.rs`, an `ERROR_INDEX` of `include_str!`s. So a
    rebuild adds a new page, with no code change.
 7. **`codes/`**: the pages, and `codes/retired.toml`.
 
-### The code catalogue
+### The error index
 
 A code is a letter and four digits. The letter is the level's family:
 `E` errors, `L` lint warnings, `N` notices, `F` the format stage
@@ -109,7 +109,7 @@ are the parser's, `E02` names and imports, `E03` types, `E04`
 declarations and functions, `E05` control flow, `E06` templates and
 other embedded languages (HTML, URLs, SQL, Redis), `E07` `skate.toml`,
 projects, and the tools, and `E08` what the compiler can't run yet
-(`E0800`). The catalogue tests use the same split: `E00`/`E01` examples
+(`E0800`). The error index tests use the same split: `E00`/`E01` examples
 are checked with the parser alone.
 
 Every page has the same shape, which `skate-explain`'s
@@ -132,10 +132,10 @@ page and add the code to `codes/retired.toml`, with `retired =
 in its series that has no page and isn't in that list.
 
 A page's example `skate.toml` leaves out the `[project]` table (the
-catalogue tests supply it), so pages don't change between releases. The
+error index tests supply it), so pages don't change between releases. The
 only pages that may write the running version are `VERSION_PAGES`
 (E0717, E0718, E0774), as the placeholder `{{current-minor}}`; `explain`
-substitutes it. Read pages through `explain`, never from `CATALOGUE`
+substitutes it. Read pages through `explain`, never from `ERROR_INDEX`
 directly, or the reader sees the placeholder.
 
 ## Change recipes
@@ -193,19 +193,19 @@ change in other crates that render diagnostics (`skate-check`'s
   `human_without_labels_and_notice_level`, `json_output`), a colour
   test, and hand-written checks that positions count characters from 1
   and that `offset` inverts `position`.
-- **`src/human.rs`** and **`src/catalogue.rs`** have their own
+- **`src/human.rs`** and **`src/error_index.rs`** have their own
   `mod tests`: repeat merging and which errors stay apart, underlines
   under wide characters and emoji; library code names and the
   `{{current-minor}}` pages.
-- **The catalogue is tested elsewhere**: `skate-explain`'s
-  `tests/catalogue.rs` checks that every code written in any crate's
+- **The error index is tested elsewhere**: `skate-explain`'s
+  `tests/error_index.rs` checks that every code written in any crate's
   `src/` has a page, that every page is complete, that its examples
   behave, and that `retired.toml` is respected. It's in
   `.config/nextest.toml`'s run-alone list, because it uses every core.
 
 ```sh
 cargo nextest run -p skate-diagnostics
-cargo nextest run -p skate-explain --test catalogue   # the catalogue
+cargo nextest run -p skate-explain --test error_index   # the error index
 make bless                                            # rewrite snapshots, then read git diff
 ```
 
@@ -229,12 +229,12 @@ target that analyses code builds diagnostics through it.
   contains `…` is recorded as `HasPlaceholders`, whatever the caller
   passed. If the caller passed `Mechanical`, a `debug_assert!` fails,
   because `skate check --write` would otherwise write `…` into a file.
-- **The catalogue is compiled in.** `build.rs` reruns when `codes/`
+- **The error index is compiled in.** `build.rs` reruns when `codes/`
   changes, so a new or edited page needs a rebuild, not a code change.
-  The `CATALOGUE` slice is sorted, and `explain` binary-searches it.
+  The `ERROR_INDEX` slice is sorted, and `explain` binary-searches it.
 - **A code found by the codes-in-source scan must be a string literal of
   exactly `"E1234"` form** (`codes_in_source` in `skate-explain`'s
-  catalogue test looks for `"E`/`"L`/`"N` and four digits). The check
+  error index test looks for `"E`/`"L`/`"N` and four digits). The check
   that every emitted code is documented doesn't see a code built at run
   time.
 - **Repeats merge in the human form only.** The JSON keeps one
@@ -244,7 +244,7 @@ target that analyses code builds diagnostics through it.
 
 - [`../README.md`](../README.md): what every crate is for.
 - [`../skate-explain/README.md`](../skate-explain/README.md): the
-  command that shows the catalogue, and the tests that check it.
+  command that shows the error index, and the tests that check it.
 - [`../skate-cli/README.md`](../skate-cli/README.md): where the output
   goes, and the `skate explain` hint.
 - [`../skate-fix/README.md`](../skate-fix/README.md): applying

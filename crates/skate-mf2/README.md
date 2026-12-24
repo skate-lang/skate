@@ -82,7 +82,7 @@ with their compiled CLDR data) and `unicode-normalization`.
 | `skate-vm` | `src/value.rs`: when a translated message is filled, `plural::find_category` and `is_same_number` choose the variant, and `locale::format_number` and `is_right_to_left` write a number |
 | `skate-std` | `src/i18n.rs`, the native `@skate.i18n.bindLocale`: `Served::match_locale` picks the locale for a request |
 | `skate-check` | `src/translations.rs`, `skate check --translations`: `Served`, `is_same_tag`, `name_language` |
-| `skate-explain` | `tests/catalogue.rs` reads the `.mf2` examples on the code pages with `parse_resource` to check each gives its code |
+| `skate-explain` | `tests/error_index.rs` reads the `.mf2` examples on the code pages with `parse_resource` to check each gives its code |
 
 ### How `@skate.i18n` reaches it
 

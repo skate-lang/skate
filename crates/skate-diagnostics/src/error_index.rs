@@ -7,22 +7,22 @@
 //! A code is never given twice. One that's no longer given loses its
 //! page and goes in `codes/retired.toml`, with the date and why; a new
 //! code takes the next number in its series that neither a page nor that
-//! list holds, and `skate-explain`'s catalogue tests refuse a retired
+//! list holds, and `skate-explain`'s error index tests refuse a retired
 //! code given again, naming the next free one.
 //!
 //! A page's example `skate.toml` shows only the tables that matter to
 //! its code, leaving out the `[project]` table with `skate = '…'` that
 //! every real one has, so the pages don't change with each release (the
-//! catalogue's tests supply that table to an example without one). The
+//! error index's tests supply that table to an example without one). The
 //! pages about the version itself ([`VERSION_PAGES`]) write
 //! [`CURRENT_MINOR`], `{{current-minor}}`, where the running version
 //! goes, and [`explain`] fills it in: every reader of a page (`skate
 //! explain`, and the book through it) reads it from there, never from
-//! [`CATALOGUE`] directly.
+//! [`ERROR_INDEX`] directly.
 
 use std::borrow::Cow;
 
-include!(concat!(env!("OUT_DIR"), "/catalogue.rs"));
+include!(concat!(env!("OUT_DIR"), "/error_index.rs"));
 
 /// The placeholder a page about the version writes for the running
 /// Skate's, as a project names it (`0.4`). It's the only one: no other
@@ -37,10 +37,10 @@ pub const VERSION_PAGES: [&str; 3] = ["E0717", "E0718", "E0774"];
 /// The Markdown explanation of `code`, if it's documented, with the
 /// running version filled in for [`CURRENT_MINOR`].
 pub fn explain(code: &str) -> Option<Cow<'static, str>> {
-    CATALOGUE
+    ERROR_INDEX
         .binary_search_by(|(name, _)| (*name).cmp(code))
         .ok()
-        .map(|index| fill_current_minor(CATALOGUE[index].1))
+        .map(|index| fill_current_minor(ERROR_INDEX[index].1))
 }
 
 /// Who wrote a library's code, and the name its author gave it:
@@ -48,7 +48,7 @@ pub fn explain(code: &str) -> Option<Cow<'static, str>> {
 /// `duplicateRoute`, `app/unknownRole` the app's own `unknownRole`.
 /// A check written in Skate refuses with one (`refuse` in
 /// `@skate.diagnostics`), and the runtime puts who refused in front of
-/// the name. `None` for Skate's own codes, which the catalogue explains,
+/// the name. `None` for Skate's own codes, which the error index explains,
 /// and for anything that isn't a code.
 pub fn split_library_code(code: &str) -> Option<(&str, &str)> {
     let (owner, name) = code.split_once('/')?;
@@ -150,7 +150,7 @@ mod tests {
     /// version in its place, never the placeholder.
     #[test]
     fn only_the_version_pages_name_the_current_minor() {
-        let writing: Vec<&str> = CATALOGUE
+        let writing: Vec<&str> = ERROR_INDEX
             .iter()
             .filter(|(_, page)| page.contains(CURRENT_MINOR))
             .map(|(code, _)| *code)

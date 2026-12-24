@@ -5,7 +5,7 @@
 //! the standard library's, whose codes are Skate's own.
 
 use skate_bytecode::Origin;
-use skate_diagnostics::catalogue::is_library_name;
+use skate_diagnostics::error_index::is_library_name;
 use skate_vm::{Args, Location, Trap, TrapDiagnostic, Value, Vm};
 
 use crate::{Natives, panic};
@@ -120,7 +120,7 @@ fn read_label(vm: &Vm<'_>, label: &Value, code: &str) -> Result<(Location, Strin
 /// standard library's are Skate's own codes, unprefixed.
 fn prefix(origin: &Origin, code: &str) -> Result<String, Trap> {
     if let Origin::Std = origin {
-        return if is_catalogue_code(code) {
+        return if is_indexed_code(code) {
             Ok(code.to_string())
         } else {
             Err(panic(format!(
@@ -142,7 +142,7 @@ fn prefix(origin: &Origin, code: &str) -> Result<String, Trap> {
 }
 
 /// One of Skate's own codes: `E0692`.
-fn is_catalogue_code(code: &str) -> bool {
+fn is_indexed_code(code: &str) -> bool {
     code.len() == 5 && code.starts_with('E') && code[1..].chars().all(|c| c.is_ascii_digit())
 }
 

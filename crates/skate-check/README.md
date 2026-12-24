@@ -19,7 +19,7 @@ crate only runs them and reports the results:
 | format | the one layout (F0001) | [`skate-format`](../skate-format/README.md) | unless `--no-format`; writes only with `--write` |
 
 It also has two side jobs: checking a built `.sk8r` (`check_compiled`),
-and `--translations`, a report of a project's message catalogues for
+and `--translations`, a report of a project's message catalogs for
 translators (`src/translations.rs`).
 
 It is **not** responsible for:
@@ -105,7 +105,7 @@ Read in this order:
    edits.
 4. **`src/stage/validate.rs`**: `run` and `Validated`. `in_project`
    loads and analyses the whole project. It keeps the diagnostics for
-   the requested files and the catalogues they read, and the errors in
+   the requested files and the message catalogs they read, and the errors in
    path dependencies and the standard library. When the code is valid,
    it checks the examples in doc comments, then checks the project's
    settings against its code. `refused` and `syntax_only` handle the

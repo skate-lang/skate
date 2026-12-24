@@ -70,7 +70,7 @@ Callers:
   `Current::counts` for status (`src/status.rs`), and uses
   `forwarded::sender`, `open_files`, `websocket::summary`, and
   `event_stream::summary`.
-- `skate-explain` (dev-dependency only): `tests/catalogue.rs` runs
+- `skate-explain` (dev-dependency only): `tests/error_index.rs` runs
   E0735's examples through `open_files` and `OpenFiles::refusal`.
 
 ## Important pieces

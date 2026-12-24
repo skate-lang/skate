@@ -61,7 +61,7 @@ compiles or runs the code.
   - `skate-conformance` (`src/lib.rs` uses `has_file_doc`;
     `tests/std_pages.rs` uses `render_std_pages` and
     `render_std_page` to check the committed pages);
-  - `skate-explain`'s catalogue test (`render_std_page`, for E0770's
+  - `skate-explain`'s error index test (`render_std_page`, for E0770's
     and E0771's examples).
 
 ## Important pieces
@@ -140,7 +140,7 @@ A file without `//!` keeps a hand-written page.
 Also outside this crate: `skate-conformance`'s `tests/std_pages.rs`
 (every committed `docs/<minor>/std/` page is what `skate doc` writes
 now; the pre-commit hook runs it when a file under `packages/skate/`
-is staged) and `skate-explain`'s catalogue test.
+is staged) and `skate-explain`'s error index test.
 
 ```sh
 cargo nextest run -p skate-doc
@@ -188,7 +188,7 @@ folders, fuzz targets, or benches.
 - [`../skate-check/README.md`](../skate-check/README.md): the same
   checks before a page is written.
 - [`../skate-explain/README.md`](../skate-explain/README.md): the
-  catalogue test that runs E0770's and E0771's examples.
+  error index test that runs E0770's and E0771's examples.
 - `docs/<minor>/tools/doc.md`: the
   user-facing description of `skate doc` and `make docs`.
 - `docs/<minor>/language/doc-comments.md`:

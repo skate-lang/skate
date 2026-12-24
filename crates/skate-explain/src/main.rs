@@ -5,7 +5,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use skate_cli::{CommonArgs, Format, Output, exit};
-use skate_diagnostics::catalogue::{self, CATALOGUE};
+use skate_diagnostics::error_index::{self, ERROR_INDEX};
 
 /// Explain a diagnostic code in detail, with examples and fixes
 ///
@@ -53,19 +53,19 @@ fn main() -> ExitCode {
         return ExitCode::from(exit::SUCCESS);
     }
     // A library's code isn't Skate's: say whose it is, before it's
-    // upper-cased into a code the catalogue might hold.
+    // upper-cased into a code the error index might hold.
     let given = args.code.as_deref().unwrap_or("").trim();
     if given.contains('/') {
         return explain_library_code(given, &output);
     }
     let code = normalise(given);
-    match catalogue::explain(&code) {
+    match error_index::explain(&code) {
         Some(explanation) => {
             match output.format {
                 Format::Json => println!(
                     "{{\"code\":{},\"title\":{},\"explanation\":{}}}",
                     json_string(&code),
-                    json_string(catalogue::title(&explanation)),
+                    json_string(error_index::title(&explanation)),
                     json_string(&explanation)
                 ),
                 Format::Human => print!("{explanation}"),
@@ -74,7 +74,7 @@ fn main() -> ExitCode {
         }
         None => {
             eprintln!("error: `{code}` isn't a documented Skate diagnostic code");
-            let similar: Vec<&str> = CATALOGUE
+            let similar: Vec<&str> = ERROR_INDEX
                 .iter()
                 .map(|(name, _)| *name)
                 .filter(|name| close(name, &code))
@@ -92,7 +92,7 @@ fn main() -> ExitCode {
 /// where it's explained, for a package's (`@acme.table/duplicateRoute`)
 /// or the app's own (`app/unknownRole`); a refusal for anything else.
 fn explain_library_code(code: &str, output: &Output) -> ExitCode {
-    let Some((owner, name)) = catalogue::split_library_code(code) else {
+    let Some((owner, name)) = error_index::split_library_code(code) else {
         eprintln!(
             "error: `{code}` isn't a diagnostic code: Skate's are a letter and four digits (`E0101`), a package's are `@namespace.package/name` (`@acme.table/duplicateRoute`), and an app's own are `app/name`"
         );
@@ -153,21 +153,21 @@ fn close(name: &str, code: &str) -> bool {
 fn list(output: &Output) {
     match output.format {
         Format::Json => {
-            let items: Vec<String> = CATALOGUE
+            let items: Vec<String> = ERROR_INDEX
                 .iter()
                 .map(|(code, explanation)| {
                     format!(
                         "{{\"code\":{},\"title\":{}}}",
                         json_string(code),
-                        json_string(catalogue::title(explanation))
+                        json_string(error_index::title(explanation))
                     )
                 })
                 .collect();
             println!("[{}]", items.join(","));
         }
         Format::Human => {
-            for (code, explanation) in CATALOGUE {
-                println!("{code}  {}", catalogue::title(explanation));
+            for (code, explanation) in ERROR_INDEX {
+                println!("{code}  {}", error_index::title(explanation));
             }
         }
     }

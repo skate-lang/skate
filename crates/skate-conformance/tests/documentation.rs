@@ -3,7 +3,7 @@
 //! examples are checked. Before they were, the pages used two types,
 //! `Id<User>` and `Logger`, that existed nowhere.
 //!
-//! The diagnostic catalogue is checked the same way: every code's
+//! The error index is checked the same way: every code's
 //! **Wrong** example must report that code, and every **Right** example
 //! must report nothing.
 //!

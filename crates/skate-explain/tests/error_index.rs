@@ -1,4 +1,4 @@
-//! Checks the diagnostic code catalogue against the compiler: every code
+//! Checks the error index against the compiler: every code
 //! the compiler can emit is documented, and every documented example does
 //! what its entry says.
 
@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::Command;
 
 use rayon::prelude::*;
-use skate_diagnostics::catalogue::{self, CATALOGUE};
+use skate_diagnostics::error_index::{self, ERROR_INDEX};
 
 /// Diagnostic codes written in the compiler's source (not its tests).
 fn codes_in_source() -> Vec<(String, String)> {
@@ -50,7 +50,7 @@ fn codes_in_source() -> Vec<(String, String)> {
 fn every_emitted_code_is_documented() {
     let missing: Vec<String> = codes_in_source()
         .into_iter()
-        .filter(|(code, _)| catalogue::explain(code).is_none())
+        .filter(|(code, _)| error_index::explain(code).is_none())
         .map(|(code, file)| format!("{code} (used in {file})"))
         .collect();
     assert!(
@@ -62,7 +62,7 @@ fn every_emitted_code_is_documented() {
 
 /// The standard library refuses with Skate's own codes (`refuse` in
 /// `@skate.diagnostics`), unprefixed where a package's is prefixed with
-/// its name, so each must be one the catalogue explains: every
+/// its name, so each must be one the error index explains: every
 /// `code: '…'` written in `packages/skate/`, outside comments, where a
 /// `Diagnostic` is built. E0692, the route table's conflicts, is one.
 // describes: "@skate.diagnostics.sk8"
@@ -100,7 +100,7 @@ fn every_code_the_standard_library_refuses_with_is_documented() {
     );
     let missing: Vec<String> = found
         .iter()
-        .filter(|(code, _)| catalogue::explain(code).is_none())
+        .filter(|(code, _)| error_index::explain(code).is_none())
         .map(|(code, file)| format!("{code} (in {file})"))
         .collect();
     assert!(
@@ -138,7 +138,7 @@ fn retired() -> Vec<(String, String, String)> {
 /// while `E0776` is the highest.
 fn next_free(code: &str, retired: &[(String, String, String)]) -> String {
     let series = &code[..3];
-    let taken = CATALOGUE
+    let taken = ERROR_INDEX
         .iter()
         .map(|(code, _)| *code)
         .chain(retired.iter().map(|(code, _, _)| code.as_str()))
@@ -162,7 +162,7 @@ fn no_retired_code_is_given_again() {
             .iter()
             .find(|(used, _)| used == code)
             .map(|(_, file)| format!(" (used in {file})"));
-        if catalogue::explain(code).is_some() || used.is_some() {
+        if error_index::explain(code).is_some() || used.is_some() {
             reused.push(format!(
                 "{code}{}: it's retired, so give the next free code, {}, instead",
                 used.unwrap_or_default(),
@@ -201,7 +201,7 @@ fn every_retired_code_says_when_and_why() {
     }
     // The witness for `next_free`: past the series' highest number,
     // whether a page or a retired code holds it.
-    let highest = CATALOGUE
+    let highest = ERROR_INDEX
         .iter()
         .map(|(code, _)| *code)
         .filter(|code| code.starts_with("E07"))
@@ -222,7 +222,7 @@ fn every_retired_code_says_when_and_why() {
 
 #[test]
 fn every_entry_is_complete() {
-    for (code, explanation) in CATALOGUE {
+    for (code, explanation) in ERROR_INDEX {
         assert!(
             explanation.starts_with(&format!("# {code}: ")),
             "{code}: the first line must be `# {code}: title`"
@@ -242,7 +242,7 @@ fn every_entry_is_complete() {
 /// pairs" long after the diagnostic itself said records.
 #[test]
 fn no_entry_writes_a_map_entry_as_a_pair() {
-    for (code, explanation) in CATALOGUE {
+    for (code, explanation) in ERROR_INDEX {
         assert!(
             !explanation.contains("[key, value]"),
             "{code} writes a map's entries as `[key, value]`: they're `{{ key, value }}` records"
@@ -344,7 +344,7 @@ fn codes_for(example: &str, semantic: bool, lints: bool) -> Vec<String> {
 fn project_folder(files: &[(String, String)]) -> std::path::PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let root = std::env::temp_dir().join(format!("skate-catalogue-{}-{n}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("skate-error-index-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
     for (path, text) in files.iter().filter(|(path, _)| !path.ends_with(".sk8")) {
@@ -592,8 +592,8 @@ fn supply_project_table(example: &str, whole: bool) -> String {
 /// example would be refused with E0718.
 #[test]
 fn an_example_without_a_project_table_is_checked_with_one() {
-    let page = catalogue::explain("E0704").unwrap();
-    let right = catalogue::examples(&page).1.unwrap();
+    let page = error_index::explain("E0704").unwrap();
+    let right = error_index::examples(&page).1.unwrap();
     assert!(!right.contains("[project]"), "{right}");
     assert_eq!(config_codes(right), ["E0718"]);
     assert!(config_codes(&supply_project_table(right, true)).is_empty());
@@ -883,10 +883,10 @@ fn init_codes(example: &str) -> Vec<String> {
 /// entries analyses the whole standard library.
 #[test]
 fn wrong_examples_produce_their_code_and_right_examples_nothing() {
-    CATALOGUE.par_iter().for_each(|(code, _)| {
+    ERROR_INDEX.par_iter().for_each(|(code, _)| {
         // As `skate explain` shows it, the running version filled in.
-        let explanation = catalogue::explain(code).unwrap();
-        let (wrong, right) = catalogue::examples(&explanation);
+        let explanation = error_index::explain(code).unwrap();
+        let (wrong, right) = error_index::examples(&explanation);
         let wrong = wrong.unwrap_or_else(|| panic!("{code} has no wrong example"));
         let right = right.unwrap_or_else(|| panic!("{code} has no right example"));
         // Syntax codes (E00xx, E01xx) only need the parser; their examples
@@ -1007,7 +1007,7 @@ fn wrong_examples_produce_their_code_and_right_examples_nothing() {
 /// can't drift apart.
 #[test]
 fn e0693_lists_the_content_types_add_file_knows() {
-    let entry = catalogue::explain("E0693").unwrap();
+    let entry = error_index::explain("E0693").unwrap();
     let listed: Vec<(String, String)> = entry
         .lines()
         .filter_map(|line| {
@@ -1066,7 +1066,7 @@ fn lists_every_code() {
     let output = explain(&["--list"]);
     assert!(output.status.success());
     let text = String::from_utf8(output.stdout).unwrap();
-    assert_eq!(text.lines().count(), CATALOGUE.len());
+    assert_eq!(text.lines().count(), ERROR_INDEX.len());
 }
 
 #[test]
@@ -1111,7 +1111,7 @@ fn the_app_s_own_code_is_said_to_be_the_app_s() {
 }
 
 /// A code with a `/` that isn't a library's is refused with the three
-/// forms a code takes, not offered a catalogue code like it.
+/// forms a code takes, not offered an error index code like it.
 #[test]
 fn a_malformed_library_code_is_refused_with_the_forms_codes_take() {
     for code in ["acme/duplicateRoute", "@acme.table/duplicate route", "app/"] {

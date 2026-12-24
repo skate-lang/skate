@@ -136,18 +136,20 @@ pub fn rendered(
 }
 
 /// Where to read more about what was just reported. A message keeps its
-/// reason short so the fix stands out; the catalogue has the full reason.
+/// reason short so the fix stands out; the error index has the full reason.
 /// A package's code is the package's to explain, so for those it names
 /// the package whose documentation does.
 fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String> {
     let codes: std::collections::BTreeSet<&str> = diagnostics
         .iter()
         .map(|diagnostic| diagnostic.code.as_str())
-        .filter(|code| skate_diagnostics::catalogue::explain(code).is_some())
+        .filter(|code| skate_diagnostics::error_index::explain(code).is_some())
         .collect();
     let packages: std::collections::BTreeSet<&str> = diagnostics
         .iter()
-        .filter_map(|diagnostic| skate_diagnostics::catalogue::split_library_code(&diagnostic.code))
+        .filter_map(|diagnostic| {
+            skate_diagnostics::error_index::split_library_code(&diagnostic.code)
+        })
         .map(|(owner, _)| owner)
         .filter(|owner| *owner != "app")
         .collect();

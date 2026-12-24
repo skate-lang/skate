@@ -33,7 +33,7 @@ the result (those are the other commands, which its tests run); reading
   whether the new directory is inside another project, `FILE_NAME`,
   `is_package_name`), `skate-diagnostics` (the refusal and its JSON).
 - **Called by:** the `skate` dispatcher, as `skate init …`.
-  `skate-explain`'s catalogue test (a dev-dependency) calls `plan` to run
+  `skate-explain`'s error index test (a dev-dependency) calls `plan` to run
   the shell examples of `skate init`'s own diagnostic codes.
 
 ## Important pieces
@@ -83,7 +83,7 @@ For a new file, add it there *and* to the `WEB` or `LIBRARY` array in
 **Add a refusal.** Make the check in `plan` (never in `write`), return a
 `Diagnostic` with a new code, add its page to
 `crates/skate-diagnostics/codes/` with shell examples (`skate-explain`'s
-catalogue test runs them through `plan`), and add a case to `src/tests.rs`.
+error index test runs them through `plan`), and add a case to `src/tests.rs`.
 The snapshot of `rendered_refusals` shows the wording (run `make bless`,
 then read the diff). Check that `tests/cli.rs`'s
 `a_refusal_changes_nothing` still covers the refusal through `refusals`.

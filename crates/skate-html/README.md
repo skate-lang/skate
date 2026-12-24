@@ -153,7 +153,7 @@ Read in this order:
    `crates/skate-diagnostics/codes/` nor `codes/retired.toml` holds.
 3. Write the code's page, `crates/skate-diagnostics/codes/E0….md` (title,
    meaning, why, wrong and right example, fix). `skate-explain`'s
-   catalogue tests check it.
+   error index tests check it.
 4. Add the template to the `rejected` list in `tests/parse.rs` under a
    `// E0…` comment, run `make bless` and read the new
    `tests/snapshots/parse__rejected.snap` hunk.

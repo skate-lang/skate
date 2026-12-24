@@ -61,7 +61,7 @@ It is **not** responsible for:
     reaches `skate check`, `skate-lsp`, and every program that compiles;
   - `skate-std` (`src/route.rs`, `src/route/tree.rs`), at run time in
     `skate run`, `skate serve`, and `skate test`;
-  - `skate-explain`'s `tests/catalogue.rs`, which checks that E0693's
+  - `skate-explain`'s `tests/error_index.rs`, which checks that E0693's
     table lists exactly `content_type::CONTENT_TYPES`.
 
 ## Important pieces
