@@ -41,7 +41,7 @@ This book describes the bytecode as it is in the code. Where something is planne
 
 **Part II, The format**, describes a compiled program as data: the tables it is made of, its functions, how an instruction and its operands are encoded, the constant pool, and how to read the disassembler's output.
 
-**Part III, The machine**, describes the VM: how a program is loaded and checked, the loop that runs instructions, registers, and frames, how values are represented in memory, how they are shared and copied, and how memory is counted.
+**Part III, The machine**, describes the VM: how a program is loaded and checked, the loop that runs instructions, registers and frames, how values are represented in memory, how they are shared and copied, and how memory is counted.
 
 **Part IV, The instruction set**, takes the instructions family by family: loads and moves, numbers, comparison, strings, control flow, records, collections, calls, dispatch, results and failures, panics, templates, SQL, globals, and source locations.
 
