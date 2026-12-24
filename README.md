@@ -120,17 +120,24 @@ on is written down as it lands. A release follows these steps in order.
    `homepage/assets/security.txt`'s `Expires` is a year ahead if it's
    less than six months away (a test fails a month before it passes);
    `make homepage-test` passes.
-3. **The news post is written.** A post for the release in
+3. **The install page clones the release.** In
+   `docs/X.Y/learn/install.md`, *Get the source* clones `main`, which
+   carries X.Y until the release. Change it to clone the tag,
+   `git clone --branch vX.Y.0 https://github.com/skate-lang/skate.git`,
+   and its sentence to say it's the release the page describes, as
+   `docs/0.4/` does. After `make release`, the next version's copy of the
+   page goes back to `main`.
+4. **The news post is written.** A post for the release in
    `homepage/news/` (`posts.toml` and `<id>.md`): what's new, what to
    change, a link to the changelog.
-4. **A dry run is clean.** `make release DRY_RUN=1` does everything in a
+5. **A dry run is clean.** `make release DRY_RUN=1` does everything in a
    temporary worktree and reports. From a branch it refuses that it
    isn't on `main` and level with `origin/main`; nothing else should be
    refused, and its tests must pass.
 
 ### Release
 
-5. **`make release`**, from a clean `main` level with `origin/main`. It
+6. **`make release`**, from a clean `main` level with `origin/main`. It
    commits "Release Skate X.Y.0" and tags it `vX.Y.0`, then commits
    "Start Skate X.(Y+1)" on top (what each step changes is in
    [`tools/release.sh`](tools/release.sh)'s opening comment). It pushes
@@ -138,22 +145,22 @@ on is written down as it lands. A release follows these steps in order.
 
 ### Check
 
-6. **`make homepage-test`.** The homepage is now pinned to the new tag,
+7. **`make homepage-test`.** The homepage is now pinned to the new tag,
    so this builds `vX.Y.0`'s programs (`tools/toolchain.sh`, about a
    minute and a half the first time) and checks the homepage with them.
-7. **Look at both sites.** `make site` shows `/latest/` as X.Y and
+8. **Look at both sites.** `make site` shows `/latest/` as X.Y and
    `/next/` as X.(Y+1); `make homepage` shows the new version on
    Install and the news post first.
 
 ### Publish
 
-8. **Push:** `git push origin main vX.Y.0`, the command the release
+9. **Push:** `git push origin main vX.Y.0`, the command the release
    printed.
-9. **The editor packages** that carry the version, built from the tag:
+10. **The editor packages** that carry the version, built from the tag:
    `editors/prism` (`prism-skate` on npm), `editors/vscode` (the
    marketplace) and `editors/zed`. None has been published yet: the
    first release that publishes them writes the commands here.
-10. **The sites**, built from the tag: `skate build docs/skate.toml`
+11. **The sites**, built from the tag: `skate build docs/skate.toml`
     writes `docs/docs.sk8r`, and `skate build homepage/skate.toml` with
     the tag's programs writes the homepage's. Where they're deployed is
     kept outside this repository. The homepage is served at
@@ -163,7 +170,7 @@ on is written down as it lands. A release follows these steps in order.
     address, and the proxy on the same machine that visitors reach it
     through. The server runs the tag's programs from the release's
     Debian package.
-11. **The packages and the GitHub release.** Push `main` to GitHub
+12. **The packages and the GitHub release.** Push `main` to GitHub
     (`git push github`) and wait for its tests, then push the tag
     (`git push github vX.Y.0`). Then
     `gh workflow run package.yml --ref vX.Y.0` builds the `.deb` and the
@@ -175,9 +182,9 @@ on is written down as it lands. A release follows these steps in order.
 
 ### After
 
-12. **Announce it** where the project is followed, linking the news
+13. **Announce it** where the project is followed, linking the news
     post.
-13. **Close what the release finished** in the issue tracker.
+14. **Close what the release finished** in the issue tracker.
 
 ### A patch release
 
@@ -201,7 +208,7 @@ so these steps are by hand:
    the same `## X.Y.Z` entry, above `## X.Y`. Set
    `homepage/release.toml`'s `version` to `X.Y.Z`, with no `tagged`
    line, and the homepage's tests to match.
-6. **Publish**, as steps 8, 10, and 11 above, with `vX.Y.Z`: push the
+6. **Publish**, as steps 9, 11, and 12 above, with `vX.Y.Z`: push the
    branch, the tag, and `main` to `origin`, push `main` and then the
    tag to GitHub, and start the package run on the tag. GitHub runs
    the tag's own `package.yml`, so a change to it reaches a patch

@@ -10,10 +10,10 @@ Skate is installed from source for now: you clone the repository, build it with 
 
 ## Get the source {#source}
 
-Clone the Skate repository and go into it:
+Clone the Skate repository and go into it. Its `main` branch is the version this documentation describes, which isn't released yet:
 
 ```sh
-git clone <the Skate repository>
+git clone https://github.com/skate-lang/skate.git
 cd skate
 ```
 
