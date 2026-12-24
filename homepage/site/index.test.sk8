@@ -41,10 +41,11 @@ describe('the homepage', () => {
         ) ?? panic('skate.toml reads');
         assertEqual(project.project.skate, site.release.minor);
     });
-    test('links the docs and Park from the profile\'s parameters', () => {
+    test('links the docs from the profile\'s parameters, and names Park without a link', () => {
         constant text = readText(get('/'));
         assert(text.contains('<a class="ext" href="http://127.0.0.1:8901/0.4/">Docs</a>'));
-        assert(text.contains('<a class="ext" href="http://127.0.0.1:8902/">Packages</a>'));
+        assert(text.contains('<span class="soon">Packages (Coming Soon)</span>'));
+        assertEqual(text.contains('127.0.0.1:8902'), false);
         // Other parameters, other links: none of development's is left.
         constant elsewhere = Site({
             release: site.release,
@@ -54,7 +55,7 @@ describe('the homepage', () => {
         });
         constant moved = readText(getFrom(elsewhere, '/install'));
         assert(moved.contains('<a class="ext" href="https://docs.example/0.4/">Docs</a>'));
-        assert(moved.contains('<a class="ext" href="https://park.example/">Packages</a>'));
+        assertEqual(moved.contains('park.example'), false);
         assert(moved.contains('<a href="https://docs.example/0.4/learn/install">'));
         assertEqual(moved.contains('127.0.0.1:890'), false);
     });
