@@ -100,8 +100,8 @@ export constant renderHome = (site: Site): Html => {
     );
 };
 
-/// `GET /install`: the steps for the release, and the docs' Install
-/// page for everything else.
+/// `GET /install`: the release's Linux packages, the steps to build it
+/// from source, and a link to the docs' Install page for everything else.
 export constant renderInstall = (site: Site): Html => {
     constant release = site.release;
     constant docs = `{site.links.docs}/{release.minor}`;
@@ -119,11 +119,17 @@ skate serve --profile development    # http://127.0.0.1:8080`;
         '/install',
         `Install Skate {release.minor}`,
         `How to install Skate {release.version}.`,
-        html`{renderTitle(`Install Skate {release.minor}`, html`Skate is built from source for now, with Rust 1.89 or newer, <code>make</code>, and <code>git</code>, on macOS or Linux.`)}
+        html`{renderTitle(`Install Skate {release.minor}`, html`On Linux, install a package. On macOS and other Linux systems, build Skate from source.`)}
 <div class="prose">
-<p>From a folder of your choice, clone the release and build it:</p>
+<h2 id="packages">Install a package on Linux</h2>
+<p><a href="{repository}/releases/tag/v{release.version}">The release page</a> has packages for x86_64 and arm64:</p>
+<ul><li><b>A <code>.deb</code></b> for Debian 13 and Ubuntu 26.04.</li><li><b>An <code>.rpm</code></b> for RHEL 10 and its rebuilds, such as AlmaLinux 10 and Rocky Linux 10.</li></ul>
+<p>The release notes give the commands to download a package, check it against <code>SHA256SUMS</code>, and install it.</p>
+<h2 id="source">Build from source</h2>
+<p>You need Rust 1.89 or newer, <code>make</code>, and <code>git</code>. From a folder of your choice, clone the release and build it:</p>
 <pre><code class="language-sh">{steps}</code></pre>
-<p>Then start a web app and serve it:</p>
+<h2 id="start">Start an app</h2>
+<p>Create a web app and serve it:</p>
 <pre><code class="language-sh">{start}</code></pre>
 <p><a href="{docs}/learn/install">The docs’ Install page</a> tells you how to install Skate without <code>sudo</code>, update it, uninstall it, and set up your editor. <a href="{docs}/learn/first-app/hello">Your first app</a> builds an app in steps.</p>
 </div>`,

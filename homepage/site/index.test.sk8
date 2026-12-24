@@ -151,6 +151,17 @@ describe('the homepage', () => {
         assert(text.contains('git clone --branch v0.4.1 https://github.com/skate-lang/skate.git'));
         assert(text.contains('skate --version      # skate 0.4.1'));
     });
+    test('names the release\'s Linux packages, and links to its page', () => {
+        constant text = readText(get('/install'));
+        assert(
+            text.contains(
+                '<a href="https://github.com/skate-lang/skate/releases/tag/v0.4.1">The release page</a> has packages for x86_64 and arm64:',
+            ),
+        );
+        assert(text.contains('<b>A <code>.deb</code></b> for Debian 13 and Ubuntu 26.04.'));
+        assert(text.contains('<b>An <code>.rpm</code></b> for RHEL 10 and its rebuilds'));
+        assertEqual(text.contains('built from source for now'), false);
+    });
     test('lists the news and serves a post', () => {
         constant list = readText(get('/news'));
         assert(
