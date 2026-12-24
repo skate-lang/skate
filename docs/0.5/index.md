@@ -44,7 +44,7 @@ constant respond = (request: Request, response: Response): Response =>
     routes.dispatch(request, response).catch((error) => ok(response.answer(error)));
 ```
 
-[`skate serve`](tools/serve.md) serves it. [*Your first app*](learn/first-app/hello.md) builds an app like it step by step, from a hello world to signing in. Each request is handled on its own, and when it's done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).
+[`skate serve`](tools/serve.md) serves it. [*Your first app*](learn/first-app/hello.md) builds an app like it step by step, from a hello world to signing in. The server handles each request on its own. When a request is done, everything its code opened is closed, so the next request starts with nothing left over ([*How Skate code runs*](learn/how-skate-code-runs.md)).
 
 A test calls the app directly, with no server or network, in `src/index.test.sk8`. [`skate test`](tools/test.md) runs it:
 
@@ -61,7 +61,7 @@ test('the greeting is JSON', () => {
 });
 ```
 
-A script is a file that exports `main`, whose parameters are its command line, here `src/greet.sk8`. [`skate run`](tools/run.md) runs it: `skate run src/greet.sk8 Ada` prints `Hello, Ada!`, and `--help` prints its usage.
+A script is a file that exports `main`. The parameters of `main` are the script's command line. This script is `src/greet.sk8`. [`skate run`](tools/run.md) runs it: `skate run src/greet.sk8 Ada` prints `Hello, Ada!`, and `--help` prints its usage.
 
 <!-- example: examples/hello/src/greet.sk8 -->
 ```sk8
@@ -76,16 +76,16 @@ export constant main = (name: string, everyone: boolean = false): void => {
 
 ## Status {#status}
 
-Skate is young, and these pages describe version 0.5. Before 1.0, each minor version may change the language, so a project names the one it's written for in its `skate.toml` (`skate = '0.5'`). `skate check --write` moves a project to the Skate you're running, and the changelog says what it can't do for you.
+Skate is at an early stage, and these pages describe version 0.5. Before 1.0, each minor version may change the language, so a project names the version it's written for in its `skate.toml` (`skate = '0.5'`). `skate check --write` moves a project to the Skate you're running. The changelog says what the command can't do for you.
 
-In these pages, **(later)** marks what's planned but not built yet, and **(provisional)** a decision that may change once there's real Skate code to judge it by. [*What's settled, and what isn't*](about/status.md) says which parts are which, and [*Planned features*](about/planned-features.md) lists what's coming.
+In these pages, **(later)** marks something that's planned but not built yet. **(provisional)** marks a decision that may change when there's real Skate code to judge it by. [*What's settled, and what isn't*](about/status.md) says which parts are which, and [*Planned features*](about/planned-features.md) lists what's coming.
 
 ## How these pages are organised {#organisation}
 
-- **Learn** teaches, in an order for learning, and leaves things out: [installing Skate](learn/install.md), [the `skate` commands](learn/commands.md) in brief, [*Your first app*](learn/first-app/hello.md), built in eight steps from a hello world to signing in, and [*How Skate code runs*](learn/how-skate-code-runs.md). Coming from JavaScript or TypeScript, [*Skate for JavaScript developers*](learn/skate-for-javascript.md) lists where Skate is close but spelt differently.
-- **The language** specifies what's true of every Skate program, with no `import`: its syntax, types, errors and the rest, starting with [*Syntax*](language/syntax.md). It's complete, and read in order.
+- **Learn** teaches Skate. It puts topics in an order for learning, and leaves some things out. It has [installing Skate](learn/install.md), [the `skate` commands](learn/commands.md) in brief, [*Your first app*](learn/first-app/hello.md), and [*How Skate code runs*](learn/how-skate-code-runs.md). *Your first app* has eight steps, from a hello world to signing in. If you know JavaScript or TypeScript, [*Skate for JavaScript developers*](learn/skate-for-javascript.md) lists where Skate is close but spelt differently.
+- **The language** specifies what's true of every Skate program, with no `import`: its syntax, types, errors, and the rest. It's complete, and its pages are in reading order, starting with [*Syntax*](language/syntax.md).
 - **The standard library** has a page for each file, such as [`@skate.http`](std/http.md), grouped by what it's for.
-- **Tools and the server** covers each `skate` command in full, `skate.toml`, and the Skate server: the request lifecycle, its limits and its log.
-- **Guides** show how to do a job that spans several of these, such as translating an app, linking to the rules rather than repeating them.
-- **Diagnostics** explains each error and warning code. Until its pages are written, `skate explain <code>` prints each one.
+- **Tools and the server** covers each `skate` command in full, `skate.toml`, and the Skate server: the request lifecycle, its limits, and its log.
+- **Guides** show how to do a job that spans several of these, such as translating an app. They link to the rules and don't repeat them.
+- **Diagnostics** explains each error and warning code. Until its pages are written, use `skate explain <code>` to print the explanation of a code.
 - **About Skate** says what Skate is for, the principles behind it, and what's settled.

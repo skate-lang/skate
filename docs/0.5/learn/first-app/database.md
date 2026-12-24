@@ -1,12 +1,12 @@
 # A database
 
-The app forgets each name as soon as it has answered. This step keeps them in a SQLite database, a single file beside `skate.toml`, and lists the latest on the home page.
+The app forgets each name as soon as it has answered. This step keeps the names in a SQLite database, which is a single file beside `skate.toml`. The home page lists the latest names.
 
-The handlers that read and write the database need it, and this is where the app's **context** comes in: a value the app builds once, as the program loads, and that the server hands to every function it calls, last. Here the context holds the database. A handler that needs it takes it as its last parameter; one that doesn't, such as the greeting's, leaves it off.
+The handlers that read and write the database need access to it, and the app's **context** gives it to them. The context is a value that the app builds once, as the program loads. The server passes it, as the last argument, to every function it calls. Here the context holds the database. A handler that needs the database takes the context as its last parameter. A handler that doesn't, such as the greeting's, leaves it off.
 
 ## The code {#code}
 
-A program may open no file until `skate.toml` says so, so it now lists the database under `[files]`:
+A program may open no file until `skate.toml` says so, so `skate.toml` now lists the database under `[files]`:
 
 <!-- example: examples/first-app/05-database/skate.toml -->
 ```toml
@@ -146,16 +146,16 @@ export constant app = Application.create(
 
 ## Run it {#run}
 
-The running server picks up the change to `skate.toml` as well. Say hello as two people, through the form or with `curl -d name=Ada http://127.0.0.1:8080/hello`. The home page lists them, newest first, each a link to its greeting. The file `hello.sqlite` has appeared beside `skate.toml`, and the names are still there after the server is stopped and started again.
+The running server picks up the change to `skate.toml` too. Say hello as two people, through the form or with `curl -d name=Ada http://127.0.0.1:8080/hello`. The home page lists the names, newest first, and each is a link to its greeting. The file `hello.sqlite` is now beside `skate.toml`. If you stop the server and start it again, the names are still there.
 
-Without the `[files]` lines, the program wouldn't start: `skate serve` would say that `hello.sqlite` isn't in `skate.toml`'s `[files] write`, and give the lines to add.
+Without the `[files]` lines, the program wouldn't start. `skate serve` would say that `hello.sqlite` isn't in `skate.toml`'s `[files] write`, and give the lines to add.
 
 ## What's new {#names}
 
-- **`[files] write`** lists the files the program may open and change. Everything else is out of its reach, whatever the code says ([*What a program may reach*](../../tools/grants.md#files)).
-- **`Database.configure('sqlite:hello.sqlite')`** describes the database: it opens nothing, and each request connects when it first needs to. It's a top-level constant, computed once as the program loads, and its `try` stops the program loading if the address is wrong ([`Database.configure`](../../std/sql.md#Database.configure), [*A SQLite file*](../../std/sql.md#sqlite)).
-- **`type Context = { db: Database }`** is the context's type, and **`Context({ db })`** builds the value the app holds. `Routes.create(Context)`, where the routes were `Routes.create()` before, says its handlers are given one, and `respond` passes it on to `dispatch`, last. Passing the database in, rather than having each handler reach for the constant, puts what a handler uses in its parameters, and lets a test give it a database of its own ([step 6](tests.md)).
-- **The context comes last.** `handleHome` and `handleGreeting` take `context: Context` after the request and response, and `handleHello`, which needs nothing from it, leaves it off ([`Handler`](../../std/http.md#Handler)).
-- **`` sql`…` ``** is a query. An interpolation in it, `{name}`, is sent to the database beside the SQL text, never as part of it, so no name can change what the query does ([`sql`](../../std/sql.md#sql), [*Templates*](../../language/templates.md)).
-- **`fetchAll(string, …)`** reads every row into the type it's given, here the one column as text, and **`execute`** runs a query for what it changes ([`fetchAll`](../../std/sql.md#Database.fetchAll), [`execute`](../../std/sql.md#Database.execute), [*Reading rows*](../../std/sql.md#rows)).
+- **`[files] write`** lists the files the program may open and change. The program can't open any other file, whatever the code says ([*What a program may reach*](../../tools/grants.md#files)).
+- **`Database.configure('sqlite:hello.sqlite')`** describes the database. It opens nothing: each request connects when it first needs to. `db` is a top-level constant, computed once as the program loads. If the address is wrong, the `try` stops the program loading ([`Database.configure`](../../std/sql.md#Database.configure), [*A SQLite file*](../../std/sql.md#sqlite)).
+- **`type Context = { db: Database }`** is the context's type, and **`Context({ db })`** builds the value the app holds. `Routes.create(Context)` replaces the earlier `Routes.create()`, and says that its handlers are given a `Context`. `respond` passes the context on to `dispatch`, as the last argument. The handlers could use the `db` constant directly. Passing the database in instead puts what a handler uses in its parameters, and lets a test give it a database of its own ([step 6](tests.md)).
+- **The context comes last.** `handleHome` and `handleGreeting` take `context: Context` after the request and response. `handleHello` needs nothing from the context, so it leaves it off ([`Handler`](../../std/http.md#Handler)).
+- **`` sql`…` ``** is a query. Skate sends an interpolation in it, such as `{name}`, to the database beside the SQL text, never as part of it. So no name can change what the query does ([`sql`](../../std/sql.md#sql), [*Templates*](../../language/templates.md)).
+- **`fetchAll(string, …)`** reads every row into the type it's given, here the one column as text. **`execute`** runs a query for what it changes ([`fetchAll`](../../std/sql.md#Database.fetchAll), [`execute`](../../std/sql.md#Database.execute), [*Reading rows*](../../std/sql.md#rows)).
 - **`onStart = prepare`** runs once, before the first request, and creates the table if it isn't there. If it fails, the server doesn't start, and says why ([`Application.create`](../../std/http.md#Application.create)).

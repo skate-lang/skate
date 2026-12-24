@@ -1,14 +1,14 @@
 # Accounts and signing in
 
-The last step gives visitors accounts. A visitor signs up with a name and a password, and the app keeps the name and a **hash** of the password: a one-way scramble that can check a password later but can't be turned back into it, so the database never holds the password itself. Signing in looks the account up by name and checks the password against the hash.
+The last step gives visitors accounts. A visitor signs up with a name and a password. The app keeps the name and a **hash** of the password: a value made from the password that can check a password later, but can't be turned back into it. So the database never holds the password itself. To sign a visitor in, the app looks up the account by name and checks the password against the hash.
 
-The app remembers who signed in between requests in a **session**: what the app knows about one visitor, kept on the server, while the visitor's browser holds only a random identifier in a cookie. Saying hello now needs a signed-in visitor, and uses their name, so the home page's form becomes a button, and the name comes from the visitor's account instead.
+To remember who signed in between requests, the app uses a **session**: what the app knows about one visitor. The session is kept on the server, and the visitor's browser holds only a random identifier, in a cookie. Saying hello now needs a signed-in visitor, and uses the name from their account. So the home page's form becomes a button.
 
-A **step** checks that the visitor is signed in. It's a function that runs before the handlers of the routes added after it, and either answers itself (here, by sending the browser to sign in) or calls `next` to go on to the handler.
+A **step** checks that the visitor is signed in. It's a function that runs before the handlers of the routes added after it. It either answers the request itself (here, by sending the browser to sign in) or calls `next` to go on to the handler.
 
 ## The code {#code}
 
-`skate.toml` and `assets/site.css` are unchanged: the accounts and the sessions are kept in the same database file as the names. `src/index.sk8` adds the accounts table, the sign-up and sign-in pages, signing up, in and out, the sessions, and the step:
+`skate.toml` and `assets/site.css` are unchanged. The accounts and the sessions are kept in the same database file as the names. `src/index.sk8` adds the accounts table, the sign-up and sign-in pages, the handlers for signing up, in, and out, the sessions, and the step:
 
 <!-- example: examples/first-app/08-sign-in/src/index.sk8 -->
 ```sk8
@@ -292,7 +292,7 @@ export constant app = Application.create(
 );
 ```
 
-The tests sign up and sign in as a browser does: they send the forms, keep the cookie a response sets, and send it back with the next request. `src/index.test.sk8`:
+The tests sign up and sign in as a browser does. They send the forms, keep the cookie that a response sets, and send it back with the next request. This is `src/index.test.sk8`:
 
 <!-- example: examples/first-app/08-sign-in/src/index.test.sk8 -->
 ```sk8
@@ -487,30 +487,37 @@ test('answers 404 where there is no page', () => {
 
 ## Run it {#run}
 
-At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with a name and a password of 8 characters or more, and you're sent to sign in. Sign in, and the home page says who you are, with a button to say hello and one to sign out. A wrong password and a name with no account are both answered `wrong name or password`, and signing up with a name that's taken is answered `the name Ada is taken`. Signing out forgets the session, and the browser its cookie. Asked without signing in, `curl -i -X POST http://127.0.0.1:8080/hello` is sent to `/sign-in`. `skate test` runs thirteen tests.
+At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with a name and a password of 8 characters or more, and the app sends you to sign in. Sign in, and the home page says who you are, with a button to say hello and one to sign out. Then try the other cases:
+
+- A wrong password and a name with no account both get the answer `wrong name or password`.
+- Signing up with a name that's taken gets an answer such as `the name Ada is taken`.
+- When you sign out, the app removes the session, and the browser removes its cookie.
+- Without signing in, `curl -i -X POST http://127.0.0.1:8080/hello` is sent to `/sign-in`.
+
+`skate test` runs thirteen tests.
 
 ## What's new {#names}
 
-- **`name TEXT NOT NULL UNIQUE`** has the database refuse a second account with the same name, and **`ON CONFLICT (name) DO NOTHING`** makes that refusal add no row instead of failing, so **`added.affectedRows == 0`** says the name is taken. Two visitors signing up with one name at once can't both get it, as they could if the app looked first and inserted after ([`execute`](../../std/sql.md#Database.execute), [`Executed`](../../std/sql.md#Executed)).
-- **`Secret<string>`** holds the password from the form: it can't reach a page, the log or `==` by accident, and **`reveal()`** is the one way to the text, here to count its characters ([`Secret`](../../std/secret.md#Secret), [*Secrets*](../../std/secret.md#secrets)).
-- **`hashPassword(form.password)`** gives the text to store: the hash, with the settings it was made with inside it ([`hashPassword`](../../std/crypto.md#hashPassword)).
-- **`verifyPassword(form.password, stored)`** checks a password against a stored hash, and answers `'correct'`, `'incorrect'` or `'outdated'`: right, but hashed with other settings than this release's, so the app stores a new hash while it has the password. `stored` is `null` for a name with no account, and the check takes as long, so neither the answer nor its time says which names have one ([`verifyPassword`](../../std/crypto.md#verifyPassword), [`PasswordCheck`](../../std/crypto.md#PasswordCheck)).
-- **`fetchOneOrNull`** reads the one row a query finds, or `null` for none ([`fetchOneOrNull`](../../std/sql.md#Database.fetchOneOrNull)).
-- **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor, which `answer` sends ([*Refusals and errors*](../../std/http.md#refusals)).
-- **`SessionStore.create(Visitor, SessionBackend.fromDatabase(db))`** keeps sessions holding a `Visitor` each, in the database given. Making it does no I/O: the table is made by the first request that uses a session ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
-- **`context.sessions.read(request)`** gives the visitor's data, or `null` when they aren't signed in. **`lock`** waits until no other request is changing the session, and **`save`** stores the data and sets the cookie on the response. `renew = true` gives the session a new identifier at sign-in, so one planted in a browser beforehand is worthless. **`remove`** ends it ([`read`](../../std/session.md#SessionStore.read), [`lock`](../../std/session.md#SessionStore.lock), [`save`](../../std/session.md#Session.save), [`remove`](../../std/session.md#Session.remove)).
-- **`Visitor | null`** is a value that's a `Visitor` or nothing, and `(visitor == null) ? … : …` chooses between two values. After `visitor == null` is ruled out, `visitor` is a `Visitor` ([*Unions, absence and type tests*](../../language/unions.md)).
-- **`requireVisitor`** is a step: a handler with a `next` before its context. **`.addStep(requireVisitor)`** runs it before every route added after it, so `POST /hello` is the only route it guards ([`addStep`](../../std/http.md#Routes.addStep), [*Steps*](../../std/http.md#steps)).
-- **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The step builds one, `SignedIn({ ...context, visitor })`, and hands it to `next`, so a handler added after the step can take a `SignedIn` and read `context.visitor`. A handler that takes a `SignedIn` anywhere else is an error from `skate check`, which names the step to add before it ([*Records*](../../language/records.md)).
-- **`return … if (…)`** and **`fail … if (…)`** leave only when the condition holds ([*Control flow*](../../language/control-flow.md)).
-- **The forms post with no token**, and that's safe: the routes refuse a form another site's page sends, and the session's cookie isn't sent with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
+- **`name TEXT NOT NULL UNIQUE`** has the database refuse a second account with the same name. **`ON CONFLICT (name) DO NOTHING`** makes that refusal add no row instead of failing, so **`added.affectedRows == 0`** says the name is taken. Two visitors who sign up with one name at the same time can't both get it. They could if the app looked first and inserted after ([`execute`](../../std/sql.md#Database.execute), [`Executed`](../../std/sql.md#Executed)).
+- **`Secret<string>`** holds the password from the form. It can't reach a page, the log, or `==` by accident. **`reveal()`** is the one way to get the text, here to count its characters ([`Secret`](../../std/secret.md#Secret), [*Secrets*](../../std/secret.md#secrets)).
+- **`hashPassword(form.password)`** gives the text to store: the hash, together with the settings it was made with ([`hashPassword`](../../std/crypto.md#hashPassword)).
+- **`verifyPassword(form.password, stored)`** checks a password against a stored hash, and answers `'correct'`, `'incorrect'`, or `'outdated'`. `'outdated'` means that the password is right, but the hash was made with other settings than this release's. The app then stores a new hash while it has the password. For a name with no account, `stored` is `null`, and the check takes just as long. So neither the answer nor its time says which names have an account ([`verifyPassword`](../../std/crypto.md#verifyPassword), [`PasswordCheck`](../../std/crypto.md#PasswordCheck)).
+- **`fetchOneOrNull`** reads the one row a query finds, or gives `null` when it finds none ([`fetchOneOrNull`](../../std/sql.md#Database.fetchOneOrNull)).
+- **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor. `answer` sends both ([*Refusals and errors*](../../std/http.md#refusals)).
+- **`SessionStore.create(Visitor, SessionBackend.fromDatabase(db))`** keeps sessions in the database it's given, and each session holds a `Visitor`. Making the store does no I/O: the first request that uses a session makes the table ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
+- **`context.sessions.read(request)`** gives the visitor's data, or `null` when they aren't signed in. **`lock`** waits until no other request is changing the session, and **`save`** stores the data and sets the cookie on the response. `renew = true` gives the session a new identifier at sign-in, so an identifier that someone put in the browser beforehand is useless. **`remove`** ends the session ([`read`](../../std/session.md#SessionStore.read), [`lock`](../../std/session.md#SessionStore.lock), [`save`](../../std/session.md#Session.save), [`remove`](../../std/session.md#Session.remove)).
+- **`Visitor | null`** is the type of a value that's a `Visitor` or nothing, and `(visitor == null) ? … : …` chooses between two values. After `visitor == null` is ruled out, `visitor` is a `Visitor` ([*Unions, absence and type tests*](../../language/unions.md)).
+- **`requireVisitor`** is a step: a handler with a `next` before its context. **`.addStep(requireVisitor)`** runs it before every route added after it. Only `POST /hello` is added after it, so that's the only route it guards ([`addStep`](../../std/http.md#Routes.addStep), [*Steps*](../../std/http.md#steps)).
+- **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The step builds one, `SignedIn({ ...context, visitor })`, and passes it to `next`. A handler added after the step can then take a `SignedIn` and read `context.visitor`. If a handler takes a `SignedIn` anywhere else, `skate check` reports an error that names the step to add before it ([*Records*](../../language/records.md)).
+- **`return … if (…)`** and **`fail … if (…)`** leave the function only when the condition holds ([*Control flow*](../../language/control-flow.md)).
+- **The forms post with no token**, and that's safe. The routes refuse a form that another site's page sends, and the browser doesn't send the session's cookie with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
 
 ## Where to go next {#next}
 
-This app is the starting point later tutorials build on. To start an app of your own, **`skate init`** writes one much like step 7 without its database: a project with a `Context`, routes, a page that links a stylesheet, a JSON endpoint and tests, which checks, passes its tests and serves as it is ([`skate init`](../../tools/init.md)).
+Later tutorials build on this app. To start an app of your own, use **`skate init`**. It writes a project much like step 7 without its database: a `Context`, routes, a page that links a stylesheet, a JSON endpoint, and tests. The project passes `skate check` and its own tests, and you can serve it without changes ([`skate init`](../../tools/init.md)).
 
 - [*How Skate code runs*](../how-skate-code-runs.md) says what happens to a request, and what's shared between requests.
 - [*The standard library*](../../std/http.md) has a page for each file, starting with `@skate.http`.
 - [*The language*](../../language/syntax.md) describes every rule, starting with its syntax.
 - [*Tools and the server*](../../tools/skate.md) covers each command, `skate.toml`, and the server.
-- The guides do jobs that span several of these, such as [translating a page](../../guides/translate-a-page.md), and `examples/guestbook` is a larger app of the same kind, with JSON and translations.
+- The guides show how to do jobs that span several of these, such as [translating a page](../../guides/translate-a-page.md). `examples/guestbook` is a larger app of the same kind, with JSON and translations.

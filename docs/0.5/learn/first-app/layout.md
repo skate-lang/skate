@@ -1,6 +1,6 @@
 # A layout and a stylesheet
 
-Each page so far is a bare document. This step gives every page the same frame, a **layout**: a header linking home, the page's heading, and a stylesheet. The layout is a function each page calls, and the stylesheet is a file in the project, made part of the program and served by it.
+Each page so far is a bare document. This step gives every page the same **layout**: a header that links home, the page's heading, and a stylesheet. The layout is a function that each page calls. The stylesheet is a file in the project. Skate makes it part of the program, and the program serves it.
 
 ## The code {#code}
 
@@ -166,7 +166,7 @@ export constant app = Application.create(
 );
 ```
 
-`src/index.test.sk8` gains two tests, for what every page now shares:
+`src/index.test.sk8` has two more tests, for what every page now shares:
 
 <!-- fragment: the tests this step adds to the file -->
 ```sk8
@@ -189,13 +189,13 @@ describe('every page', () => {
 
 ## Run it {#run}
 
-The pages at <http://127.0.0.1:8080/> now share the header and the stylesheet, which follows the system's light or dark setting. <http://127.0.0.1:8080/site.css> is the stylesheet itself, sent with the type `text/css`. `skate test` runs seven tests.
+The pages at <http://127.0.0.1:8080/> now share the header and the stylesheet. The stylesheet follows the system's light or dark setting. <http://127.0.0.1:8080/site.css> is the stylesheet itself, sent with the type `text/css`. `skate test` runs seven tests.
 
-Under the development profile, the server watches the stylesheet as it watches the code: change a colour in `site.css`, save, and reload the page.
+Under the `development` profile, the server watches the stylesheet as well as the code. Change a colour in `site.css`, save the file, and reload the page.
 
 ## What's new {#names}
 
-- **`page`** is built once, as a top-level constant: a document that links the stylesheet, still waiting for its title and body. **`renderPage`** finishes it for each page, around that page's content ([`Page`](../../std/html.md#Page), [`addStylesheet`](../../std/html.md#Page.addStylesheet)).
-- **A layout is a function** taking the page's parts, `title` and `content`, the content as `Html` from the page's own template. There are no special layout files: a piece of a page is a function returning `Html`, called in an interpolation ([*Templates*](../../language/templates.md)).
-- **`embedFile('assets/site.css')`** makes the file part of the program: it's read when the program is compiled, and a missing file is an error from `skate check`, not a 404 ([`embedFile`](../../std/embed.md#embedFile)).
-- **`.addFile('/site.css', …)`** serves an embedded file at that path, with a type from its extension and an `ETag`, so a browser that already has it gets a short `304 Not Modified` instead of the file ([`addFile`](../../std/http.md#Routes.addFile)).
+- **`page`** is a top-level constant, built once: a document that links the stylesheet, but has no title or body yet. **`renderPage`** finishes it for each page, with that page's title and content ([`Page`](../../std/html.md#Page), [`addStylesheet`](../../std/html.md#Page.addStylesheet)).
+- **A layout is a function** that takes the page's parts, `title` and `content`. The content is `Html` from the page's own template. There are no special layout files: a piece of a page is a function that returns `Html`, called in an interpolation ([*Templates*](../../language/templates.md)).
+- **`embedFile('assets/site.css')`** makes the file part of the program. Skate reads the file when it compiles the program, so a missing file is an error from `skate check`, not a 404 ([`embedFile`](../../std/embed.md#embedFile)).
+- **`.addFile('/site.css', …)`** serves an embedded file at that path, with a type from its extension. It also sends an `ETag`, so a browser that already has the file gets a short `304 Not Modified` instead of the file ([`addFile`](../../std/http.md#Routes.addFile)).

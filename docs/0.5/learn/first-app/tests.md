@@ -1,6 +1,6 @@
 # Tests
 
-Checking every page by hand after each change gets slow. This step adds tests: code that calls the app the way the server does and checks what it answers. They need no server and no network, and each one runs against a database of its own, so they never touch `hello.sqlite`.
+Checking every page by hand after each change is slow. This step adds tests: code that calls the app as the server does, and checks what it answers. The tests need no server and no network. Each one runs with a database of its own, so they never use `hello.sqlite`.
 
 From here on, every step keeps its tests, and adds to them.
 
@@ -102,14 +102,14 @@ src/index.test.sk8
 5 tests in 1 file: 5 passed, 0 failed
 ```
 
-To see one fail, change `'Hello, world!'` in `index.sk8` to something else, or break a rule: the report says which test failed, and shows both values `assertEqual` compared.
+To see one fail, change `'Hello, world!'` in `index.sk8` to something else, or break a rule. The report says which test failed, and shows both values that `assertEqual` compared.
 
 ## What's new {#names}
 
-- **A file whose name ends in `.test.sk8` is a test file**, and `skate test` runs every one in the project. Unlike other files, its top level may call functions: each `test('…', () => …)` declares a test, and `describe` groups them under a heading ([*Test files*](../../language/files-and-imports.md#test-files), [`skate test`](../../tools/test.md)).
+- **A file whose name ends in `.test.sk8` is a test file**, and `skate test` runs every one in the project. Unlike other files, its top level may call functions. Each `test('…', () => …)` declares a test, and `describe` groups tests under a heading ([*Test files*](../../language/files-and-imports.md#test-files), [`skate test`](../../tools/test.md)).
 - **`import index [app, Context]`** imports from the app's own `src/index.sk8`, by its name without `.sk8`. That's why `app` and `Context` are exported.
-- **The test calls `app.onStart` and `app.onRequest` itself**, with a context of its own, the way the server calls them with the app's ([*Calling the app*](../../std/test.md#calling-the-app)).
-- **`'sqlite::memory:'`** is a database that lives only in memory, private to the test, and empty when each test starts, so tests can't see each other's names ([*A SQLite file*](../../std/sql.md#sqlite)).
-- **`Request.create`** builds a request as the server would, **`setForm`** gives it a form's body, and **`createResponse()`** is the response the server starts each request with ([`Request.create`](../../std/http.md#Request.create), [`setForm`](../../std/http.md#Message.setForm), [`createResponse`](../../std/test.md#createResponse)).
+- **The test calls `app.onStart` and `app.onRequest` itself**, with a context of its own. The server calls them the same way, with the app's context ([*Calling the app*](../../std/test.md#calling-the-app)).
+- **`'sqlite::memory:'`** is a database that exists only in memory. It's private to the test, and empty when each test starts, so tests can't see each other's names ([*A SQLite file*](../../std/sql.md#sqlite)).
+- **`Request.create`** builds a request as the server would, and **`setForm`** gives it a form's body. **`createResponse()`** is the response the server starts each request with ([`Request.create`](../../std/http.md#Request.create), [`setForm`](../../std/http.md#Message.setForm), [`createResponse`](../../std/test.md#createResponse)).
 - **`assert` and `assertEqual`** stop the test when what they check doesn't hold ([`assert`](../../std/test.md#assert), [`assertEqual`](../../std/test.md#assertEqual)).
-- **`?? panic('…')`** takes the value out of a `Result`, and stops with that message if there isn't one: here a mistake in the test, not something to handle ([*Errors*](../../language/errors.md)).
+- **`?? panic('…')`** takes the value out of a `Result`. If there isn't one, it stops with that message. Here that would be a mistake in the test, not something to handle ([*Errors*](../../language/errors.md)).

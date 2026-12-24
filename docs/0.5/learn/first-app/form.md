@@ -1,10 +1,10 @@
 # A form
 
-This step puts a form on the home page that asks for a name. The browser sends it as a `POST`, the app reads it into a record and checks it, and then sends the browser on to the greeting with a **redirect**: a response that tells the browser to go to another address.
+In this step, the home page gets a form that asks for a name. The browser sends the form as a `POST`. The app reads it into a record and checks it. The app then sends the browser to the greeting with a **redirect**: a response that tells the browser to go to another address.
 
 ## The code {#code}
 
-`skate.toml` is unchanged. `src/index.sk8` adds the form, its type and its rules, and a handler for `POST /hello`:
+`skate.toml` is unchanged. `src/index.sk8` adds the form, its type, its rules, and a handler for `POST /hello`:
 
 <!-- example: examples/first-app/04-form/src/index.sk8 -->
 ```sk8
@@ -82,25 +82,25 @@ export constant app = Application.create(onRequest = respond);
 
 ## Run it {#run}
 
-At <http://127.0.0.1:8080/>, type a name and press **Say hello**: the browser goes to `/hello/` and the name. `curl` shows the two halves, the redirect and where it points:
+At <http://127.0.0.1:8080/>, type a name and press **Say hello**. The browser goes to `/hello/` followed by the name. `curl` shows the redirect and the address it points to:
 
 ```sh
 curl -i -d 'name=Grace Hopper' http://127.0.0.1:8080/hello
 ```
 
-It answers `303 See Other`, with `location: /hello/Grace%20Hopper`: the space is written `%20` in an address. A name of only spaces breaks the first rule, and is answered `422 Unprocessable Entity` with the text `` `/name` can't be empty ``:
+The app answers `303 See Other`, with `location: /hello/Grace%20Hopper`. In an address, a space is written `%20`. A name of only spaces breaks the first rule, so the app answers `422 Unprocessable Entity` with the text `` `/name` can't be empty ``:
 
 ```sh
 curl -i -d 'name= ' http://127.0.0.1:8080/hello
 ```
 
-The browser doesn't let you send the form empty, because of the input's `required`, but the app can't count on that: anything can send a request.
+The browser doesn't let you send the form empty, because the input is `required`. The app can't rely on that, because anything can send a request.
 
 ## What's new {#names}
 
-- **`type Greeting = { name: string }`** declares a record type: a value with a `name` field holding a `string`. It's the form's fields, so the type says what the app expects to receive ([*Records*](../../language/records.md)).
-- **`request.decodeForm(Greeting, rules = greetingRules)`** reads the form into a `Greeting`. A form that doesn't fit the type, or breaks a rule, fails with an `InvalidBody` that lists every problem, and `response.answer` makes it a 422 ([`decodeForm`](../../std/http.md#Request.decodeForm), [*Requests and their bodies*](../../std/http.md#bodies)).
-- **A `Validator`** holds the rules a value must keep beyond its type. `'/name'` is the field each rule is about, and the text is what the visitor is told ([*Rules beyond the type*](../../std/errors.md#validators)).
-- **`try`** passes a failure on: if the form can't be read, `handleGreeting` stops there and fails with the same error ([*Errors*](../../language/errors.md)).
-- **`Route.create` and `fill`** build the greeting's address from a name, written correctly whatever the name holds ([`Route.create`](../../std/http.md#Route.create), [`fill`](../../std/http.md#Route.fill)).
-- **`response.redirect(…)`** answers `303 See Other`, which sends the browser to the address with a `GET`. Answering a form this way means reloading the page that follows doesn't send the form again ([`redirect`](../../std/http.md#Response.redirect)).
+- **`type Greeting = { name: string }`** declares a record type: a value with a `name` field that holds a `string`. Its fields are the form's fields, so the type says what the app expects to receive ([*Records*](../../language/records.md)).
+- **`request.decodeForm(Greeting, rules = greetingRules)`** reads the form into a `Greeting`. If the form doesn't fit the type, or breaks a rule, `decodeForm` fails with an `InvalidBody` that lists every problem. `response.answer` makes that a 422 ([`decodeForm`](../../std/http.md#Request.decodeForm), [*Requests and their bodies*](../../std/http.md#bodies)).
+- **A `Validator`** holds the rules a value must follow beyond its type. `'/name'` is the field each rule is about, and the text is what the app tells the visitor ([*Rules beyond the type*](../../std/errors.md#validators)).
+- **`try`** passes a failure on. If the form can't be read, `handleGreeting` stops there and fails with the same error ([*Errors*](../../language/errors.md)).
+- **`Route.create` and `fill`** build the greeting's address from a name. The address is written correctly, whatever the name contains ([`Route.create`](../../std/http.md#Route.create), [`fill`](../../std/http.md#Route.fill)).
+- **`response.redirect(…)`** answers `303 See Other`, which sends the browser to the address with a `GET`. If the visitor then reloads the page, the browser doesn't send the form again ([`redirect`](../../std/http.md#Response.redirect)).
