@@ -1,8 +1,14 @@
 # Install
 
-Skate is installed from source for now: you clone the repository, build it with Rust, and copy the programs onto your `PATH`. Prebuilt programs, and packages for package managers, are **(later)**.
+On Linux, install a package from the 0.4.1 release on GitHub, or a later 0.4 release: each has a `.deb` for Debian 13 and Ubuntu 26.04, and an `.rpm` for RHEL 10 and its rebuilds, such as AlmaLinux 10 and Rocky Linux 10, for x86_64 and arm64. On other systems, such as macOS, build Skate from source, as the rest of this page shows. Homebrew, and packages for other package managers, are **(later)**.
+
+## Install a package {#packages}
+
+Download the package for your system and its `SHA256SUMS` from the [release page](https://github.com/skate-lang/skate/releases/tag/v0.4.1). The release notes give the commands: they check the package against `SHA256SUMS`, then install it with `apt` or `dnf`. The package puts `skate` and the programs it runs in `/usr/bin`. Then go on to [Check it worked](#check).
 
 ## What you need {#requirements}
+
+To build Skate from source, you need:
 
 - **Rust 1.89 or newer**, with `cargo`. [rustup](https://rustup.rs) installs it; `rustc --version` shows the version you have.
 - **`make`** and **`git`**.
