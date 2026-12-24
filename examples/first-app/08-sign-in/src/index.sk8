@@ -198,7 +198,7 @@ constant handleSignOut = (
     return ok(removed.redirect('/'));
 };
 
-// A step: it runs before every route added after it, and calls `next`
+// A middleware: it runs before every route added after it, and calls `next`
 // to go on to the route's handler. A visitor who isn't signed in is
 // sent to sign in instead; one who is goes on, with who they are in the
 // context.
@@ -241,7 +241,7 @@ constant routes = Routes.create(Context)
     .add('POST', '/sign-in', handleSignIn)
     .add('POST', '/sign-out', handleSignOut)
     .addFile('/site.css', embedFile('assets/site.css'))
-    .addStep(requireVisitor)
+    .addMiddleware(requireVisitor)
     .add('POST', '/hello', handleGreeting)
     .finish();
 

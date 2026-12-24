@@ -1,4 +1,4 @@
-// feature: a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does
+// feature: a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a middleware that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does
 // describes: "@skate.http.sk8"
 // describes: "@skate.http.websocket.sk8"
 // expect: { closed: '503 closed', plainSocket: '[seen: hi]', plainStream: '[opened]', siteSocket: '[welcome | ours: hi]', siteStream: '[ours]' }
@@ -63,7 +63,7 @@ constant handleClosed = (
     context: Context,
 ): Result<Response, Error> => ok(response.setText(`open on {context.site}`));
 
-// The step leaves off `next` as well as the context, so the routes below
+// The middleware leaves off `next` as well as the context, so the routes below
 // it are given what `dispatch` is, a `Context`: `handleClosed` takes one.
 constant pages = Routes.create(Context)
     .add(
@@ -90,7 +90,7 @@ constant pages = Routes.create(Context)
         (request: Request, response: Response, context: Context): Result<Response, Error> =>
             ok(response.setEventStream(request, kept.siteStream, context)),
     )
-    .addStep((request: Request, response: Response): Result<Response, Error> =>
+    .addMiddleware((request: Request, response: Response): Result<Response, Error> =>
         ok(response.setStatus(503).setText('closed')))
     .add('GET', '/closed', handleClosed)
     .finish();

@@ -1,4 +1,4 @@
-// feature: a step is given what the steps above it pass on, so one written above the step that makes its context is refused: E0728 names that step, and the fix adds it first
+// feature: a middleware is given what the middleware above it passes on, so one written above the middleware that makes its context is refused: E0728 names that middleware, and the fix adds it first
 // describes: "@skate.http.sk8"
 // expect: error E0728
 
@@ -43,5 +43,5 @@ constant handleUsers = (
 ): Result<Response, Error> => ok(response.setText(`users for {context.user.name}`));
 
 constant pages = Routes.create(Context)
-    .addStep(requireAdmin)
+    .addMiddleware(requireAdmin)
     .add('GET', '/admin/users', handleUsers);

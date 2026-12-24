@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step hands on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+description: "a middleware is a handler with a `next`: `addMiddleware` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own middleware, under a prefix, judged with this table's for precedence; a request no route takes runs no middleware; the handler's `params` are its route's match of the request a middleware passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's middleware run around its handshake, its messages given the context they made"
 ---
 global g15 reports = index.reports
 global g16 adminPages = index.adminPages
@@ -1349,8 +1349,8 @@ fn index.adminPages (src/index.sk8) params=0 captures=0 frame=21
     5  Move r20, r1                         ; 216:23
     6  Call r19, @skate.http.Routes.create<UserContext> ; 216:30
     7  Move r16, r19
-    8  MakeClosure r17, index.requireAdmin  ; 217:14
-    9  Call r16, @skate.http.Routes.addStep ; 217:6
+    8  MakeClosure r17, index.requireAdmin  ; 217:20
+    9  Call r16, @skate.http.Routes.addMiddleware ; 217:6
    10  Move r11, r16
    11  LoadConst r12, "GET"                 ; 218:10
    12  LoadConst r13, "/"                   ; 218:17
@@ -1381,8 +1381,8 @@ fn index.memberPages (src/index.sk8) params=0 captures=0 frame=13
     5  Move r12, r1                         ; 223:24
     6  Call r11, @skate.http.Routes.create<Context> ; 223:31
     7  Move r8, r11
-    8  MakeClosure r9, index.requireUser    ; 224:14
-    9  Call r8, @skate.http.Routes.addStep  ; 224:6
+    8  MakeClosure r9, index.requireUser    ; 224:20
+    9  Call r8, @skate.http.Routes.addMiddleware ; 224:6
    10  Move r3, r8
    11  LoadConst r4, "GET"                  ; 225:10
    12  LoadConst r5, "/settings"            ; 225:17
@@ -1439,8 +1439,8 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=62
    27  Move r56, r4                         ; 230:18
    28  Call r54, @skate.http.Routes.addRoutes ; 233:6
    29  Move r37, r54
-   30  MakeClosure r38, index.outer         ; 234:14
-   31  Call r37, @skate.http.Routes.addStep ; 234:6
+   30  MakeClosure r38, index.outer         ; 234:20
+   31  Call r37, @skate.http.Routes.addMiddleware ; 234:6
    32  Move r32, r37
    33  LoadConst r33, "GET"                 ; 235:10
    34  LoadConst r34, "/trail"              ; 235:17
@@ -1458,11 +1458,11 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=62
    46  Move r61, r7                         ; 230:18
    47  Call r59, @skate.http.Routes.addRoutes ; 236:6
    48  Move r30, r59
-   49  MakeClosure r31, index.requireUser   ; 237:14
-   50  Call r30, @skate.http.Routes.addStep ; 237:6
+   49  MakeClosure r31, index.requireUser   ; 237:20
+   50  Call r30, @skate.http.Routes.addMiddleware ; 237:6
    51  Move r28, r30
-   52  MakeClosure r29, index.inner         ; 238:14
-   53  Call r28, @skate.http.Routes.addStep ; 238:6
+   52  MakeClosure r29, index.inner         ; 238:20
+   53  Call r28, @skate.http.Routes.addMiddleware ; 238:6
    54  Move r23, r28
    55  LoadConst r24, "GET"                 ; 239:10
    56  LoadConst r25, "/account"            ; 239:17
@@ -1515,20 +1515,20 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=41
    19  Move r40, r3                         ; 250:9
    20  Call r39, @skate.http.Routes.create<Context> ; 250:16
    21  Move r36, r39
-   22  MakeClosure r37, index.answeredAsJson ; 250:40
-   23  Call r36, @skate.http.Routes.addStep ; 250:32
+   22  MakeClosure r37, index.answeredAsJson ; 250:46
+   23  Call r36, @skate.http.Routes.addMiddleware ; 250:32
    24  Move r31, r36
-   25  LoadConst r32, "GET"                 ; 250:60
-   26  LoadConst r33, "/orders/7"           ; 250:67
-   27  MakeClosure r34, index.handleBroken  ; 250:80
+   25  LoadConst r32, "GET"                 ; 250:66
+   26  LoadConst r33, "/orders/7"           ; 250:73
+   27  MakeClosure r34, index.handleBroken  ; 250:86
    28  LoadConst r35, type {}               ; 250:9
-   29  Call r31, @skate.http.Routes.add<{}> ; 250:56
+   29  Call r31, @skate.http.Routes.add<{}> ; 250:62
    30  Move r21, r31
    31  LoadConst r22, "/json"               ; 251:18
    32  Call r20, @skate.http.Routes.addRoutes ; 249:6
    33  Move r18, r20
-   34  MakeClosure r19, index.timed         ; 253:14
-   35  Call r18, @skate.http.Routes.addStep ; 253:6
+   34  MakeClosure r19, index.timed         ; 253:20
+   35  Call r18, @skate.http.Routes.addMiddleware ; 253:6
    36  Move r13, r18
    37  LoadConst r14, "GET"                 ; 254:10
    38  LoadConst r15, "/created"            ; 254:17
@@ -1536,8 +1536,8 @@ fn index.api (src/index.sk8) params=0 captures=0 frame=41
    40  LoadConst r17, type {}               ; 247:16
    41  Call r13, @skate.http.Routes.add<{}> ; 254:6
    42  Move r11, r13
-   43  MakeClosure r12, index.rewritten     ; 255:14
-   44  Call r11, @skate.http.Routes.addStep ; 255:6
+   43  MakeClosure r12, index.rewritten     ; 255:20
+   44  Call r11, @skate.http.Routes.addMiddleware ; 255:6
    45  Move r6, r11
    46  LoadConst r7, "GET"                  ; 256:10
    47  LoadConst r8, "/orders/:id"          ; 256:17
@@ -1560,8 +1560,8 @@ fn index.guarded (src/index.sk8) params=0 captures=0 frame=14
     5  Move r13, r1                         ; 259:20
     6  Call r12, @skate.http.Routes.create<Context> ; 259:27
     7  Move r9, r12
-    8  MakeClosure r10, index.catchAll      ; 260:14
-    9  Call r9, @skate.http.Routes.addStep  ; 260:6
+    8  MakeClosure r10, index.catchAll      ; 260:20
+    9  Call r9, @skate.http.Routes.addMiddleware ; 260:6
    10  Move r4, r9
    11  LoadConst r5, "GET"                  ; 261:10
    12  LoadConst r6, "/here"                ; 261:17

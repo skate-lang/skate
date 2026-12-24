@@ -1,0 +1,17 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "a middleware is given what the middleware above it passes on, so one written above the middleware that makes its context is refused: E0728 names that middleware, and the fix adds it first"
+---
+error[E0728]: `requireAdmin` needs a `UserContext`, but a middleware added here is given a `Context`
+   ╭▸ src/index.sk8:46:20
+   │
+45 │ constant pages = Routes.create(Context)
+   │                                ─────── routes added before any middleware are given a `Context`
+46 │     .addMiddleware(requireAdmin)
+   │                    ━━━━━━━━━━━━ takes `context: UserContext`, which also has `user`
+   │
+   ╰ note: A middleware is given the context the middleware above it passes on. `requireUser` makes a `UserContext` from a `Context`.
+help: add `requireUser` above it: `.addMiddleware(requireUser).addMiddleware(requireAdmin)`
+   ╭╴
+46 │     .addMiddleware(requireUser).addMiddleware(requireAdmin)
+   ╰╴    +++++++++++++++++++++++++++

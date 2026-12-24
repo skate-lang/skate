@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the middleware around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
 ---
 global g15 reports = index.reports
 global g16 admin = index.admin
@@ -60,32 +60,32 @@ fn index.describe (src/index.sk8) params=1 captures=0 frame=26
     5  ConcatStr r7, r8, r12                ; 64:5
     6  LoadConst r13, " ["
     7  ConcatStr r6, r7, r13
-    8  GetField r17, r0, .steps, #3         ; 64:39
-    9  MakeClosure r19, index.describe#1    ; 64:55
+    8  GetField r17, r0, .middleware, #3    ; 64:39
+    9  MakeClosure r19, index.describe#1    ; 64:60
    10  Move r18, r19
-   11  Call r17, @skate.array.$Item[].map   ; 64:51
+   11  Call r17, @skate.array.$Item[].map   ; 64:56
    12  Move r15, r17
-   13  LoadConst r16, ", "                  ; 64:86
-   14  Call r15, @skate.array.string[].join ; 64:81
+   13  LoadConst r16, ", "                  ; 64:103
+   14  Call r15, @skate.array.string[].join ; 64:98
    15  Move r14, r15
    16  ConcatStr r5, r6, r14                ; 64:5
    17  LoadConst r20, "] "
    18  ConcatStr r4, r5, r20
-   19  GetField r21, r0, .handler, #2       ; 64:95
+   19  GetField r21, r0, .handler, #2       ; 64:112
    20  IsNull r22, r21
    21  JumpIfFalse r22, -> 23
-   22  LoadConst r21, "null"                ; 64:112
+   22  LoadConst r21, "null"                ; 64:129
    23  ConcatStr r3, r4, r21                ; 64:5
    24  LoadConst r23, " at "
    25  ConcatStr r2, r3, r23
-   26  GetField r25, r0, .location, #4      ; 64:124
+   26  GetField r25, r0, .location, #4      ; 64:141
    27  Call r25, @skate.diagnostics.@toString
    28  Move r24, r25
    29  ConcatStr r1, r2, r24                ; 64:5
    30  Return r1
 
 fn index.main (src/index.sk8) params=0 captures=0 frame=50
-    ; () => { count: integer, lambdaHandler: boolean, lambdaStep: boolean, lines: string, location: string }
+    ; () => { count: integer, lambdaHandler: boolean, lambdaMiddleware: boolean, lines: string, location: string }
     ; r0=routes r1=entry r2=value r3=location r4=entry r5=value r6=entry r7=value r8=written r9=written r10=written r11=written r12=written
     0  LoadGlobal r13, g17 pages            ; 73:23
     1  Call r13, @skate.http.Router.routes  ; 73:29
@@ -132,8 +132,8 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    42  GetField r19, r23, .handler, #2
    43  LoadNull r24                         ; 78:46
    44  Eq r10, r19, r24                     ; 78:24
-   45  LoadInt r26, 6                       ; 79:29
-   46  IndexGet r6, r0, r26                 ; 79:22
+   45  LoadInt r26, 6                       ; 79:35
+   46  IndexGet r6, r0, r26                 ; 79:28
    47  IsFailure r27, r6
    48  JumpIfFalse r27, -> 51
    49  LoadNull r7
@@ -144,14 +144,14 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    54  LoadNull r25
    55  Jump -> 58
    56  Move r29, r7
-   57  GetField r25, r29, .steps, #3
+   57  GetField r25, r29, .middleware, #3
    58  IsNull r30, r25
    59  JumpIfFalse r30, -> 61
-   60  MakeArray r25, r31, 0                ; 79:42
-   61  LoadConst r33, "timed"               ; 79:50
-   62  LoadNull r34                         ; 79:59
-   63  MakeArray r32, r33, 2                ; 79:49
-   64  Eq r11, r25, r32                     ; 79:21
+   60  MakeArray r25, r31, 0                ; 79:53
+   61  LoadConst r33, "timed"               ; 79:61
+   62  LoadNull r34                         ; 79:70
+   63  MakeArray r32, r33, 2                ; 79:60
+   64  Eq r11, r25, r32                     ; 79:27
    65  GetField r38, r3, .file, #0          ; 80:21
    66  LoadConst r39, " "                   ; 80:19
    67  ConcatStr r37, r38, r39
@@ -165,10 +165,10 @@ fn index.main (src/index.sk8) params=0 captures=0 frame=50
    75  ConcatStr r12, r35, r43              ; 80:19
    76  Move r45, r8                         ; 76:16
    77  Move r46, r10                        ; 78:24
-   78  Move r47, r11                        ; 79:21
+   78  Move r47, r11                        ; 79:27
    79  Move r48, r9                         ; 77:16
    80  Move r49, r12                        ; 80:19
-   81  MakeRecord r13, { count: integer, lambdaHandler: boolean, lambdaStep: boolean, lines: string, location: string }, r45 ; 75:12
+   81  MakeRecord r13, { count: integer, lambdaHandler: boolean, lambdaMiddleware: boolean, lines: string, location: string }, r45 ; 75:12
    82  Return r13
 
 fn index.reports (src/index.sk8) params=0 captures=0 frame=11
@@ -201,8 +201,8 @@ fn index.admin (src/index.sk8) params=0 captures=0 frame=21
     5  Move r20, r1                         ; 35:18
     6  Call r19, @skate.http.Routes.create<Context> ; 35:25
     7  Move r16, r19
-    8  MakeClosure r17, index.audited       ; 36:14
-    9  Call r16, @skate.http.Routes.addStep ; 36:6
+    8  MakeClosure r17, index.audited       ; 36:20
+    9  Call r16, @skate.http.Routes.addMiddleware ; 36:6
    10  Move r11, r16
    11  LoadConst r12, "GET"                 ; 37:10
    12  LoadConst r13, "/"                   ; 37:17
@@ -280,8 +280,8 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=48
    31  Move r45, r6
    32  Call r41, @skate.http.Routes.addFile ; 43:6
    33  Move r24, r41
-   34  MakeClosure r25, index.timed         ; 44:14
-   35  Call r24, @skate.http.Routes.addStep ; 44:6
+   34  MakeClosure r25, index.timed         ; 44:20
+   35  Call r24, @skate.http.Routes.addMiddleware ; 44:6
    36  Move r19, r24
    37  LoadConst r20, "POST"                ; 46:9
    38  LoadConst r21, "/entries"            ; 47:9
@@ -294,9 +294,9 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=48
    45  LoadConst r18, "/admin"              ; 51:32
    46  Call r16, @skate.http.Routes.addRoutes ; 51:6
    47  Move r14, r16
-   48  MakeClosure r47, index.pages#2       ; 52:14
+   48  MakeClosure r47, index.pages#2       ; 52:20
    49  Move r15, r47
-   50  Call r14, @skate.http.Routes.addStep ; 52:6
+   50  Call r14, @skate.http.Routes.addMiddleware ; 52:6
    51  Move r9, r14
    52  LoadConst r10, "GET"                 ; 58:10
    53  LoadConst r11, "/users/:id"          ; 58:17
@@ -309,10 +309,10 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=48
    60  Return r7
 
 fn index.describe#1 (src/index.sk8) params=1 captures=0 frame=3
-    ; (step: null | string) => string
-    ; r0=step
-    0  Move r1, r0                          ; 64:65
+    ; (middleware: null | string) => string
+    ; r0=middleware
+    0  Move r1, r0                          ; 64:76
     1  IsNull r2, r1
     2  JumpIfFalse r2, -> 4
-    3  LoadConst r1, "null"                 ; 64:73
+    3  LoadConst r1, "null"                 ; 64:90
     4  Return r1

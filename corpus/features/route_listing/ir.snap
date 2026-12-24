@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the middleware around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
 ---
 global g15 reports: Routes<Context, Context> = index.reports
 global g16 admin: Routes<Context, Context> = index.admin
@@ -40,10 +40,10 @@ fn index.timed(request%0: Request, response%1: Response, next%2: Handler<$Contex
 }
 
 fn index.describe(route%0: RouteEntry): string {
-    return add(add(add(add(add(add(add(add(to_text(route%0.method#0), " "), route%0.pattern#1), " ["), call @skate.array.string[].join(call @skate.array.$Item[].map(route%0.steps#3, coerce(closure index.describe#1 [] to (item: string | null) => string)), ", ")), "] "), or_else(route%0.handler#2, "null")), " at "), call @skate.diagnostics.@toString(route%0.location#4))
+    return add(add(add(add(add(add(add(add(to_text(route%0.method#0), " "), route%0.pattern#1), " ["), call @skate.array.string[].join(call @skate.array.$Item[].map(route%0.middleware#3, coerce(closure index.describe#1 [] to (item: string | null) => string)), ", ")), "] "), or_else(route%0.handler#2, "null")), " at "), call @skate.diagnostics.@toString(route%0.location#4))
 }
 
-fn index.main(): { count: integer, lambdaHandler: boolean, lambdaStep: boolean, lines: string, location: string } {
+fn index.main(): { count: integer, lambdaHandler: boolean, lambdaMiddleware: boolean, lines: string, location: string } {
     let routes%0: RouteEntry[] = call @skate.http.Router.routes(g17)
     let location%3: SourceLocation = or_else({
         let value%2: RouteEntry | null = {
@@ -67,7 +67,7 @@ fn index.main(): { count: integer, lambdaHandler: boolean, lambdaStep: boolean, 
                 let entry%6: Result<RouteEntry, IndexOutOfRange> = get(routes%0, 6: integer)
                 if(is_failure(entry%6), coerce(null to RouteEntry | null), coerce(unwrap_ok(entry%6) to RouteEntry | null))
             }
-            if(test(value%7 is null), coerce(null to (string | null)[] | null), coerce(downcast(value%7 to RouteEntry).steps#3 to (string | null)[] | null))
+            if(test(value%7 is null), coerce(null to (string | null)[] | null), coerce(downcast(value%7 to RouteEntry).middleware#3 to (string | null)[] | null))
         }, []: (string | null)[]), [coerce("timed" to string | null), coerce(null to string | null)]: (string | null)[])
         let written%12: string = add(add(add(add(location%3.file#0, " "), to_text(location%3.line#1)), " "), to_text(location%3.column#2))
         record { written%8, written%10, written%11, written%9, written%12 }
@@ -83,7 +83,7 @@ fn index.reports(): Routes<Context, Context> {
 }
 
 fn index.admin(): Routes<Context, Context> {
-    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
@@ -99,7 +99,7 @@ fn index.pages#2(request%0: Request, response%1: Response, next%2: Handler<Conte
 }
 
 fn index.pages(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add({
             let arg0%0: Context = type Context
             let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
@@ -113,6 +113,6 @@ fn index.pages(): Router<Context> {
     }, index.timed), coerce("POST" to Method), "/entries", coerce(closure index.pages#1 [] to Handler<Context>), type {}), g16, "/admin"), closure index.pages#2 []), coerce("GET" to Method), "/users/:id", coerce(index.handleUser to (request: Request<{ id: integer }>, response: Response, context: Context) => Result<Response, Error>), type { id: integer }))
 }
 
-fn index.describe#1(step%0: string | null): string {
-    return or_else(step%0, "null")
+fn index.describe#1(middleware%0: string | null): string {
+    return or_else(middleware%0, "null")
 }

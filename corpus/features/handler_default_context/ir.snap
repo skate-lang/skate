@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
+description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a middleware that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
 ---
 global g15 plainSocket: WebSocketHandler = index.plainSocket
 global g16 plainStream: EventStreamHandler = index.plainStream
@@ -83,7 +83,7 @@ fn index.plainSocket#1(socket%0: WebSocket, state%1: {}, text%2: string): Result
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add("seen: ", text%2))
         if is_failure(result%3) {
-            return propagate(result%3) @1144
+            return propagate(result%3) @1150
         }
         unwrap_ok(result%3)
     }
@@ -104,7 +104,7 @@ fn index.plainStream#1(stream%0: EventStream, state%1: {}): Result<{}, Error> {
     {
         let result%2: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, "opened")
         if is_failure(result%2) {
-            return propagate(result%2) @1345
+            return propagate(result%2) @1351
         }
         unwrap_ok(result%2)
     }
@@ -123,7 +123,7 @@ fn index.siteSocket#1(socket%0: WebSocket, state%1: {}): Result<{}, Error> {
     {
         let result%2: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, "welcome")
         if is_failure(result%2) {
-            return propagate(result%2) @1642
+            return propagate(result%2) @1648
         }
         unwrap_ok(result%2)
     }
@@ -134,7 +134,7 @@ fn index.siteSocket#2(socket%0: WebSocket, state%1: {}, text%2: string, context%
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add(add(context%3.site#0, ": "), text%2))
         if is_failure(result%4) {
-            return propagate(result%4) @1861
+            return propagate(result%4) @1867
         }
         unwrap_ok(result%4)
     }
@@ -155,7 +155,7 @@ fn index.siteStream#1(stream%0: EventStream, state%1: {}, context%2: Context): R
     {
         let result%3: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, context%2.site#0)
         if is_failure(result%3) {
-            return propagate(result%3) @2089
+            return propagate(result%3) @2095
         }
         unwrap_ok(result%3)
     }
@@ -225,7 +225,7 @@ fn index.pages#5(request%0: Request, response%1: Response): Result<Response, Err
 }
 
 fn index.pages(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)

@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
+description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a middleware on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
 ---
 SOURCE_FILE
-  COMMENT "// feature: `Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
+  COMMENT "// feature: `Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a middleware on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -585,7 +585,7 @@ SOURCE_FILE
   BINDING_DECL
     COMMENT "// The types as written: `{}` for what `dispatch` is given, and the"
     WHITESPACE "\n"
-    COMMENT "// `User` the step makes for the routes below it; finished, only what"
+    COMMENT "// `User` the middleware makes for the routes below it; finished, only what"
     WHITESPACE "\n"
     COMMENT "// `dispatch` is given is left."
     WHITESPACE "\n"
@@ -693,7 +693,7 @@ SOURCE_FILE
             WHITESPACE "\n    "
             DOT "."
             NAME_REF
-              IDENT "addStep"
+              IDENT "addMiddleware"
           ARG_LIST
             L_PAREN "("
             NAME_REF

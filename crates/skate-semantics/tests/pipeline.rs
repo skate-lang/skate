@@ -1,4 +1,4 @@
-//! Steps and route groups, as the checker sees them: the fixes E0728
+//! Middleware and route groups, as the checker sees them: the fixes E0728
 //! offers compile. The feature's cases are in
 //! `corpus/features/request_pipeline`, its rejections beside it.
 
@@ -39,23 +39,23 @@ fn assert_compiles(what: &str, text: &str) {
     );
 }
 
-/// The steps E0728 says to add, applied as its edit writes them, leave a
+/// The middleware E0728 says to add, applied as its edit writes them, leave a
 /// program with no errors at all, not just without the E0728: the
-/// fix's code is the reader's next step, so it has to be right.
+/// fix's code is the reader's next middleware, so it has to be right.
 #[test]
 fn each_step_e0728_says_to_add_makes_the_program_compile() {
     for (name, offered) in [
         (
-            "handler_without_step",
-            ".addStep(requireUser).add('GET', '/account', handleAccount)",
+            "handler_without_middleware",
+            ".addMiddleware(requireUser).add('GET', '/account', handleAccount)",
         ),
         (
-            "group_without_step",
-            ".addStep(requireUser).addStep(requireAdmin).addRoutes(adminPages, prefix = '/admin')",
+            "group_without_middleware",
+            ".addMiddleware(requireUser).addMiddleware(requireAdmin).addRoutes(adminPages, prefix = '/admin')",
         ),
         (
-            "step_out_of_order",
-            ".addStep(requireUser).addStep(requireAdmin)",
+            "middleware_out_of_order",
+            ".addMiddleware(requireUser).addMiddleware(requireAdmin)",
         ),
     ] {
         let (text, _, analysis) = rejection(name);
@@ -93,7 +93,7 @@ fn each_fix_e0728_writes_out_compiles() {
     for (name, help_has, from, to) in [
         // Generic in its context, it passes on the `UserContext`.
         (
-            "step_keeping_its_type",
+            "middleware_keeping_its_type",
             "`(request: Request, response: Response, next: Handler<$Context>, context: $Context)`",
             "    request: Request,\n    response: Response,\n    next: Handler<Context>,\n    context: Context,",
             "    request: Request,\n    response: Response,\n    next: Handler<$Context>,\n    context: $Context,",
@@ -107,7 +107,7 @@ fn each_fix_e0728_writes_out_compiles() {
         ),
         // A handler that doesn't read `user` takes the context given.
         (
-            "no_step_makes_it",
+            "no_middleware_makes_it",
             "take `context: Context`",
             "    context: UserContext,",
             "    context: Context,",

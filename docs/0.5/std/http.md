@@ -45,7 +45,7 @@ import @skate.http [
 ```
 
 Needs the destination in
-[`[network] destinations`](../tools/grants.md#network) for
+[`[network] destinations`](../tools/permissions.md#network) for
 [`HttpClient.configure`](#HttpClient.configure).
 
 Requests and responses for web mode. This file has the app that the
@@ -56,7 +56,7 @@ services.
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Errors](#errors)
 
-**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`RouteIndex`](#RouteIndex) · [`RouteIndex.create`](#RouteIndex.create) · [`RouteMatcher`](#RouteMatcher) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add` (RouteIndex)](#RouteIndex.add) · [`add` (Routes)](#Routes.add) · [`addFile`](#Routes.addFile) · [`addFiles`](#Routes.addFiles) · [`addHeader`](#Message.addHeader) · [`addRoutes`](#Routes.addRoutes) · [`addStep`](#Routes.addStep) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`find`](#RouteMatcher.find) · [`finish` (RouteIndex)](#RouteIndex.finish) · [`finish` (Routes)](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
+**All names:** [`@toString(Url)`](#@toString(Url)) · [`Application`](#Application) · [`Application.create`](#Application.create) · [`BadRequest`](#BadRequest) · [`BodyFormat`](#BodyFormat) · [`Conflict`](#Conflict) · [`EventStream`](#EventStream) · [`EventStreamClosed`](#EventStreamClosed) · [`EventStreamHandler`](#EventStreamHandler) · [`EventStreamHandler.create`](#EventStreamHandler.create) · [`Forbidden`](#Forbidden) · [`FormFile`](#FormFile) · [`Handler`](#Handler) · [`Headers`](#Headers) · [`HttpClient`](#HttpClient) · [`HttpClient.configure`](#HttpClient.configure) · [`HttpError`](#HttpError) · [`InvalidBody`](#InvalidBody) · [`InvalidForm`](#InvalidForm) · [`InvalidJsonBody`](#InvalidJsonBody) · [`InvalidQuery`](#InvalidQuery) · [`InvalidUrl`](#InvalidUrl) · [`Message`](#Message) · [`Method`](#Method) · [`MethodNotAllowed`](#MethodNotAllowed) · [`NotFound`](#NotFound) · [`Query`](#Query) · [`Request`](#Request) · [`Request.create`](#Request.create) · [`Response`](#Response) · [`Route`](#Route) · [`Route.create`](#Route.create) · [`RouteEntry`](#RouteEntry) · [`RouteIndex`](#RouteIndex) · [`RouteIndex.create`](#RouteIndex.create) · [`RouteMatcher`](#RouteMatcher) · [`Router`](#Router) · [`Routes`](#Routes) · [`Routes.create`](#Routes.create) · [`SameSite`](#SameSite) · [`SendError`](#SendError) · [`StatusError`](#StatusError) · [`TemporaryError`](#TemporaryError) · [`TransferError`](#TransferError) · [`UnsupportedMediaType`](#UnsupportedMediaType) · [`UpgradeRequired`](#UpgradeRequired) · [`Url`](#Url) · [`Url.decodeComponent`](#Url.decodeComponent) · [`Url.encodeComponent`](#Url.encodeComponent) · [`Url.parse`](#Url.parse) · [`add` (RouteIndex)](#RouteIndex.add) · [`add` (Routes)](#Routes.add) · [`addFile`](#Routes.addFile) · [`addFiles`](#Routes.addFiles) · [`addHeader`](#Message.addHeader) · [`addMiddleware`](#Routes.addMiddleware) · [`addRoutes`](#Routes.addRoutes) · [`answer`](#Response.answer) · [`checkOrigin`](#Request.checkOrigin) · [`close`](#EventStream.close) · [`decode`](#Query.decode) · [`decodeForm`](#Request.decodeForm) · [`decodeJson` (Request)](#Request.decodeJson) · [`decodeJson` (Response)](#Response.decodeJson) · [`dispatch`](#Router.dispatch) · [`fill`](#Route.fill) · [`find`](#RouteMatcher.find) · [`finish` (RouteIndex)](#RouteIndex.finish) · [`finish` (Routes)](#Routes.finish) · [`get` (Headers)](#Headers.get) · [`get` (Query)](#Query.get) · [`getAll` (Headers)](#Headers.getAll) · [`getAll` (Query)](#Query.getAll) · [`has` (Headers)](#Headers.has) · [`has` (Query)](#Query.has) · [`id`](#EventStream.id) · [`keys` (Headers)](#Headers.keys) · [`keys` (Query)](#Query.keys) · [`match`](#Route.match) · [`redirect`](#Response.redirect) · [`removeCookie`](#Response.removeCookie) · [`removeHeader`](#Message.removeHeader) · [`request`](#EventStream.request) · [`routes`](#Router.routes) · [`send`](#HttpClient.send) · [`sendJson`](#EventStream.sendJson) · [`sendText`](#EventStream.sendText) · [`setBody`](#Response.setBody) · [`setCookie`](#Response.setCookie) · [`setEventStream`](#Response.setEventStream) · [`setFile`](#Response.setFile) · [`setForm`](#Message.setForm) · [`setHeader`](#Message.setHeader) · [`setHtml`](#Response.setHtml) · [`setJson`](#Message.setJson) · [`setStatus`](#Response.setStatus) · [`setText`](#Message.setText)
 
 Requests share nothing, and web mode is fully synchronous. WebSockets
 are in [`@skate.http.websocket`](http/websocket.md). The groups that send one message
@@ -205,9 +205,9 @@ therefore build an upload with `Request.create('POST',
 FormFile({ … }) }))`. Streaming a big upload to disk, with a body
 limit per route, is **(later)**.
 
-#### Refusals and errors {#refusals}
+#### Client errors and other errors {#client-errors}
 
-- **Refusals named after their status:** [`BadRequest`](#BadRequest) (400),
+- **Client errors, named after their status:** [`BadRequest`](#BadRequest) (400),
   [`Forbidden`](#Forbidden) (403), [`NotFound`](#NotFound) (404), and [`Conflict`](#Conflict) (409). Each has
   one field, `reason`, which is its message:
   ``fail NotFound({ reason: `no entry {id}` })``. A type that extends
@@ -238,7 +238,7 @@ fields of either type, so only their own functions can build a table.
 
 - **If the handlers need no context, create their routes with
   `Routes.create()`.** The context's type is then its default, `{}`,
-  and their `dispatch(request, response)` is given no context. A step
+  and their `dispatch(request, response)` is given no context. A middleware
   can still make a context for the routes below it. A group made with
   `Routes.create()` can join routes that were made the same way, but
   not routes that are given a context (E0728), because a table is made
@@ -285,7 +285,7 @@ fields of either type, so only their own functions can build a table.
   ([Cross-origin requests](#cross-origin)). A `GET` route also answers
   `HEAD`, and the server sends no body for `HEAD`.
 - **[`Router.routes`](#Router.routes) lists the finished table**, with a [`RouteEntry`](#RouteEntry)
-  for each route: its method, its whole pattern, its handler and steps
+  for each route: its method, its whole pattern, its handler and middleware
   by name, and the line that added it. To see an app's routes, print
   the list from a script.
 - **[`Routes.addFile`](#Routes.addFile) serves an embedded file** at a fixed path,
@@ -313,15 +313,15 @@ fields of either type, so only their own functions can build a table.
   that takes any matched request takes a `Message` (headers and body),
   or is generic, `Request<$Params>`. [`Handler`](#Handler) names a handler's type.
 
-#### Steps {#steps}
+#### Middleware {#middleware}
 
 Code that runs around handlers (such as a sign-in check, a timer, or
-code that catches a failure) is a **step**. A step is a handler with
+code that catches a failure) is a **middleware**. A middleware is a handler with
 an extra parameter, `next`, before its context. `next` is the handler
-that the step hands the request on to: `(request: Request, response:
+that the middleware passes the request to: `(request: Request, response:
 Response, next: Handler<UserContext>, context: Context):
-Result<Response, Error>`. If a step doesn't read the context, leave
-the parameter out, as for a handler. A step can do these things:
+Result<Response, Error>`. If a middleware doesn't read the context, leave
+the parameter out, as for a handler. A middleware can do these things:
 
 - **Stop the request**: return or fail without calling `next`.
 - **Run code after the handler**: write the code after the call to
@@ -329,60 +329,60 @@ the parameter out, as for a handler. A step can do these things:
 - **Catch the handler's failure**: use `.catch` on what `next`
   returned.
 
-A step is a plain function, so a test can call it with a `next` of its
+A middleware is a plain function, so a test can call it with a `next` of its
 own. The standard library exports no type for it.
 
-- **[`Routes.addStep`](#Routes.addStep) runs the step around the routes added after it,
-  and only those.** Steps run in the order they're written. In
+- **[`Routes.addMiddleware`](#Routes.addMiddleware) runs the middleware around the routes added after it,
+  and only those.** Middleware runs in the order it's written. In
   `Routes.create(Context).add('GET', '/',
-  handleHome).addStep(timed).addStep(requireUser).add('GET',
-  '/account', handleAccount)`, `/` runs no step, and `/account` runs
+  handleHome).addMiddleware(timed).addMiddleware(requireUser).add('GET',
+  '/account', handleAccount)`, `/` runs no middleware, and `/account` runs
   `timed`, then `requireUser`, then the handler. Each route keeps the
-  steps above it, composed once, when the table is built. A step
+  middleware above it, composed once, when the table is built. A middleware
   therefore costs one call per request and nothing more.
-- **A step changes the context by building a context type that the app
+- **A middleware changes the context by building a context type that the app
   declares**: `type UserContext extends Context = { user: User };`,
   then `next(request, response, UserContext({ ...context, user }))`.
   Because of `extends`, a handler written for a `Context` still takes
   a `UserContext`. A check that adds no field still makes a type of
   its own (`type AdminContext extends UserContext = {};`,
   `next(…, AdminContext({ ...context }))`). Records are nominal, so
-  only that step makes one.
+  only that middleware makes one.
 - **The table carries both contexts, `Routes<$Given, $Inner>`**: the
   one that `dispatch` is given, and the one that a route added now
   receives. `Routes.create(Context)` is a `Routes<Context, Context>`
   (`Routes<Context>` for short, because `$Inner` defaults to
-  `$Given`). `addStep` changes `$Inner` to the context that the step's
+  `$Given`). `addMiddleware` changes `$Inner` to the context that the middleware's
   `next` takes, and `add` checks each handler against `$Inner`.
 - **You can add a handler that takes a `UserContext` only below the
-  step that makes one.** Anywhere else is E0728, which names the steps
-  in scope that make it, in the order to add them. The same rule
-  applies to a step that is given a context it doesn't take.
-- Steps don't have to come before routes. A step that keeps the
+  middleware that makes one.** Anywhere else is E0728, which names the middleware
+  in scope that makes it, in the order to add it. The same rule
+  applies to a middleware that is given a context it doesn't take.
+- Middleware doesn't have to come before routes. A middleware that keeps the
   context's type (`timed`), written below some routes, doesn't cover
-  those routes. A step that is generic in its context, `(…, next:
+  those routes. A middleware that is generic in its context, `(…, next:
   Handler<$Context>, context: $Context)`, passes on whatever context
-  it's given. A step written for a `Context` passes on a `Context`, and
+  it's given. A middleware written for a `Context` passes on a `Context`, and
   E0728 says so for the routes below it.
 - **The handler's `params` come from its route's match of the request
-  that a step passes on.** A step can change the headers or the body.
+  that a middleware passes on.** A middleware can change the headers or the body.
   It can also change the path to another path that its route takes,
-  and the handler then gets the values from that path. A step that
+  and the handler then gets the values from that path. A middleware that
   passes on a path its route doesn't match panics, and the panic names
   the route and the path. To answer another path, use a redirect.
-- **A request that no route takes runs no step**: it fails immediately
+- **A request that no route takes runs no middleware**: it fails immediately
   with `NotFound` or `MethodNotAllowed`, so a 404 doesn't cost a
   session read. Put code for every request, matched or not, in
   `onRequest`, around `dispatch`. Examples are security headers on a
   404, timing, rate limits, and a CORS preflight.
 - **WebSocket and event-stream routes are `GET` routes**, so their
-  steps run around the handshake. The handler passes the context that
-  the steps made to `upgrade` or `setEventStream`. Steps don't run for
-  a connection's events, and the handler must still call a session's
-  `guard` itself.
+  middleware runs around the handshake. The handler passes the context that
+  the middleware made to `upgrade` or `setEventStream`. Middleware
+  doesn't run for a connection's events, and the handler must still call
+  a session's `guard` itself.
 
 **If a group of routes needs more time or memory than the rest, use a
-step** that calls [`@skate.process.setLimits`](process.md#setLimits) before `next`. The step
+middleware** that calls [`@skate.process.setLimits`](process.md#setLimits) before `next`. The middleware
 can raise a limit up to the `maximum` that the profile's `[limits]`
 gives in `skate.toml` (`time = { default = '30s', maximum = '2m' }`).
 Every other route keeps the default:
@@ -409,14 +409,14 @@ constant showReport = (
     context: Context,
 ): Result<Response, Error> => ok(response.setText(`the report for {request.params.year}`));
 
-constant reports = Routes.create(Context).addStep(allowLongReports).add('GET', '/:year', showReport);
+constant reports = Routes.create(Context).addMiddleware(allowLongReports).add('GET', '/:year', showReport);
 ```
 
 #### Groups of routes {#route-groups}
 
 [`Routes.addRoutes`](#Routes.addRoutes) adds every route of another table, under a prefix:
 `routes.addRoutes(group, prefix = '/admin')`. Each route runs inside
-the group's own steps, and those run inside the steps above
+the group's own middleware, and those run inside the middleware above
 `addRoutes`.
 
 - The routes are **flattened into the one table**, so the most
@@ -424,10 +424,10 @@ the group's own steps, and those run inside the steps above
   (E0692) across groups as it does within one group, and labels each
   `addRoutes` that a route came through. Add a group without finishing
   it: you finish only the table that holds it. The `group` must be
-  made for exactly the context that the steps above `addRoutes` hand
-  on (E0728 otherwise).
+  made for exactly the context that the middleware above `addRoutes`
+  passes on (E0728 otherwise).
 - **The prefix is fixed segments**, which start with `/` and don't end
-  with one. If a group shares steps but no path, leave the prefix out.
+  with one. If a group shares middleware but no path, leave the prefix out.
   A parameter, a wildcard, or a group in a prefix is E0765, because a
   route's parameters are checked where the route is added. Write
   `:org` in each route's own pattern instead. Groups can be nested,
@@ -483,7 +483,7 @@ browser needs only `new EventSource(url)` to read one, and reconnects
 by itself when the stream ends. That makes it the simplest way to push
 data to a page, such as a progress bar, a feed, or a count. The
 stream's handler is called when the stream opens and when it closes,
-each time in a short run of its own. A group
+each time in a short, separate call. A group
 ([`@skate.http.groups.ConnectionGroups`](http/groups.md#ConnectionGroups)) sends to a stream as it sends
 to a WebSocket.
 
@@ -581,7 +581,7 @@ new EventSource('/imports/7/progress').onmessage = (event) => {
 - **A reload ends the old version's streams, and a shutdown ends every
   stream**, as they close WebSockets. After a reload, the server
   spreads the ends evenly over 10 seconds, and ends each stream after
-  its run in flight. `onClose` runs on the version that accepted the
+  the call in progress. `onClose` runs on the version that accepted the
   stream, and the browser reconnects to the version that is serving
   then.
 - **Settings:** `[profiles.<name>.eventStreams]` has `maximum = 1024`,
@@ -1257,7 +1257,7 @@ order:
 - A request with neither header isn't from a browser (it's a webhook
   or `curl`), so it passes.
 
-A refusal is logged as a `warning` with the method, the path, and the
+The error is logged as a `warning` with the method, the path, and the
 header that failed: `refused a cross-origin request: POST /entries
 (sec-fetch-site: cross-site)`.
 
@@ -1542,8 +1542,8 @@ held while the stream is open. If you set the response's body again
 afterwards, it's an ordinary response.
 
 The server keeps `context`, `state`, and `request` with the stream,
-frozen, for every run of it. The state is limited by
-`websockets.state`. A context that holds something only this run can
+frozen, for every event of it. The state is limited by
+`websockets.state`. A context that holds something only this request can
 use (a `Lock` it holds) panics, and the panic names where it is. When
 `eventStreams.maximum` streams are open, one more is answered 503.
 
@@ -1656,8 +1656,8 @@ function of that type is a handler, and you don't construct anything.
 A function that leaves off the context,
 `(request: Request, response: Response)`, is a handler too: the
 context comes last so that a handler that doesn't need it can leave it
-out. A step, which takes the handler it passes on to, writes
-`next: Handler<UserContext>` ([Steps](#steps)).
+out. A middleware, which takes the handler it passes on to, writes
+`next: Handler<UserContext>` ([Middleware](#middleware)).
 
 ### Routes {#Routes}
 
@@ -1667,10 +1667,10 @@ type Routes<$Given, $Inner = $Given> = opaque(RouteList<$Given, $Inner>)
 
 The routes of an app's router while you add them, each with a method,
 a pattern, and a handler. Create a table with `Routes.create`, and
-build it with `add`, `addFile`, `addStep`, and `addRoutes`. Then
+build it with `add`, `addFile`, `addMiddleware`, and `addRoutes`. Then
 **`finish` it into the [`Router`](#Router) that dispatches**. `$Given` is the
 context that `dispatch` is given. `$Inner` is the context that a
-handler added now receives, after the steps above it have run. Code
+handler added now receives, after the middleware above it has run. Code
 outside this file can read or build a `Routes` only through these
 functions. `Routes` is written in Skate on top of a [`RouteIndex`](#RouteIndex),
 which does the lookup, and you can write another router on it in the
@@ -1715,32 +1715,32 @@ add with `addRoutes`; finish the table that holds it. The check is
 constant add = (self: Routes<$Given, $Inner>, method: Method, pattern: string, handler: (request: Request<$Params extends Data>, response: Response, context: $Inner) => Result<Response, Error>): Routes<$Given, $Inner>
 ```
 
-A copy of the router with one more route, inside the steps added
+A copy of the router with one more route, inside the middleware added
 before it. The parameters' type is the handler's: `handleEntry`'s
 `request: Request<{ id: integer }>` makes the `:id` of `/entries/:id`
 an `integer`. The pattern's names must be the fields of that type
 (E0690, E0691, when the program is checked). `add` doesn't look for
 conflicts between routes, because `finish` does. If a handler takes a
-context that the steps above it don't make, that's E0728, which names
-the steps that make it.
+context that the middleware above it doesn't make, that's E0728, which names
+the middleware that makes it.
 
-The handler is given the request that its steps pass on, with its
-route's values in `params`. A step can change the request's headers or
-body. A step that passes on a request for a path the route doesn't
+The handler is given the request that its middleware passes on, with its
+route's values in `params`. A middleware can change the request's headers or
+body. A middleware that passes on a request for a path the route doesn't
 match panics, and the panic names the route and the path.
 
-#### addStep {#Routes.addStep}
+#### addMiddleware {#Routes.addMiddleware}
 
 ```sk8
-constant addStep = (self: Routes<$Given, $Inner>, step: (request: Request, response: Response, next: Handler<$Next>, context: $Inner) => Result<Response, Error>): Routes<$Given, $Next>
+constant addMiddleware = (self: Routes<$Given, $Inner>, middleware: (request: Request, response: Response, next: Handler<$Next>, context: $Inner) => Result<Response, Error>): Routes<$Given, $Next>
 ```
 
-A copy in which the routes added after this run inside `step`. Steps
-run in the order they were added. `step` is a handler with a `next`.
+A copy in which the routes added after this run inside `middleware`. Middleware
+runs in the order it was added. `middleware` is a handler with a `next`.
 It's given the context that the routes above it receive, and calls
 `next` with the context that the routes below it receive. It can
 answer without calling `next`, run code after it, or `.catch` what it
-returned. [Steps](#steps) has the rules. A step that also leaves off
+returned. [Middleware](#middleware) has the rules. A middleware that also leaves off
 `next` answers every request below it. The routes after it are given
 the context that `dispatch` is given, because that's what
 `Routes<$Given>` means.
@@ -1752,7 +1752,7 @@ constant addRoutes = (self: Routes<$Given, $Inner>, group: Routes<$Inner, $Group
 ```
 
 A copy with every route of `group` added, under `prefix`. Each route
-runs inside the group's steps, and those run inside this table's steps
+runs inside the group's middleware, and those run inside this table's middleware
 so far. `/users` in a group added with `prefix = '/admin'` is
 `/admin/users`, and the group's `/` is `/admin`. The routes join this
 table's, so the most specific still wins, and `finish` refuses two
@@ -1761,7 +1761,7 @@ that conflict across groups as it does within one.
 `prefix` is fixed segments, which start with `/` and don't end with
 one (a parameter, a wildcard, or a group in it is E0765). To add the
 routes at their own paths, leave it out. `group` must be made for
-exactly the context that the steps above pass on (E0728 otherwise),
+exactly the context that the middleware above passes on (E0728 otherwise),
 and its routes keep its `checkOrigin`.
 [Groups of routes](#route-groups) has the rules.
 
@@ -1893,9 +1893,9 @@ two routes conflict. A `GET` route answers `HEAD` too.
 
 `pages.dispatch(request, response, context)` finds the route, checks
 where the request came from (`checkOrigin`), and then runs the handler
-inside the steps added above it. If it can't, it fails with
+inside the middleware added above it. If it can't, it fails with
 `NotFound`, `MethodNotAllowed`, or `Forbidden`, for `response.answer`
-to send. A request that no route takes runs no step.
+to send. A request that no route takes runs no middleware.
 
 #### routes {#Router.routes}
 
@@ -1922,13 +1922,13 @@ constant pages = Routes.create().add('GET', '/', handleHome).finish();
 /// Prints each of the app's routes, and where it was added.
 export constant main = (): void => {
     for (constant route in pages.routes) {
-        constant chain = [...route.steps, route.handler].map((name) => name ?? 'lambda').join(' → ');
+        constant chain = [...route.middleware, route.handler].map((name) => name ?? 'lambda').join(' → ');
         print(`{route.method.padEnd(7)}{route.pattern.padEnd(20)}{chain}  {route.location}`);
     }
 };
 ```
 
-The script prints a line for each route. A route inside a step, added
+The script prints a line for each route. A route inside a middleware, added
 on line 31, prints as
 `GET    /account            requireUser → handleAccount  src/index.sk8:31:6`.
 
@@ -1939,7 +1939,7 @@ constant dispatch = (self: Router<$Given>, request: Request, response: Response,
 ```
 
 Runs the handler of the most specific route that matches the request,
-inside the steps added above it. It fails with one of these when it
+inside the middleware added above it. It fails with one of these when it
 can't:
 
 - `NotFound`: no route has the path.
@@ -1951,7 +1951,7 @@ can't:
 
 If a request's values don't fit a route's types, that route doesn't
 take the request, and a less specific one can. A request that no route
-takes runs no step. A `GET` route answers `HEAD`, and the server sends
+takes runs no middleware. A `GET` route answers `HEAD`, and the server sends
 no body for `HEAD`.
 
 `context` is what the routes are given. Leave it out only for routes
@@ -1966,7 +1966,7 @@ type RouteEntry = {
     method: Method,
     pattern: string,
     handler: string | null,
-    steps: (string | null)[],
+    middleware: (string | null)[],
     location: SourceLocation,
 }
 ```
@@ -1974,9 +1974,9 @@ type RouteEntry = {
 One route of a [`Router`](#Router), as [`Router.routes`](#Router.routes) lists it. It has the
 route's `method`, its whole `pattern` (with a group's prefix joined,
 `/admin/users/:id`), the name of its `handler`, and the names of the
-`steps` it runs inside, outermost first. `location` is the `add` or
+`middleware` it runs inside, outermost first. `location` is the `add` or
 `addFile` that added the route. A lambda has no name, so it's `null`
-in `handler` or among `steps`, and so is the handler that `addFile`
+in `handler` or among `middleware`, and so is the handler that `addFile`
 makes.
 
 ### RouteIndex {#RouteIndex}
@@ -2223,7 +2223,7 @@ property id = (self: EventStream): string
 ```
 
 Text that is unique among this process's open connections, WebSockets
-included, and that stays the same in every run of the connection. Use
+included, and that stays the same for every event of the connection. Use
 it as a timer's key. It means nothing to a client.
 
 ### EventStreamHandler {#EventStreamHandler}
@@ -2470,11 +2470,11 @@ type BadRequest extends HttpError = {
 }
 ```
 
-A refusal of a request that's wrong (400). Its `reason` is the message
-that the client reads. A handler makes this refusal itself, as it does
+The error for a request that's wrong (400). Its `reason` is the message
+that the client reads. A handler makes this error itself, as it does
 the others named for their status: [`Forbidden`](#Forbidden), [`NotFound`](#NotFound), and
 [`Conflict`](#Conflict). A body that doesn't fit its type or its rules is an
-[`InvalidBody`](#InvalidBody) instead. A type that extends a refusal keeps its status
+[`InvalidBody`](#InvalidBody) instead. A type that extends a client error keeps its status
 and its message. For an error with a message of its own, extend
 [`HttpError`](#HttpError).
 
@@ -2488,7 +2488,7 @@ type Forbidden extends HttpError = {
 }
 ```
 
-A refusal of a request that the client isn't allowed to make (403).
+The error for a request that the client isn't allowed to make (403).
 Its `reason` is the message that the client reads:
 ``fail Forbidden({ reason: 'sign in first' })``. [`Router.dispatch`](#Router.dispatch)
 fails with one for a cross-origin request that changes something.
@@ -2503,7 +2503,7 @@ type NotFound extends HttpError = {
 }
 ```
 
-A refusal of a request for something that isn't there (404). Its
+The error for a request for something that isn't there (404). Its
 `reason` is the message that the client reads:
 ``fail NotFound({ reason: `no entry {id}` })``. A type that extends it
 keeps its status and its message: `type MissingEntry extends NotFound
@@ -2520,7 +2520,7 @@ type Conflict extends HttpError = {
 }
 ```
 
-A refusal of a request that conflicts with what's there (409), such as
+The error for a request that conflicts with what's there (409), such as
 a name that is already taken. Its `reason` is the message that the
 client reads.
 

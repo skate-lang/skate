@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
+description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a middleware that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
 ---
 global g15 echoes: WebSocketHandler = index.echoes
 global g16 greets: EventStreamHandler = index.greets
@@ -39,7 +39,7 @@ fn index.echo(socket%0: WebSocket, state%1: {}, text%2: string): Result<{}, Erro
     {
         let result%3: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add("seen: ", text%2))
         if is_failure(result%3) {
-            return propagate(result%3) @1733
+            return propagate(result%3) @1745
         }
         unwrap_ok(result%3)
     }
@@ -50,7 +50,7 @@ fn index.greet(stream%0: EventStream, state%1: {}): Result<{}, Error> {
     {
         let result%2: Result<void, EventStreamClosed> = call @skate.http.EventStream.sendText(stream%0, add("opened ", call @skate.http.EventStream.request(stream%0).url#3.path#3))
         if is_failure(result%2) {
-            return propagate(result%2) @1874
+            return propagate(result%2) @1886
         }
         unwrap_ok(result%2)
     }
@@ -160,7 +160,7 @@ fn index.pages#2(request%0: Request, response%1: Response, context%2: Context): 
 }
 
 fn index.pages(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)

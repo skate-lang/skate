@@ -1,4 +1,4 @@
-// feature: every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's
+// feature: every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a middleware that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's
 // describes: "@skate.http.sk8"
 // describes: "@skate.http.websocket.sk8"
 // expect: { bare: 'hello /bare', captured: 'a-b', closed: '503 closed', home: '200 home /', site: '200 site ours /site', socket: '[seen: hi]', stream: '[opened /events]' }
@@ -28,7 +28,7 @@ constant handleSite = (
     context: Context,
 ): Result<Response, Error> => ok(response.setText(`site {context.site} {request.url.path}`));
 
-// A step that answers every request below it, so it passes on nothing
+// A middleware that answers every request below it, so it passes on nothing
 // and needs no context.
 constant closeAll = (
     request: Request,
@@ -66,7 +66,7 @@ constant pages = Routes.create(Context)
         (request: Request, response: Response, context: Context): Result<Response, Error> =>
             ok(response.setEventStream(request, greets, context)),
     )
-    .addStep(closeAll)
+    .addMiddleware(closeAll)
     .add('GET', '/closed', handleHome)
     .finish();
 

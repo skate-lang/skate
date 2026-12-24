@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
+description: "a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a middleware that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a step that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
+  COMMENT "// feature: a WebSocket or event-stream handler whose functions all leave off the context has `{}` for it, its type's default, so it needs no annotation and any context fits it; one function that takes the context decides it for the whole handler; and a middleware that leaves off `next` gives the routes below it what `dispatch` is given, as `Routes<$Given>` does"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -962,7 +962,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// The step leaves off `next` as well as the context, so the routes below"
+    COMMENT "// The middleware leaves off `next` as well as the context, so the routes below"
     WHITESPACE "\n"
     COMMENT "// it are given what `dispatch` is, a `Context`: `handleClosed` takes one."
     WHITESPACE "\n"
@@ -1415,7 +1415,7 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "addStep"
+                  IDENT "addMiddleware"
               ARG_LIST
                 L_PAREN "("
                 LAMBDA_EXPR

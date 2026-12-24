@@ -8,7 +8,7 @@
 //
 // The rest dispatch a request and response built once, outside the
 // call, so they time the routing: each kind of hit, miss and refusal in
-// a table of 1,000 routes and a few more, steps and groups, a router of
+// a table of 1,000 routes and a few more, middleware and groups, a router of
 // an app's own beside `Routes`, a table's first dispatch on a thread,
 // and `finish`.
 
@@ -49,7 +49,7 @@ constant handleOwned = (
     response: Response,
 ): Result<Response, Error> => ok(response);
 
-// A step that hands every request on as it came.
+// A middleware that passes every request on as it came.
 constant passOn = (
     request: Request,
     response: Response,
@@ -129,9 +129,9 @@ constant mixed = table(1000)
     .add('GET', '/years/:year(\\d+)', handleYear)
     .add('GET', '/a/b/c/d/e/f/g/h', handleList)
     .finish();
-constant stepped1 = addSections(Routes.create().addStep(passOn), 100).finish();
+constant stepped1 = addSections(Routes.create().addMiddleware(passOn), 100).finish();
 constant stepped3 = addSections(
-    Routes.create().addStep(passOn).addStep(passOn).addStep(passOn),
+    Routes.create().addMiddleware(passOn).addMiddleware(passOn).addMiddleware(passOn),
     100,
 ).finish();
 constant grouped = Routes.create().addRoutes(table(100), prefix = '/admin').finish();

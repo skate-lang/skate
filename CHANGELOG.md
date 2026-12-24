@@ -15,6 +15,11 @@ file says what the command can't do for you.
 - **`decrypt`'s parameter `sealed` is now `encrypted`**, in
   `@skate.crypto`. If you pass it by name, change
   `key.decrypt(sealed = …)` to `key.decrypt(encrypted = …)`.
+- **`addStep` is now `addMiddleware`**, on `Routes` in `@skate.http`, and
+  its parameter `step` is now `middleware`. A route that `router.routes`
+  lists has `middleware`, not `steps`. Rename both in your code.
+- **The documentation page *What a program may reach*** moved from
+  `tools/grants` to `tools/permissions`.
 
 ## 0.4.1 (2026-12-24)
 

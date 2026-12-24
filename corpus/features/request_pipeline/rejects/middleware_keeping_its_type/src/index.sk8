@@ -1,4 +1,4 @@
-// feature: a step that takes and passes on a `Context` passes on a `Context` even below the step that made a `UserContext`, so a route below it needing the `UserContext` is refused: E0728 points at that step and says to write it generic in its context
+// feature: a middleware that takes and passes on a `Context` passes on a `Context` even below the middleware that made a `UserContext`, so a route below it needing the `UserContext` is refused: E0728 points at that middleware and says to write it generic in its context
 // describes: "@skate.http.sk8"
 // expect: error E0728
 
@@ -37,6 +37,6 @@ constant handleAccount = (
 ): Result<Response, Error> => ok(response.setText(`account of {context.user.name}`));
 
 constant pages = Routes.create(Context)
-    .addStep(requireUser)
-    .addStep(logged)
+    .addMiddleware(requireUser)
+    .addMiddleware(logged)
     .add('GET', '/account', handleAccount);

@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is given what the steps above it pass on, so one written above the step that makes its context is refused: E0728 names that step, and the fix adds it first"
+description: "a handler that takes a context only a middleware makes can't be added where no middleware above it makes one: E0728 names the middleware in scope that does, and the fix adds it above the route"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a step is given what the steps above it pass on, so one written above the step that makes its context is refused: E0728 names that step, and the fix adds it first"
+  COMMENT "// feature: a handler that takes a context only a middleware makes can't be added where no middleware above it makes one: E0728 names the middleware in scope that does, and the fix adds it above the route"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -24,11 +24,6 @@ SOURCE_FILE
       IMPORT_ITEM
         NAME_REF
           IDENT "Handler"
-      COMMA ","
-      WHITESPACE " "
-      IMPORT_ITEM
-        NAME_REF
-          IDENT "NotFound"
       COMMA ","
       WHITESPACE " "
       IMPORT_ITEM
@@ -67,17 +62,6 @@ SOURCE_FILE
           PATH_TYPE
             NAME_REF
               IDENT "string"
-      COMMA ","
-      WHITESPACE " "
-      RECORD_TYPE_FIELD
-        NAME
-          IDENT "admin"
-        TYPE_ANNOTATION
-          COLON ":"
-          WHITESPACE " "
-          PATH_TYPE
-            NAME_REF
-              IDENT "boolean"
       WHITESPACE " "
       R_CURLY "}"
     SEMICOLON ";"
@@ -134,26 +118,6 @@ SOURCE_FILE
             NAME_REF
               IDENT "User"
       WHITESPACE " "
-      R_CURLY "}"
-    SEMICOLON ";"
-  WHITESPACE "\n"
-  TYPE_DECL
-    TYPE_KW "type"
-    WHITESPACE " "
-    NAME
-      IDENT "AdminContext"
-    WHITESPACE " "
-    EXTENDS_CLAUSE
-      EXTENDS_KW "extends"
-      WHITESPACE " "
-      PATH_TYPE
-        NAME_REF
-          IDENT "UserContext"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    RECORD_TYPE
-      L_CURLY "{"
       R_CURLY "}"
     SEMICOLON ";"
   WHITESPACE "\n\n"
@@ -319,15 +283,14 @@ SOURCE_FILE
                 IDENT "next"
               ARG_LIST
                 L_PAREN "("
-                WHITESPACE "\n        "
                 NAME_REF
                   IDENT "request"
                 COMMA ","
-                WHITESPACE "\n        "
+                WHITESPACE " "
                 NAME_REF
                   IDENT "response"
                 COMMA ","
-                WHITESPACE "\n        "
+                WHITESPACE " "
                 CALL_EXPR
                   NAME_REF
                     IDENT "UserContext"
@@ -359,29 +322,12 @@ SOURCE_FILE
                               OBJECT_FIELD
                                 NAME_REF
                                   IDENT "name"
-                              COMMA ","
-                              WHITESPACE " "
-                              OBJECT_FIELD
-                                NAME_REF
-                                  IDENT "admin"
-                                COLON ":"
-                                WHITESPACE " "
-                                BIN_EXPR
-                                  NAME_REF
-                                    IDENT "name"
-                                  WHITESPACE " "
-                                  EQ2 "=="
-                                  WHITESPACE " "
-                                  LITERAL
-                                    STRING "'ada'"
                               WHITESPACE " "
                               R_CURLY "}"
                             R_PAREN ")"
                       WHITESPACE " "
                       R_CURLY "}"
                     R_PAREN ")"
-                COMMA ","
-                WHITESPACE "\n    "
                 R_PAREN ")"
           SEMICOLON ";"
         WHITESPACE "\n"
@@ -393,7 +339,7 @@ SOURCE_FILE
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "requireAdmin"
+        IDENT "handleHome"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -428,31 +374,13 @@ SOURCE_FILE
         PARAM
           IDENT_PAT
             NAME
-              IDENT "next"
-          TYPE_ANNOTATION
-            COLON ":"
-            WHITESPACE " "
-            PATH_TYPE
-              NAME_REF
-                IDENT "Handler"
-              GENERIC_ARG_LIST
-                LT "<"
-                PATH_TYPE
-                  NAME_REF
-                    IDENT "AdminContext"
-                GT ">"
-        COMMA ","
-        WHITESPACE "\n    "
-        PARAM
-          IDENT_PAT
-            NAME
               IDENT "context"
           TYPE_ANNOTATION
             COLON ":"
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "UserContext"
+                IDENT "Context"
         COMMA ","
         WHITESPACE "\n"
         R_PAREN ")"
@@ -476,106 +404,32 @@ SOURCE_FILE
       WHITESPACE " "
       FAT_ARROW "=>"
       WHITESPACE " "
-      BLOCK_EXPR
-        L_CURLY "{"
-        WHITESPACE "\n    "
-        IF_STMT
-          IF_KW "if"
-          WHITESPACE " "
-          CONDITION
-            L_PAREN "("
-            BIN_EXPR
-              FIELD_EXPR
-                FIELD_EXPR
-                  NAME_REF
-                    IDENT "context"
-                  DOT "."
-                  NAME_REF
-                    IDENT "user"
-                DOT "."
-                NAME_REF
-                  IDENT "admin"
-              WHITESPACE " "
-              EQ2 "=="
-              WHITESPACE " "
-              LITERAL
-                FALSE_KW "false"
-            R_PAREN ")"
-          WHITESPACE " "
-          BLOCK_EXPR
-            L_CURLY "{"
-            WHITESPACE "\n        "
-            EXPR_STMT
-              FAIL_EXPR
-                FAIL_KW "fail"
-                WHITESPACE " "
-                CALL_EXPR
-                  NAME_REF
-                    IDENT "NotFound"
-                  ARG_LIST
-                    L_PAREN "("
-                    OBJECT_EXPR
-                      L_CURLY "{"
-                      WHITESPACE " "
-                      OBJECT_FIELD
-                        NAME_REF
-                          IDENT "reason"
-                        COLON ":"
-                        WHITESPACE " "
-                        LITERAL
-                          STRING "'no such page'"
-                      WHITESPACE " "
-                      R_CURLY "}"
-                    R_PAREN ")"
-              SEMICOLON ";"
-            WHITESPACE "\n    "
-            R_CURLY "}"
-        WHITESPACE "\n    "
-        EXPR_STMT
-          RETURN_EXPR
-            RETURN_KW "return"
-            WHITESPACE " "
-            CALL_EXPR
+      CALL_EXPR
+        NAME_REF
+          IDENT "ok"
+        ARG_LIST
+          L_PAREN "("
+          CALL_EXPR
+            FIELD_EXPR
               NAME_REF
-                IDENT "next"
-              ARG_LIST
-                L_PAREN "("
-                NAME_REF
-                  IDENT "request"
-                COMMA ","
-                WHITESPACE " "
-                NAME_REF
-                  IDENT "response"
-                COMMA ","
-                WHITESPACE " "
-                CALL_EXPR
-                  NAME_REF
-                    IDENT "AdminContext"
-                  ARG_LIST
-                    L_PAREN "("
-                    OBJECT_EXPR
-                      L_CURLY "{"
-                      WHITESPACE " "
-                      OBJECT_FIELD
-                        SPREAD_EXPR
-                          DOT3 "..."
-                          NAME_REF
-                            IDENT "context"
-                      WHITESPACE " "
-                      R_CURLY "}"
-                    R_PAREN ")"
-                R_PAREN ")"
-          SEMICOLON ";"
-        WHITESPACE "\n"
-        R_CURLY "}"
+                IDENT "response"
+              DOT "."
+              NAME_REF
+                IDENT "setText"
+            ARG_LIST
+              L_PAREN "("
+              LITERAL
+                STRING "'home'"
+              R_PAREN ")"
+          R_PAREN ")"
     SEMICOLON ";"
-  WHITESPACE "\n\n"
+  WHITESPACE "\n"
   BINDING_DECL
     CONSTANT_KW "constant"
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "handleUsers"
+        IDENT "handleAccount"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -616,7 +470,7 @@ SOURCE_FILE
             WHITESPACE " "
             PATH_TYPE
               NAME_REF
-                IDENT "AdminContext"
+                IDENT "UserContext"
         COMMA ","
         WHITESPACE "\n"
         R_PAREN ")"
@@ -657,7 +511,7 @@ SOURCE_FILE
               TEMPLATE_LITERAL
                 TEMPLATE_START "`"
                 TEMPLATE_FRAGMENT
-                  TEMPLATE_TEXT "users for "
+                  TEMPLATE_TEXT "account of "
                 TEMPLATE_INTERPOLATION
                   INTERPOLATION_START "{"
                   FIELD_EXPR
@@ -704,11 +558,19 @@ SOURCE_FILE
             WHITESPACE "\n    "
             DOT "."
             NAME_REF
-              IDENT "addStep"
+              IDENT "add"
           ARG_LIST
             L_PAREN "("
+            LITERAL
+              STRING "'GET'"
+            COMMA ","
+            WHITESPACE " "
+            LITERAL
+              STRING "'/'"
+            COMMA ","
+            WHITESPACE " "
             NAME_REF
-              IDENT "requireAdmin"
+              IDENT "handleHome"
             R_PAREN ")"
         WHITESPACE "\n    "
         DOT "."
@@ -721,11 +583,11 @@ SOURCE_FILE
         COMMA ","
         WHITESPACE " "
         LITERAL
-          STRING "'/admin/users'"
+          STRING "'/account'"
         COMMA ","
         WHITESPACE " "
         NAME_REF
-          IDENT "handleUsers"
+          IDENT "handleAccount"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"

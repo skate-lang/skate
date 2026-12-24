@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+description: "a middleware is a handler with a `next`: `addMiddleware` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own middleware, under a prefix, judged with this table's for precedence; a request no route takes runs no middleware; the handler's `params` are its route's match of the request a middleware passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's middleware run around its handshake, its messages given the context they made"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+  COMMENT "// feature: a middleware is a handler with a `next`: `addMiddleware` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own middleware, under a prefix, judged with this table's for precedence; a request no route takes runs no middleware; the handler's `params` are its route's match of the request a middleware passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's middleware run around its handshake, its messages given the context they made"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -197,7 +197,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n"
   TYPE_DECL
-    COMMENT "// The contexts the steps make: only `requireUser` makes a `UserContext`,"
+    COMMENT "// The contexts the middleware makes: only `requireUser` makes a `UserContext`,"
     WHITESPACE "\n"
     COMMENT "// and only `requireAdmin` an `AdminContext`, so a handler that takes one"
     WHITESPACE "\n"
@@ -679,11 +679,11 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A step that keeps whatever context it's given, marking the way in on"
+    COMMENT "// A middleware that keeps whatever context it's given, marking the way in on"
     WHITESPACE "\n"
     COMMENT "// the response it passes on and the way out on the one it gets back, so"
     WHITESPACE "\n"
-    COMMENT "// the order the steps ran in shows in both."
+    COMMENT "// the order the middleware ran in shows in both."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3529,7 +3529,7 @@ SOURCE_FILE
                     WHITESPACE "\n    "
                     DOT "."
                     NAME_REF
-                      IDENT "addStep"
+                      IDENT "addMiddleware"
                   ARG_LIST
                     L_PAREN "("
                     NAME_REF
@@ -3591,7 +3591,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Routes that share a step and no path."
+    COMMENT "// Routes that share a middleware and no path."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -3620,7 +3620,7 @@ SOURCE_FILE
             WHITESPACE "\n    "
             DOT "."
             NAME_REF
-              IDENT "addStep"
+              IDENT "addMiddleware"
           ARG_LIST
             L_PAREN "("
             NAME_REF
@@ -3791,7 +3791,7 @@ SOURCE_FILE
                                             WHITESPACE "\n    "
                                             DOT "."
                                             NAME_REF
-                                              IDENT "addStep"
+                                              IDENT "addMiddleware"
                                           ARG_LIST
                                             L_PAREN "("
                                             NAME_REF
@@ -3826,7 +3826,7 @@ SOURCE_FILE
                                 WHITESPACE "\n    "
                                 DOT "."
                                 NAME_REF
-                                  IDENT "addStep"
+                                  IDENT "addMiddleware"
                               ARG_LIST
                                 L_PAREN "("
                                 NAME_REF
@@ -3835,7 +3835,7 @@ SOURCE_FILE
                             WHITESPACE "\n    "
                             DOT "."
                             NAME_REF
-                              IDENT "addStep"
+                              IDENT "addMiddleware"
                           ARG_LIST
                             L_PAREN "("
                             NAME_REF
@@ -4001,7 +4001,7 @@ SOURCE_FILE
                                         R_PAREN ")"
                                     DOT "."
                                     NAME_REF
-                                      IDENT "addStep"
+                                      IDENT "addMiddleware"
                                   ARG_LIST
                                     L_PAREN "("
                                     NAME_REF
@@ -4039,7 +4039,7 @@ SOURCE_FILE
                         WHITESPACE "\n    "
                         DOT "."
                         NAME_REF
-                          IDENT "addStep"
+                          IDENT "addMiddleware"
                       ARG_LIST
                         L_PAREN "("
                         NAME_REF
@@ -4065,7 +4065,7 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "addStep"
+                  IDENT "addMiddleware"
               ARG_LIST
                 L_PAREN "("
                 NAME_REF
@@ -4127,7 +4127,7 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "addStep"
+                  IDENT "addMiddleware"
               ARG_LIST
                 L_PAREN "("
                 NAME_REF
@@ -4332,7 +4332,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A WebSocket route is a `GET` route: its steps run around the"
+    COMMENT "// A WebSocket route is a `GET` route: its middleware runs around the"
     WHITESPACE "\n"
     COMMENT "// handshake, and each message is given the context they made."
     WHITESPACE "\n"
@@ -5476,7 +5476,7 @@ SOURCE_FILE
               L_CURLY "{"
               WHITESPACE "\n        "
               OBJECT_FIELD
-                COMMENT "// Added before any step: none runs."
+                COMMENT "// Added before any middleware: none runs."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "uncovered"
@@ -5917,7 +5917,7 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
-                COMMENT "// The same failure, caught by the group's step, and outside it."
+                COMMENT "// The same failure, caught by the group's middleware, and outside it."
                 WHITESPACE "\n        "
                 NAME_REF
                   IDENT "json"
@@ -5976,7 +5976,7 @@ SOURCE_FILE
               COMMA ","
               WHITESPACE "\n        "
               OBJECT_FIELD
-                COMMENT "// A step's request for another order is matched again; one with"
+                COMMENT "// A middleware's request for another order is matched again; one with"
                 WHITESPACE "\n        "
                 COMMENT "// a header added keeps the order its route matched."
                 WHITESPACE "\n        "

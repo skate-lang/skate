@@ -1,4 +1,4 @@
-// feature: `@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a step can take the handler it passes on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes
+// feature: `@skate.http`'s `Handler<$Context>` is the type of a handler given that context, so a middleware can take the handler it passes on as `next: Handler<Named>` and any function of that shape fits, and a `Handler<Context>` is what a route table takes
 // describes: "@skate.http.sk8"
 // expect: { direct: '200 docs for /ada', refused: '401 no name', routed: '200 docs for /grace' }
 
@@ -12,7 +12,7 @@ type Named extends Context = { name: string };
 constant greet = (request: Request, response: Response, context: Named): Result<Response, Error> =>
     ok(response.setText(`{context.site} for {context.name}`));
 
-// A step: makes the `Named` context `next` needs, or answers itself.
+// A middleware: makes the `Named` context `next` needs, or answers itself.
 constant requireName = (
     request: Request,
     response: Response,
@@ -25,7 +25,7 @@ constant requireName = (
     return next(request, response, Named({ site: context.site, name: request.url.path }));
 };
 
-// The step with its `next` filled in, as a `Handler<Context>`.
+// The middleware with its `next` filled in, as a `Handler<Context>`.
 constant wrap = (next: Handler<Named>): Handler<Context> => {
     constant wrapped = (
         request: Request,

@@ -1,13 +1,13 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+description: "a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the middleware around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the steps around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
+  COMMENT "// feature: a finished table's `routes` lists every route in the order added, a group's where `addRoutes` added it, each with its method, its whole pattern under the group's prefix, its handler's name (`null` for a lambda and for `addFile`'s), the names of the middleware around it outermost first (`null` for a lambda), and the `SourceLocation` of the `add` or `addFile` that added it, whose text is `file:line:column`; a `GET` is listed once, not again for `HEAD`"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\" \"@skate.diagnostics.sk8\""
   WHITESPACE "\n"
-  COMMENT "// expect: { count: 7, lambdaHandler: true, lambdaStep: true, lines: 'GET / [] handleHome at src/index.sk8:42:6 | GET /site.css [] null at src/index.sk8:43:6 | POST /entries [timed] null at src/index.sk8:45:6 | GET /admin [timed, audited] handleHome at src/index.sk8:37:6 | DELETE /admin/users/:id [timed, audited] handleUser at src/index.sk8:38:6 | GET /admin/reports/daily [timed, audited] handleHome at src/index.sk8:34:43 | GET /users/:id [timed, null] handleUser at src/index.sk8:58:6', location: 'src/index.sk8 42 6' }"
+  COMMENT "// expect: { count: 7, lambdaHandler: true, lambdaMiddleware: true, lines: 'GET / [] handleHome at src/index.sk8:42:6 | GET /site.css [] null at src/index.sk8:43:6 | POST /entries [timed] null at src/index.sk8:45:6 | GET /admin [timed, audited] handleHome at src/index.sk8:37:6 | DELETE /admin/users/:id [timed, audited] handleUser at src/index.sk8:38:6 | GET /admin/reports/daily [timed, audited] handleHome at src/index.sk8:34:43 | GET /users/:id [timed, null] handleUser at src/index.sk8:58:6', location: 'src/index.sk8 42 6' }"
   WHITESPACE "\n\n"
   IMPORT_DECL
     IMPORT_KW "import"
@@ -278,7 +278,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// Two steps that keep the context they're given, told apart by name."
+    COMMENT "// Two that keep the context they're given, told apart by name."
     WHITESPACE "\n"
     CONSTANT_KW "constant"
     WHITESPACE " "
@@ -488,7 +488,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A group inside a group: the inner one's steps come after the outer"
+    COMMENT "// A group inside a group: the inner one's middleware comes after the outer"
     WHITESPACE "\n"
     COMMENT "// one's, and its prefix after the outer one's."
     WHITESPACE "\n"
@@ -564,7 +564,7 @@ SOURCE_FILE
                     WHITESPACE "\n    "
                     DOT "."
                     NAME_REF
-                      IDENT "addStep"
+                      IDENT "addMiddleware"
                   ARG_LIST
                     L_PAREN "("
                     NAME_REF
@@ -701,7 +701,7 @@ SOURCE_FILE
                             WHITESPACE "\n    "
                             DOT "."
                             NAME_REF
-                              IDENT "addStep"
+                              IDENT "addMiddleware"
                           ARG_LIST
                             L_PAREN "("
                             NAME_REF
@@ -811,7 +811,7 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "addStep"
+                  IDENT "addMiddleware"
               ARG_LIST
                 L_PAREN "("
                 LAMBDA_EXPR
@@ -937,7 +937,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A route as one line: method, pattern, steps and handler, and where it"
+    COMMENT "// A route as one line: method, pattern, middleware and handler, and where it"
     WHITESPACE "\n"
     COMMENT "// was added."
     WHITESPACE "\n"
@@ -1007,7 +1007,7 @@ SOURCE_FILE
                       IDENT "route"
                     DOT "."
                     NAME_REF
-                      IDENT "steps"
+                      IDENT "middleware"
                   DOT "."
                   NAME_REF
                     IDENT "map"
@@ -1019,14 +1019,14 @@ SOURCE_FILE
                       PARAM
                         IDENT_PAT
                           NAME
-                            IDENT "step"
+                            IDENT "middleware"
                       R_PAREN ")"
                     WHITESPACE " "
                     FAT_ARROW "=>"
                     WHITESPACE " "
                     BIN_EXPR
                       NAME_REF
-                        IDENT "step"
+                        IDENT "middleware"
                       WHITESPACE " "
                       QUESTION2 "??"
                       WHITESPACE " "
@@ -1129,7 +1129,7 @@ SOURCE_FILE
           WHITESPACE "\n    "
           RECORD_TYPE_FIELD
             NAME
-              IDENT "lambdaStep"
+              IDENT "lambdaMiddleware"
             TYPE_ANNOTATION
               COLON ":"
               WHITESPACE " "
@@ -1288,7 +1288,7 @@ SOURCE_FILE
               WHITESPACE "\n        "
               OBJECT_FIELD
                 NAME_REF
-                  IDENT "lambdaStep"
+                  IDENT "lambdaMiddleware"
                 COLON ":"
                 WHITESPACE " "
                 BIN_EXPR
@@ -1305,7 +1305,7 @@ SOURCE_FILE
                           R_BRACK "]"
                         QUESTION_DOT "?."
                         NAME_REF
-                          IDENT "steps"
+                          IDENT "middleware"
                       WHITESPACE " "
                       QUESTION2 "??"
                       WHITESPACE " "

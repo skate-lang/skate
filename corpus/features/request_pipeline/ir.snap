@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a step is a handler with a `next`: `addStep` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own steps, under a prefix, judged with this table's for precedence; a request no route takes runs no step; the handler's `params` are its route's match of the request a step passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's steps run around its handshake, its messages given the context they made"
+description: "a middleware is a handler with a `next`: `addMiddleware` runs it around the routes added after it, in the order written, so it can refuse a request before the handler, run code after it, catch its failure and hand it a context with a field its type shows; `addRoutes` adds a group's routes, inside the group's own middleware, under a prefix, judged with this table's for precedence; a request no route takes runs no middleware; the handler's `params` are its route's match of the request a middleware passes on, which may change the headers, or the path to another the route takes, a group's routes keep its origin setting, and a WebSocket route's middleware run around its handshake, its messages given the context they made"
 ---
 global g15 reports: Routes<AdminContext, AdminContext> = index.reports
 global g16 adminPages: Routes<UserContext, AdminContext> = index.adminPages
@@ -42,7 +42,7 @@ fn index.requireUser(request%0: Request, response%1: Response, next%2: Handler<U
 fn index.requireAdmin(request%0: Request, response%1: Response, next%2: Handler<AdminContext>, context%3: UserContext): Result<Response, Error> {
     if equal(context%3.user#1.admin#1, false) {
         {
-            return failure(coerce(NotFound { "no such page" } to Error)) @3292
+            return failure(coerce(NotFound { "no such page" } to Error)) @3332
             null
         }
     }
@@ -57,7 +57,7 @@ fn index.marked(name%0: string, context%1: $Context, request%2: Request, respons
     let answered%7: Response = {
         let result%6: Result<Response, Error> = call_value next%4(request%2, going%5, context%1)
         if is_failure(result%6) {
-            return propagate(result%6) @3889
+            return propagate(result%6) @3940
         }
         unwrap_ok(result%6)
     }
@@ -77,7 +77,7 @@ fn index.timed(request%0: Request, response%1: Response, next%2: Handler<Context
     let answered%6: Response = {
         let result%5: Result<Response, Error> = call_value next%2(request%0, response%1, context%3)
         if is_failure(result%5) {
-            return propagate(result%5) @4691
+            return propagate(result%5) @4742
         }
         unwrap_ok(result%5)
     }
@@ -155,7 +155,7 @@ fn index.handleCreated(request%0: Request, response%1: Response, context%2: Cont
 
 fn index.handleBroken(request%0: Request, response%1: Response, context%2: Context): Result<Response, Error> {
     return coerce({
-        return failure(coerce(NotFound { "no order 7" } to Error)) @7917
+        return failure(coerce(NotFound { "no order 7" } to Error)) @7968
         null
     } to Result<Response, Error>)
 }
@@ -168,7 +168,7 @@ fn index.greeted(socket%0: WebSocket, state%1: {}, text%2: string, context%3: Us
     {
         let result%4: Result<void, WebSocketClosed> = call @skate.http.websocket.WebSocket.sendText(socket%0, add(add(context%3.user#1.name#0, ": "), text%2))
         if is_failure(result%4) {
-            return propagate(result%4) @8430
+            return propagate(result%4) @8481
         }
         unwrap_ok(result%4)
     }
@@ -458,7 +458,7 @@ fn index.reports(): Routes<AdminContext, AdminContext> {
 }
 
 fn index.adminPages(): Routes<UserContext, AdminContext> {
-    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%0: UserContext = type UserContext
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type UserContext, arg1%1)
@@ -466,7 +466,7 @@ fn index.adminPages(): Routes<UserContext, AdminContext> {
 }
 
 fn index.memberPages(): Routes<Context, UserContext> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
@@ -478,8 +478,8 @@ fn index.hooks(): Routes<Context, Context> {
 }
 
 fn index.pages(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addStep({
-        let arg0%5: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.addMiddleware({
+        let arg0%5: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
             let arg0%2: Routes<Context, Context> = call @skate.http.Routes.add(call @skate.http.Routes.add({
                 let arg0%0: Context = type Context
                 let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
@@ -496,11 +496,11 @@ fn index.pages(): Router<Context> {
 }
 
 fn index.api(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)
-    }, coerce("GET" to Method), "/text/orders/7", index.handleBroken, type {}), call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    }, coerce("GET" to Method), "/text/orders/7", index.handleBroken, type {}), call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%2: Context = type Context
         let arg1%3: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%2)
         call @skate.http.Routes.create(type Context, arg1%3)
@@ -508,7 +508,7 @@ fn index.api(): Router<Context> {
 }
 
 fn index.guarded(): Router<Context> {
-    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addStep({
+    return call @skate.http.Routes.finish(call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware({
         let arg0%0: Context = type Context
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type Context, arg1%1)

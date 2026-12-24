@@ -2,7 +2,7 @@
 
 This is a two-way chat over WebSockets, with Redis, for signed-in visitors only. It has these parts:
 
-- **A step around the chat route's handshake** refuses a visitor who has no session.
+- **A middleware around the chat route's handshake** refuses a visitor who has no session.
 - **The connection's state** is its room and how many lines it has said. The state never says who the visitor is: the handler reads that from the session for every line.
 - **`sessions.guard`** makes the connection last only as long as the session ([*Cookies, locks and sessions*](../std/session.md)).
 - **A `Broadcast`** sends every line to the room. It uses the same Redis that keeps the sessions, so when a visitor signs out on one server, their connections close on all the servers.
@@ -56,7 +56,7 @@ constant join = (socket: WebSocket, seat: Seat, context: Context): Result<Seat, 
     return ok(seat);
 };
 
-// Once per message, each a run of its own. What it returns is the state
+// Once per message, each a separate call. What it returns is the state
 // the next message sees.
 constant say = (
     socket: WebSocket,
@@ -86,7 +86,7 @@ constant chat = WebSocketHandler.create(onOpen = join, onTextMessage = say);
 // session.
 type VisitorContext extends Context = { visitor: Visitor };
 
-// A step: refuses a visitor with no session before the route's handler
+// A middleware: refuses a visitor with no session before the route's handler
 // runs, and hands the rest on with who they are.
 constant requireVisitor = (
     request: Request,
@@ -100,13 +100,13 @@ constant requireVisitor = (
 };
 
 // `GET /chat/:room`, sent by `new WebSocket(…)`: an ordinary route,
-// below `requireVisitor`, so its step runs around the handshake. It
+// below `requireVisitor`, so its middleware runs around the handshake. It
 // answers with the upgrade, which checks the handshake and the
 // `Origin`. `guard` wraps the handler so the connection ends when the
 // session does (close code 3000) and keeps the session from going idle
 // meanwhile. The connection's functions take a plain `Context`: `say`
 // reads the visitor's name afresh for each line, rather than the one
-// the step read at the handshake.
+// the middleware read at the handshake.
 constant handleChat = (
     request: Request<{ room: string }>,
     response: Response,
@@ -145,7 +145,7 @@ constant handleSignOut = (
 constant pages = Routes.create(Context)
     .add('POST', '/signin', handleSignIn)
     .add('POST', '/signout', handleSignOut)
-    .addStep(requireVisitor)
+    .addMiddleware(requireVisitor)
     .add('GET', '/chat/:room', handleChat)
     .finish();
 

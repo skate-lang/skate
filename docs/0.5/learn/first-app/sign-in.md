@@ -4,11 +4,11 @@ The last step gives visitors accounts. A visitor signs up with a name and a pass
 
 To remember who signed in between requests, the app uses a **session**: what the app knows about one visitor. The session is kept on the server, and the visitor's browser holds only a random identifier, in a cookie. Saying hello now needs a signed-in visitor, and uses the name from their account. So the home page's form becomes a button.
 
-A **step** checks that the visitor is signed in. It's a function that runs before the handlers of the routes added after it. It either answers the request itself (here, by sending the browser to sign in) or calls `next` to go on to the handler.
+A **middleware** checks that the visitor is signed in. It's a function that runs before the handlers of the routes added after it. It either answers the request itself (here, by sending the browser to sign in) or calls `next` to go on to the handler.
 
 ## The code {#code}
 
-`skate.toml` and `assets/site.css` are unchanged. The accounts and the sessions are kept in the same database file as the names. `src/index.sk8` adds the accounts table, the sign-up and sign-in pages, the handlers for signing up, in, and out, the sessions, and the step:
+`skate.toml` and `assets/site.css` are unchanged. The accounts and the sessions are kept in the same database file as the names. `src/index.sk8` adds the accounts table, the sign-up and sign-in pages, the handlers for signing up, in, and out, the sessions, and the middleware:
 
 <!-- example: examples/first-app/08-sign-in/src/index.sk8 -->
 ```sk8
@@ -212,7 +212,7 @@ constant handleSignOut = (
     return ok(removed.redirect('/'));
 };
 
-// A step: it runs before every route added after it, and calls `next`
+// A middleware: it runs before every route added after it, and calls `next`
 // to go on to the route's handler. A visitor who isn't signed in is
 // sent to sign in instead; one who is goes on, with who they are in the
 // context.
@@ -255,7 +255,7 @@ constant routes = Routes.create(Context)
     .add('POST', '/sign-in', handleSignIn)
     .add('POST', '/sign-out', handleSignOut)
     .addFile('/site.css', embedFile('assets/site.css'))
-    .addStep(requireVisitor)
+    .addMiddleware(requireVisitor)
     .add('POST', '/hello', handleGreeting)
     .finish();
 
@@ -503,12 +503,12 @@ At <http://127.0.0.1:8080/>, the page offers to sign in or sign up. Sign up with
 - **`hashPassword(form.password)`** gives the text to store: the hash, together with the settings it was made with ([`hashPassword`](../../std/crypto.md#hashPassword)).
 - **`verifyPassword(form.password, stored)`** checks a password against a stored hash, and answers `'correct'`, `'incorrect'`, or `'outdated'`. `'outdated'` means that the password is right, but the hash was made with other settings than this release's. The app then stores a new hash while it has the password. For a name with no account, `stored` is `null`, and the check takes just as long. So neither the answer nor its time says which names have an account ([`verifyPassword`](../../std/crypto.md#verifyPassword), [`PasswordCheck`](../../std/crypto.md#PasswordCheck)).
 - **`fetchOneOrNull`** reads the one row a query finds, or gives `null` when it finds none ([`fetchOneOrNull`](../../std/sql.md#Database.fetchOneOrNull)).
-- **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor. `answer` sends both ([*Refusals and errors*](../../std/http.md#refusals)).
+- **`fail Conflict({ reason: … })`** and **`fail Forbidden({ reason: … })`** refuse a request with a status, 409 and 403, and a message for the visitor. `answer` sends both ([*Client errors and other errors*](../../std/http.md#client-errors)).
 - **`SessionStore.create(Visitor, SessionBackend.fromDatabase(db))`** keeps sessions in the database it's given, and each session holds a `Visitor`. Making the store does no I/O: the first request that uses a session makes the table ([`SessionStore.create`](../../std/session.md#SessionStore.create), [*How a session is kept*](../../std/session.md#keeping)).
 - **`context.sessions.read(request)`** gives the visitor's data, or `null` when they aren't signed in. **`lock`** waits until no other request is changing the session, and **`save`** stores the data and sets the cookie on the response. `renew = true` gives the session a new identifier at sign-in, so an identifier that someone put in the browser beforehand is useless. **`remove`** ends the session ([`read`](../../std/session.md#SessionStore.read), [`lock`](../../std/session.md#SessionStore.lock), [`save`](../../std/session.md#Session.save), [`remove`](../../std/session.md#Session.remove)).
 - **`Visitor | null`** is the type of a value that's a `Visitor` or nothing, and `(visitor == null) ? … : …` chooses between two values. After `visitor == null` is ruled out, `visitor` is a `Visitor` ([*Unions, absence and type tests*](../../language/unions.md)).
-- **`requireVisitor`** is a step: a handler with a `next` before its context. **`.addStep(requireVisitor)`** runs it before every route added after it. Only `POST /hello` is added after it, so that's the only route it guards ([`addStep`](../../std/http.md#Routes.addStep), [*Steps*](../../std/http.md#steps)).
-- **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The step builds one, `SignedIn({ ...context, visitor })`, and passes it to `next`. A handler added after the step can then take a `SignedIn` and read `context.visitor`. If a handler takes a `SignedIn` anywhere else, `skate check` reports an error that names the step to add before it ([*Records*](../../language/records.md)).
+- **`requireVisitor`** is a middleware: a handler with a `next` before its context. **`.addMiddleware(requireVisitor)`** runs it before every route added after it. Only `POST /hello` is added after it, so that's the only route it guards ([`addMiddleware`](../../std/http.md#Routes.addMiddleware), [*Middleware*](../../std/http.md#middleware)).
+- **`type SignedIn extends Context = { visitor: Visitor }`** is a context with one more field. The middleware builds one, `SignedIn({ ...context, visitor })`, and passes it to `next`. A handler added after the middleware can then take a `SignedIn` and read `context.visitor`. If a handler takes a `SignedIn` anywhere else, `skate check` reports an error that names the middleware to add before it ([*Records*](../../language/records.md)).
 - **`return … if (…)`** and **`fail … if (…)`** leave the function only when the condition holds ([*Control flow*](../../language/control-flow.md)).
 - **The forms post with no token**, and that's safe. The routes refuse a form that another site's page sends, and the browser doesn't send the session's cookie with one ([*Cross-origin requests*](../../std/http.md#cross-origin)).
 

@@ -1,14 +1,14 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a group's table is made for exactly the context the steps above `addRoutes` pass on, so a group made for a wider one is refused, though its handlers would take the narrower: E0728 says to create the group for that context"
+description: "a group's table is made for exactly the context the middleware above `addRoutes` passes on, so a group made for a wider one is refused, though its handlers would take the narrower: E0728 says to create the group for that context"
 ---
 error[E0728]: the routes of `help` are given a `Context`, but it's added where routes are given a `UserContext`
-   ╭▸ src/index.sk8:30:72
+   ╭▸ src/index.sk8:30:78
    │
-30 │ constant pages = Routes.create(Context).addStep(requireUser).addRoutes(help);
-   │                                                 ┬──────────            ━━━━ a group of routes given a `Context`
-   │                                                 │
-   │                                                 the routes added after this step are given a `UserContext`
+30 │ constant pages = Routes.create(Context).addMiddleware(requireUser).addRoutes(help);
+   │                                                       ┬──────────            ━━━━ a group of routes given a `Context`
+   │                                                       │
+   │                                                       the routes added after this middleware are given a `UserContext`
    │
-   ├ note: A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps pass on. Its handlers may take less, but the table itself is made for exactly one context.
+   ├ note: A group's routes run inside the middleware above `addRoutes`, so the group is made for the context that middleware passes on. Its handlers may take less, but the table itself is made for exactly one context.
    ╰ help: make `help` for a `UserContext`, and leave its routes' handlers as they are: `Routes.create(UserContext)`

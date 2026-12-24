@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
+description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a middleware on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
 ---
 global g15 help: Routes<{}, {}> = index.help
 global g16 building: Routes<{}, User> = index.building
@@ -119,7 +119,7 @@ fn index.help(): Routes<{}, {}> {
 }
 
 fn index.building(): Routes<{}, User> {
-    return call @skate.http.Routes.add(call @skate.http.Routes.addStep(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add({
+    return call @skate.http.Routes.add(call @skate.http.Routes.addMiddleware(call @skate.http.Routes.addRoutes(call @skate.http.Routes.add(call @skate.http.Routes.add({
         let arg0%0: {} = type {}
         let arg1%1: boolean = call @skate.http.Routes.create#default.checkOrigin(arg0%0)
         call @skate.http.Routes.create(type {}, arg1%1)

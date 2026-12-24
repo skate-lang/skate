@@ -1,0 +1,14 @@
+---
+source: crates/skate-conformance/tests/features.rs
+description: "when no middleware in scope makes the context a handler takes, E0728 says to write one, or to take the context the routes are given if the handler doesn't read what it adds"
+---
+error[E0728]: `handleAccount` needs a `UserContext`, but the routes added here are given a `Context`
+   ╭▸ src/index.sk8:17:64
+   │
+17 │ constant pages = Routes.create(Context).add('GET', '/account', handleAccount);
+   │                                ┬──────                         ━━━━━━━━━━━━━ takes `context: UserContext`, which also has `user`
+   │                                │
+   │                                routes added before any middleware are given a `Context`
+   │
+   ├ note: A route's handler is given the context the middleware above it passes on. A middleware is a function with a `next`, added with `addMiddleware`, that runs around the routes added after it and calls `next` with the context they need.
+   ╰ help: if `handleAccount` doesn't read `user`, take `context: Context`; otherwise write a middleware that makes a `UserContext` and add it above the route with `addMiddleware` (`skate explain E0728` shows one)

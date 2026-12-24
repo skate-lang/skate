@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a group made for a context two steps make can't be added where neither is above it: E0728 names both steps, in the order to add them, and the fix adds them above `addRoutes`"
+description: "a middleware is given what the middleware above it passes on, so one written above the middleware that makes its context is refused: E0728 names that middleware, and the fix adds it first"
 ---
 SOURCE_FILE
-  COMMENT "// feature: a group made for a context two steps make can't be added where neither is above it: E0728 names both steps, in the order to add them, and the fix adds them above `addRoutes`"
+  COMMENT "// feature: a middleware is given what the middleware above it passes on, so one written above the middleware that makes its context is refused: E0728 names that middleware, and the fix adds it first"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -681,7 +681,7 @@ SOURCE_FILE
     WHITESPACE " "
     IDENT_PAT
       NAME
-        IDENT "adminPages"
+        IDENT "pages"
     WHITESPACE " "
     EQ "="
     WHITESPACE " "
@@ -689,16 +689,28 @@ SOURCE_FILE
       FIELD_EXPR
         CALL_EXPR
           FIELD_EXPR
-            NAME_REF
-              IDENT "Routes"
+            CALL_EXPR
+              FIELD_EXPR
+                NAME_REF
+                  IDENT "Routes"
+                DOT "."
+                NAME_REF
+                  IDENT "create"
+              ARG_LIST
+                L_PAREN "("
+                NAME_REF
+                  IDENT "Context"
+                R_PAREN ")"
+            WHITESPACE "\n    "
             DOT "."
             NAME_REF
-              IDENT "create"
+              IDENT "addMiddleware"
           ARG_LIST
             L_PAREN "("
             NAME_REF
-              IDENT "AdminContext"
+              IDENT "requireAdmin"
             R_PAREN ")"
+        WHITESPACE "\n    "
         DOT "."
         NAME_REF
           IDENT "add"
@@ -709,54 +721,11 @@ SOURCE_FILE
         COMMA ","
         WHITESPACE " "
         LITERAL
-          STRING "'/users'"
+          STRING "'/admin/users'"
         COMMA ","
         WHITESPACE " "
         NAME_REF
           IDENT "handleUsers"
-        R_PAREN ")"
-    SEMICOLON ";"
-  WHITESPACE "\n\n"
-  BINDING_DECL
-    CONSTANT_KW "constant"
-    WHITESPACE " "
-    IDENT_PAT
-      NAME
-        IDENT "pages"
-    WHITESPACE " "
-    EQ "="
-    WHITESPACE " "
-    CALL_EXPR
-      FIELD_EXPR
-        CALL_EXPR
-          FIELD_EXPR
-            NAME_REF
-              IDENT "Routes"
-            DOT "."
-            NAME_REF
-              IDENT "create"
-          ARG_LIST
-            L_PAREN "("
-            NAME_REF
-              IDENT "Context"
-            R_PAREN ")"
-        DOT "."
-        NAME_REF
-          IDENT "addRoutes"
-      ARG_LIST
-        L_PAREN "("
-        NAME_REF
-          IDENT "adminPages"
-        COMMA ","
-        WHITESPACE " "
-        NAMED_ARG
-          NAME_REF
-            IDENT "prefix"
-          WHITESPACE " "
-          EQ "="
-          WHITESPACE " "
-          LITERAL
-            STRING "'/admin'"
         R_PAREN ")"
     SEMICOLON ";"
   WHITESPACE "\n"

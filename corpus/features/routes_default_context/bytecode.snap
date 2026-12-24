@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a step on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
+description: "`Routes.create()` makes routes given no context (`$Context` is `{}` when left out, and `checkOrigin` is still the parameter after it), and their `dispatch` is called without one; a middleware on them can make a context for the routes below it from none, a group made the same way adds to them under a prefix, and an app serves them with no context of its own"
 ---
 global g15 help = index.help
 global g16 building = index.building
@@ -326,8 +326,8 @@ fn index.building (src/index.sk8) params=0 captures=0 frame=26
    21  LoadConst r12, "/help"               ; 40:31
    22  Call r10, @skate.http.Routes.addRoutes ; 40:6
    23  Move r8, r10
-   24  MakeClosure r9, index.signIn         ; 41:14
-   25  Call r8, @skate.http.Routes.addStep  ; 41:6
+   24  MakeClosure r9, index.signIn         ; 41:20
+   25  Call r8, @skate.http.Routes.addMiddleware ; 41:6
    26  Move r3, r8
    27  LoadConst r4, "GET"                  ; 42:10
    28  LoadConst r5, "/account"             ; 42:17

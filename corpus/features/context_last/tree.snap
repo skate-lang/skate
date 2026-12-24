@@ -1,9 +1,9 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
+description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a middleware that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
 ---
 SOURCE_FILE
-  COMMENT "// feature: every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
+  COMMENT "// feature: every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a middleware that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
   WHITESPACE "\n"
   COMMENT "// describes: \"@skate.http.sk8\""
   WHITESPACE "\n"
@@ -353,7 +353,7 @@ SOURCE_FILE
     SEMICOLON ";"
   WHITESPACE "\n\n"
   BINDING_DECL
-    COMMENT "// A step that answers every request below it, so it passes on nothing"
+    COMMENT "// A middleware that answers every request below it, so it passes on nothing"
     WHITESPACE "\n"
     COMMENT "// and needs no context."
     WHITESPACE "\n"
@@ -1020,7 +1020,7 @@ SOURCE_FILE
                 WHITESPACE "\n    "
                 DOT "."
                 NAME_REF
-                  IDENT "addStep"
+                  IDENT "addMiddleware"
               ARG_LIST
                 L_PAREN "("
                 NAME_REF

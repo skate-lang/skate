@@ -1,6 +1,6 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a step that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
+description: "every function the server calls is given the context last, so one that doesn't need it leaves it off: an `onRequest`, a handler, a middleware that answers without calling `next`, a WebSocket's `onTextMessage` and an event stream's `onOpen` each run without one, through `dispatch` and the test clients, while one that takes it gets the app's"
 ---
 global g15 echoes = index.echoes
 global g16 greets = index.greets
@@ -492,8 +492,8 @@ fn index.pages (src/index.sk8) params=0 captures=0 frame=36
    31  LoadConst r15, type {}               ; 54:18
    32  Call r11, @skate.http.Routes.add<{}> ; 63:6
    33  Move r9, r11
-   34  MakeClosure r10, index.closeAll      ; 69:14
-   35  Call r9, @skate.http.Routes.addStep  ; 69:6
+   34  MakeClosure r10, index.closeAll      ; 69:20
+   35  Call r9, @skate.http.Routes.addMiddleware ; 69:6
    36  Move r4, r9
    37  LoadConst r5, "GET"                  ; 70:10
    38  LoadConst r6, "/closed"              ; 70:17

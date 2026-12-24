@@ -7354,8 +7354,8 @@ impl Checker<'_> {
         );
         match (pk, ak) {
             // The first binding wins, except that a variable still open
-            // where the function goes (`$Next` of `addStep`) gives way to
-            // a type: a step's `next` comes before its context.
+            // where the function goes (`$Next` of `addMiddleware`) gives way to
+            // a type: a middleware's `next` comes before its context.
             (TypeKind::Param(p), _) => {
                 let open = |ty: TypeId| matches!(self.sig.types.kind(ty), TypeKind::Param(_));
                 match bound.get(&p) {
