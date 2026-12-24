@@ -1,9 +1,9 @@
-# Reminders: timers with a table as the truth
+# Reminders: timers backed by a table
 
 **A timer set from a request is only in memory. The row in the table is the record that lasts.** A restart loses every timer, and a reload drops the old version's timers. If a request set one timer for each reminder, those reminders would be lost too. Two rules prevent this:
 
 - **Write the row first, then set the timer.** If the process dies between the two, the row is still there.
-- **Keep one timer that sweeps the table, and set it in `onStart`.** Don't set one timer per row.
+- **Keep one timer that sweeps the table, and set it in `onStart`.** Don't set one timer per row. A sweep reads the whole table for rows that are due.
 
 The sweep then finds every row in each case:
 

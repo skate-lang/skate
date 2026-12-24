@@ -22,23 +22,23 @@
 
 12. Loading a program
 13. The run loop
-14. Registers, frames and the call stack
+14. Registers, frames, and the call stack
 15. Values
 16. Value semantics
 17. Memory accounting and limits
 
 **Part IV: The instruction set**
 
-18. Loads, copies and moves
+18. Loads, copies, and moves
 19. Numbers
 20. Comparison and equality
 21. Strings and bytes
 22. Control flow
 23. Records and type tests
-24. Arrays, maps and iteration
+24. Arrays, maps, and iteration
 25. Calls
 26. Dispatch
-27. Results, failures and error return traces
+27. Results, failures, and error return traces
 28. Panics and traps
 29. Templates and HTML escaping
 30. SQL queries
