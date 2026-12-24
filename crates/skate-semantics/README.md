@@ -158,8 +158,8 @@ Read them in this order.
    pretty printer in `src/ir.rs`.
 2. Lower to it from the checker in `src/check.rs` or `src/check/*`.
 3. Handle it in `skate-compile` (`src/emit.rs`, and `src/liveness.rs`
-   if it reads or writes locals). Add it to the exhaustive match in
-   `skate-compile`'s `tests/compile.rs` (`the_corpus_covers_every_ir_node`).
+   if it reads or writes locals). `skate-conformance`'s
+   `tests/coverage.rs` fails until a case reaches the new node.
 4. Cover it in `corpus/semantic/ok/` (IR and bytecode snapshots) and
    with a feature case in `corpus/features/` that runs it.
 5. Document it under `docs/<minor>/language/`, with a case whose

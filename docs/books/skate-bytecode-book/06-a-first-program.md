@@ -138,7 +138,7 @@ clamp:               r0    r1    r2    r3
 2. It pops `clamp`'s frame. `main` is running again, at program counter 3.
 3. It writes the result to the start of the call window, which is `main`'s `r2`, `[2]`. If there were registers after the end of the caller's own frame, the VM would drop them here. This time there are none.
 
-The rest of `clamp`'s registers still hold values (the `7`, the `true`), but they are now in `main`'s own temporary registers, which `main` will overwrite or ignore.
+The result replaced the `7` in `[2]`. The `true` in `[4]` is still there, but `[4]` is now one of `main`'s own temporary registers, which `main` will overwrite or ignore.
 
 ```text
          [0]   [1]   [2]   [3]   [4]   [5]   [6]
@@ -176,7 +176,7 @@ Even though it is the same function, this run of `clamp` uses a different place 
 ```text
          [0]   [1]   [2]   [3]   [4]   [5]   [6]
 main:    r0    r1    r2    r3    r4    r5    r6
-         null  5     null  null  true  3     null
+         null  5     null  null  true  3     5
 ```
 
 ### Adding up
@@ -193,7 +193,7 @@ main returned 8
 
 ### What to take away
 
-These twenty steps have already shown a large part of the machine:
+These eighteen steps have already shown a large part of the machine:
 
 - **Instructions name registers by number, relative to a base.** That is why the same compiled `clamp` could run at base 2 and then at base 5.
 - **Each instruction is specific to its types.** `CmpS64` and `AddS64` compare and add 64-bit integers. The VM never checks what kind of value is in a register before it works on it, because the checker and the emitter already decided that.

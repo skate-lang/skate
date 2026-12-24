@@ -167,8 +167,9 @@ fn verify_function(code: &Code, function: &Function) -> Result<(), VerifyError> 
 /// a `CallClosure`'s callee is a value, known only with register types.
 fn arity_mismatch(code: &Code, op: &Op) -> Option<String> {
     let wrong = |callee: &str, takes: usize, count: u16| {
+        let arguments = if count == 1 { "argument" } else { "arguments" };
         format!(
-            "{} passes {count} arguments to `{callee}`, whose signature takes {takes}",
+            "{} passes {count} {arguments} to `{callee}`, whose signature takes {takes}",
             op.name()
         )
     };
@@ -293,7 +294,7 @@ mod tests {
         assert_eq!(error.pc, 0);
         assert_eq!(
             error.message,
-            "CallNative passes 1 arguments to `join`, whose signature takes 2"
+            "CallNative passes 1 argument to `join`, whose signature takes 2"
         );
     }
 
@@ -386,7 +387,7 @@ mod tests {
         let error = verify(&code).unwrap_err();
         assert_eq!(
             error.message,
-            "CallRequired passes 1 arguments to `Square.label`, whose signature takes 2"
+            "CallRequired passes 1 argument to `Square.label`, whose signature takes 2"
         );
     }
 }

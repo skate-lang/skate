@@ -1,4 +1,5 @@
-//! `@skate.sql`'s databases: SQLite through `rusqlite`.
+//! `@skate.sql`'s databases: SQLite through `rusqlite`, and Postgres
+//! through [`crate::postgres`].
 //!
 //! `Database.configure(url)` makes a [`Resource`]: where to connect, made
 //! once and shared by every request. Connections belong to the thread's

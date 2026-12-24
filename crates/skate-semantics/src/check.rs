@@ -7,10 +7,9 @@
 //! variables of a generic callee are inferred per call from the
 //! arguments, lambdas last.
 //!
-//! Constructs that later checker stages handle (`Result` and `try`,
-//! `match`, `is` tests, `self` functions, templates with interpolations,
-//! conversions) get the error type, which fits everything silently, and
-//! poison the function they're in so no backend runs it.
+//! A construct that can't be checked or lowered gets the error type,
+//! which fits everything silently, and poisons the function it's in, so
+//! no backend runs that function.
 
 use std::collections::HashMap;
 use std::ops::Range;

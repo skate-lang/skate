@@ -31,9 +31,9 @@ It also isn't about Skate's compiled mode, which is planned to build native prog
 
 ### A format that is still moving
 
-Skate is young, and its bytecode isn't a stable public format. Nothing is written to disk: a program is compiled from source each time it is loaded, so the bytecode only has to agree with the VM that was built with it. Instructions are added, renamed, and removed as the language grows.
+Skate is young, and its bytecode isn't a stable public format. `skate build` can write a program's bytecode to a `.sk8r` file, but only the same build of Skate reads that file. So the bytecode only has to agree with the VM that was built with it. Instructions are added, renamed, and removed as the language grows.
 
-This book describes the bytecode as it is in the code. Where something is planned but not built, it says so and marks it **(later)**. Listings in the book are real compiler output, produced with `skate check --emit=bytecode`; if your output differs, the compiler has changed since the book was written, and the code is correct, not the book.
+This book describes the bytecode as it is in the code. Where something is planned but not built, it says so and marks it **(later)**. Listings in the book are real compiler output, produced with `skate build --emit listing`; if your output differs, the compiler has changed since the book was written, and the code is correct, not the book.
 
 ### How the book is organised
 

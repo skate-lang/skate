@@ -56,14 +56,24 @@ and each command is a small, separate program that uses them.
 | `skate-compile` | Compiles checked syntax trees to bytecode |
 | `skate-html` | HTML templates: the strict parser and the escaping tables |
 | `skate-vm` | Bytecode interpreter |
+| `skate-route` | Route patterns: parsing, matching, and filling |
+| `skate-mf2` | Message files, in Unicode MessageFormat 2 |
+| `skate-duration` | The text forms of a duration |
+| `skate-compression` | gzip and zstd, for the standard library |
+| `skate-resp` | RESP3, the protocol of Redis |
 | `skate-std` | The standard library's native functions |
 | `skate-program` | Loads a project and runs its functions |
 | `skate-runtime` | Web runtime: HTTP serving and the worker pool |
+| `skate-hub` | The connections that the server holds open |
+| `skate-log` | The log, shared by the app and the runtime |
+| `skate-daemon`, `skate-fork` | Running a process in the background |
+| `skate-lock` | `skate.lock` and the package cache |
 | `skate-cli` | The flags, output, and exit codes that every program shares |
 | `skate` | The `skate` command, which dispatches to the programs below |
 | `skate-lint` | The lints: the lint stage of `skate check` |
 | `skate-fix` | Applies safe fixes: the fix stage of `skate check --write` |
-| `skate-build`, `skate-check`, `skate-explain`, `skate-init`, `skate-lsp`, `skate-test`, `skate-serve` | One program per command |
+| `skate-build`, `skate-check`, `skate-doc`, `skate-explain`, `skate-init`, `skate-keys`, `skate-lsp`, `skate-package`, `skate-run`, `skate-serve`, `skate-test` | One program per command |
+| `skate-conformance` | Runs each case in `corpus/features` through every stage |
 
 The standard library is in `packages/skate/`, with one file per `@skate`
 package (`packages/skate/http.sk8` is `@skate.http`). The toolchain embeds
@@ -111,9 +121,12 @@ show Skate code ([`editors/prism`](editors/prism)).
 
 ## Checks before committing
 
-There's no CI yet. Run `make hooks` once to enable the git hooks in
-`.githooks/`: `cargo fmt --check` and `cargo clippy` run before every
-commit, and `cargo test` before every push.
+Run `make hooks` once to enable the git hooks in `.githooks/`:
+`cargo fmt --check` and `cargo clippy` run before every commit, and the
+whole test suite before every push. The suite needs cargo-nextest
+(`cargo install --locked cargo-nextest`), and `make test` runs it at any
+time. On GitHub, a workflow runs the suite on Linux after each push to
+`main`.
 
 ## Releasing
 

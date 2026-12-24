@@ -133,9 +133,6 @@ cargo nextest run -p skate-compile
   - `ok_projects_compile_and_verify` — each project compiles and passes
     `skate_bytecode::verify`, and the test takes a snapshot of its
     disassembly (the project's own files only);
-  - `the_corpus_covers_every_ir_node` — every `ExprKind`, `Stmt`,
-    `Place`, and listed `PrimOp` appears in some unpoisoned function of
-    that corpus;
   - `values_move_at_their_last_use`,
     `a_local_read_in_place_later_is_not_moved_before`, and
     `moves_can_be_turned_off` — the liveness pass, on the

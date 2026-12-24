@@ -49,7 +49,7 @@ as a case (`library_refusals/rejects/package_code`).
   `docs/<minor>/` the case proves, in double quotes, as many as apply: a
   page by its path without `.md` (`"language/generics"`), a section by
   its page and heading id (`"language/records#field-defaults"`), or a
-  standard-library file by its import path (`"@skate.redis"`). The tests
+  standard-library file by its import path (`"@skate.redis.sk8"`). The tests
   check them. If someone renames or moves a section, or describes a
   feature that no case covers, a test fails here.
 - **`expect`** is the text `main`'s result renders as, followed by what it
@@ -153,7 +153,7 @@ for the parser's own output, `corpus/semantic` for the checker's
 diagnostics, and `corpus/vm` for the runtime's behaviour under limits
 and failure. This corpus proves that a feature works end to end.
 
-Three parts of `docs/<minor>/` have no case here, deliberately:
+Two parts of `docs/<minor>/` have no case here, deliberately:
 
 - **`skate test`** and **`skate check`** (`tools/test`, `tools/check`)
   describe the tools, which their own crates test (`corpus/test`,

@@ -237,7 +237,7 @@ app passed in needs nothing.
    and read the new `tree.snap`, `ir.snap`, and `bytecode.snap`.
 5. Run `make docs` to regenerate `docs/<minor>/std/<file>.md` from the doc
    comments (`skate-conformance/tests/std_pages.rs` fails if it's stale).
-6. Add a line to `CHANGELOG.md` under `## 0.4 (unreleased)`.
+6. Add a line to `CHANGELOG.md` under the top entry, `(unreleased)`.
 
 ### Add a new std file
 

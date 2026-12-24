@@ -10,9 +10,9 @@
 //! names — and never stores syntax nodes, so results can be cached and
 //! shared.
 //!
-//! For now this covers names: definitions, imports, scopes with no
-//! shadowing, unknown names, cycles between top-level constants. Types come
-//! next.
+//! It covers names (definitions, imports, scopes with no shadowing,
+//! unknown names, and cycles between top-level constants) and types, and
+//! lowers each checked function to the IR.
 
 mod builtins;
 pub mod capabilities;

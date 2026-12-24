@@ -189,6 +189,6 @@ Everything in `Code` is plain data: lists of strings, numbers, and small structu
 
 - **It is easy to check.** The verifier can confirm that every index in every instruction is in range for its table, once, before anything runs.
 - **It can be shared.** Many worker threads can run the same `Code` at the same time; nothing in it changes while a program runs.
-- **It could be written to disk.** Nothing in it depends on where it sits in memory. Serialising bytecode isn't built yet (chapter 37), but the format would allow it.
+- **It can be written to disk.** Nothing in it depends on where it sits in memory, so `skate build` can write it to a `.sk8r` file.
 
 The next chapter looks at the biggest table, `functions`, entry by entry.

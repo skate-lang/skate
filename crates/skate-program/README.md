@@ -230,4 +230,4 @@ cargo nextest run -p skate-program --test programs
   `skate test` (`docs/<minor>/tools/test.md`),
   `skate run` (`docs/<minor>/tools/run.md`),
   profiles (`docs/<minor>/tools/profiles.md`),
-  [`[limits]`](../../docs/<minor>/tools/skate-toml/limits.md).
+  `[limits]` (`docs/<minor>/tools/skate-toml/limits.md`).

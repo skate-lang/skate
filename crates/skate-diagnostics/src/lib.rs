@@ -40,7 +40,7 @@ pub use source::{FileId, Files, Position, SourceFile, Span};
 /// How serious a diagnostic is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Level {
-    /// Informational only (editor hints, `--notices`). Never fails a build.
+    /// Informational only, such as an editor's hint. Never fails a build.
     Notice,
     /// A lint. The build still passes.
     Warning,

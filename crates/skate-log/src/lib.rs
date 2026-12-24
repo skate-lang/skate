@@ -5,9 +5,9 @@
 //! a [`Log`], so they share one format, one minimum level and one lock:
 //!
 //! ```text
-//! 2026-11-09T14:02:59.004Z info    -            listening on 127.0.0.1:8080 (4 workers, production)
+//! 2026-11-09T14:02:59.004Z info    -            listening on http://127.0.0.1:8080 (4 workers, production; version 1, code 0b44e1d97a2c)
 //! 2026-11-09T14:03:00.123Z debug   7f3a9c04e1b2 read 3 entries (src/index.sk8:98)
-//! 2026-11-09T14:03:05.310Z error   0b44e1d97a2c POST /sign 500 41ms: `json.decode` failed: …
+//! 2026-11-09T14:03:05.310Z error   0b44e1d97a2c POST /sign 500 41ms: `Json.decode` failed: …
 //! 2026-11-09T14:03:05.310Z error   0b44e1d97a2c   at respond (src/index.sk8:40:5)
 //! ```
 //!

@@ -226,5 +226,5 @@ the checker and the compiler before it can run on the VM:
   sessions, and the `corpus/vm` harness.
 - [`../skate-conformance/README.md`](../skate-conformance/README.md).
 - User-facing docs: values (`docs/<minor>/language/values.md`),
-  [`[limits]`](../../docs/<minor>/tools/skate-toml/limits.md),
+  `[limits]` (`docs/<minor>/tools/skate-toml/limits.md`),
   the request lifecycle (`docs/<minor>/tools/request-lifecycle.md`).
