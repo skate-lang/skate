@@ -36,7 +36,7 @@ pub(crate) fn every_failure_alike(
         format!("this can fail with {listed}, and `?? {what}` {does}"),
     )
     .primary(span(file, at), format!("every failure goes to `{what}`"))
-    .note("When a call can fail in several ways, they usually deserve different handling: a missing row isn't a broken database. `?? …` can't tell them apart.")
+    .note("When a call can fail in several ways, each way usually needs its own handling: a missing row isn't the same problem as a broken database. `?? …` can't tell them apart.")
     .help(instead)
 }
 
@@ -117,11 +117,11 @@ pub(crate) fn template_backslash(file: FileId, at: Range<usize>, letter: char) -
         Applicability::NeedsReview,
     )
     .suggest(
-        format!("for the backslash, double it: `\\\\{letter}`, which says so and silences this"),
+        format!("for the backslash, double it: `\\\\{letter}`, which also removes this warning"),
         [Edit::insert(span(file, start..start), "\\")],
         Applicability::NeedsReview,
     )
-    .note(format!("A template's only escapes are `` \\` ``, `\\{{` and `\\\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\\d` in a `regex` template. A string's `'\\{letter}'` is {meant}."))
+    .note(format!("A template's only escapes are `` \\` ``, `\\{{`, and `\\\\`. Any other backslash is kept, because the language of a labelled template has its own escapes, such as `\\d` in a `regex` template. A string's `'\\{letter}'` is {meant}."))
 }
 
 /// L0007: `x[k]` where the elements themselves can be `null`.
@@ -137,8 +137,8 @@ pub(crate) fn nullable_index(
         "`[ ]` gives `null` both for a missing entry and for an entry that is `null`",
     )
     .primary(span(file, at), format!("the entries are `{element}`"))
-    .note("`x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.")
-    .help(format!("use `{base}.lookup({key})`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is"))
+    .note("`x[k]` gives `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.")
+    .help(format!("use `{base}.lookup({key})`, which gives the entry, `null` or not, and fails with an error when there's no entry"))
 }
 
 /// L0009: `bytes.fromHex` on a literal that holds a character which is
@@ -173,7 +173,7 @@ pub(crate) fn hex_separators(file: FileId, inner: Range<usize>, text: &str) -> O
         format!("`bytes.fromHex('{text}')` always fails: `{found}` isn't a hex digit"),
     )
     .primary(at, "not a hex digit")
-    .note("`fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.");
+    .note("`fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so if `fromHex` took any separator, it would silently turn `10.0.0.1` into three bytes.");
     Some(if address {
         diagnostic.help(format!(
             "if this is an IP address, read it as one: `IpAddress.parse('{text}')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as"
@@ -302,6 +302,6 @@ pub(crate) fn record_equality(
         format!("`{op}` compares every field these values hold, not only the ones `{ty}` lists"),
     )
     .primary(span(file, side), format!("this is `{ty}`, which a value with more fields fits"))
-    .note(format!("`{op}` compares the type a value was made as and every field it holds, and a value held as a record type written in braces may hold fields that type doesn't list."))
+    .note(format!("`{op}` compares the type each value was made as, and every field it holds. A value held as a record type written in braces may hold fields that the type doesn't list."))
     .help(help)
 }

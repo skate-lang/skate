@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "other languages' names for an item's index point at `enumerate()`, and `enumerate` on a `Map`, a `Set` or an `Iterator` says what it has instead"
 ---
-error[E0325]: `string[]` has no field, property or function `withIndex`
+error[E0325]: `string[]` has no field, property, or function `withIndex`
    ╭▸ src/index.sk8:14:30
    │
 14 │     constant indexed = lines.withIndex();
@@ -16,7 +16,7 @@ help: use `enumerate`
 14 +     constant indexed = lines.enumerate();
    ╰╴
 
-error[E0325]: `string[]` has no field, property or function `entries`
+error[E0325]: `string[]` has no field, property, or function `entries`
    ╭▸ src/index.sk8:15:30
    │
 15 │     constant entries = lines.entries();
@@ -30,7 +30,7 @@ help: use `enumerate`
 15 +     constant entries = lines.enumerate();
    ╰╴
 
-error[E0325]: `string[]` has no field, property or function `forEachIndexed`
+error[E0325]: `string[]` has no field, property, or function `forEachIndexed`
    ╭▸ src/index.sk8:16:27
    │
 16 │     constant each = lines.forEachIndexed();
@@ -40,7 +40,7 @@ error[E0325]: `string[]` has no field, property or function `forEachIndexed`
    ├ note: Skate goes through an array with a `for` loop, and `enumerate()` gives each item's index.
    ╰ help: loop over it: `for (constant { index, item } in items.enumerate()) { … }`
 
-error[E0325]: `Map<string, integer>` has no field, property or function `enumerate`
+error[E0325]: `Map<string, integer>` has no field, property, or function `enumerate`
    ╭▸ src/index.sk8:17:30
    │
 17 │     constant priced = prices.enumerate();
@@ -50,7 +50,7 @@ error[E0325]: `Map<string, integer>` has no field, property or function `enumera
    ├ note: A `Map`'s entries already come as `{ key, value }` records, and a `Map` has keys, not indexes.
    ╰ help: loop over its entries: `for (constant { key, value } in map)`
 
-error[E0325]: `Set<string>` has no field, property or function `enumerate`
+error[E0325]: `Set<string>` has no field, property, or function `enumerate`
    ╭▸ src/index.sk8:18:28
    │
 18 │     constant tagged = tags.enumerate();
@@ -60,12 +60,12 @@ error[E0325]: `Set<string>` has no field, property or function `enumerate`
    ├ note: Only an array has indexes: a `Set`'s items have no positions to number.
    ╰ help: make an array of its items first: `set.values.toArray().enumerate()`
 
-error[E0325]: `Iterator<string>` has no field, property or function `enumerate`
+error[E0325]: `Iterator<string>` has no field, property, or function `enumerate`
    ╭▸ src/index.sk8:19:34
    │
 19 │     constant keyed = prices.keys.enumerate();
    │                                  ━━━━━━━━━ not a member of `Iterator<string>`
    │
    ├ note: What `Iterator<string>` has: `toArray`.
-   ├ note: An `Iterator`'s items get their count from `enumerate()` once iterators have `map` and `filter`; until then, only an array has it.
+   ├ note: Only an array has `enumerate()` for now. An `Iterator` gets it once iterators have `map` and `filter`.
    ╰ help: make an array of the items first: `items.toArray().enumerate()`

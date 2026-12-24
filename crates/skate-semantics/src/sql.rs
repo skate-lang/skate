@@ -435,7 +435,7 @@ impl Tokenizer {
                         format!("`${word}` in a SQL template"),
                         loc,
                         "a parameter marker",
-                        "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                        "Values go in interpolations, and each is bound as a parameter for you. The template's own text can't name parameters.",
                         Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                         None,
                     );
@@ -486,7 +486,7 @@ impl Tokenizer {
                     "`?` in a SQL template".into(),
                     loc,
                     "a parameter marker",
-                    "Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.",
+                    "Values go in interpolations, and each is bound as a parameter for you. The template's own text can't name parameters.",
                     Some("put the value in an interpolation: `WHERE id = {id}`".into()),
                     None,
                 );

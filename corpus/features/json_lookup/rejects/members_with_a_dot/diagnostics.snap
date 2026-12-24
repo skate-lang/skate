@@ -8,7 +8,7 @@ error[E0325]: `Json` has no member `user`: a JSON member is looked up with `[ ]`
 10 │     constant user = payload.user;
    │                             ━━━━ not a member of `Json`
    │
-   ╰ note: `payload` is a `Json`, any JSON value, so which members it has isn't known until the program runs. `[ ]` gives a member as `Json | null`.
+   ╰ note: `payload` is a `Json`, which can be any JSON value, so its members aren't known until the program runs. `[ ]` gives a member as `Json | null`.
 help: write `payload['user']`
    ╭╴
 10 -     constant user = payload.user;
@@ -34,7 +34,7 @@ error[E0325]: `Json` has no function `asString`: a JSON value is read with `read
 14 │     constant name = payload['name']?.asString() ?? 'none';
    │                                      ━━━━━━━━ not a member of `Json`
    │
-   ╰ note: `readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])` or a type of your own.
+   ╰ note: `readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])`, or a type of your own.
 help: write `payload['name']?.readAs(string)` (`skate check --write` can apply this)
    ╭╴
 14 -     constant name = payload['name']?.asString() ?? 'none';

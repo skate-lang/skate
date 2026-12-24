@@ -8,7 +8,7 @@ error[E0347]: Skate has no `/=`
 11 │     count /= 2;
    │     ━━━━━━━━━━━ `/=` on `integer`
    │
-   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+   ╰ note: `+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.
 help: divide and assign: `count = count.divideWhole(2)`
    ╭╴
 11 -     count /= 2;
@@ -21,7 +21,7 @@ error[E0347]: Skate has no `/=`
 17 │     count /= 2;
    │     ━━━━━━━━━━━ `/=` on `u8`
    │
-   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+   ╰ note: `+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.
 help: divide and assign: `count = try u8(count / 2)`
    ╭╴
 17 -     count /= 2;
@@ -34,7 +34,7 @@ error[E0347]: Skate has no `/=`
 23 │     amount /= 2.0;
    │     ━━━━━━━━━━━━━━ `/=` on `decimal`
    │
-   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+   ╰ note: `+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.
 help: divide and assign: `amount = amount / 2.0`
    ╭╴
 23 -     amount /= 2.0;
@@ -47,7 +47,7 @@ error[E0347]: Skate has no `/=`
 29 │     ratio /= 2.0;
    │     ━━━━━━━━━━━━━ `/=` on `float`
    │
-   ╰ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
+   ╰ note: `+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.
 help: divide and assign: `ratio = ratio / 2.0`
    ╭╴
 29 -     ratio /= 2.0;
@@ -60,6 +60,6 @@ error[E0347]: Skate has no `/=`
 35 │     counts[0] /= 2;
    │     ━━━━━━━━━━━━━━━ `/=` on `integer`
    │
-   ├ note: `+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.
-   ├ note: Reading the element back gives `integer | null`, since an element may be absent, so the rewrite has to say what an absent one divides to.
+   ├ note: `+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.
+   ├ note: Reading the element gives `integer | null`, since the element may be absent. So the new code has to say what to use in that case.
    ╰ help: divide and assign: `x = x.divideWhole(2)` for whole numbers, `x = x / 2` for a `decimal` or `float`

@@ -25,7 +25,7 @@ error[E0304]: expected `Entity`, found `Pet`
    │
    ├ note: `Pet` and `Entity` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
    ├ help: return an `Entity` here, built with `Entity({ … })`
-   ╰ help: or, if every `Pet` should count as an `Entity`, declare it so: `type Pet extends Entity = { … };`
+   ╰ help: or, if every `Pet` is also an `Entity`, declare that: `type Pet extends Entity = { … };`
 
 error[E0304]: expected `string[]`, found `string`
    ╭▸ src/index.sk8:12:47
@@ -60,7 +60,7 @@ error[E0304]: expected `integer`, found `integer[]`
    │                                           the return type is `integer`
    │
    ├ note: This is a whole list, and one `integer` is expected.
-   ├ help: take one item, deciding what happens if it isn't there: `counts[0] ?? …`
+   ├ help: take one item, and say what to use if it isn't there: `counts[0] ?? …`
    ╰ help: or change the return type to `integer[]`
 
 error[E0304]: expected `string`, found `boolean`
@@ -104,7 +104,7 @@ error[E0304]: expected `Token`, found `string`
    │                                       │
    │                                       the return type is `Token`
    │
-   ├ note: `Token` is an opaque type: only the file that declares it can make one directly, so that every `Token` went through its own functions.
+   ├ note: `Token` is an opaque type: only the file that declares it can make one directly. So every `Token` comes from that file's own code.
    ╰ help: make one with `Token`'s own functions, such as `Token.parse(…)` if it has one; in its own file, `Token(value)` works
 
 error[E0304]: expected `User`, found `Entity`

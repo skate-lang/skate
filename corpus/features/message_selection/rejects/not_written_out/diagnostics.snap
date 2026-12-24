@@ -8,7 +8,7 @@ error[E0756]: this needs `default`, a language tag in quotes, written out here
 9 │ constant byName = Translator.create(english, ['en']);
   │                                     ━━━━━━━ not written out
   │
-  ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type, so the compiler has to see them in the call.
+  ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type. So the compiler has to see them in the call.
   ╰ help: write the value itself in the call: `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`
 
 error[E0756]: this needs `fallback`, a record of language tags in quotes, written out here
@@ -17,7 +17,7 @@ error[E0756]: this needs `fallback`, a record of language tags in quotes, writte
 10 │ constant listed = Translator.create('en', ['en'], { gsw: english });
    │                                                   ━━━━━━━━━━━━━━━━ not written out
    │
-   ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type, so the compiler has to see them in the call.
+   ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type. So the compiler has to see them in the call.
    ╰ help: write the value itself in the call: `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`
 
 error[E0756]: this needs the prefix of the catalogs' names, in quotes, written out here
@@ -26,7 +26,7 @@ error[E0756]: this needs the prefix of the catalogs' names, in quotes, written o
 11 │ constant fromName = Translator.create('en', ['en']).addMessages(prefix);
    │                                                                 ━━━━━━ not written out
    │
-   ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type, so the compiler has to see them in the call.
+   ├ note: A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type. So the compiler has to see them in the call.
    ╰ help: write the value itself in the call: `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`
 
 error[E0756]: `Translator.create` can only be called, with its languages written out
@@ -38,11 +38,11 @@ error[E0756]: `Translator.create` can only be called, with its languages written
    ├ note: A translator's languages are read when the program is compiled, so the compiler has to see them in each call.
    ╰ help: call it where the translator is built: `Translator.create('en', ['en', 'fr'])`
 
-error[E0756]: `addMessages` needs the translator it adds to built where the compiler can see it
+error[E0756]: the compiler can't see how the translator that `addMessages` adds to is built
    ╭▸ src/index.sk8:18:5
    │
 18 │     translator.addMessages('i18n/pages');
    │     ━━━━━━━━━━ not a `Translator.create(…)` chain
    │
-   ├ note: The messages are read when the program is compiled, and their types depend on which languages are complete, so `addMessages` is called on `Translator.create(…)`, on another `addMessages`, or on a constant holding one.
+   ├ note: The messages are read when the program is compiled, and their types depend on which languages are complete. So call `addMessages` on `Translator.create(…)`, on another `addMessages`, or on a constant holding one.
    ╰ help: build the translator once, as a top-level constant: `constant translator = Translator.create('en', ['en']).addMessages('i18n/pages');`

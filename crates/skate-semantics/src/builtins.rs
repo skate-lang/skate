@@ -116,7 +116,7 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "ord" | "mb_ord" | "codePointAt" | "charCodeAt" => (
-            "A character's Unicode code point is one of `text.toCodePoints()`, which gives every character's, in order.",
+            "A character's Unicode code point is one of `text.toCodePoints()`, which gives the code point of every character, in order.",
             None,
         ),
         // Hexadecimal: on the integer, as on `bytes`.
@@ -125,16 +125,16 @@ pub fn foreign(name: &str) -> Option<Foreign> {
             None,
         ),
         "parseInt" | "hexdec" | "intval" => (
-            "Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number: `integer.parse(text)` for decimal digits, `integer.fromHex(text)` for hexadecimal.",
+            "The number's type reads a number from text, and it returns a `Result`, since the text may not be a number: `integer.parse(text)` for decimal digits, `integer.fromHex(text)` for hexadecimal.",
             None,
         ),
         // Digests: one `hash` with the algorithm named, in `@skate.crypto`.
         "md5" | "MD5" | "md5sum" => (
-            "Skate has no MD5: it's broken for anything an attacker can touch. For a checksum or fingerprint, `hash(data, 'sha512')` from `@skate.crypto`.",
+            "Skate has no MD5: it isn't safe for anything an attacker can change. For a checksum or fingerprint, use `hash(data, 'sha512')` from `@skate.crypto`.",
             None,
         ),
         "sha1" | "SHA1" => (
-            "SHA-1 alone isn't provided: collisions have been found. `hash(data, 'sha512')` from `@skate.crypto` is the digest; HMAC-SHA-1, which is still sound, is `computeHmac(key, data, 'sha1')`, for authenticator codes (`Totp`).",
+            "Skate has no plain SHA-1, because collisions have been found. For a digest, use `hash(data, 'sha512')` from `@skate.crypto`. HMAC-SHA-1 is still safe: `computeHmac(key, data, 'sha1')`, for authenticator codes (`Totp`).",
             None,
         ),
         "sha256" | "sha512" | "sha384" | "SHA256" | "SHA512" | "createHash" | "hashlib" => (
@@ -233,11 +233,11 @@ pub fn foreign_literal(
         // Renamed, as names are: a program written before is an edit
         // from working.
         ("WriteMode", "truncate") => (
-            "`'truncate'` is now `'replace'`, which writes a new file and puts it in place whole when it's closed, so a reader never sees it empty or half-written.",
+            "`'truncate'` is now `'replace'`. It writes a new file, and puts the whole file in place when it's closed, so a reader never sees it empty or half-written.",
             Some("'replace'"),
         ),
         ("CompressionLevel", number) if number.bytes().all(|b| b.is_ascii_digit()) => (
-            "A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.",
+            "A number would mean something different in each format: gzip's levels run from 1 to 9, and zstd's from 1 to 22.",
             Some(match number.parse::<u32>().unwrap_or(u32::MAX) {
                 0..=2 => "'fastest'",
                 3..=6 => "'balanced'",
@@ -291,7 +291,7 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         // An `Iterator` has no index and no length; its count comes
         // with its lazy `map` and `filter`.
         (Iterator, "enumerate") => instead(
-            "An `Iterator`'s items get their count from `enumerate()` once iterators have `map` and `filter`; until then, only an array has it.",
+            "Only an array has `enumerate()` for now. An `Iterator` gets it once iterators have `map` and `filter`.",
             "make an array of the items first: `items.toArray().enumerate()`",
         ),
         (Iterator, _) => return None,
@@ -312,7 +312,7 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
             "loop over it: `for (constant { index, item } in items.enumerate()) { … }`",
         ),
         (_, "len" | "size" | "count") => renamed(
-            "How many is `length`, on text, arrays, `Map`s and `Set`s alike.",
+            "The length of a text, an array, a `Map`, or a `Set` is `length`.",
             "length",
         ),
         (Text, "toUpper" | "upper" | "upcase" | "toUppercase") => {
@@ -324,15 +324,15 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         (Text, "strip") => renamed("Whitespace is trimmed with `trim`.", "trim"),
         (Text, "includes") => renamed("Text is searched with `contains`.", "contains"),
         (Text, "toInt" | "parseInt" | "toInteger" | "toNumber") => instead(
-            "Text is read as a number on the number's type, as `Timestamp.parse` reads a time, and it returns a `Result`, since the text may not be a number.",
+            "The number's type reads a number from text, as `Timestamp.parse` reads a time. It returns a `Result`, since the text may not be a number.",
             "write `integer.parse(text)`, `integer.fromHex(text)` for hexadecimal, or `decimal.parse(text)` for a decimal",
         ),
         (Text, "toDecimal" | "parseFloat" | "toFloat") => instead(
-            "Text is read as a number on the number's type, and it returns a `Result`, since the text may not be a number.",
+            "The number's type reads a number from text, and it returns a `Result`, since the text may not be a number.",
             "write `decimal.parse(text)`, or `integer.parse(text)` for a whole number",
         ),
         (Text, "codePointAt" | "charCodeAt" | "codePoints" | "ord") => instead(
-            "A character's Unicode code point is one of `toCodePoints()`, which gives every character's, in order.",
+            "A character's Unicode code point is one of `toCodePoints()`, which gives the code point of every character, in order.",
             "write `text.toCodePoints()`, and index it for one character's: `text.toCodePoints()[0]`",
         ),
         (Map | Set, "contains" | "includes" | "containsKey" | "hasKey") => {
@@ -355,10 +355,10 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
             "read the item with `items[index]`, or with `items.lookup(index)` for a `Result` when it may be missing",
         ),
         (Array, "contains" | "includes") => {
-            renamed("Arrays, `Map`s and `Set`s are searched with `has`.", "has")
+            renamed("Arrays, `Map`s, and `Set`s are searched with `has`.", "has")
         }
         (Array, "toSorted" | "sorted") => renamed(
-            "An array is sorted with `sort`, which gives the items in order as a new array and leaves the one it reads alone.",
+            "An array is sorted with `sort`, which returns a new array with the items in order, and doesn't change the original.",
             "sort",
         ),
         (Array, "unshift" | "prepend") => instead(
@@ -367,7 +367,7 @@ pub fn foreign_member(collection: Collection, name: &str) -> Option<ForeignMembe
         ),
         (Array, "splice") => instead(
             "Arrays have no `splice`: `remove` takes one item out, `insert` adds one, and `slice` copies a range.",
-            "use `items.remove(index)`, `items.insert(index, item)` or `items.slice(start, end)`",
+            "use `items.remove(index)`, `items.insert(index, item)`, or `items.slice(start, end)`",
         ),
         (Text | Array, "isEmpty") => instead(
             "There's no `isEmpty`: an empty text or array has length 0.",
@@ -435,7 +435,7 @@ const RENAMED_TYPES: &[(&str, &str, &str, &str)] = &[
 ];
 
 /// Why `OpenError` and `RemoveError` became one type.
-const ONE_FILE_ERROR: &str = "one error type for every function that works on a path, whose `problem` says which kind of trouble it met";
+const ONE_FILE_ERROR: &str = "the one error type for every function that works on a path: its `problem` says what went wrong";
 
 /// What the type `old`, imported from `module`, is called now, and the
 /// note saying so.

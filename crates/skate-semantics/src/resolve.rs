@@ -648,7 +648,7 @@ impl Resolver<'_> {
             self.analysis.diagnostics.push(
                 diagnostic
                     .note("A bare name in a `match` arm is a type the value is tested against. To match anything, write `else =>`; to test a type and name the value, write `name: Type =>`.")
-                    .help("for any other value, write `else =>`; to use the value itself in the arm, refer to the `match`'s subject"),
+                    .help("for any other value, write `else =>`. To use the value itself in the arm, refer to the `match`'s subject"),
             );
             return;
         }

@@ -11,7 +11,7 @@ error[E0215]: `Label` holds a field named `text`, so this property can't be name
 16 │ export property text = (self: Label): string => self.text;
    │                 ━━━━ a property with the same name as the field
    │
-   ├ note: In this file, `.` on a `Label` reaches the fields it holds as well as its members, so `self.text` would have two meanings here, and the field's would be hidden everywhere else. One name for both is a trap, so the field needs another.
+   ├ note: In this file, `.` on a `Label` reaches the fields it holds as well as its members, so `self.text` would have two meanings here, and the field's would be hidden everywhere else. One name for both would mislead a reader, so the field needs another name.
    ╰ help: rename the field in `LabelData`, such as `storedText`: the property keeps the name `text`, so code outside this file doesn't change; the property then reads it as `self.storedText`
 
 error[E0215]: `Label` holds a field named `size`, so this self function can't be named `size` too
@@ -23,5 +23,5 @@ error[E0215]: `Label` holds a field named `size`, so this self function can't be
 20 │ export constant size = (self: Label): integer => {
    │                 ━━━━ a self function with the same name as the field
    │
-   ├ note: In this file, `.` on a `Label` reaches the fields it holds as well as its members, so `self.size` would have two meanings here, and the field's would be hidden everywhere else. One name for both is a trap, so the field needs another.
+   ├ note: In this file, `.` on a `Label` reaches the fields it holds as well as its members, so `self.size` would have two meanings here, and the field's would be hidden everywhere else. One name for both would mislead a reader, so the field needs another name.
    ╰ help: rename the field in `LabelData`, such as `storedSize`: the self function keeps the name `size`, so code outside this file doesn't change; the self function then reads it as `self.storedSize`

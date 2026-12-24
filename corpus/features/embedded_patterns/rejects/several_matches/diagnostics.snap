@@ -8,5 +8,5 @@ error[E0767]: `assets/app.*.css` matches 2 files, and `embedFile` takes exactly 
 8 │ constant styles = embedFile('assets/app.*.css');
   │                             ━━━━━━━━━━━━━━━━━━ matches `assets/app.111aaa.css` and `assets/app.222bbb.css`
   │
-  ├ note: A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, neither matches a name starting with `.`, and the pattern must match exactly one file.
-  ╰ help: a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: `embedFile('assets/app.222bbb.css')`. If the code wants them all, embed them with `embedFiles('assets/app.*.css')`, imported from `@skate.embed`
+  ├ note: A pattern names one file whose name changes with each build, such as `app.3f9a1c.css`, and it must match exactly one file. `*` stands for any characters within one part of the path, never `/`, and `**` stands for any number of folders. Neither matches a name starting with `.`.
+  ╰ help: a file from a previous build may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: `embedFile('assets/app.222bbb.css')`. If the code wants them all, embed them with `embedFiles('assets/app.*.css')`, imported from `@skate.embed`

@@ -252,7 +252,7 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(
                     Diagnostic::error("E0691", format!("`{}`'s `{}` doesn't fit `:{}`", shown, param.name, param.name))
                         .primary(span(file, at.clone()), why.clone())
-                        .note("A repeated parameter (`:tag+`, `:tag*`) gives every segment it matched, and an optional one (`:slug?`, or one in an optional group) may match nothing, which leaves its field to take its default.")
+                        .note("A repeated parameter (`:tag+`, `:tag*`) gives every segment it matched. An optional one (`:slug?`, or one in an optional group) may match nothing, and its field then takes its default.")
                         .help(why),
                 );
             }
@@ -359,7 +359,7 @@ impl Checker<'_> {
         inner: Option<usize>,
     ) -> Diagnostic {
         let file = self.file();
-        let note = "A prefix is the fixed start of every path in the group: it starts with `/`, doesn't end with one, and has no `:name`, `*` or `{…}`, since each route's parameters are checked where the route is added.";
+        let note = "A prefix is the fixed start of every path in the group. It starts with `/`, doesn't end with one, and has no `:name`, `*`, or `{…}`, since each route's parameters are checked where the route is added.";
         // The `, prefix = …` argument, from the comma before it.
         let whole_argument = || {
             let argument = node

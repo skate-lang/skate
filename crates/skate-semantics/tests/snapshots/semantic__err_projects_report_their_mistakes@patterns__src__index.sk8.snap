@@ -73,7 +73,7 @@ error[E0509]: type arguments of `Page` can't be checked at run time
 25 │ constant arguments = (page: Page<Person> | Card): boolean => page is Page<Person>;
    │                                                                      ━━━━━━━━━━━━ tests a type argument
    │
-   ├ note: A value carries the type it was built as, `Page`, but not the types its type variables stood for, so a test can tell `Page` from other types, not one `Page<…>` from another.
+   ├ note: A value carries the type it was built as, `Page`, but not the types its type variables stood for. So a test can tell `Page` from other types, but not one `Page<…>` from another.
    ╰ help: test for `Page` without arguments where the value's type says which `Page` it is
 
 error[E0508]: a name can't be bound here
@@ -82,7 +82,7 @@ error[E0508]: a name can't be bound here
 28 │     if (payment is card: Card || payment is Transfer) {
    │                    ━━━━━━━━━━ binds a name
    │
-   ├ note: A name bound with `is` is given its value when the test passes; under `||`, the other side may be what made the condition true, so the name might have no value.
+   ├ note: A name bound with `is` is given its value when the test passes. Under `||`, the other side can make the condition true when this test fails, so the name might have no value.
    ╰ help: bind it in an `if` or `while` condition (joined with `&&`), or use `match` with an arm `name: Type => …`
 
 error[E0206]: unknown name `other`
@@ -92,7 +92,7 @@ error[E0206]: unknown name `other`
    │     ━━━━━ not declared or imported
    │
    ├ note: A bare name in a `match` arm is a type the value is tested against. To match anything, write `else =>`; to test a type and name the value, write `name: Type =>`.
-   ╰ help: for any other value, write `else =>`; to use the value itself in the arm, refer to the `match`'s subject
+   ╰ help: for any other value, write `else =>`. To use the value itself in the arm, refer to the `match`'s subject
 
 error[E0507]: a value of `'a' | 'b'` is never `'z'`
    ╭▸ src/index.sk8:44:5

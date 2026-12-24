@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a `fallback` map whose entries lead back to where they started is refused, naming the circle"
 ---
-error[E0758]: `fallback` goes round in a circle: de → fr → de
+error[E0758]: the entries of `fallback` form a cycle: de → fr → de
    ╭▸ src/index.sk8:10:5
    │
 10 │     { de: 'fr', fr: 'de' },
    │     ━━━━━━━━━━━━━━━━━━━━━━ these entries lead back to where they start
    │
-   ├ note: Each fallback entry names where a language's gaps are filled from, and every chain has to end, at the default language if nowhere else.
+   ├ note: Each fallback entry names where a language's gaps are filled from. Every chain of entries has to end, at the default language if not before.
    ╰ help: remove one of the entries, or point it at a complete language: `de: 'en'`

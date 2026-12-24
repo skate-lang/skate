@@ -8,7 +8,7 @@ error[E0659]: `<link href>` needs a `ResourceUrl`, not `string`
 7 │ constant linked = (address: string): Html => html`<link href="{address}" />`;
   │                                                                ━━━━━━━ `string` at the start of `href`
   │
-  ├ note: What starts `href` chooses the site `<link>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
-  ├ note: A `<link>` loads its `href` unless every word of its `rel`, written in the template in lowercase, names an address: `canonical`, `alternate`, `prev`, `next`, `author`, `license` or `me`.
-  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(address)` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else
+  ├ note: The start of `href` chooses the site that `<link>` loads from, and what it loads runs as part of this site. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`.
+  ├ note: A `<link>` loads its `href` unless every word of its `rel`, written in the template in lowercase, names an address: `canonical`, `alternate`, `prev`, `next`, `author`, `license`, or `me`.
+  ├ help: make one where the URL is chosen, with `ResourceUrl.fromString(address)` (`import @skate.html [ResourceUrl];`), and pass that. `ResourceUrl.fromString` fails if the URL is on any other site
   ╰ help: or, if the link only names an address, say so in its `rel`, `rel="canonical"`: then `href` takes a `string`, as `<a href>` does

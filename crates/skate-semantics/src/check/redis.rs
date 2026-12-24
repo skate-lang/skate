@@ -128,7 +128,7 @@ fn connection_command(name: &str) -> Option<(&'static str, &'static str)> {
         ),
         "MULTI" | "EXEC" | "DISCARD" => (
             "a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it",
-            "send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`",
+            "send the commands together with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`",
         ),
         "WATCH" => (
             "it marks keys on the connection until a transaction ends, and the connection goes on to other requests",
@@ -289,7 +289,7 @@ impl Checker<'_> {
                 problems.push(
                     Diagnostic::error("E0695", format!("this `{quote}` is never closed"))
                         .primary(span(file, word.start..word.start + 1), "opens an argument")
-                        .note("Quotes make one argument of the text between them, so each one that opens a word closes it.")
+                        .note("Quotes make the text between them one argument, so each opening quote needs a closing one.")
                         .suggest(
                             "close it where the argument ends: here, at the end of the command",
                             [Edit::insert(span(file, word.end..word.end), quote.to_string())],
@@ -382,7 +382,7 @@ impl Checker<'_> {
                             format!("a command has no placeholders: `{{${name}}}` can't be filled in"),
                         )
                         .primary(span(file, trimmed_range(child)), "a placeholder")
-                        .note("A `redis` template is finished when it's written: its interpolations put their values in as it runs, and nothing is filled in later.")
+                        .note("Nothing is filled in later in a `redis` template: its interpolations put their values in when it runs.")
                         .suggest(
                             format!("put the value in an interpolation, `{{{name}}}`"),
                             [Edit::replace(span(file, trimmed_range(child)), format!("{{{name}}}"))],
@@ -428,7 +428,7 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(
                 Diagnostic::error("E0697", "a command needs its name")
                     .primary(span(file, trimmed_range(node)), "an empty command")
-                    .note("A command starts with the name of what Redis is to do, as every page of Redis's documentation writes it.")
+                    .note("A command starts with its name, as in Redis's documentation.")
                     .help("write the command, such as `` redis`PING` ``"),
             );
             return self.error_expr(node);
@@ -663,7 +663,7 @@ impl Checker<'_> {
         match refusal {
             Refusal::Boolean => Diagnostic::error("E0698", headline("a `boolean`"))
                 .primary(span(file, at.clone()), label)
-                .note("A command's arguments are text, numbers and bytes. Redis says yes or no with `1` and `0`, or with a word such as `NX`, and which one a command wants is on its page in Redis's documentation.")
+                .note("A command's arguments are text, numbers, and bytes. Redis says yes or no with `1` and `0`, or with a word such as `NX`. The command's page in Redis's documentation says which one it takes.")
                 .suggest(
                     "send `1` or `0`",
                     [Edit::replace(span(file, at), format!("{{({written}) ? 1 : 0}}"))],
@@ -681,7 +681,7 @@ impl Checker<'_> {
                 let rest = self.sig.types.union(rest);
                 let diagnostic = Diagnostic::error("E0698", headline("`null`"))
                     .primary(span(file, at.clone()), label)
-                    .note("Every argument is sent, and Redis has no form for a missing one: a command that might not need this argument is written without it when there's nothing to send.");
+                    .note("Every argument is sent, and Redis has no way to write a missing one. So when there's nothing to send, the command is written without this argument.");
                 let instead = match self.held(rest) {
                     Held::Text => Some("''"),
                     Held::Whole => Some("0"),
@@ -727,7 +727,7 @@ impl Checker<'_> {
             Refusal::Record => {
                 let diagnostic = Diagnostic::error("E0698", headline("a record"))
                     .primary(span(file, at.clone()), label)
-                    .note("A command's arguments are text, numbers and bytes, so a record is sent field by field, each after its name, as `HSET` takes them.");
+                    .note("A command's arguments are text, numbers, and bytes, so a record is sent field by field, each after its name, as `HSET` takes them.");
                 let fields = self.sig.types.fields(value.ty).unwrap_or_default();
                 let simple = !fields.is_empty()
                     && written.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
@@ -748,7 +748,7 @@ impl Checker<'_> {
             }
             Refusal::Map => Diagnostic::error("E0698", headline("a `Map`"))
                 .primary(span(file, at), label)
-                .note("A command's arguments are text, numbers and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.")
+                .note("A command's arguments are text, numbers, and bytes, so a map is sent entry by entry, each key before its value, as `HSET` takes them.")
                 .help(format!("send each entry you mean as a key and its value, as `` redis`HSET counts {{key}} {{value}}` `` sends one, with `{written}`'s key and value in those interpolations")),
             Refusal::Other => Diagnostic::error("E0698", format!("a command has no form for `{shown}`"))
                 .primary(span(file, at), label)
@@ -975,7 +975,7 @@ impl Checker<'_> {
                         )
                         .primary(span(file, at.clone()), format!("no field of `{shown}` has this name"))
                         .secondary(span(file, type_at.clone()), format!("has {has}"))
-                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field and every field a command."))
+                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field, and every field needs a command."))
                         .help(format!("add a field named `{name}` to `{shown}`, with the type to read this command's reply as, or remove this command")),
                     );
                 }
@@ -997,7 +997,7 @@ impl Checker<'_> {
                         )
                         .primary(span(file, named.literal.clone()), format!("names only {given}"))
                         .secondary(span(file, type_at.clone()), format!("has {has}"))
-                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field and every field a command."))
+                        .note(format!("Each command's reply is read into the field of `{shown}` with the command's name, so every command needs a field, and every field needs a command."))
                         .help(format!("add a command named `{}`, or remove `{}` from `{shown}`", field.name, field.name)),
                     );
                 }
@@ -1017,7 +1017,7 @@ impl Checker<'_> {
                 )
                 .primary(span(file, named.literal.clone()), "named commands")
                 .secondary(span(file, type_at.clone()), what)
-                .note("Replies come back in the shape the commands went in: named commands fill a record's fields, and an array of commands fills an array.");
+                .note("The replies have the same shape as the commands: named commands fill a record's fields, and an array of commands fills an array.");
                 diagnostic = if commands_text.len() == named.names.len()
                     && !commands_text.is_empty()
                 {
@@ -1136,7 +1136,7 @@ fn report_interpolation_in_quotes(
         format!("`{whole}` puts an interpolation inside quotes"),
     )
     .primary(span(file, word.start..word.end), "an interpolation in quotes")
-    .note(format!("An interpolation is already one argument, whatever it holds, so it needs no quotes; `{quote}…{quote}` is for literal text with spaces."));
+    .note(format!("An interpolation is already one argument, whatever it holds, so it needs no quotes. `{quote}…{quote}` is for literal text with spaces."));
     let lone = matches!(word.bits.as_slice(), [Bit::Interpolation(_)]);
     if lone {
         diagnostic.suggest(
@@ -1181,7 +1181,7 @@ fn quote_in_word(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0695", "a quote inside a word")
         .primary(span(file, at), "not at the start of an argument")
-        .note("A quote starts a whole argument of literal text, so it can only open a word; inside one it's part of the word's text.");
+        .note("A quote starts a whole argument of literal text, so it can only open a word. Inside a word, it would be part of the word's text.");
     let whole = source_of(word.start..word.end);
     let interpolations = word.bits.iter().any(|b| matches!(b, Bit::Interpolation(_)));
     let other = if whole.contains('"') { '\'' } else { '"' };
@@ -1210,7 +1210,7 @@ fn name_not_written(file: FileId, at: Range<usize>, what: &str) -> Diagnostic {
     Diagnostic::error("E0697", format!("{what} must be written out"))
         .primary(span(file, at), "an interpolation, not a name")
         .note("The name says what the command does, so it's checked here: a command that would change the connection for other requests is refused before it runs.")
-        .help("write the name, as in `` redis`GET {key}` ``; to choose between commands, write a template for each and choose between those")
+        .help("write the name, as in `` redis`GET {key}` ``. To choose between commands, write a template for each and choose between those")
 }
 
 /// E0696: a command that changes the connection.
@@ -1223,7 +1223,7 @@ fn connection_changed(
 ) -> Diagnostic {
     Diagnostic::error("E0696", format!("`{name}` can't be sent as a command: {why}"))
         .primary(span(file, at), "changes the connection")
-        .note("A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.")
+        .note("A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.")
         .help(what.to_string())
 }
 

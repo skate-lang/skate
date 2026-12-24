@@ -9,5 +9,5 @@ error[E0725]: the server no longer calls `main`: it reads `app`
 9 │ export constant main = (
   │                 ━━━━ the server used to call this for each request
   │
-  ├ note: A web program exports an `Application` named `app`: the context every request is given, and the function that answers one. Run `skate explain E0725` for the whole change.
+  ├ note: A web program exports an `Application` named `app`. It holds the context every request is given, and the function that answers each one. Run `skate explain E0725` for the whole change.
   ╰ help: serve it from an application: add `export constant app = Application.create(onRequest = (request, response) => main(request, response).catch((error) => ok(response.answer(error))));`, and `Application` to what this file imports from `@skate.http`

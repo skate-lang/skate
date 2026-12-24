@@ -840,7 +840,7 @@ fn a_loop_destructuring_by_position_is_told_about_enumerate() {
         found,
         [
             (
-                "a `for` takes its items one at a time: for each item's index, loop over `lines.enumerate()`",
+                "a `for` takes its items one at a time: to get each item's index, loop over `lines.enumerate()`",
                 "write `for (constant { index as i, item as line } in lines.enumerate())`",
                 Some(
                     "for (constant { index as i, item as line } in lines.enumerate()) {"
@@ -848,14 +848,14 @@ fn a_loop_destructuring_by_position_is_told_about_enumerate() {
                 )
             ),
             (
-                "a `for` takes its items one at a time: for each item's index, loop over `lines.slice(0, 1).enumerate()`",
+                "a `for` takes its items one at a time: to get each item's index, loop over `lines.slice(0, 1).enumerate()`",
                 "write `for (constant { index, item } in lines.slice(0, 1).enumerate())`",
                 Some(
                     "for (constant { index, item } in lines.slice(0, 1).enumerate()) {".to_string()
                 )
             ),
             (
-                "`string[]` has no length until it runs, so a `for` can't destructure it by position",
+                "the length of a `string[]` isn't known until the program runs, so a `for` can't destructure it by position",
                 "bind each item whole, `for (constant item in pairs)`, and test its shape inside the loop: `match (item) { [first, second, ...rest] => …, else => … }`",
                 None
             ),

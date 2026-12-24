@@ -343,7 +343,7 @@ fn a_file_that_does_not_parse_has_no_page() {
 fn a_broken_example_has_no_page() {
     assert_eq!(
         refuse("badge.draw();", "badge.drawIt();"),
-        r#"error[E0325]: `Badge` has no field, property or function `drawIt`
+        r#"error[E0325]: `Badge` has no field, property, or function `drawIt`
    ╭▸ tests/fixtures/badges.sk8:11:28
    │
 11 │ //! constant drawn = badge.drawIt();

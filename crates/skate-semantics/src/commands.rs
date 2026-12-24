@@ -16,7 +16,7 @@ use skate_diagnostics::{Applicability, Diagnostic, Edit, FileId, Span};
 
 /// What every message about a program says: the grant is of which
 /// program, never of what it does.
-pub const OUTSIDE: &str = "A program, once started, is outside every check Skate makes: it reads any file its user can and connects anywhere. The list governs which program runs, never what it does.";
+pub const OUTSIDE: &str = "Skate's checks don't cover a program once it's started: it can read any file its user can, and connect anywhere. The list controls which programs run, not what they do.";
 
 /// Each literal program against each profile's list, and each entry
 /// that's a shell. `file` is `skate.toml`'s id among the diagnostics'

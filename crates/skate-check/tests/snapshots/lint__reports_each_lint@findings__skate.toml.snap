@@ -67,7 +67,7 @@ warning[L0004]: this can fail with `ConnectError`, `QueryError`, `RowCountError`
 29 │         constant user = db.fetchOne(User, sql`SELECT name FROM users WHERE id = {id}`) ?? continue;
    │                                                                                        ━━━━━━━━━━━ every failure goes to `continue`
    │
-   ├ note: When a call can fail in several ways, they usually deserve different handling: a missing row isn't a broken database. `?? …` can't tell them apart.
+   ├ note: When a call can fail in several ways, each way usually needs its own handling: a missing row isn't the same problem as a broken database. `?? …` can't tell them apart.
    ╰ help: tell them apart with `.catch((error) => match (error) { … })`, so a failure you didn't expect isn't skipped silently
 
 warning[L0006]: the changes to `name` are lost
@@ -118,8 +118,8 @@ warning[L0007]: `[ ]` gives `null` both for a missing entry and for an entry tha
 52 │     return nicknames[who] ?? price;
    │            ━━━━━━━━━━━━━━ the entries are `string | null`
    │
-   ├ note: `x[k]` is the lenient read: `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.
-   ╰ help: use `nicknames.lookup(who)`, which fails with an error when there's no entry and gives the entry, `null` or not, when there is
+   ├ note: `x[k]` gives `null` when there's nothing at `k`. When the entries can be `null` themselves, the two cases look the same.
+   ╰ help: use `nicknames.lookup(who)`, which gives the entry, `null` or not, and fails with an error when there's no entry
 
 warning[L0009]: `bytes.fromHex('89:50:4e:47')` always fails: `:` isn't a hex digit
    ╭▸ src/index.sk8:58:59
@@ -127,7 +127,7 @@ warning[L0009]: `bytes.fromHex('89:50:4e:47')` always fails: `:` isn't a hex dig
 58 │ export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
    │                                                           ━ not a hex digit
    │
-   ╰ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ╰ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so if `fromHex` took any separator, it would silently turn `10.0.0.1` into three bytes.
 help: write the separators as spaces: `'89 50 4e 47'`
    ╭╴
 58 - export constant signature = (): bytes => bytes.fromHex('89:50:4e:47') ?? panic('a literal');
@@ -140,7 +140,7 @@ warning[L0009]: `bytes.fromHex('10.0.0.1')` always fails: `.` isn't a hex digit
 59 │ export constant gateway = (): bytes => bytes.fromHex('10.0.0.1') ?? panic('a literal');
    │                                                         ━ not a hex digit
    │
-   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so if `fromHex` took any separator, it would silently turn `10.0.0.1` into three bytes.
    ╰ help: if this is an IP address, read it as one: `IpAddress.parse('10.0.0.1')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as
 
 warning[L0009]: `bytes.fromHex('2001:db8::1')` always fails: `:` isn't a hex digit
@@ -149,7 +149,7 @@ warning[L0009]: `bytes.fromHex('2001:db8::1')` always fails: `:` isn't a hex dig
 60 │ export constant server = (): bytes => bytes.fromHex('2001:db8::1') ?? panic('a literal');
    │                                                          ━ not a hex digit
    │
-   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so if `fromHex` took any separator, it would silently turn `10.0.0.1` into three bytes.
    ╰ help: if this is an IP address, read it as one: `IpAddress.parse('2001:db8::1')`, after `import @skate.network [IpAddress];`, and its `bytes` are the 4 or 16 bytes it's sent as
 
 warning[L0009]: `bytes.fromHex('10.0.1')` always fails: `.` isn't a hex digit
@@ -158,7 +158,7 @@ warning[L0009]: `bytes.fromHex('10.0.1')` always fails: `.` isn't a hex digit
 61 │ export constant shortened = (): bytes => bytes.fromHex('10.0.1') ?? panic('a literal');
    │                                                           ━ not a hex digit
    │
-   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so a reader that took any separator would turn `10.0.0.1` into three bytes without complaining.
+   ├ note: `fromHex` reads pairs of hex digits, with ASCII whitespace allowed between bytes and nothing else. Every digit of an address is also a hex digit, so if `fromHex` took any separator, it would silently turn `10.0.0.1` into three bytes.
    ╰ help: if this is meant as an IP address, `IpAddress.parse` from `@skate.network` reads one: dotted numbers aren't hex
 
 warning[L0008]: `// allow L0002` needs a reason after a `:`, so the next reader knows why
@@ -256,7 +256,7 @@ warning[L0020]: the default for `size` does nothing in an `is` test
 139 │     value is { size: integer = 1 };
     │                              ━━━ never used
     │
-    ╰ note: A type test asks what a value already is, and builds nothing, so no field is left out to take a default. Defaults belong to a type that values are built or decoded as.
+    ╰ note: A type test asks what a value already is. It builds nothing, so it never uses a default. Defaults belong to a type that values are built or decoded as.
 help: remove the default (`skate check --write` can apply this)
     ╭╴
 139 -     value is { size: integer = 1 };
@@ -269,7 +269,7 @@ warning[L0021]: `==` compares every field these values hold, not only the ones `
 144 │ export constant isAnn = (user: { name: string }): boolean => user == { name: 'ann' };
     │                                                              ━━━━ this is `{ name: string }`, which a value with more fields fits
     │
-    ├ note: `==` compares the type a value was made as and every field it holds, and a value held as a record type written in braces may hold fields that type doesn't list.
+    ├ note: `==` compares the type each value was made as, and every field it holds. A value held as a record type written in braces may hold fields that the type doesn't list.
     ╰ help: compare the fields you mean, such as `user.name == 'ann'`, or convert both sides to a named type first
 
 warning[L0021]: `!=` compares every field these values hold, not only the ones `{ id: integer, name: string }` lists
@@ -278,7 +278,7 @@ warning[L0021]: `!=` compares every field these values hold, not only the ones `
 148 │ ): boolean => a != b;
     │               ━ this is `{ id: integer, name: string }`, which a value with more fields fits
     │
-    ├ note: `!=` compares the type a value was made as and every field it holds, and a value held as a record type written in braces may hold fields that type doesn't list.
+    ├ note: `!=` compares the type each value was made as, and every field it holds. A value held as a record type written in braces may hold fields that the type doesn't list.
     ╰ help: compare the fields you mean, such as `a.id != b.id`, or convert both sides to a named type first
 
 warning[L0022]: this test is always false: a `Card | Transfer` never has the fields of `{ last4: integer }`
@@ -296,13 +296,13 @@ warning[L0024]: `\n` in a text template is a backslash and `n`, not a line break
 160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
     │                                                          ━━ a backslash, then `n`
     │
-    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\n'` is a line break.
+    ╰ note: A template's only escapes are `` \` ``, `\{`, and `\\`. Any other backslash is kept, because the language of a labelled template has its own escapes, such as `\d` in a `regex` template. A string's `'\n'` is a line break.
 help: for a line break, write it in an interpolation: `{'\n'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}{'\n'}\tdone\r\\n`;
     ╰╴
-help: for the backslash, double it: `\\n`, which says so and silences this
+help: for the backslash, double it: `\\n`, which also removes this warning
     ╭╴
 160 │ export constant lines = (name: string): string => `{name}\\n\tdone\r\\n`;
     ╰╴                                                         +
@@ -313,13 +313,13 @@ warning[L0024]: `\t` in a text template is a backslash and `t`, not a tab
 160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
     │                                                            ━━ a backslash, then `t`
     │
-    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\t'` is a tab.
+    ╰ note: A template's only escapes are `` \` ``, `\{`, and `\\`. Any other backslash is kept, because the language of a labelled template has its own escapes, such as `\d` in a `regex` template. A string's `'\t'` is a tab.
 help: for a tab, write it in an interpolation: `{'\t'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}\n{'\t'}done\r\\n`;
     ╰╴
-help: for the backslash, double it: `\\t`, which says so and silences this
+help: for the backslash, double it: `\\t`, which also removes this warning
     ╭╴
 160 │ export constant lines = (name: string): string => `{name}\n\\tdone\r\\n`;
     ╰╴                                                           +
@@ -330,13 +330,13 @@ warning[L0024]: `\r` in a text template is a backslash and `r`, not a carriage r
 160 │ export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
     │                                                                  ━━ a backslash, then `r`
     │
-    ╰ note: A template's only escapes are `` \` ``, `\{` and `\\`: any other backslash is kept, because a labelled template's language reads its own, such as `\d` in a `regex` template. A string's `'\r'` is a carriage return.
+    ╰ note: A template's only escapes are `` \` ``, `\{`, and `\\`. Any other backslash is kept, because the language of a labelled template has its own escapes, such as `\d` in a `regex` template. A string's `'\r'` is a carriage return.
 help: for a carriage return, write it in an interpolation: `{'\r'}`
     ╭╴
 160 - export constant lines = (name: string): string => `{name}\n\tdone\r\\n`;
 160 + export constant lines = (name: string): string => `{name}\n\tdone{'\r'}\\n`;
     ╰╴
-help: for the backslash, double it: `\\r`, which says so and silences this
+help: for the backslash, double it: `\\r`, which also removes this warning
     ╭╴
 160 │ export constant lines = (name: string): string => `{name}\n\tdone\\r\\n`;
     ╰╴                                                                 +

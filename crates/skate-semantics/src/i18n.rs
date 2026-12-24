@@ -195,7 +195,7 @@ fn check_locale(
                 format!("`{name}` says it's in `{written}`, but its name says `{locale}`"),
             )
             .primary(span(file, value.range.clone()), format!("its name ends `.{locale}.mf2`"))
-            .note("A catalog's name says which language it's in, and so does its `@locale`: the two must agree, so a file copied for a new language can't keep the old one's.")
+            .note("A catalog's name and its `@locale` both say which language it's in, and the two must agree. So a file copied for a new language can't keep the old `@locale`.")
             .help(format!(
                 "if the file is in `{locale}`, write `@locale {locale}`; if it's in `{written}`, rename it to `{renamed}`"
             )),
@@ -384,7 +384,7 @@ fn unmappable_key(
         ),
         KeyProblem::NotAName => (
             "holds a character a name can't",
-            "Each part of a key becomes a name in code, which is letters from any script, marks, digits and `_` (and `-` here, which is dropped).",
+            "Each part of a key becomes a name in code, which is letters from any script, marks, digits, and `_` (and `-` here, which is dropped).",
             {
                 let plain = skate_syntax::names::plain(part);
                 match skate_syntax::names::problem(&part.replace('-', "")) {
@@ -392,14 +392,14 @@ fn unmappable_key(
                         format!("rename it `{plain}`: the part `{part}` {why}")
                     }
                     Some(why) => format!("rename it: the part `{part}` {why}"),
-                    None => "rename it with letters, digits, `_` and `-` only".to_string(),
+                    None => "rename it with letters, digits, `_`, and `-` only".to_string(),
                 }
             },
         ),
         KeyProblem::Escaped => (
             "uses an escape",
             "An escaped character (`\\:`, `\\.`) can't be part of a name in code.",
-            "rename it with letters, digits, `_` and `-` only".to_string(),
+            "rename it with letters, digits, `_`, and `-` only".to_string(),
         ),
         KeyProblem::Hyphen => (
             "has a hyphen at its start or end, or two together",
@@ -546,7 +546,7 @@ impl MessageReader<'_> {
                                 self.unsupported(
                                         markup.range.clone(),
                                         &format!("`{{/{name}}}` while `{{#{other}}}` is open"),
-                                        &format!("Close `{{#{other}}}` with `{{/{other}}}` first: markup nests."),
+                                        &format!("Close `{{#{other}}}` with `{{/{other}}}` first: the markup opened last closes first."),
                                     );
                                 return Vec::new();
                             }
@@ -630,8 +630,8 @@ impl MessageReader<'_> {
             "number" => Kind::Decimal,
             _ => {
                 let help = match name.as_str() {
-                    "date" | "time" | "datetime" => "Dates wait for time zones: pass the date in as text the app has formatted, `{$signed}`.".to_string(),
-                    _ => "Skate formats `:string`, `:integer` and `:number`: use one of them.".to_string(),
+                    "date" | "time" | "datetime" => "Skate can't format dates here until it has time zones. Pass the date in as text the app has formatted, `{$signed}`.".to_string(),
+                    _ => "Skate formats `:string`, `:integer`, and `:number`: use one of them.".to_string(),
                 };
                 self.unsupported(
                     function.name.range.clone(),
@@ -696,7 +696,7 @@ impl MessageReader<'_> {
         self.diagnostics.push(
             Diagnostic::error("E0745", format!("in `{}`, Skate can't format {what}", self.key))
                 .primary(span(self.file, at), "not supported")
-                .note("A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`) and `.match`.")
+                .note("A message may use text, placeholders (`{$name}`, `{$count :integer}`, `{$price :number}`), and `.match`.")
                 .help(help.to_string()),
         );
     }
@@ -734,7 +734,7 @@ fn kind_clash(
     )
     .primary(span(file, at), second.show())
     .secondary(span(first_file, first_at), first.show())
-    .note("Code fills a placeholder with one value, of one type, whichever language shows it.")
+    .note("Code fills a placeholder with one value, of one type, for every language.")
     .help(format!(
         "write `${name}` the same way in every catalog and message: `{{${name} :{}}}`",
         match first {
@@ -860,7 +860,7 @@ pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, 
                     )
                     .primary(span(catalog.file, message.key_range.clone()), "not in any complete catalog")
                     .note(format!(
-                        "`{}` isn't in `complete`, so it translates the messages the complete catalogs define, and may leave some out, but can't add one: code couldn't read it in the other languages.",
+                        "`{}` isn't in `complete`. It translates the messages that the complete catalogs define, and may leave some out, but it can't add one: code couldn't read that message in the other languages.",
                         catalog.locale
                     ))
                     .help(format!(
@@ -1072,7 +1072,7 @@ pub fn find_partial_placeholders(catalogs: &[Catalog], complete: &[String]) -> V
                         ),
                     )
                     .primary(span(catalog.file, placeholder.range.clone()), "only some catalogs have this")
-                    .note("Code fills every placeholder any complete catalog's message takes, so a language that needs one more fact can have it; a misspelt placeholder looks the same, so it's pointed out.")
+                    .note("Code fills every placeholder that any complete catalog's message takes, so one language can use a placeholder that the others don't need. A misspelt placeholder looks the same, so Skate warns about it.")
                     .help(format!(
                         "if it's misspelt, correct it; if only some languages need it, say so above the message in `{}`: `# allow L0015: {} needs ${name} for …`",
                         catalog.name, catalog.locale
@@ -1144,7 +1144,7 @@ pub fn find_missing_categories(catalog: &Catalog) -> Vec<Diagnostic> {
                     )
                     .primary(span(catalog.file, message.key_range.clone()), format!("`${name}` chooses by plural category"))
                     .note(format!(
-                        "`{}` puts some counts in each of these categories, and they'd be shown the `*` variant's words, which its grammar usually gets wrong for them.",
+                        "`{}` puts some counts in each of these categories. They would show the `*` variant's words, which are usually wrong for those counts.",
                         catalog.locale
                     ))
                     .help(format!(

@@ -763,7 +763,9 @@ fn a_scripts_top_level_needs_no_grant() {
         "{text}"
     );
     assert!(
-        text.contains("`[scripts.tool]`'s apply only from `main` on, under `skate run tool`"),
+        text.contains(
+            "The grants in `[scripts.tool]` apply only once `main` starts, under `skate run tool`"
+        ),
         "{text}"
     );
     // Two refusals: none for `listing.sk8`, which the program imports.
@@ -1075,7 +1077,7 @@ export constant full = Command.configure('/usr/bin/git') ?? panic('full');
         "{text}"
     );
     assert!(
-        text.contains("A program, once started, is outside every check Skate makes"),
+        text.contains("Skate's checks don't cover a program once it's started"),
         "{text}"
     );
     assert!(!text.contains("`git` isn't"), "{text}");
@@ -1276,7 +1278,7 @@ export constant wrong = (): Result<void, FileError | ReadError | WriteError> => 
         "error[E0719]: `public/.git/config` isn't in `skate.toml`'s `[files] read` for any profile",
         "error[E0719]: `public/.git/` isn't a folder in `skate.toml`'s `[files] read` for any profile",
         "error[E0719]: `uploads/.htaccess` isn't in `skate.toml`'s `[files] write` for any profile",
-        "`'public/'` doesn't reach `.env`: a folder in `[files]` leaves out every name in it starting with `.`",
+        "`'public/'` doesn't reach `.env`. A folder in `[files]` leaves out every name in it that starts with `.`",
         "`'public/'` doesn't reach `.git`",
         "`'uploads/'` doesn't reach `.htaccess`",
         "add `'public/.env'` to `[files] read`",
@@ -1431,7 +1433,7 @@ export constant wrong = (): Result<void, FileError> => {
         "error[E0719]: `docs/new/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
         "error[E0719]: `notes.txt/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
         "error[E0719]: `docs/` isn't a folder in `skate.toml`'s `[files] write` for any profile",
-        "error[E0719]: `uploads` is a folder `skate.toml`'s `[files]` lists, which the program may never remove",
+        "error[E0719]: the program may never remove `uploads`, a folder that `skate.toml`'s `[files]` lists",
         "the program may not create this folder",
         "add `'docs/new/'` to `[files] write`",
         "help: to empty it, remove what's in it: `for (constant name in try File.list('uploads')) { try File.remove(`uploads/{name}`, recursive = true); }`",

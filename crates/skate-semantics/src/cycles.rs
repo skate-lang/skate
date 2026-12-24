@@ -93,7 +93,7 @@ pub(crate) fn report(
         }
         analysis.diagnostics.push(
             diagnostic
-                .note("Top-level values are computed once, in the order they depend on each other; values that need each other have no order.")
+                .note("Top-level values are computed once, in the order they depend on each other. Values that need each other have no such order.")
                 .help("if one of them only needs the other later, move that use into a function, which runs only when it's called"),
         );
     }

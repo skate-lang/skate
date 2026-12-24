@@ -235,7 +235,7 @@ pub(crate) fn collect(
                             format!("`{keyword}` can only appear inside a function"),
                         )
                         .primary(span(*file, trimmed_range(&item)), "not inside a function")
-                        .note(format!("`{keyword}` ends the function it's in. A file's top level holds `import`, `type` and `constant` declarations, and isn't a function."))
+                        .note(format!("`{keyword}` ends the function it's in. A file's top level holds `import`, `type`, and `constant` declarations, and isn't a function."))
                         .help("move this into the function it belongs to"),
                     );
                 }
@@ -261,7 +261,7 @@ pub(crate) fn collect(
                             "only declarations can appear at the top level of a file",
                         )
                         .primary(span(*file, trimmed_range(&item)), label)
-                        .note("A file's top level holds `import`, `type` and `constant` declarations; code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
+                        .note("A file's top level holds `import`, `type`, and `constant` declarations. Other code runs inside functions. Only test files (`*.test.sk8`) may make top-level calls.")
                         .help("move this into a function, or into a `*.test.sk8` file if it's a test"),
                     );
                 }
@@ -460,7 +460,7 @@ fn reject_file_segment(analysis: &mut Analysis, file: FileId, name: &SyntaxNode)
             "`sk8` can't be a top-level name: a file's documentation id ends in `.sk8`, so it would name the file",
         )
         .primary(span(file, at.clone()), "declared at the top level as `sk8`")
-        .note("A top-level name is one declared outside every function, exported or not, and each has an id that a link and a page find it by: the file's import path then the name. A file's own id is its import path then `.sk8`, so a top-level `sk8` would have the same id as its file.")
+        .note("A top-level name is one declared outside every function, exported or not. Links and pages find it by its id: the file's import path, then the name. A file's own id is its import path, then `.sk8`. So a top-level `sk8` would have the same id as its file.")
         .suggest(
             "rename it, such as to `sk8Version`, and its uses with it",
             [Edit::replace(span(file, at), renamed)],
@@ -486,7 +486,7 @@ fn declare(analysis: &mut Analysis, scope: &mut FileScope, file: FileId, id: Def
             )
             .primary(span(file, def.name_range.clone()), "declared again here")
             .secondary(span(file, first.clone()), "first declared here")
-            .note("Each name means one thing within a file: types, constants and functions share one set of names (only `self` functions may share a name, if their types differ).")
+            .note("Each name means one thing within a file: types, constants, and functions share one set of names (only `self` functions may share a name, if their types differ).")
             .help("rename one of them; an imported name can be renamed with `as`"),
         );
         return;
@@ -771,7 +771,7 @@ fn generic_self_elsewhere(
         )
         .primary(span(file, at), format!("`{bound}` is declared in `{path}`"))
         .note(format!(
-            "{meaning} A function like that lives beside its type, at the top level of the type's file, so every value of those types can call it with a dot without importing anything."
+            "{meaning} Such a function is declared beside its type, at the top level of the type's file. So every value of those types can call it with a dot without importing anything."
         ))
         .help(format!("move `{name}` into `{path}`"))
         .help(ordinary),
@@ -876,7 +876,7 @@ pub(crate) fn not_next_to_type(
             format!("{what}'s `self` must be a type declared next to it, not `{type_name}`"),
         )
         .primary(span(file, at), format!("`self: {type_name}`"))
-        .note(format!("{rule} `{type_name}` isn't a declared type: arrays, unions and other built-in types get their `self` functions from the standard library."))
+        .note(format!("{rule} `{type_name}` isn't a declared type: arrays, unions, and other built-in types get their `self` functions from the standard library."))
         .help(ordinary),
     }
 }
@@ -1008,7 +1008,7 @@ fn package_module(program: &Program, file: FileId, path: &[String]) -> Result<St
             )
             .primary(at, "not exported")
             .note(format!(
-                "A package's `exports` list the files dependents may import; the rest are its own. `{package}` exports {listed}."
+                "A package's `exports` list the files dependents may import; the rest are private to the package. `{package}` exports {listed}."
             ))
             .help("import one of its exported files")
         }));
@@ -1077,7 +1077,9 @@ fn resolve_import(
         if let Some(corrected) = path_habit(program, tables, file, &path) {
             analysis.diagnostics.push(
                 diagnostic
-                    .note("Import paths are dotted, start at the source root and leave out `.sk8`.")
+                    .note(
+                        "Import paths are dotted, start at the source root, and leave out `.sk8`.",
+                    )
                     .suggest(
                         format!("import `{corrected}`"),
                         [Edit::replace(span(file, path_range), corrected)],
@@ -1293,7 +1295,7 @@ fn resolve_import(
             // what it does export rather than offering to change it.
             let diagnostic = if program.info(target).is_std {
                 diagnostic.help(format!(
-                    "remove `{name}` from the import list: it's part of how `{module}` works inside, not something it offers"
+                    "remove `{name}` from the import list: `{module}` keeps it for its own use"
                 ))
             } else {
                 diagnostic.suggest(
@@ -1314,7 +1316,7 @@ fn resolve_import(
                 Diagnostic::error("E0217", format!("`{name}` can't be imported"))
                     .primary(span(file, name_range(&name_ref)), "a hook")
                     .secondary(span(def.file, def.name_range.clone()), "declared here")
-                    .note("Hooks are never called by name and never imported. A hook belongs to a type it works on and is declared in that type's own file, so importing one could not change what an operator, a `for` loop or an index does.")
+                    .note("Hooks are never called by name and never imported. A hook belongs to a type it works on and is declared in that type's own file, so importing one could not change what an operator, a `for` loop, or an index does.")
                     .help(format!("remove `{name}` from the import list")),
             );
             poison(tables);

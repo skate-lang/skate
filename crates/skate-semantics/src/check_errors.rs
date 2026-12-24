@@ -211,7 +211,7 @@ pub(crate) fn mismatch(
     // annotation gives it a wider one.
     match &expectation.annotate {
         Some((name_file, end, name, wider)) => diagnostic.suggest(
-            format!("or, for `{name}` to hold any `{wider}`, give it that type where it's made"),
+            format!("or give `{name}` the type `{wider}` where it's declared, so it can hold any `{wider}`"),
             [Edit::insert(
                 span(*name_file, *end..*end),
                 format!(": {wider}"),
@@ -297,9 +297,9 @@ fn mismatch_by_shape(
             diagnostic
         }
         Shape::Result { text } => diagnostic
-            .note("A function that can fail returns a `Result`, and its value is only there when it succeeded.")
+            .note("A function that can fail returns a `Result`, which holds the value only if the function succeeded.")
             .help(format!(
-                "take the value with `try {text}`, or decide what a failure does: `{text} ?? return …`"
+                "take the value with `try {text}`, or say what to do on a failure: `{text} ?? return …`"
             )),
         // A literal that isn't one of the values: a misspelling, almost
         // always, so the values and the nearest of them are the fix.
@@ -316,7 +316,7 @@ fn mismatch_by_shape(
                 .collect::<Vec<_>>()
                 .join(", ");
             let diagnostic =
-                diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
+                diagnostic.note(format!("`{expected}` can only be one of {listed}."));
             // Not a misspelling but another library's value.
             if let Some(foreign) =
                 crate::builtins::foreign_literal(expected, written, expectation.called.as_deref())
@@ -344,7 +344,7 @@ fn mismatch_by_shape(
                 .collect::<Vec<_>>()
                 .join(", ");
             let diagnostic =
-                diagnostic.note(format!("`{expected}` is one of {listed}, and nothing else."));
+                diagnostic.note(format!("`{expected}` can only be one of {listed}."));
             match crate::builtins::foreign_literal(expected, &text, expectation.called.as_deref()) {
                 Some(foreign) => foreign_literal(diagnostic, foreign, expectation, file, at),
                 None => diagnostic.help(format!("write one of {listed}")),
@@ -384,7 +384,7 @@ fn mismatch_by_shape(
             given,
         } => diagnostic
             .note(format!(
-                "It takes {have} of the {wanted_count} parameters it's passed, which come in order: a function may leave off the last ones, but its `{takes}` is where `{given}` is passed."
+                "It takes {have} of the {wanted_count} parameters it's passed. A function may leave off the last parameters, but they come in order, and its `{takes}` is where `{given}` is passed."
             ))
             .help(default),
         Shape::ToNumber { text, method } => diagnostic.note(implicit).help(format!(
@@ -399,7 +399,7 @@ fn mismatch_by_shape(
             let ty = markup_type(label);
             diagnostic
                 .note(format!(
-                    "`{ty}` is markup, not a `string`; a text template shows it as its markup."
+                    "`{ty}` is markup, not a `string`. A text template shows the markup as text."
                 ))
                 .help(format!(
                     "show its markup as text in a template: `` `{{{text}}}` ``"
@@ -412,7 +412,7 @@ fn mismatch_by_shape(
         } => {
             let language = if label == "xml" { "XML" } else { "HTML" };
             let diagnostic = diagnostic.note(format!(
-                "A `string` is never markup, so text can't become {language} by accident; an `{label}` template escapes it.",
+                "A `string` is never markup, so text can't become {language} by accident. An `{label}` template escapes it.",
             ));
             // A literal's text as an `html` template, when nothing in it
             // means something else there.
@@ -431,7 +431,7 @@ fn mismatch_by_shape(
         }
         Shape::Ordering { fix } => {
             let diagnostic = diagnostic.note(
-                "A comparison answers `'less'`, `'equal'` or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.",
+                "A comparison returns `'less'`, `'equal'`, or `'greater'` (an `Ordering`), not a negative or positive number as in JavaScript.",
             );
             match fix {
                 Some(fix) => diagnostic.suggest(
@@ -444,7 +444,7 @@ fn mismatch_by_shape(
         }
         Shape::TypeVariable { bound } => {
             let mut diagnostic = diagnostic.note(format!(
-                "`{expected}` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `{expected}` is one that already is: one that was passed in, or a copy of it."
+                "`{expected}` isn't one fixed type. It stands for the caller's type, which can be different in each call. So the only value that is sure to be a `{expected}` is one that was passed in as a `{expected}`, or a copy of it."
             ));
             if found.starts_with('{') {
                 diagnostic = diagnostic.note(format!(
@@ -483,7 +483,7 @@ fn mismatch_by_shape(
                 .help(if joins {
                     format!("join it into one piece of text: `{text}.join(', ')`")
                 } else {
-                    format!("take one item, deciding what happens if it isn't there: `{text}[0] ?? …`")
+                    format!("take one item, and say what to use if it isn't there: `{text}[0] ?? …`")
                 });
             match or_change {
                 Some(or_change) => diagnostic.help(or_change),
@@ -517,7 +517,7 @@ fn mismatch_by_shape(
         }
         Shape::OtherArguments { generic, parent } => {
             let diagnostic = diagnostic.note(format!(
-                "`{found}` and `{expected}` are `{generic}` with different arguments, and one doesn't stand in for the other."
+                "`{found}` and `{expected}` are both `{generic}`, but with different type arguments, so you can't use one in place of the other."
             ));
             let diagnostic = match &expectation.change {
                 Some(change) => diagnostic.help(format!(
@@ -527,7 +527,7 @@ fn mismatch_by_shape(
             };
             match parent {
                 Some(parent) => diagnostic.help(format!(
-                    "or take a `{parent}`, which every `{generic}` is, if that's all it needs"
+                    "or, if it needs only what a `{parent}` has, take a `{parent}`: every `{generic}` is one"
                 )),
                 None => diagnostic,
             }
@@ -542,7 +542,7 @@ fn mismatch_by_shape(
                 diagnostic
                     .help(format!("{give}, built with `{expected}({{ … }})`"))
                     .help(format!(
-                        "or, if every `{found}` should count as {}, declare it so: `type {found} extends {expected} = {{ … }};`",
+                        "or, if every `{found}` is also {}, declare that: `type {found} extends {expected} = {{ … }};`",
                         a_value(expected)
                     ))
             } else {
@@ -565,7 +565,7 @@ fn mismatch_by_shape(
             made,
         } => diagnostic
             .note(format!(
-                "A `{building}` is still being built, and `finish()` makes the `{made}` it ends in, once it's whole."
+                "A `{building}` is still being built. When it's complete, `finish()` makes the `{made}` from it."
             ))
             .suggest(
                 if text.contains('\n') || text.len() > 40 {
@@ -590,12 +590,12 @@ fn mismatch_by_shape(
             .help(format!("change what's expected to `{held}`")),
         Shape::Opaque { name, found: true, .. } => diagnostic
             .note(format!(
-                "`{name}` is an opaque type: it holds a value of another type and doesn't let it be used as one, so what it holds can change without affecting other files."
+                "`{name}` is an opaque type: it hides the type of the value it holds. So that type can change without affecting other files."
             ))
             .help(format!("use one of `{name}`'s own functions to get what you need, or change what's expected to `{found}`")),
         Shape::Opaque { name, found: false, .. } => diagnostic
             .note(format!(
-                "`{name}` is an opaque type: only the file that declares it can make one directly, so that every `{name}` went through its own functions."
+                "`{name}` is an opaque type: only the file that declares it can make one directly. So every `{name}` comes from that file's own code."
             ))
             .help(format!("make one with `{name}`'s own functions, such as `{name}.parse(…)` if it has one; in its own file, `{name}(value)` works")),
         Shape::Other => diagnostic.note(implicit).help(default),
@@ -691,7 +691,7 @@ pub(crate) fn missing_fields(
 
 /// Why E0305 asks for a field: only a default lets one be left out.
 fn missing_fields_note(defaulted: &[String]) -> String {
-    let rule = "Every field is written out unless its type gives it a default, even one that can be `null`: a missing field is more often a mistake than a choice.";
+    let rule = "Write every field, even one that can be `null`, unless its type gives it a default. A missing field is more often a mistake than a choice.";
     let names: Vec<String> = defaulted.iter().map(|n| format!("`{n}`")).collect();
     match names.as_slice() {
         [] => rule.to_string(),
@@ -795,11 +795,11 @@ pub(crate) fn getter_given(
 ) -> Diagnostic {
     Diagnostic::error(
         "E0306",
-        format!("`{name}` is computed by `{type_name}`'s getter, so it isn't given"),
+        format!("`{name}` is computed by `{type_name}`'s getter, so you can't give it a value"),
     )
     .primary(span(file, at), "a getter, not a field")
     .note(format!(
-        "A getter is never stored: reading `value.{name}` computes it from the fields given here."
+        "A getter's value is never stored: reading `value.{name}` computes it from the fields given here."
     ))
     .help("remove it, and give the fields it's computed from")
 }
@@ -830,14 +830,14 @@ pub(crate) fn spread_drops_fields(
     )
         .primary(span(file, at), format!("`{found}` has more fields than `{into}`"))
         .note(format!(
-            "`{name}` is {} `{found}` everywhere else in the program, and a `{into}` built from it keeps only `{into}`'s fields, so {verb} would be lost without anything saying so.",
+            "`{name}` is {} `{found}` here. A `{into}` built from it keeps only `{into}`'s fields, so {verb} would be lost silently.",
             article(found),
         ))
         .help(format!(
             "drop {verb} on purpose: `constant {{ {kept}...plain{into} }} = {name};` and spread `plain{into}`"
         ))
         .help(format!(
-            "or keep every field: copy it and set the one that changes (`mutable updated = {name}; updated.… = …;`), which keeps `{name}` {} `{found}` — with a `$Value extends {into}` parameter and a `$Value` return, callers see that too",
+            "or keep every field: copy it and set the one that changes (`mutable updated = {name}; updated.… = …;`), which keeps `{name}` {} `{found}`. If a function takes a `$Value extends {into}` and returns a `$Value`, its callers see that too",
             article(found),
         ))
 }
@@ -855,7 +855,7 @@ pub(crate) fn spread_field_type(
         format!("this spread's `{field}` is `{found}`, where `{expected}` is expected"),
     )
     .primary(span(file, at), format!("`{field}` is `{found}` here"))
-    .note("A spread fills the record's fields from the value's own, so each one has to be a value of the field's type.")
+    .note("A spread copies the value's fields into the record, so each one needs the type that the record's field has.")
     .help(format!(
         "write `{field}` out with a value of `{expected}`, after the spread: `{{ ..., {field}: … }}`"
     ))
@@ -900,12 +900,12 @@ pub(crate) fn array_destructured(
     let rest = rest.unwrap_or("rest");
     Diagnostic::error(
         "E0345",
-        format!("`{found}` has no length until it runs, so it can't be destructured by position"),
+        format!("the length of {} isn't known until the program runs, so it can't be destructured by position", a_value(found)),
     )
     .primary(span(file, at), format!("this expects {} items", names.len()))
-    .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. Nothing is taken apart by position: a `match` arm asks the shape first, and a record names its parts.")
+    .note("An array can hold any number of items. If it had fewer than the pattern expects, some of the names would have no value. A `match` arm tests the length first, and a record names its parts.")
     .help(format!(
-        "test its shape in a `match`, which gives every case a value: `match ({scrutinee}) {{ [{arm}...{rest}] => …, else => … }}`"
+        "test its shape in a `match`, which handles every length: `match ({scrutinee}) {{ [{arm}...{rest}] => …, else => … }}`"
     ))
 }
 
@@ -928,10 +928,10 @@ pub(crate) fn array_destructured_in_loop(
         let arm: String = names.iter().map(|name| format!("{name}, ")).collect();
         return Diagnostic::error(
             "E0345",
-            format!("`{found}` has no length until it runs, so a `for` can't destructure it by position"),
+            format!("the length of {} isn't known until the program runs, so a `for` can't destructure it by position", a_value(found)),
         )
         .primary(span(file, at), format!("this expects {} items", names.len()))
-        .note("An array can hold any number of items, so a binding for each position would have no value when there are fewer. A `match` arm asks the shape first.")
+        .note("An array can hold any number of items. If it had fewer than the pattern expects, some of the names would have no value. A `match` arm tests the length first.")
         .help(format!(
             "bind each item whole, `for (constant item in {items})`, and test its shape inside the loop: `match (item) {{ [{arm}...rest] => …, else => … }}`"
         ));
@@ -951,9 +951,9 @@ pub(crate) fn array_destructured_in_loop(
     let header = format!("for (constant {record} in {enumerated})");
     Diagnostic::error(
         "E0345",
-        format!("a `for` takes its items one at a time: for each item's index, loop over `{enumerated}`"),
+        format!("a `for` takes its items one at a time: to get each item's index, loop over `{enumerated}`"),
     )
-    .primary(span(file, at.clone()), format!("takes each `{found}` apart by position"))
+    .primary(span(file, at.clone()), format!("destructures each `{found}` by position"))
     .note("`enumerate()` gives each item with its index, counted from 0, as a `{ index, item }` record, which the loop destructures by name.")
     .suggest(
         format!("write `{header}`"),
@@ -976,10 +976,10 @@ pub(crate) fn no_slash_eq(
 ) -> Diagnostic {
     let mut diagnostic = Diagnostic::error("E0347", "Skate has no `/=`")
         .primary(span(file, at.clone()), format!("`/=` on `{found}`"))
-        .note("`+=`, `-=`, `*=` and `%=` give a value of the operand's own type, so they can write it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on the commonest number type, and an operator that works for four of the five arithmetic operators was the special case.");
+        .note("`+=`, `-=`, `*=`, and `%=` give a value of the operand's own type, so they can store it back. Division doesn't: `integer / integer` is a `decimal`, so `x /= 2` could never work on an `integer`, the most common number type.");
     if element {
         diagnostic = diagnostic.note(format!(
-            "Reading the element back gives `{found} | null`, since an element may be absent, so the rewrite has to say what an absent one divides to."
+            "Reading the element gives `{found} | null`, since the element may be absent. So the new code has to say what to use in that case."
         ));
     }
     match rewrite {
@@ -1013,7 +1013,7 @@ pub(crate) fn anonymous_for_named(
         format!("expected {} `{type_name}`, found a record that isn't one", article(type_name)),
     )
     .primary(span(file, at.clone()), "an anonymous record")
-    .note("A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.")
+    .note("A record becomes a value of a named type only when the code says so: construct the type from it, or annotate the record where it's written.")
     .suggest(
         format!("construct {} from it", a_value(type_name)),
         [Edit::replace(span(file, at), format!("{type_name}({text})"))],
@@ -1055,7 +1055,7 @@ pub(crate) fn condition(
         format!("a condition must be a `boolean`, found `{found}`"),
     )
     .primary(span(file, at), format!("this is `{found}`"))
-    .note("Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.");
+    .note("Skate has no truthiness: an empty string, zero, or `null` isn't `false`, so a condition always says what it tests.");
     match hint {
         Some(hint) => diagnostic.help(hint),
         None => diagnostic.help("compare the value: `count > 0`, `name != ''`, `user != null`"),
@@ -1117,7 +1117,7 @@ pub(crate) fn reduce_start(
         format!("this makes `{total}` an `integer`"),
     )
     .secondary(span(file, at), format!("`{left}` {op} `{right}`"))
-    .note(format!("`reduce` gives `{total}` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `{item}` implicitly."))
+    .note(format!("`reduce` gives `{total}` the type of the value it starts from. A whole number is an `integer`, and an `integer` never mixes with a `{item}` implicitly."))
     .suggest(
         format!("start from `{start}`, so the total is a `{item}`"),
         [Edit::replace(span(file, initial), start.clone())],
@@ -1129,11 +1129,11 @@ pub(crate) fn reduce_start(
 pub(crate) fn void_value(file: FileId, at: Range<usize>, top_level: bool) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0312", "this returns nothing, so it can't be used as a value")
         .primary(span(file, at), "returns `void`")
-        .note("A function returning `void` is called for what it does; there's no value to keep or pass on.");
+        .note("You call a function that returns `void` for what it does. It gives no value to keep or pass on.");
     // The top level holds declarations only (E0207), so "a statement of
     // its own" would be refused there.
     if top_level {
-        diagnostic.help("the top level holds only declarations, so call it from a function: from the application's `onStart`, or from one that returns the value it sets up and is bound here")
+        diagnostic.help("the top level holds only declarations, so call it from a function. That can be the application's `onStart`, or a function that returns the value it sets up, which a `constant` here then holds")
     } else {
         diagnostic.help("call it as a statement of its own")
     }
@@ -1161,9 +1161,9 @@ pub(crate) fn undeclared_type_variable(
             format!("not in `{type_name}`'s list of type variables"),
         );
     let diagnostic = if in_requirement {
-        diagnostic.note(format!("A requirement can't have a type variable of its own yet, so each `{type_name}` would have to answer for every `{var}`. A type's variables are listed after its name, and a use says what they are."))
+        diagnostic.note(format!("A requirement can't have a type variable of its own yet, so each `{type_name}` would have to work for every `{var}`. List a type's variables after its name, and each use of the type then says what they are."))
     } else {
-        diagnostic.note(format!("A type's variables are listed after its name, so a use says what each is: {shown} with a type in its place."))
+        diagnostic.note(format!("A type's variables are listed after its name. Each use of the type then says what they are: {shown}, with a type in place of `{var}`."))
     };
     diagnostic.suggest(
         format!("declare it on the type: {shown}"),
@@ -1204,7 +1204,7 @@ pub(crate) fn unused_alias_variable(
         format!("`{alias}` doesn't use its type variable `{var}`"),
     )
     .primary(span(file, at), format!("not used in `{alias}`'s type"))
-    .note(format!("An alias is its type with the variables filled in, so one the type doesn't mention changes nothing: `{alias}` would be the same type whatever `{var}` is."))
+    .note(format!("An alias stands for its type, with the variables filled in. A variable that the type doesn't use changes nothing: `{alias}` would be the same type whatever `{var}` is."))
     .suggest(
         format!("use `{var}` in the type, or take it out of the list"),
         [Edit::replace(span(file, removed), String::new())],
@@ -1248,9 +1248,9 @@ pub(crate) fn generic_value_unfixed(
         "E0432",
         format!("`{name}` is generic, so it needs to know its types here"),
     )
-    .primary(span(file, at), format!("{listed} isn't fixed by anything here"))
-    .note(format!("`{name}` is `{signature}`. Used as a value, it takes its types from where it goes, such as the parameter it's passed to or an annotation; here nothing says what {listed} should be."))
-    .help(format!("say the function's type where it's stored, such as `constant f: {signature} = {name};` with real types in place of {listed}, or pass it straight to what uses it, where the types come from the call"))
+    .primary(span(file, at), format!("nothing here says what {listed} is"))
+    .note(format!("`{name}` is `{signature}`. When you use it as a value, its types come from where it goes, such as an annotation or the parameter it's passed to. Here, nothing says what {listed} should be."))
+    .help(format!("write the function's type where you store it, such as `constant f: {signature} = {name};` with real types in place of {listed}. Or pass it directly to the function that uses it, so the types come from the call"))
 }
 
 /// E0521: something that leaves inside a `defer`.
@@ -1262,7 +1262,7 @@ pub(crate) fn leaves_defer(file: FileId, at: Range<usize>, word: &str) -> Diagno
     };
     Diagnostic::error("E0521", format!("`{word}` can't leave a `defer`"))
         .primary(span(file, at), "would leave from inside the `defer`")
-        .note("A deferred statement runs while the block is already being left, on every way out of it, so it can't leave in turn: there's nowhere for a value or a failure to go.")
+        .note("A deferred statement runs as its block ends, however the block ends. So it can't leave the block itself: there's nowhere for a value or a failure to go.")
         .help(help)
 }
 
@@ -1288,7 +1288,7 @@ pub(crate) fn already_type(
         format!("`{value}` is already {article} `{type_name}`; pass it as is"),
     )
     .primary(span(file, at), format!("already {article} `{type_name}`"))
-    .note("`TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.")
+    .note("`TypeName(value)` builds a value from a record of the type's shape. A value that already has the type doesn't need it.")
     .suggest(
         format!("use `{value}` directly"),
         [Edit::replace(span(file, replace), value)],
@@ -1300,7 +1300,7 @@ pub(crate) fn already_type(
 pub(crate) fn untyped_parameter(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0314", format!("the type of `{name}` isn't known"))
         .primary(span(file, at.clone()), "needs a type")
-        .note("A lambda's parameter types come from where the lambda is passed; with nothing to go on, the parameter needs an annotation.")
+        .note("A lambda's parameter types come from the place where the lambda is passed. If nothing there says the type, the parameter needs an annotation.")
         .suggest(
             "annotate it",
             [Edit::insert(span(file, at.end..at.end), ": …")],
@@ -1340,7 +1340,7 @@ pub(crate) fn not_assignable(
     diagnostic = diagnostic
         .note("Only a `mutable` binding, and the fields of a value it holds, can be assigned to.");
     if name == "self" {
-        return diagnostic.help("to change the value a `self` function is called on, declare the parameter `self: mutable …`; it's then only callable on a `mutable` binding");
+        return diagnostic.help("to change the value a `self` function is called on, declare the parameter `self: mutable …`. You can then call it only on a `mutable` binding");
     }
     match keyword {
         Some((keyword_file, keyword)) => diagnostic.suggest(
@@ -1384,7 +1384,7 @@ pub(crate) fn branches(
     )
     .primary(span(file, at), format!("this is `{second}`"))
     .note(why)
-    .help("annotate where the value goes to say which type you mean, or make them agree")
+    .help("add an annotation where the value goes, to say which type you mean, or make the types match")
 }
 
 /// E0319: a record that doesn't have a named type's shape.
@@ -1404,7 +1404,7 @@ pub(crate) fn cannot_construct(
         diagnostic = diagnostic.note(because);
     }
     diagnostic
-        .note(format!("`{type_name}(value)` takes a record with `{type_name}`'s fields, each of a fitting type. A literal written elsewhere widens: `'active'` becomes a `string` unless the type at that spot says otherwise."))
+        .note(format!("`{type_name}(value)` takes a record with `{type_name}`'s fields, each of a type that fits. A literal written elsewhere gets a wider type: `'active'` becomes a `string`, unless the type expected there says otherwise."))
         .help(format!("write the record inside `{type_name}(…)` so each field gets its type, or annotate the value where it's declared"))
 }
 
@@ -1412,7 +1412,7 @@ pub(crate) fn cannot_construct(
 pub(crate) fn never_null(file: FileId, at: Range<usize>, found: &str) -> Diagnostic {
     Diagnostic::error("E0317", format!("`??` needs a value that can be `null`, found `{found}`"))
         .primary(span(file, at), format!("this is `{found}`, never `null`"))
-        .note("`a ?? b` gives `b` when `a` is `null` (or a failed `Result`); a value that's never `null` makes the right side unreachable.")
+        .note("`a ?? b` gives `b` when `a` is `null` (or a failed `Result`). This value is never `null`, so the right side could never run.")
         .help("remove `??` and the fallback")
 }
 
@@ -1460,7 +1460,7 @@ pub(crate) fn needs_annotation(
     };
     Diagnostic::error("E0318", message)
         .primary(span(file, at), label)
-        .note("Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.")
+        .note("A top-level function has all its types written out, so you can read and check it on its own. A change inside it never changes the types that other files see.")
         .suggest(format!("add {what}"), edits, Applicability::NeedsReview)
 }
 
@@ -1531,7 +1531,7 @@ pub(crate) fn ok_takes_no_value(
         )
         .note("A `Result<void, …>` says a function can fail but has nothing to return, so success is `ok()` with nothing in it.")
         .help(format!(
-            "write `ok()` — or, to return the value, declare the function as `Result<{value}, …>`"
+            "write `ok()`, or, to return the value, declare the function as `Result<{value}, …>`"
         ))
 }
 
@@ -1718,8 +1718,8 @@ pub(crate) fn cannot_infer(
         format!("can't tell what `{var}` is in this call to `{function}`"),
     )
     .primary(span(file, at), format!("nothing here shows what `{var}` is"))
-    .note("A type variable is worked out from the arguments; here none of them says what it is.")
-    .help("write the type out in an argument, such as `(value: string) => …` for a function; or, if it's only in the result, annotate where the result goes")
+    .note("A type variable is worked out from the arguments. Here, none of them says what it is.")
+    .help("write the type in an argument, such as `(value: string) => …` for a function. If only the result uses the type variable, annotate where the result goes")
 }
 
 /// A lambda's parameter that leaves out the type a call needed from it.
@@ -1750,7 +1750,7 @@ pub(crate) fn cannot_infer_lambda_param(
         format!("`{name}` needs a type in this call to `{function}`"),
     )
     .primary(span(file, at.clone()), format!("say what `{name}` is here"))
-    .note(format!("A lambda's parameters take their types from `{function}`, but `{function}` works part of its own out from this one's, so the lambda has to write it."));
+    .note(format!("A lambda's parameters usually take their types from `{function}`. Here, `{function}` works out part of its own type from this parameter's type, so the lambda has to write it."));
     match annotation {
         Some(annotation) => diagnostic.suggest(
             format!("annotate it: `{name}: {annotation}`"),
@@ -1768,7 +1768,7 @@ pub(crate) fn cannot_infer_lambda_param(
 pub(crate) fn named_on_value(file: FileId, at: Range<usize>) -> Diagnostic {
     Diagnostic::error("E0406", "a call through a function value takes arguments by position only")
         .primary(span(file, at), "named argument")
-        .note("Named arguments and defaults belong to a declared function; a function value only has a type, whose parameter names may not match the function behind it.")
+        .note("Named arguments and defaults belong to a declared function. A function value only has a type, and the parameter names in it may not match those of the function it holds.")
         .help("pass every argument by position, in order")
 }
 
@@ -1790,7 +1790,7 @@ pub(crate) fn return_without_value(file: FileId, at: Range<usize>, ty: &str) -> 
         format!("this function returns `{ty}`, so `return` needs a value"),
     )
     .primary(span(file, at), "no value")
-    .note("Every way out of a function that returns a value gives one.")
+    .note("A function that returns a value has to return one on every path.")
     .help(format!("return {}", a_value(ty)))
 }
 
@@ -1800,9 +1800,9 @@ pub(crate) fn postfix_if(
     at: Range<usize>,
     rewrite: Option<(Range<usize>, String)>,
 ) -> Diagnostic {
-    let diagnostic = Diagnostic::error("E0503", "a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns")
+    let diagnostic = Diagnostic::error("E0503", "a postfix `if` only guards `return`, `fail`, `break`, `continue`, or a call that never returns")
         .primary(span(file, at), "guarded here")
-        .note("`return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.");
+        .note("A postfix `if` is for a guard, such as `return x if (c);`. For anything else, an `if` block shows more clearly what runs, and when.");
     match rewrite {
         Some((range, text)) => diagnostic.suggest(
             "write an `if` block",
@@ -1823,7 +1823,7 @@ pub(crate) fn captured_mutation(
     Diagnostic::error("E0504", format!("a lambda can't change `{name}`, which it captured"))
         .primary(span(file, at), "changed inside the lambda")
         .secondary(span(file, declared), "declared outside it")
-        .note("A lambda keeps a copy of the values it uses from outside, taken when it's created, so a change inside it would never reach the variable.")
+        .note("When a lambda is created, it copies the values it uses from outside. So a change inside it would never reach the variable.")
         .help("return the new value from the lambda and assign it outside")
 }
 
@@ -1835,7 +1835,7 @@ pub(crate) fn mutable_function(
 ) -> Diagnostic {
     Diagnostic::error("E0505", "a function can't be stored in a `mutable` binding")
         .primary(span(file, at), "a function value")
-        .note("Functions never change, and a `mutable` binding that holds one would let which function runs depend on the order things happened in.")
+        .note("A function is always held by a constant, so a reader can see which function runs. With a `mutable` binding, that would depend on what ran before.")
         .suggest(
             "make it a constant",
             [Edit::replace(span(file, keyword), "constant")],
@@ -1907,7 +1907,7 @@ pub(crate) fn parenthesised_body(
         format!("`{name}`'s body can't be in parentheses"),
     )
     .primary(span(file, skate_syntax::trimmed_range(written)), "in parentheses")
-    .note(format!("{what} declares a type of its own, and is written bare: `type {name} = {shape};`. Parentheses only group, so they add nothing, and one declaration has one spelling."))
+    .note(format!("{what} declares a type of its own, so write it without parentheses: `type {name} = {shape};`. Parentheses only group, so they add nothing here."))
     .suggest(
         "remove the parentheses",
         [Edit::replace(span(file, skate_syntax::trimmed_range(written)), bare)],
@@ -1932,7 +1932,7 @@ pub(crate) fn untagged_record_test(
         (
             "a `Json` is read as this type",
             format!(
-                "On a `Json`, the test reads the value as `readAs({record})` would, and that takes plain data: {problem}."
+                "On a `Json`, the test reads the value as `readAs({record})` would, and `readAs` takes only plain data: {problem}."
             ),
             "test for the fields that are plain data, and leave the others out of the record type"
                 .to_string(),
@@ -1941,7 +1941,7 @@ pub(crate) fn untagged_record_test(
         (
             "checked when the program runs",
             format!(
-                "The test checks the value's fields as the program runs, by what they hold, and {problem}, so nothing there says which type it is."
+                "The test runs with the program, and looks at what the value's fields hold. But {problem}, so nothing in the value says which type it is."
             ),
             format!(
                 "if every `{found}` has these fields, say so where the type variable is declared, `{found} extends {record}`, and use them without a test"
@@ -1961,7 +1961,7 @@ pub(crate) fn untagged_record_test(
 pub(crate) fn misplaced_binding(file: FileId, at: Range<usize>, reason: &str) -> Diagnostic {
     Diagnostic::error("E0508", "a name can't be bound here")
         .primary(span(file, at), "binds a name")
-        .note(format!("A name bound with `is` is given its value when the test passes; {reason}."))
+        .note(format!("A name bound with `is` is given its value when the test passes. {reason}."))
         .help("bind it in an `if` or `while` condition (joined with `&&`), or use `match` with an arm `name: Type => …`")
 }
 
@@ -1972,7 +1972,7 @@ pub(crate) fn unchecked_arguments(file: FileId, at: Range<usize>, type_name: &st
         format!("type arguments of `{type_name}` can't be checked at run time"),
     )
     .primary(span(file, at), "tests a type argument")
-    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for, so a test can tell `{type_name}` from other types, not one `{type_name}<…>` from another."))
+    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for. So a test can tell `{type_name}` from other types, but not one `{type_name}<…>` from another."))
     .help(format!("test for `{type_name}` without arguments where the value's type says which `{type_name}` it is"))
 }
 
@@ -1994,7 +1994,7 @@ pub(crate) fn ambiguous_arguments(
         format!("this `{type_name}` could be {listed}, and a test can't tell which"),
     )
     .primary(span(file, at), format!("matches every `{type_name}`"))
-    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for, so a test can tell `{type_name}` from other types, not one `{type_name}<…>` from another."))
+    .note(format!("A value carries the type it was built as, `{type_name}`, but not the types its type variables stood for. So a test can tell `{type_name}` from other types, but not one `{type_name}<…>` from another."))
     .help(format!("give each its own type that holds the `{type_name}`, such as `type UserPage = {{ page: {} }};`, so a test can tell them apart", members[0]))
 }
 
@@ -2041,7 +2041,7 @@ pub(crate) fn redefined_self_function(
     )
     .primary(span(file, at), "declared again for the subtype")
     .secondary(span(inherited.0, inherited.1), format!("`{parent}`'s `{name}`"))
-    .note("A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. Behaviour that differs per subtype is declared as a requirement on the parent.")
+    .note("A type gets its parents' `self` functions, and can't replace them: `value.name()` means the same function whichever subtype the value is. If each subtype needs its own behaviour, declare a requirement on the parent.")
     .help(format!("give this function another name, or make `{name}` a requirement of `{parent}` (`{name}: (self: Self) => …`) that each subtype provides"))
 }
 
@@ -2057,7 +2057,7 @@ pub(crate) fn variable_member(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error(
         "E0325",
-        format!("`{variable}` has no field, property or function `{name}`"),
+        format!("`{variable}` has no field, property, or function `{name}`"),
     )
     .primary(span(file, at), format!("not a member of `{variable}`"));
     match bound {
@@ -2106,7 +2106,7 @@ pub(crate) fn generic_self_twice(
     .primary(span(file, at), format!("a second `{name}` for `{type_name}`"))
     .secondary(span(first.0, first.1), format!("the first `{name}`"))
     .note(format!(
-        "A `self` function written `self: {type_name}` or `self: $E extends {type_name}` puts its name on `{type_name}` either way. With two of them, `value.{name}()` couldn't mean just one function."
+        "A `self` function written `self: {type_name}` or `self: $E extends {type_name}` gives `{type_name}` a function with that name either way. With two of them, `value.{name}()` could mean either one."
     ))
     .help("give one of them another name")
 }
@@ -2250,7 +2250,7 @@ pub(crate) fn json_member(
         ),
         "asString" | "asDecimal" | "asBoolean" | "asArray" if called => (
             format!("`Json` has no function `{name}`: a JSON value is read with `readAs`"),
-            "`readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])` or a type of your own.".to_string(),
+            "`readAs(T)` gives the value as a `T`, or `null` when it isn't one: `readAs(string)`, `readAs(decimal)`, `readAs(Json[])`, or a type of your own.".to_string(),
         ),
         "as" if called => (
             "`Json` has no function `as`".to_string(),
@@ -2262,7 +2262,7 @@ pub(crate) fn json_member(
         ),
         _ => (
             format!("`Json` has no member `{name}`: a JSON member is looked up with `[ ]`"),
-            format!("`{base}` is a `Json`, any JSON value, so which members it has isn't known until the program runs. `[ ]` gives a member as `Json | null`."),
+            format!("`{base}` is a `Json`, which can be any JSON value, so its members aren't known until the program runs. `[ ]` gives a member as `Json | null`."),
         ),
     };
     let diagnostic = Diagnostic::error("E0325", message)
@@ -2308,7 +2308,7 @@ pub(crate) fn count_with_argument(
         format!("`{type_name}` has no function `count`: count the items a test keeps with `filter(…).length`"),
     )
     .primary(span(file, at), format!("not a function of `{type_name}`"))
-    .note("`filter` keeps the items its function returns `true` for, and `length` says how many there are; with no test, the count of all the items is `length` alone.");
+    .note("`filter` keeps the items its function returns `true` for, and `length` says how many there are. To count all the items, use `length` alone.");
     let counted = format!("{items}.filter({argument}).length");
     if function {
         return diagnostic.suggest(
@@ -2342,7 +2342,7 @@ pub(crate) fn unknown_member(
         )
     } else {
         (
-            format!("`{type_name}` has no field, property or function `{name}`"),
+            format!("`{type_name}` has no field, property, or function `{name}`"),
             format!("not a member of `{type_name}`"),
         )
     };
@@ -2351,7 +2351,7 @@ pub(crate) fn unknown_member(
     if let Lookup::Unfinished { building, made } = &lookup {
         return diagnostic
             .note(format!(
-                "A `{building}` is still being built: `{name}` belongs to the `{made}` its `finish()` makes, once it's whole."
+                "A `{building}` is still being built. `{name}` belongs to the `{made}` that `finish()` makes from it, when it's complete."
             ))
             .suggest(
                 format!("finish it first: `.finish().{name}`"),
@@ -2373,7 +2373,7 @@ pub(crate) fn unknown_member(
         diagnostic.note(if fields_only {
             format!("`{type_name}` has no fields.")
         } else {
-            format!("`{type_name}` has no fields, properties or functions to use.")
+            format!("`{type_name}` has no fields, properties, or functions to use.")
         })
     } else {
         diagnostic.note(format!(
@@ -2479,7 +2479,7 @@ pub(crate) fn member_of_subtype(
         .unwrap_or('x');
     Diagnostic::error(
         "E0325",
-        format!("`{type_name}` has no field, property or function `{name}`"),
+        format!("`{type_name}` has no field, property, or function `{name}`"),
     )
     .primary(span(file, at), format!("only some `{type_name}`s have it"))
     .note(format!(
@@ -2543,7 +2543,7 @@ pub(crate) fn not_exported(
     Diagnostic::error("E0409", format!("`{name}` isn't exported, so it can't be used from this file"))
         .primary(span(file, at), "used from another file")
         .secondary(span(declared.0, declared.1), "declared without `export`")
-        .note("A type's functions come with its values everywhere, but only the exported ones: the others are for its own file.")
+        .note("In other files, the values of a type have only the functions that are exported. The others are for the type's own file.")
         .help("add `export` to its declaration, or call an exported function instead")
 }
 
@@ -2576,7 +2576,7 @@ pub(crate) fn ok_needs_type(
     let (keyword, name) = binding.unwrap_or(("constant", "result"));
     Diagnostic::error("E0511", "can't tell what error type this `Result` has")
         .primary(span(file, at), "`ok(…)` with no error type")
-        .note("`ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.")
+        .note("`ok(value)` takes its error type from where it goes, such as a return type, a parameter, or an annotation. Here nothing says which errors this `Result` can hold.")
         .help(format!("annotate where it's stored: `{keyword} {name}: Result<{value}, SomeError> = …;`, naming the errors it can hold"))
 }
 
@@ -2647,7 +2647,7 @@ pub(crate) fn errors_not_covered(
         format!("`try` would pass on {list}, which this function can't return"),
     )
     .primary(span(file, at), format!("can fail with {list}"))
-    .note(format!("`try` passes a failure up only when the function's error type includes it; this one's is `{declared}`."));
+    .note(format!("`try` passes a failure to the caller only if the function's error type includes it. This function's is `{declared}`."));
     // The help renders before the suggestion, so it comes first.
     let add = format!("add {list} to the return type");
     let handle = format!("handle the failure here: `{text}.catch((error) => …)`");
@@ -2670,7 +2670,7 @@ pub(crate) fn not_a_result(
 ) -> Diagnostic {
     Diagnostic::error("E0515", format!("`try` needs a `Result`, found `{found}`"))
         .primary(span(file, at), format!("this is `{found}`, which can't fail"))
-        .note("`try` takes the value of a `Result` that succeeded, and passes a failure on; a value that isn't a `Result` has nothing to pass on.")
+        .note("`try` takes the value of a `Result` that succeeded, and passes a failure on. A value that isn't a `Result` has no failure to pass on.")
         .suggest(
             "remove `try`",
             [Edit::delete(span(file, keyword))],
@@ -2682,7 +2682,7 @@ pub(crate) fn not_a_result(
 pub(crate) fn value_fallback(file: FileId, at: Range<usize>, left: &str) -> Diagnostic {
     Diagnostic::error("E0516", "a failed `Result` can't fall back to a value with `??`")
         .primary(span(file, at), "a value")
-        .note("On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so it's written out with `.catch`.")
+        .note("On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so write that with `.catch`.")
         .help(format!("write `{left}.catch((error) => ok(…))`, or `?? return …`"))
 }
 
@@ -2777,11 +2777,11 @@ pub(crate) fn not_comparable(
     // the bound's own function or `Iterator`.
     let variable = part.starts_with('$');
     let why = if variable {
-        "a type variable with no `extends` stands for any type, functions and iterators among them, so there is nothing it can promise to compare"
+        "a type variable with no `extends` stands for any type, including functions and iterators, so its values may not be comparable"
     } else if part.starts_with("Iterator") {
         "iterators can't be compared: an iterator is read once, so comparing two would use them up"
     } else {
-        "functions can't be compared: whether two do the same thing isn't something a program can tell"
+        "functions can't be compared: a program can't tell whether two of them do the same thing"
     };
     let label = if whole == part {
         "can't be compared".to_string()
@@ -2848,7 +2848,7 @@ pub(crate) fn not_indexable(
     }
     let (note, help) = if how == "[ ] =" && ty == "bytes" {
         (
-            "`bytes` is a value, not a buffer: it never changes in place, which is what lets one body be read by any number of callers without copying it.",
+            "`bytes` is a value, not a buffer: it never changes in place. So any number of callers can read the same body without copying it.",
             "build new bytes instead, with `slice` and `+`: `data.slice(0, at) + replacement + data.slice(at + 1)`".to_string(),
         )
     } else if how == "[ ] =" {
@@ -2895,7 +2895,7 @@ pub(crate) fn no_conversion(
     let help = match target {
         "string" | "Text" => "put the value in a template: `` `{value}` ``".to_string(),
         "Map" => {
-            "pass a record for text keys, `Map({ apple: 1.20 })`; for keys of another type start from `Map()` and add the entries with `set`"
+            "pass a record for text keys, `Map({ apple: 1.20 })`. For keys of another type, start from `Map()` and add the entries with `set`"
                 .to_string()
         }
         "Set" => "pass an array or another collection, `Set([1, 2, 3])`".to_string(),
@@ -2939,7 +2939,7 @@ pub(crate) fn unconstrained_operator(
             .help(format!("add it where `{var}` is first written: `{var} extends {{ {hook} }}`"))
     } else {
         diagnostic
-            .note("A hook on a type variable works on two values of that type, giving one back; here the operands' types differ.")
+            .note("A hook on a type variable takes two values of that type and returns one. Here, the operands' types differ.")
             .help("make both operands the type variable's type")
     }
 }
@@ -2977,7 +2977,7 @@ pub(crate) fn unsatisfied(
         )
         .primary(span(file, at), format!("`{actual}` has {fields}"))
         .note(format!(
-            "`{function}` makes the `{actual}` it fails with, and can fill in only what every `{constraint}` has. A field `{actual}` adds would have no value."
+            "`{function}` builds the `{actual}` itself when it fails, and it can fill in only the fields that every `{constraint}` has. A field that `{actual}` adds would have no value."
         ))
         .help(format!(
             "pass `{constraint}` or a subtype that adds no fields, or catch the failure and build your own error from its `issues`"
@@ -3055,7 +3055,7 @@ fn not_data(
     Diagnostic::error("E0416", headline)
         .primary(span(file, at), format!("`{actual}` is used here"))
         .note(format!(
-            "Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON and TOML a `Map` with `string` keys. {detail}."
+            "Plain data is what can be written as text and read back: numbers, strings, booleans, `null`, and arrays, unions, and records of those. For JSON and TOML, a `Map` with `string` keys is plain data too. {detail}."
         ))
         .help(not_data_fix(actual, problem))
 }
@@ -3088,7 +3088,7 @@ pub(crate) fn placeholder_in_json_script(
         format!("the placeholder `{written}` can't be the body of a JSON `<script>`"),
     )
     .primary(span(file, at), "a placeholder, filled later")
-    .note("The body is JSON written from a value of plain data, which an interpolation holds as the template is built; a placeholder is filled later, with text.")
+    .note("The body is JSON made from a value of plain data. An interpolation has that value when the template is built, but a placeholder is filled later, with text.")
     .help(format!(
         "write an interpolation, `{{{name}}}`, and give the function that builds this template a `{name}` parameter"
     ))
@@ -3114,7 +3114,7 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         // A `Secret` field: leave it out, or reveal it into a plain field
         // where it really has to leave.
         format!(
-            "encode a type without the `Secret` field, or one with a plain field set from `.reveal()` if the value really has to be sent: `{actual}` itself keeps it"
+            "encode a type without the `Secret` field. If the value really has to be sent, encode a type with a plain field instead, and set that field from `.reveal()`. `{actual}` itself keeps the `Secret`"
         )
     } else if problem.contains("JSON names an object's members with strings")
         || problem.contains("TOML names a table's keys with strings")
@@ -3128,7 +3128,7 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         String::from("use a record type with a field for each name you expect")
     } else if problem.contains("plain data only to JSON's and TOML's own functions") {
         String::from(
-            "pass the `Map` to `Json.encode`, `Json.decode` or `Toml.decode` directly, or use a record type with a field for each key",
+            "pass the `Map` to `Json.encode`, `Json.decode`, or `Toml.decode` directly, or use a record type with a field for each key",
         )
     } else if problem.starts_with("isn't plain data: `[…]` is ") {
         String::from("give the `Map` values that are plain data")
@@ -3164,7 +3164,7 @@ fn not_data_fix(actual: &str, problem: &str) -> String {
         // written out, and the reader can't fix it by changing `actual`.
         // The two-step is the decided answer, so say it.
         format!(
-            "read it into a type with plain fields first, such as `type Raw{actual} = {{ … }};` with `string` where a value needs converting, then pass each field to the opaque type's own function to build the `{actual}`. Writing {} out needs no such step",
+            "first read it into a type with plain fields, such as `type Raw{actual} = {{ … }};`, with `string` where a value needs converting. Then pass each field to the opaque type's own function to build the `{actual}`. You don't need this step to write {} out",
             a_value(actual)
         )
     } else if problem.contains("isn't declared `extends Data`") {
@@ -3221,8 +3221,8 @@ pub(crate) fn value_for_type(
 ) -> Diagnostic {
     Diagnostic::error("E0417", format!("`{function}` takes a type here, not a value"))
         .primary(span(file, at), format!("a value of `{found}` where `{param}` expects a type"))
-        .note(format!("`{param}: type` is a type parameter: the call passes a type, such as `User`, `string[]` or `User | null`, and `{function}` works with values of it."))
-        .help("pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`; a generic type such as `Page<User>` needs a name first, `type UserPage = Page<User>;`")
+        .note(format!("`{param}: type` is a type parameter: the call passes a type, such as `User`, `string[]`, or `User | null`, and `{function}` works with values of it."))
+        .help("pass a type: its name, `T[]`, `T | null`, or a record type such as `type { id: integer }`. A generic type such as `Page<User>` needs a name first: `type UserPage = Page<User>;`")
 }
 
 /// E0430: a record type passed as an argument without its `type`:
@@ -3272,10 +3272,10 @@ pub(crate) fn type_for_value(
     let mut diagnostic = Diagnostic::error("E0418", format!("`{text}` is a type, not a value"))
         .primary(span(file, at), "a type");
     diagnostic = if function.is_empty() {
-        diagnostic.note("Types are passed as arguments only to a function's `$Name: type` parameters; anywhere else a value is needed.")
+        diagnostic.note("Types are passed as arguments only to a function's `$Name: type` parameters. Anywhere else, a value is needed.")
     } else {
         diagnostic.note(format!(
-            "`{param}` of `{function}` takes a value; only `$Name: type` parameters take types."
+            "`{param}` of `{function}` takes a value. Only `$Name: type` parameters take types."
         ))
     };
     match written {
@@ -3358,7 +3358,7 @@ pub(crate) fn encoder_missing_type(
     let diagnostic = Diagnostic::error("E0419", headline)
         .primary(span(file, at), "no type before the value")
         .secondary(span(file, insert..insert), "the type goes here")
-        .note("A value is written as the type named at the call, with only the fields that type lists, so the call says what leaves the program.");
+        .note("The call names a type, and only the fields that the type lists are written. So the call shows what leaves the program.");
     match shown {
         Some(shown) => diagnostic.suggest(
             format!("name the type to write it as: `{}`", with(shown)),
@@ -3396,7 +3396,7 @@ pub(crate) fn return_only_variable(
 ) -> Diagnostic {
     Diagnostic::error("E0420", format!("nothing passed to `{function}` says what `{var}` is"))
         .primary(span(file, at), format!("`{var}` appears only in the return type"))
-        .note(format!("A type variable in a parameter's type is worked out from the argument; one only in the return type is chosen by the caller, who passes it as a type: `{function}(User, …)`."))
+        .note(format!("A type variable in a parameter's type is worked out from the argument. If it's only in the return type, the caller chooses it, and passes it as a type: `{function}(User, …)`."))
         .suggest(
             format!("declare `{var}` as a type parameter"),
             [Edit::insert(span(file, insert..insert), text)],
@@ -3408,7 +3408,7 @@ pub(crate) fn return_only_variable(
 pub(crate) fn type_taking_value(file: FileId, at: Range<usize>, function: &str) -> Diagnostic {
     Diagnostic::error("E0421", format!("`{function}` takes a type, so it can only be called directly"))
         .primary(span(file, at), "used as a value")
-        .note("A function with `$Name: type` parameters is given its types where it's called; as a value, nothing would say which types it works with.")
+        .note("A function with `$Name: type` parameters is given its types where it's called. If you used it as a value, nothing would say which types it works with.")
         .help(format!("wrap the call in a lambda that passes the type: `(query) => {function}(User, query)`"))
 }
 
@@ -3420,7 +3420,7 @@ pub(crate) fn native_construction(file: FileId, at: Range<usize>, ty: &str) -> D
             "`{ty}` is implemented by the runtime: its values come from the runtime or the standard library, never from a record."
         ))
         .help(format!(
-            "take the `{ty}` you were given as a parameter and pass it on: the server hands `onRequest` the context and the request"
+            "take the `{ty}` you were given as a parameter and pass it on: the server gives `onRequest` the context and the request"
         ))
 }
 
@@ -3428,7 +3428,7 @@ pub(crate) fn native_construction(file: FileId, at: Range<usize>, ty: &str) -> D
 pub(crate) fn property_parameters(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0336", format!("the property `{name}` takes a parameter besides `self`"))
         .primary(span(file, at), "a property can't take these")
-        .note("A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. Something that needs one is a function.")
+        .note("A property is read without `()`, as `value.name`, so there's nowhere to pass an argument. If it needs one, make it a function.")
         .help(format!(
             "declare `{name}` with `constant`, as a `self` function called with `()`"
         ))
@@ -3448,7 +3448,7 @@ pub(crate) fn property_changes_self(file: FileId, at: Range<usize>, name: &str) 
 pub(crate) fn property_fails(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0337", format!("the property `{name}` can fail"))
         .primary(span(file, at), "returns a `Result`")
-        .note("A property is a fact about a value, read like a field: reading one can't fail. Something that can fail is a function, so its callers see `try` or `??` where it's used.")
+        .note("A property is a fact about a value, read like a field: reading one can't fail. If it can fail, make it a function, so its callers write `try` or `??` where they use it.")
         .help(format!(
             "declare it with `constant` as a function with a verb for a name, such as `load{}()`",
             capitalised(name)
@@ -3487,7 +3487,7 @@ pub(crate) fn property_called(
 pub(crate) fn function_without_call(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0423", format!("`{name}` is a function, so it needs `()`"))
         .primary(span(file, at.clone()), "read like a property")
-        .note("A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.")
+        .note("A `self` function is called with its arguments, `value.name(…)`. Only a property is read without `()`.")
         .suggest(
             "call it",
             [Edit::insert(span(file, at.end..at.end), "()")],
@@ -3504,14 +3504,14 @@ pub(crate) fn property_assigned(
 ) -> Diagnostic {
     let help = if getter {
         format!(
-            "assign the fields it's computed from instead, or give the getter a setter under it in its type's body, which assigning `{name}` then runs"
+            "assign the fields it's computed from instead, or add a setter under the getter in its type's body: assigning `{name}` then runs the setter"
         )
     } else {
         String::from("assign the fields it's computed from instead")
     };
     Diagnostic::error("E0424", format!("`{name}` is a property, so it can only be read"))
         .primary(span(file, at), "assigned to here")
-        .note("A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.")
+        .note("A property is computed from the value's fields each time it's read. Nothing is stored under its name, so there's nothing to change.")
         .help(help)
 }
 
@@ -3528,7 +3528,7 @@ pub(crate) fn maybe_null(
     let dot = name.start.saturating_sub(1)..name.start;
     let diagnostic = Diagnostic::error("E0338", format!("`{value}` might be `null`"))
         .primary(span(file, at), "can be `null`")
-        .note("Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.")
+        .note("`null` has no members to read. `?.` reads the member when the value isn't `null`, and gives `null` when it is.")
         .suggest(
             "read it with `?.`",
             [Edit::replace(span(file, dot), "?.")],
@@ -3579,10 +3579,10 @@ pub(crate) fn dispatch_without_context(
     );
     Diagnostic::error(
         "E0356",
-        format!("`{routes}` is made for {}, so `dispatch` has to be given one", a_value(context)),
+        format!("`{routes}` is made for {}, so `dispatch` needs one", a_value(context)),
     )
     .primary(span(file, at), "no `context` given")
-    .note("`dispatch` hands the context to the routes' handlers. It can be left out only for routes made with `Routes.create()`, whose handlers are given none.")
+    .note("`dispatch` passes the context to the routes' handlers. You can leave it out only for routes made with `Routes.create()`, whose handlers get no context.")
     .help(format!("pass the context last: `{call}`, with the `context` your `onRequest` is given"))
 }
 
@@ -3655,7 +3655,7 @@ pub(crate) fn cannot_infer_argument(
             if fields.len() == 1 { "that field" } else { "those fields" }
         ))
         .help(format!(
-            "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give the fields values that fix `{var}`"
+            "annotate where the value goes, `constant value: {type_name}<…> = …;`, or give the fields values that show what `{var}` is"
         ))
 }
 
@@ -3676,7 +3676,7 @@ pub(crate) fn member_params_differ(
         span(file, at),
         format!("`{}` on `{}`, `{}` on `{}`", first.1, first.0, other.1, other.0),
     )
-    .note("Called through a union, one call has to satisfy every alternative, so they need the same parameters: names as well as types, since a named argument picks its parameter by name. (What they *return* may differ, and the call's type is the union of the returns.)")
+    .note("One call through a union has to fit every alternative, so they all need the same parameters. The names have to match as well as the types, since a named argument finds its parameter by name. The return types may differ: the call's type is then their union.")
     .help(format!(
         "give `{name}` the same parameters on every alternative, or test which it is first with `is` or `match` and call it there"
     ))
@@ -3695,7 +3695,7 @@ pub(crate) fn mutating_through_union(
         format!("`{name}` changes its `self`, so it can't be called through `{union}`"),
     )
     .primary(span(file, at), format!("`mutable self` on `{member}`"))
-    .note("A `mutable self` function is given back its `self` and writes it where it came from. Through a union the value has to be narrowed to one alternative first, and there is nowhere to write the narrowed value back to.")
+    .note("A `mutable self` function writes the changed `self` back to where it came from. Through a union, the value has to be narrowed to one alternative first, and there is nowhere to write the narrowed value back to.")
     .help(format!(
         "test which alternative it is with `is` or `match`, and call `{name}` on the binding that gives you"
     ))
@@ -3714,7 +3714,7 @@ pub(crate) fn type_not_available(
         format!("`{function}` needs the type `{var}` when it runs, and nothing passes it"),
     )
     .primary(span(file, at), format!("`{var}` is needed here as a type"))
-    .note(format!("A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `{var}` as a type argument. Here `{var}` is only known from an argument's type in `{function}`'s callers, and `{function}` doesn't write it as a type argument, so it can't hand it on."))
+    .note(format!("A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `{var}` as a type argument. Here, only `{function}`'s callers know `{var}`, from the type of an argument. `{function}` doesn't write it as a type argument, so it can't pass the type on."))
     .help(format!("add a `{var}: type` parameter to `{function}` and pass the type at each call, or write `{var}` as a type argument in `{function}`'s own body"))
 }
 
@@ -3745,7 +3745,7 @@ pub(crate) fn hidden_type_value(
     };
     Diagnostic::error("E0355", headline)
         .primary(span(file, at), label)
-        .note(format!("`{function}` writes `{var}` as a type argument, so each call passes the type it's bound to there. Called through a value or a requirement, nothing would say which type that is."))
+        .note(format!("`{function}` writes `{var}` as a type argument, so each call passes the type that `{var}` stands for there. A call through a value or a requirement couldn't say which type that is."))
         .help(if provider {
             format!("move the code that needs `{var}` into a function called directly, with a `{var}: type` parameter")
         } else {
@@ -3796,7 +3796,7 @@ pub(crate) fn member_types_differ(
         format!("`{}` from one, `{}` from another", types.0, types.1),
     )
     .note(format!(
-        "{what} through a union, its type is the union of what each alternative gives, and `integer | string`-style mixes aren't unions Skate has."
+        "{what} through a union, its type is the union of what each alternative gives. Skate has no unions such as `integer | string`."
     ))
     .help(format!(
         "test which it is first, with `is` or `match`, and {verb} `{name}` from each"
@@ -3838,7 +3838,7 @@ pub(crate) fn placeholder_clash(
     )
     .primary(span(file, at), format!("`{{${name}}}` is `{second}` here"))
     .secondary(span(file, first_at), format!("`{{${name}}}` is `{first}` here"))
-    .note(format!("Templates put together (by `fill`, `+` or an interpolation) share placeholders by name, so these are one `{{${name}}}`, filled once, and it can't be both types."))
+    .note(format!("Templates put together (by `fill`, `+`, or an interpolation) share placeholders by name, so these are one `{{${name}}}`, filled once, and it can't be both types."))
     .help(format!("give both the same type, or rename one so they're two placeholders, such as `{{$other{capitalised}}}`"))
 }
 
@@ -3851,7 +3851,7 @@ pub(crate) fn not_wrapping(file: FileId, at: Range<usize>, name: &str, found: &s
     )
     .primary(span(file, at), format!("this is `{found}`"))
     .note(format!(
-        "`{{#{name}}}…{{/{name}}}` marks words of the message; the code writes the tag around them, as an `html` template whose `{{$content}}` the message fills with those words. So `{{$content}}` is its only placeholder, and in element text, where words go."
+        "`{{#{name}}}…{{/{name}}}` marks words in the message, and the code gives the tag around them. The tag is an `html` template, and the message fills its `{{$content}}` with those words. So `{{$content}}` has to be its only placeholder, in an element's text, where words go."
     ))
     .help(format!("give it the tag, with `{{$content}}` where the words go: `{name}: html`<a href=\"/rules\">{{$content}}</a>``"))
 }
@@ -3868,7 +3868,7 @@ pub(crate) fn fill_keys(file: FileId, at: Range<usize>, extra: &[String]) -> Dia
         format!("`fill` is given {list}, which the template doesn't have"),
     )
     .primary(span(file, at), "the values for the placeholders")
-    .note("`fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.")
+    .note("`fill` gives values to the template's open placeholders, by name. A name the template doesn't have is usually misspelt.")
     .help(format!("remove {list}, or correct its name"))
 }
 
@@ -3974,7 +3974,7 @@ pub(crate) fn markup_in_attribute(
 ) -> Diagnostic {
     Diagnostic::error("E0644", format!("`{ty}` can't go in an attribute"))
         .primary(span(file, at), format!("markup in `{attribute}`"))
-        .note("An attribute holds text; markup there would be shown with its tags escaped.")
+        .note("An attribute holds text: markup there would be shown with its tags escaped.")
         .help("pass a `string` with the text you need")
 }
 
@@ -3996,17 +3996,17 @@ pub(crate) fn resource_url_needed(
         format!("`<{element} {attribute}>` needs a `ResourceUrl`, not `{ty}`"),
     )
     .primary(span(file, at), format!("`{ty}` at the start of `{attribute}`"))
-    .note(format!("What starts `{attribute}` chooses the site `<{element}>` loads from, and what it loads runs as this site's own. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`."))
-    .help(format!("make one where the URL is chosen, with `ResourceUrl.fromString({value})` (`import @skate.html [ResourceUrl];`), and pass that: it fails on a URL anywhere else"));
+    .note(format!("The start of `{attribute}` chooses the site that `<{element}>` loads from, and what it loads runs as part of this site. A `ResourceUrl` can only be a path on this site or an `https` origin listed in `skate.toml`'s `[html] resourceOrigins`."))
+    .help(format!("make one where the URL is chosen, with `ResourceUrl.fromString({value})` (`import @skate.html [ResourceUrl];`), and pass that. `ResourceUrl.fromString` fails if the URL is on any other site"));
     // A `<link>` that may only name an address: its `rel` is the likelier
     // fix than a stylesheet's path.
     if assumed {
         return diagnostic
-            .note("A `<link>` loads its `href` unless every word of its `rel`, written in the template in lowercase, names an address: `canonical`, `alternate`, `prev`, `next`, `author`, `license` or `me`.")
+            .note("A `<link>` loads its `href` unless every word of its `rel`, written in the template in lowercase, names an address: `canonical`, `alternate`, `prev`, `next`, `author`, `license`, or `me`.")
             .help(format!("or, if the link only names an address, say so in its `rel`, `rel=\"canonical\"`: then `{attribute}` takes a `string`, as `<a href>` does"));
     }
     diagnostic.help(format!(
-        "or write the URL in the template, which needs nothing: `{attribute}=\"{}\"`",
+        "or write the URL in the template itself, which needs no `ResourceUrl`: `{attribute}=\"{}\"`",
         match element {
             "script" => "/js/app.js",
             "link" => "/css/site.css",
@@ -4069,7 +4069,7 @@ pub(crate) fn sort_unorderable(
     };
     let diagnostic = Diagnostic::error("E0341", format!("`sort` can't order `{item}` on its own"))
         .primary(span(file, at.clone()), format!("`{item}`{inside} has no built-in order"))
-        .note("Without a comparison, `sort` orders numbers and strings. For anything else, pass a function saying whether `a` comes before `b`, answering `'less'`, `'equal'` or `'greater'`.");
+        .note("Without a comparison, `sort` orders numbers and strings. For anything else, pass a function that says whether `a` comes before `b`: it returns `'less'`, `'equal'`, or `'greater'`.");
     match field {
         Some(field) => {
             let lambda = format!("(a, b) => a.{field}.compare(b.{field})");
@@ -4279,7 +4279,7 @@ pub(crate) fn opaque_arity(file: FileId, at: Range<usize>, given: usize) -> Diag
     };
     Diagnostic::error("E0426", "`opaque` hides exactly one type")
         .primary(span(file, at), found)
-        .note("`opaque(B)` makes a new type that holds a `B` and won't say so. With nothing to hide it would hold nothing, and with several there would be no way to say which part is which -- that is a record, whose fields have names.")
+        .note("`opaque(B)` makes a new type that holds a `B` and hides it. With no type in the parentheses, there would be nothing to hold. With several, nothing would say which part is which: use a record for that, since its fields have names.")
         .help("name the one type it holds, such as `opaque(s64)`; for more than one, hide a record: `opaque({ seconds: s64, nanos: u32 })`")
 }
 
@@ -4301,7 +4301,7 @@ pub(crate) fn search_incomparable(
     // it's a name that could stand for one.
     let variable = part.starts_with('$');
     let why = if variable {
-        "a type variable with no `extends` stands for any type, functions and iterators among them"
+        "a type variable with no `extends` stands for any type, including functions and iterators"
     } else {
         "functions and iterators can't"
     };
@@ -4319,7 +4319,7 @@ pub(crate) fn search_incomparable(
 pub(crate) fn not_bindable(file: FileId, at: Range<usize>, ty: &str, hint: &str) -> Diagnostic {
     Diagnostic::error("E0662", format!("`{ty}` can't be bound in a SQL query"))
         .primary(span(file, at), format!("this is `{ty}`"))
-        .note("A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.")
+        .note("A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.")
         .help(hint.to_string())
 }
 
@@ -4336,7 +4336,7 @@ pub(crate) fn not_a_direction(
     };
     Diagnostic::error("E0666", "an interpolation after an `ORDER BY` item is a sort direction")
         .primary(span(file, at), label)
-        .note("Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.")
+        .note("Only `ASC` or `DESC` can follow an `ORDER BY` item. A type of `'ASC' | 'DESC'` is checked now. A `string` is checked when the query is built, and any other text makes the query fail when it runs.")
         .help("give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`")
 }
 
@@ -4424,7 +4424,7 @@ pub(crate) fn body_helper_renamed(
         format!("`Response` has no `{old}`: it's `{helper}`"),
     )
     .primary(span(file, at.clone()), format!("use `{helper}`"))
-    .note("The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.");
+    .note("The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each returns a copy with that part replaced.");
     match (status, fix) {
         (None, Some(inserted)) => {
             let mut edits = vec![Edit::replace(span(file, at), helper)];
@@ -4459,7 +4459,7 @@ pub(crate) fn status_on_body(
         format!("`{function}` takes the body only, not a status"),
     )
     .primary(span(file, at), "a status here")
-    .note("A response's status is set with `setStatus`, the same way whatever its body is; `setHtml`, `setJson` and `setText` keep the status the response already has.")
+    .note("A response's status is set with `setStatus`, the same way whatever its body is. `setHtml`, `setJson`, and `setText` keep the status that the response already has.")
     .help(format!(
         "set the status first: `{response}.setStatus({status}).{function}({value})`"
     ))
@@ -4503,7 +4503,7 @@ pub(crate) fn unsupported(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error("E0800", format!("{what} isn't supported yet"))
         .primary(span(file, at), detail.to_string())
-        .note("`skate check` only accepts code the compiler can run, so an unfinished feature is an error here rather than a surprise when the program runs.");
+        .note("`skate check` only accepts code the compiler can run, so an unfinished feature is an error here rather than a failure when the program runs.");
     match instead {
         Some(instead) => diagnostic.help(instead),
         None => diagnostic,
@@ -4519,7 +4519,7 @@ pub(crate) fn unsupported_unknown(file: FileId, at: Range<usize>, function: &str
         format!("`{function}` uses something the compiler can't run yet"),
     )
     .primary(span(file, at), "this can't be compiled")
-    .note("`skate check` only accepts code the compiler can run. Which part is unsupported couldn't be determined, which is a bug in the compiler: please report this program.")
+    .note("`skate check` only accepts code the compiler can run. The compiler couldn't tell which part is unsupported. That's a bug in the compiler: please report this program.")
 }
 
 /// E0304 for a hook given to `Application.create` that takes another
@@ -4554,14 +4554,14 @@ pub(crate) fn hook_context(
     }
     match wrap {
         Some((range, text)) => diagnostic
-            .note(format!("`Application.create` takes the context's type from `context`, and a record written out is a record of its own fields until it's given a type: name the type to make it a `{takes}`."))
+            .note(format!("`Application.create` takes the context's type from `context`. A record written there has no named type until you give it one: name the type to make it a `{takes}`."))
             .suggest(
                 format!("make the context a `{takes}`"),
                 [Edit::replace(span(file, range), format!("{takes}({})", text.trim()))],
                 Applicability::Mechanical,
             ),
         None => diagnostic
-            .note(format!("The server calls `{hook}` with the application's context, so every function it holds takes the context's type last, if it takes the context at all."))
+            .note(format!("The server calls `{hook}` with the application's context, so every function in the application that takes a context takes it last, with that type."))
             .help(format!("pass a `{takes}` as `context`, or have {who} take a `{context}`")),
     }
 }
@@ -4581,10 +4581,10 @@ pub(crate) fn no_on_missed(
         "`subscribe` needs `onMissed`, the function that runs when messages may have been lost",
     )
     .primary(span(file, at), "needs `onMissed`")
-    .note("The one thing a subscriber can't work out for itself is that it missed messages: a connection dropped, or it fell behind. So `onMissed` is never left out, and one that truly loses nothing says so where a reader can see it. A cache would drop what it holds instead, and a page would reload from the source.");
+    .note("A subscriber can't tell by itself that it missed messages, because a connection dropped or because it fell behind. So `onMissed` is required. If nothing is lost, say so here, where a reader can see it. Otherwise, a cache would drop what it holds, and a page would reload from the source.");
     match close {
         Some(close) => diagnostic.suggest(
-            "say nothing is lost, or write what puts this subscriber right",
+            "say that nothing is lost, or write what this subscriber does to recover",
             [Edit::insert(
                 span(file, close..close),
                 if after {
@@ -4603,7 +4603,7 @@ pub(crate) fn no_on_missed(
 pub(crate) fn empty_channel_name(file: FileId, at: Range<usize>) -> Diagnostic {
     Diagnostic::error("E0688", "a channel's name can't be empty")
         .primary(span(file, at), "the channel's name")
-        .note("Every process that publishes to a channel or subscribes to it finds it by its name, and an empty one names nothing: it would be refused each time it's configured.")
+        .note("Every process that publishes to a channel or subscribes to it finds it by its name. An empty name names nothing, so `Channel.configure` would refuse it every time.")
         .help("name the channel after what its messages say happened, such as `'prices_changed'`")
 }
 
@@ -4673,9 +4673,9 @@ pub(crate) fn subscriber_missed(
             span(file, at.clone()),
             format!("`{function}` takes only the context"),
         )
-        .note("`onMissed` is told which channel may have lost messages, so one function can put several channels right.")
+        .note("`onMissed` is told which channel may have lost messages, so one function can handle several channels.")
         .suggest(
-            format!("take the name and leave it unused, if `{function}` puts everything right"),
+            format!("if `{function}` recovers every channel, take the name and leave it unused"),
             [Edit::replace(
                 span(file, at),
                 format!("({channel}, {context}) => {function}({context})"),
@@ -4707,7 +4707,7 @@ pub(crate) fn on_request_result(
     let names = names.join(", ");
     match function {
         Some(function) => diagnostic.suggest(
-            "answer its failure: `response.answer` sends an `HttpError` with its status, and anything else as a 500",
+            "answer its failure: `response.answer` sends an `HttpError` with its status, and any other error as a 500",
             [Edit::replace(
                 span(file, at),
                 format!("({names}) => {function}({names}).catch((error) => ok({response}.answer(error)))"),
@@ -4726,7 +4726,7 @@ pub(crate) fn missing_return(file: FileId, at: Range<usize>, ret: &str) -> Diagn
     Diagnostic::error("E0351", "this function can end without returning a value")
         .primary(span(file, at), format!("it promises {} `{ret}`", article(ret)))
         .note("Every path through a function that returns something has to return it. A path that just ends would have to give back `null`, which isn't a value of the type.")
-        .help("return a value on the path that doesn't, or give the function a type that says it may be absent")
+        .help("return a value on every path, or give the function a type that says the value may be absent")
 }
 
 /// E0520: a block arm in a `match` expression that doesn't leave.
@@ -4736,8 +4736,8 @@ pub(crate) fn block_arm_stays(file: FileId, at: Range<usize>) -> Diagnostic {
         "E0520",
         "a block arm in a `match` expression has to leave",
     )
-    .primary(span(file, start), "this block doesn't always end with `return`, `fail`, `break` or `continue`")
-    .note("A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, as when an arm logs on the way out: `else => { log('warning', 'unknown'); return response; },`.")
+    .primary(span(file, start), "this block doesn't always end with `return`, `fail`, `break`, or `continue`")
+    .note("A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, such as an arm that logs before it returns: `else => { log('warning', 'unknown'); return response; },`.")
     .help("give the value directly, or end the block by leaving; for several steps that make a value, move them into a function and call it in the arm")
 }
 
@@ -4745,7 +4745,7 @@ pub(crate) fn block_arm_stays(file: FileId, at: Range<usize>) -> Diagnostic {
 pub(crate) fn getter_without_self(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0218", format!("the getter `{name}` doesn't take `self`"))
         .primary(span(file, at), "`self` should come first")
-        .note("A getter computes a member from the value it's read on, which its function is given as `self`.")
+        .note("A getter computes a member from the value it's read on. Its function takes that value as `self`.")
         .help(format!("write it as a function of `self`: `getter {name}: … = (self) => …`"))
 }
 
@@ -4852,7 +4852,7 @@ pub(crate) fn secret_compared(
 pub(crate) fn secret_shown(file: FileId, at: Range<usize>, value: &str, ty: &str) -> Diagnostic {
     Diagnostic::error("E0606", format!("`{value}` is a `{ty}`, which a template never shows"))
         .primary(span(file, at), "this would put a secret in the text")
-        .note("A `Secret` is shown nowhere, so it can't end up in a page, a message or a log by accident.")
+        .note("A `Secret` is shown nowhere, so it can't end up in a page, a message, or a log by accident.")
         .help(format!("if the text is meant to hold it, say so: `{value}.reveal()`"))
 }
 

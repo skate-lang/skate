@@ -363,7 +363,7 @@ fn top_level_problem(
     };
     diagnostic
         .note(format!(
-            "Every command that loads the project, `skate serve` and `skate test` too, computes each script's top-level constants with the program's grants: `[scripts.{script}]`'s apply only from `main` on, under `skate run {script}`."
+            "Every command that loads the project, including `skate serve` and `skate test`, computes each script's top-level constants with the program's grants. The grants in `[scripts.{script}]` apply only once `main` starts, under `skate run {script}`."
         ))
         .help(help)
 }
@@ -522,7 +522,7 @@ fn result_problem(
             ),
         )
         .primary(span(file, def.name_range.clone()), "run by `skate run`")
-        .note("`skate run` reports how a script ended as its exit status: 0 when `main` succeeds, 1 with the failure it returns. A value `main` gives back has nowhere to go.")
+        .note("`skate run` reports how a script ended as its exit status: 0 when `main` succeeds, 1 with the failure it returns. Nothing would read a value that `main` returned.")
         .help("show the value instead of returning it: `print(`{value}`)`, with `print` from `@skate.io`, then return nothing"),
     )
 }

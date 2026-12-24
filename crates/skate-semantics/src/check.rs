@@ -4233,7 +4233,7 @@ impl Checker<'_> {
             {
                 rewrite = as_template(node);
                 (
-                    "`+` joins two strings; other values go into a template.".to_string(),
+                    "`+` joins two strings. Other values go into a template.".to_string(),
                     match rewrite {
                         Some(_) => "write a template".to_string(),
                         None => "write a template: `` `total: {count}` ``".to_string(),

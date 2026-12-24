@@ -9,7 +9,7 @@ error[E0325]: `Response` has no `json`: it's `setJson`
 10 │     response.json({ id: 1 });
    │              ━━━━ use `setJson`
    │
-   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
+   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each returns a copy with that part replaced.
 help: write `response.setJson(type { id: integer }, { id: 1 })` (`skate check --write` can apply this)
    ╭╴
 10 -     response.json({ id: 1 });
@@ -22,7 +22,7 @@ error[E0325]: `Response` has no `html`: it's `setHtml`
 12 │ constant page = (response: Response): Response => response.html(html`<p>gone</p>`, Status.notFound);
    │                                                            ━━━━ use `setHtml`
    │
-   ├ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
+   ├ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each returns a copy with that part replaced.
    ╰ help: set the status first: `response.setStatus(Status.notFound).setHtml(html`<p>gone</p>`)`
 
 error[E0325]: `Response` has no `text`: it's `setText`
@@ -31,7 +31,7 @@ error[E0325]: `Response` has no `text`: it's `setText`
 14 │ constant note = (response: Response): Response => response.text('hi');
    │                                                            ━━━━ use `setText`
    │
-   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each gives back a copy with that part replaced.
+   ╰ note: The helpers that give a response its body start with `set`, as `setStatus` and `setHeader` do: each returns a copy with that part replaced.
 help: write `response.setText('hi')` (`skate check --write` can apply this)
    ╭╴
 14 - constant note = (response: Response): Response => response.text('hi');

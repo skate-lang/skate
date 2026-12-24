@@ -122,7 +122,7 @@ impl Checker<'_> {
                             format!("a pattern has no placeholders: `{{${name}}}` can't be filled in"),
                         )
                         .primary(span(file, trimmed_range(child)), "a placeholder")
-                        .note("A `regex` template is finished when it's written: its interpolations put their values in as it runs, and nothing is filled in later.")
+                        .note("Nothing is filled in later in a `regex` template: its interpolations put their values in when it runs.")
                         .help(format!("put the value in an interpolation, `{{{name}}}`, or write `\\{{` for a literal `{{`")),
                     );
                     failed = true;
@@ -138,7 +138,7 @@ impl Checker<'_> {
                         self.analysis.diagnostics.push(
                             Diagnostic::error("E0686", "a pattern can't have an interpolation inside `[…]`")
                                 .primary(span(file, at.clone()), "inside a character class")
-                                .note("A text in an interpolation is matched as a whole, but inside `[…]` it could only mean \"any of these characters\", which isn't decided yet.")
+                                .note("A text in an interpolation is matched as a whole, but inside `[…]` it could only mean \"any of these characters\", which Skate doesn't support yet.")
                                 .help("move the interpolation out of the brackets, or write the characters in them"),
                         );
                         failed = true;
@@ -174,7 +174,7 @@ impl Checker<'_> {
                             format!("an interpolation in a pattern holds a `string` or a `Regex`, not `{shown}`"),
                         )
                         .primary(span(file, at.clone()), format!("this is `{shown}`"))
-                        .note("A `string` is matched exactly as written, and a `Regex` is spliced in; anything else would have to say how it's written first.");
+                        .note("A `string` is matched exactly as written, and a `Regex` is spliced in. Any other value has to be written as text first, so the code says how it's written.");
                         diagnostic = if count {
                             diagnostic.suggest(
                                 "a counted repeat escapes its `{`",
@@ -295,7 +295,7 @@ impl Checker<'_> {
                 self.analysis.diagnostics.push(
                     Diagnostic::error("E0684", format!("`{name}` can't name a group"))
                         .primary(span(file, at), "not a field name")
-                        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters from any script, digits and `_`, not starting with a digit.")
+                        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters from any script, digits, and `_`, not starting with a digit.")
                         .help("rename the group, for example in camelCase: `(?<firstName>…)`"),
                 );
                 return self.error_expr(node);
@@ -416,7 +416,7 @@ impl Problem {
                 format!("`{name}` can't name a group: a pattern's groups are named with letters"),
             )
             .primary(span(file, range), "an emoji")
-            .note("A group's name is a field of the match's `groups` record. A field may be named with emoji, but the pattern engine takes only letters, digits and `_` in a group's name.")
+            .note("A group's name is a field of the match's `groups` record. A field may be named with emoji, but the pattern engine takes only letters, digits, and `_` in a group's name.")
             .help("name the group with letters, such as `(?<date>…)`, and read it as `found.groups.date`"),
         }
     }
@@ -523,14 +523,14 @@ fn syntax_error(file: FileId, range: Range<usize>, kind: &ast::ErrorKind) -> Dia
             "a pattern can't look ahead or behind",
         )
         .primary(span(file, range), "a lookaround")
-        .note("A pattern runs in time proportional to the text whatever it holds, so no input can make it hang. Looking ahead or behind without consuming text rules that out.")
+        .note("A pattern always runs in time proportional to the length of the text, so no input can make it hang. A pattern that looks ahead or behind without consuming text couldn't promise that.")
         .help("check each requirement with a pattern of its own, for example `` regex`[0-9]`.matchFirst(text) != null `` for \"has a digit\""),
         ast::ErrorKind::UnsupportedBackreference => Diagnostic::error(
             "E0682",
             "a pattern can't refer back to a group",
         )
         .primary(span(file, range), "a backreference")
-        .note("A pattern runs in time proportional to the text whatever it holds; matching what a group matched earlier rules that out.")
+        .note("A pattern always runs in time proportional to the length of the text. A pattern that matches what a group matched earlier couldn't promise that.")
         .help("match the parts with groups, then compare them in code: `found.groups.first == found.groups.second`"),
         ast::ErrorKind::GroupNameDuplicate { .. } => Diagnostic::error(
             "E0684",
@@ -544,7 +544,7 @@ fn syntax_error(file: FileId, range: Range<usize>, kind: &ast::ErrorKind) -> Dia
             "this can't name a group",
         )
         .primary(span(file, range), "not a field name")
-        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters, digits and `_`, not starting with a digit.")
+        .note("A group's name is a field of the match's `groups` record, so it's a Skate name: letters, digits, and `_`, not starting with a digit.")
         .help("rename the group, for example in camelCase: `(?<firstName>…)`"),
         other => Diagnostic::error("E0680", format!("this isn't a valid pattern: {other}"))
             .primary(span(file, range), other.to_string())
@@ -555,7 +555,7 @@ fn syntax_error(file: FileId, range: Range<usize>, kind: &ast::ErrorKind) -> Dia
 fn duplicate_group(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0684", format!("two groups in a pattern are named `{name}`"))
         .primary(span(file, at), "named again here")
-        .note("A group's name is a field of the match's `groups` record, so each names one group, spliced patterns' groups included.")
+        .note("A group's name is a field of the match's `groups` record, so each name belongs to one group, including the groups of spliced patterns.")
         .help("rename one of them")
 }
 

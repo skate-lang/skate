@@ -31,7 +31,7 @@ error[E0514]: `try` would pass on `Invalid`, which this function can't return
 17 │     constant valid = try validate(id);
    │                      ━━━━━━━━━━━━━━━━ can fail with `Invalid`
    │
-   ├ note: `try` passes a failure up only when the function's error type includes it; this one's is `NotFound`.
+   ├ note: `try` passes a failure to the caller only if the function's error type includes it. This function's is `NotFound`.
    ╰ help: handle the failure here: `validate(id).catch((error) => …)`
 help: or add `Invalid` to the return type
    ╭╴
@@ -70,7 +70,7 @@ error[E0515]: `try` needs a `Result`, found `integer`
 28 │ constant pointless = (id: integer): integer => try id;
    │                                                    ━━ this is `integer`, which can't fail
    │
-   ╰ note: `try` takes the value of a `Result` that succeeded, and passes a failure on; a value that isn't a `Result` has nothing to pass on.
+   ╰ note: `try` takes the value of a `Result` that succeeded, and passes a failure on. A value that isn't a `Result` has no failure to pass on.
 help: remove `try` (`skate check --write` can apply this)
    ╭╴
 28 - constant pointless = (id: integer): integer => try id;
@@ -83,7 +83,7 @@ error[E0516]: a failed `Result` can't fall back to a value with `??`
 30 │ constant valueFallback = (id: integer): integer => find(id) ?? 0;
    │                                                                ━ a value
    │
-   ├ note: On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so it's written out with `.catch`.
+   ├ note: On a `Result`, the right of `??` decides what happens to a failure: `return`, `fail`, `continue`, `break`, or a call that never returns. Replacing a failure with a value drops the error silently, so write that with `.catch`.
    ╰ help: write `find(id).catch((error) => ok(…))`, or `?? return …`
 
 error[E0518]: this `Result<integer, NotFound>` is ignored, so a failure would go unnoticed
@@ -101,7 +101,7 @@ error[E0511]: can't tell what error type this `Result` has
 37 │     mutable result = ok(5);
    │                      ━━━━━ `ok(…)` with no error type
    │
-   ├ note: `ok(value)` takes its error type from where it goes: a return type, a parameter, an annotation. Here nothing says which errors this `Result` can hold.
+   ├ note: `ok(value)` takes its error type from where it goes, such as a return type, a parameter, or an annotation. Here nothing says which errors this `Result` can hold.
    ╰ help: annotate where it's stored: `mutable result: Result<integer, SomeError> = …;`, naming the errors it can hold
 
 error[E0304]: expected `NotFound`, found `Plain`
@@ -112,7 +112,7 @@ error[E0304]: expected `NotFound`, found `Plain`
    │
    ├ note: `Plain` and `NotFound` are separate types, even if their fields match: a named type says what a value is, not only what it holds.
    ├ help: make this a `NotFound`, built with `NotFound({ … })`
-   ╰ help: or, if every `Plain` should count as a `NotFound`, declare it so: `type Plain extends NotFound = { … };`
+   ╰ help: or, if every `Plain` is also a `NotFound`, declare that: `type Plain extends NotFound = { … };`
 
 error[E0326]: `string` isn't an error type
    ╭▸ src/index.sk8:41:19

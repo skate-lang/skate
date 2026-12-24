@@ -10,7 +10,7 @@ error[E0311]: `+` can't be used with `integer` and `decimal`: start the total fr
    │                                                   │
    │                                                   `integer` + `decimal`
    │
-   ╰ note: `reduce` gives `sum` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `decimal` implicitly.
+   ╰ note: `reduce` gives `sum` the type of the value it starts from. A whole number is an `integer`, and an `integer` never mixes with a `decimal` implicitly.
 help: start from `0.00`, so the total is a `decimal`
    ╭╴
 10 │     constant cost = prices.reduce((sum, price) => sum + price, 0.00);
@@ -24,7 +24,7 @@ error[E0311]: `+` can't be used with `float` and `integer`: start the total from
    │                                                       │
    │                                                       `float` + `integer`
    │
-   ╰ note: `reduce` gives `total` the type of the value it starts from, and a whole number is an `integer`, which never mixes with a `float` implicitly.
+   ╰ note: `reduce` gives `total` the type of the value it starts from. A whole number is an `integer`, and an `integer` never mixes with a `float` implicitly.
 help: start from `float(0)`, so the total is a `float`
    ╭╴
 11 -     constant weight = weights.reduce((total, each) => each * 2.0 + total, 0);

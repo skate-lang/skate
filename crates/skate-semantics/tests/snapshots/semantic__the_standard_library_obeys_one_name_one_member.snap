@@ -11,9 +11,9 @@ error[E0215]: `Crate` already has `label` from `Parcel`
 8 │ export constant label = (self: $P extends Parcel, text: string): $P => native;
   │                 ───── `Parcel`'s `label`, which `Crate` inherits
   │
-  ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.
-  ├ note: `Crate` extends `Parcel`, so it has `Parcel`'s `label` too. With both, `label` read on a `Crate` is the field, while the same value passed to anything that declares a `Parcel` gets the self function -- so one value would answer `label` two ways, and which one a reader gets is decided by the type the use site names.
-  ╰ help: rename the field: `Parcel`'s `label` is in the standard library, so the field is the side that can change
+  ├ note: Each name on a type means one thing: a field, a `self` function, or an associated declaration.
+  ├ note: `Crate` extends `Parcel`, so it has `Parcel`'s `label` too. With both, `label` read on a `Crate` is the field. But when the same value is passed to code that declares a `Parcel`, `label` is the self function. So one value would give two results for `label`, depending on the type that the code names.
+  ╰ help: rename the field: `Parcel`'s `label` is in the standard library, so only the field can change
 
 error[E0215]: `Parcel` already has a field named `weight`
   ╭▸ <@skate.parcel>:5:17
@@ -24,5 +24,5 @@ error[E0215]: `Parcel` already has a field named `weight`
 5 │ export constant weight = (self: Parcel): integer => native;
   │                 ━━━━━━ a self function with the same name
   │
-  ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration. Otherwise `value.name` and `Type.name` would be ambiguous to read.
+  ├ note: Each name on a type means one thing: a field, a `self` function, or an associated declaration. Otherwise `value.name` and `Type.name` would be ambiguous to read.
   ╰ help: give the function a verb name, such as `getWeight`

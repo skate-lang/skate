@@ -74,7 +74,7 @@ error[E0311]: `+` can't be used with `string` and `integer`
 13 │ constant joined = 'a' + 1;
    │                   ━━━━━━━ `string` + `integer`
    │
-   ╰ note: `+` joins two strings; other values go into a template.
+   ╰ note: `+` joins two strings. Other values go into a template.
 help: write a template: `` `a1` ``
    ╭╴
 13 - constant joined = 'a' + 1;
@@ -97,7 +97,7 @@ error[E0316]: the array elements have different types: `string` and `integer`
    │                        ━ this is `integer`
    │
    ├ note: An array holds values of one type. A fixed group of values of different types is a record, with a name for each.
-   ╰ help: annotate where the value goes to say which type you mean, or make them agree
+   ╰ help: add an annotation where the value goes, to say which type you mean, or make the types match
 
 error[E0316]: the branches have different types: `string` and `integer`
    ╭▸ src/index.sk8:16:34
@@ -106,9 +106,9 @@ error[E0316]: the branches have different types: `string` and `integer`
    │                                  ━ this is `integer`
    │
    ├ note: Each branch gives the whole expression its value, so they need one type.
-   ╰ help: annotate where the value goes to say which type you mean, or make them agree
+   ╰ help: add an annotation where the value goes, to say which type you mean, or make the types match
 
-error[E0325]: `User` has no field, property or function `nam`
+error[E0325]: `User` has no field, property, or function `nam`
    ╭▸ src/index.sk8:18:47
    │
 18 │ constant greet = (user: User): string => user.nam;
@@ -126,7 +126,7 @@ error[E0305]: `User` needs the field `nickname`
 20 │ constant make = (name: string): User => { id: 1, name };
    │                                         ━━━━━━━━━━━━━━━ the field `nickname` is missing
    │
-   ╰ note: Every field is written out unless its type gives it a default, even one that can be `null`: a missing field is more often a mistake than a choice.
+   ╰ note: Write every field, even one that can be `null`, unless its type gives it a default. A missing field is more often a mistake than a choice.
 help: add the field `nickname`
    ╭╴
 20 │ constant make = (name: string): User => { id: 1, name, nickname: null };
@@ -147,7 +147,7 @@ error[E0308]: expected a `User`, found a record that isn't one
 26 │     return draft;
    │            ━━━━━ an anonymous record
    │
-   ╰ note: A named type is a promise about where a value came from, so a record only becomes one explicitly: by construction, or by an annotation where it's written.
+   ╰ note: A record becomes a value of a named type only when the code says so: construct the type from it, or annotate the record where it's written.
 help: construct a `User` from it
    ╭╴
 26 -     return draft;
@@ -160,7 +160,7 @@ error[E0313]: `admin` is already an `Admin`; pass it as is
 29 │ constant again = (admin: Admin): Admin => Admin(admin);
    │                                                 ━━━━━ already an `Admin`
    │
-   ╰ note: `TypeName(value)` builds a value from a record of the type's shape; a value that already has the type needs nothing.
+   ╰ note: `TypeName(value)` builds a value from a record of the type's shape. A value that already has the type doesn't need it.
 help: use `admin` directly (`skate check --write` can apply this)
    ╭╴
 29 - constant again = (admin: Admin): Admin => Admin(admin);
@@ -255,7 +255,7 @@ error[E0406]: a call through a function value takes arguments by position only
 45 │ constant typed = (step: (n: integer) => integer): integer => step(n = 1);
    │                                                                   ━━━━━ named argument
    │
-   ├ note: Named arguments and defaults belong to a declared function; a function value only has a type, whose parameter names may not match the function behind it.
+   ├ note: Named arguments and defaults belong to a declared function. A function value only has a type, and the parameter names in it may not match those of the function it holds.
    ╰ help: pass every argument by position, in order
 
 error[E0501]: this function returns nothing, so `return` takes no value
@@ -273,29 +273,29 @@ error[E0502]: this function returns `string`, so `return` needs a value
 52 │     return;
    │     ━━━━━━ no value
    │
-   ├ note: Every way out of a function that returns a value gives one.
+   ├ note: A function that returns a value has to return one on every path.
    ╰ help: return a `string`
 
-error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns
+error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue`, or a call that never returns
    ╭▸ src/index.sk8:56:11
    │
 56 │     n + 1 if (n > 0);
    │           ━━━━━━━━━━ guarded here
    │
-   ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
+   ╰ note: A postfix `if` is for a guard, such as `return x if (c);`. For anything else, an `if` block shows more clearly what runs, and when.
 help: write an `if` block (`skate check --write` can apply this)
    ╭╴
 56 -     n + 1 if (n > 0);
 56 +     if (n > 0) { n + 1; }
    ╰╴
 
-error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue` or a call that never returns
+error[E0503]: a postfix `if` only guards `return`, `fail`, `break`, `continue`, or a call that never returns
    ╭▸ src/index.sk8:58:16
    │
 58 │     count += 1 if (n > 0);
    │                ━━━━━━━━━━ guarded here
    │
-   ╰ note: `return x if (c);` reads as a guard; for anything else an `if` block shows plainly what runs when.
+   ╰ note: A postfix `if` is for a guard, such as `return x if (c);`. For anything else, an `if` block shows more clearly what runs, and when.
 help: write an `if` block (`skate check --write` can apply this)
    ╭╴
 58 -     count += 1 if (n > 0);
@@ -308,7 +308,7 @@ error[E0310]: a condition must be a `boolean`, found `integer`
 62 │     if (count) {
    │         ━━━━━ this is `integer`
    │
-   ├ note: Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.
+   ├ note: Skate has no truthiness: an empty string, zero, or `null` isn't `false`, so a condition always says what it tests.
    ╰ help: compare it explicitly: `count > 0` or `count != 0`
 
 error[E0310]: a condition must be a `boolean`, found `string | null`
@@ -317,7 +317,7 @@ error[E0310]: a condition must be a `boolean`, found `string | null`
 65 │     while (name) {
    │            ━━━━ this is `string | null`
    │
-   ├ note: Skate has no truthiness: an empty string, zero or `null` isn't `false`, so a condition always says what it tests.
+   ├ note: Skate has no truthiness: an empty string, zero, or `null` isn't `false`, so a condition always says what it tests.
    ╰ help: test for `null` explicitly: `name != null`
 
 error[E0315]: `fixed` is a constant, so it can't be changed
@@ -344,7 +344,7 @@ error[E0504]: a lambda can't change `counter`, which it captured
 75 │         counter = counter + 1;
    │         ━━━━━━━ changed inside the lambda
    │
-   ├ note: A lambda keeps a copy of the values it uses from outside, taken when it's created, so a change inside it would never reach the variable.
+   ├ note: When a lambda is created, it copies the values it uses from outside. So a change inside it would never reach the variable.
    ╰ help: return the new value from the lambda and assign it outside
 
 error[E0505]: a function can't be stored in a `mutable` binding
@@ -353,7 +353,7 @@ error[E0505]: a function can't be stored in a `mutable` binding
 78 │     mutable handler = (x: integer): integer => x;
    │                       ━━━━━━━━━━━━━━━━━━━━━━━━━━ a function value
    │
-   ╰ note: Functions never change, and a `mutable` binding that holds one would let which function runs depend on the order things happened in.
+   ╰ note: A function is always held by a constant, so a reader can see which function runs. With a `mutable` binding, that would depend on what ran before.
 help: make it a constant
    ╭╴
 78 -     mutable handler = (x: integer): integer => x;
@@ -366,7 +366,7 @@ error[E0314]: the type of `x` isn't known
 82 │     constant f = (x) => x;
    │                   ━ needs a type
    │
-   ╰ note: A lambda's parameter types come from where the lambda is passed; with nothing to go on, the parameter needs an annotation.
+   ╰ note: A lambda's parameter types come from the place where the lambda is passed. If nothing there says the type, the parameter needs an annotation.
 help: annotate it (fill in each `…`)
    ╭╴
 82 │     constant f = (x: …) => x;
@@ -378,7 +378,7 @@ error[E0317]: `??` needs a value that can be `null`, found `string`
 85 │ constant fallback = (name: string): string => name ?? 'anonymous';
    │                                               ━━━━ this is `string`, never `null`
    │
-   ├ note: `a ?? b` gives `b` when `a` is `null` (or a failed `Result`); a value that's never `null` makes the right side unreachable.
+   ├ note: `a ?? b` gives `b` when `a` is `null` (or a failed `Result`). This value is never `null`, so the right side could never run.
    ╰ help: remove `??` and the fallback
 
 error[E0312]: this returns nothing, so it can't be used as a value
@@ -387,7 +387,7 @@ error[E0312]: this returns nothing, so it can't be used as a value
 89 │     constant x = nothing();
    │                  ━━━━━━━━━ returns `void`
    │
-   ├ note: A function returning `void` is called for what it does; there's no value to keep or pass on.
+   ├ note: You call a function that returns `void` for what it does. It gives no value to keep or pass on.
    ╰ help: call it as a statement of its own
 
 error[E0318]: `unannotated` needs a type for its parameter `a`, and a return type
@@ -396,7 +396,7 @@ error[E0318]: `unannotated` needs a type for its parameter `a`, and a return typ
 92 │ constant unannotated = (a) => a;
    │                        ━━━ needs types
    │
-   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+   ╰ note: A top-level function has all its types written out, so you can read and check it on its own. A change inside it never changes the types that other files see.
 help: add the types (fill in each `…`)
    ╭╴
 92 │ constant unannotated = (a: …): … => a;
@@ -408,7 +408,7 @@ error[E0318]: `oneParameter`'s parameter `b` needs a type
 94 │ constant oneParameter = (a: integer, b): integer => a;
    │                                      ━ needs a type
    │
-   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+   ╰ note: A top-level function has all its types written out, so you can read and check it on its own. A change inside it never changes the types that other files see.
 help: add a type (fill in each `…`)
    ╭╴
 94 │ constant oneParameter = (a: integer, b: …): integer => a;
@@ -420,7 +420,7 @@ error[E0318]: `twoParameters` needs types for its parameters `a` and `b`
 95 │ constant twoParameters = (a, b): integer => 0;
    │                          ━━━━━━ needs types
    │
-   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+   ╰ note: A top-level function has all its types written out, so you can read and check it on its own. A change inside it never changes the types that other files see.
 help: add the types (fill in each `…`)
    ╭╴
 95 │ constant twoParameters = (a: …, b: …): integer => 0;
@@ -432,7 +432,7 @@ error[E0318]: `noReturnType` needs a return type
 96 │ constant noReturnType = (a: integer) => a;
    │                         ━━━━━━━━━━━━ needs a return type
    │
-   ╰ note: Top-level functions are fully annotated, so each one can be checked and read on its own, and a change inside one never changes the types other files see.
+   ╰ note: A top-level function has all its types written out, so you can read and check it on its own. A change inside it never changes the types that other files see.
 help: add a return type (fill in each `…`)
    ╭╴
 96 │ constant noReturnType = (a: integer): … => a;
@@ -474,8 +474,8 @@ error[E0304]: expected `integer`, found `Result<integer, NotFound>`
     │                          │
     │                          the return type is `integer`
     │
-    ├ note: A function that can fail returns a `Result`, and its value is only there when it succeeded.
-    ╰ help: take the value with `try find(1)`, or decide what a failure does: `find(1) ?? return …`
+    ├ note: A function that can fail returns a `Result`, which holds the value only if the function succeeded.
+    ╰ help: take the value with `try find(1)`, or say what to do on a failure: `find(1) ?? return …`
 
 error[E0304]: expected `'open' | 'closed'`, found `string`
     ╭▸ src/index.sk8:106:56
@@ -544,7 +544,7 @@ error[E0311]: `+` can't be used with `string` and `integer`
 116 │ constant labelled = (count: integer): string => `n` + count;
     │                                                 ━━━━━━━━━━━ `string` + `integer`
     │
-    ╰ note: `+` joins two strings; other values go into a template.
+    ╰ note: `+` joins two strings. Other values go into a template.
 help: write a template: `` `n{count}` ``
     ╭╴
 116 - constant labelled = (count: integer): string => `n` + count;

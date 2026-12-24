@@ -8,8 +8,8 @@ error[E0401]: `subscribe` needs `onMissed`, the function that runs when messages
 14 │     changed.subscribe(prices, forget);
    │     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ needs `onMissed`
    │
-   ╰ note: The one thing a subscriber can't work out for itself is that it missed messages: a connection dropped, or it fell behind. So `onMissed` is never left out, and one that truly loses nothing says so where a reader can see it. A cache would drop what it holds instead, and a page would reload from the source.
-help: say nothing is lost, or write what puts this subscriber right
+   ╰ note: A subscriber can't tell by itself that it missed messages, because a connection dropped or because it fell behind. So `onMissed` is required. If nothing is lost, say so here, where a reader can see it. Otherwise, a cache would drop what it holds, and a page would reload from the source.
+help: say that nothing is lost, or write what this subscriber does to recover
    ╭╴
 14 │     changed.subscribe(prices, forget, () => ok());
    ╰╴                                    ++++++++++++

@@ -6,7 +6,7 @@ error[E0520]: a block arm in a `match` expression has to leave
   ╭▸ src/index.sk8:9:13
   │
 9 │     else => {
-  │             ━ this block doesn't always end with `return`, `fail`, `break` or `continue`
+  │             ━ this block doesn't always end with `return`, `fail`, `break`, or `continue`
   │
-  ├ note: A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, as when an arm logs on the way out: `else => { log('warning', 'unknown'); return response; },`.
+  ├ note: A `match` expression's arm gives its value directly: `'paid' => 'Paid',`. A block gives no value, so it's allowed only when it leaves, such as an arm that logs before it returns: `else => { log('warning', 'unknown'); return response; },`.
   ╰ help: give the value directly, or end the block by leaving; for several steps that make a value, move them into a function and call it in the arm

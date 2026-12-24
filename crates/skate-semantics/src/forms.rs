@@ -83,7 +83,7 @@ fn branch_position(analysis: &mut Analysis, file: FileId, node: &SyntaxNode) {
             format!("`{word}` can't be part of a larger expression"),
         )
         .primary(span(file, range), "inside another expression")
-        .note("`return`, `fail`, `break` and `continue` stand for a whole branch: a statement of their own, the right of `??`, an arm of a `match`, or the second or third part of a ternary.")
+        .note("`return`, `fail`, `break`, and `continue` stand for a whole branch: a statement of their own, the right of `??`, an arm of a `match`, or the second or third part of a ternary.")
         .help(format!(
             "make it a statement of its own, for example inside an `if`: `if (…) {{ {word} …; }}`"
         )),
@@ -374,16 +374,16 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
                 span(other_file, other_range),
                 format!("`{parent}`'s `{member}`, which `{type_name}` inherits"),
             )
-            .note("Each name on a type means one thing: a field, a `self` function or an associated declaration.")
+            .note("Each name on a type means one thing: a field, a `self` function, or an associated declaration.")
             .note(format!(
-                "`{type_name}` extends `{parent}`, so it has `{parent}`'s `{member}` too. With both, `{member}` read on a `{type_name}` is the field, while the same value passed to anything that declares {parent_article} `{parent}` gets the {what} -- so one value would answer `{member}` two ways, and which one a reader gets is decided by the type the use site names."
+                "`{type_name}` extends `{parent}`, so it has `{parent}`'s `{member}` too. With both, `{member}` read on a `{type_name}` is the field. But when the same value is passed to code that declares {parent_article} `{parent}`, `{member}` is the {what}. So one value would give two results for `{member}`, depending on the type that the code names."
             ))
             // Whose name can move: the standard library's own members
             // can't, and `{parent}` can't gain a requirement either, so
             // advice to change them would be advice nobody can take.
             .help(if program.info(other_file).is_std {
                 format!(
-                    "rename the field: `{parent}`'s `{member}` is in the standard library, so the field is the side that can change"
+                    "rename the field: `{parent}`'s `{member}` is in the standard library, so only the field can change"
                 )
             } else {
                 format!(
@@ -393,7 +393,7 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
             });
         if !program.info(other_file).is_std {
             diagnostic = diagnostic.help(format!(
-                "or, if `{type_name}` is meant to answer `{member}` its own way, make `{member}` a requirement of `{parent}` (`{member}: (self: Self) => …`) and give `{type_name}` a `self` function that provides it"
+                "or, if `{type_name}` needs its own version of `{member}`, make `{member}` a requirement of `{parent}` (`{member}: (self: Self) => …`) and give `{type_name}` a `self` function that provides it"
             ));
         }
         analysis.diagnostics.push(diagnostic);
@@ -405,7 +405,7 @@ fn member_names(program: &Program, parsed: &[(FileId, Parse)], analysis: &mut An
         )
         .primary(span(file, range), format!("{} with the same name", with_article(what)))
         .secondary(span(other_file, other_range), format!("the {other}"))
-        .note("Each name on a type means one thing: a field, a `self` function or an associated declaration. Otherwise `value.name` and `Type.name` would be ambiguous to read.");
+        .note("Each name on a type means one thing: a field, a `self` function, or an associated declaration. Otherwise `value.name` and `Type.name` would be ambiguous to read.");
         let suggestion = format!("get{}", capitalised(&member));
         diagnostic = diagnostic.help(if what == "self function" && other == "field" {
             format!("give the function a verb name, such as `{suggestion}`")

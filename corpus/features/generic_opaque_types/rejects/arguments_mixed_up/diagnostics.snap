@@ -8,7 +8,7 @@ error[E0304]: expected `$Left`, found `$Right`
 14 │     Pair({ first: self.second, second: self.first });
    │                   ━━━━━━━━━━━ this is `$Right`
    │
-   ├ note: `$Left` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$Left` is one that already is: one that was passed in, or a copy of it.
+   ├ note: `$Left` isn't one fixed type. It stands for the caller's type, which can be different in each call. So the only value that is sure to be a `$Left` is one that was passed in as a `$Left`, or a copy of it.
    ╰ help: use a value that's already a `$Left`, such as a parameter declared with that type
 
 error[E0304]: expected `$Right`, found `$Left`
@@ -17,5 +17,5 @@ error[E0304]: expected `$Right`, found `$Left`
 14 │     Pair({ first: self.second, second: self.first });
    │                                        ━━━━━━━━━━ this is `$Left`
    │
-   ├ note: `$Right` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$Right` is one that already is: one that was passed in, or a copy of it.
+   ├ note: `$Right` isn't one fixed type. It stands for the caller's type, which can be different in each call. So the only value that is sure to be a `$Right` is one that was passed in as a `$Right`, or a copy of it.
    ╰ help: use a value that's already a `$Right`, such as a parameter declared with that type

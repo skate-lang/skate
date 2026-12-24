@@ -204,9 +204,9 @@ impl Checker<'_> {
                     .unwrap_or_else(|| given_text.clone())
             };
             return diagnostic
-                .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on: its handlers may take less, but the table itself is made for exactly one context.")
+                .note("A group's routes run inside the steps above `addRoutes`, so the group is made for the context those steps hand on. Its handlers may take less, but the table itself is made for exactly one context.")
                 .help(format!(
-                    "make {group} for {given_said}, its routes' handlers unchanged: `Routes.create({argument})`",
+                    "make {group} for {given_said}, and leave its routes' handlers as they are: `Routes.create({argument})`",
                 ));
         }
         // A step that keeps a context of its own type (`timed` taking and
@@ -255,7 +255,7 @@ impl Checker<'_> {
             };
             let leave_off = match (&name, added) {
                 (Some(name), Added::Handler | Added::Step) if missing.is_empty() => {
-                    format!("; or, since it reads nothing of it, leave the context off `{name}`")
+                    format!("; or leave the context off `{name}`, which reads nothing from it")
                 }
                 _ => String::new(),
             };

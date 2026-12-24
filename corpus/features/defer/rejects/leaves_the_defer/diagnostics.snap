@@ -8,5 +8,5 @@ error[E0521]: `try` can't leave a `defer`
 10 │     defer try check();
    │           ━━━ would leave from inside the `defer`
    │
-   ├ note: A deferred statement runs while the block is already being left, on every way out of it, so it can't leave in turn: there's nowhere for a value or a failure to go.
+   ├ note: A deferred statement runs as its block ends, however the block ends. So it can't leave the block itself: there's nowhere for a value or a failure to go.
    ╰ help: handle the failure inside it, such as with `??` or `.catch`, or move the step out of the `defer` to where `try` can pass the failure on

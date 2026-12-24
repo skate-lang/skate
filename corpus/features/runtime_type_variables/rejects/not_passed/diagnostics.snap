@@ -8,5 +8,5 @@ error[E0354]: `reopen` needs the type `$Item` when it runs, and nothing passes i
 20 │ ): Result<$Item, DecodeError | InvalidJson> => box.open(text);
    │                                                ━━━━━━━━━━━━━━ `$Item` is needed here as a type
    │
-   ├ note: A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `$Item` as a type argument. Here `$Item` is only known from an argument's type in `reopen`'s callers, and `reopen` doesn't write it as a type argument, so it can't hand it on.
+   ├ note: A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `$Item` as a type argument. Here, only `reopen`'s callers know `$Item`, from the type of an argument. `reopen` doesn't write it as a type argument, so it can't pass the type on.
    ╰ help: add a `$Item: type` parameter to `reopen` and pass the type at each call, or write `$Item` as a type argument in `reopen`'s own body

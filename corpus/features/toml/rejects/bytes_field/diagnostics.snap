@@ -8,5 +8,5 @@ error[E0416]: `Toml.decode` only works with plain data, and `Upload` isn't plain
 9 │ export constant main = (): string => match (Toml.decode(Upload, 'name = "logo"')) {
   │                                             ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ `Upload` is used here
   │
-  ├ note: Plain data is what can be written out as text and read back: numbers, strings, booleans, `null`, and arrays, unions and records of those, and for JSON and TOML a `Map` with `string` keys. `Upload.contents` is `bytes`, which can't be read from TOML: TOML has no byte type.
+  ├ note: Plain data is what can be written as text and read back: numbers, strings, booleans, `null`, and arrays, unions, and records of those. For JSON and TOML, a `Map` with `string` keys is plain data too. `Upload.contents` is `bytes`, which can't be read from TOML: TOML has no byte type.
   ╰ help: declare another type with the fields as they arrive, `string` where a value needs converting, and build the `Upload` from it

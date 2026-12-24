@@ -1507,7 +1507,7 @@ impl Checker<'_> {
                 &name,
                 &["fill".to_string()],
                 errors::Lookup::BuiltIn(Some(crate::builtins::ForeignMember {
-                    note: "A template's placeholders are filled with `fill`: given every one, it gives the finished value; given some, a template with the rest still open.",
+                    note: "`fill` gives values to a template's placeholders. When it has a value for every one, it returns the finished value. When it has only some, it returns a template with the rest still open.",
                     replacement: Some("fill"),
                     help: "",
                 })),

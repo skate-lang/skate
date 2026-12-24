@@ -12,6 +12,6 @@ error[E0304]: expected `Request<{ id: integer }>`, found `Request<{ id: string }
    │                        ━━━━━━━ this is `Request<{ id: string }>`
    │
    ├ note: Its field `params` is `{ id: string }`, where `{ id: integer }` is expected.
-   ├ note: `Request<{ id: string }>` and `Request<{ id: integer }>` are `Request<$Params>` with different arguments, and one doesn't stand in for the other.
+   ├ note: `Request<{ id: string }>` and `Request<{ id: integer }>` are both `Request<$Params>`, but with different type arguments, so you can't use one in place of the other.
    ├ help: make the type of `handleEntry`'s parameter `request` generic, `Request<$Params>`, to take any of them
-   ╰ help: or take a `Message`, which every `Request<$Params>` is, if that's all it needs
+   ╰ help: or, if it needs only what a `Message` has, take a `Message`: every `Request<$Params>` is one

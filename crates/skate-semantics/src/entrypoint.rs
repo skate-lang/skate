@@ -381,7 +381,7 @@ fn old_main(
                 span(entry, def.name_range.clone()),
                 "the server used to call this for each request",
             )
-            .note("A web program exports an `Application` named `app`: the context every request is given, and the function that answers one. Run `skate explain E0725` for the whole change.")
+            .note("A web program exports an `Application` named `app`. It holds the context every request is given, and the function that answers each one. Run `skate explain E0725` for the whole change.")
             .help(help),
     )
 }

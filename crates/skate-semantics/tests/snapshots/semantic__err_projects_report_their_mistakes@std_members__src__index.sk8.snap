@@ -10,7 +10,7 @@ error[E0335]: `Database` values can't be built in Skate code
    │                 ━━━━━━━━━━━━ built here
    │
    ├ note: `Database` is implemented by the runtime: its values come from the runtime or the standard library, never from a record.
-   ╰ help: take the `Database` you were given as a parameter and pass it on: the server hands `onRequest` the context and the request
+   ╰ help: take the `Database` you were given as a parameter and pass it on: the server gives `onRequest` the context and the request
 
 error[E0315]: `items` is a constant, so it can't be changed
    ╭▸ src/index.sk8:15:5
@@ -28,7 +28,7 @@ help: declare it `mutable`
 14 +     mutable items = [1, 2];
    ╰╴
 
-error[E0325]: `string` has no field, property or function `trimm`
+error[E0325]: `string` has no field, property, or function `trimm`
    ╭▸ src/index.sk8:17:29
    │
 17 │     constant trimmed = name.trimm();
@@ -41,7 +41,7 @@ help: did you mean `trim`?
 17 +     constant trimmed = name.trim();
    ╰╴
 
-error[E0325]: `string` has no field, property or function `shout`
+error[E0325]: `string` has no field, property, or function `shout`
    ╭▸ src/index.sk8:18:27
    │
 18 │     constant shout = name.shout();
@@ -87,7 +87,7 @@ error[E0423]: `toUpperCase` is a function, so it needs `()`
 20 │     constant shout = name.toUpperCase;
    │                           ━━━━━━━━━━━ read like a property
    │
-   ╰ note: A `self` function is called with its arguments, `value.name(…)`; only a property is read without `()`.
+   ╰ note: A `self` function is called with its arguments, `value.name(…)`. Only a property is read without `()`.
 help: call it
    ╭╴
 20 │     constant shout = name.toUpperCase();
@@ -99,24 +99,24 @@ error[E0424]: `length` is a property, so it can only be read
 22 │     list.length = 0;
    │          ━━━━━━ assigned to here
    │
-   ├ note: A property is computed from the value's fields each time it's read; there's nothing stored under its name to change.
+   ├ note: A property is computed from the value's fields each time it's read. Nothing is stored under its name, so there's nothing to change.
    ╰ help: assign the fields it's computed from instead
 
-error[E0325]: `integer[]` has no field, property or function `size`
+error[E0325]: `integer[]` has no field, property, or function `size`
    ╭▸ src/index.sk8:23:18
    │
 23 │     return items.size;
    │                  ━━━━ not a member of `integer[]`
    │
    ├ note: What `integer[]` has: `enumerate`, `every`, `filter`, `find`, `findIndex`, `has`, `indexOf`, `insert`, `lastIndexOf`, `length`, `map`, `pop`, `push`, `reduce`, `remove`, `shift`, `slice`, `some`, `sort`, `tryMap`.
-   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+   ╰ note: The length of a text, an array, a `Map`, or a `Set` is `length`.
 help: use `length`
    ╭╴
 23 -     return items.size;
 23 +     return items.length;
    ╰╴
 
-error[E0325]: `Map<string, integer>` has no field, property or function `get`
+error[E0325]: `Map<string, integer>` has no field, property, or function `get`
    ╭▸ src/index.sk8:27:29
    │
 27 │     constant price = prices.get('apple');
@@ -126,7 +126,7 @@ error[E0325]: `Map<string, integer>` has no field, property or function `get`
    ├ note: A `Map` has no `get`: a key is read with indexing.
    ╰ help: read the key with `map[key]`, or with `map.lookup(key)` for a `Result` when it may be missing
 
-error[E0325]: `Map<string, integer>` has no field, property or function `contains`
+error[E0325]: `Map<string, integer>` has no field, property, or function `contains`
    ╭▸ src/index.sk8:28:29
    │
 28 │     constant known = prices.contains('apple');
@@ -140,20 +140,20 @@ help: use `has`
 28 +     constant known = prices.has('apple');
    ╰╴
 
-error[E0325]: `string` has no field, property or function `len`
+error[E0325]: `string` has no field, property, or function `len`
    ╭▸ src/index.sk8:29:29
    │
 29 │     constant letters = name.len;
    │                             ━━━ not a member of `string`
    │
    ├ note: What `string` has: `byteLength`, `compare`, `contains`, `endsWith`, `indexOf`, `lastIndexOf`, `length`, `padEnd`, `padStart`, `replace`, `slice`, `split`, `startsWith`, `toCodePoints`, `toLowerCase`, `toUpperCase`, `trim`.
-   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+   ╰ note: The length of a text, an array, a `Map`, or a `Set` is `length`.
 help: use `length`
    ╭╴
 29 │     constant letters = name.length;
    ╰╴                               +++
 
-error[E0325]: `string` has no field, property or function `toUpper`
+error[E0325]: `string` has no field, property, or function `toUpper`
    ╭▸ src/index.sk8:30:26
    │
 30 │     constant loud = name.toUpper();
@@ -166,35 +166,35 @@ help: use `toUpperCase`
 30 │     constant loud = name.toUpperCase();
    ╰╴                                ++++
 
-error[E0325]: `Map<string, integer>` has no field, property or function `size`
+error[E0325]: `Map<string, integer>` has no field, property, or function `size`
    ╭▸ src/index.sk8:36:12
    │
 36 │     prices.size + tags.size;
    │            ━━━━ not a member of `Map<string, integer>`
    │
    ├ note: What `Map<string, integer>` has: `has`, `keys`, `length`, `remove`, `set`, `values`.
-   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+   ╰ note: The length of a text, an array, a `Map`, or a `Set` is `length`.
 help: use `length`
    ╭╴
 36 -     prices.size + tags.size;
 36 +     prices.length + tags.size;
    ╰╴
 
-error[E0325]: `Set<string>` has no field, property or function `size`
+error[E0325]: `Set<string>` has no field, property, or function `size`
    ╭▸ src/index.sk8:36:24
    │
 36 │     prices.size + tags.size;
    │                        ━━━━ not a member of `Set<string>`
    │
    ├ note: What `Set<string>` has: `add`, `difference`, `has`, `intersection`, `length`, `remove`, `union`, `values`.
-   ╰ note: How many is `length`, on text, arrays, `Map`s and `Set`s alike.
+   ╰ note: The length of a text, an array, a `Map`, or a `Set` is `length`.
 help: use `length`
    ╭╴
 36 -     prices.size + tags.size;
 36 +     prices.size + tags.length;
    ╰╴
 
-error[E0325]: `Response` has no field, property or function `nope`
+error[E0325]: `Response` has no field, property, or function `nope`
    ╭▸ src/index.sk8:45:57
    │
 45 │ constant onAMessage = (sent: Response): integer => sent.nope();
@@ -203,7 +203,7 @@ error[E0325]: `Response` has no field, property or function `nope`
    ├ note: What `Response` has: `headers`, `body`, `status`, `addHeader`, `answer`, `bodyFormat`, `decodeJson`, `redirect`, `removeCookie`, `removeHeader`, `setBody`, `setCookie`, `setEventStream`, `setFile`, `setForm`, `setHeader`, `setHtml`, `setJson`, `setStatus`, `setText`, `upgrade`.
    ╰ help: use one of these, or pass the value to a function of your own: `nope(value)`
 
-error[E0325]: `Json` has no field, property or function `parsee`
+error[E0325]: `Json` has no field, property, or function `parsee`
    ╭▸ src/index.sk8:49:49
    │
 49 │ constant decoded = (text: string): Json => Json.parsee(text);

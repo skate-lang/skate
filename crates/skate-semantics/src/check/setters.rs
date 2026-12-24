@@ -296,7 +296,7 @@ impl Checker<'_> {
                         format!("`{}` can't extend `{parent_name}` from another file", info.name),
                     )
                     .primary(span(info.file, info.name_range.clone()), "declared here")
-                    .note(format!("`{parent_name}`'s `{first}` is private to its file, and a subtype has every member of its parent: this file couldn't build one."))
+                    .note(format!("`{parent_name}`'s `{first}` is private to its file. A subtype has every member of its parent, so this file couldn't build one."))
                     .help(format!(
                         "declare `{}` in `{parent_name}`'s file, or hold {} `{parent_name}` in a field instead of extending it",
                         info.name,
@@ -514,7 +514,7 @@ impl Checker<'_> {
                 format!("`{member}` is private to `{type_name}`'s file"),
             )
             .primary(span(file, trimmed_range(at)), format!("copies `{member}` out"))
-            .note("`private` hides a member outside its type's file, so nothing here may read it, a copy included.")
+            .note("`private` hides a member outside its type's file, so no code here can read it, not even to copy it.")
             .help("name the members you want instead, leaving out the private ones"),
         );
     }
@@ -743,10 +743,10 @@ impl Checker<'_> {
         self.analysis.diagnostics.push(
             Diagnostic::error(
                 "E0223",
-                format!("the setter `{name}` changes the `{type_name}`, so its `self` is `mutable`"),
+                format!("the setter `{name}` changes the `{type_name}`, so its `self` has to be `mutable`"),
             )
             .primary(span(file, trimmed_range(first)), "write `self: mutable` here")
-            .note("A function that changes the value it's called on says so with `mutable`, setters included, so a reader sees which functions change a value.")
+            .note("A function that changes the value it's called on says so with `mutable`, and so does a setter. So a reader sees which functions change a value.")
             .suggest(
                 format!("write `self: mutable {type_name}`"),
                 [edit],
@@ -824,7 +824,7 @@ fn orphan_setter(file: FileId, at: Range<usize>, name: &str, type_name: &str) ->
 fn setter_first(file: FileId, at: Range<usize>, name: &str) -> Diagnostic {
     Diagnostic::error("E0224", format!("the setter `{name}` comes before `{name}` itself"))
         .primary(span(file, at), "move this under `{name}`".replace("{name}", name))
-        .note("A setter sits directly under its member, so the member's entries read together, the member first.")
+        .note("A setter sits directly under its member, so a reader finds the member first, then its setter.")
         .help(format!("move the setter to just after `{name}`'s own entry"))
 }
 
@@ -865,12 +865,12 @@ fn setter_apart(
 ) -> Diagnostic {
     let diagnostic = Diagnostic::error(
         "E0224",
-        format!("the setter `{name}` is apart from `{name}`"),
+        format!("the setter `{name}` isn't directly under `{name}`"),
     )
     .primary(span(file, at), "this setter")
     .secondary(span(file, member), format!("`{name}` is declared here"))
     .note(
-        "A setter sits directly under its member, so everything about the member reads together.",
+        "A setter sits directly under its member, so everything about the member is in one place.",
     );
     match after_member {
         Some(next) => diagnostic.suggest(
@@ -911,7 +911,7 @@ fn computed_write_shape(
         format!("`{name}` isn't stored, so its setter is given the `{type_name}` to change and the new value"),
     )
     .primary(span(file, at), "these parameters")
-    .note(format!("A setter under a getter is what assigning `{name}` does: it changes the fields `{name}` is computed from."))
+    .note(format!("A setter under a getter runs when `{name}` is assigned: it changes the fields that `{name}` is computed from."))
     .help(format!("write `setter {name} = (self: mutable {type_name}, value) => {{ … }}`"))
 }
 
@@ -974,7 +974,7 @@ fn private_construction(
 fn partial_write(file: FileId, at: Range<usize>, name: &str, whole: &str) -> Diagnostic {
     Diagnostic::error(
         "E0227",
-        format!("`{name}` has a setter, so it's assigned whole"),
+        format!("`{name}` has a setter, so you can't change only a part of it"),
     )
     .primary(span(file, at), format!("changes part of `{name}`"))
     .note(format!("Every value put in `{name}` passes through its setter. Changing part of it in place would skip the setter."))

@@ -1256,7 +1256,7 @@ impl Signatures {
             analysis.diagnostics.push(
                 Diagnostic::error("E0329", format!("`{key}` can't be {} `{name}`'s {what}", crate::check_errors::article(name)))
                     .primary(span(file, trimmed_range(node)), format!("`{key}` can't be compared"))
-                    .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: {}.", if part.starts_with('$') { "a type variable with no `extends` stands for any type, functions and iterators among them" } else { "functions and iterators can't" }))
+                    .note(format!("A `{name}` finds its {what} by comparing them with `==`, and `{key}`{inside} can't be compared: {}.", if part.starts_with('$') { "a type variable with no `extends` stands for any type, including functions and iterators" } else { "functions and iterators can't" }))
                     .help(format!("use something comparable as the {what}, such as an `id` or a name")),
             );
             return self.types.error;
@@ -1397,7 +1397,7 @@ fn invalid_union(
             .note(note)
             .help(if opaque_over_null(types, opaque) {
                 format!(
-                    "drop the `| null` and let `{shown}` hold the absence, or make what it holds non-null and keep the `| null`"
+                    "drop the `| null` and let `{shown}` hold the `null`, or make what it holds non-null and keep the `| null`"
                 )
             } else {
                 format!(
@@ -2013,7 +2013,7 @@ pub(crate) fn opaque_member_names(signatures: &Signatures, analysis: &mut Analys
                 format!("`{type_name}` holds {holds}, which has a field `{member}`"),
             )
             .note(format!(
-                "In this file, `.` on a `{type_name}` reaches the fields it holds as well as its members, so `self.{member}` would have two meanings here, and the field's would be hidden everywhere else. One name for both is a trap, so the field needs another."
+                "In this file, `.` on a `{type_name}` reaches the fields it holds as well as its members, so `self.{member}` would have two meanings here, and the field's would be hidden everywhere else. One name for both would mislead a reader, so the field needs another name."
             ))
             .help(format!(
                 "rename the field in {holds}, such as `{stored}`: the {what} keeps the name `{member}`, so code outside this file doesn't change{read}"

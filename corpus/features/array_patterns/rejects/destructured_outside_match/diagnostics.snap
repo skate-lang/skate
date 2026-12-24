@@ -2,11 +2,11 @@
 source: crates/skate-conformance/tests/features.rs
 description: "an array of unknown length destructures only in a `match` pattern"
 ---
-error[E0345]: `integer[]` has no length until it runs, so it can't be destructured by position
+error[E0345]: the length of an `integer[]` isn't known until the program runs, so it can't be destructured by position
   ╭▸ src/index.sk8:6:14
   │
 6 │     constant [x, y] = xs;
   │              ━━━━━━ this expects 2 items
   │
-  ├ note: An array can hold any number of items, so a binding for each position would have no value when there are fewer. Nothing is taken apart by position: a `match` arm asks the shape first, and a record names its parts.
-  ╰ help: test its shape in a `match`, which gives every case a value: `match (xs) { [x, y, ...rest] => …, else => … }`
+  ├ note: An array can hold any number of items. If it had fewer than the pattern expects, some of the names would have no value. A `match` arm tests the length first, and a record names its parts.
+  ╰ help: test its shape in a `match`, which handles every length: `match (xs) { [x, y, ...rest] => …, else => … }`

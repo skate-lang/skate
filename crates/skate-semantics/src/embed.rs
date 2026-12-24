@@ -768,7 +768,7 @@ pub(crate) fn diagnostic(
             };
             Diagnostic::error("E0651", headline)
             .primary(here, label)
-            .note("Some computers find a file whatever its capitals; Linux, where most servers are built, doesn't. Skate asks for the exact name everywhere, so the program can't build here and fail there.")
+            .note("Some computers ignore capitals when they look for a file. Linux, which most servers run, doesn't. Skate needs the exact name everywhere, so a program can't build here and fail there.")
             .suggest(
                 format!("use the {entry}'s name: {}", call(callee, actual)),
                 [Edit::replace(inner, actual.clone())],
@@ -843,7 +843,7 @@ pub(crate) fn diagnostic(
             format!("`**` has to be a whole part of the path, and in `{path}` it's inside `{part}`"),
         )
         .primary(here, format!("`**` inside `{part}`"))
-        .note("`**` stands for any number of folders, so it's written between `/`s; inside a name, tools disagree on what it means, so Skate doesn't guess.")
+        .note("`**` stands for any number of folders, so it's written between `/`s. Tools disagree on what it means inside a name, so Skate doesn't guess.")
         .suggest(
             format!(
                 "to match in this folder and every folder below it, make `**` a part of its own: {}",
@@ -923,7 +923,7 @@ pub(crate) fn diagnostic(
             .primary(here, format!("matches {}", names(found)))
             .note(pattern_note(wanted))
             .help(format!(
-                "a previous build's file may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}. If the code wants them all, embed them with `embedFiles('{path}')`, imported from `@skate.embed`",
+                "a file from a previous build may still be there: remove the one that's out of date. Or make the pattern match only one, or name one file in full: {}. If the code wants them all, embed them with `embedFiles('{path}')`, imported from `@skate.embed`",
                 call(callee, one)
             ))
         }
@@ -934,10 +934,10 @@ pub(crate) fn diagnostic(
 fn pattern_note(wanted: Wanted) -> &'static str {
     match wanted {
         Wanted::File => {
-            "A pattern names one file whose name a build changes, such as `app.3f9a1c.css`: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, neither matches a name starting with `.`, and the pattern must match exactly one file."
+            "A pattern names one file whose name changes with each build, such as `app.3f9a1c.css`, and it must match exactly one file. `*` stands for any characters within one part of the path, never `/`, and `**` stands for any number of folders. Neither matches a name starting with `.`."
         }
         Wanted::Files => {
-            "`embedFiles` embeds every file its pattern matches, and needs at least one: `*` stands for any characters within one part of the path, never `/`, `**` for any number of folders, and neither matches a name starting with `.`."
+            "`embedFiles` embeds every file its pattern matches, and needs at least one. `*` stands for any characters within one part of the path, never `/`, and `**` stands for any number of folders. Neither matches a name starting with `.`."
         }
     }
 }

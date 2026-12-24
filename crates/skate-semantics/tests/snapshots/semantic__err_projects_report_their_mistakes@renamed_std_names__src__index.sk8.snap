@@ -103,7 +103,7 @@ notice[N0200]: `members` isn't used: nothing imports it from the entrypoint
   │
   ╰ note: Only files imported (directly or indirectly) from the entrypoint `src/index.sk8` or a script are compiled by `skate serve` and built into a `.sk8r` by `skate build`; a script is a file that exports `main`, run by `skate run`.
 
-error[E0325]: `Database` has no field, property or function `all`
+error[E0325]: `Database` has no field, property, or function `all`
    ╭▸ src/members.sk8:11:52
    │
 11 │ constant everyone = (db: Database): string[] => db.all(string, sql`SELECT name FROM users`) ?? [];
@@ -116,7 +116,7 @@ help: write `fetchAll` (`skate check --write` can apply this)
 11 + constant everyone = (db: Database): string[] => db.fetchAll(string, sql`SELECT name FROM users`) ?? [];
    ╰╴
 
-error[E0325]: `Database` has no field, property or function `one`
+error[E0325]: `Database` has no field, property, or function `one`
    ╭▸ src/members.sk8:12:47
    │
 12 │ constant first = (db: Database): string => db.one(string, sql`SELECT name FROM users`) ?? '';
@@ -129,7 +129,7 @@ help: write `fetchOne` (`skate check --write` can apply this)
 12 + constant first = (db: Database): string => db.fetchOne(string, sql`SELECT name FROM users`) ?? '';
    ╰╴
 
-error[E0325]: `Database` has no field, property or function `oneOrNull`
+error[E0325]: `Database` has no field, property, or function `oneOrNull`
    ╭▸ src/members.sk8:13:54
    │
 13 │ constant maybe = (db: Database): string | null => db.oneOrNull(string, sql`SELECT name`) ?? null;
@@ -155,7 +155,7 @@ help: write `readAs` (`skate check --write` can apply this)
 14 + constant name = (json: Json): string => json['name']?.readAs(string) ?? '';
    ╰╴
 
-error[E0325]: `Json` has no field, property or function `from`
+error[E0325]: `Json` has no field, property, or function `from`
    ╭▸ src/members.sk8:15:51
    │
 15 │ constant wrapped = (count: integer): Json => Json.from(count);
@@ -167,7 +167,7 @@ help: write `fromData` (`skate check --write` can apply this)
 15 │ constant wrapped = (count: integer): Json => Json.fromData(count);
    ╰╴                                                      ++++
 
-error[E0325]: `Secret` has no field, property or function `of`
+error[E0325]: `Secret` has no field, property, or function `of`
    ╭▸ src/members.sk8:16:64
    │
 16 │ constant hidden = (password: string): Secret<string> => Secret.of(password);
@@ -180,7 +180,7 @@ help: write `create` (`skate check --write` can apply this)
 16 + constant hidden = (password: string): Secret<string> => Secret.create(password);
    ╰╴
 
-error[E0325]: `bytes` has no field, property or function `random`
+error[E0325]: `bytes` has no field, property, or function `random`
    ╭▸ src/members.sk8:17:36
    │
 17 │ constant salt = (): bytes => bytes.random(16);
@@ -193,7 +193,7 @@ help: write `generateRandom` (`skate check --write` can apply this)
 17 + constant salt = (): bytes => bytes.generateRandom(16);
    ╰╴
 
-error[E0325]: `Totp` has no field, property or function `code`
+error[E0325]: `Totp` has no field, property, or function `code`
    ╭▸ src/members.sk8:18:46
    │
 18 │ constant code = (totp: Totp): string => totp.code();
@@ -206,7 +206,7 @@ help: write `generateCode` (`skate check --write` can apply this)
 18 + constant code = (totp: Totp): string => totp.generateCode();
    ╰╴
 
-error[E0325]: `Totp` has no field, property or function `setupLink`
+error[E0325]: `Totp` has no field, property, or function `setupLink`
    ╭▸ src/members.sk8:19:46
    │
 19 │ constant link = (totp: Totp): string => totp.setupLink('Shop', 'ann');
@@ -219,7 +219,7 @@ help: write `createSetupLink` (`skate check --write` can apply this)
 19 + constant link = (totp: Totp): string => totp.createSetupLink('Shop', 'ann');
    ╰╴
 
-error[E0325]: `Environment` has no field, property or function `all`
+error[E0325]: `Environment` has no field, property, or function `all`
    ╭▸ src/members.sk8:20:53
    │
 20 │ constant variables = (): Environment => Environment.all();
@@ -232,7 +232,7 @@ help: write `read` (`skate check --write` can apply this)
 20 + constant variables = (): Environment => Environment.read();
    ╰╴
 
-error[E0325]: `ProfileParameters` has no field, property or function `all`
+error[E0325]: `ProfileParameters` has no field, property, or function `all`
    ╭▸ src/members.sk8:21:66
    │
 21 │ constant parameters = (): ProfileParameters => ProfileParameters.all();
@@ -263,7 +263,7 @@ help: write `readProfileName` (`skate check --write` can apply this)
 23 ± constant profile = (): string => readProfileName();
    ╰╴
 
-error[E0325]: `integer` has no field, property or function `quotient`
+error[E0325]: `integer` has no field, property, or function `quotient`
    ╭▸ src/members.sk8:23:52
    │
 23 │ constant half = (count: integer): integer => count.quotient(2);
@@ -276,7 +276,7 @@ help: write `divideWhole` (`skate check --write` can apply this)
 23 + constant half = (count: integer): integer => count.divideWhole(2);
    ╰╴
 
-error[E0325]: `Headers` has no field, property or function `all`
+error[E0325]: `Headers` has no field, property, or function `all`
    ╭▸ src/members.sk8:24:68
    │
 24 │ constant cookies = (request: Request): string[] => request.headers.all('cookie');
@@ -289,7 +289,7 @@ help: write `getAll` (`skate check --write` can apply this)
 24 + constant cookies = (request: Request): string[] => request.headers.getAll('cookie');
    ╰╴
 
-error[E0325]: `Query` has no field, property or function `all`
+error[E0325]: `Query` has no field, property, or function `all`
    ╭▸ src/members.sk8:25:67
    │
 25 │ constant tags = (request: Request): string[] => request.url.query.all('tag');
@@ -315,7 +315,7 @@ help: remove the `()` (`skate check --write` can apply this)
 26 + constant names = (prices: Map<string, decimal>): string[] => prices.keys.toArray();
    ╰╴
 
-error[E0325]: `Regex<{}>` has no field, property or function `wholeMatch`
+error[E0325]: `Regex<{}>` has no field, property, or function `wholeMatch`
    ╭▸ src/members.sk8:27:59
    │
 27 │ constant whole = (text: string): boolean => regex`[a-z]+`.wholeMatch(text) != null;
@@ -328,7 +328,7 @@ help: write `matchWhole` (`skate check --write` can apply this)
 27 + constant whole = (text: string): boolean => regex`[a-z]+`.matchWhole(text) != null;
    ╰╴
 
-error[E0325]: `Regex<{}>` has no field, property or function `firstMatch`
+error[E0325]: `Regex<{}>` has no field, property, or function `firstMatch`
    ╭▸ src/members.sk8:28:58
    │
 28 │ constant digit = (text: string): boolean => regex`[0-9]`.firstMatch(text) != null;
@@ -341,7 +341,7 @@ help: write `matchFirst` (`skate check --write` can apply this)
 28 + constant digit = (text: string): boolean => regex`[0-9]`.matchFirst(text) != null;
    ╰╴
 
-error[E0325]: `Regex<{}>` has no field, property or function `allMatches`
+error[E0325]: `Regex<{}>` has no field, property, or function `allMatches`
    ╭▸ src/members.sk8:29:59
    │
 29 │ constant digits = (text: string): integer => regex`[0-9]`.allMatches(text).length;
@@ -354,7 +354,7 @@ help: write `matchAll` (`skate check --write` can apply this)
 29 + constant digits = (text: string): integer => regex`[0-9]`.matchAll(text).length;
    ╰╴
 
-error[E0325]: `Redis` has no field, property or function `pipeline`
+error[E0325]: `Redis` has no field, property, or function `pipeline`
    ╭▸ src/members.sk8:31:11
    │
 31 │     cache.pipeline(integer[], [redis`INCR a`]);

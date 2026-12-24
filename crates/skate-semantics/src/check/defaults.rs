@@ -140,7 +140,7 @@ impl Checker<'_> {
         )
         .primary(span(file, trimmed_range(node)), format!("fits only where `{variable}` is `{found}`"))
         .secondary(span(file, at), format!("declared as `{shown}` here"))
-        .note(format!("A record built without `{field}` gets this value whatever `{variable}` is there, so it has to be a `{shown}` for every one."));
+        .note(format!("A record built without `{field}` gets this value, whatever type `{variable}` is. So the value has to be a `{shown}` for every such type."));
         Some(match nullable {
             Some(nullable) => diagnostic.help(format!(
                 "let the field be empty instead: `{nullable}`, or leave the default off"
@@ -216,7 +216,7 @@ fn unused_default(file: FileId, default: &SyntaxNode) -> Option<Diagnostic> {
     Some(
         Diagnostic::warning("L0020", format!("the default for `{name}` does nothing in {what}"))
             .primary(span(file, trimmed_range(default)), "never used")
-            .note("A type test asks what a value already is, and builds nothing, so no field is left out to take a default. Defaults belong to a type that values are built or decoded as.")
+            .note("A type test asks what a value already is. It builds nothing, so it never uses a default. Defaults belong to a type that values are built or decoded as.")
             .suggest(
                 "remove the default",
                 [Edit::delete(span(file, from..trimmed_range(default).end))],
@@ -281,7 +281,7 @@ pub(crate) fn two_defaults(
         format!("`{type_name}` inherits two different defaults for `{field}`"),
     )
     .primary(span(file, at), format!("`{field}` has a different default in each parent"))
-    .note("A type with several parents has all their fields, and a field left out can only take one default, so no order of parents may pick one silently.")
+    .note("A type with several parents has all their fields. A field left out can take only one default, and Skate doesn't choose one parent's silently.")
     .help(format!("declare `{field}: {ty}` in `{type_name}`'s body with the default it should have"))
 }
 
@@ -328,7 +328,7 @@ pub(crate) fn getter_without_keyword(
             span(file, trimmed_range(&lambda)),
             format!("a function, where {} is expected", crate::check_errors::a_value(&ty)),
         )
-        .note(format!("A field's default is the value it has when it's left out. A member of `{type_name}` worked out from its other members each time it's read is a getter."))
+        .note(format!("A field's default is the value it has when it's left out. To compute a member of `{type_name}` from its other members each time it's read, use a getter."))
         .suggest(
             "add `getter`",
             [Edit::insert(span(file, start..start), "getter ")],
@@ -494,7 +494,7 @@ pub(crate) fn default_on_requirement(
         (
             format!("`{name}` is a hook the type asks for, so it can't have a default"),
             format!(
-                "A hook in a record type says what {whose} needs its values to be able to do; a type that has the hook provides it, so there's nothing to default."
+                "A hook in a record type says what {whose} needs its values to be able to do. A type that has the hook provides it, so a default would have no use."
             ),
         )
     } else {

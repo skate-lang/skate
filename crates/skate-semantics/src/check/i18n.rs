@@ -238,7 +238,7 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(
                 Diagnostic::error("E0754", format!("the default language, `{}`, isn't in `complete`", info.default))
                     .primary(span(file, at.clone()), "`default` must be one of `complete`")
-                    .note("An unmatched visitor gets the default language, and its text fills every gap, so its catalogs must hold every message.")
+                    .note("A visitor whose language isn't served gets the default language, and its text fills every gap. So its catalogs must hold every message.")
                     .help(format!("add it to `complete`: `[{shown}]`")),
             );
         }
@@ -384,9 +384,9 @@ impl Checker<'_> {
         };
         let Some(mut info) = self.translator_info(file, receiver) else {
             self.analysis.diagnostics.push(
-                Diagnostic::error("E0756", "`addMessages` needs the translator it adds to built where the compiler can see it")
+                Diagnostic::error("E0756", "the compiler can't see how the translator that `addMessages` adds to is built")
                     .primary(span(file, trimmed_range(receiver)), "not a `Translator.create(…)` chain")
-                    .note("The messages are read when the program is compiled, and their types depend on which languages are complete, so `addMessages` is called on `Translator.create(…)`, on another `addMessages`, or on a constant holding one.")
+                    .note("The messages are read when the program is compiled, and their types depend on which languages are complete. So call `addMessages` on `Translator.create(…)`, on another `addMessages`, or on a constant holding one.")
                     .help("build the translator once, as a top-level constant: `constant translator = Translator.create('en', ['en']).addMessages('i18n/pages');`"),
             );
             return self.error_expr(node);
@@ -693,7 +693,7 @@ impl Checker<'_> {
 fn not_written_out(file: FileId, at: &SyntaxNode, what: &str) -> Diagnostic {
     Diagnostic::error("E0756", format!("this needs {what}, written out here"))
         .primary(span(file, trimmed_range(at)), "not written out")
-        .note("A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type, so the compiler has to see them in the call.")
+        .note("A translator's languages and catalogs are read when the program is compiled, to check every message and give each its type. So the compiler has to see them in the call.")
         .help("write the value itself in the call: `Translator.create('en', ['en', 'fr']).addMessages('i18n/pages')`")
 }
 
@@ -870,7 +870,7 @@ impl Checker<'_> {
                 .starts_with(&format!("{}-", to.to_ascii_lowercase()))
             {
                 Some(format!(
-                    "`{from}` takes what it lacks from `{to}` anyway, being a region of it"
+                    "`{from}` is a region of `{to}`, so it takes what it lacks from `{to}` anyway"
                 ))
             } else {
                 None
@@ -1059,10 +1059,10 @@ impl Checker<'_> {
             self.analysis.diagnostics.push(
                 Diagnostic::error(
                     "E0758",
-                    format!("`fallback` goes round in a circle: {}", path.join(" → ")),
+                    format!("the entries of `fallback` form a cycle: {}", path.join(" → ")),
                 )
                 .primary(span(file, at.clone()), "these entries lead back to where they start")
-                .note("Each fallback entry names where a language's gaps are filled from, and every chain has to end, at the default language if nowhere else.")
+                .note("Each fallback entry names where a language's gaps are filled from. Every chain of entries has to end, at the default language if not before.")
                 .help(format!(
                     "remove one of the entries, or point it at a complete language: `{}: '{}'`",
                     quote_key(start),

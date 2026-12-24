@@ -8,5 +8,5 @@ error[E0523]: a `$Item` can't be tested for `{ when: Timestamp }`
 7 │ constant stamped = (value: $Item): boolean => value is { when: Timestamp };
   │                                                        ━━━━━━━━━━━━━━━━━━━ checked when the program runs
   │
-  ├ note: The test checks the value's fields as the program runs, by what they hold, and `when` is a `Timestamp`, held as nothing but the value inside it, so nothing there says which type it is.
+  ├ note: The test runs with the program, and looks at what the value's fields hold. But `when` is a `Timestamp`, which a running program sees only as the value inside it, so nothing in the value says which type it is.
   ╰ help: if every `$Item` has these fields, say so where the type variable is declared, `$Item extends { when: Timestamp }`, and use them without a test

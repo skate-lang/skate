@@ -18,7 +18,7 @@ error[E0339]: the alternatives of `Transfer | Cash` give `reference` types that 
 10 │ constant reference = (payment: Transfer | Cash): string => payment.reference;
    │                                                                    ━━━━━━━━━ `integer` from one, `string` from another
    │
-   ├ note: Read through a union, its type is the union of what each alternative gives, and `integer | string`-style mixes aren't unions Skate has.
+   ├ note: Read through a union, its type is the union of what each alternative gives. Skate has no unions such as `integer | string`.
    ╰ help: test which it is first, with `is` or `match`, and read `reference` from each
 
 error[E0338]: `card` might be `null`
@@ -27,7 +27,7 @@ error[E0338]: `card` might be `null`
 11 │ constant holder = (card: Card | null): string => card.holder;
    │                                                  ━━━━ can be `null`
    │
-   ├ note: Reading a member of `null` has no answer. `?.` reads it when the value isn't `null`, and gives `null` when it is.
+   ├ note: `null` has no members to read. `?.` reads the member when the value isn't `null`, and gives `null` when it is.
    ╰ help: to keep the value's type, handle `null` first: after `return … if (card == null);`, `card` has the type `Card`
 help: read it with `?.`
    ╭╴

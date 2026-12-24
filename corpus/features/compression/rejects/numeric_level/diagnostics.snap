@@ -8,8 +8,8 @@ error[E0304]: expected `CompressionLevel`, found `integer`
 7 │ constant best = (body: bytes): bytes => compress(body, 'gzip', 9);
   │                                                                ━ this is `integer`
   │
-  ├ note: `CompressionLevel` is one of `'fastest'`, `'balanced'`, `'smallest'`, and nothing else.
-  ╰ note: A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.
+  ├ note: `CompressionLevel` can only be one of `'fastest'`, `'balanced'`, `'smallest'`.
+  ╰ note: A number would mean something different in each format: gzip's levels run from 1 to 9, and zstd's from 1 to 22.
 help: write `'smallest'`
   ╭╴
 7 - constant best = (body: bytes): bytes => compress(body, 'gzip', 9);
@@ -22,8 +22,8 @@ error[E0304]: expected `CompressionLevel`, found `integer`
 8 │ constant quick = (body: bytes): bytes => compress(body, 'zstd', 1);
   │                                                                 ━ this is `integer`
   │
-  ├ note: `CompressionLevel` is one of `'fastest'`, `'balanced'`, `'smallest'`, and nothing else.
-  ╰ note: A number would mean something different in each format: gzip's levels run 1 to 9 and zstd's 1 to 22.
+  ├ note: `CompressionLevel` can only be one of `'fastest'`, `'balanced'`, `'smallest'`.
+  ╰ note: A number would mean something different in each format: gzip's levels run from 1 to 9, and zstd's from 1 to 22.
 help: write `'fastest'`
   ╭╴
 8 - constant quick = (body: bytes): bytes => compress(body, 'zstd', 1);

@@ -10,6 +10,6 @@ error[E0304]: expected `$E`, found `User`
    │                                             │
    │                                             the return type is `$E`
    │
-   ├ note: `$E` isn't one fixed type. It stands for whichever type the caller has, and each call can have a different one, so the only value sure to be a `$E` is one that already is: one that was passed in, or a copy of it.
+   ├ note: `$E` isn't one fixed type. It stands for the caller's type, which can be different in each call. So the only value that is sure to be a `$E` is one that was passed in as a `$E`, or a copy of it.
    ├ help: return the value you were given, or a changed copy of it, which keeps its whole type: `mutable copy = original; copy.field = …; return copy;`, where `original` is your `$E` parameter
    ╰ help: or, if callers don't need their own type back, change the return type to `Entity`

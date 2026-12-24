@@ -511,7 +511,7 @@ impl Checker<'_> {
         }
         self.analysis.diagnostics.push(
             diagnostic
-                .note("A hashed path is a route's path as it's written, with the hash before the name's last `.`, so the name holds only the characters a URL path never escapes and a route pattern gives no meaning, and doesn't end with `.`.")
+                .note("A hashed path is written as a route's path, with the hash before the last `.` of the name. So the name can't end with `.`, and it holds only characters that a URL path never escapes and that have no meaning in a route pattern.")
                 .help(help),
         );
     }
@@ -575,7 +575,7 @@ impl Checker<'_> {
         }
         self.analysis.diagnostics.push(
             diagnostic
-                .note(format!("`{callee}` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest: a browser handed the wrong type can treat a file as something it isn't."))
+                .note(format!("`{callee}` reads the content type from the file's extension, from a short list (`skate explain E0693` shows it), and doesn't guess for the rest. A browser that gets the wrong type can treat a file as something it isn't."))
                 .help(format!(
                     "give the type as a third argument. `{fixed}` sends it as a download; write the file's own type there if a page uses it"
                 )),

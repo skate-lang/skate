@@ -8,7 +8,7 @@ error[E0696]: `SUBSCRIBE` can't be sent as a command: it turns the connection in
 11 │     redis`SUBSCRIBE {channel}`,
    │           ━━━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own
 
 error[E0696]: `psubscribe` can't be sent as a command: it turns the connection into one that only receives messages
@@ -17,7 +17,7 @@ error[E0696]: `psubscribe` can't be sent as a command: it turns the connection i
 12 │     redis`psubscribe news.*`,
    │           ━━━━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: subscribe with `Channel.subscribe` from `@skate.channel` instead: `try Channel.configure(cache, 'news')` describes the channel, and its `subscribe(context, onMessage, onMissed)` runs `onMessage` for each message, as a run of its own
 
 error[E0696]: `MULTI` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
@@ -26,8 +26,8 @@ error[E0696]: `MULTI` can't be sent as a command: a transaction spans several co
 13 │     redis`MULTI`,
    │           ━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
+   ╰ help: send the commands together with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `EXEC` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
    ╭▸ src/index.sk8:14:11
@@ -35,8 +35,8 @@ error[E0696]: `EXEC` can't be sent as a command: a transaction spans several com
 14 │     redis`EXEC`,
    │           ━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
+   ╰ help: send the commands together with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `DISCARD` can't be sent as a command: a transaction spans several commands, and a connection that's left inside one would run the next request's commands in it
    ╭▸ src/index.sk8:15:11
@@ -44,8 +44,8 @@ error[E0696]: `DISCARD` can't be sent as a command: a transaction spans several 
 15 │     redis`DISCARD`,
    │           ━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
-   ╰ help: send the commands in one piece with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
+   ╰ help: send the commands together with `cache.sendPipeline(…, atomic = true)`, which wraps them in `MULTI` and `EXEC` itself, or run them as one script with `EVAL`
 
 error[E0696]: `WATCH` can't be sent as a command: it marks keys on the connection until a transaction ends, and the connection goes on to other requests
    ╭▸ src/index.sk8:16:11
@@ -53,7 +53,7 @@ error[E0696]: `WATCH` can't be sent as a command: it marks keys on the connectio
 16 │     redis`WATCH {key}`,
    │           ━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: watching keys isn't built yet; a script run with `EVAL` reads and writes as one step
 
 error[E0696]: `SELECT` can't be sent as a command: it changes the database for every later command on the connection, other requests' included
@@ -62,7 +62,7 @@ error[E0696]: `SELECT` can't be sent as a command: it changes the database for e
 17 │     redis`SELECT 2`,
    │           ━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: put the database number in the URL: `Redis.configure('redis://cache.internal/2')`
 
 error[E0696]: `AUTH` can't be sent as a command: the password and the protocol are set when the connection opens, from what `Redis.configure` was given
@@ -71,7 +71,7 @@ error[E0696]: `AUTH` can't be sent as a command: the password and the protocol a
 18 │     redis`AUTH app hunter2`,
    │           ━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: give the password to `Redis.configure`: `Redis.configure(url, password = settings.redisPassword)`
 
 error[E0696]: `HELLO` can't be sent as a command: the password and the protocol are set when the connection opens, from what `Redis.configure` was given
@@ -80,7 +80,7 @@ error[E0696]: `HELLO` can't be sent as a command: the password and the protocol 
 19 │     redis`HELLO 3`,
    │           ━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: give the password to `Redis.configure`: `Redis.configure(url, password = settings.redisPassword)`
 
 error[E0696]: `RESET` can't be sent as a command: the connection belongs to the request, and goes back when the request ends
@@ -89,7 +89,7 @@ error[E0696]: `RESET` can't be sent as a command: the connection belongs to the 
 20 │     redis`RESET`,
    │           ━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: leave it out: nothing needs to end the connection
 
 error[E0696]: `QUIT` can't be sent as a command: the connection belongs to the request, and goes back when the request ends
@@ -98,7 +98,7 @@ error[E0696]: `QUIT` can't be sent as a command: the connection belongs to the r
 21 │     redis`QUIT`,
    │           ━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: leave it out: nothing needs to end the connection
 
 error[E0696]: `MONITOR` can't be sent as a command: it turns the connection into one that only receives the server's log of commands
@@ -107,7 +107,7 @@ error[E0696]: `MONITOR` can't be sent as a command: it turns the connection into
 22 │     redis`MONITOR`,
    │           ━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: watch the server's commands from `redis-cli MONITOR` instead
 
 error[E0696]: `CLIENT REPLY` can't be sent as a command: the server would stop replying, or skip replies, and every later reply would be read as the answer to another command
@@ -116,7 +116,7 @@ error[E0696]: `CLIENT REPLY` can't be sent as a command: the server would stop r
 23 │     redis`CLIENT REPLY OFF`,
    │           ━━━━━━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: leave it out: every command's reply is read
 
 error[E0696]: `client tracking` can't be sent as a command: it turns on client-side caching, which sends messages the connection doesn't expect
@@ -125,7 +125,7 @@ error[E0696]: `client tracking` can't be sent as a command: it turns on client-s
 24 │     redis`client tracking on`,
    │           ━━━━━━━━━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: client-side caching isn't built yet; leave it out
 
 error[E0696]: `CLIENT CACHING` can't be sent as a command: it turns on client-side caching, which sends messages the connection doesn't expect
@@ -134,5 +134,5 @@ error[E0696]: `CLIENT CACHING` can't be sent as a command: it turns on client-si
 25 │     redis`CLIENT CACHING yes`,
    │           ━━━━━━━━━━━━━━ changes the connection
    │
-   ├ note: A connection serves one request, then goes back to a pool other requests use, so every command must leave it as it found it.
+   ├ note: A connection serves one request, then goes back to a pool that other requests use. So a command must not leave the connection changed.
    ╰ help: client-side caching isn't built yet; leave it out

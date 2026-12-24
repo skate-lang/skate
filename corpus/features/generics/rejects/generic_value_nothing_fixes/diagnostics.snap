@@ -6,7 +6,7 @@ error[E0432]: `show` is generic, so it needs to know its types here
   ╭▸ src/index.sk8:7:17
   │
 7 │ constant kept = show;
-  │                 ━━━━ `$Shown` isn't fixed by anything here
+  │                 ━━━━ nothing here says what `$Shown` is
   │
-  ├ note: `show` is `(value: $Shown) => string`. Used as a value, it takes its types from where it goes, such as the parameter it's passed to or an annotation; here nothing says what `$Shown` should be.
-  ╰ help: say the function's type where it's stored, such as `constant f: (value: $Shown) => string = show;` with real types in place of `$Shown`, or pass it straight to what uses it, where the types come from the call
+  ├ note: `show` is `(value: $Shown) => string`. When you use it as a value, its types come from where it goes, such as an annotation or the parameter it's passed to. Here, nothing says what `$Shown` should be.
+  ╰ help: write the function's type where you store it, such as `constant f: (value: $Shown) => string = show;` with real types in place of `$Shown`. Or pass it directly to the function that uses it, so the types come from the call

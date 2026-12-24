@@ -11,7 +11,7 @@ error[E0215]: `Square` already has `area` from `Shape`
 16 │ type Square extends Shape = { area: integer };
    │                               ━━━━ a field with the same name
    │
-   ├ note: Each name on a type means one thing: a field, a `self` function or an associated declaration.
-   ├ note: `Square` extends `Shape`, so it has `Shape`'s `area` too. With both, `area` read on a `Square` is the field, while the same value passed to anything that declares a `Shape` gets the property -- so one value would answer `area` two ways, and which one a reader gets is decided by the type the use site names.
+   ├ note: Each name on a type means one thing: a field, a `self` function, or an associated declaration.
+   ├ note: `Square` extends `Shape`, so it has `Shape`'s `area` too. With both, `area` read on a `Square` is the field. But when the same value is passed to code that declares a `Shape`, `area` is the property. So one value would give two results for `area`, depending on the type that the code names.
    ├ help: rename one of them, such as `cachedArea` for a field that holds what `area` works out
-   ╰ help: or, if `Square` is meant to answer `area` its own way, make `area` a requirement of `Shape` (`area: (self: Self) => …`) and give `Square` a `self` function that provides it
+   ╰ help: or, if `Square` needs its own version of `area`, make `area` a requirement of `Shape` (`area: (self: Self) => …`) and give `Square` a `self` function that provides it

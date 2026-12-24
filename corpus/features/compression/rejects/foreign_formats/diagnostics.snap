@@ -8,7 +8,7 @@ error[E0304]: expected `CompressionFormat`, found `'deflate'`
 7 │ constant deflated = (body: bytes): bytes => compress(body, 'deflate');
   │                                                            ━━━━━━━━━ `'deflate'` isn't one of `CompressionFormat`'s values
   │
-  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: `CompressionFormat` can only be one of `'gzip'`, `'zstd'`.
   ╰ note: Skate doesn't write raw deflate. `'gzip'` is deflate with a header and a checksum, and every client that accepts `deflate` accepts it.
 help: write `'gzip'`
   ╭╴
@@ -22,7 +22,7 @@ error[E0304]: expected `CompressionFormat`, found `'br'`
 8 │ constant brotli = (body: bytes): bytes => compress(body, 'br');
   │                                                          ━━━━ `'br'` isn't one of `CompressionFormat`'s values
   │
-  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: `CompressionFormat` can only be one of `'gzip'`, `'zstd'`.
   ╰ note: Skate doesn't write brotli yet. Browsers that accept it also accept gzip, and most accept zstd.
 help: write `'zstd'`
   ╭╴
@@ -36,7 +36,7 @@ error[E0304]: expected `CompressionFormat`, found `'lz4'`
 9 │ constant quick = (body: bytes): bytes => compress(body, 'lz4');
   │                                                         ━━━━━ `'lz4'` isn't one of `CompressionFormat`'s values
   │
-  ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+  ├ note: `CompressionFormat` can only be one of `'gzip'`, `'zstd'`.
   ╰ note: Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.
 help: write `'zstd', 'fastest'`
   ╭╴
@@ -50,7 +50,7 @@ error[E0304]: expected `CompressionFormat`, found `'lz4'`
 10 │ constant small = (body: bytes): bytes => compress(body, 'lz4', 'smallest');
    │                                                         ━━━━━ `'lz4'` isn't one of `CompressionFormat`'s values
    │
-   ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+   ├ note: `CompressionFormat` can only be one of `'gzip'`, `'zstd'`.
    ╰ note: Skate has no lz4 or snappy. `'zstd'` with the level `'fastest'` is nearly as fast and much smaller.
 help: write `'zstd'`
    ╭╴
@@ -64,6 +64,6 @@ error[E0304]: expected `CompressionFormat`, found `'zlib'`
 11 │ constant zlib = (body: bytes): bytes => compress(body, 'zlib');
    │                                                        ━━━━━━ `'zlib'` isn't one of `CompressionFormat`'s values
    │
-   ├ note: `CompressionFormat` is one of `'gzip'`, `'zstd'`, and nothing else.
+   ├ note: `CompressionFormat` can only be one of `'gzip'`, `'zstd'`.
    ├ note: Skate doesn't read or write the zlib format yet, and no other format reads the same bytes.
    ╰ help: where you choose how the data is stored, write it with `'gzip'` or `'zstd'` instead

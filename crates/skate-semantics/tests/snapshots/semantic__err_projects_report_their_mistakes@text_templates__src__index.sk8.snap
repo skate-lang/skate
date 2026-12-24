@@ -39,7 +39,7 @@ error[E0602]: `fill` is given `age`, which the template doesn't have
 14 │ constant extra = (): string => greeting.fill({ name: 'Ada', age: 36 });
    │                                              ━━━━━━━━━━━━━━━━━━━━━━━━ the values for the placeholders
    │
-   ├ note: `fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.
+   ├ note: `fill` gives values to the template's open placeholders, by name. A name the template doesn't have is usually misspelt.
    ╰ help: remove `age`, or correct its name
 
 error[E0603]: `fill` takes a record of the placeholders' values
@@ -69,7 +69,7 @@ error[E0601]: the placeholder `{$count}` is declared as both `integer` and `stri
    │                  │
    │                  `{$count}` is `integer` here
    │
-   ├ note: Templates put together (by `fill`, `+` or an interpolation) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
+   ├ note: Templates put together (by `fill`, `+`, or an interpolation) share placeholders by name, so these are one `{$count}`, filled once, and it can't be both types.
    ╰ help: give both the same type, or rename one so they're two placeholders, such as `{$otherCount}`
 
 error[E0604]: this template still has placeholders to fill
@@ -124,17 +124,17 @@ error[E0602]: `fill` is given `c`, which the template doesn't have
 23 │ constant misspelled = `{$a} and {$b}`.fill({ c: 1 });
    │                                            ━━━━━━━━ the values for the placeholders
    │
-   ├ note: `fill` gives values to the template's open placeholders, by name; a name the template doesn't have is usually misspelled.
+   ├ note: `fill` gives values to the template's open placeholders, by name. A name the template doesn't have is usually misspelt.
    ╰ help: remove `c`, or correct its name
 
-error[E0325]: `Text` has no field, property or function `render`
+error[E0325]: `Text` has no field, property, or function `render`
    ╭▸ src/index.sk8:25:45
    │
 25 │ constant otherName = (): string => greeting.render({ name: 'Ada' });
    │                                             ━━━━━━ not a member of `Text`
    │
    ├ note: What `Text` has: `fill`.
-   ╰ note: A template's placeholders are filled with `fill`: given every one, it gives the finished value; given some, a template with the rest still open.
+   ╰ note: `fill` gives values to a template's placeholders. When it has a value for every one, it returns the finished value. When it has only some, it returns a template with the rest still open.
 help: use `fill`
    ╭╴
 25 - constant otherName = (): string => greeting.render({ name: 'Ada' });

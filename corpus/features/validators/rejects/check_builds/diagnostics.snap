@@ -8,5 +8,5 @@ error[E0416]: `check` can't build an `Extra`: it has fields of its own
 22 │ export constant withExtra = (entry: Entry): Result<void, Extra> => rules.check(entry, Extra);
    │                                                                    ━━━━━━━━━━━━━━━━━━━━━━━━━ `Extra` has `form`
    │
-   ├ note: `check` makes the `Extra` it fails with, and can fill in only what every `DecodeError` has. A field `Extra` adds would have no value.
+   ├ note: `check` builds the `Extra` itself when it fails, and it can fill in only the fields that every `DecodeError` has. A field that `Extra` adds would have no value.
    ╰ help: pass `DecodeError` or a subtype that adds no fields, or catch the failure and build your own error from its `issues`

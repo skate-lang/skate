@@ -8,6 +8,6 @@ error[E0342]: spreading an `Admin` into a `User` would drop the field `permissio
 8 │ constant withEmail = (admin: Admin, email: string): User => ({ ...admin, email: email });
   │                                                                ━━━━━━━━ `Admin` has more fields than `User`
   │
-  ├ note: `admin` is an `Admin` everywhere else in the program, and a `User` built from it keeps only `User`'s fields, so it would be lost without anything saying so.
+  ├ note: `admin` is an `Admin` here. A `User` built from it keeps only `User`'s fields, so it would be lost silently.
   ├ help: drop it on purpose: `constant { permissions, ...plainUser } = admin;` and spread `plainUser`
-  ╰ help: or keep every field: copy it and set the one that changes (`mutable updated = admin; updated.… = …;`), which keeps `admin` an `Admin` — with a `$Value extends User` parameter and a `$Value` return, callers see that too
+  ╰ help: or keep every field: copy it and set the one that changes (`mutable updated = admin; updated.… = …;`), which keeps `admin` an `Admin`. If a function takes a `$Value extends User` and returns a `$Value`, its callers see that too

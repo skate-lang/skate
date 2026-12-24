@@ -9,7 +9,7 @@ error[E0710]: an application's `onRequest` has to return a `Response`, not a `Re
    │                 ━━━━━━━ `respond` returns `Result<Response, Error>`
    │
    ╰ note: The server sends what `onRequest` returns, so every failure gets an answer you chose. The functions it calls can still return a `Result`.
-help: answer its failure: `response.answer` sends an `HttpError` with its status, and anything else as a 500
+help: answer its failure: `response.answer` sends an `HttpError` with its status, and any other error as a 500
    ╭╴
 21 -     onRequest = respond,
 21 +     onRequest = (request, response, context) => respond(request, response, context).catch((error) => ok(response.answer(error))),

@@ -79,7 +79,7 @@ impl Opener {
                 "A database whose file isn't listed is refused when the program loads."
             }
             Opener::File(FileUse::Read | FileUse::Write | FileUse::Remove) => {
-                "A file that isn't listed is refused when the program opens, writes or removes it, with a `FileError`."
+                "A file that isn't listed is refused when the program opens, writes, or removes it, with a `FileError`."
             }
             Opener::File(FileUse::List) => {
                 "A folder that isn't listed is refused when the program lists it, with a `FileError`."
@@ -179,7 +179,7 @@ pub fn check(analysis: &Analysis, config: &Config, file: FileId, text: &str) -> 
         });
         if let Some((entry, part)) = hiding {
             diagnostic = diagnostic.note(format!(
-                "`'{entry}'` doesn't reach `{part}`: a folder in `[files]` leaves out every name in it starting with `.`, since `.env`, `.git` and the like are often deployed by accident, so such a name is listed on its own."
+                "`'{entry}'` doesn't reach `{part}`. A folder in `[files]` leaves out every name in it that starts with `.`, since names such as `.env` and `.git` are often deployed by accident. List such a name on its own."
             ));
         }
         found.push(match addition(text, "files", key, listed) {
@@ -210,10 +210,10 @@ fn removes_listed_folder(span: Span, path: &str) -> Diagnostic {
     let folder = path.trim_end_matches('/');
     Diagnostic::error(
         "E0719",
-        format!("`{folder}` is a folder `skate.toml`'s `[files]` lists, which the program may never remove"),
+        format!("the program may never remove `{folder}`, a folder that `skate.toml`'s `[files]` lists"),
     )
     .primary(span, "the program may not remove this folder")
-    .note("A folder `[files]` lists is the deployment's: the program may change what's in it, but the folder itself stays, so the next run finds it there.")
+    .note("A folder that `[files]` lists belongs to the deployment. The program may change what's in it, but the folder itself stays, so the next run finds it there.")
     .help(format!(
         "to empty it, remove what's in it: `for (constant name in try File.list('{folder}')) {{ try File.remove(`{folder}/{{name}}`, recursive = true); }}`"
     ))

@@ -561,7 +561,7 @@ impl Checker<'_> {
                 let decl = types.decl(id);
                 if decl.opaque.is_some() {
                     Some(at(format!(
-                        "a `{shown}`, held as nothing but the value inside it"
+                        "a `{shown}`, which a running program sees only as the value inside it"
                     )))
                 } else if decl.native || Some(id) == types.secret_decl {
                     Some(at(format!("a `{shown}`, which isn't a record")))
@@ -1174,7 +1174,7 @@ impl Checker<'_> {
         self.analysis.diagnostics.push(misplaced_binding(
             file,
             binding,
-            "under `||`, the other side may be what made the condition true, so the name might have no value",
+            "Under `||`, the other side can make the condition true when this test fails, so the name might have no value",
         ));
     }
 

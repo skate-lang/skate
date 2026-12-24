@@ -8,7 +8,7 @@ error[E0760]: `link` is markup in the message, so it takes a page template with 
 14 │         link: html`<a title="{$content}" href="/rules">rules</a>`,
    │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Html<{ content: { @toString } }>`
    │
-   ├ note: `{#link}…{/link}` marks words of the message; the code writes the tag around them, as an `html` template whose `{$content}` the message fills with those words. So `{$content}` is its only placeholder, and in element text, where words go.
+   ├ note: `{#link}…{/link}` marks words in the message, and the code gives the tag around them. The tag is an `html` template, and the message fills its `{$content}` with those words. So `{$content}` has to be its only placeholder, in an element's text, where words go.
    ╰ help: give it the tag, with `{$content}` where the words go: `link: html`<a href="/rules">{$content}</a>``
 
 error[E0760]: `link` is markup in the message, so it takes a page template with `{$content}` in it
@@ -17,5 +17,5 @@ error[E0760]: `link` is markup in the message, so it takes a page template with 
 16 │     constant noContent = t.rules.fill({ link: html`<a href="/rules">rules</a>` });
    │                                               ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ this is `Html`
    │
-   ├ note: `{#link}…{/link}` marks words of the message; the code writes the tag around them, as an `html` template whose `{$content}` the message fills with those words. So `{$content}` is its only placeholder, and in element text, where words go.
+   ├ note: `{#link}…{/link}` marks words in the message, and the code gives the tag around them. The tag is an `html` template, and the message fills its `{$content}` with those words. So `{$content}` has to be its only placeholder, in an element's text, where words go.
    ╰ help: give it the tag, with `{$content}` where the words go: `link: html`<a href="/rules">{$content}</a>``

@@ -89,7 +89,7 @@ error[E0668]: `?` in a SQL template
 23 │ constant question = sql`SELECT * FROM users WHERE id = ?`;
    │                                                        ━ a parameter marker
    │
-   ├ note: Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.
+   ├ note: Values go in interpolations, and each is bound as a parameter for you. The template's own text can't name parameters.
    ╰ help: put the value in an interpolation: `WHERE id = {id}`
 
 error[E0668]: `$1` in a SQL template
@@ -98,7 +98,7 @@ error[E0668]: `$1` in a SQL template
 27 │ constant numbered = sql`SELECT * FROM users WHERE id = $1`;
    │                                                        ━ a parameter marker
    │
-   ├ note: Values go in interpolations, and each is bound as a parameter for you; the template's own text can't name parameters.
+   ├ note: Values go in interpolations, and each is bound as a parameter for you. The template's own text can't name parameters.
    ╰ help: put the value in an interpolation: `WHERE id = {id}`
 
 error[E0664]: the interpolation `{name}` can't be inside a SQL comment
@@ -134,7 +134,7 @@ error[E0662]: `User` can't be bound in a SQL query
 32 │ constant record = sql`SELECT * FROM users WHERE id = {user}`;
    │                                                       ━━━━ this is `User`
    │
-   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind one of the record's fields, such as `{user.id}`
 
 error[E0662]: `u64` can't be bound in a SQL query
@@ -143,7 +143,7 @@ error[E0662]: `u64` can't be bound in a SQL query
 33 │ constant wide = sql`SELECT * FROM users WHERE id = {big}`;
    │                                                     ━━━ this is `u64`
    │
-   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a database integer has 64 bits with a sign: convert it, `try integer(value)`, or bind it as text
 
 error[E0662]: `Html` can't be bound in a SQL query
@@ -152,7 +152,7 @@ error[E0662]: `Html` can't be bound in a SQL query
 34 │ constant markup = sql`SELECT * FROM pages WHERE body = {html`<p>x</p>`}`;
    │                                                         ━━━━━━━━━━━━━━ this is `Html`
    │
-   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: a template with open placeholders or `Html` isn't a value: fill it first, or bind the text you mean
 
 error[E0662]: `integer[]` can't be bound in a SQL query
@@ -161,7 +161,7 @@ error[E0662]: `integer[]` can't be bound in a SQL query
 35 │ constant list = sql`SELECT * FROM users WHERE id IN ({[1, 2]})`;
    │                                                       ━━━━━━ this is `integer[]`
    │
-   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null` or a `Timestamp`. A query (`Sql`) is spliced in instead.
+   ├ note: A SQL interpolation binds a value as a parameter: text, a number, a `decimal`, a `boolean`, `bytes`, `null`, or a `Timestamp`. A query (`Sql`) is spliced in instead.
    ╰ help: bind each value in its own interpolation; `IN {list}` isn't supported yet
 
 error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
@@ -170,7 +170,7 @@ error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
 36 │ constant direction = sql`SELECT * FROM users ORDER BY name {'up'}`;
    │                                                             ━━━━ `'up'` isn't `ASC` or `DESC`
    │
-   ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
+   ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A type of `'ASC' | 'DESC'` is checked now. A `string` is checked when the query is built, and any other text makes the query fail when it runs.
    ╰ help: give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
 error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
@@ -179,7 +179,7 @@ error[E0666]: an interpolation after an `ORDER BY` item is a sort direction
 37 │ constant numberDirection = sql`SELECT * FROM users ORDER BY name {1}`;
    │                                                                   ━ this is `integer`
    │
-   ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A `string` is checked when the query is built (anything else makes the query fail when it runs); a type of `'ASC' | 'DESC'` is checked now.
+   ├ note: Only `ASC` or `DESC` can follow an `ORDER BY` item. A type of `'ASC' | 'DESC'` is checked now. A `string` is checked when the query is built, and any other text makes the query fail when it runs.
    ╰ help: give the interpolation `'ASC' | 'DESC'`, such as `constant direction: 'ASC' | 'DESC' = (newestFirst) ? 'DESC' : 'ASC';`, or end the `ORDER BY` item first with a `,`
 
 error[E0669]: a `"{…}"` identifier is text, not `integer`
