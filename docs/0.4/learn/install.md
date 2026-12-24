@@ -44,7 +44,7 @@ Skate is a set of programs: `skate` and one `skate-<command>` beside it for each
 skate --version
 ```
 
-prints `skate 0.4.0`, and `skate help` lists the commands it found. Then start a web app and run it:
+prints `skate 0.4.1`, and `skate help` lists the commands it found. Then start a web app and run it:
 
 ```sh
 skate init hello

@@ -7,6 +7,23 @@ only on the minor version its `skate.toml` names (`skate = '0.4'`).
 then reports the code that has to change; this file says what it can't
 do for you.
 
+## 0.4.1 (2026-12-24)
+
+Nothing to do by hand: 0.4.1 fixes two bugs in 0.4.0 and adds packages.
+
+- **Packages for Linux**, on the release's GitHub page: a `.deb` for
+  Debian 13 and Ubuntu 26.04, and an `.rpm` for RHEL 10 and its
+  rebuilds, each for x86_64 and arm64.
+- **The server stops as soon as its last connection closes.** It could
+  miss that moment and wait for the whole `shutdown_timeout` before it
+  stopped, and then warn that 0 connections were still open.
+- **A WebSocket's or event stream's `onOpen` never sees what the
+  request that opened it made**, such as a `ConnectionGroups` put in
+  the context. The request now ends before the server holds the
+  connection. If `onOpen` started on another worker before the request
+  ended, it could still find those values, where it should get an
+  error; the request's locks and files are also given back first.
+
 ## 0.4 (2026-12-23)
 
 ### Needs doing by hand
