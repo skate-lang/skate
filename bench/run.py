@@ -371,7 +371,7 @@ class SkateStack(Stack):
             shutil.copytree(ctx.files, run_dir, dirs_exist_ok=True)
         (run_dir / "skate.toml").write_text(
             "[project]\n"
-            "skate = '0.4'\n"
+            "skate = '0.5'\n"
             f"source = '{ctx.app_dir / 'src'}'\n"
             # The program may open only the files listed, and only reads.
             + ("\n[files]\nread = ['data.sqlite']\n" if ctx.db else "")

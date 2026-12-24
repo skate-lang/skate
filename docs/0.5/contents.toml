@@ -1,0 +1,290 @@
+# The contents of the documentation for this version: its parts, in
+# order, each with optional groups of pages. A page is named by its id,
+# its path in this folder without `.md`, which is what a link or a
+# corpus case's `// describes:` line names. A page's title is its `#`
+# heading, so it isn't repeated here; a part's or a group's is.
+#
+# `sequence = true` marks a part or a group read in order, page after
+# page: the site draws each page's previous and next links from this
+# list, so a page in one doesn't write its own "Next:" link.
+#
+# The conformance tests read this file: every page under this folder is
+# listed once, and every page listed exists unless it's in `unwritten`.
+
+# The version, matching this folder's name. Once it's released, `make
+# release` writes the day below it, `released = 'YYYY-MM-DD'` (quoted:
+# `@skate.toml` reads no TOML dates), which the site and the book read
+# to tell a released version from the one main carries; the check
+# refuses the line in the version main carries, and requires it in
+# every older folder.
+skate = "0.5"
+
+# The page before every part.
+introduction = "index"
+
+# Pages with their place here that aren't written yet. The check skips
+# them, and refuses one that exists: take it off this list when it's
+# written. A standard-library file's page is written by `skate doc`.
+unwritten = [
+    "diagnostics/index",
+]
+
+[[parts]]
+id = "learn"
+title = "Learn"
+
+[[parts.groups]]
+pages = ["learn/install", "learn/commands"]
+
+# Each step adds one thing to the step before.
+[[parts.groups]]
+title = "Your first app"
+sequence = true
+pages = [
+    "learn/first-app/hello",
+    "learn/first-app/routes",
+    "learn/first-app/html",
+    "learn/first-app/form",
+    "learn/first-app/database",
+    "learn/first-app/tests",
+    "learn/first-app/layout",
+    "learn/first-app/sign-in",
+]
+
+[[parts.groups]]
+pages = ["learn/how-skate-code-runs"]
+
+[[parts.groups]]
+title = "Coming from another language"
+pages = ["learn/skate-for-javascript"]
+
+[[parts]]
+id = "language"
+title = "The language"
+sequence = true
+
+[[parts.groups]]
+pages = [
+    "language/syntax",
+    "language/names",
+    "language/operators",
+    "language/values",
+    "language/primitive-types",
+    "language/records",
+    "language/unions",
+    "language/generics",
+    "language/data-and-handles",
+    "language/functions",
+    "language/files-and-imports",
+    "language/control-flow",
+    "language/errors",
+    "language/collections",
+    "language/templates",
+    "language/doc-comments",
+    "language/concurrency",
+    "language/keywords",
+]
+
+[[parts]]
+id = "std"
+title = "The standard library"
+
+[[parts.groups]]
+title = "Built in"
+pages = [
+    "std/string",
+    "std/number",
+    "std/bytes",
+    "std/array",
+    "std/map",
+    "std/set",
+    "std/iterator",
+    "std/result",
+    "std/typing",
+]
+
+[[parts.groups]]
+title = "Values and formats"
+pages = [
+    "std/errors",
+    "std/diagnostics",
+    "std/json",
+    "std/timestamp",
+    "std/regex",
+    "std/network",
+    "std/compression",
+    "std/toml",
+]
+
+[[parts.groups]]
+title = "Web"
+pages = [
+    "std/http",
+    "std/http/status",
+    "std/http/websocket",
+    "std/http/groups",
+    "std/html",
+    "std/xml",
+    "std/session",
+    "std/ratelimit",
+    "std/i18n",
+    "std/embed",
+    "std/markdown",
+]
+
+[[parts.groups]]
+title = "Stores and messages"
+pages = ["std/sql", "std/redis", "std/channel", "std/broadcast"]
+
+[[parts.groups]]
+title = "Process and system"
+pages = ["std/process", "std/log", "std/io", "std/command", "std/lock"]
+
+[[parts.groups]]
+title = "Security"
+pages = ["std/crypto", "std/secret"]
+
+[[parts.groups]]
+title = "Pictures"
+pages = ["std/image", "std/qr"]
+
+[[parts.groups]]
+title = "Tests"
+pages = ["std/test"]
+
+[[parts]]
+id = "tools"
+title = "Tools and the server"
+
+[[parts.groups]]
+title = "Commands"
+pages = [
+    "tools/skate",
+    "tools/check",
+    "tools/test",
+    "tools/serve",
+    "tools/build",
+    "tools/run",
+    "tools/init",
+    "tools/keys",
+    "tools/doc",
+]
+
+[[parts.groups]]
+title = "Configuration"
+pages = [
+    "tools/profiles",
+    "tools/grants",
+    "tools/packages",
+    "tools/lock-file",
+    "tools/message-files",
+]
+
+[[parts.groups]]
+title = "The server"
+pages = ["tools/request-lifecycle", "tools/reloading", "tools/log"]
+
+[[parts.groups]]
+pages = ["tools/editors"]
+
+# Every setting of `skate.toml`, a page for each table after the
+# overview. The pages whose tables the schema describes are written by
+# `make docs` from `crates/skate-config/src/schema.rs`; `package`,
+# `dependencies` and `packages` are written by hand.
+[[parts]]
+id = "skate-toml"
+title = "skate.toml"
+
+[[parts.groups]]
+pages = ["tools/skate-toml"]
+
+[[parts.groups]]
+title = "What the program is"
+pages = [
+    "tools/skate-toml/project",
+    "tools/skate-toml/package",
+    "tools/skate-toml/dependencies",
+    "tools/skate-toml/packages",
+    "tools/skate-toml/scripts",
+]
+
+[[parts.groups]]
+title = "What it may reach"
+pages = [
+    "tools/skate-toml/files",
+    "tools/skate-toml/network",
+    "tools/skate-toml/http",
+    "tools/skate-toml/html",
+    "tools/skate-toml/commands",
+]
+
+[[parts.groups]]
+title = "How it runs"
+pages = [
+    "tools/skate-toml/profiles",
+    "tools/skate-toml/server",
+    "tools/skate-toml/limits",
+    "tools/skate-toml/log",
+    "tools/skate-toml/websockets",
+    "tools/skate-toml/event-streams",
+    "tools/skate-toml/subscriptions",
+    "tools/skate-toml/timers",
+    "tools/skate-toml/daemon",
+    "tools/skate-toml/parameters",
+]
+
+[[parts]]
+id = "guides"
+title = "Guides"
+
+[[parts.groups]]
+title = "Running it"
+pages = ["guides/behind-a-proxy", "guides/choose-the-workers", "guides/test-a-whole-app"]
+
+[[parts.groups]]
+title = "Worked examples"
+pages = [
+    "guides/reminders",
+    "guides/back-office-on-postgres",
+    "guides/progress",
+    "guides/chat",
+    "guides/two-factor",
+]
+
+[[parts.groups]]
+title = "Translating an app"
+sequence = true
+pages = [
+    "guides/translate-a-page",
+    "guides/choose-a-locale",
+    "guides/plurals-and-variants",
+    "guides/check-translations",
+]
+
+[[parts.groups]]
+title = "One job each"
+pages = [
+    "guides/sign-a-jwt",
+    "guides/share-code-between-apps",
+    "guides/write-a-startup-check",
+    "guides/serve-a-frontend-build",
+]
+
+[[parts]]
+id = "diagnostics"
+title = "Diagnostics"
+
+[[parts.groups]]
+pages = ["diagnostics/index"]
+
+[[parts]]
+id = "about"
+title = "About Skate"
+
+[[parts.groups]]
+pages = [
+    "about/what-skate-is",
+    "about/principles",
+    "about/status",
+    "about/planned-features",
+]

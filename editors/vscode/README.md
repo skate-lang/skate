@@ -5,7 +5,7 @@ grammar, including SQL, HTML, and XML inside `sql`, `html`, and `xml`
 templates), and live diagnostics, formatting and go-to-definition from
 `skate lsp`.
 
-Installing it and its settings: [`docs/0.4/tools/editors.md`](../../docs/0.4/tools/editors.md).
+Installing it and its settings: [`docs/0.5/tools/editors.md`](../../docs/0.5/tools/editors.md).
 
 Highlighting works without `skate`. When the extension can't find it, it
 says so once and offers to open the settings.
