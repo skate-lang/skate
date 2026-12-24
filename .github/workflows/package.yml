@@ -192,9 +192,16 @@ jobs:
             exit 1
           fi
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          # Checked before it's installed: a download that went wrong,
+          # such as an error page saved under the package's name, fails
+          # here rather than in the package manager. In /tmp, where
+          # apt's own user can read it.
           show_install() {
             echo '```sh'
+            echo "cd /tmp"
             echo "curl -LO $base/$2"
+            echo "curl -LO $base/SHA256SUMS"
+            echo "sha256sum --check --ignore-missing SHA256SUMS"
             echo "sudo $1 ./$2"
             echo '```'
           }
@@ -217,7 +224,7 @@ jobs:
             echo
             show_install "dnf install" "skate-lang-${version}-1.aarch64.rpm"
             echo
-            echo "\`SHA256SUMS\` has each file's sum. On other systems, build Skate from source: see the README."
+            echo "On other systems, build Skate from source: see the README."
             echo
             echo "### Changes"
             echo
