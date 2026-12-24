@@ -1105,7 +1105,7 @@ fn index_and_item(
     let written = p.text_at(items.clone()).trim().to_string();
     let error = SyntaxError::new(
         "E0173",
-        format!("a `for` loop takes its items one at a time: for each item's index, loop over `{written}.enumerate()`"),
+        format!("a `for` loop takes its items one at a time: to get each item's index, loop over `{written}.enumerate()`"),
         names.clone(),
         "two names for one item",
     )

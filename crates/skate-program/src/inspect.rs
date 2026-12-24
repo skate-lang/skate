@@ -30,8 +30,8 @@ pub struct Inspection {
     pub files: Files,
     /// Where every profile may connect (`[network] destinations`).
     pub destinations: Vec<String>,
-    /// The programs every profile may run (`[commands] run`): each, once
-    /// started, is outside every check Skate makes.
+    /// The programs every profile may run (`[commands] run`). Skate's
+    /// checks don't cover a program once it's started.
     pub commands: Vec<String>,
     pub packages: Vec<Package>,
     pub embedded: Vec<Embedded>,
@@ -367,7 +367,7 @@ impl Inspection {
         }
         if !self.commands.is_empty() || scripts_run || profiles_run {
             out.push_str(&format!(
-                "{:<14} A program, once started, is outside every check Skate makes: it\n{:<14} reads any file its user can and connects anywhere.\n",
+                "{:<14} Skate's checks don't cover a program once it's started: it can\n{:<14} read any file its user can, and connect anywhere.\n",
                 "", ""
             ));
         }

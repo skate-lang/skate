@@ -232,7 +232,7 @@ fn an_index_and_an_item_in_a_for_header_are_told_about_enumerate() {
     assert_eq!(
         fixed("constant f = (lines: string[]): void => {\n    for (constant i, line in lines) {\n    }\n};\n"),
         (
-            "a `for` loop takes its items one at a time: for each item's index, loop over `lines.enumerate()`".to_string(),
+            "a `for` loop takes its items one at a time: to get each item's index, loop over `lines.enumerate()`".to_string(),
             "constant f = (lines: string[]): void => {\n    for (constant { index as i, item as line } in lines.enumerate()) {\n    }\n};\n".to_string()
         )
     );

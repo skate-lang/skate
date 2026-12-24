@@ -1,9 +1,9 @@
 //! `[commands]`: the programs a project may run with `@skate.command`'s
 //! `Command`, each an exact program, and how many may run at once.
 //!
-//! A program, once started, is outside every check Skate makes: it reads
-//! any file its user can and connects anywhere. So the list says which
-//! programs, never what they do, and with none listed nothing runs.
+//! Skate's checks don't cover a program once it's started: it can read
+//! any file its user can, and connect anywhere. So the list controls
+//! which programs run, not what they do. If it lists none, none run.
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};

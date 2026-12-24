@@ -1835,7 +1835,7 @@ pub(crate) fn mutable_function(
 ) -> Diagnostic {
     Diagnostic::error("E0505", "a function can't be stored in a `mutable` binding")
         .primary(span(file, at), "a function value")
-        .note("A function is always held by a constant, so a reader can see which function runs. With a `mutable` binding, that would depend on what ran before.")
+        .note("A `mutable` binding can't hold a function, because which function a call runs would then depend on what ran before.")
         .suggest(
             "make it a constant",
             [Edit::replace(span(file, keyword), "constant")],
