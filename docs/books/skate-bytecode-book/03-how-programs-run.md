@@ -1,8 +1,8 @@
 ## How programs run
 
-A program, as you write it, is text. A processor cannot run text. It runs *machine code*: sequences of numbers, each of which tells the processor to do one small thing, such as add two numbers held in its registers or fetch a value from memory. Everything between the text in your editor and the processor doing work is a matter of translation, and there are only a few basic ways to arrange it.
+A program, as you write it, is text. A processor cannot run text. It runs *machine code*: sequences of numbers, each of which tells the processor to do one small thing, such as add two numbers held in its registers or fetch a value from memory. Something has to translate the text in your editor into work that the processor does, and there are only a few basic ways to arrange that translation.
 
-This chapter describes those ways from first principles: what an interpreter does, what a compiler does, and what a virtual machine is. Along the way it introduces bytecode, the subject of this book, and the vocabulary the rest of the book uses to talk about it. It ends with where Skate sits among the choices and why.
+This chapter describes those ways from first principles: what an interpreter does, what a compiler does, and what a virtual machine is. It also introduces bytecode, the subject of this book, and the words that the rest of the book uses to describe it. It ends with which of these ways Skate uses, and why.
 
 ### Source code, and what has to happen to it
 
@@ -18,9 +18,9 @@ This first step is the same whatever happens afterwards. A *lexer* groups the ch
     2   3
 ```
 
-This is a *syntax tree*. Each *node* is either a value (the *leaves* `1`, `2` and `3`) or an operation whose children are its inputs. The tree is the program's meaning made explicit: nothing about precedence or grouping is left for later steps to rediscover.
+This is a *syntax tree*. Each *node* is either a value (the *leaves* `1`, `2`, and `3`) or an operation whose children are its inputs. The tree makes the program's structure explicit, so no later step has to work out precedence or grouping again.
 
-In a strictly typed language such as Skate, a *checker* then walks the tree to confirm the program makes sense (that `+` is applied to numbers, that every name refers to something) and records the type of every expression. A program that fails this step never runs.
+In a strictly typed language such as Skate, a *checker* then visits every node of the tree. It confirms that the program makes sense (that `+` is applied to numbers, that every name refers to something), and records the type of every expression. A program that fails this step never runs.
 
 What happens next is where the approaches differ.
 
@@ -39,21 +39,21 @@ evaluate(node):
 
 Evaluating our tree calls `evaluate` on the `+`, which calls it on `1` and on the `*`, which calls it on `2` and `3`. The answer, 7, comes back up the chain.
 
-Tree-walking is simple to write and simple to understand, which is why many languages begin this way. Its cost is speed. Every step of the program means following pointers from node to child in memory that may be scattered, making a function call to evaluate the child, and checking what kind of node has been reached. None of that work is the program's own work; it is the overhead of finding out what the program wants. A loop that runs a million times repeats that overhead a million times, on a tree that never changes.
+Tree-walking is simple to write and simple to understand, which is why many languages begin this way. But it is slow. For every step of the program, the interpreter follows a pointer from a node to its child, which may be anywhere in memory. It makes a function call to evaluate the child, and it checks what kind of node the child is. None of that work is the program's own work; it is the overhead of finding out what the program wants. A loop that runs a million times repeats that overhead a million times, on a tree that never changes.
 
 ### Compilers
 
-A *compiler* takes the opposite approach. Instead of running the program, it translates it once, ahead of time, into another form, and something else runs the result. The classic case is a compiler that produces *native code*: machine code for a particular processor, packaged as an executable file. For our expression it might produce a handful of processor instructions that load the numbers, multiply and add.
+A *compiler* takes the opposite approach. Instead of running the program, it translates it once, ahead of time, into another form, and something else runs the result. The classic case is a compiler that produces *native code*: machine code for a particular processor, packaged as an executable file. For our expression it might produce a few processor instructions that load the numbers, multiply, and add.
 
-Native code is as fast as the processor allows. Nothing stands between the program and the hardware, and the compiler has had time to study the whole program and improve the code before it runs (an *optimising* compiler might notice that `1 + 2 * 3` is always 7 and emit just the 7).
+Native code is as fast as the processor allows. The processor runs the program directly, and the compiler has had time to study the whole program and improve the code before it runs. (An *optimising* compiler might notice that `1 + 2 * 3` is always 7, and emit only the 7.)
 
-The costs are elsewhere. Machine code is specific to one family of processor and one operating system, so a program has to be compiled separately for each place it runs. Producing good machine code is a large and intricate job: a compiler that does it well, with register allocation, instruction selection and optimisation, is a substantial piece of engineering. Compiling takes time, which matters when you want to change a line and see the result. And native code runs with the full power of the machine: a fault in the generated code, or a program that runs forever, is the operating system's problem, not the language's.
+Native code has other costs. Machine code is specific to one family of processor and one operating system, so a program has to be compiled separately for each place it runs. Producing good machine code is a large and intricate job: a compiler that does it well, with register allocation, instruction selection, and optimisation, takes a lot of engineering. Compiling takes time, which matters when you want to change a line and see the result. And native code can do anything the machine allows. If the generated code has a fault, or a program runs forever, the operating system has to deal with it, not the language.
 
 The word "compiler" is broader than "makes native code". Any program that translates a program from one form into another, ahead of running it, is a compiler. That broader sense is the one the rest of this chapter needs.
 
 ### Virtual machines and bytecode
 
-Between running the tree and producing machine code there is a middle path, and most widely used interpreted languages take it. The program is compiled, but not to the instructions of a real processor. It is compiled to the instructions of an imaginary one, designed by the language's authors, and an interpreter for that imaginary processor runs it.
+There is a third way, between running the tree and producing machine code, and most widely used interpreted languages use it. The program is compiled, but not to the instructions of a real processor. It is compiled to the instructions of an imaginary one, designed by the language's authors, and an interpreter for that imaginary processor runs it.
 
 That imaginary processor is a *virtual machine*, or *VM*. It is not hardware: it is an ordinary program (Skate's is written in Rust) that behaves like a simple processor. The instructions it understands make up its *instruction set*, and a program written in those instructions is *bytecode*. The name comes from early designs in which each instruction's kind fitted in one byte; today it means any compact, low-level instruction format meant for a VM rather than a real processor.
 
@@ -77,9 +77,9 @@ Here is our expression as bytecode for a made-up VM. The notation is illustrativ
 
 Each line is one instruction. The number on the left is its position, which is what the program counter holds. The word after it (`load`, `mul`, `add`, `return`) is the opcode, and the rest are operands. The letters name places where the VM keeps values while it works; how a VM provides such places is a real design choice, and chapter 4 is about it.
 
-Notice what has gone. The tree is flattened into a straight list, in the order the work must happen. The question "what kind of node is this, and which of its children comes first?" was answered once, by the compiler, and the answer is written into the order of the instructions.
+Notice that the tree is gone. The compiler has turned it into a flat list, in the order the work must happen. The question "what kind of node is this, and which of its children comes first?" was answered once, by the compiler, and the answer is written into the order of the instructions.
 
-The VM itself is, at heart, a loop:
+The central part of the VM is a loop:
 
 ```
 loop:
@@ -96,36 +96,36 @@ This is called the *dispatch loop* or *run loop*: fetch an instruction, decode i
 
 #### Why a VM is faster than walking the tree
 
-Both a tree-walker and a VM are interpreters: in both, the only machine code running is the interpreter's. The VM wins on speed because each step does less work that is not the program's own.
+Both a tree-walker and a VM are interpreters: in both, the only machine code running is the interpreter's. The VM is faster because each step does less work that is not the program's own.
 
-The bytecode sits in one contiguous block of memory, read in order, which processors handle far better than pointers scattered across a tree. Each instruction is one turn of the loop, with no recursive call to evaluate a child. And work that a tree-walker repeats every time through the program can be done once by the compiler: deciding evaluation order, resolving which variable a name refers to, choosing the right kind of addition. In a strictly typed language that last point goes further: the compiler knows whether `+` is adding two integers or two decimals, so it can emit an instruction for exactly that operation, and the VM never has to inspect a value to find out what it is.
+The bytecode is in one contiguous block of memory and is read in order. Processors do that far faster than they follow a tree's pointers to scattered places in memory. Each instruction is one pass through the loop, with no recursive call to evaluate a child. And the compiler can do once the work that a tree-walker repeats each time it reaches a node: deciding evaluation order, resolving which variable a name refers to, and choosing the right kind of addition. In a strictly typed language that last point goes further. The compiler knows whether `+` is adding two integers or two decimals, so it can emit an instruction for exactly that operation, and the VM never has to inspect a value to find out what it is.
 
-A VM is still slower than good native code, typically by a sizeable factor, because the loop's fetch-and-decode overhead remains on every instruction. Techniques exist to narrow that gap, including *just-in-time* (JIT) compilation, where a VM turns frequently run bytecode into machine code while the program runs. They are complex, and Skate's VM does not use them.
+A VM is still slower than good native code, typically by a large factor, because every instruction still has the loop's fetch-and-decode overhead. Techniques exist to make the difference smaller, including *just-in-time* (JIT) compilation, where a VM turns frequently run bytecode into machine code while the program runs. They are complex, and Skate's VM does not use them.
 
 ### Why a language would run on its own VM
 
-If native code is fastest, why would a language choose a VM? Speed is one concern among several, and for many programs not the most important one. A VM offers things the other two approaches find hard.
+If native code is fastest, why would a language choose a VM? Speed is one concern among several, and for many programs it is not the most important one. A VM makes some things easy that are hard with the other two approaches.
 
 **Portability.** Bytecode describes an imaginary processor, so it means the same on every real one. The VM is compiled once for each platform, like any other program, and after that every program in the language runs wherever the VM does.
 
-**Simplicity of the compiler.** Compiling to an instruction set you designed yourself, for your own language, is far easier than compiling to a real processor's. The instructions can match the language's ideas directly: an instruction that builds a record, or escapes text for HTML, rather than dozens of machine instructions that do the same.
+**Simplicity of the compiler.** Compiling to an instruction set you designed yourself, for your own language, is far easier than compiling to a real processor's. The instructions can match the language's ideas directly: one instruction can build a record, or escape text for HTML, where a real processor would need dozens.
 
-**Fast start.** Compiling to bytecode is quick, because the compiler is not trying to produce the best possible machine code. A change to the source can be running moments later.
+**Fast start.** Compiling to bytecode is quick, because the compiler is not trying to produce the best possible machine code. You can change the source, and run the new version moments later.
 
-**Control.** Because every step of the program passes through the VM's loop, the VM sees everything the program does and can set rules around it. It can count instructions and stop a program that runs too long, track memory and refuse a program that takes too much, and, when something goes wrong, report exactly which instruction failed and which line of source it came from. A program in a VM cannot corrupt memory it was never given. For a server running many people's requests side by side, this matters: one bad request should fail on its own, with a clear error, not take the server down.
+**Control.** Because the VM's loop runs every step of the program, the VM can see and limit everything the program does. It can count instructions and stop a program that runs too long. It can track memory and stop a program that takes too much. When something goes wrong, it can report exactly which instruction failed and which line of source it came from. A program in a VM cannot corrupt memory it was never given. This matters for a server that runs many people's requests at the same time: one bad request should fail with a clear error, and the server should keep running.
 
 **Checking before running.** Bytecode is a simple, regular format, so the VM can examine a whole program before running any of it and reject one that breaks the rules of the format. Chapter 34 describes Skate's *verifier*, which does this.
 
-**Why not stop at the tree?** The tree-walker shares most of these advantages, and is simpler still. What it lacks is speed, and the lack is not small: walking a tree is commonly several times slower than running equivalent bytecode. A language that expects to run real workloads, as a web server must, usually outgrows its tree-walker. A separate bytecode format also gives the compiler and the VM a precise contract between them: the compiler promises to produce valid bytecode, the VM promises to run any valid bytecode correctly, and each can be tested against that contract on its own.
+**Why not stop at the tree?** The tree-walker shares most of these advantages, and is simpler still. But it is slow: walking a tree is commonly several times slower than running equivalent bytecode. A language that has to run real workloads, as a web server must, usually has to replace its tree-walker in the end. A separate bytecode format is also a precise contract between the compiler and the VM. The compiler promises to produce valid bytecode, and the VM promises to run any valid bytecode correctly. Each can be tested against that contract without the other.
 
-The trade-off, then: a VM gives up some speed relative to native code, and in return gains portability, a simpler compiler, fast turnaround, and a runtime that can watch over and limit everything the program does. Which is right depends on what the language is for.
+So the trade-off is this. A VM is slower than native code, and in return it gives portability, a simpler compiler, a short wait between a change and its result, and a runtime that can observe and limit everything the program does. Which is right depends on what the language is for.
 
 ### Where Skate fits
 
-Skate is meant first for websites and JSON APIs: a request comes in, code runs, a response goes out. Its model for deployment is PHP's, where putting a site live means putting its source files on a server, with no separate build step and no executable to ship.
+Skate is meant first for websites and JSON APIs: a request comes in, code runs, and a response goes out. You deploy it as you deploy PHP: you put the site's source files on a server, with no separate build step and no executable to ship.
 
-Skate's *web mode* follows the middle path described above. When you run `skate serve`, it reads the project's `.sk8` files, checks them, compiles them to bytecode in memory and runs that bytecode on Skate's own VM, one request at a time on each worker. The VM's control over execution is what lets the server give each request its own limits on time and memory, and turn a failing request into an error response rather than a crash.
+Skate's *web mode* uses bytecode and a VM, as described above. When you run `skate serve`, it reads the project's `.sk8` files, checks them, compiles them to bytecode in memory, and runs that bytecode on Skate's own VM, one request at a time on each worker. Because the VM controls execution, the server can give each request its own limits on time and memory. It can also answer a failing request with an error response rather than crash.
 
-Skate also plans a *compiled mode*, not built yet, which will produce native binaries for general-purpose programs. It will not translate the bytecode into machine code. Both modes start from the same checked and typed form of the program, Skate's *intermediate representation* (IR), and each translates it in its own way: web mode to bytecode, compiled mode to native code. The bytecode is designed for the VM and nothing else, which leaves it free to serve the VM well.
+Skate also plans a *compiled mode*, not built yet, which will produce native binaries for general-purpose programs. It will not translate the bytecode into machine code. Both modes start from the same checked and typed form of the program, Skate's *intermediate representation* (IR), and each translates it in its own way: web mode to bytecode, compiled mode to native code. So the bytecode can be designed for the VM alone.
 
-Chapter 4 looks at the two classic shapes a VM can take, stack machines and register machines, and why Skate's VM uses registers. Chapter 5 follows a program through Skate's whole pipeline, from source to running bytecode.
+Chapter 4 describes the two classic kinds of VM, stack machines and register machines, and why Skate's VM uses registers. Chapter 5 follows a program through Skate's whole pipeline, from source to running bytecode.
