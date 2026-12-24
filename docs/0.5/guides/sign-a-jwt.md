@@ -1,3 +1,3 @@
 # Sign a JWT
 
-- **A JWT** (HS256) is `computeHmac` over two `Json.fromData(…)` parts in base64url, checked with `isEqualInConstantTime`: a few dozen lines of Skate, in the conformance corpus as `jwt`.
+To sign a **JWT** (HS256), use `computeHmac` over two `Json.fromData(…)` parts in base64url. To check one, use `isEqualInConstantTime`. This takes a few dozen lines of Skate, which are in the conformance corpus as `jwt`.

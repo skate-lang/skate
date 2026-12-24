@@ -1,6 +1,19 @@
 # Reminders: timers with a table as the truth
 
-- **A timer set from a request is memory, and a row is the truth.** A restart forgets every timer, and a reload drops the old version's, so a timer a request set for one reminder would be lost with them. Two rules make it come back: **write the row first, then touch the timer**, so a process that dies between the two still has the row; and **keep one timer that sweeps the table, set in `onStart`, rather than one timer per row**. After a restart, `onStart` sweeps and finds every row still to do; after a reload the new version's does, and a request still running on the old version that adds a row afterwards is caught by the new version's next sweep. A request that adds a row due now sets the sweep's key to now, so it's prompt. A program built this way logs, at a release, only the sweep's own key, which its new version has set again; one that set a timer per reminder sees each one named. The worked example, `examples/reminders` (its `index.test.sk8` moves a test's clock with `advanceTime` to test the sweep):
+**A timer set from a request is only in memory. The row in the table is the record that lasts.** A restart loses every timer, and a reload drops the old version's timers. If a request set one timer for each reminder, those reminders would be lost too. Two rules prevent this:
+
+- **Write the row first, then set the timer.** If the process dies between the two, the row is still there.
+- **Keep one timer that sweeps the table, and set it in `onStart`.** Don't set one timer per row.
+
+The sweep then finds every row in each case:
+
+- After a restart, `onStart` sweeps and finds every row that is still to do.
+- After a reload, the new version's `onStart` does the same. A request that is still running on the old version may add a row afterwards, and the new version's next sweep finds it.
+- When a request adds a row that is due now, it sets the sweep's key to now, so the reminder isn't late.
+
+At a release, a program built this way logs only the sweep's own key, which the new version has set again. A program that sets a timer per reminder logs the name of each one.
+
+The worked example is `examples/reminders`. Its `index.test.sk8` moves a test's clock with `advanceTime` to test the sweep:
 
 <!-- example: examples/reminders/src/index.sk8 -->
 ```sk8

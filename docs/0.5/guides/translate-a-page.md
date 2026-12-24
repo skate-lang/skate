@@ -1,10 +1,12 @@
 # Translate a page
 
-A page in English and French, in the visitor's language: the text goes in a message catalog for each language, read when the program is compiled, and the page reads each message as a typed field. This is the first of four guides that build [`examples/translations`](#run-it): the next ones [choose the visitor's language](choose-a-locale.md), [count and choose between variants](plurals-and-variants.md), and [check a translation and work with translators](check-translations.md).
+This guide builds a page in English and French that uses the visitor's language. The text goes in a message catalog for each language. Skate reads the catalogs when it compiles the program, and the page reads each message as a typed field.
+
+This is the first of four guides that build [`examples/translations`](#run-it). The next ones [choose the visitor's language](choose-a-locale.md), [count and choose between variants](plurals-and-variants.md), and [check a translation and work with translators](check-translations.md).
 
 ## Write the English catalog {#english}
 
-A catalog holds one language's messages for one group of pages, in a `.mf2` file beside the code: `i18n/pages.en.mf2`. Each line below its head is a message, `key = text`; a `#` comment above one is the translator's note, and `{$name}` is a placeholder the code fills. [*Message files*](../tools/message-files.md) has the format.
+A catalog holds one language's messages for one group of pages, in a `.mf2` file beside the code: `i18n/pages.en.mf2`. Each line below its head is a message, `key = text`. A `#` comment above a message is a note for the translator, and `{$name}` is a placeholder that the code fills. [*Message files*](../tools/message-files.md) describes the format.
 
 <!-- example: examples/translations/i18n/pages.en.mf2 -->
 ```text
@@ -36,9 +38,16 @@ count =
 
 ## Read the catalogs into the program {#translator}
 
-A [`Translator`](../std/i18n.md#Translator) is built once, as a top-level constant: `Translator.create('en', ['en', 'fr'])` says English is the default and English and French are **complete**, so each must hold every message, and `.addMessages('i18n/pages')` reads every `i18n/pages.<locale>.mf2` file ([`Translator.create`](../std/i18n.md#Translator.create), [`addMessages`](../std/i18n.md#Translator.addMessages)). The catalogs are read when the program is compiled, so a missing message, or a placeholder the code fills with the wrong type, is an error `skate check` reports, not a gap a visitor finds.
+Build a [`Translator`](../std/i18n.md#Translator) once, as a top-level constant:
 
-In a handler, [`matchLocale`](../std/i18n.md#Translator.matchLocale) gives the messages in the visitor's language as `t`: **each message is a field**, by its key (`t.title`; `count` under `[entries]` is `t.entries.count`), and `t.locale` is the language they're in, for `Page.create(language = t.locale)`. A message with placeholders is a template, filled with `fill`: `t.hello.fill({ name: query.name })` ([*Messages as fields*](../std/i18n.md#messages), [*Placeholders and numbers*](../std/i18n.md#placeholders)).
+- `Translator.create('en', ['en', 'fr'])` says that English is the default, and that English and French are **complete**, so each must hold every message ([`Translator.create`](../std/i18n.md#Translator.create)).
+- `.addMessages('i18n/pages')` reads every `i18n/pages.<locale>.mf2` file ([`addMessages`](../std/i18n.md#Translator.addMessages)).
+
+Skate reads the catalogs when it compiles the program. If a message is missing, or the code fills a placeholder with the wrong type, `skate check` reports an error, so a visitor doesn't find the mistake.
+
+In a handler, [`matchLocale`](../std/i18n.md#Translator.matchLocale) gives the messages in the visitor's language as `t`. **Each message is a field**, named by its key: `t.title`, or `t.entries.count` for `count` under `[entries]` ([*Messages as fields*](../std/i18n.md#messages)). `t.locale` is the language of the messages, for `Page.create(language = t.locale)`.
+
+A message with placeholders is a template. Fill it with `fill`: `t.hello.fill({ name: query.name })` ([*Placeholders and numbers*](../std/i18n.md#placeholders)).
 
 <!-- example: examples/translations/src/index.sk8 -->
 ```sk8
@@ -136,11 +145,11 @@ constant respond = (request: Request, response: Response, context: Context): Res
     routes.dispatch(request, response, context).catch((error) => ok(response.answer(error)));
 ```
 
-The filled name is escaped like any interpolation in an `html` template, so `/?name=<b>` shows `<b>` as text. **Markup** in a message (`{#link}cookie{/link}`) marks words for the code to wrap: the catalog says where the link goes and the code what it is, so a translation can't write HTML ([*Markup*](../std/i18n.md#markup)).
+Skate escapes the filled name like any interpolation in an `html` template, so `/?name=<b>` shows `<b>` as text. **Markup** in a message (`{#link}cookie{/link}`) marks words for the code to wrap. The catalog says where the link goes in the sentence, and the code says what the link is, so a translation can't write HTML ([*Markup*](../std/i18n.md#markup)).
 
 ## Translate it into French {#french}
 
-The French catalog holds the same keys, with its own `@locale`. Since French is complete, leaving a message out is an error (E0753), and so is adding one English doesn't have.
+The French catalog holds the same keys, with its own `@locale`. Because French is complete, Skate reports an error if the catalog leaves a message out (E0753), or if it adds one that English doesn't have.
 
 <!-- example: examples/translations/i18n/pages.fr.mf2 -->
 ```text
@@ -175,4 +184,4 @@ skate serve --profile development examples/translations/skate.toml
 curl -H 'Accept-Language: fr' 'http://127.0.0.1:8080/?name=Ada&count=2'
 ```
 
-Under the development profile, `skate serve` reads a changed catalog again as it reads changed code.
+Under the development profile, `skate serve` reads a catalog again when it changes, as it does with code.

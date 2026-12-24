@@ -1,29 +1,39 @@
 # Choose how many workers to run
 
-A worker is one of the server's threads that run requests, one request at a time ([*The request lifecycle*](../tools/request-lifecycle.md)). By default there are as many as the machine has CPU cores, which is right while requests spend their time computing. A request that waits on a database on another machine keeps its worker waiting too, so with the default most of the cores can sit idle while every worker is busy and requests queue. This guide measures how much of a request is waiting and sets [`workers`](../tools/skate-toml/server.md#workers) to match, then checks that the database can take the connections.
+A worker is one of the server's threads that run requests, one request at a time ([*The request lifecycle*](../tools/request-lifecycle.md)). By default, there are as many workers as the machine has CPU cores. That is right when requests spend their time computing.
+
+A request that waits on a database on another machine keeps its worker waiting too. With the default, every worker can then be busy, and requests can queue, while most of the cores are idle. This guide shows how to measure how much of a request is waiting, set [`workers`](../tools/skate-toml/server.md#workers) to match, and check that the database can take the connections.
 
 ## Measure the time spent waiting {#measure}
 
-Run the server under load like production's: a load-testing tool against a staging copy, with `workers` a fixed number, say the cores. While it runs, check two things:
+Run the server under a load like production's: use a load-testing tool against a staging copy, and set `workers` to a fixed number, such as the number of cores. While it runs, check two things:
 
-- **Are the workers all busy?** [`skate serve status`](../tools/reloading.md) shows them, and the requests waiting for one: `workers 24 (24 busy), 37 requests waiting`. If some are idle, the load isn't high enough to tell anything yet.
-- **How much of the CPU is the server using?** `top` or `ps -o %cpu -p <pid>`, for the process id `status` gives: 600% on 24 cores is a quarter of them.
+- **Are the workers all busy?** [`skate serve status`](../tools/reloading.md) shows how many are busy, and how many requests wait for a worker: `workers 24 (24 busy), 37 requests waiting`. If some workers are idle, the load isn't high enough yet, so increase it.
+- **How much of the CPU does the server use?** Run `top` or `ps -o %cpu -p <pid>`, with the process id that `status` gives. On 24 cores, 600% is a quarter of the cores.
 
-All the workers busy with a quarter of the cores means each worker computes for a quarter of a request's time and waits for the rest. A request's whole time is in the log line the server writes as it finishes (`GET /entries 200 4ms`, with [`log.requests`](../tools/skate-toml/log.md#requests) on), which counts from when its head arrived, so the time its body took to arrive and the time it waited for a worker are in it too: read it for a request with no large body, while the server isn't busy.
+If all the workers are busy but use only a quarter of the cores, each worker computes for a quarter of a request's time and waits for the rest.
+
+The server writes a request's whole time in a log line when the request finishes (`GET /entries 200 4ms`), if [`log.requests`](../tools/skate-toml/log.md#requests) is on. That time starts when the request's head arrives, so it includes the time the body took to arrive and the time the request waited for a worker. For a useful figure, read the line of a request with no large body, while the server isn't busy.
 
 ## Set the workers {#set}
 
-Divide the workers by the share of the cores they kept busy: 24 workers keeping a quarter of the cores busy want 24 ÷ ¼ = 96. That's the cores × (a request's whole time ÷ its time computing): a request of 4ms with 1ms of computing, on 24 cores, is 24 × 4 ÷ 1 = 96 too.
+Divide the number of workers by the share of the cores they kept busy. If 24 workers keep a quarter of the cores busy, you need 24 ÷ ¼ = 96 workers.
+
+This is the same as the cores × (a request's whole time ÷ its time computing). For a request of 4ms with 1ms of computing, on 24 cores, that is also 24 × 4 ÷ 1 = 96.
 
 ```toml
 [profiles.production.server]
 workers = 96
 ```
 
-Run the load again: the cores should now be close to fully used, or some workers idle. If the cores were already close to fully used with every worker busy, more workers won't help: the server needs more machines, or the requests less computing. Each worker costs memory and open files, and [`workers`](../tools/skate-toml/server.md#workers) says how much; a server whose top-level constants would take more than [`limits.shared`](../tools/skate-toml/limits.md#shared) for that many workers refuses to start, saying so.
+Run the load again. The cores should now be close to fully used, or some workers should be idle. If the cores were already close to fully used when every worker was busy, more workers won't help: add machines, or reduce the computing that each request does.
+
+Each worker costs memory and open files, and [`workers`](../tools/skate-toml/server.md#workers) says how much. If the top-level constants would take more than [`limits.shared`](../tools/skate-toml/limits.md#shared) for that many workers, the server refuses to start and says why.
 
 ## Keep under the database's connection limit {#database-connections}
 
-A server keeps as many idle connections to each database as it may have workers (`workers`, or its `maximum`), and a running request holds one of them, so a server holds about as many connections to a database as it has workers. Every server running the app holds its own, so **the workers × the servers must stay under the database server's own limit**: PostgreSQL's `max_connections`, 100 by default, a few of them kept for superusers. Two servers of 96 workers need 192.
+For each database, a server keeps up to as many idle connections as it may have workers (`workers`, or its `maximum`). A running request holds one of those connections. So a server holds about as many connections to a database as it has workers.
 
-Past the limit, put PgBouncer between the servers and the database, in transaction mode: it lends each transaction one of a few dozen real connections, however many workers ask. Transaction mode changes what a connection keeps between statements; [`@skate.sql`](../std/sql.md#postgres) says what that means for a Skate program, and [`@skate.channel`](../std/channel.md#postgres) why a channel's listener has to reach Postgres itself.
+Every server that runs the app holds its own connections, so **the workers × the servers must stay under the database server's own limit**. For PostgreSQL, that is `max_connections`: 100 by default, with a few of them kept for superusers. Two servers of 96 workers need 192.
+
+If you need more connections than the limit, put PgBouncer between the servers and the database, in transaction mode. It keeps a few dozen real connections, and lends one to each transaction, however many workers ask. Transaction mode changes what a connection keeps between statements: [`@skate.sql`](../std/sql.md#postgres) says what that means for a Skate program, and [`@skate.channel`](../std/channel.md#postgres) says why a channel's listener must connect to Postgres itself.

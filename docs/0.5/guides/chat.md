@@ -1,6 +1,13 @@
 # Chat: WebSockets that end with the session
 
-A chat, two-way and for signed-in visitors only, over WebSockets on Redis: a step that refuses a visitor with no session around the chat route's handshake, a connection whose state is its room and how many lines it has said (never who the visitor is, which is read from the session for every line), `sessions.guard` so the connection lasts as long as the session ([*Cookies, locks and sessions*](../std/session.md)), and every line sent to the room through a `Broadcast` on the same Redis that keeps the sessions, so signing out on one server closes the visitor's connections on all of them. Its tests are `src/index.test.sk8` beside it, on a real Redis with its channels intercepted, and `skate serve`'s own tests serve it two processes at once.
+This is a two-way chat over WebSockets, with Redis, for signed-in visitors only. It has these parts:
+
+- **A step around the chat route's handshake** refuses a visitor who has no session.
+- **The connection's state** is its room and how many lines it has said. The state never says who the visitor is: the handler reads that from the session for every line.
+- **`sessions.guard`** makes the connection last only as long as the session ([*Cookies, locks and sessions*](../std/session.md)).
+- **A `Broadcast`** sends every line to the room. It uses the same Redis that keeps the sessions, so when a visitor signs out on one server, their connections close on all the servers.
+
+The tests, `src/index.test.sk8` beside the app, use a real Redis and intercept its channels. The tests of `skate serve` also serve this app from two processes at once.
 
 <!-- example: examples/chat/src/index.sk8 -->
 ```sk8

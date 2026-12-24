@@ -1,6 +1,13 @@
 # A back office on Postgres: flags and a job queue
 
-A back office on Postgres, served by every process: feature flags each process keeps in memory, read again whenever the trigger in [*On Postgres*](../std/channel.md#postgres) says the table changed, and a queue of jobs worked as soon as one is queued, with a sweep every minute for any whose news was lost. A job is told to every process, and the table's `SKIP LOCKED` decides which one works it; that's the line between the two kinds of work: a subscription handler does what every process must each do, and a job is done once. It's tested on a real Postgres, its channels intercepted, by `src/index.test.sk8` beside it, and served two processes at once by `skate serve`'s own tests.
+This back office runs on Postgres, and several server processes serve it. It has two parts:
+
+- **Feature flags.** Each process keeps the flags in memory. It reads them again whenever the trigger in [*On Postgres*](../std/channel.md#postgres) says that the table changed.
+- **A queue of jobs.** A process works a job as soon as the job is queued. A sweep every minute finds any job whose message was lost.
+
+The two parts need different kinds of work. A subscription handler does what every process must do for itself, but a job must be done only once. So every process is told about a job, and the table's `SKIP LOCKED` decides which process works it.
+
+The tests, `src/index.test.sk8` beside the app, use a real Postgres and intercept its channels. The tests of `skate serve` also serve this app from two processes at once.
 
 <!-- example: examples/backoffice/src/index.sk8 -->
 ```sk8

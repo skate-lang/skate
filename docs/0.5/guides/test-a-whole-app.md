@@ -1,3 +1,3 @@
 # Test a whole app
 
-A test builds what it needs: there's no test context handed to it. For a database, `Database.configure('sqlite::memory:')` gives each test a fresh, private one, and shared setup (the schema, a context for calling handlers) lives in ordinary helper functions.
+A test builds what it needs, because Skate gives it no test context. For a database, use `Database.configure('sqlite::memory:')`, which gives each test a new, private one. Put shared setup (the schema, a context for calling handlers) in ordinary helper functions.

@@ -1,6 +1,12 @@
 # Progress: an event stream every process can reach
 
-A page that shows how far an import has got, on Postgres with no other service to run: the browser opens an event stream, `onOpen` puts it in the import's group and sends where the import has got to, and each batch, worked by whichever process takes it, sends the new figure to the group from inside its own transaction, so that Postgres delivers the figures in the order they were reached. Its tests are `src/index.test.sk8` beside it, on a real Postgres with its channels intercepted, and `skate serve`'s own tests serve it two processes at once, with a page's stream open on each.
+This page shows how far an import has got. It runs on Postgres, with no other service:
+
+1. The browser opens an event stream.
+2. `onOpen` puts the stream in the import's group, and sends the import's current progress.
+3. Whichever process takes a batch works it, and sends the new figure to the group from inside the batch's own transaction. Postgres therefore delivers the figures in the order the batches reached them.
+
+The tests, `src/index.test.sk8` beside the app, use a real Postgres and intercept its channels. The tests of `skate serve` also serve this app from two processes at once, with a page's stream open on each.
 
 <!-- example: examples/progress/src/index.sk8 -->
 ```sk8

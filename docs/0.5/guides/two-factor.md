@@ -1,6 +1,6 @@
 # Two-factor sign-in
 
-The worked example, `examples/two-factor`, is a setup page with no JavaScript: it keeps a new secret in the session, shows it as a code and as text, and turns two-factor on only for a code made from it (its `index.test.sk8` reads the key from the page as a person would, and makes the code their app would):
+The worked example, `examples/two-factor`, is a setup page with no JavaScript. It keeps a new secret in the session, and shows the secret as a QR code and as text. It turns two-factor on only when the visitor sends a code made from that secret. Its `index.test.sk8` reads the key from the page as a person would, and makes the code that their app would:
 
 <!-- example: examples/two-factor/src/index.sk8 -->
 ```sk8

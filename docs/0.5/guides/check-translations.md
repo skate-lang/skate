@@ -1,12 +1,12 @@
 # Check translations and work with translators
 
-A translation is rarely finished when the code is: a language may be partly translated, and a message changes after it's translated. Skate's checks keep both visible, so a visitor never meets a gap nobody chose.
+A translation is rarely finished when the code is. A language may be only partly translated, and a message can change after someone translates it. Skate's checks report both, so a visitor never sees a gap that nobody chose.
 
 ## A partial translation {#partial}
 
-German isn't in the translator's `complete` list, so its catalog is **partial**: it may lack messages, and each one it lacks is shown in English, the default. It can't add a message the complete catalogs don't have (E0752) ([*Translated messages*](../std/i18n.md#translated-messages)).
+German isn't in the translator's `complete` list, so its catalog is **partial**: it may lack messages. A page shows each message it lacks in English, the default. The catalog can't add a message that the complete catalogs don't have (E0752) ([*Translated messages*](../std/i18n.md#translated-messages)).
 
-A gap is loud until someone chooses what fills it. Without its `allow` line, the German catalog below gets this from `skate check`:
+`skate check` reports a gap until someone chooses what fills it. Without its `allow` line, the German catalog below gets this warning:
 
 ```text
 warning[L0016]: `i18n/pages.de.mf2` has no `cookie`
@@ -15,7 +15,13 @@ warning[L0016]: `i18n/pages.de.mf2` has no `cookie`
   ╰ help: translate it into `i18n/pages.de.mf2`: `cookie = Your language is kept in a {#link}cookie{/link}.`; or name the language that should fill German's gaps, `fallback = { de: '…' }`; or acknowledge it in the file: `# allow L0016 cookie: why`
 ```
 
-Each of the three choices is written down where a reader finds it: the translation, a `fallback` in the code (another language fills the gaps, Spanish for Italian, say), or an `allow` line in the catalog with the reason ([*Gaps in a translation*](../std/i18n.md#gaps)). The example acknowledges it:
+You can fill a gap in three ways, and each is written where a reader can find it ([*Gaps in a translation*](../std/i18n.md#gaps)):
+
+- Add the translation.
+- Give a `fallback` in the code, so that another language fills the gaps: Spanish for Italian, for example.
+- Add an `allow` line to the catalog, with the reason.
+
+The example uses an `allow` line:
 
 <!-- example: examples/translations/i18n/pages.de.mf2 -->
 ```text
@@ -40,11 +46,11 @@ count =
   *   {{{$count} Notizen.}}
 ```
 
-A language served with gaps that fall to the default is also announced when `skate serve` starts, with how much of it is translated. A catalog is served as soon as its file is in the folder `addMessages` reads, so a language that isn't ready to show stays outside it.
+When `skate serve` starts, it also names each language whose gaps are filled by the default, and says how much of the language is translated. Skate serves a catalog as soon as its file is in the folder that `addMessages` reads. If a language isn't ready to show, keep its file outside that folder.
 
 ## What's missing, and from where {#report}
 
-`skate check --translations` lists each language's missing messages, with the default's text for a translator to start from and where each one comes from instead:
+`skate check --translations` lists each language's missing messages. For each one, it gives the default's text, which a translator can start from, and says which language the message comes from instead:
 
 ```text
 de (German): 1 of 5 messages missing
@@ -52,7 +58,7 @@ de (German): 1 of 5 messages missing
     cookie  ← en  Your language is kept in a {#link}cookie{/link}.
 ```
 
-`--translations=all` shows every message, with `--locale` to pick the languages side by side; `--match` narrows the keys (`--match 'entries.*'`):
+`--translations=all` shows every message. Use `--locale` to choose the languages to show side by side, and `--match` to show only some keys (`--match 'entries.*'`):
 
 ```text
 i18n/pages     de                          fr
@@ -65,13 +71,19 @@ entries.count  .input {$count :integer} …  .input {$count :integer} …
 
 ## Working with translators {#translators}
 
-- **A note for the translator** is a `#` comment directly above a message: who sees it, what the placeholder holds, how long it may be. An editor shows it on hover over `t.hello`, with the default's text and the languages it's in ([*Translated messages*](../std/i18n.md#translated-messages)).
-- **A catalog is plain text**, a W3C Message Resources file of MessageFormat 2 messages, so a translator can work in it directly, or in a tool that reads the format ([*Message files*](../tools/message-files.md)). The format keeps every comment and blank line, so a tool that reads a catalog and writes it back changes nothing else.
-- **When a message's meaning changes, change its key.** A partial catalog's entry for the old key then has nothing to translate and is refused, and the new key shows as missing in it, so no language keeps a translation of a sentence that's gone. A change that keeps the meaning (a typo, a comma) keeps the key.
+- **Write a note for the translator** as a `#` comment directly above a message. Say who sees the message, what the placeholder holds, and how long the text may be. An editor shows the note on hover over `t.hello`, with the default's text and the languages the message is in ([*Translated messages*](../std/i18n.md#translated-messages)).
+- **A catalog is plain text**: a W3C Message Resources file of MessageFormat 2 messages. A translator can work in it directly, or in a tool that reads the format ([*Message files*](../tools/message-files.md)). The format keeps every comment and blank line, so when a tool reads a catalog and writes it back, nothing else changes.
+- **When a message's meaning changes, change its key.** Skate then refuses a partial catalog's entry for the old key, because there is no such message to translate, and reports the new key as missing. No language can keep a translation of the old sentence. When a change keeps the meaning (a typo, a comma), keep the key.
 
 ## Testing each language {#tests}
 
-The tests send requests the way browsers do: with an `Accept-Language` header, a `language` cookie, or neither. They pin the choice of language, the partial German catalog's English gap, each language's plural rules (French's 0 and 1 are both `one`, but read differently), how each writes a number, and the escaping of a filled name.
+The tests send requests the way browsers do: with an `Accept-Language` header, a `language` cookie, or neither. They check these things:
+
+- the choice of language;
+- the gap in the partial German catalog, which English fills;
+- each language's plural rules (in French, 0 and 1 are both `one`, but the page's text for them differs);
+- how each language writes a number;
+- the escaping of a filled name.
 
 <!-- example: examples/translations/src/index.test.sk8 -->
 ```sk8

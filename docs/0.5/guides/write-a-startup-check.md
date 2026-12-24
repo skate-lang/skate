@@ -1,10 +1,12 @@
 # Write a library's startup check
 
-A library whose app fills in a table (routes, permissions, jobs) can check the whole table once, as the program loads, and refuse to start with an error that points at the app's own lines, the way Skate's router refuses two routes that conflict (E0692). This guide builds one: a permissions table checked against the app's roles. The worked example is `corpus/test/startup_check`, which `skate test` runs. The rules are in [`@skate.diagnostics`](../std/diagnostics.md).
+With some libraries, the app fills in a table (routes, permissions, jobs). Such a library can check the whole table once, as the program loads. If it finds a mistake, the program doesn't start, and the error points at the app's own lines. Skate's router does this when two routes conflict (E0692).
+
+This guide builds one such check: a permissions table, checked against the app's roles. The worked example is `corpus/test/startup_check`, which `skate test` runs. The rules are in [`@skate.diagnostics`](../std/diagnostics.md).
 
 ## What you're building {#what-you-are-building}
 
-The app writes its permissions where it declares them, in a top-level constant, and `check` ends the table:
+The app writes its permissions in a top-level constant, and calls `check` at the end of the table:
 
 <!-- example: corpus/test/startup_check/src/index.sk8 -->
 ```sk8
@@ -19,19 +21,19 @@ export constant permissions = Permissions.create()
 export constant main = (): void => {};
 ```
 
-A top-level constant is computed as the program loads ([Files and imports](../language/files-and-imports.md)), so a grant to a role that isn't one stops the program before it serves anything, and nothing has to check it at request time.
+Skate computes a top-level constant as the program loads ([Files and imports](../language/files-and-imports.md)). So if the app grants an action to a role that doesn't exist, the program stops before it serves anything, and nothing has to check the table at request time.
 
 ## Give the check a moment {#give-the-check-a-moment}
 
-`check` returns the table the rest of the library takes, so a table nobody checked can't be used. In a real library make the checked type `opaque`, so it can be built only by `check`, as `@skate.http`'s `Routes` is finished into a `Router`, the only value with `dispatch` ([opaque types](../language/records.md#opaque-types)). The example keeps a plain record to stay short.
+`check` returns the table that the rest of the library takes, so an app can't use a table that nobody checked. In a real library, make the checked type `opaque`, so that only `check` can build it ([opaque types](../language/records.md#opaque-types)). `@skate.http` does this: finishing a `Routes` gives a `Router`, the only value with `dispatch`. The example keeps a plain record to stay short.
 
 ## Remember where each entry was written {#remember-where}
 
-Call [`SourceLocation.readCaller()`](../std/diagnostics.md#SourceLocation.readCaller) in the exported function the app calls, here `allow`, and keep the location with the entry. It gives the line that called `allow`, at the name `allow`. Called one function deeper it would point into your own file instead, so a helper takes the location as a parameter rather than reading it again.
+Call [`SourceLocation.readCaller()`](../std/diagnostics.md#SourceLocation.readCaller) in the exported function that the app calls, here `allow`, and keep the location with the entry. It gives the line that called `allow`, at the name `allow`. If you call it one function deeper, it points into your own file instead. So if you write a helper, pass the location to it as a parameter.
 
 ## Find every problem, then refuse {#find-then-refuse}
 
-A *finder* returns every problem as a [`Diagnostic`](../std/diagnostics.md#Diagnostic), and raises nothing; `check` refuses with what it found, all at once:
+A *finder* returns every problem as a [`Diagnostic`](../std/diagnostics.md#Diagnostic), and raises nothing. `check` then refuses with everything the finder found, all at once:
 
 <!-- example: corpus/test/startup_check/src/lib/permissions.sk8 -->
 ```sk8
@@ -74,24 +76,32 @@ export constant check = (self: Permissions, roles: string[]): Permissions => {
 };
 ```
 
-Finding and refusing apart is what lets a check report every problem at once, lets several finders share one `refuse` (concatenate their arrays), and lets a test compare what was found.
+Keep finding and refusing apart, for three reasons:
+
+- The check can report every problem at once.
+- Several finders can share one `refuse`: concatenate their arrays.
+- A test can compare what the finder found.
 
 ## Write the diagnostic for the person reading it {#write-the-diagnostic}
 
-The reader is the app's developer, who knows their own names and not your library's insides. Hold each field to [Skate's own rules for a diagnostic](../about/principles.md):
+The reader is the app's developer, who knows their own names but not how your library works inside. Follow [Skate's own rules for a diagnostic](../about/principles.md) in each field:
 
-- the `message` is one line saying what's wrong in their names: the action and the role, not "invalid grant";
-- the `primary` label is on the line they'll change, and a `related` label on any line it clashes with (a route added twice points back at the first);
-- a `note` gives the reason in a sentence;
-- the `help` says what to do next, with their names, and any code in it compiles.
+- The `message` is one line that says what's wrong in their names: the action and the role, not "invalid grant".
+- The `primary` label is on the line they'll change. Put a `related` label on any line that it conflicts with: when a route is added twice, the label points back at the first.
+- A `note` gives the reason in a sentence.
+- The `help` says what to do next, with their names, and any code in it compiles.
 
 ## Name the code and document it {#codes}
 
-The `code` is one word that says what's wrong (`unknownRole`): a letter, then letters, digits, `-` and `_`, in lowerCamelCase by convention. Skate shows it after your package's name, `@acme.access/unknownRole`, or after `app` while the check is the app's own code, so you never write the prefix; a literal code that isn't one word is refused when the program is checked (E0778). Say what each code means in the doc comment of the function that refuses with it, as `findUnknownRoles` and `check` do: that's where [`skate explain`](../tools/check.md) sends a reader who looks your code up.
+The `code` is one word that says what's wrong (`unknownRole`): a letter, then letters, digits, `-`, and `_`. By convention, write it in lowerCamelCase. If a literal code isn't one word, `skate check` refuses it (E0778).
+
+Never write a prefix yourself. Skate shows the code after your package's name, `@acme.access/unknownRole`, or after `app` while the check is in the app's own code.
+
+Say what each code means in the doc comment of the function that refuses with it, as `findUnknownRoles` and `check` do. When a reader looks your code up, [`skate explain`](../tools/check.md) sends them there.
 
 ## Test it {#test-it}
 
-Call the finder and compare what it found with `assertEqual`. Compare the codes, messages and lines you mean to promise, not whole `Diagnostic`s, so a reworded note doesn't break a test:
+Call the finder, and compare what it found with `assertEqual`. Compare only the codes, messages, and lines that you mean to promise, not whole `Diagnostic`s. A test then doesn't break when you reword a note:
 
 <!-- example: corpus/test/startup_check/src/lib/permissions.test.sk8 -->
 ```sk8
@@ -119,15 +129,15 @@ test('grants to known roles find nothing', () => {
 });
 ```
 
-The codes in a test are your library's own names, `unknownRole`: the prefix is added only when `refuse` shows them. There's no need for a test that `check` refuses; it's one line over the finder.
+In a test, a code is your library's own name, `unknownRole`, because only `refuse` adds the prefix, when it shows the code. You don't need a test that `check` refuses: it adds only one line to the finder.
 
 ## Which tool for which mistake {#which-tool}
 
-`refuse` is for a mistake in the app's source that you can point at. A problem with the deployment (a missing setting, a service that's down) is a `Result`, and a state your own code shouldn't reach is a `panic`: [`@skate.diagnostics`](../std/diagnostics.md#startup-checks) has the three side by side.
+Use `refuse` for a mistake in the app's source that you can point at. For a problem with the deployment (a missing setting, a service that's down), return a `Result`. For a state that your own code shouldn't reach, use `panic`. [`@skate.diagnostics`](../std/diagnostics.md#startup-checks) compares the three.
 
 ## What the user of your library sees {#what-users-see}
 
-Given `.allow('edtor', 'posts.delete')` on line 6, `skate test`, `skate serve`, a reload and `skate run` each stop with the diagnostic, as `skate check` shows an error:
+If the app has `.allow('edtor', 'posts.delete')` on line 6, `skate test`, `skate serve`, a reload, and `skate run` each stop with the diagnostic, and show it as `skate check` shows an error:
 
 ```text
 error[app/unknownRole]: posts.delete is allowed to the role edtor, which isn't a role
@@ -140,11 +150,13 @@ error[app/unknownRole]: posts.delete is allowed to the role edtor, which isn't a
   ╰ help: use one of those roles, or add edtor to the roles
 ```
 
-`skate serve` then says `not starting: computing the top-level values stopped`, and a reload keeps the version that was serving ([Reloading](../tools/reloading.md)). A check in the application's `onStart` stops the start the same way. A table built inside a handler is checked on every request instead: a refusal there is a 500, and the log shows the diagnostic and says to keep the check in a top-level constant ([The request lifecycle](../tools/request-lifecycle.md)).
+`skate serve` then says `not starting: computing the top-level values stopped`. A reload keeps the version that was serving ([Reloading](../tools/reloading.md)). A check in the application's `onStart` stops the start in the same way.
+
+If a handler builds the table, the check runs on every request instead. A refusal there is a 500, and the log shows the diagnostic and says to keep the check in a top-level constant ([The request lifecycle](../tools/request-lifecycle.md)).
 
 ## A router's `finish` {#a-router}
 
-The same shape makes a small router refuse a route added twice, with two labels, one on each `add`:
+In the same way, a small router can refuse a route that is added twice, with two labels, one on each `add`:
 
 ```sk8
 import @skate.diagnostics [Diagnostic, Label, SourceLocation, refuse];
