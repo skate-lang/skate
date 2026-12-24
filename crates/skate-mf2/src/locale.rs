@@ -1,9 +1,9 @@
-//! Locales: which served catalog suits a visitor, where a message a
-//! catalog lacks comes from, and how a number is written in a language.
+//! Locales: which served message file suits a visitor, where a message a
+//! message file lacks comes from, and how a number is written in a language.
 //!
 //! Matching is RFC 4647's lookup with likely subtags (ICU4X's CLDR
 //! data): `zh-TW` is `zh-Hant-TW`, so it finds `zh-Hant`, and a tag
-//! never reaches a catalog of another script (`sr-Latn` doesn't get
+//! never reaches a message file of another script (`sr-Latn` doesn't get
 //! `sr`, which is Cyrillic). A `fallback` entry names the language for
 //! one a tag's shape can't reach (`gsw`, Swiss German, to `de`), and
 //! everything ends at the default.
@@ -91,7 +91,7 @@ fn read_quality(text: &str) -> Option<u32> {
 /// What a translator serves, for choosing among it.
 #[derive(Debug, Clone)]
 pub struct Served<'a> {
-    /// Every catalog's locale, as its file names it.
+    /// Every message file's locale, as its file names it.
     pub locales: &'a [String],
     /// `fallback`'s entries: a language and the one to serve for it.
     pub fallback: &'a [(String, String)],
@@ -191,8 +191,9 @@ impl Served<'_> {
     }
 
     /// [`Served::list_chain`] without the default it ends at unless
-    /// something on the way names it: the locales a gap is filled from
-    /// by choice, a regional catalog's language or a `fallback` entry.
+    /// something on the way names it: the locales a missing message is
+    /// taken from by choice, a regional message file's language or a
+    /// `fallback` entry.
     pub fn list_chosen_chain(&self, locale: &str) -> Vec<String> {
         let mut chain: Vec<String> = Vec::new();
         self.extend_chain(locale, &mut chain);
@@ -378,12 +379,12 @@ mod tests {
         assert_eq!(served.match_locale(Some("zh-TW"), None), "zh-Hant");
         assert_eq!(served.match_locale(Some("zh-CN"), None), "zh-Hans");
         assert_eq!(served.match_locale(Some("zh"), None), "zh-Hans");
-        // Serbian in Latin script doesn't get the Cyrillic catalog.
+        // Serbian in Latin script doesn't get the Cyrillic message file.
         assert_eq!(served.match_locale(Some("sr-Latn"), None), "en");
     }
 
     #[test]
-    fn a_region_finds_its_own_catalog_or_its_language() {
+    fn a_region_finds_its_own_message_file_or_its_language() {
         let locales = tags(&["en", "fr", "fr-CA"]);
         let served = Served {
             locales: &locales,

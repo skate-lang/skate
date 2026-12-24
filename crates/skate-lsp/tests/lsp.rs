@@ -471,13 +471,13 @@ fn hover_shows_an_alias_as_written_and_what_it_stands_for() {
     client.notify("exit", Value::Null);
 }
 
-/// Hover on a translated message shows the default catalog's text and
+/// Hover on a translated message shows the default message file's text and
 /// translator's note, then where else it stands; go-to-definition lands
-/// on its key in the default catalog. The nearest wrong answers: the
+/// on its key in the default message file. The nearest wrong answers: the
 /// message's type (the field's generic hover), another language's text,
 /// or a definition in the `.sk8` file.
 #[test]
-fn a_message_shows_its_text_and_leads_to_its_catalog() {
+fn a_message_shows_its_text_and_leads_to_its_message_file() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::create_dir_all(root.join("src")).unwrap();

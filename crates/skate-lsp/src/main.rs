@@ -147,10 +147,12 @@ impl Server {
             }
             paths.insert(info.id, on_disk);
         }
-        // Message catalogs, for go-to-definition to land in.
-        for catalog in &program.catalogs {
-            let on_disk = catalog.root.join(&program.files.get(catalog.id).name);
-            paths.insert(catalog.id, on_disk.canonicalize().unwrap_or(on_disk));
+        // Message files, for go-to-definition to land in.
+        for message_file in &program.message_files {
+            let on_disk = message_file
+                .root
+                .join(&program.files.get(message_file.id).name);
+            paths.insert(message_file.id, on_disk.canonicalize().unwrap_or(on_disk));
         }
         let file = file?;
         let analysis = skate_semantics::analyze(&program);

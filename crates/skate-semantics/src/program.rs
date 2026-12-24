@@ -47,10 +47,10 @@ pub struct PackageInfo {
     pub capabilities: Vec<String>,
 }
 
-/// A message catalog `addMessages` reads: `i18n/pages.fr.mf2` for the
+/// A message file `addMessages` reads: `i18n/pages.fr.mf2` for the
 /// prefix `i18n/pages`.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CatalogFile {
+pub struct MessageFile {
     pub id: FileId,
     /// The folder the prefix starts from: the project's, or the package's
     /// whose file names it.
@@ -94,10 +94,10 @@ pub struct Program {
     /// them cost about a sixth of every check. A tool that renders the
     /// standard library's documentation turns it on.
     pub std_docs: bool,
-    /// The message catalogs the files' `addMessages` calls name, read
+    /// The message files the files' `addMessages` calls name, read
     /// with them so a diagnostic can point into one: see
-    /// [`Program::add_catalogs`].
-    pub catalogs: Vec<CatalogFile>,
+    /// [`Program::add_message_files`].
+    pub message_files: Vec<MessageFile>,
 }
 
 impl Default for Program {
@@ -120,7 +120,7 @@ impl Program {
             package_roots: Vec::new(),
             packages_in_place: Vec::new(),
             std_docs: false,
-            catalogs: Vec::new(),
+            message_files: Vec::new(),
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");
@@ -324,18 +324,18 @@ impl Program {
                 }
             }
         }
-        for catalog in &self.catalogs {
-            let file = self.files.get(catalog.id);
+        for message_file in &self.message_files {
+            let file = self.files.get(message_file.id);
             let id = program.files.add(file.name.clone(), file.text.clone());
-            program.catalogs.push(CatalogFile {
+            program.message_files.push(MessageFile {
                 id,
-                ..catalog.clone()
+                ..message_file.clone()
             });
         }
         program
     }
 
-    /// Reads the message catalogs each `addMessages('i18n/pages')` names:
+    /// Reads the message files each `addMessages('i18n/pages')` names:
     /// every `i18n/pages.<locale>.mf2` beside the prefix, from the folder
     /// holding `skate.toml` (a package's own, for a package's file), as
     /// `embedFile` reads a path. Found by reading the calls before the
@@ -343,7 +343,7 @@ impl Program {
     /// the files; the checker reports a prefix that isn't written out or
     /// finds nothing. A file that can't be read is left out, and so
     /// reported as missing.
-    pub fn add_catalogs(&mut self) {
+    pub fn add_message_files(&mut self) {
         let mut wanted: Vec<(PathBuf, String)> = Vec::new();
         for info in &self.infos {
             if info.is_std {
@@ -365,18 +365,18 @@ impl Program {
         }
         for (root, prefix) in wanted {
             if self
-                .catalogs
+                .message_files
                 .iter()
                 .any(|c| c.root == root && c.prefix == prefix)
             {
                 continue;
             }
-            for (locale, path) in list_catalogs(&root, &prefix) {
+            for (locale, path) in list_message_files(&root, &prefix) {
                 let Ok(text) = std::fs::read_to_string(root.join(&path)) else {
                     continue;
                 };
                 let id = self.files.add(path, text);
-                self.catalogs.push(CatalogFile {
+                self.message_files.push(MessageFile {
                     id,
                     root: root.clone(),
                     prefix: prefix.clone(),
@@ -386,9 +386,9 @@ impl Program {
         }
     }
 
-    /// The catalogs a file's `addMessages` calls read: where a problem
+    /// The message files a file's `addMessages` calls read: where a problem
     /// in one is reported when that file is checked.
-    pub fn catalogs_read_by(&self, file: FileId) -> Vec<FileId> {
+    pub fn message_files_read_by(&self, file: FileId) -> Vec<FileId> {
         let Some(root) = self.embed_root(file) else {
             return Vec::new();
         };
@@ -398,14 +398,14 @@ impl Program {
         }
         find_message_prefixes(text)
             .iter()
-            .flat_map(|prefix| self.find_catalogs(root, prefix))
-            .map(|catalog| catalog.id)
+            .flat_map(|prefix| self.find_message_files(root, prefix))
+            .map(|message_file| message_file.id)
             .collect()
     }
 
-    /// The catalogs `prefix` reads from `root`, by locale.
-    pub fn find_catalogs(&self, root: &Path, prefix: &str) -> Vec<&CatalogFile> {
-        self.catalogs
+    /// The message files `prefix` reads from `root`, by locale.
+    pub fn find_message_files(&self, root: &Path, prefix: &str) -> Vec<&MessageFile> {
+        self.message_files
             .iter()
             .filter(|c| c.root == root && c.prefix == prefix)
             .collect()
@@ -503,7 +503,7 @@ impl Program {
                 .iter()
                 .position(|script| &script.settings.name == name)
         });
-        program.add_catalogs();
+        program.add_message_files();
         Ok(program)
     }
 }
@@ -546,7 +546,7 @@ fn find_message_prefixes(text: &str) -> Vec<String> {
 /// The files a prefix reads under `root`, `<prefix>.<locale>.mf2`, as
 /// (locale, path from `root`), in the order of their locales. A prefix
 /// that isn't a plain relative path reads nothing.
-pub fn list_catalogs(root: &Path, prefix: &str) -> Vec<(String, String)> {
+pub fn list_message_files(root: &Path, prefix: &str) -> Vec<(String, String)> {
     let plain = !prefix.is_empty()
         && !prefix.starts_with('/')
         && !prefix.contains('\\')

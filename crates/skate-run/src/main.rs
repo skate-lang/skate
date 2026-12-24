@@ -765,7 +765,7 @@ fn execute(
         }
         Err(error) => return Err(Stop::Failed(format!("{file} wasn't run: {error}"))),
     };
-    // Warns of each language whose messages have gaps, where a page shows
+    // Warns of each language with missing messages, where a page shows
     // the default language's text.
     for lines in &announcements {
         if let Some((headline, detail)) = lines.split_first() {

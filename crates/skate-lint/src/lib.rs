@@ -34,11 +34,11 @@ pub fn lint(program: &Program, analysis: &Analysis) -> Vec<Diagnostic> {
             (info.id, skate_syntax::parse(text).syntax_node())
         })
         .collect();
-    // The project's files, and the message catalogs they read.
+    // The project's files, and the message files they read.
     let project = |diagnostic: &Diagnostic| {
         diagnostic.primary_span().is_some_and(|span| {
             files.iter().any(|(file, _)| *file == span.file)
-                || program.catalogs.iter().any(|c| c.id == span.file)
+                || program.message_files.iter().any(|c| c.id == span.file)
         })
     };
     let mut found: Vec<Diagnostic> = analysis

@@ -47,7 +47,7 @@ anything. It reads the IR that the analysis already built.
   (the diagnostics it returns).
 - **Called by:**
   - `skate-check`, `src/stage/lint.rs`, which keeps only the results for
-    the requested files and the message catalogs that they read;
+    the requested files and the message files that they read;
   - `skate-lsp`, in `Server::snapshot`, keeping the lints in the open
     document;
   - tests: `skate-explain`'s error index test (each L and N code's examples),
@@ -159,10 +159,10 @@ analysis that produces `Analysis::lints`.
   `skate check` says "(not linted: …)" when it skips them.
 - **The standard library is never linted.** `lint` keeps only files
   whose `info.is_std` is false, and diagnostics pointing into them or
-  into the message catalogs they read.
+  into the message files they read.
 - **Lints are kept by their primary span's file.** `lint` drops an
   analysis lint or an L0003 whose primary label isn't in a project file
-  or a catalog, and `skate-check` and `skate-lsp` then drop any that
+  or a message file, and `skate-check` and `skate-lsp` then drop any that
   isn't in the files they report on. So a user never sees a lint with no
   primary label.
 - **L0008 can't be suppressed**, and an `allow` needs a reason after

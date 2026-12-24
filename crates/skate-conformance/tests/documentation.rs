@@ -107,7 +107,7 @@ fn page_blocks(page: &skate_conformance::Page) -> Vec<Block> {
 }
 
 /// The blocks of every page, in any language, marked as showing a file
-/// of the repository: a catalog (` ```text `) is shown exactly as a
+/// of the repository: a message file (` ```text `) is shown exactly as a
 /// Skate file is.
 fn shown_blocks() -> Vec<Block> {
     skate_conformance::read_pages()

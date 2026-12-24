@@ -1,8 +1,8 @@
 # skate-mf2
 
-This crate reads message catalogs, and holds the locale data (plural
+This crate reads message files, and holds the locale data (plural
 categories, number formatting, locale matching) that translated messages
-need when a program runs. A catalog is a [W3C Message Resources] file
+need when a program runs. A message file is a [W3C Message Resources] file
 (`.mf2`) whose values are [Unicode MessageFormat 2] messages. The crate
 reads each one with exact spans, and can write it back unchanged.
 
@@ -39,10 +39,10 @@ This crate does three jobs:
   seen MF2.
 - **Knows locales** at check time and run time: which CLDR plural
   category a number takes (`plural`), how a language writes a number,
-  whether it's right to left, and which served catalog suits a visitor's
+  whether it's right to left, and which served message file suits a visitor's
   `Accept-Language` (`locale::Served`).
 
-It is **not** responsible for Skate's own rules about catalogs: which
+It is **not** responsible for Skate's own rules about message files: which
 metadata a file may have, which MF2 functions Skate supports (`:integer`,
 `:number`, `:string`), how keys become names in code, what type a message
 gets, or that every language holds every message. Those are in
@@ -56,7 +56,7 @@ Skate processes translations when it compiles the program, not when the
 program runs:
 
 ```
-i18n/*.mf2 ──► skate-mf2::parse_resource ──► skate-semantics (read_catalog,
+i18n/*.mf2 ──► skate-mf2::parse_resource ──► skate-semantics (read_message_file,
                                              type_messages: types and IR)
                                                    │
                skate-check --translations ◄────────┤
@@ -78,7 +78,7 @@ with their compiled CLDR data) and `unicode-normalization`.
 
 | crate | what for |
 |---|---|
-| `skate-semantics` | `src/i18n.rs` reads each catalog with `parse_resource` and walks `message::Body`, `Pattern`, `Part`, `Declaration`, and `Markup` to build the template parts; checks plural variants with `plural::list_categories` and `find_smallest_integer`. `src/check/i18n.rs` uses `locale::Served` to work out which catalog fills each gap, and `name_language` in messages |
+| `skate-semantics` | `src/i18n.rs` reads each message file with `parse_resource` and walks `message::Body`, `Pattern`, `Part`, `Declaration`, and `Markup` to build the template parts; checks plural variants with `plural::list_categories` and `find_smallest_integer`. `src/check/i18n.rs` uses `locale::Served` to work out which message file supplies each missing message, and `name_language` in messages |
 | `skate-vm` | `src/value.rs`: when a translated message is filled, `plural::find_category` and `is_same_number` choose the variant, and `locale::format_number` and `is_right_to_left` write a number |
 | `skate-std` | `src/i18n.rs`, the native `@skate.i18n.bindLocale`: `Served::match_locale` picks the locale for a request |
 | `skate-check` | `src/translations.rs`, `skate check --translations`: `Served`, `is_same_tag`, `name_language` |
@@ -89,10 +89,10 @@ with their compiled CLDR data) and `unicode-normalization`.
 `packages/skate/i18n.sk8` declares `Translator.create`, `addMessages`, and
 `matchLocale` as `=> native`, but their bodies never run. When the
 program is compiled, the checker reads a translator's chain and lowers
-each call to one of the private natives `make`, `addCatalogs`, and
+each call to one of the private natives `make`, `addMessageFiles`, and
 `bindLocale` in `skate-std`'s `src/i18n.rs`. (If a public one ever runs,
 it traps as a compiler bug.) Only `bindLocale` calls into this crate at
-run time, for `Served::match_locale`; the catalogs themselves are already
+run time, for `Served::match_locale`; the message files themselves are already
 templates in the compiled program.
 
 ## Important pieces
@@ -129,13 +129,13 @@ templates in the compiled program.
 5. **`src/locale.rs`**: `Served` and its `match_locale` (RFC 4647 lookup
    with likely subtags: `zh-TW` finds `zh-Hant`, `sr-Latn` never gets
    Cyrillic `sr`), `list_chain`, and `list_chosen_chain` (which other
-   catalogs supply a message that one lacks), `read_accept_language`,
+   message files supply a message that one lacks), `read_accept_language`,
    `format_number`, `is_right_to_left`, and `name_language` (English
    language names for messages to developers).
 6. **`src/write.rs`**: `write_value` writes a message so that reading it
    back gives the same message. `Resource::replace_message` rewrites one
    entry and leaves every other line unchanged. They're for tools that
-   edit catalogs, but at present only this crate's tests call them.
+   edit message files, but at present only this crate's tests call them.
 
 ## Change recipes
 
@@ -145,7 +145,7 @@ templates in the compiled program.
    code, or take the next free one in the series if it's a new kind of
    mistake (check `crates/skate-diagnostics/codes/` and
    `codes/retired.toml`), and write its page there.
-2. If it's about Skate's use of the catalog rather than the format
+2. If it's about Skate's use of the message file rather than the format
    (an unsupported function, a key that can't be a name, a missing
    variant), it belongs in `skate-semantics`' `src/i18n.rs` instead.
 3. Add a hand-written case to `tests/resource.rs`; the rendered
@@ -212,9 +212,9 @@ the commit there and at the top of `src/resource.rs`, and run the tests.
   with it before you report a file position.
 - **One matcher for check and run.** The checker (`skate-semantics`),
   `skate check --translations`, and the running server (`skate-std`'s
-  `bindLocale`) all choose catalogs with `locale::Served`. So when the
-  checker says which catalog fills a gap, a visitor gets that one.
-  Change matching only there, never in a caller.
+  `bindLocale`) all choose message files with `locale::Served`. So when the
+  checker says which message file supplies a missing message, a visitor gets
+  that one. Change matching only there, never in a caller.
 - **Numbers arrive as the exact text that Skate shows**, so a
   `decimal`'s trailing zeros count, as CLDR says: English `1` is `one`,
   `1.0` is `other` (`src/plural.rs`).
@@ -233,7 +233,7 @@ the commit there and at the top of `src/resource.rs`, and run the tests.
 ## See also
 
 - [`../skate-semantics/README.md`](../skate-semantics/README.md): Skate's
-  rules for catalogs and how messages become templates.
+  rules for message files and how messages become templates.
 - [`../skate-vm/README.md`](../skate-vm/README.md): filling a translated
   message.
 - [`../skate-std/README.md`](../skate-std/README.md): `@skate.i18n`'s

@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use skate_diagnostics::Files;
 use skate_mf2::locale::{Served, is_same_tag, name_language};
 use skate_semantics::Analysis;
-use skate_semantics::i18n::{CatalogReport, GroupReport, TranslatorReport};
+use skate_semantics::i18n::{GroupReport, MessageFileReport, TranslatorReport};
 
 /// Which report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -44,7 +44,7 @@ pub struct Report {
 struct Shown<'a> {
     prefix: &'a str,
     key: &'a str,
-    /// The locale whose catalog the text is from.
+    /// The locale whose message file the text is from.
     from: &'a str,
     own: bool,
     text: &'a str,
@@ -86,9 +86,9 @@ fn show_text(text: &str) -> String {
     }
 }
 
-fn find_catalog<'a>(group: &'a GroupReport, locale: &str) -> Option<&'a CatalogReport> {
+fn find_message_file<'a>(group: &'a GroupReport, locale: &str) -> Option<&'a MessageFileReport> {
     group
-        .catalogs
+        .message_files
         .iter()
         .find(|c| is_same_tag(&c.locale, locale))
 }
@@ -124,7 +124,7 @@ pub fn build(analysis: &Analysis, files: &Files, options: &Options) -> Report {
     }
     for tag in &unserved {
         human.push_str(&format!(
-            "`--locale {tag}` isn't served: no catalog is in it.\n"
+            "`--locale {tag}` isn't served: no message file is in it.\n"
         ));
     }
     let unknown: Vec<&String> = options
@@ -218,29 +218,29 @@ fn report_translator(
                 for i in hits {
                     matched[i] = true;
                 }
-                let source = find_catalog(group, &translator.default)
+                let source = find_message_file(group, &translator.default)
                     .and_then(|c| c.messages.iter().find(|(k, _, _)| k == key))
                     .map_or("", |(_, text, _)| text.as_str());
                 let found = chain.iter().find_map(|from| {
-                    let catalog = find_catalog(group, from)?;
-                    let (_, text, at) = catalog.messages.iter().find(|(k, _, _)| k == key)?;
-                    Some((catalog, text, *at))
+                    let message_file = find_message_file(group, from)?;
+                    let (_, text, at) = message_file.messages.iter().find(|(k, _, _)| k == key)?;
+                    Some((message_file, text, *at))
                 });
-                let Some((catalog, text, at)) = found else {
+                let Some((message_file, text, at)) = found else {
                     continue;
                 };
-                let own = is_same_tag(&catalog.locale, locale);
+                let own = is_same_tag(&message_file.locale, locale);
                 if options.view == View::Missing && own {
                     continue;
                 }
                 messages.push(Shown {
                     prefix: &group.prefix,
                     key,
-                    from: &catalog.locale,
+                    from: &message_file.locale,
                     own,
                     text,
-                    file: &catalog.name,
-                    line: files.get(catalog.file).position(at).line,
+                    file: &message_file.name,
+                    line: files.get(message_file.file).position(at).line,
                     source,
                 });
             }

@@ -12,7 +12,7 @@ It never fails, so a page always has messages. The code in this guide comes from
 
 A browser sends the languages its user set, best first: `Accept-Language: ja, fr-CA;q=0.9, de;q=0.8`. If the app serves English, French, and German, that visitor gets French. Japanese isn't served, and `fr-CA` finds `fr`, because `matchLocale` drops the region from a tag to find a match.
 
-To serve a regional catalog, add its file (`i18n/pages.fr-CA.mf2`). If it lacks a message, the page takes the message from `fr` ([*Translated messages*](../std/i18n.md#translated-messages)).
+To serve a regional message file, add it (`i18n/pages.fr-CA.mf2`). If it lacks a message, the page takes the message from `fr` ([*Translated messages*](../std/i18n.md#translated-messages)).
 
 Some tags don't show which other language would suit the visitor. For example, a Swiss German speaker (`gsw`) reads German more easily than the default. For such a tag, name the language in the `fallback` of `Translator.create`: `{ gsw: 'de' }` ([`Translator.create`](../std/i18n.md#Translator.create)).
 

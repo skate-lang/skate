@@ -2,7 +2,7 @@
 """Refuses a retired name offered as a live one in the design docs.
 
 The current version's pages, `docs/<minor>/`, have an oracle: the documentation conformance test runs
-every block and refuses a type that doesn't exist. The diagnostics
+every block and refuses a type that doesn't exist. The
 error index has one too. `docs/planning/decisions.md` -- the source of
 truth -- has none, because it isn't committed, so nothing in the test
 suite can read it. That asymmetry is why a 2026-10-30 sweep found twelve

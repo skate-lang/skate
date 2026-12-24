@@ -1,10 +1,10 @@
 //! `@skate.i18n`'s natives. The checker reads a translator's chain when
 //! the program is compiled and lowers each call to one of the private
-//! natives here (`make`, `addCatalogs`, `bindLocale`) with what it read,
+//! natives here (`make`, `addMessageFiles`, `bindLocale`) with what it read,
 //! so the public ones' bodies never run.
 //!
 //! A translator is held as three values: the default language, the
-//! fallback map, and every catalog's messages, by language and then by
+//! fallback map, and every message file's messages, by language and then by
 //! key (the names code reads a message by, joined with `.`). Each
 //! message is the template the checker built for it.
 
@@ -20,7 +20,7 @@ pub(crate) const NATIVES: Natives = &[
     ("@skate.i18n.Translator.addMessages", lowered),
     ("@skate.i18n.Translator.matchLocale", lowered),
     ("@skate.i18n.make", make),
-    ("@skate.i18n.addCatalogs", add_catalogs),
+    ("@skate.i18n.addMessageFiles", add_message_files),
     ("@skate.i18n.bindLocale", bind_locale),
 ];
 
@@ -34,7 +34,7 @@ fn lowered(_: &mut Vm<'_>, _: Args) -> Result<Value, Trap> {
 struct Translator {
     default: String,
     fallback: IndexMap<Key, Value>,
-    catalogs: IndexMap<Key, Value>,
+    message_files: IndexMap<Key, Value>,
 }
 
 impl Translator {
@@ -42,7 +42,7 @@ impl Translator {
         let Value::Array(parts) = value else {
             return Err(wrong("a `Translator` that isn't one"));
         };
-        let (Some(default), Some(Value::Map(fallback)), Some(Value::Map(catalogs))) =
+        let (Some(default), Some(Value::Map(fallback)), Some(Value::Map(message_files))) =
             (parts.first(), parts.get(1), parts.get(2))
         else {
             return Err(wrong("a `Translator` that isn't one"));
@@ -50,7 +50,7 @@ impl Translator {
         Ok(Translator {
             default: default.as_str().to_string(),
             fallback: (***fallback).clone(),
-            catalogs: (***catalogs).clone(),
+            message_files: (***message_files).clone(),
         })
     }
 
@@ -58,13 +58,13 @@ impl Translator {
         Value::array(vec![
             Value::str(self.default),
             Value::map(self.fallback),
-            Value::map(self.catalogs),
+            Value::map(self.message_files),
         ])
     }
 
-    /// The locales its catalogs are in.
+    /// The locales its message files are in.
     fn list_served(&self) -> Vec<String> {
-        self.catalogs
+        self.message_files
             .keys()
             .map(|key| key.0.as_str().to_string())
             .collect()
@@ -81,7 +81,7 @@ impl Translator {
     /// The message `key` from the first locale of `chain` that has it.
     fn find_message(&self, chain: &[String], key: &str) -> Option<Value> {
         chain.iter().find_map(|locale| {
-            let Value::Map(messages) = self.catalogs.get(&Key(Value::str(locale)))? else {
+            let Value::Map(messages) = self.message_files.get(&Key(Value::str(locale)))? else {
                 return None;
             };
             messages.get(&Key(Value::str(key))).cloned()
@@ -107,29 +107,29 @@ fn make(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Translator {
         default,
         fallback,
-        catalogs: IndexMap::new(),
+        message_files: IndexMap::new(),
     }
     .write())
 }
 
-fn add_catalogs(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
+fn add_message_files(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let mut translator = Translator::read(vm.arg(args, 0))?;
     let locales = items(vm.arg(args, 1));
     let keys = items(vm.arg(args, 2));
     let messages = items(vm.arg(args, 3));
     for ((locale, keys), messages) in locales.into_iter().zip(keys).zip(messages) {
         let entry = translator
-            .catalogs
+            .message_files
             .entry(Key(locale))
             .or_insert_with(|| Value::map(IndexMap::new()));
-        let Value::Map(catalog) = entry else {
+        let Value::Map(message_file) = entry else {
             return Err(wrong("a `Translator` that isn't one"));
         };
-        let mut catalog = (***catalog).clone();
+        let mut message_file = (***message_file).clone();
         for (key, message) in items(&keys).into_iter().zip(items(&messages)) {
-            catalog.insert(Key(key), message);
+            message_file.insert(Key(key), message);
         }
-        *entry = Value::map(catalog);
+        *entry = Value::map(message_file);
     }
     Ok(translator.write())
 }

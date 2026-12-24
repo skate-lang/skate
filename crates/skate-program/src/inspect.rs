@@ -35,7 +35,7 @@ pub struct Inspection {
     pub commands: Vec<String>,
     pub packages: Vec<Package>,
     pub embedded: Vec<Embedded>,
-    /// The languages a translator serves with gaps that show the
+    /// The languages a translator serves with missing messages that show the
     /// default's text, each the warning logged as the program starts:
     /// its headline, then its lines.
     pub partial_translations: Vec<Vec<String>>,

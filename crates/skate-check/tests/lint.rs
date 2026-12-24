@@ -374,7 +374,7 @@ fn no_lint_leaves_the_lints_out() {
 /// (L0017; French `many`, first at a million, isn't needed), and a
 /// `fallback` entry for a complete language (L0018). The nearest wrong
 /// answers: an `allow` ignored, French `many` required, or the
-/// acknowledged gaps reported.
+/// acknowledged missing messages reported.
 #[test]
 fn translations_warn_where_a_visitor_would_see_the_gap() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lint/translations");

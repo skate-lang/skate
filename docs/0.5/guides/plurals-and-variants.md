@@ -2,7 +2,7 @@
 
 You can't translate a count by putting a number in a sentence, because each language has its own plural forms. English says "1 note" and "2 notes". French uses the singular for both "0 note" and "1 note". Polish has one form for 2 to 4 and another for 5 and up.
 
-A message chooses between **variants** with `.match`, and each language's catalog writes the variants that its grammar needs ([*Choosing between variants*](../std/i18n.md#variants)).
+A message chooses between **variants** with `.match`, and each language's message file writes the variants that its grammar needs ([*Choosing between variants*](../std/i18n.md#variants)).
 
 ## A count {#counts}
 
@@ -21,8 +21,8 @@ count =
 
 - **`.input {$count :integer}`** says that the placeholder is an `integer`. So `t.entries.count` is a `Text<{ count: integer }>`, and Skate checks `fill({ count: query.count })` like any call ([*Placeholders and numbers*](../std/i18n.md#placeholders)).
 - **`.match $count`** chooses by the language's plural rules, from the Unicode CLDR. English has `one` and `other`. French puts 0 and 1 in `one`. Polish has `one`, `few`, `many`, and `other`. `*` matches anything, and every message with a `.match` needs a `*` variant.
-- **A key that's a number, `0`, matches that number exactly**, before any category, so the page says "No notes yet." and not "0 notes." The French catalog does the same. Without that key, French would say "0 note.", which is correct grammar but isn't what the page wants to say.
-- **A language's catalog writes its own categories.** A Polish catalog without `few` gets a warning (L0017). A category that no count below a million reaches, such as French `many`, isn't required.
+- **A key that's a number, `0`, matches that number exactly**, before any category, so the page says "No notes yet." and not "0 notes." The French message file does the same. Without that key, French would say "0 note.", which is correct grammar but isn't what the page wants to say.
+- **A language's message file writes its own categories.** A Polish message file without `few` gets a warning (L0017). A category that no count below a million reaches, such as French `many`, isn't required.
 
 ## Numbers in the text {#numbers}
 

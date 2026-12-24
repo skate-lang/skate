@@ -67,9 +67,9 @@ pub struct Module {
     /// each once, read when it was checked: what `ExprKind::EmbeddedFile`
     /// indexes.
     pub embedded: Vec<crate::embed::Embedded>,
-    /// The languages a translator serves with gaps that fall to the
-    /// default unannounced, each the warning the program logs as it
-    /// starts: a headline, then the lines that explain it.
+    /// The languages a translator serves with missing messages that come
+    /// from the default unannounced, each the warning the program logs as
+    /// it starts: a headline, then the lines that explain it.
     pub announcements: Vec<Vec<String>>,
 }
 

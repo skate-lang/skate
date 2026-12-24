@@ -55,7 +55,7 @@ skate-syntax ──► skate-semantics ──► skate-compile ──► skate-b
   - `skate-lock` — `skate.lock`, to find a project's dependencies;
   - `skate-html` — parses `html` and `xml` templates so each interpolation
     is checked against its context (`check/html.rs`, one checker for both);
-  - `skate-mf2` — reads message catalogs (`i18n.rs`, `check/i18n.rs`);
+  - `skate-mf2` — reads message files (`i18n.rs`, `check/i18n.rs`);
   - `skate-route` — checks route patterns written as literals
     (`check/routes.rs`);
   - `skate-duration` — reads durations in profile parameters.
@@ -128,7 +128,7 @@ Read them in this order.
     `lookalikes.rs` (confusable names), `reach.rs` (what a program can
     reach, for `skate build`), `capabilities.rs` (what each package's
     code can do), `embed.rs` (`embedFile`), `i18n.rs` (message
-    catalogs), `sql.rs` (the SQL template tokenizer), `docs.rs`, and
+    message files), `sql.rs` (the SQL template tokenizer), `docs.rs`, and
     `docs_json.rs` (the documentation model and its versioned JSON),
     `examples.rs` (doc-comment examples, checked), and the literal
     settings checks named above.

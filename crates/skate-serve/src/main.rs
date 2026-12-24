@@ -1001,7 +1001,7 @@ fn run(
             return startup.load_failed(error, &profile);
         }
     };
-    // Warns of each language whose messages have gaps, where a page shows
+    // Warns of each language with missing messages, where a page shows
     // the default language's text.
     for lines in &announcements {
         if let Some((headline, detail)) = lines.split_first() {

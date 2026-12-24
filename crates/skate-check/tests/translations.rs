@@ -1,7 +1,7 @@
 //! `skate check --translations`, end to end, against the projects in
 //! `corpus/lint/translations` (English and French complete, Polish
 //! partial) and `corpus/features/translated_messages` (a regional
-//! `fr-CA` that takes its gaps from `fr`). Every expected report is
+//! `fr-CA` that takes its missing messages from `fr`). Every expected report is
 //! written out here, by hand.
 
 use std::path::Path;
@@ -43,8 +43,8 @@ fn missing_lists_each_partial_languages_gaps() {
     assert_eq!(code, 1);
 }
 
-/// A regional catalog's gaps come from its language's, and say so;
-/// a project without warnings passes.
+/// A regional message file's missing messages come from its language's, and
+/// say so; a project without warnings passes.
 #[test]
 fn missing_says_where_a_gap_is_filled_from() {
     let (report, code) = run(&["--translations=missing", SITE]);
@@ -86,8 +86,8 @@ fn all_shows_one_languages_every_message() {
     );
 }
 
-/// `all` for two languages: side by side, a gap shown as an arrow to
-/// where it comes from.
+/// `all` for two languages: side by side, a missing message shown as an
+/// arrow to where it comes from.
 #[test]
 fn all_puts_two_languages_side_by_side() {
     let (report, _) = run(&[
@@ -132,7 +132,7 @@ fn match_narrows_and_reports_what_finds_nothing() {
   i18n/pages
     entry-count  .input {$count :integer} …
 No message's key matches `--match nope*`.
-`--locale it` isn't served: no catalog is in it.
+`--locale it` isn't served: no message file is in it.
 "
     );
 }

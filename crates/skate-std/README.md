@@ -79,7 +79,7 @@ through a declaration: `shape_test` and `shape_read` (`src/shapes.rs`, for
 `value is { x: integer }`). Some declared natives never run, because the
 checker rewrites every call to them. These are `embedFile`/`embedFiles`
 (`src/embed.rs`), and the public `Translator` functions, which lower to the
-private `make`, `addCatalogs`, and `bindLocale` (`src/i18n.rs`).
+private `make`, `addMessageFiles`, and `bindLocale` (`src/i18n.rs`).
 
 **Workspace dependencies**
 

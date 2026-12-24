@@ -4,28 +4,28 @@ A translation is rarely finished when the code is. A language may be only partly
 
 ## A partial translation {#partial}
 
-German isn't in the translator's `complete` list, so its catalog is **partial**: it may lack messages. A page shows each message it lacks in English, the default. The catalog can't add a message that the complete catalogs don't have (E0752) ([*Translated messages*](../std/i18n.md#translated-messages)).
+German isn't in the translator's `complete` list, so its message file is **partial**: it may lack messages. A page shows each message it lacks in English, the default. The message file can't add a message that the complete message files don't have (E0752) ([*Translated messages*](../std/i18n.md#translated-messages)).
 
-`skate check` reports a gap until someone chooses what fills it. Without its `allow` line, the German catalog below gets this warning:
+`skate check` reports each missing message until someone chooses what a visitor sees instead. Without its `allow` line, the German message file below gets this warning:
 
 ```text
 warning[L0016]: `i18n/pages.de.mf2` has no `cookie`
   ╭▸ i18n/pages.de.mf2:2:1
 2 │ @locale de
-  ╰ help: translate it into `i18n/pages.de.mf2`: `cookie = Your language is kept in a {#link}cookie{/link}.`; or name the language that should fill German's gaps, `fallback = { de: '…' }`; or acknowledge it in the file: `# allow L0016 cookie: why`
+  ╰ help: translate it into `i18n/pages.de.mf2`: `cookie = Your language is kept in a {#link}cookie{/link}.`; or name the language that should supply German's missing messages, `fallback = { de: '…' }`; or acknowledge it in the file: `# allow L0016 cookie: why`
 ```
 
-You can fill a gap in three ways, and each is written where a reader can find it ([*Gaps in a translation*](../std/i18n.md#gaps)):
+You can deal with a missing message in three ways, and each is written where a reader can find it ([*Missing messages*](../std/i18n.md#missing-messages)):
 
 - Add the translation.
-- Give a `fallback` in the code, so that another language fills the gaps: Spanish for Italian, for example.
-- Add an `allow` line to the catalog, with the reason.
+- Give a `fallback` in the code, so that another language supplies the missing messages: Spanish for Italian, for example.
+- Add an `allow` line to the message file, with the reason.
 
 The example uses an `allow` line:
 
 <!-- example: examples/translations/i18n/pages.de.mf2 -->
 ```text
-# The site's text, in German: a partial catalog, still being translated.
+# The site's text, in German: a partial message file, still being translated.
 @locale de
 ---
 
@@ -46,7 +46,7 @@ count =
   *   {{{$count} Notizen.}}
 ```
 
-When `skate serve` starts, it also names each language whose gaps are filled by the default, and says how much of the language is translated. Skate serves a catalog as soon as its file is in the folder that `addMessages` reads. If a language isn't ready to show, keep its file outside that folder.
+When `skate serve` starts, it also names each language whose missing messages come from the default, and says how much of the language is translated. Skate serves a message file as soon as it's in the folder that `addMessages` reads. If a language isn't ready to show, keep its message file outside that folder.
 
 ## What's missing, and from where {#report}
 
@@ -72,15 +72,15 @@ entries.count  .input {$count :integer} …  .input {$count :integer} …
 ## Working with translators {#translators}
 
 - **Write a note for the translator** as a `#` comment directly above a message. Say who sees the message, what the placeholder holds, and how long the text may be. An editor shows the note on hover over `t.hello`, with the default's text and the languages the message is in ([*Translated messages*](../std/i18n.md#translated-messages)).
-- **A catalog is plain text**: a W3C Message Resources file of MessageFormat 2 messages. A translator can work in it directly, or in a tool that reads the format ([*Message files*](../tools/message-files.md)). The format keeps every comment and blank line, so when a tool reads a catalog and writes it back, nothing else changes.
-- **When a message's meaning changes, change its key.** Skate then refuses a partial catalog's entry for the old key, because there is no such message to translate, and reports the new key as missing. No language can keep a translation of the old sentence. When a change keeps the meaning (a typo, a comma), keep the key.
+- **A message file is plain text**: a W3C Message Resources file of MessageFormat 2 messages. A translator can work in it directly, or in a tool that reads the format ([*Message files*](../tools/message-files.md)). The format keeps every comment and blank line, so when a tool reads a message file and writes it back, nothing else changes.
+- **When a message's meaning changes, change its key.** Skate then refuses a partial message file's entry for the old key, because there is no such message to translate, and reports the new key as missing. No language can keep a translation of the old sentence. When a change keeps the meaning (a typo, a comma), keep the key.
 
 ## Testing each language {#tests}
 
 The tests send requests the way browsers do: with an `Accept-Language` header, a `language` cookie, or neither. They check these things:
 
 - the choice of language;
-- the gap in the partial German catalog, which English fills;
+- the message that the partial German file lacks, which English supplies;
 - each language's plural rules (in French, 0 and 1 are both `one`, but the page's text for them differs);
 - how each language writes a number;
 - the escaping of a filled name.

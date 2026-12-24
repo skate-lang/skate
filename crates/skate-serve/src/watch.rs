@@ -194,7 +194,7 @@ impl Embedded {
 /// The files `embedFile` and `addMessages` read for `compiled`, and the
 /// patterns they were found by: each embedded file from the folder its
 /// path starts from, the project's or, for a library read in place
-/// through a path dependency, the library's; and each catalog from the
+/// through a path dependency, the library's; and each message file from the
 /// folder its prefix starts from, by the pattern `<prefix>.*.mf2`. What
 /// a package from the cache embeds or reads is left out: it doesn't
 /// change.
@@ -237,10 +237,10 @@ pub(crate) fn embedded(
             Some((watched(folder?)?, file))
         })
         .collect();
-    let catalogs: Vec<_> = program
-        .catalogs
+    let message_files: Vec<_> = program
+        .message_files
         .iter()
-        .filter_map(|catalog| Some((watched(&catalog.root)?, catalog)))
+        .filter_map(|message_file| Some((watched(&message_file.root)?, message_file)))
         .collect();
     let mut patterns: Vec<(PathBuf, String)> = Vec::new();
     for (folder, file) in &files {
@@ -248,18 +248,18 @@ pub(crate) fn embedded(
             patterns.push((folder.clone(), file.written.clone()));
         }
     }
-    for (folder, catalog) in &catalogs {
-        patterns.push((folder.clone(), format!("{}.*.mf2", catalog.prefix)));
+    for (folder, message_file) in &message_files {
+        patterns.push((folder.clone(), format!("{}.*.mf2", message_file.prefix)));
     }
     patterns.sort();
     patterns.dedup();
     let read: Vec<(PathBuf, u64)> = files
         .iter()
         .map(|(folder, file)| (folder.join(&file.path), hash(&file.contents)))
-        // The message catalogs `addMessages` read, built in as an
+        // The message files `addMessages` read, built in as an
         // embedded file is.
-        .chain(catalogs.iter().map(|(folder, catalog)| {
-            let file = program.files.get(catalog.id);
+        .chain(message_files.iter().map(|(folder, message_file)| {
+            let file = program.files.get(message_file.id);
             (folder.join(&file.name), hash(file.text.as_bytes()))
         }))
         .filter(|(path, _)| path.is_file())

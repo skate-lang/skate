@@ -1,12 +1,12 @@
-//! Translated messages: the catalogs `addMessages('i18n/pages')` reads
+//! Translated messages: the message files `addMessages('i18n/pages')` reads
 //! (`i18n/pages.en.mf2`, `i18n/pages.fr.mf2`), each message read into
 //! what code sees of it: a path of names (`entry.count`, from
 //! `[entry]` and `count`), the placeholders it takes and of what kind,
 //! and its text, variants and placeholders in order, ready to become a
 //! template.
 //!
-//! This module knows the catalogs and nothing of the checker: it reads
-//! them ([`read_catalog`]) and works out each message's type across the
+//! This module knows the message files and nothing of the checker: it reads
+//! them ([`read_message_file`]) and works out each message's type across the
 //! languages that must hold every message ([`type_messages`]), with the
 //! diagnostics for what doesn't fit. `check/i18n.rs` turns the result
 //! into types and IR.
@@ -36,7 +36,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// How a diagnostic names it: the Skate type, and how a catalog
+    /// How a diagnostic names it: the Skate type, and how a message file
     /// writes it.
     pub fn show(self) -> &'static str {
         match self {
@@ -68,7 +68,7 @@ impl Kind {
 pub struct Placeholder {
     pub name: String,
     pub kind: Kind,
-    /// In the catalog's file.
+    /// In the message file.
     pub range: Range<usize>,
 }
 
@@ -88,7 +88,7 @@ pub enum Piece {
     },
 }
 
-/// One message of a catalog.
+/// One message of a message file.
 #[derive(Debug, Clone)]
 pub struct Message {
     /// The names code reads it by: `["entry", "count"]` for `count`
@@ -121,9 +121,9 @@ impl Message {
     }
 }
 
-/// A catalog, read.
+/// A message file, once read.
 #[derive(Debug, Clone)]
-pub struct Catalog {
+pub struct ParsedMessageFile {
     pub file: FileId,
     /// The locale its name ends with: `fr` for `pages.fr.mf2`.
     pub locale: String,
@@ -132,34 +132,34 @@ pub struct Catalog {
     /// Where its `@locale` is, or the start of the file.
     pub head: Range<usize>,
     pub messages: Vec<Message>,
-    /// The keys whose gap here a comment acknowledges:
+    /// The keys of the missing messages that a comment acknowledges:
     /// `# allow L0016 entry.count: drafted in English for now`.
     pub allowed_gaps: Vec<String>,
 }
 
-impl Catalog {
+impl ParsedMessageFile {
     pub fn find(&self, written: &str) -> Option<&Message> {
         self.messages.iter().find(|m| m.written == written)
     }
 }
 
-/// Reads one catalog: the file's own diagnostics (E0740–E0744), then
-/// Skate's rules for a catalog: its `@locale` is the one its name ends
+/// Reads one message file: the file's own diagnostics (E0740–E0744), then
+/// Skate's rules for a message file: its `@locale` is the one its name ends
 /// with (E0749), each key can be read as names (E0746), and each message
 /// uses only what Skate formats (E0745).
-pub fn read_catalog(
+pub fn read_message_file(
     file: FileId,
     name: &str,
     text: &str,
     locale: &str,
-) -> (Catalog, Vec<Diagnostic>) {
+) -> (ParsedMessageFile, Vec<Diagnostic>) {
     let (resource, mut diagnostics) = skate_mf2::parse_resource(text, file);
     let head = check_locale(&resource, file, name, locale, &mut diagnostics);
     let messages = resource
         .list_entries()
         .filter_map(|entry| read_entry(entry, file, &mut diagnostics))
         .collect();
-    let catalog = Catalog {
+    let message_file = ParsedMessageFile {
         file,
         locale: locale.to_string(),
         name: name.to_string(),
@@ -167,7 +167,7 @@ pub fn read_catalog(
         messages,
         allowed_gaps: find_allowed_gaps(&resource),
     };
-    (catalog, diagnostics)
+    (message_file, diagnostics)
 }
 
 /// E0749: a file whose `@locale` isn't the one its name ends with.
@@ -195,7 +195,7 @@ fn check_locale(
                 format!("`{name}` says it's in `{written}`, but its name says `{locale}`"),
             )
             .primary(span(file, value.range.clone()), format!("its name ends `.{locale}.mf2`"))
-            .note("A catalog's name and its `@locale` both say which language it's in, and the two must agree. So a file copied for a new language can't keep the old `@locale`.")
+            .note("A message file's name and its `@locale` both say which language it's in, and the two must agree. So a file copied for a new language can't keep the old `@locale`.")
             .help(format!(
                 "if the file is in `{locale}`, write `@locale {locale}`; if it's in `{written}`, rename it to `{renamed}`"
             )),
@@ -288,8 +288,9 @@ fn read_allow(line: &str) -> Option<(String, String)> {
     (!reason.is_empty() && code.starts_with('L')).then(|| (code.to_string(), reason.to_string()))
 }
 
-/// The keys a catalog's comments acknowledge a gap for, anywhere in the
-/// file: `# allow L0016 entry.count: drafted in English for now`.
+/// The keys of the missing messages that a message file's comments
+/// acknowledge, anywhere in the file:
+/// `# allow L0016 entry.count: drafted in English for now`.
 fn find_allowed_gaps(resource: &Resource) -> Vec<String> {
     let mut comments: Vec<String> = resource
         .head
@@ -736,7 +737,7 @@ fn kind_clash(
     .secondary(span(first_file, first_at), first.show())
     .note("Code fills a placeholder with one value, of one type, for every language.")
     .help(format!(
-        "write `${name}` the same way in every catalog and message: `{{${name} :{}}}`",
+        "write `${name}` the same way everywhere: `{{${name} :{}}}`",
         match first {
             Kind::String | Kind::Markup => "string",
             Kind::Integer => "integer",
@@ -745,7 +746,7 @@ fn kind_clash(
     ))
 }
 
-/// A message's type: what every catalog that must hold it says it
+/// A message's type: what every message file that must hold it says it
 /// takes, together.
 #[derive(Debug, Clone)]
 pub struct Typed {
@@ -762,25 +763,32 @@ impl Typed {
     }
 }
 
-/// The messages of a group of catalogs (one prefix), typed by its
-/// complete catalogs, with the diagnostics for what doesn't fit:
+/// The messages of a group of message files (one prefix), typed by its
+/// complete message files, with the diagnostics for what doesn't fit:
 ///
-/// - a complete catalog lacking a message another has (E0753);
+/// - a complete message file lacking a message another has (E0753);
 /// - a placeholder of two kinds (E0750);
-/// - a partial catalog with a message (E0752) or a placeholder (E0751)
-///   no complete catalog has;
+/// - a partial message file with a message (E0752) or a placeholder (E0751)
+///   no complete message file has;
 /// - two keys read as one name, or a message where another's section
 ///   is (E0747), and a top-level message called `locale` (E0748).
-pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, Vec<Diagnostic>) {
+pub fn type_messages(
+    message_files: &[ParsedMessageFile],
+    complete: &[String],
+) -> (Vec<Typed>, Vec<Diagnostic>) {
     let mut diagnostics = Vec::new();
-    let is_complete = |catalog: &Catalog| complete.iter().any(|c| same_locale(c, &catalog.locale));
-    let full: Vec<&Catalog> = catalogs.iter().filter(|c| is_complete(c)).collect();
-    // Every key a complete catalog has, in the order first seen.
+    let is_complete = |message_file: &ParsedMessageFile| {
+        complete
+            .iter()
+            .any(|c| same_locale(c, &message_file.locale))
+    };
+    let full: Vec<&ParsedMessageFile> = message_files.iter().filter(|c| is_complete(c)).collect();
+    // Every key a complete message file has, in the order first seen.
     let mut typed: Vec<Typed> = Vec::new();
     // Where each placeholder's kind was first seen.
     let mut seen: BTreeMap<(String, String), (FileId, Range<usize>)> = BTreeMap::new();
-    for catalog in &full {
-        for message in &catalog.messages {
+    for message_file in &full {
+        for message in &message_file.messages {
             let index = match typed.iter().position(|t| t.written == message.written) {
                 Some(index) => index,
                 None => {
@@ -799,7 +807,7 @@ pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, 
                         let (first_file, first_at) =
                             seen[&(message.written.clone(), placeholder.name.clone())].clone();
                         diagnostics.push(kind_clash(
-                            catalog.file,
+                            message_file.file,
                             placeholder.range.clone(),
                             first_file,
                             first_at,
@@ -816,55 +824,55 @@ pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, 
                             .insert(placeholder.name.clone(), placeholder.kind);
                         seen.insert(
                             (message.written.clone(), placeholder.name.clone()),
-                            (catalog.file, placeholder.range.clone()),
+                            (message_file.file, placeholder.range.clone()),
                         );
                     }
                 }
             }
         }
     }
-    for catalog in &full {
+    for message_file in &full {
         for message in &typed {
-            if catalog.find(&message.written).is_some() {
+            if message_file.find(&message.written).is_some() {
                 continue;
             }
             let (other, at) = full
                 .iter()
                 .find_map(|c| c.find(&message.written).map(|m| (c, m.key_range.clone())))
-                .expect("a typed message is in some complete catalog");
+                .expect("a typed message is in some complete message file");
             diagnostics.push(
                 Diagnostic::error(
                     "E0753",
-                    format!("`{}` has no `{}`, which `{}` has", catalog.name, message.written, other.name),
+                    format!("`{}` has no `{}`, which `{}` has", message_file.name, message.written, other.name),
                 )
-                .primary(span(catalog.file, catalog.head.clone()), format!("`{}` must hold every message", catalog.locale))
+                .primary(span(message_file.file, message_file.head.clone()), format!("`{}` must hold every message", message_file.locale))
                 .secondary(span(other.file, at), "here")
                 .note(format!(
-                    "`{}` is listed in `complete`, so its catalogs hold every message, and visitors who read it never see another language's text.",
-                    catalog.locale
+                    "`{}` is listed in `complete`, so its message files hold every message, and visitors who read it never see another language's text.",
+                    message_file.locale
                 ))
                 .help(format!(
                     "add `{} = …` to `{}`, translated; or, while it's being translated, take `'{}'` out of `complete` and it is served as partial",
-                    message.written, catalog.name, catalog.locale
+                    message.written, message_file.name, message_file.locale
                 )),
             );
         }
     }
-    for catalog in catalogs.iter().filter(|c| !is_complete(c)) {
-        for message in &catalog.messages {
+    for message_file in message_files.iter().filter(|c| !is_complete(c)) {
+        for message in &message_file.messages {
             let Some(found) = typed.iter().find(|t| t.written == message.written) else {
                 diagnostics.push(
                     Diagnostic::error(
                         "E0752",
-                        format!("`{}` has a message no complete catalog has: `{}`", catalog.name, message.written),
+                        format!("`{}` has a message no complete message file has: `{}`", message_file.name, message.written),
                     )
-                    .primary(span(catalog.file, message.key_range.clone()), "not in any complete catalog")
+                    .primary(span(message_file.file, message.key_range.clone()), "not in any complete message file")
                     .note(format!(
-                        "`{}` isn't in `complete`. It translates the messages that the complete catalogs define, and may leave some out, but it can't add one: code couldn't read that message in the other languages.",
-                        catalog.locale
+                        "`{}` isn't in `complete`. It translates the messages that the complete message files define, and may leave some out, but it can't add one: code couldn't read that message in the other languages.",
+                        message_file.locale
                     ))
                     .help(format!(
-                        "add `{}` to a complete catalog first, or remove it here (a misspelt key is the usual cause)",
+                        "add `{}` to a complete message file first, or remove it here (a misspelt key is the usual cause)",
                         message.written
                     )),
                 );
@@ -876,21 +884,21 @@ pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, 
                         Diagnostic::error(
                             "E0751",
                             format!(
-                                "in `{}`, `{}` uses `${}`, which no complete catalog's message takes",
-                                message.written, catalog.name, placeholder.name
+                                "in `{}`, `{}` uses `${}`, which no complete message file's message takes",
+                                message.written, message_file.name, placeholder.name
                             ),
                         )
-                        .primary(span(catalog.file, placeholder.range.clone()), "code doesn't fill this")
-                        .note("Code fills the placeholders the complete catalogs' messages take, so a partial catalog's message can only use those.")
+                        .primary(span(message_file.file, placeholder.range.clone()), "code doesn't fill this")
+                        .note("Code fills the placeholders the complete message files' messages take, so a partial message file's message can only use those.")
                         .help(match found.placeholders.keys().next() {
-                            Some(name) => format!("use one of the message's placeholders, such as `{{${name}}}`, or add `${}` to the complete catalogs' message first", placeholder.name),
-                            None => format!("write the message without `${}`, or add it to the complete catalogs' message first", placeholder.name),
+                            Some(name) => format!("use one of the message's placeholders, such as `{{${name}}}`, or add `${}` to the complete message files' message first", placeholder.name),
+                            None => format!("write the message without `${}`, or add it to the complete message files' message first", placeholder.name),
                         }),
                     ),
                     Some(&kind) if kind != placeholder.kind => {
                         let (first_file, first_at) = seen[&(message.written.clone(), placeholder.name.clone())].clone();
                         diagnostics.push(kind_clash(
-                            catalog.file,
+                            message_file.file,
                             placeholder.range.clone(),
                             first_file,
                             first_at,
@@ -911,7 +919,7 @@ pub fn type_messages(catalogs: &[Catalog], complete: &[String]) -> (Vec<Typed>, 
 
 /// E0747 for two keys read as one name, or a message where another's
 /// section is; E0748 for a top-level message called `locale`.
-fn check_names(full: &[&Catalog], typed: &[Typed], diagnostics: &mut Vec<Diagnostic>) {
+fn check_names(full: &[&ParsedMessageFile], typed: &[Typed], diagnostics: &mut Vec<Diagnostic>) {
     let place = |written: &str| -> (FileId, Range<usize>) {
         full.iter()
             .find_map(|c| c.find(written).map(|m| (c.file, m.key_range.clone())))
@@ -956,7 +964,7 @@ fn check_names(full: &[&Catalog], typed: &[Typed], diagnostics: &mut Vec<Diagnos
                     "{why} `t.{}` (a hyphen is dropped and the next letter made a capital), so code couldn't tell them apart.",
                     shared.join(".")
                 ))
-                .help(format!("rename one of them, in every catalog: `{}` or `{}`", alternative(&message.written), alternative(&earlier.written))),
+                .help(format!("rename one of them, in every message file: `{}` or `{}`", alternative(&message.written), alternative(&earlier.written))),
             );
         }
     }
@@ -1021,20 +1029,23 @@ fn element_text() -> Slot {
     }
 }
 
-/// L0015: a placeholder some complete catalogs' message takes and
+/// L0015: a placeholder some complete message files' message takes and
 /// others' doesn't. The message's type takes it, so every `fill` gives
-/// it; a catalog that leaves it out may be right (only French agrees an
+/// it; a message file that leaves it out may be right (only French agrees an
 /// adjective with `$gender`) or have a typo (`{$nmae}`), so it's a
 /// warning that `# allow L0015: why` above the message acknowledges.
-pub fn find_partial_placeholders(catalogs: &[Catalog], complete: &[String]) -> Vec<Diagnostic> {
-    let full: Vec<&Catalog> = catalogs
+pub fn find_partial_placeholders(
+    message_files: &[ParsedMessageFile],
+    complete: &[String],
+) -> Vec<Diagnostic> {
+    let full: Vec<&ParsedMessageFile> = message_files
         .iter()
         .filter(|c| complete.iter().any(|t| same_locale(t, &c.locale)))
         .collect();
     let mut lints = Vec::new();
     let mut done: Vec<(String, String)> = Vec::new();
-    for catalog in &full {
-        for message in catalog.messages.iter().filter(|m| m.pieces.is_some()) {
+    for message_file in &full {
+        for message in message_file.messages.iter().filter(|m| m.pieces.is_some()) {
             for placeholder in &message.placeholders {
                 let key = (message.written.clone(), placeholder.name.clone());
                 if done.contains(&key) {
@@ -1067,15 +1078,15 @@ pub fn find_partial_placeholders(catalogs: &[Catalog], complete: &[String]) -> V
                         format!(
                             "`{}` takes `${name}` in `{}` but not in {}",
                             message.written,
-                            catalog.locale,
+                            message_file.locale,
                             list_names(&lacking)
                         ),
                     )
-                    .primary(span(catalog.file, placeholder.range.clone()), "only some catalogs have this")
-                    .note("Code fills every placeholder that any complete catalog's message takes, so one language can use a placeholder that the others don't need. A misspelt placeholder looks the same, so Skate warns about it.")
+                    .primary(span(message_file.file, placeholder.range.clone()), "only some message files have this")
+                    .note("Code fills every placeholder that any complete message file's message takes, so one language can use a placeholder that the others don't need. A misspelt placeholder looks the same, so Skate warns about it.")
                     .help(format!(
                         "if it's misspelt, correct it; if only some languages need it, say so above the message in `{}`: `# allow L0015: {} needs ${name} for …`",
-                        catalog.name, catalog.locale
+                        message_file.name, message_file.locale
                     )),
                 );
             }
@@ -1088,16 +1099,16 @@ pub fn find_partial_placeholders(catalogs: &[Catalog], complete: &[String]) -> V
 /// language needs: Polish `few` (2–4 items) shows the `*` variant's
 /// words, which are wrong for them. A category no count below a million
 /// reaches (French `many`) isn't needed: `*` covers it.
-pub fn find_missing_categories(catalog: &Catalog) -> Vec<Diagnostic> {
-    let needed: Vec<(&str, u64)> = skate_mf2::plural::list_categories(&catalog.locale)
+pub fn find_missing_categories(message_file: &ParsedMessageFile) -> Vec<Diagnostic> {
+    let needed: Vec<(&str, u64)> = skate_mf2::plural::list_categories(&message_file.locale)
         .into_iter()
         .filter(|c| *c != "other")
         .filter_map(|c| {
-            skate_mf2::plural::find_smallest_integer(&catalog.locale, c).map(|n| (c, n))
+            skate_mf2::plural::find_smallest_integer(&message_file.locale, c).map(|n| (c, n))
         })
         .collect();
     let mut lints = Vec::new();
-    for message in &catalog.messages {
+    for message in &message_file.messages {
         if message.allows.iter().any(|code| code == "L0017") {
             continue;
         }
@@ -1138,14 +1149,14 @@ pub fn find_missing_categories(catalog: &Catalog) -> Vec<Diagnostic> {
                         format!(
                             "`{}` in `{}` has no variant for {}",
                             message.written,
-                            catalog.locale,
+                            message_file.locale,
                             list_names(&shown.iter().map(String::as_str).collect::<Vec<_>>())
                         ),
                     )
-                    .primary(span(catalog.file, message.key_range.clone()), format!("`${name}` chooses by plural category"))
+                    .primary(span(message_file.file, message.key_range.clone()), format!("`${name}` chooses by plural category"))
                     .note(format!(
                         "`{}` puts some counts in each of these categories. They would show the `*` variant's words, which are usually wrong for those counts.",
-                        catalog.locale
+                        message_file.locale
                     ))
                     .help(format!(
                         "add a variant for each, with its words: `{first} {{{{…}}}}`; if `*` is right for them, say so above the message: `# allow L0017: …`"
@@ -1157,22 +1168,22 @@ pub fn find_missing_categories(catalog: &Catalog) -> Vec<Diagnostic> {
     lints
 }
 
-/// E0753 for a complete language with no catalog in a group at all.
-pub fn find_missing_catalogs(
-    catalogs: &[Catalog],
+/// E0753 for a complete language with no message file in a group at all.
+pub fn find_missing_message_files(
+    message_files: &[ParsedMessageFile],
     complete: &[String],
     prefix: &str,
 ) -> Vec<Diagnostic> {
-    let Some(first) = catalogs.first() else {
+    let Some(first) = message_files.first() else {
         return Vec::new();
     };
     complete
         .iter()
-        .filter(|locale| !catalogs.iter().any(|c| same_locale(&c.locale, locale)))
+        .filter(|locale| !message_files.iter().any(|c| same_locale(&c.locale, locale)))
         .map(|locale| {
             Diagnostic::error(
                 "E0753",
-                format!("`{prefix}` has no catalog for `{locale}`, which is complete"),
+                format!("`{prefix}` has no message file for `{locale}`, which is complete"),
             )
             .primary(span(first.file, first.head.clone()), format!("no `{prefix}.{locale}.mf2` beside this"))
             .note(format!(
@@ -1205,7 +1216,7 @@ fn list_names(names: &[&str]) -> String {
 }
 
 /// A translator as the program builds it, for `skate check
-/// --translations`: its languages, and each group's catalogs and
+/// --translations`: its languages, and each group's message files and
 /// messages as written.
 #[derive(Debug, Clone)]
 pub struct TranslatorReport {
@@ -1217,20 +1228,20 @@ pub struct TranslatorReport {
     pub groups: Vec<GroupReport>,
 }
 
-/// One `addMessages` prefix's catalogs.
+/// One `addMessages` prefix's message files.
 #[derive(Debug, Clone)]
 pub struct GroupReport {
     pub prefix: String,
-    /// The messages the complete catalogs define, by key as written, in
+    /// The messages the complete message files define, by key as written, in
     /// the order first seen.
     pub keys: Vec<String>,
-    pub catalogs: Vec<CatalogReport>,
+    pub message_files: Vec<MessageFileReport>,
 }
 
-/// One catalog's messages: each key as written, its text as MF2 reads
+/// One message file's messages: each key as written, its text as MF2 reads
 /// it, and where its key starts in the file.
 #[derive(Debug, Clone)]
-pub struct CatalogReport {
+pub struct MessageFileReport {
     pub locale: String,
     pub file: FileId,
     pub name: String,
@@ -1238,13 +1249,13 @@ pub struct CatalogReport {
 }
 
 impl TranslatorReport {
-    /// The locales its catalogs are in, each once, in the order found.
+    /// The locales its message files are in, each once, in the order found.
     pub fn list_served(&self) -> Vec<String> {
         let mut served: Vec<String> = Vec::new();
         for group in &self.groups {
-            for catalog in &group.catalogs {
-                if !served.iter().any(|s| same_locale(s, &catalog.locale)) {
-                    served.push(catalog.locale.clone());
+            for message_file in &group.message_files {
+                if !served.iter().any(|s| same_locale(s, &message_file.locale)) {
+                    served.push(message_file.locale.clone());
                 }
             }
         }

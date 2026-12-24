@@ -52,8 +52,8 @@ use std::ops::Range;
 pub use builtins::TYPES as BUILTIN_TYPES;
 pub use collect::NEVER_IMPORTED;
 pub use program::{
-    CatalogFile, FileInfo, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
-    list_catalogs, locate_std_file,
+    FileInfo, MessageFile, PackageInfo, PackageSource, Program, Project, STD_FILES, ScriptSource,
+    list_message_files, locate_std_file,
 };
 use skate_diagnostics::{Diagnostic, FileId, Level, Span};
 
@@ -164,7 +164,7 @@ pub struct Analysis {
     /// Each translated message read in code (`t.welcomeBack`), for the
     /// editor: where it's defined and what hover shows.
     pub messages: Vec<MessageUse>,
-    /// Each translator the program builds, with its catalogs: what
+    /// Each translator the program builds, with its message files: what
     /// `skate check --translations` reports. A chain extended by another
     /// `addMessages` is the longer one only.
     pub translators: Vec<i18n::TranslatorReport>,
@@ -176,7 +176,7 @@ pub struct MessageUse {
     pub file: FileId,
     /// The field's name, as written: `welcomeBack`.
     pub range: Range<usize>,
-    /// Its key in the default language's catalog.
+    /// Its key in the default language's message file.
     pub defined: (FileId, Range<usize>),
     /// Hover's Markdown: the default's text and translator's note, then
     /// where else the message stands.
@@ -289,7 +289,7 @@ impl Analysis {
 
     /// Where the name at `offset` is defined: a file and the range of the
     /// declared name. Also works on the declaration itself. A translated
-    /// message's is its key, in the default language's catalog.
+    /// message's is its key, in the default language's message file.
     pub fn definition_at(&self, file: FileId, offset: usize) -> Option<(FileId, Range<usize>)> {
         if let Some(message) = self.message_at(file, offset) {
             return Some(message.defined.clone());

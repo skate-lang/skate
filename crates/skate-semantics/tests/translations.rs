@@ -1,6 +1,6 @@
-//! What a translator's catalogs give the program beyond its types: the
+//! What a translator's message files give the program beyond its types: the
 //! partial languages announced when it starts. The checks of the
-//! catalogs themselves are `corpus/features/*/rejects` and
+//! message files themselves are `corpus/features/*/rejects` and
 //! `corpus/lint/translations`.
 
 use std::path::Path;
@@ -18,10 +18,10 @@ fn analyze(project: &str) -> skate_semantics::Analysis {
 
 /// Polish lacks two of the four messages, `welcome` and `signed-in`,
 /// and no `fallback` entry says where they come from, so it's announced
-/// with the decided text. `# allow L0016` acknowledges a gap for the
-/// check, not for the announcement: a visitor still sees English. The
-/// nearest wrong answers: counting the acknowledged gap out (1 of 4,
-/// 75%), or announcing French, which is complete.
+/// with the decided text. `# allow L0016` acknowledges a missing message
+/// for the check, not for the announcement: a visitor still sees English.
+/// The nearest wrong answers: leaving the acknowledged message out of the
+/// count (1 of 4, 75%), or announcing French, which is complete.
 #[test]
 fn a_partial_language_is_announced_with_what_to_do() {
     let analysis = analyze("lint/translations");
@@ -34,7 +34,7 @@ fn a_partial_language_is_announced_with_what_to_do() {
             "To fix it, do one of:",
             "  - translate the missing messages (`skate check --translations --locale pl`",
             "    lists them with the English text);",
-            "  - if another language should fill the gaps, name it: fallback = { pl: 'fr' };",
+            "  - if another language should supply them, name it: fallback = { pl: 'fr' };",
             "  - if English is acceptable here, say so: fallback = { pl: 'en' };",
             "  - if Polish isn't ready to be served, move i18n/pages.pl.mf2 out of the",
             "    folder addMessages reads.",
@@ -42,8 +42,8 @@ fn a_partial_language_is_announced_with_what_to_do() {
     );
 }
 
-/// A regional catalog's gaps are filled by its language's catalog, and a
-/// language `fallback` names is filled by that one: neither is
+/// A regional message file's missing messages come from its language's message
+/// file, and a language `fallback` names is filled by that one: neither is
 /// announced.
 #[test]
 fn gaps_filled_by_choice_are_not_announced() {

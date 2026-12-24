@@ -192,7 +192,7 @@ struct Checker<'a> {
     /// The translator call being checked as declared, by where it is,
     /// before the checker lowers it itself (`check/i18n.rs`).
     translator_call_at: Option<(FileId, Range<usize>)>,
-    /// The message catalogs read, by folder, prefix and the languages
+    /// The message files read, by folder, prefix and the languages
     /// that type them.
     #[allow(clippy::type_complexity)]
     groups: HashMap<(std::path::PathBuf, String, Vec<String>), std::rc::Rc<i18n::Group>>,
@@ -206,7 +206,7 @@ struct Checker<'a> {
 
 /// The checker's state between the standard library's files and the
 /// program's own: everything but what's only set while a body is
-/// checked, and the message catalogs read, which only a program's own
+/// checked, and the message files read, which only a program's own
 /// code reads. It holds no syntax, which can't be shared between
 /// threads: the checker finds that again (see [`Checker::decl_at`]).
 #[derive(Clone, Default)]
@@ -303,11 +303,11 @@ impl<'a> Checker<'a> {
                 && self.translator_call_at.is_none(),
             "saved while a body is being checked"
         );
-        // A translator's catalogs are the program's own, never the
+        // A translator's message files are the program's own, never the
         // standard library's, which is all that's saved.
         assert!(
             self.groups.is_empty() && self.message_views.is_empty(),
-            "saved with message catalogs read"
+            "saved with message files read"
         );
         Saved {
             module: self.module,

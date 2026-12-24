@@ -32,8 +32,8 @@ fn the_session_library_declares_no_natives() {
 /// `@skate.broadcast` is plain Skate over `ConnectionGroups` and a
 /// `Channel` (*WebSockets and pub/sub*, decision 31), so a program that
 /// wants another policy (a channel per group, no envelope, another
-/// answer to a gap) builds it from the same parts, by the same rules as
-/// `@skate.session`.
+/// answer to a missing message) builds it from the same parts, by the same
+/// rules as `@skate.session`.
 #[test]
 fn the_broadcast_library_declares_no_natives() {
     assert_plain_skate("@skate.broadcast");

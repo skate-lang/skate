@@ -786,12 +786,12 @@ fn a_new_hashed_file_in_place_of_the_old_is_picked_up() {
     assert_rebuilt_for(&line, "assets/app.222bbb.css", 4);
 }
 
-/// A message catalog added beside the others is picked up with no
+/// A message file added beside the others is picked up with no
 /// restart: `addMessages('i18n/site')` is watched as the pattern
 /// `i18n/site.*.mf2`. Before it, French is answered in English, the
 /// default; after it, in French.
 #[test]
-fn a_new_message_catalog_is_picked_up() {
+fn a_new_message_file_is_picked_up() {
     let project = Project::new();
     let _cleanup = Cleanup::of(project.path());
     std::fs::create_dir_all(project.file("i18n")).unwrap();

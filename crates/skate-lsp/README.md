@@ -73,7 +73,7 @@ errors on stderr.
      `snapshot` finds the project (`Project::discover`) and loads it
      with every open document as an overlay. If there is no project, it
      builds a one-file `Program`. It maps each `FileId` to its path on
-     disk, for message catalogs too, so that go to definition can open a
+     disk, for message files too, so that go to definition can open a
      `.mf2`. Then it analyses the program and collects the document's
      diagnostics: its syntax errors, the analysis's diagnostics in this
      file, and, if no file has an error, its lints.
@@ -129,7 +129,7 @@ published for each document.
   a temporary project. Tests: diagnostics, formatting, definition, and
   symbols together; a file outside the source folder checked on its own;
   hover on doc comments, unions, and aliases; a message's text and its
-  definition in the catalog. The test waits up to 10 seconds for each
+  definition in the message file. The test waits up to 10 seconds for each
   answer (`recv_timeout`).
 - **Unit tests** in `src/convert.rs`: UTF-16 positions and URI round
   trips.

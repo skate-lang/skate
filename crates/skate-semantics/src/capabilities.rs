@@ -141,13 +141,13 @@ pub const NEEDS_NONE: &[&str] = &[
     "@skate.embed.embedFiles",
     // A path made from a file's name and hash: text only.
     "@skate.embed.makeHashedPath",
-    // @skate.i18n: catalogs are read when the program is compiled, and
+    // @skate.i18n: message files are read when the program is compiled, and
     // a translator chooses among them in memory.
     "@skate.i18n.Translator.create",
     "@skate.i18n.Translator.addMessages",
     "@skate.i18n.Translator.matchLocale",
     "@skate.i18n.make",
-    "@skate.i18n.addCatalogs",
+    "@skate.i18n.addMessageFiles",
     "@skate.i18n.bindLocale",
     // @skate.errors
     "@skate.errors.ConfigurationError.message",
