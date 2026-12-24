@@ -1,10 +1,9 @@
 //! The conformance corpus: one directory per language feature in
 //! `corpus/features`, each run through every stage of the pipeline.
 //!
-//! A feature is only as good as the stage it reaches. Parsing a form
-//! says nothing about whether the checker understands it, and checking
-//! it says nothing about whether it runs, so each case goes through all
-//! four stages and the stages read the same program:
+//! A form that parses may still be one the checker doesn't understand,
+//! and a form that checks may still not run. So each case goes through
+//! all four stages, and every stage reads the same program:
 //!
 //! 1. **parse** — the tree, snapshotted;
 //! 2. **check** — no diagnostics (or the expected one), and the IR,
@@ -593,9 +592,10 @@ pub fn run_analysed(folder: &Path, whole: Program, analysis: Analysis) -> Result
 /// Runs `main` from the project in `folder`, compiled from `checked`
 /// when it's given and from the source otherwise.
 ///
-/// A big stack because the VM recurses on the program's own calls, and
-/// its own thread because a trap here must not take the test process
-/// with it -- the sweep's whole job is to meet traps and report them.
+/// It runs with a big stack, because the VM recurses on the program's own
+/// calls. It runs on its own thread, because a trap (an internal
+/// error) here must not stop the test process: the sweep looks for traps
+/// and reports them.
 fn run_on_a_worker(folder: &Path, checked: Option<(Program, Analysis)>) -> Result<String, String> {
     let folder = folder.to_path_buf();
     std::thread::Builder::new()

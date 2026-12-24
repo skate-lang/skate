@@ -63,11 +63,10 @@ fn choose_cases(cases: &[Case]) -> Vec<&Case> {
 
 /// Every case, collecting the failures instead of stopping at the first.
 ///
-/// Each stage used to be a plain `for` loop, so one failing case ended
-/// the stage and the next run revealed the next case -- a one-line
-/// change to a diagnostic's note moved eight snapshot files and showed
-/// four of them. Collecting also means **one pass writes every pending
-/// snapshot**, because insta writes `.snap.new` before it panics.
+/// A change to one diagnostic can change many snapshots, and stopping at
+/// the first would show one of them per run. Collecting also means that
+/// **one pass writes every pending snapshot**, because insta writes
+/// `.snap.new` before it panics.
 ///
 /// A case is handled in two steps. Preparing it does the costly part --
 /// checking, compiling, running -- for every case at once, one per core
@@ -306,15 +305,13 @@ fn check_lowered(case: &Case, checked: Checked) {
 /// Every function has a symbol of its own, in both renderings: panics
 /// naming the repeats, if any symbol is used twice.
 ///
-/// A `FunctionId` could not name two functions; a symbol built from a
-/// file and a name can -- a `self` function is declared once per type,
-/// so `label` belongs to as many types as want it, and a lambda is
-/// named after the function around it. Two functions under one name
-/// would read as one call site in a snapshot, which is worse than the
-/// opaque id the symbol replaced: the reader can no longer tell the
-/// right answer from the nearest wrong one. `skate_semantics::symbols`
-/// numbers a repeat rather than letting it through, and this is what
-/// holds it to that over the whole corpus.
+/// A symbol is built from a file and a name, so two functions can end up
+/// with the same one: a `self` function such as `label` may be declared
+/// for several types, and a lambda is named after the function around it.
+/// A snapshot would then show calls to two functions as calls to one, and
+/// its reader couldn't tell a right call from a wrong one.
+/// `skate_semantics::symbols` numbers a repeat to prevent that, and this
+/// checks that it does, over the whole corpus.
 fn refuse_shared_symbols(case: &str, rendering: &str, symbols: impl Iterator<Item = String>) {
     let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
     for symbol in symbols {

@@ -1,33 +1,29 @@
 //! Every suggested fix is applied, because a suggestion is only as good
 //! as the code it produces.
 //!
-//! `skate check --write` applies the `Mechanical` suggestions and deliberately
-//! leaves the `NeedsReview` ones alone -- they change behaviour or need
-//! a decision -- so nothing ever exercised 41 of the 64 suggestions in
-//! the codebase: they were rendered to a person and that was all. One of
-//! them was rendering `tasks.sort(null(a, b) => a.label.compare(b.label))`,
-//! which doesn't parse, and it took someone reading the output to see it.
+//! `skate check --write` applies the `Mechanical` suggestions and leaves
+//! the `NeedsReview` ones alone, because they change behaviour or need a
+//! decision. So without this test, nothing ever applies a `NeedsReview`
+//! suggestion. One of them once suggested
+//! `tasks.sort(null(a, b) => a.label.compare(b.label))`, which doesn't
+//! parse, and only a person reading the output noticed.
 //!
-//! Three things are asserted per suggestion, none of which needs a
-//! hand-written expected value, which is why this scales to the whole
-//! catalogue:
+//! Three things are asserted per suggestion. None needs an expected value
+//! written by hand, so the test covers every suggestion the corpora reach:
 //!
 //! 1. its edits land inside the file they name, on character
 //!    boundaries, and don't overlap each other;
-//! 2. the result **parses no worse than before** -- not that it parses,
-//!    because half of these cases are files the corpus keeps precisely
-//!    because they don't: the question is whether the fix *adds* a
-//!    parse error;
+//! 2. the result **has no new parse error**. It may still have the old
+//!    ones, because the corpus keeps many of these files precisely
+//!    because they don't parse;
 //! 3. the diagnostic it answers is **gone** -- its code is reported
 //!    fewer times than before.
 //!
-//! A suggestion that spells out a placeholder (`(x: …)`) gets the same
-//! three, with the placeholder filled in first: `…` is not a token, so
-//! applying one verbatim could never parse, but filling it and *then*
-//! parsing asserts the rest of the edit is right -- which is what a
-//! reader who fills it in needs. That is what makes
-//! `Applicability::HasPlaceholders` fully covered rather than
-//! span-checked, and the reason for adding it.
+//! A suggestion that holds a placeholder (`(x: …)`) gets the same three,
+//! with the placeholder filled in first. `…` is not a token, so the
+//! suggestion could never parse as it is. Filled in, it shows that the
+//! rest of the edit is right, which is what a reader who fills it in
+//! needs.
 //!
 //! Applying a `NeedsReview` fix here is not a claim that `skate check --write`
 //! should apply it: the assertion is that the edit is well formed, not
@@ -162,7 +158,7 @@ fn every_suggested_fix_can_be_applied() {
     let mut failures: Vec<String> = Vec::new();
     // Which codes were reached, so the waiver file can't go stale.
     let mut reached: BTreeSet<String> = BTreeSet::new();
-    // Codes whose suggestion spells out an interpolation, counted so the
+    // Codes whose suggestion holds a placeholder, counted so the
     // number is visible rather than silently excused.
     let mut advisory: BTreeMap<String, usize> = BTreeMap::new();
 

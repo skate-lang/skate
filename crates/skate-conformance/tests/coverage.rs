@@ -158,9 +158,9 @@ fn read_allowlist() -> BTreeMap<(String, String), String> {
 /// The gate is the feature corpus, because a case there is run through
 /// all four stages: if it reaches every node kind and keyword, then each
 /// is parsed, checked, compiled, and executed. The other corpora exist for
-/// their own stage's purpose and are reported, not gated — demanding
-/// that the checker's diagnostic corpus also contain every form would
-/// be busywork, and it was never the hole.
+/// their own stage's purpose, so they are reported and never fail this
+/// test: requiring every form in the checker's diagnostic corpus too would
+/// add work and find nothing.
 fn check_node_kinds(measured: &Measured) {
     let names: Vec<String> = skate_syntax::SyntaxKind::NODES
         .iter()
@@ -244,10 +244,9 @@ fn find_gaps<'a>(
         .collect()
 }
 
-/// A waiver that is no longer needed has to go, so the list can only
-/// shrink: without this, a gap recorded once would outlive the feature
-/// being covered and the suite would stay green while the hole closed
-/// invisibly.
+/// A waiver that is no longer needed has to go. Without this check, a
+/// waiver would stay in the list after a case covers its feature, and
+/// nothing would show that the gap is closed.
 fn check_waivers(measured: &Measured) {
     let features = "features";
     let mut stale: Vec<String> = Vec::new();

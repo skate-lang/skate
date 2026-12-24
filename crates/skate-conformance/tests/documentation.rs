@@ -1,12 +1,11 @@
 //! The pages of `docs/<minor>/` are the public description of the
-//! language, and their examples are part of the description. Nothing
-//! checked them: the harness read the one file there was only for its
-//! headings, which is how `Id<User>` came to sit in *Errors* and `Logger`
-//! in the web runtime's section — neither type exists anywhere.
+//! language, and their examples are part of the description, so the
+//! examples are checked. Before they were, the pages used two types,
+//! `Id<User>` and `Logger`, that existed nowhere.
 //!
-//! The diagnostic catalogue is the precedent. Every code's **Wrong**
-//! example is run and must report that code, every **Right** example must
-//! report nothing, and the catalogue has never drifted as a result.
+//! The diagnostic catalogue is checked the same way: every code's
+//! **Wrong** example must report that code, and every **Right** example
+//! must report nothing.
 //!
 //! Two checks here, because a block can promise two different things:
 //!
@@ -16,9 +15,9 @@
 //!   in, or exported by a standard-library file. This is the one that
 //!   catches an invented type, and it works on every block.
 //!
-//! Most blocks are deliberately collages of illustrative lines — a
-//! statement with no enclosing function, a name the prose declares
-//! elsewhere — so they can't be checked as whole files. Those carry
+//! Most blocks are separate lines that illustrate a point: a statement
+//! with no function around it, or a name that the text declares elsewhere.
+//! They can't be checked as whole files. Those carry
 //! `<!-- fragment: reason -->` in the document; everything else is
 //! checked as a file, with standard-library imports supplied below. A
 //! marker that isn't needed is itself a failure, as a stale coverage
@@ -48,7 +47,7 @@ import @skate.errors [DecodeError];
 
 /// The document's own vocabulary: types the prose introduces as examples
 /// and reuses across sections. A block that uses one without declaring it
-/// is a collage, and carries a `fragment` marker; this list is what keeps
+/// isn't a whole file, and carries a `fragment` marker; this list is what keeps
 /// the type check from mistaking the vocabulary for an invented type.
 const EXAMPLE_TYPES: &[&str] = &[
     "User",

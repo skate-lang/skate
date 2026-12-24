@@ -1,9 +1,9 @@
 //! The standard-library pages `skate doc` writes are current: for every
 //! file with a `//!` comment, `docs/<minor>/std/<file>.md` is exactly
 //! what `skate doc` writes from it now, as a file's layout is checked
-//! against what the formatter writes. Nothing writes the pages behind
-//! the author's back: a page that differs fails, naming the file, and
-//! `make docs` writes them again.
+//! against what the formatter writes. The test never writes a page
+//! itself: a page that differs fails, naming the file, and `make docs`
+//! writes the pages again.
 //!
 //! The pre-commit hook runs this file's tests when a file under
 //! `packages/skate/` is staged. A file with no `//!` keeps its

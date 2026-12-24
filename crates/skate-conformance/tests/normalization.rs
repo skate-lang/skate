@@ -206,7 +206,7 @@ fn decomposed_names_mean_what_composed_ones_do() {
     );
 }
 
-/// `skate fmt` writes names composed, so formatting a case with its
+/// The formatter writes names composed, so formatting a case with its
 /// names decomposed gives back the case as it is: each case is already
 /// in the formatter's form.
 #[test]
