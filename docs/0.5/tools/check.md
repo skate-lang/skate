@@ -1,21 +1,54 @@
 # skate check
 
-- **`skate check` runs four stages: validate, lint, fix and format.** It changes nothing unless given **`--write`**, which applies the safe fixes and formats the files, then reports what's left; **`--no-lint`**, **`--no-fix`** and **`--no-format`** turn a stage off. **`skate check [paths…]`** checks the current folder by default; a project's folder, or its `skate.toml`, means the project's own files, those under its `source`, and any other folder is searched for `.sk8` files, leaving out a folder holding a `skate.toml` of its own, which is another project. A file no project claims gets a syntax check only ([*Which project a file belongs to*](skate-toml.md#which-project)). Errors are always reported. A run fails on errors and warnings, not on notices. The formatter has no settings, and a fix is applied only when it can't change what the code means (removing an unused import is one). The one exception is moving a project to the running Skate (E0717), since nothing else lets it run; `--write` says so by name rather than counting it among the fixes.
-- **Validate asks "is this valid Skate?"; lint asks "is it good Skate?"** Lints run on a project with no errors and report warnings about valid code that's probably wrong: unused imports, locals and private declarations (a local is any name a declaration, a destructuring or an `is` or `match` binding gives, never a parameter, which belongs to a signature the caller often decides); a pure call's value thrown away (`name.trim();`); `?? fail`, `?? continue` or `?? break` treating several kinds of failure alike; a `match` arm that can never match; changes to a loop's copy that are lost; `[ ]` on entries that can be `null`; a doc comment's link that names nothing; a function that calls itself on every path, so it can never return (`total = (items) => total(items) + 1`, or a property reading `self.` and its own name). Notices are hints, such as `${` in a template, which is valid text (`$19.99`) but often a JavaScript habit. The editors show both. There's no configuration file.
-- **A warning is allowed where it's intended with a comment naming its code and why:** `// allow L0002: kept for the next release`, on the line before or at the end of the line. An `allow` without a reason, or that allows nothing, is itself a warning.
-- **Diagnostic levels and codes:** **error** (`E…`; the build fails), **warning** (`L…`, from the linter) and **notice** (`N…`, a hint that never fails a build and needs no `allow`).
-- **One mistake, one report.** A name that can't be resolved silences what depends on it: a misspelt import is one error, not one per use of its names. An unknown name or member used in several places is shown once, with a label at each place (`unknown name `Entry`, in 4 places`); the JSON output keeps one diagnostic per place, for editors. Other errors that read alike, such as two `break`s outside a loop, stay separate: each is its own mistake.
-- Diagnostics have stable codes, labelled spans and suggested code, in human-readable and JSON form. `skate explain <code>` explains any code. **A code takes one of three forms**, in the JSON too: Skate's own, a letter and four digits (`E0304`); a package's, from a check of its own that refused the program, after the package's name (`@acme.table/duplicateRoute`); and the app's own, after `app` (`app/unknownRole`) ([`refuse`](../std/diagnostics.md#refuse)). `skate explain` on a package's code says it's the package's, explained in its documentation beside the function that raises it, and on the app's own that it's the app's; explain pages a package ships are **(later)**.
-- **`skate check` refuses what the server couldn't serve**, so a clean check isn't followed by a refusal of the app's shape when the server loads the program: an `app` that isn't an `Application`, or an `onRequest` that returns a `Result` (E0710); an exported `main(request, response)` and no `app`, the shape the server used to call (E0725, with the line that serves it); an `Application` in the entrypoint under another name or not exported (E0726). A function given to `Application.create` that takes another context than the app's is refused there, naming the hook and both types; a record written out as the context (`context = { db }`) takes the type the `onRequest` function names, since `onRequest` comes first. A function the server calls that takes the context first, as code written before the context came last does, is E0772, with a fix that moves it last in the function and its calls, for you to review: `--write` doesn't apply it. An entrypoint with no trace of an application isn't judged, since a library's or a script's has none: `skate serve` and `skate build` refuse it (E0727), with the line to add built from what the file has.
-- **What the top-level values compute is checked as the program loads, not here**, since `skate check` runs none of it: a top-level `try` that fails, a route table whose `finish()` finds two routes that conflict (E0692), or a library's own startup check that refuses the program ([`refuse`](../std/diagnostics.md#refuse)). `skate serve`, a reload, `skate test` and `skate run` each stop there and show the error as they show this command's, with the lines it's about.
+- **`skate check` runs four stages: validate, lint, fix, and format.** By default it changes nothing. **`--write`** applies the safe fixes and formats the files, then reports what's left. To turn a stage off, use **`--no-lint`**, **`--no-fix`**, or **`--no-format`**.
+
+  **`skate check [paths…]`** checks the current folder by default:
+  - If you give a project's folder, or its `skate.toml`, the command checks the project's own files: those under its `source`.
+  - If you give any other folder, the command searches it for `.sk8` files. It leaves out a folder that holds a `skate.toml` of its own, which is another project.
+  - If no project claims a file, the file gets a syntax check only ([*Which project a file belongs to*](skate-toml.md#which-project)).
+
+  The command always reports errors. It fails on errors and warnings, not on notices. The formatter has no settings.
+
+  `--write` applies a fix only when the fix can't change what the code means, such as removing an unused import. There's one exception: it moves a project to the running Skate (E0717), because nothing else lets the project run. `--write` reports that move by name, and doesn't count it among the fixes.
+- **Validate asks "is this valid Skate?"; lint asks "is it good Skate?"** Lints run on a project with no errors, and report warnings about valid code that's probably wrong:
+  - an import, a local, or a private declaration that nothing uses. A local is any name that a declaration, a destructuring, or an `is` or `match` binding gives. It's never a parameter, which belongs to a signature that the caller often decides;
+  - a pure call whose value is thrown away (`name.trim();`);
+  - `?? fail`, `?? continue`, or `?? break` that treats several kinds of failure alike;
+  - a `match` arm that can never match;
+  - changes to a loop's copy that are lost;
+  - `[ ]` on entries that can be `null`;
+  - a doc comment's link that names nothing;
+  - a function that calls itself on every path, so it can never return (`total = (items) => total(items) + 1`, or a property that reads `self.` and its own name).
+
+  Notices are hints. For example, `${` in a template is valid text (`$19.99`), but is often a JavaScript habit. The editors show both warnings and notices. There's no configuration file.
+- **To allow a warning where you intend it, write a comment with its code and the reason:** `// allow L0002: kept for the next release`, on the line before or at the end of the line. An `allow` without a reason, or one that allows nothing, is itself a warning.
+- **Diagnostics have three levels, each with its own codes:** an **error** (`E…`) fails the build, a **warning** (`L…`) comes from the linter, and a **notice** (`N…`) is a hint that never fails a build and needs no `allow`.
+- **One mistake gives one report.** When Skate can't resolve a name, it doesn't report what depends on that name: a misspelt import is one error, not one for each use of its names. When an unknown name or member is used in several places, Skate shows it once, with a label at each place (`unknown name `Entry`, in 4 places`). The JSON output keeps one diagnostic per place, for editors. Other errors that read alike, such as two `break`s outside a loop, stay separate, because each is its own mistake.
+- **Diagnostics have stable codes, labelled spans, and suggested code**, in human-readable and JSON form. `skate explain <code>` explains any code. **A code takes one of three forms**, in the JSON too:
+  - Skate's own code is a letter and four digits (`E0304`).
+  - A package's code comes from a check of its own that refused the program, and follows the package's name (`@acme.table/duplicateRoute`). `skate explain` says that the code is the package's, and that the package's documentation explains it beside the function that raises it.
+  - The app's own code follows `app` (`app/unknownRole`) ([`refuse`](../std/diagnostics.md#refuse)). `skate explain` says that it's the app's.
+
+  Explain pages that a package ships are **(later)**.
+- **`skate check` refuses what the server couldn't serve**, so after a clean check the server doesn't refuse the shape of the app when it loads the program. It refuses:
+  - an `app` that isn't an `Application`, or an `onRequest` that returns a `Result` (E0710);
+  - an exported `main(request, response)` with no `app`, the shape that the server used to call (E0725). The error gives the line that serves it;
+  - an `Application` in the entrypoint that has another name or isn't exported (E0726);
+  - a function given to `Application.create` that takes a different context from the app's. The error names the hook and both types. If you write the context out as a record (`context = { db }`), it takes the type that the `onRequest` function names, because `onRequest` comes first;
+  - a function the server calls that takes the context first, as code did before the context came last (E0772). The fix moves the context last in the function and its calls. Review the fix yourself: `--write` doesn't apply it.
+
+  If an entrypoint has no trace of an application, `skate check` accepts it, because a library or a script has none. `skate serve` and `skate build` refuse it (E0727), and give the line to add, built from what the file has.
+- **`skate check` doesn't check what the top-level values compute**, because it runs none of them. That happens as the program loads. Examples are a top-level `try` that fails, a route table whose `finish()` finds two routes that conflict (E0692), and a library's own startup check that refuses the program ([`refuse`](../std/diagnostics.md#refuse)). `skate serve`, a reload, `skate test`, and `skate run` each stop there. They show the error as `skate check` shows its own, with the lines it's about.
 
 ## A built program {#built}
 
-- **`skate check app.sk8r`** checks a `.sk8r` as `skate serve` would before running it, and reports what it may do ([`skate build`](build.md) lists what's in the report). **It unpacks the file as `skate serve` does**: as much as its header records ([`[project] buildSize`](skate-toml/project.md#buildSize), up to the 4 GB any `.sk8r` may hold), and a file that unpacks to more than its header says is refused as damaged.
+- **`skate check app.sk8r`** checks a `.sk8r` as `skate serve` would before running it, and reports what the program may do ([`skate build`](build.md) lists what's in the report). **It unpacks the file as `skate serve` does**, up to the size that the header records ([`[project] buildSize`](skate-toml/project.md#buildSize), up to the 4 GB that any `.sk8r` may hold). If a file unpacks to more than its header says, the command refuses it as damaged.
 
 ## Translations {#translations}
 
-- **`skate check --translations[=missing|all] [--locale <tag>]… [--match <pattern>]… [prefix…]`** reports a program's translations, for translators and project leads, on standard output beside the check (whose exit status it keeps). **`missing`**, the default, lists each partial language's missing messages, by group, each with the locale it falls back to and the default's text:
+- **`skate check --translations[=missing|all] [--locale <tag>]… [--match <pattern>]… [prefix…]`** reports a program's translations, for translators and project leads. It writes the report on standard output beside the check, and keeps the check's exit status.
+
+  **`missing`**, the default, lists each partial language's missing messages, by group. Each message has the locale it falls back to and the default's text:
 
   ```text
   pl (Polish): 2 of 4 messages missing
@@ -24,4 +57,11 @@
       signed-in  ← en  You're signed in, {$name}.
   ```
 
-  **`all`** lists every message of each `--locale`, its own wording or an arrow to where it comes from (`← fr`), and two or more locales side by side, so French and Canadian French compare at a glance. `--locale` may be repeated (by default, every partial language for `missing` and every served one for `all`); **`--match`** narrows to keys as the `.mf2` file writes them, `*` matching any characters, dots too (`button*` and `button.*` both select the `button` section); and a word that names no file or folder is a prefix (`i18n/pages`), choosing its group (by default, every group `addMessages` names). A pattern that matches nothing, a locale that isn't served and a prefix the program doesn't name are each said so. With `--format json`, the report is the document's `translations` object, each message with the file and line its text comes from.
+  **`all`** lists every message of each `--locale`: its own wording, or an arrow to where the wording comes from (`← fr`). It shows two or more locales side by side, so you can compare French and Canadian French at a glance.
+
+  These options choose what the report shows:
+  - **`--locale`** may be repeated. By default, `missing` reports every partial language, and `all` reports every served one.
+  - **`--match`** keeps only the keys that match, written as the `.mf2` file writes them. `*` matches any characters, including dots, so `button*` and `button.*` both select the `button` section.
+  - A word that names no file or folder is a prefix (`i18n/pages`), and chooses its group. By default, the report has every group that `addMessages` names.
+
+  The command says so if a pattern matches nothing, if a locale isn't served, or if the program doesn't name a prefix. With `--format json`, the report is the document's `translations` object, and each message has the file and line that its text comes from.

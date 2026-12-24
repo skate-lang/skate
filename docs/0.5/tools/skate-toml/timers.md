@@ -8,7 +8,7 @@ Each profile has its own, `[profiles.<name>.timers]`: `[profiles.production.time
 
 ## maximum {#maximum}
 
-How many timers may wait at once, across every `Timers` value. Setting one more panics in the run that sets it. Each costs its key and its context, a few hundred bytes. Read as the server starts.
+How many timers may wait at once, across every `Timers` value. Setting one more panics in the run that sets it. Each timer costs its key and its context, a few hundred bytes. Read as the server starts.
 
 - **Value:** A whole number, at least 1: `256`.
 - **Default:** `100000`

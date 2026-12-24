@@ -76,31 +76,31 @@ impl Kind {
         match self {
             Kind::Path => "Text: a path, with `/` between folders.",
             Kind::Address => {
-                "Text: a TCP address, `'127.0.0.1:8080'`, `'0.0.0.0:80'` or `'[::1]:8080'`, or a Unix socket, `'unix:/run/app.sock'`."
+                "Text: a TCP address, `'127.0.0.1:8080'`, `'0.0.0.0:80'`, or `'[::1]:8080'`, or a Unix socket, `'unix:/run/app.sock'`."
             }
             Kind::Count => "A whole number, at least 1: `256`.",
             Kind::Workers => {
                 "A whole number, at least 1, or a table, `{ minimum = 2, maximum = 16 }`."
             }
             Kind::Duration => {
-                "Text: a length of time with its unit, more than zero, in the two forms a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'` or `'PT1H'`."
+                "Text: a length of time with its unit, more than zero, in either form that a `Duration` is read in ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`, `'500ms'`, `'2m'`, `'1h30m'`, `'14d'`, or `'PT1H'`."
             }
             Kind::Size => {
-                "Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`."
+                "Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`."
             }
             Kind::TimeLimit => {
                 "Text: a length of time with its unit, more than zero, as for any duration ([*A span as text*](../../std/timestamp.md#duration-text)): `'30s'`. Or a table of two, `{ default = '30s', maximum = '2m' }`."
             }
             Kind::MemoryLimit => {
-                "Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'128MB'`. Or a table of two, `{ default = '128MB', maximum = '512MB' }`."
+                "Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'128MB'`. Or a table of two, `{ default = '128MB', maximum = '512MB' }`."
             }
-            Kind::Level => "Text: `'debug'`, `'info'`, `'warning'` or `'error'`.",
+            Kind::Level => "Text: `'debug'`, `'info'`, `'warning'`, or `'error'`.",
             Kind::Boolean => "`true` or `false`.",
             Kind::Destinations => {
-                "A list of text, each a scheme, a host and an optional port: `['https://api.stripe.com', 'postgres://db.internal:5433']`."
+                "A list of text, each a scheme, a host, and an optional port: `['https://api.stripe.com', 'postgres://db.internal:5433']`."
             }
             Kind::Origins => {
-                "A list of text, each a scheme, a host and an optional port as a browser writes it in `Origin`, with no wildcards and no path: `['https://admin.example.com']`."
+                "A list of text, each a scheme, a host, and an optional port, as a browser writes it in `Origin`, with no wildcards and no path: `['https://admin.example.com']`."
             }
             Kind::Files => {
                 "A list of text, each a file, or a folder ending in `/`: `['guestbook.sqlite', 'uploads/']`."
@@ -114,10 +114,10 @@ impl Kind {
                 "Text: a file, absolute or relative to the profile's [`workingDirectory`](profiles.md#workingDirectory)."
             }
             Kind::Rotation => {
-                "Text: hours that divide a day, `'1h'`, `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'` or `'12h'`, or a whole number of days, `'1d'` or `'7d'`."
+                "Text: hours that divide a day, `'1h'`, `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'`, or `'12h'`, or a whole number of days, `'1d'` or `'7d'`."
             }
             Kind::Proxies => {
-                "A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`) or `'unix'`."
+                "A list of text, each an address (`'127.0.0.1'`), a range (`'10.0.0.0/8'`, `'fd00::/8'`), or `'unix'`."
             }
             Kind::ForwardedHeader => "Text: `'x-forwarded-for'` or `'forwarded'`.",
             Kind::Scheme => "Text: `'https'` or `'http'`.",
@@ -221,7 +221,7 @@ const QUEUE: &[Setting] = &[
         kind: Kind::Duration,
         default: Some("'10s'"),
         development: None,
-        doc: "How long a request may wait for a worker. One that waited\nlonger is answered with 503 without running. A timer that falls due\nand a channel's delivery to a subscriber wait in the same queue for\nas long as it takes: neither is refused, since each has to run.",
+        doc: "How long a request may wait for a worker. The server answers a request\nthat waited longer with 503, without running it. A timer that falls\ndue and a channel's delivery to a subscriber wait in the same queue\nfor as long as it takes. Neither is refused, because each has to run.",
         details: "",
     },
 ];
@@ -232,7 +232,7 @@ const CONNECTIONS: &[Setting] = &[
         kind: Kind::Count,
         default: Some("1024"),
         development: None,
-        doc: "How many connections may be open at once, idle ones and those with a\nrequest waiting or running among them. At the maximum the server\naccepts no more until one closes, and the system holds the rest\nunanswered. Each is an open file, so the server checks as it starts\nthat the process may open enough (`ulimit -n`).",
+        doc: "How many connections may be open at once. This counts idle\nconnections, and those with a request waiting or running. At the\nmaximum, the server accepts no more until one closes, and the system\nholds the rest unanswered. Each connection is an open file, so the\nserver checks as it starts that the process may open enough (`ulimit\n-n`).",
         details: "",
     },
     Setting {
@@ -240,7 +240,7 @@ const CONNECTIONS: &[Setting] = &[
         kind: Kind::Duration,
         default: Some("'30s'"),
         development: None,
-        doc: "How long the server waits for a client to read what it's sending.\nA connection whose client has read nothing of it for this long is\nclosed.",
+        doc: "How long the server waits for a client to read what it's sending. If\nthe client reads nothing for this long, the server closes the\nconnection.",
         details: "",
     },
 ];
@@ -282,7 +282,7 @@ pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
     },
     Section {
         name: DAEMON,
-        doc: "Where `skate run -d` keeps this script's files, relative to the\nprofile's `workingDirectory`. Without them, `-d` takes `--log` and\n`--pid-file`; with them, those flags are refused.",
+        doc: "Where `skate run -d` keeps this script's files, relative to the\nprofile's `workingDirectory`. Without them, `-d` takes `--log` and\n`--pid-file`. With them, those flags are refused.",
         details: "",
         settings: &[
             Setting {
@@ -298,7 +298,7 @@ pub(crate) const SCRIPT_SECTIONS: &[Section] = &[
                 kind: Kind::File("/run/app/prune.pid"),
                 default: None,
                 development: None,
-                doc: "The file holding the script's process id while it runs, locked, so\na second launch is refused while the first runs.",
+                doc: "The file that holds the script's process id while it runs. It's\nlocked, so a second launch is refused while the first runs.",
                 details: "",
             },
         ],
@@ -341,8 +341,8 @@ pub(crate) const SECTIONS: &[Section] = &[
     },
     Section {
         name: "files",
-        doc: "The files the program may open while it runs, for every profile. With\nnone, it opens no file at all. An entry ending in `/` is a folder and\neverything in it; any other is one file. Relative entries start at\nthe profile's `workingDirectory`.",
-        details: "An entry is one file (`'guestbook.sqlite'`), or a folder ending in `/` (`'uploads/'`) that covers everything in it by whole names: `'uploads/'` never covers `uploads2/`. **A folder entry doesn't reach a name in it starting with `.`** (`.env`, `.git/`, `.htpasswd`), at any depth, for reading, writing, inspecting or listing (`File.list` leaves such names out), since those are often deployed by accident beside what a folder should serve: an entry that names one reaches it, `'public/.well-known/'` for what's in that folder or `'public/.env'` for one file, and the refusal names that line. Relative entries start at the profile's [`workingDirectory`](profiles.md#workingDirectory), which isn't granted by being it, and under `skate test` at the running test's own folder ([`skate test`](../test.md)). A profile adds its own under `[profiles.<name>.files]`, and never removes any.\n\n**Refused** (E0703): an empty entry, `~`, `..`, `./` at the start, `\\`, a `*` or `?` (a folder covers what a pattern would; a narrower `*` is possible later), `/proc`, `/sys` and `/dev`, the same entry twice, and **`'/'` and `'./'`**, the whole disk and the whole working directory, which would make the list say nothing.\n\nA path written in `skate.toml` as a setting (the server's socket, `workingDirectory`, the [`[daemon]`](daemon.md) files) needs no entry: the setting is the declaration. The folder an entry names is the deployment's: a program may make it when its own folder is there, but never remove it.\n\n**`skate check` reads the paths written in the code** against every profile's list (E0719): a database file, and a path written in a `FileReader.open`, `File.read`, `FileWriter.open`, `File.write`, `File.remove`, `File.list`, `File.inspect`, `File.createFolder`, `File.createTemporaryFolder`, `File.move` or `File.copy` ([*Files*](../../std/io.md#files)). Reading needs `read` or `write`, writing and removing need `write`, listing a folder needs a folder entry that is it or holds it, inspecting a path needs its file's entry or such a folder entry, and making a folder, or a temporary one in it, needs such a folder entry under `write`; both paths of a move need `write`, and a copy needs `read` or `write` on its `from` and `write` on its `to`. Its fix adds the line, but needs review, so `skate check --write` never grants a file. What the program sees when a path isn't listed is on [*Files*](../grants.md#files). Every path a native opens goes through one gate in the runtime, and the standard library can't build with a way round it.",
+        doc: "The files the program may open while it runs, for every profile. With\nnone, it opens no file at all. An entry that ends in `/` is a folder\nand everything in it. Any other entry is one file. Relative entries\nstart at the profile's `workingDirectory`.",
+        details: "An entry is one file (`'guestbook.sqlite'`), or a folder that ends in `/` (`'uploads/'`). A folder entry covers everything in the folder, by whole names: `'uploads/'` never covers `uploads2/`. Relative entries start at the profile's [`workingDirectory`](profiles.md#workingDirectory), and under `skate test` at the running test's own folder ([`skate test`](../test.md)). A folder isn't granted because it's the `workingDirectory`. A profile adds its own entries under `[profiles.<name>.files]`, and never removes any.\n\n**A folder entry doesn't reach a name in it that starts with `.`** (`.env`, `.git/`, `.htpasswd`), at any depth, for reading, writing, inspecting, or listing (`File.list` leaves such names out). Such files are often deployed by accident beside what a folder should serve. To reach one, write an entry that names it: `'public/.well-known/'` for what's in that folder, or `'public/.env'` for one file. The error for a refused path names that line.\n\n**Refused** (E0703):\n\n- an empty entry, or the same entry twice;\n- `~`, `..`, `./` at the start, or `\\`;\n- a `*` or `?` (a folder covers what a pattern would; a narrower `*` is possible later);\n- `/proc`, `/sys`, and `/dev`;\n- **`'/'` and `'./'`**, the whole disk and the whole working directory, which would make the list say nothing.\n\nA path written in `skate.toml` as a setting (the server's socket, `workingDirectory`, the [`[daemon]`](daemon.md) files) needs no entry: the setting is the declaration. The folder that an entry names belongs to the deployment. A program may make it when the folder that holds it is there, but never remove it.\n\n**`skate check` reads the paths written in the code** against every profile's list (E0719): a database file, and a path written in a `FileReader.open`, `File.read`, `FileWriter.open`, `File.write`, `File.remove`, `File.list`, `File.inspect`, `File.createFolder`, `File.createTemporaryFolder`, `File.move`, or `File.copy` ([*Files*](../../std/io.md#files)). Each needs an entry:\n\n- Reading needs `read` or `write`.\n- Writing and removing need `write`.\n- Listing a folder needs a folder entry that is the folder or holds it.\n- Inspecting a path needs its file's entry, or such a folder entry.\n- Making a folder, or a temporary one in it, needs such a folder entry under `write`.\n- A move needs `write` on both its paths.\n- A copy needs `read` or `write` on its `from`, and `write` on its `to`.\n\nThe fix adds the line, but a person must review it, so `skate check --write` never grants a file. [*Files*](../grants.md#files) says what the program sees when a path isn't listed. Every path that a native opens goes through one gate in the runtime, and the standard library can't build with a way round it.",
         settings: &[READ, WRITE],
     },
     Section {
@@ -353,13 +353,13 @@ pub(crate) const SECTIONS: &[Section] = &[
     },
     Section {
         name: "html",
-        doc: "Which other sites a page may load scripts, stylesheets and frames\nfrom, for every profile.",
+        doc: "Which other sites a page may load scripts, stylesheets, and frames\nfrom, for every profile.",
         details: "",
         settings: &[RESOURCE_ORIGINS],
     },
     Section {
         name: "commands",
-        doc: "The programs the program may run with `Command`, for every profile.\nWith none, it runs no program at all. A program, once started, is\noutside every check Skate makes: it reads any file its user can and\nconnects anywhere. This list says which programs, not what they do.",
+        doc: "The programs that this program may run with `Command`, for every\nprofile. With none, it runs no program at all. Once a listed program\nstarts, it's outside every check that Skate makes: it reads any file\nits user can, and connects anywhere. This list says which programs may\nrun, not what they do.",
         details: "",
         settings: &[RUN],
     },
@@ -372,8 +372,8 @@ pub(crate) const SKATE: Setting = Setting {
     kind: Kind::SkateVersion,
     default: None,
     development: None,
-    doc: "The oldest Skate version that runs the project, `MAJOR.MINOR`. An\nolder Skate refuses it, saying which version it needs. Before 1.0,\neach minor version may change the language, so a project runs only\non the minor version it names. Required: `skate check --write` adds\nthis Skate's version to a file without one.",
-    details: "It names no patch release, which adds nothing a project can depend on. A file without it is refused (E0718), and the fix, which `skate check --write` applies, adds the running version. **Every command stops on it before reading any code** (`check`, `serve`, `test`, `build`, `package`), since an older Skate would otherwise fail somewhere in the middle on code it can't read: a Skate older than the version named refuses the project, saying which version to install (E0717), with no override and no download.\n\nA newer Skate runs a project written for an older one within the same major version, a promise that starts at 1.0. Before 1.0 the same error's fix moves the project to the running version (`skate check --write`, which says on a line of its own that it moved the project and to read that version's entry in `CHANGELOG.md`, then reports any code that has to change). The error, and `--write`'s line, also say what each version moved past changed that the move doesn't do by hand: **Skate 0.2 made `[files]` strict**, so a 0.1 project that opens files lists them ([`[files]`](files.md); E0719 gives the lines for a database file written in the code).\n\nThere's one per project, never per profile: the code is the same in every one. A package names its Skate the same way, and the lock records it; a package this Skate wouldn't run as a project is refused when the program loads. Checking a project's minimum against its dependencies' is **(later)**: before 1.0 they can only name the same minor version anyway. From 1.0, using standard-library API newer than the project's minimum will be an error **(later)**.",
+    doc: "The oldest Skate version that runs the project, `MAJOR.MINOR`. An\nolder Skate refuses it, and says which version it needs. Before 1.0,\neach minor version may change the language, so a project runs only on\nthe minor version it names. Required: `skate check --write` adds this\nSkate's version to a file without one.",
+    details: "It names no patch release, because a project can't depend on anything that a patch release adds. A file without it is refused (E0718). The fix, which `skate check --write` applies, adds the running version.\n\n**Every command stops on it before reading any code** (`check`, `serve`, `test`, `build`, `package`). Without this check, an older Skate would fail somewhere in the middle, on code it can't read. A Skate older than the version named refuses the project, and says which version to install (E0717). There's no override and no download.\n\nA newer Skate runs a project written for an older one within the same major version. This promise starts at 1.0. Before 1.0, the same error's fix moves the project to the running version. `skate check --write` applies it, and then reports any code that has to change. On a line of its own, it says that it moved the project, and tells you to read that version's entry in `CHANGELOG.md`. The error, and `--write`'s line, also say what changed in each version moved past that the move doesn't do for you: **Skate 0.2 made `[files]` strict**, so a 0.1 project that opens files must list them ([`[files]`](files.md); E0719 gives the lines for a database file written in the code).\n\nThere's one `skate` setting per project, never per profile, because the code is the same in every profile. A package names its Skate in the same way, and the lock records it. If this Skate wouldn't run a package as a project, it refuses the package when the program loads. Checking a project's minimum against its dependencies' is **(later)**: before 1.0, they can only name the same minor version anyway. From 1.0, using standard-library API newer than the project's minimum will be an error **(later)**.",
 };
 
 /// `[project] buildSize`: the largest program `skate build` writes,
@@ -385,8 +385,8 @@ pub(crate) const BUILD_SIZE: Setting = Setting {
     kind: Kind::Size,
     default: Some("'256MB'"),
     development: None,
-    doc: "The largest program `skate build` writes, measured before the `.sk8r`\nis compressed; embedded files make up most of a large one. At most\n`'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size\nit was built with.",
-    details: "A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. [`skate check app.sk8r`](../check.md#built) reads it the same way.\n\n**No setting goes past `'4GB'`** (E0703): a server holds the whole program in memory, unpacked, so files that large belong on the disk, opened through [`[files] read`](files.md#read). A `.sk8r` whose header claims more is refused by every command, as damaged.",
+    doc: "The largest program that `skate build` writes, measured before the\n`.sk8r` is compressed. Embedded files make up most of a large one. At\nmost `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the\nsize it was built with.",
+    details: "A program larger than this isn't built, and the error gives the size it needs and the line to write. The `.sk8r`'s header records the size, and isn't compressed, so a server knows how much to unpack before it starts. When you run a `.sk8r`, you already trust its code, so trusting the size it was built with adds no risk. [`skate check app.sk8r`](../check.md#built) reads the size in the same way.\n\n**No setting goes past `'4GB'`** (E0703). A server holds the whole program in memory, unpacked, so keep files that large on the disk, and open them through [`[files] read`](files.md#read). If a `.sk8r`'s header claims more, every command refuses the file as damaged.",
 };
 
 /// `[network] destinations`: every outbound connection, an HTTP request
@@ -397,8 +397,8 @@ pub(crate) const DESTINATIONS: Setting = Setting {
     kind: Kind::Destinations,
     default: Some("[]"),
     development: None,
-    doc: "Where the program may connect, each a scheme, host and optional port:\n`'https://api.stripe.com'`, `'http://localhost:4010'`,\n`'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`\nallows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'`\nany public HTTPS host (never a private address). With none, the\nprogram connects nowhere. A profile's list adds to this one.",
-    details: "HTTP and databases alike go through it. It was `[http] destinations`, which is now an error whose fix moves the line; `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). What the program sees when a destination isn't listed is on [*Network*](../grants.md#network).",
+    doc: "Where the program may connect, each a scheme, a host, and an optional\nport: `'https://api.stripe.com'`, `'http://localhost:4010'`,\n`'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`\nallows every subdomain (`'https://*.amazonaws.com'`), and\n`'https://*'` allows any public HTTPS host (never a private address).\nWith none, the program connects nowhere. A profile's list adds to this\none.",
+    details: "This list applies to HTTP and databases alike. It was `[http] destinations`, which is now an error whose fix moves the line. `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). [*Network*](../grants.md#network) says what the program sees when a destination isn't listed.",
 };
 
 /// `[files] read`: files and folders the program may read while it runs.
@@ -407,7 +407,7 @@ pub(crate) const READ: Setting = Setting {
     kind: Kind::Files,
     default: Some("[]"),
     development: None,
-    doc: "Files and folders the program may read: `'templates/'`,\n`'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened\nfor reading only, and never created. A profile's list adds to this one.",
+    doc: "Files and folders the program may read: `'templates/'`,\n`'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened\nfor reading only, and never created. A profile's list adds to this\none.",
     details: "",
 };
 
@@ -418,7 +418,7 @@ pub(crate) const WRITE: Setting = Setting {
     kind: Kind::Files,
     default: Some("[]"),
     development: None,
-    doc: "Files and folders the program may read, create, change and delete:\n`'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's\nown files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds\nto this one.",
+    doc: "Files and folders the program may read, create, change, and delete:\n`'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's\nown files beside it (`-journal`, `-wal`, `-shm`). A profile's list\nadds to this one.",
     details: "",
 };
 
@@ -429,8 +429,8 @@ pub(crate) const RUN: Setting = Setting {
     kind: Kind::Commands,
     default: Some("[]"),
     development: None,
-    doc: "Programs the program may run, each a bare name (`'git'`), found on\n`PATH` once as the server starts and never looked up again, or an\nabsolute path (`'/usr/bin/convert'`). `Command.configure` must be given\nexactly an entry. No patterns, `~` or `..`. A listed program that\nisn't found refuses the start. A profile's list adds to this one.",
-    details: "What a listed program may then do, and what the program sees when one isn't listed, is on [*Commands*](../grants.md#commands).",
+    doc: "Programs that this program may run. Each is a bare name (`'git'`),\nwhich the server finds on `PATH` once as it starts and never looks up\nagain, or an absolute path (`'/usr/bin/convert'`). `Command.configure`\nmust be given exactly an entry. No patterns, `~`, or `..`. If a listed\nprogram isn't found, the server refuses to start. A profile's list\nadds to this one.",
+    details: "[*Commands*](../grants.md#commands) says what a listed program may then do, and what this program sees when one isn't listed.",
 };
 
 /// `[profiles.<name>.commands] maximum`: how many programs may run at
@@ -440,7 +440,7 @@ pub(crate) const COMMANDS_MAXIMUM: Setting = Setting {
     kind: Kind::Count,
     default: Some("4"),
     development: None,
-    doc: "How many programs may run at once in this process. One more is a\n`StartError` at once, without waiting.",
+    doc: "How many programs may run at once in this process. Starting one more\nis a `StartError` at once, without waiting.",
     details: "",
 };
 
@@ -452,8 +452,8 @@ pub(crate) const TRUSTED_ORIGINS: Setting = Setting {
     kind: Kind::Origins,
     default: Some("[]"),
     development: None,
-    doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there), each as the browser names it in\n`Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.\nEvery other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is\nrefused with 403. A profile's list adds to this one.",
-    details: "*Origin* is the web's word here: who may call you, where a [destination](network.md#destinations) is where you may call. A profile's list adds to the top-level one, as its destinations do: `[profiles.development.http] trustedOrigins = ['http://localhost:5173']` lets a development server's pages send them too.",
+    doc: "Other sites whose pages may send this program requests that change\nsomething (a `POST` from a form there). Write each as the browser\nnames it in `Origin`: `'https://admin.example.com'`,\n`'http://localhost:5173'`. Every other cross-origin request except a\n`GET`, `HEAD`, or `OPTIONS` is refused with 403. A profile's list adds\nto this one.",
+    details: "*Origin* is the web's word here. An origin says who may call you, and a [destination](network.md#destinations) says where you may call. A profile's list adds to the top-level one, as its destinations do: `[profiles.development.http] trustedOrigins = ['http://localhost:5173']` lets a development server's pages send such requests too.",
 };
 
 /// `[html] resourceOrigins`: other sites a page may load as its own
@@ -464,8 +464,8 @@ pub(crate) const RESOURCE_ORIGINS: Setting = Setting {
     kind: Kind::Origins,
     default: Some("[]"),
     development: None,
-    doc: "Other sites a page may load scripts, stylesheets, frames and other\nresources from, each an `https` origin: `'https://cdn.example.com'`.\n`ResourceUrl.fromString` accepts an `https` URL on one, and a path on\nthis site; a template's `<script src>` and the like take only a\n`ResourceUrl`. A profile's list adds to this one.",
-    details: "Each is an exact origin, a host and a port as a browser compares them, with no wildcards: a script from a site runs as this one, so each site a page loads from is named. Only `https` is accepted, since a page loading over `http` can be changed on the way. A profile's list adds to the top-level one: `[profiles.development.html] resourceOrigins = ['https://localhost:5173']` lets a development server's pages load from a local build server. What a page may load is on [`@skate.html`](../../std/html.md#resource-urls).",
+    doc: "Other sites a page may load scripts, stylesheets, frames, and other\nresources from, each an `https` origin: `'https://cdn.example.com'`.\n`ResourceUrl.fromString` accepts an `https` URL on one of them, and a\npath on this site. A template's `<script src>` and the like take only\na `ResourceUrl`. A profile's list adds to this one.",
+    details: "Each entry is an exact origin, a host and a port as a browser compares them, with no wildcards. A script from another site runs as if it were this site's own, so you must name each site that a page loads from. Only `https` is accepted, because someone on the way can change a page's resources that load over `http`. A profile's list adds to the top-level one: `[profiles.development.html] resourceOrigins = ['https://localhost:5173']` lets a development server's pages load from a local build server. [`@skate.html`](../../std/html.md#resource-urls) says what a page may load.",
 };
 
 /// `[http] hosts`: the names a request may be sent to. A profile's list
@@ -475,8 +475,8 @@ pub(crate) const HOSTS: Setting = Setting {
     kind: Kind::Hosts,
     default: Some("[]"),
     development: None,
-    doc: "The host names this program answers to, as a browser sends them in\n`Host`, without the port: `'example.com'`, `'www.example.com'`, or\n`'*.example.com'` for every subdomain. A request for any other host is\nanswered with 421 Misdirected Request. `skate serve` refuses to start\nthe `production` profile, or one you declare, with none listed. A\nprofile's list adds to this one.",
-    details: "`request.url` is built from the host a request names, so without this list a client could choose it: a password-reset link mailed from `request.url` would point wherever the client said (and a rebound DNS name could reach the server as another site). Behind a [trusted proxy](#trustedProxies), the host checked is the one the proxy forwards (`x-forwarded-host`, or `host=` in `forwarded`), if it sends one, and otherwise `Host`, so either have the proxy forward the client's or list the name it sends. A name is compared without regard to case; `'*.example.com'` covers `a.example.com` and `a.b.example.com` but not `example.com`, as in [`destinations`](network.md#destinations). The `development` profile lists `'localhost'`, `'127.0.0.1'` and `'[::1]'` unless it writes its own.\n\n**Refused** (E0703): a scheme, a port, a path, a `*` anywhere but a leading `*.`, and an empty entry.",
+    doc: "The host names this program answers to, as a browser sends them in\n`Host`, without the port: `'example.com'`, `'www.example.com'`, or\n`'*.example.com'` for every subdomain. A request for any other host is\nanswered with 421 Misdirected Request. If none is listed, `skate\nserve` refuses to start the `production` profile, or one you declare.\nA profile's list adds to this one.",
+    details: "Skate builds `request.url` from the host that a request names, so without this list a client could choose that host. If you mailed a password-reset link made from `request.url`, the link would point wherever the client said. A rebound DNS name could also reach the server as another site.\n\nBehind a [trusted proxy](#trustedProxies), the server checks the host that the proxy forwards (`x-forwarded-host`, or `host=` in `forwarded`), if the proxy sends one, and otherwise `Host`. So either have the proxy forward the client's host, or list the name that the proxy sends.\n\nA name is compared without regard to case. `'*.example.com'` covers `a.example.com` and `a.b.example.com` but not `example.com`, as in [`destinations`](network.md#destinations). The `development` profile lists `'localhost'`, `'127.0.0.1'`, and `'[::1]'` unless it writes its own.\n\n**Refused** (E0703): a scheme, a port, a path, a `*` anywhere but a leading `*.`, and an empty entry.",
 };
 
 /// `[profiles.<name>.http] hosts`: [`HOSTS`], with the names a
@@ -494,8 +494,8 @@ pub(crate) const TRUSTED_PROXIES: Setting = Setting {
     kind: Kind::Proxies,
     default: Some("[]"),
     development: None,
-    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. A request from one of them\nhas its client read from `forwardedHeader`, right to left, skipping the\nproxies, and its scheme is `scheme`. From any other peer the header is\nignored, since anyone can write it: the client is the peer, and none\nover a Unix socket. Needs `forwardedHeader` and `scheme`.",
-    details: "With [`forwardedHeader`](#forwardedHeader), it says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). All three are per profile only, because the proxies in front of a server are a deployment's: written under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.\n\n`skate.toml` refuses, with the entry to write instead, anything that isn't an address, a range or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`), and **`0.0.0.0/0` and `::/0`**, which would let anyone name the client (E0703); and `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without it (E0768), with the line to add.",
+    doc: "The proxies in front of this server, such as nginx: addresses\n(`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever\nconnects to the server's own Unix socket. When a request comes from\none of them, the server reads its client from `forwardedHeader`, right\nto left, skipping the proxies, and its scheme is `scheme`. From any\nother peer, the server ignores the header, because anyone can write\nit: the client is the peer, and over a Unix socket there is none.\nNeeds `forwardedHeader` and `scheme`.",
+    details: "With [`forwardedHeader`](#forwardedHeader), this setting says which proxies may name the client, and in which header ([*The client's address*](../../std/http.md#client-address)). `trustedProxies`, `forwardedHeader`, and `scheme` are per profile only, because each deployment has its own proxies in front of the server. Under the top-level `[http]`, each is refused (E0704). A reload applies a change to any of them.\n\nSkate refuses these, and gives the entry to write instead (E0703):\n\n- anything that isn't an address, a range, or `'unix'` (`localhost`, a port, brackets, `10.1.2.3/8` with bits past its length, `::ffff:10.0.0.1`);\n- **`0.0.0.0/0` and `::/0`**, which would let anyone name the client.\n\nIt also refuses `trustedProxies` without `forwardedHeader` and `scheme`, or either of those without `trustedProxies` (E0768), and gives the line to add.",
 };
 
 /// `[profiles.<name>.http] forwardedHeader`: the one header the trusted
@@ -505,7 +505,7 @@ pub(crate) const FORWARDED_HEADER: Setting = Setting {
     kind: Kind::ForwardedHeader,
     default: None,
     development: None,
-    doc: "The header `trustedProxies` set to name the client: `'x-forwarded-for'`\n(nginx, HAProxy, most load balancers) or `'forwarded'` (RFC 7239's\n`for=`). Only this one is read, since trusting both would let a client\nsend the one the proxy doesn't overwrite. Required with\n`trustedProxies`, and has no default.",
+    doc: "The header that the `trustedProxies` set to name the client:\n`'x-forwarded-for'` (nginx, HAProxy, most load balancers) or\n`'forwarded'` (RFC 7239's `for=`). The server reads only this one. If\nit trusted both, a client could send the one that the proxy doesn't\noverwrite. Required with `trustedProxies`, and has no default.",
     details: "",
 };
 
@@ -516,8 +516,8 @@ pub(crate) const SCHEME: Setting = Setting {
     kind: Kind::Scheme,
     default: None,
     development: None,
-    doc: "How clients reach the proxies in `trustedProxies`, `'https'` or\n`'http'`: a request through one of them has this scheme in\n`request.url`. No header is read for it, since nothing shows who\nwrote one. Without a trusted proxy, the scheme is the connection's.\nRequired with `trustedProxies`, and has no default.",
-    details: "`x-forwarded-proto` and `forwarded`'s `proto=` are never read: a proxy passes a client's own `x-forwarded-proto` through unless it's told to replace it, and a site whose proxy sent none would look like `http`, breaking its links and the check of a request's origin. The deployment knows what its clients are told, as it does for [`hosts`](#hosts). One proxy serving both `http` and `https` to one app can't be described: have the proxy redirect `http` to `https` instead.",
+    doc: "How clients reach the proxies in `trustedProxies`, `'https'` or\n`'http'`. A request through one of them has this scheme in\n`request.url`. The server reads no header for it, because nothing\nshows who wrote one. Without a trusted proxy, the scheme is the\nconnection's. Required with `trustedProxies`, and has no default.",
+    details: "The server never reads `x-forwarded-proto` or `forwarded`'s `proto=`. A proxy passes a client's own `x-forwarded-proto` through unless it's told to replace it. If the proxy sent none, the site would look like `http`, which would break its links and the check of a request's origin. The deployment knows what its clients are told, as it does for [`hosts`](#hosts). You can't describe one proxy that serves both `http` and `https` to one app. Have the proxy redirect `http` to `https` instead.",
 };
 
 /// `[http] blockedCidrs`: clients refused before the program sees
@@ -527,8 +527,8 @@ pub(crate) const BLOCKED_CIDRS: Setting = Setting {
     kind: Kind::Blocked,
     default: Some("[]"),
     development: None,
-    doc: "Clients answered 403 Forbidden before the program sees them, each\nentry a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one\naddress as `'203.0.113.7/32'`. Each request's client is read as\n`request.clientAddress` is, behind `trustedProxies`. A profile's list\nadds to this one.",
-    details: "The refusal is logged, with the client, as the server's other refusals before `onRequest` are ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change. For blocking that ends by itself, after too many failed sign-ins say, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)): this list is for the addresses a person decided to refuse, and a comment beside each can say why and since when.\n\nEach entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703): **a bare address**, since an entry is a CIDR: one IPv4 address is written with `/32`; for a bare IPv6 address the fix offers its `/64`, since a client is usually given the whole `/64` and can move to the next address at will, and one address is written with `/128`. Also refused: anything that isn't a CIDR (with the entry to write instead), bits set past its length, an IPv4-mapped address (`::ffff:192.0.2.1`, which the server reads as IPv4), **`0.0.0.0/0` and `::/0`**, which would refuse everyone, and a range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`), which would refuse every client behind the proxy, or the proxy itself.",
+    doc: "Clients that the server answers with 403 Forbidden before the program\nsees them. Each entry is a CIDR: `'198.51.100.0/24'`,\n`'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'`. The server\nreads each request's client as `request.clientAddress` is read, behind\n`trustedProxies`. A profile's list adds to this one.",
+    details: "The server logs the refusal, with the client, like its other refusals before `onRequest` ([*Blocked clients*](../request-lifecycle.md#blocked-clients)). A reload applies a change.\n\nThis list is for the addresses that a person decided to refuse. In a comment beside each one, you can say why and since when. If a block should end by itself, for example after too many failed sign-ins, use a rate limit in the program instead ([`@skate.ratelimit`](../../std/ratelimit.md)).\n\nEach entry is read as [`Cidr.parse`](../../std/network.md#ip-ranges) reads one. **Refused** (E0703):\n\n- **A bare address**, because an entry is a CIDR. Write one IPv4 address with `/32`, and one IPv6 address with `/128`. For a bare IPv6 address, the fix offers its `/64`, because a client is usually given the whole `/64` and can move to the next address at will.\n- Anything else that isn't a CIDR (with the entry to write instead), or that has bits set past its length.\n- An IPv4-mapped address (`::ffff:192.0.2.1`), which the server reads as IPv4.\n- **`0.0.0.0/0` and `::/0`**, which would refuse everyone.\n- A range that holds a trusted proxy or this machine's loopback address (`127.0.0.1`, `::1`). It would refuse every client behind the proxy, or the proxy itself.",
 };
 
 /// A profile's settings outside any section: `[profiles.production]
@@ -539,7 +539,7 @@ pub(crate) const PROFILE_SETTINGS: &[Setting] = &[WORKING_DIRECTORY];
 /// section. Its sections are [`PROFILE_SECTIONS`].
 pub(crate) const PROFILE: Section = Section {
     name: "profiles",
-    doc: "How the program runs differs by deployment, so the rest is set per\nprofile. `skate serve --profile <name>` picks one, and `production` is\nthe default; `development` adds detailed error pages. You may declare\nmore (`[profiles.qa.server]` and so on), and a profile you declare must\nset every setting itself: only these two have defaults.",
+    doc: "How the program runs differs by deployment, so you set the rest per\nprofile. `skate serve --profile <name>` picks one, and `production` is\nthe default. `development` adds detailed error pages. You may declare\nmore (`[profiles.qa.server]` and so on). A profile you declare must\nset every setting itself, because only these two have defaults.",
     details: "",
     settings: PROFILE_SETTINGS,
 };
@@ -548,7 +548,7 @@ pub(crate) const PROFILE: Section = Section {
 /// are the app's, so the schema lists none.
 pub(crate) const PARAMETERS: Section = Section {
     name: "parameters",
-    doc: "The app's own values for this profile, which it reads with\n`ProfileParameters.decode(Parameters, ProfileParameters.read())` from\n`@skate.process`. Each profile lists its own, and `skate check` reads\nevery profile's against the type. This file is committed, so a\nsecret goes in an environment variable instead.",
+    doc: "The app's own values for this profile. The app reads them with\n`ProfileParameters.decode(Parameters, ProfileParameters.read())` from\n`@skate.process`. Each profile lists its own, and `skate check` reads\nevery profile's against the type. This file is committed, so put a\nsecret in an environment variable instead.",
     details: "",
     settings: &[],
 };
@@ -557,7 +557,7 @@ pub(crate) const PARAMETERS: Section = Section {
 /// sections are [`SCRIPT_SECTIONS`].
 pub(crate) const SCRIPT: Section = Section {
     name: SCRIPTS,
-    doc: "A script `skate run` knows by name (`skate run prune`), built into the\n`.sk8r` with the app. Its grants add to the program's for that script\nonly, from its `main` on: its top level needs none. A script that\nisn't declared still runs from a checkout, by its path, with the\nprogram's grants.",
+    doc: "A script that `skate run` knows by name (`skate run prune`), built\ninto the `.sk8r` with the app. Its grants add to the program's for\nthat script only, from its `main` on: its top level needs none. A\nscript that isn't declared still runs from a checkout, by its path,\nwith the program's grants.",
     details: "",
     settings: &[SCRIPT_ENTRYPOINT],
 };
@@ -591,8 +591,8 @@ pub(crate) const WORKING_DIRECTORY: Setting = Setting {
     kind: Kind::Directory,
     default: None,
     development: None,
-    doc: "The folder that relative paths the program opens while it runs start\nfrom, such as the file in `'sqlite:guestbook.sqlite'`: absolute, or\nrelative to the default. The default is the folder holding this file,\nor the folder holding the `.sk8r` when running one that `skate build`\nwrote; never the directory the server was started in. `~` isn't\nexpanded, so it's refused. A folder that isn't there stops\n`skate serve` and `skate test` from starting. Paths in `embedFile`\ndon't use it: they're read when the program is compiled, from the\nfolder holding this file.",
-    details: "Relative [`[files]`](files.md) entries start at it too, but it isn't granted by being it, and a path written here needs no entry.",
+    doc: "The folder where relative paths start when the program opens them\nwhile it runs, such as the file in `'sqlite:guestbook.sqlite'`. It's\nabsolute, or relative to the default. The default is the folder that\nholds this file, or the folder that holds the `.sk8r` when you run one\nthat `skate build` wrote. It's never the directory the server was\nstarted in. `~` isn't expanded, so it's refused. If the folder isn't\nthere, `skate serve` and `skate test` don't start. Paths in\n`embedFile` don't use it: they're read when the program is compiled,\nfrom the folder that holds this file.",
+    details: "Relative [`[files]`](files.md) entries start at this folder too. Naming a folder here doesn't let the program open the files in it, and the path you write here needs no entry.",
 };
 
 /// The sections of a profile: how one deployment runs.
@@ -615,8 +615,8 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Workers,
                 default: None,
                 development: None,
-                doc: "How many requests run at once, each on its own worker thread: a number,\nor `{ minimum = 2, maximum = 16 }` to start with the minimum and add\nworkers while requests are waiting. The default is the number of CPU\ncores. Raise it when requests spend most of their time waiting on a\ndatabase or another site.",
-                details: "**A worker runs one request at a time, and waits with it**: while the request waits on a database, Redis or another site, its worker does nothing else. The default suits requests that spend their time computing. When they spend most of it waiting, as they do with the database on another machine, set about **the cores × (a request's whole time ÷ its time computing)**: on 24 cores, a request of 1ms of Skate and three queries of 1ms each takes 4ms, 1ms of it computing, so it wants about 24 × 4 ÷ 1 = 96 workers. At the default of 24, all 24 are busy while only a quarter of the cores are. [*Choose how many workers to run*](../../guides/choose-the-workers.md) says how to measure the two times, and how many database connections the workers need.\n\n**What a worker costs:**\n\n- **Idle**, its thread: a stack of 16MB of address space, of which only what it uses takes memory; and its own copy of each top-level constant it has read, made on the first request there to read it. [`limits.shared`](limits.md#shared) counts those copies for every worker the server may have (`maximum`, for a range), `bytes` (such as an embedded file's) once for them all, so more workers can take a server over it: it refuses to start (E0720), naming the fixes. A worker holds no request's values between requests.\n- **Running a request**, up to [`limits.memory`](limits.md#memory) more for the request's Skate values, so the workers × `limits.memory` is the most the requests can hold at once: 96 × 128MB is 12GB, though most requests use far less.\n- **Open files**: 4 for each worker it may have, for a SQLite file and the files beside it or a connection to a database server, in what the server checks it may open as it starts (E0735, beside [`connections.maximum`](#connections.maximum)).\n\nWorkers above `minimum` stop after 10 seconds with nothing to do.",
+                doc: "How many requests run at once, each on its own worker thread. Write a\nnumber, or `{ minimum = 2, maximum = 16 }` to start with the minimum\nand add workers while requests are waiting. The default is the number\nof CPU cores. Raise it when requests spend most of their time waiting\non a database or another site.",
+                details: "**A worker runs one request at a time, and waits with it**: while the request waits on a database, Redis, or another site, its worker does nothing else. The default suits requests that spend their time computing.\n\nWhen requests spend most of their time waiting, as they do with the database on another machine, set about **the cores × (a request's whole time ÷ its time computing)**. For example, on 24 cores, a request of 1ms of Skate and three queries of 1ms each takes 4ms, and computes for 1ms of it. It needs about 24 × 4 ÷ 1 = 96 workers. At the default of 24, all 24 are busy while only a quarter of the cores are. [*Choose how many workers to run*](../../guides/choose-the-workers.md) says how to measure the two times, and how many database connections the workers need.\n\n**What a worker costs:**\n\n- **When it's idle**, a worker costs its thread and its constants. The thread has a stack of 16MB of address space, of which only what it uses takes memory. The worker also has its own copy of each top-level constant it has read, made on the first request there to read it. It holds no request's values between requests.\n\n  [`limits.shared`](limits.md#shared) counts those copies for every worker the server may have (`maximum`, for a range), and counts `bytes` (such as an embedded file's) once for them all. More workers can therefore take a server over that limit. It then refuses to start (E0720), and names the fixes.\n- **When it runs a request**, a worker costs up to [`limits.memory`](limits.md#memory) more, for the request's Skate values. So the workers × `limits.memory` is the most that the requests can hold at once: 96 × 128MB is 12GB, though most requests use far less.\n- **Open files**: 4 for each worker the server may have, for a SQLite file and the files beside it, or for a connection to a database server. The server counts them when it checks, as it starts, how many files it may open (E0735, beside [`connections.maximum`](#connections.maximum)).\n\nWorkers above `minimum` stop after 10 seconds with nothing to do.",
             },
             Setting {
                 name: "queue",
@@ -632,21 +632,21 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("{ maximum = 1024, stall = '30s' }"),
                 development: None,
                 doc: "The connections clients hold open.",
-                details: "A WebSocket or an event stream isn't one of them once the server holds it: those have their own maxima, [`websockets.maximum`](websockets.md#maximum) and [`eventStreams.maximum`](event-streams.md#maximum), and an event stream's connection closes when its stream ends. `stall` is the only limit on how long the server waits to write: a client that stops reading a response, an event stream or a WebSocket's messages is given up on after it. TCP keepalive is on for every connection, so one whose client vanished without closing it is found.",
+                details: "A WebSocket or an event stream doesn't count here once the server holds it. Those have their own maximums, [`websockets.maximum`](websockets.md#maximum) and [`eventStreams.maximum`](event-streams.md#maximum). An event stream's connection closes when its stream ends.\n\n`stall` is the only limit on how long the server waits to write. If a client stops reading a response, an event stream, or a WebSocket's messages for that long, the server closes its connection. TCP keepalive is on for every connection, so the server finds one whose client vanished without closing it.",
             },
             Setting {
                 name: "shutdown_timeout",
                 kind: Kind::Duration,
                 default: Some("'30s'"),
                 development: None,
-                doc: "On shutdown, how long to let running and waiting requests finish\nbefore stopping anyway.",
+                doc: "On shutdown, how long the server lets running and waiting requests\nfinish before it stops anyway.",
                 details: "",
             },
         ],
     },
     Section {
         name: "limits",
-        doc: "What the program may use. A request over its time or memory is stopped\nwith an error (500), or for the body refused (413); a server whose\nconstants would take more than `shared` doesn't start.",
+        doc: "What the program may use. A request over its time or memory is stopped\nwith an error (500), and one with too large a body is refused (413). A\nserver whose constants would take more than `shared` doesn't start.",
         details: "",
         settings: &[
             Setting {
@@ -655,7 +655,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'30s'"),
                 development: None,
                 doc: "Wall-clock time for running the request: one value, or\n`{ default = '30s', maximum = '2m' }` to let a request raise its own\nup to `maximum` with `setLimits`.",
-                details: "One value is both the default and the maximum, so no request may raise it, and a `setLimits` asking for more panics. With a table, each request starts with `default`, and [`setLimits`](../../std/process.md#setLimits) may raise it as far as `maximum`, counted from when the request started; lowering it is always allowed. `maximum` must be at least `default` (E0703). The server waits `server.queue.wait` + `maximum` + 5 seconds for a request before it gives up on its worker, so a raised `maximum` makes a stuck worker take that much longer to be replaced.",
+                details: "One value is both the default and the maximum, so no request may raise it, and a `setLimits` that asks for more panics. With a table, each request starts with `default`. [`setLimits`](../../std/process.md#setLimits) may raise it as far as `maximum`, counted from when the request started, and may always lower it. `maximum` must be at least `default` (E0703).\n\nThe server waits `server.queue.wait` + `maximum` + 5 seconds for a request before it gives up on its worker. If you raise `maximum`, a stuck worker takes that much longer to be replaced.",
             },
             Setting {
                 name: "memory",
@@ -663,22 +663,22 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 default: Some("'128MB'"),
                 development: None,
                 doc: "Memory for the request's Skate values (not the whole process's): one\nvalue, or `{ default = '128MB', maximum = '512MB' }` to let a request\nraise its own up to `maximum` with `setLimits`.",
-                details: "One value is both the default and the maximum, as for [`time`](#time). A request's [`body`](#body) counts under `default`, since it's charged before any code could raise the limit. At most, every worker may hold a request at `maximum` at once: plan the machine's memory as `server.workers`' most × `maximum`, beside [`shared`](#shared).",
+                details: "One value is both the default and the maximum, as for [`time`](#time). A request's [`body`](#body) counts under `default`, because it's charged before any code could raise the limit. At most, every worker may hold a request at `maximum` at once. To plan the machine's memory, allow `server.workers`' most × `maximum`, beside [`shared`](#shared).",
             },
             Setting {
                 name: "shared",
                 kind: Kind::Size,
                 default: Some("'256MB'"),
                 development: None,
-                doc: "Memory for the top-level constants, which every request shares instead\nof counting them under `memory`: each worker keeps its own copy, and\n`bytes` (such as an embedded file's) are kept once for all of them.\nChecked as the server starts, which refuses to if they'd take more.",
-                details: "Computing them, as the server starts and on each reload, may take as much as `shared`, or 512MB if that's more, and 60 seconds whatever [`time`](#time) says: a load that goes past either stops the server starting, and a load that needs more memory needs a larger `shared`.",
+                doc: "Memory for the top-level constants, which every request shares and\nwhich don't count under `memory`. Each worker keeps its own copy, and\n`bytes` (such as an embedded file's) are kept once for all of them.\nThe server checks this as it starts, and refuses to start if the\nconstants would take more.",
+                details: "As the server starts and on each reload, computing the constants may take as much memory as `shared`, or 512MB if that's more. It may take 60 seconds, whatever [`time`](#time) says. If a load goes past either limit, the server doesn't start. If a load needs more memory, raise `shared`.",
             },
             Setting {
                 name: "body",
                 kind: Kind::Size,
                 default: Some("'8MB'"),
                 development: None,
-                doc: "The largest request body accepted. A larger one is answered with 413\nContent Too Large, before any of it is read when its `Content-Length`\nsays so. A body is counted under `memory` too, so it can't be more\nthan `memory` (its `default`), nor than `bodies`.",
+                doc: "The largest request body accepted. A larger one is answered with 413\nContent Too Large, before any of it is read when its `Content-Length`\nsays so. A body counts under `memory` too, so this can't be more than\n`memory` (its `default`), or more than `bodies`.",
                 details: "",
             },
             Setting {
@@ -686,23 +686,23 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'256MB'"),
                 development: None,
-                doc: "Memory for the bodies of every request at once, those arriving and\nthose waiting or running. A request whose body doesn't fit in what's\nleft is answered with 503 Service Unavailable and `Retry-After`. At\nleast `body`.",
-                details: "Space is set aside from a body's `Content-Length` before it's read, or as a body without one arrives, and given back when the request is answered. It bounds what clients sending bodies at once can make the server hold, which `body` alone doesn't: a thousand connections each sending 8MB would be 8GB.",
+                doc: "Memory for the bodies of every request at once: those arriving, and\nthose waiting or running. If a request's body doesn't fit in what's\nleft, the server answers with 503 Service Unavailable and\n`Retry-After`. At least `body`.",
+                details: "The server sets the space aside from a body's `Content-Length` before it reads the body, or as a body without one arrives. It gives the space back when it answers the request. This limits what the server holds when many clients send bodies at once, which `body` alone doesn't: a thousand connections that each send 8MB would be 8GB.",
             },
             Setting {
                 name: "minimumUploadPerSecond",
                 kind: Kind::Size,
                 default: Some("'8KB'"),
                 development: None,
-                doc: "How fast a request's body must arrive, on average, once it has been\narriving for 30 seconds. A slower one is answered with 408 Request\nTimeout and its connection closed.",
-                details: "An upload is the request's [`body`](#body), which counts under [`bodies`](#bodies) while it arrives. Up to 30 seconds in, any speed is accepted, so a body of up to 240KB at the default is never checked; past that, a body must have arrived at this many bytes for each second since it began. The slowest body accepted takes `body` divided by this, and 30 seconds more: about 17 minutes for an 8MB body at the defaults. It applies only while a body is arriving, so never to a `GET`, and never to a response, which [`server.connections.stall`](server.md#connections.stall) covers. The time a body takes to arrive doesn't count under [`time`](#time), which is for running the request.",
+                doc: "How fast a request's body must arrive, on average, once it has been\narriving for 30 seconds. The server answers a slower one with 408\nRequest Timeout, and closes its connection.",
+                details: "An upload is the request's [`body`](#body), which counts under [`bodies`](#bodies) while it arrives. For the first 30 seconds, any speed is accepted, so at the default a body of up to 240KB is never checked. After that, a body must have arrived at this many bytes for each second since it began. The slowest body accepted takes `body` divided by this, and 30 seconds more: about 17 minutes for an 8MB body at the defaults.\n\nThe limit applies only while a body is arriving. It never applies to a `GET`, or to a response, which [`server.connections.stall`](server.md#connections.stall) covers. The time a body takes to arrive doesn't count under [`time`](#time), which is for running the request.",
             },
         ],
     },
     Section {
         name: WEBSOCKETS,
-        doc: "WebSocket connections, which the server holds open on its own threads\nbetween messages, with no worker waiting on them. Read once, as the\nserver starts. At most they take `maximum` × (about 6KB + `state` +\n`buffer`): 278MB with these defaults, if every client were stalled at\nboth limits, and about 6MB when they're idle.",
-        details: "How the server speaks the protocol, and the check of open files it makes as it starts, are on [*Profiles and parameters*](../profiles.md). Accepting a connection and handling its messages is [*WebSockets*](../../std/http/websocket.md#websockets).",
+        doc: "WebSocket connections. The server holds them open on its own threads\nbetween messages, with no worker waiting on them. Read once, as the\nserver starts. At most they take `maximum` × (about 6KB + `state` +\n`buffer`). With these defaults, that's 278MB if every client were\nstalled at both limits, and about 6MB when they're idle.",
+        details: "[*Profiles and parameters*](../profiles.md) says how the server speaks the protocol, and how it checks open files as it starts. To accept a connection and handle its messages, read [*WebSockets*](../../std/http/websocket.md#websockets).",
         settings: &[
             Setting {
                 name: "maximum",
@@ -717,7 +717,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'64KB'"),
                 development: None,
-                doc: "The largest message a client may send, its fragments joined. The\nconnection is closed with 1009 (message too big) as soon as the\nfragment that passes it arrives, so it's never held whole.",
+                doc: "The largest message a client may send, its fragments joined. As soon\nas a fragment takes the message past this size, the server closes the\nconnection with 1009 (message too big), so it never holds the whole\nmessage.",
                 details: "",
             },
             Setting {
@@ -725,7 +725,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'16KB'"),
                 development: None,
-                doc: "The largest state a connection's handler may keep between messages,\nonce handlers are written in Skate. Over it, the connection is closed\nwith 1011 (internal error).",
+                doc: "The largest state a connection's handler may keep between messages,\nonce handlers are written in Skate. Over it, the server closes the\nconnection with 1011 (internal error).",
                 details: "",
             },
             Setting {
@@ -733,7 +733,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'256KB'"),
                 development: None,
-                doc: "How much may wait to be sent to one client that's reading slowly.\nPast it, the connection is closed with 1013 (try again later), rather\nthan messages dropped: a client that reconnects reads the current\nstate, and one that silently missed some would be wrong.",
+                doc: "How much may wait to be sent to one client that reads slowly. Past it,\nthe server closes the connection with 1013 (try again later), and\ndoesn't drop messages. A client that reconnects reads the current\nstate, but one that missed some messages without knowing would be\nwrong.",
                 details: "",
             },
             Setting {
@@ -741,14 +741,14 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Duration,
                 default: Some("'30s'"),
                 development: None,
-                doc: "How long a connection may be silent before the server pings it. With\nnothing from the client for as long again, it's taken to be gone and\nthe connection is closed.",
+                doc: "How long a connection may be silent before the server pings it. If\nnothing comes from the client for as long again, the server takes the\nclient to be gone and closes the connection.",
                 details: "",
             },
         ],
     },
     Section {
         name: EVENT_STREAMS,
-        doc: "Event streams (server-sent events, what a browser's `EventSource`\nreads), which the server holds open on its own threads with no worker\nwaiting on them, as it holds WebSockets. A stream's state is held to\n`websockets.state`. Read once, as the server starts. At most they take\n`maximum` × (about 6KB + `websockets.state` + `buffer`).",
+        doc: "Event streams (server-sent events, which a browser's `EventSource`\nreads). The server holds them open on its own threads, with no worker\nwaiting on them, as it holds WebSockets. `websockets.state` limits a\nstream's state. Read once, as the server starts. At most they take\n`maximum` × (about 6KB + `websockets.state` + `buffer`).",
         details: "",
         settings: &[
             Setting {
@@ -756,7 +756,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Count,
                 default: Some("1024"),
                 development: None,
-                doc: "How many may be open at once. One more is answered with 503 Service\nUnavailable. Each is an open file, counted with `websockets.maximum` in\nthe server's check as it starts that the process may open enough\n(`ulimit -n`).",
+                doc: "How many may be open at once. One more is answered with 503 Service\nUnavailable. Each is an open file. As the server starts, it counts\nthem with `websockets.maximum` when it checks that the process may\nopen enough (`ulimit -n`).",
                 details: "",
             },
             Setting {
@@ -764,7 +764,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'256KB'"),
                 development: None,
-                doc: "How much may wait to be sent to one client that's reading slowly.\nPast it, the stream is ended rather than messages dropped: the\nbrowser reconnects by itself and reads the current state.",
+                doc: "How much may wait to be sent to one client that reads slowly. Past it,\nthe server ends the stream, and doesn't drop messages. The browser\nreconnects by itself and reads the current state.",
                 details: "",
             },
             Setting {
@@ -772,7 +772,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Duration,
                 default: Some("'30s'"),
                 development: None,
-                doc: "How long a stream may go with nothing sent before the server sends a\ncomment line, which the browser ignores: a proxy doesn't close the\nstream as idle, and a client that has gone is found.",
+                doc: "How long a stream may go with nothing sent before the server sends a\ncomment line, which the browser ignores. This stops a proxy from\nclosing the stream as idle, and finds a client that has gone.",
                 details: "",
             },
         ],
@@ -787,7 +787,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Level,
                 default: Some("'info'"),
                 development: Some("'debug'"),
-                doc: "The least an entry may matter and still be written: `'debug'`,\n`'info'`, `'warning'` or `'error'`. The development profile keeps\neverything.",
+                doc: "The lowest level of entry that the log keeps: `'debug'`, `'info'`,\n`'warning'`, or `'error'`. The development profile keeps everything.",
                 details: "",
             },
             Setting {
@@ -795,7 +795,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Boolean,
                 default: Some("false"),
                 development: Some("true"),
-                doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`), and every WebSocket one as it opens and one as it ends. One\nanswered with 500 or above always does. Off in production, where a\nreverse proxy usually keeps the access log.",
+                doc: "Whether every request gets an entry when it's answered (`GET /entries\n200 3ms`), and every WebSocket gets one as it opens and one as it\nends. A request answered with 500 or above always gets one. Off in\nproduction, where a reverse proxy usually keeps the access log.",
                 details: "",
             },
         ],
@@ -809,13 +809,13 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
             kind: Kind::Count,
             default: Some("100000"),
             development: None,
-            doc: "How many timers may wait at once, across every `Timers` value. Setting\none more panics in the run that sets it. Each costs its key and its\ncontext, a few hundred bytes. Read as the server starts.",
+            doc: "How many timers may wait at once, across every `Timers` value. Setting\none more panics in the run that sets it. Each timer costs its key and\nits context, a few hundred bytes. Read as the server starts.",
             details: "",
         }],
     },
     Section {
         name: "subscriptions",
-        doc: "The channels the program subscribes to with `@skate.channel`. The server\nholds one connection per Redis server for them and always reads it;\neach message waits its turn in its channel's buffer. Read once, as the\nserver starts. At most they hold `maximum` × `buffer`, if every channel\nwere stalled at once.",
+        doc: "The channels the program subscribes to with `@skate.channel`. The\nserver holds one connection per Redis server for them, and always\nreads it. Each message waits its turn in its channel's buffer. Read\nonce, as the server starts. At most they hold `maximum` × `buffer`, if\nevery channel were stalled at once.",
         details: "",
         settings: &[
             Setting {
@@ -823,7 +823,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Count,
                 default: Some("10000"),
                 development: None,
-                doc: "How many channels may be subscribed at once in a process. One more\npanics in the run that subscribes, so a loop that subscribes per user\nand never unsubscribes fails loudly instead of growing.",
+                doc: "How many channels may be subscribed at once in a process. One more\npanics in the run that subscribes. So a loop that subscribes per user\nand never unsubscribes gives an error, and doesn't grow without limit.",
                 details: "",
             },
             Setting {
@@ -831,7 +831,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'64KB'"),
                 development: None,
-                doc: "The largest message delivered. A larger one isn't, and counts as\nlost: the channel's `onMissed` runs. Publish an id and let the handler\nread the rest, rather than raising this.",
+                doc: "The largest message delivered. A larger one isn't delivered, and\ncounts as lost: the channel's `onMissed` runs. Don't raise this for\nlarge messages. Publish an id, and let the handler read the rest.",
                 details: "",
             },
             Setting {
@@ -839,7 +839,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Size,
                 default: Some("'1MB'"),
                 development: None,
-                doc: "How much may wait for its turn on one channel while its handler runs\nfor the messages before. Past it, what's waiting is dropped and the\nchannel's `onMissed` runs next, rather than the server's connection\nbeing left unread.",
+                doc: "How much may wait for its turn on one channel while its handler runs\nfor the messages before. Past it, the server drops what's waiting, and\nthe channel's `onMissed` runs next. The server does this so that it\nnever leaves its connection unread.",
                 details: "",
             },
         ],
@@ -854,7 +854,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::File("/run/app/app.pid"),
                 default: None,
                 development: None,
-                doc: "The file holding the server's process id while it runs, written\nwhenever this is set, in the foreground too. The server keeps it\nlocked, so a second one with the same file refuses to start, and\nremoves it when it stops. `skate serve stop` and `skate serve status`\nfind the server through it.",
+                doc: "The file that holds the server's process id while it runs. The server\nwrites it whenever this is set, in the foreground too, and removes it\nwhen it stops. The server keeps the file locked, so a second server\nwith the same file refuses to start. `skate serve stop` and `skate\nserve status` find the server through it.",
                 details: "",
             },
             Setting {
@@ -862,7 +862,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::File("/var/log/app/app.log"),
                 default: None,
                 development: None,
-                doc: "Where a server started with `-d` writes its log, and anything else on\nits standard output and error, adding to the end. Made readable by its\nowner and group only. SIGUSR1 makes the server open it again, after\nlog rotation has moved it away. In the foreground the log stays on\nstandard error.",
+                doc: "Where a server started with `-d` writes its log, and anything else on\nits standard output and error, adding to the end. Only the file's\nowner and group can read it. After log rotation has moved the file\naway, SIGUSR1 makes the server open it again. In the foreground, the\nlog stays on standard error.",
                 details: "",
             },
             Setting {
@@ -870,7 +870,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Rotation,
                 default: None,
                 development: None,
-                doc: "How often a server started with `-d` starts a new `logFile`: `'1h'`,\n`'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'` or `'12h'`, or a whole number of\ndays (`'1d'`, `'7d'`). Boundaries are in UTC, counted from midnight:\n`'6h'` rotates at 00:00, 06:00, 12:00 and 18:00, `'1d'` at 00:00, and\n`'7d'` every seven days counted from 1 January 1970. The old file is\nrenamed for the period it holds, `app.log.2026-11-16` (hourly,\n`app.log.2026-11-16T09`), then compressed to `app.log.2026-11-16.gz`.\nNeeds `keepLogs`. Use this or logrotate, not both. Not set: the server\nnever rotates its log.",
+                doc: "How often a server started with `-d` starts a new `logFile`: `'1h'`,\n`'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'`, or `'12h'`, or a whole number\nof days (`'1d'`, `'7d'`). Boundaries are in UTC, counted from\nmidnight: `'6h'` rotates at 00:00, 06:00, 12:00, and 18:00, `'1d'` at\n00:00, and `'7d'` every seven days counted from 1 January 1970. The\nserver renames the old file for the period it holds,\n`app.log.2026-11-16` (hourly, `app.log.2026-11-16T09`), then\ncompresses it to `app.log.2026-11-16.gz`. Needs `keepLogs`. Use this\nor logrotate, not both. If this isn't set, the server never rotates\nits log.",
                 details: "",
             },
             Setting {
@@ -878,7 +878,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 kind: Kind::Count,
                 default: None,
                 development: None,
-                doc: "How many compressed logs `rotateLog` keeps beside `logFile`: older\nones are deleted after each rotation, and as the server starts.\nRequired with `rotateLog`.",
+                doc: "How many compressed logs `rotateLog` keeps beside `logFile`. The\nserver deletes older ones after each rotation, and as it starts.\nRequired with `rotateLog`.",
                 details: "",
             },
         ],
@@ -897,7 +897,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
     },
     Section {
         name: "http",
-        doc: "The host names this profile also answers to and the origins it also\ntrusts, added to the top-level `[http] hosts` and `trustedOrigins`,\nand the proxies in front of it.",
+        doc: "The host names this profile also answers to, the origins it also\ntrusts, and the proxies in front of it. The names and origins are\nadded to the top-level `[http] hosts` and `trustedOrigins`.",
         details: "",
         settings: &[
             PROFILE_HOSTS,

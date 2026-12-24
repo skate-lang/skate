@@ -6,13 +6,15 @@ Where the project's code is, and how large it may be built. The same in every pr
 
 ## skate {#skate}
 
-The oldest Skate version that runs the project, `MAJOR.MINOR`. An older Skate refuses it, saying which version it needs. Before 1.0, each minor version may change the language, so a project runs only on the minor version it names. Required: `skate check --write` adds this Skate's version to a file without one.
+The oldest Skate version that runs the project, `MAJOR.MINOR`. An older Skate refuses it, and says which version it needs. Before 1.0, each minor version may change the language, so a project runs only on the minor version it names. Required: `skate check --write` adds this Skate's version to a file without one.
 
-It names no patch release, which adds nothing a project can depend on. A file without it is refused (E0718), and the fix, which `skate check --write` applies, adds the running version. **Every command stops on it before reading any code** (`check`, `serve`, `test`, `build`, `package`), since an older Skate would otherwise fail somewhere in the middle on code it can't read: a Skate older than the version named refuses the project, saying which version to install (E0717), with no override and no download.
+It names no patch release, because a project can't depend on anything that a patch release adds. A file without it is refused (E0718). The fix, which `skate check --write` applies, adds the running version.
 
-A newer Skate runs a project written for an older one within the same major version, a promise that starts at 1.0. Before 1.0 the same error's fix moves the project to the running version (`skate check --write`, which says on a line of its own that it moved the project and to read that version's entry in `CHANGELOG.md`, then reports any code that has to change). The error, and `--write`'s line, also say what each version moved past changed that the move doesn't do by hand: **Skate 0.2 made `[files]` strict**, so a 0.1 project that opens files lists them ([`[files]`](files.md); E0719 gives the lines for a database file written in the code).
+**Every command stops on it before reading any code** (`check`, `serve`, `test`, `build`, `package`). Without this check, an older Skate would fail somewhere in the middle, on code it can't read. A Skate older than the version named refuses the project, and says which version to install (E0717). There's no override and no download.
 
-There's one per project, never per profile: the code is the same in every one. A package names its Skate the same way, and the lock records it; a package this Skate wouldn't run as a project is refused when the program loads. Checking a project's minimum against its dependencies' is **(later)**: before 1.0 they can only name the same minor version anyway. From 1.0, using standard-library API newer than the project's minimum will be an error **(later)**.
+A newer Skate runs a project written for an older one within the same major version. This promise starts at 1.0. Before 1.0, the same error's fix moves the project to the running version. `skate check --write` applies it, and then reports any code that has to change. On a line of its own, it says that it moved the project, and tells you to read that version's entry in `CHANGELOG.md`. The error, and `--write`'s line, also say what changed in each version moved past that the move doesn't do for you: **Skate 0.2 made `[files]` strict**, so a 0.1 project that opens files must list them ([`[files]`](files.md); E0719 gives the lines for a database file written in the code).
+
+There's one `skate` setting per project, never per profile, because the code is the same in every profile. A package names its Skate in the same way, and the lock records it. If this Skate wouldn't run a package as a project, it refuses the package when the program loads. Checking a project's minimum against its dependencies' is **(later)**: before 1.0, they can only name the same minor version anyway. From 1.0, using standard-library API newer than the project's minimum will be an error **(later)**.
 
 - **Value:** Text: a version, `MAJOR.MINOR`.
 - **Where:** `[project]`.
@@ -50,13 +52,13 @@ entrypoint = 'index.sk8'
 
 ## buildSize {#buildSize}
 
-The largest program `skate build` writes, measured before the `.sk8r` is compressed; embedded files make up most of a large one. At most `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size it was built with.
+The largest program that `skate build` writes, measured before the `.sk8r` is compressed. Embedded files make up most of a large one. At most `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size it was built with.
 
-A program larger than this isn't built, and the refusal gives the size it needs and the line to write. The size is recorded in the `.sk8r`'s header, which isn't compressed, so a server knows how much to unpack before it starts; running a `.sk8r` already trusts its code, so trusting the size it was built with adds no risk. [`skate check app.sk8r`](../check.md#built) reads it the same way.
+A program larger than this isn't built, and the error gives the size it needs and the line to write. The `.sk8r`'s header records the size, and isn't compressed, so a server knows how much to unpack before it starts. When you run a `.sk8r`, you already trust its code, so trusting the size it was built with adds no risk. [`skate check app.sk8r`](../check.md#built) reads the size in the same way.
 
-**No setting goes past `'4GB'`** (E0703): a server holds the whole program in memory, unpacked, so files that large belong on the disk, opened through [`[files] read`](files.md#read). A `.sk8r` whose header claims more is refused by every command, as damaged.
+**No setting goes past `'4GB'`** (E0703). A server holds the whole program in memory, unpacked, so keep files that large on the disk, and open them through [`[files] read`](files.md#read). If a `.sk8r`'s header claims more, every command refuses the file as damaged.
 
-- **Value:** Text: a whole number with its unit, `B`, `KB`, `MB` or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`.
+- **Value:** Text: a whole number with its unit, `B`, `KB`, `MB`, or `GB`, each 1024 of the one before: `'100B'`, `'512KB'`, `'128MB'`, `'1GB'`.
 - **Default:** `'256MB'`
 - **Where:** `[project]`.
 

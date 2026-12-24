@@ -2441,7 +2441,7 @@ fn the_reference_says_where_each_setting_goes_and_its_default() {
         "Where to listen: a TCP address (`'127.0.0.1:8080'`, `'0.0.0.0:80'`, `'[::1]:8080'`), ",
         "or a Unix socket (`'unix:/run/app.sock'`). Run behind a reverse proxy that handles TLS.\n\n",
         "A socket's path needs no [`[files]`](files.md) entry: the setting is the declaration.\n\n",
-        "- **Value:** Text: a TCP address, `'127.0.0.1:8080'`, `'0.0.0.0:80'` or `'[::1]:8080'`, ",
+        "- **Value:** Text: a TCP address, `'127.0.0.1:8080'`, `'0.0.0.0:80'`, or `'[::1]:8080'`, ",
         "or a Unix socket, `'unix:/run/app.sock'`.\n",
         "- **Default:** `'127.0.0.1:8080'`\n",
         "- **Where:** `[profiles.<name>.server]`. A profile you declare must set it (E0705).\n\n",

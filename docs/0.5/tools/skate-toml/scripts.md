@@ -1,6 +1,6 @@
 # [scripts]
 
-A script `skate run` knows by name (`skate run prune`), built into the `.sk8r` with the app. Its grants add to the program's for that script only, from its `main` on: its top level needs none. A script that isn't declared still runs from a checkout, by its path, with the program's grants.
+A script that `skate run` knows by name (`skate run prune`), built into the `.sk8r` with the app. Its grants add to the program's for that script only, from its `main` on: its top level needs none. A script that isn't declared still runs from a checkout, by its path, with the program's grants.
 
 Each script has its own table, `[scripts.<name>]`, named by what `skate run` is given: `[scripts.prune]` is `skate run prune`.
 
@@ -38,7 +38,7 @@ Its settings are those of [`[commands]`](commands.md): [`run`](commands.md#run).
 
 ## daemon {#daemon}
 
-`[scripts.<name>.daemon]`: Where `skate run -d` keeps this script's files, relative to the profile's `workingDirectory`. Without them, `-d` takes `--log` and `--pid-file`; with them, those flags are refused.
+`[scripts.<name>.daemon]`: Where `skate run -d` keeps this script's files, relative to the profile's `workingDirectory`. Without them, `-d` takes `--log` and `--pid-file`. With them, those flags are refused.
 
 ### daemon.logFile {#daemon.logFile}
 
@@ -57,7 +57,7 @@ logFile = '/var/log/app/prune.log'
 
 ### daemon.pidFile {#daemon.pidFile}
 
-The file holding the script's process id while it runs, locked, so a second launch is refused while the first runs.
+The file that holds the script's process id while it runs. It's locked, so a second launch is refused while the first runs.
 
 - **Value:** Text: a file, absolute or relative to the profile's [`workingDirectory`](profiles.md#workingDirectory).
 - **Where:** `[scripts.<name>.daemon]`.

@@ -12,10 +12,10 @@ expression: "text.replace(&skate, \"skate = '<current minor>'\")"
 [project]
 
 # The oldest Skate version that runs the project, `MAJOR.MINOR`. An
-# older Skate refuses it, saying which version it needs. Before 1.0,
-# each minor version may change the language, so a project runs only
-# on the minor version it names. Required: `skate check --write` adds
-# this Skate's version to a file without one.
+# older Skate refuses it, and says which version it needs. Before 1.0,
+# each minor version may change the language, so a project runs only on
+# the minor version it names. Required: `skate check --write` adds this
+# Skate's version to a file without one.
 skate = '<current minor>'
 
 # The folder of the project's `.sk8` files, relative to this file.
@@ -26,39 +26,41 @@ skate = '<current minor>'
 # `app`, the `Application` the server serves.
 # entrypoint = 'index.sk8'
 
-# The largest program `skate build` writes, measured before the `.sk8r`
-# is compressed; embedded files make up most of a large one. At most
-# `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the size
-# it was built with.
+# The largest program that `skate build` writes, measured before the
+# `.sk8r` is compressed. Embedded files make up most of a large one. At
+# most `'4GB'`. `skate serve` and `skate run` unpack a `.sk8r` up to the
+# size it was built with.
 # buildSize = '256MB'
 
 # Where the program may connect, for every profile: HTTP requests and
 # databases over the network.
 [network]
 
-# Where the program may connect, each a scheme, host and optional port:
-# `'https://api.stripe.com'`, `'http://localhost:4010'`,
+# Where the program may connect, each a scheme, a host, and an optional
+# port: `'https://api.stripe.com'`, `'http://localhost:4010'`,
 # `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`
-# allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'`
-# any public HTTPS host (never a private address). With none, the
-# program connects nowhere. A profile's list adds to this one.
+# allows every subdomain (`'https://*.amazonaws.com'`), and
+# `'https://*'` allows any public HTTPS host (never a private address).
+# With none, the program connects nowhere. A profile's list adds to this
+# one.
 # destinations = []
 
 # The files the program may open while it runs, for every profile. With
-# none, it opens no file at all. An entry ending in `/` is a folder and
-# everything in it; any other is one file. Relative entries start at
-# the profile's `workingDirectory`.
+# none, it opens no file at all. An entry that ends in `/` is a folder
+# and everything in it. Any other entry is one file. Relative entries
+# start at the profile's `workingDirectory`.
 [files]
 
 # Files and folders the program may read: `'templates/'`,
 # `'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened
-# for reading only, and never created. A profile's list adds to this one.
+# for reading only, and never created. A profile's list adds to this
+# one.
 # read = []
 
-# Files and folders the program may read, create, change and delete:
+# Files and folders the program may read, create, change, and delete:
 # `'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's
-# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds
-# to this one.
+# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list
+# adds to this one.
 # write = []
 
 # The host names the program answers to, and which other sites' pages
@@ -68,66 +70,69 @@ skate = '<current minor>'
 # The host names this program answers to, as a browser sends them in
 # `Host`, without the port: `'example.com'`, `'www.example.com'`, or
 # `'*.example.com'` for every subdomain. A request for any other host is
-# answered with 421 Misdirected Request. `skate serve` refuses to start
-# the `production` profile, or one you declare, with none listed. A
-# profile's list adds to this one.
+# answered with 421 Misdirected Request. If none is listed, `skate
+# serve` refuses to start the `production` profile, or one you declare.
+# A profile's list adds to this one.
 # hosts = []
 
 # Other sites whose pages may send this program requests that change
-# something (a `POST` from a form there), each as the browser names it in
-# `Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.
-# Every other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is
-# refused with 403. A profile's list adds to this one.
+# something (a `POST` from a form there). Write each as the browser
+# names it in `Origin`: `'https://admin.example.com'`,
+# `'http://localhost:5173'`. Every other cross-origin request except a
+# `GET`, `HEAD`, or `OPTIONS` is refused with 403. A profile's list adds
+# to this one.
 # trustedOrigins = []
 
-# Clients answered 403 Forbidden before the program sees them, each
-# entry a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one
-# address as `'203.0.113.7/32'`. Each request's client is read as
-# `request.clientAddress` is, behind `trustedProxies`. A profile's list
-# adds to this one.
+# Clients that the server answers with 403 Forbidden before the program
+# sees them. Each entry is a CIDR: `'198.51.100.0/24'`,
+# `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'`. The server
+# reads each request's client as `request.clientAddress` is read, behind
+# `trustedProxies`. A profile's list adds to this one.
 # blockedCidrs = []
 
-# Which other sites a page may load scripts, stylesheets and frames
+# Which other sites a page may load scripts, stylesheets, and frames
 # from, for every profile.
 [html]
 
-# Other sites a page may load scripts, stylesheets, frames and other
+# Other sites a page may load scripts, stylesheets, frames, and other
 # resources from, each an `https` origin: `'https://cdn.example.com'`.
-# `ResourceUrl.fromString` accepts an `https` URL on one, and a path on
-# this site; a template's `<script src>` and the like take only a
-# `ResourceUrl`. A profile's list adds to this one.
+# `ResourceUrl.fromString` accepts an `https` URL on one of them, and a
+# path on this site. A template's `<script src>` and the like take only
+# a `ResourceUrl`. A profile's list adds to this one.
 # resourceOrigins = []
 
-# The programs the program may run with `Command`, for every profile.
-# With none, it runs no program at all. A program, once started, is
-# outside every check Skate makes: it reads any file its user can and
-# connects anywhere. This list says which programs, not what they do.
+# The programs that this program may run with `Command`, for every
+# profile. With none, it runs no program at all. Once a listed program
+# starts, it's outside every check that Skate makes: it reads any file
+# its user can, and connects anywhere. This list says which programs may
+# run, not what they do.
 [commands]
 
-# Programs the program may run, each a bare name (`'git'`), found on
-# `PATH` once as the server starts and never looked up again, or an
-# absolute path (`'/usr/bin/convert'`). `Command.configure` must be given
-# exactly an entry. No patterns, `~` or `..`. A listed program that
-# isn't found refuses the start. A profile's list adds to this one.
+# Programs that this program may run. Each is a bare name (`'git'`),
+# which the server finds on `PATH` once as it starts and never looks up
+# again, or an absolute path (`'/usr/bin/convert'`). `Command.configure`
+# must be given exactly an entry. No patterns, `~`, or `..`. If a listed
+# program isn't found, the server refuses to start. A profile's list
+# adds to this one.
 # run = []
 
-# How the program runs differs by deployment, so the rest is set per
+# How the program runs differs by deployment, so you set the rest per
 # profile. `skate serve --profile <name>` picks one, and `production` is
-# the default; `development` adds detailed error pages. You may declare
-# more (`[profiles.qa.server]` and so on), and a profile you declare must
-# set every setting itself: only these two have defaults.
+# the default. `development` adds detailed error pages. You may declare
+# more (`[profiles.qa.server]` and so on). A profile you declare must
+# set every setting itself, because only these two have defaults.
 
 [profiles.production]
 
-# The folder that relative paths the program opens while it runs start
-# from, such as the file in `'sqlite:guestbook.sqlite'`: absolute, or
-# relative to the default. The default is the folder holding this file,
-# or the folder holding the `.sk8r` when running one that `skate build`
-# wrote; never the directory the server was started in. `~` isn't
-# expanded, so it's refused. A folder that isn't there stops
-# `skate serve` and `skate test` from starting. Paths in `embedFile`
-# don't use it: they're read when the program is compiled, from the
-# folder holding this file.
+# The folder where relative paths start when the program opens them
+# while it runs, such as the file in `'sqlite:guestbook.sqlite'`. It's
+# absolute, or relative to the default. The default is the folder that
+# holds this file, or the folder that holds the `.sk8r` when you run one
+# that `skate build` wrote. It's never the directory the server was
+# started in. `~` isn't expanded, so it's refused. If the folder isn't
+# there, `skate serve` and `skate test` don't start. Paths in
+# `embedFile` don't use it: they're read when the program is compiled,
+# from the folder that holds this file.
 # workingDirectory = '/var/lib/app'
 
 # How `skate serve` listens and runs requests.
@@ -138,40 +143,41 @@ skate = '<current minor>'
 # a reverse proxy that handles TLS.
 # address = '127.0.0.1:8080'
 
-# How many requests run at once, each on its own worker thread: a number,
-# or `{ minimum = 2, maximum = 16 }` to start with the minimum and add
-# workers while requests are waiting. The default is the number of CPU
-# cores. Raise it when requests spend most of their time waiting on a
-# database or another site.
+# How many requests run at once, each on its own worker thread. Write a
+# number, or `{ minimum = 2, maximum = 16 }` to start with the minimum
+# and add workers while requests are waiting. The default is the number
+# of CPU cores. Raise it when requests spend most of their time waiting
+# on a database or another site.
 # workers = 4
 
 # Requests waiting for a worker.
 #   capacity: How many requests may wait for a worker. When the queue is
 #     full, a new request is answered at once with 503 Service Unavailable.
-#   wait: How long a request may wait for a worker. One that waited
-#     longer is answered with 503 without running. A timer that falls due
-#     and a channel's delivery to a subscriber wait in the same queue for
-#     as long as it takes: neither is refused, since each has to run.
+#   wait: How long a request may wait for a worker. The server answers a request
+#     that waited longer with 503, without running it. A timer that falls
+#     due and a channel's delivery to a subscriber wait in the same queue
+#     for as long as it takes. Neither is refused, because each has to run.
 # queue = { capacity = 256, wait = '10s' }
 
 # The connections clients hold open.
-#   maximum: How many connections may be open at once, idle ones and those with a
-#     request waiting or running among them. At the maximum the server
-#     accepts no more until one closes, and the system holds the rest
-#     unanswered. Each is an open file, so the server checks as it starts
-#     that the process may open enough (`ulimit -n`).
-#   stall: How long the server waits for a client to read what it's sending.
-#     A connection whose client has read nothing of it for this long is
-#     closed.
+#   maximum: How many connections may be open at once. This counts idle
+#     connections, and those with a request waiting or running. At the
+#     maximum, the server accepts no more until one closes, and the system
+#     holds the rest unanswered. Each connection is an open file, so the
+#     server checks as it starts that the process may open enough (`ulimit
+#     -n`).
+#   stall: How long the server waits for a client to read what it's sending. If
+#     the client reads nothing for this long, the server closes the
+#     connection.
 # connections = { maximum = 1024, stall = '30s' }
 
-# On shutdown, how long to let running and waiting requests finish
-# before stopping anyway.
+# On shutdown, how long the server lets running and waiting requests
+# finish before it stops anyway.
 # shutdown_timeout = '30s'
 
 # What the program may use. A request over its time or memory is stopped
-# with an error (500), or for the body refused (413); a server whose
-# constants would take more than `shared` doesn't start.
+# with an error (500), and one with too large a body is refused (413). A
+# server whose constants would take more than `shared` doesn't start.
 [profiles.production.limits]
 
 # Wall-clock time for running the request: one value, or
@@ -184,34 +190,35 @@ skate = '<current minor>'
 # raise its own up to `maximum` with `setLimits`.
 # memory = '128MB'
 
-# Memory for the top-level constants, which every request shares instead
-# of counting them under `memory`: each worker keeps its own copy, and
+# Memory for the top-level constants, which every request shares and
+# which don't count under `memory`. Each worker keeps its own copy, and
 # `bytes` (such as an embedded file's) are kept once for all of them.
-# Checked as the server starts, which refuses to if they'd take more.
+# The server checks this as it starts, and refuses to start if the
+# constants would take more.
 # shared = '256MB'
 
 # The largest request body accepted. A larger one is answered with 413
 # Content Too Large, before any of it is read when its `Content-Length`
-# says so. A body is counted under `memory` too, so it can't be more
-# than `memory` (its `default`), nor than `bodies`.
+# says so. A body counts under `memory` too, so this can't be more than
+# `memory` (its `default`), or more than `bodies`.
 # body = '8MB'
 
-# Memory for the bodies of every request at once, those arriving and
-# those waiting or running. A request whose body doesn't fit in what's
-# left is answered with 503 Service Unavailable and `Retry-After`. At
-# least `body`.
+# Memory for the bodies of every request at once: those arriving, and
+# those waiting or running. If a request's body doesn't fit in what's
+# left, the server answers with 503 Service Unavailable and
+# `Retry-After`. At least `body`.
 # bodies = '256MB'
 
 # How fast a request's body must arrive, on average, once it has been
-# arriving for 30 seconds. A slower one is answered with 408 Request
-# Timeout and its connection closed.
+# arriving for 30 seconds. The server answers a slower one with 408
+# Request Timeout, and closes its connection.
 # minimumUploadPerSecond = '8KB'
 
-# WebSocket connections, which the server holds open on its own threads
+# WebSocket connections. The server holds them open on its own threads
 # between messages, with no worker waiting on them. Read once, as the
 # server starts. At most they take `maximum` × (about 6KB + `state` +
-# `buffer`): 278MB with these defaults, if every client were stalled at
-# both limits, and about 6MB when they're idle.
+# `buffer`). With these defaults, that's 278MB if every client were
+# stalled at both limits, and about 6MB when they're idle.
 [profiles.production.websockets]
 
 # How many may be open at once. One more handshake is answered with 503
@@ -219,62 +226,63 @@ skate = '<current minor>'
 # checks as it starts that the process may open enough (`ulimit -n`).
 # maximum = 1024
 
-# The largest message a client may send, its fragments joined. The
-# connection is closed with 1009 (message too big) as soon as the
-# fragment that passes it arrives, so it's never held whole.
+# The largest message a client may send, its fragments joined. As soon
+# as a fragment takes the message past this size, the server closes the
+# connection with 1009 (message too big), so it never holds the whole
+# message.
 # message = '64KB'
 
 # The largest state a connection's handler may keep between messages,
-# once handlers are written in Skate. Over it, the connection is closed
-# with 1011 (internal error).
+# once handlers are written in Skate. Over it, the server closes the
+# connection with 1011 (internal error).
 # state = '16KB'
 
-# How much may wait to be sent to one client that's reading slowly.
-# Past it, the connection is closed with 1013 (try again later), rather
-# than messages dropped: a client that reconnects reads the current
-# state, and one that silently missed some would be wrong.
+# How much may wait to be sent to one client that reads slowly. Past it,
+# the server closes the connection with 1013 (try again later), and
+# doesn't drop messages. A client that reconnects reads the current
+# state, but one that missed some messages without knowing would be
+# wrong.
 # buffer = '256KB'
 
-# How long a connection may be silent before the server pings it. With
-# nothing from the client for as long again, it's taken to be gone and
-# the connection is closed.
+# How long a connection may be silent before the server pings it. If
+# nothing comes from the client for as long again, the server takes the
+# client to be gone and closes the connection.
 # ping = '30s'
 
-# Event streams (server-sent events, what a browser's `EventSource`
-# reads), which the server holds open on its own threads with no worker
-# waiting on them, as it holds WebSockets. A stream's state is held to
-# `websockets.state`. Read once, as the server starts. At most they take
+# Event streams (server-sent events, which a browser's `EventSource`
+# reads). The server holds them open on its own threads, with no worker
+# waiting on them, as it holds WebSockets. `websockets.state` limits a
+# stream's state. Read once, as the server starts. At most they take
 # `maximum` × (about 6KB + `websockets.state` + `buffer`).
 [profiles.production.eventStreams]
 
 # How many may be open at once. One more is answered with 503 Service
-# Unavailable. Each is an open file, counted with `websockets.maximum` in
-# the server's check as it starts that the process may open enough
-# (`ulimit -n`).
+# Unavailable. Each is an open file. As the server starts, it counts
+# them with `websockets.maximum` when it checks that the process may
+# open enough (`ulimit -n`).
 # maximum = 1024
 
-# How much may wait to be sent to one client that's reading slowly.
-# Past it, the stream is ended rather than messages dropped: the
-# browser reconnects by itself and reads the current state.
+# How much may wait to be sent to one client that reads slowly. Past it,
+# the server ends the stream, and doesn't drop messages. The browser
+# reconnects by itself and reads the current state.
 # buffer = '256KB'
 
 # How long a stream may go with nothing sent before the server sends a
-# comment line, which the browser ignores: a proxy doesn't close the
-# stream as idle, and a client that has gone is found.
+# comment line, which the browser ignores. This stops a proxy from
+# closing the stream as idle, and finds a client that has gone.
 # ping = '30s'
 
 # The log: one entry per line on standard error.
 [profiles.production.log]
 
-# The least an entry may matter and still be written: `'debug'`,
-# `'info'`, `'warning'` or `'error'`. The development profile keeps
-# everything.
+# The lowest level of entry that the log keeps: `'debug'`, `'info'`,
+# `'warning'`, or `'error'`. The development profile keeps everything.
 # minimum_level = 'info'
 
 # Whether every request gets an entry when it's answered (`GET /entries
-# 200 3ms`), and every WebSocket one as it opens and one as it ends. One
-# answered with 500 or above always does. Off in production, where a
-# reverse proxy usually keeps the access log.
+# 200 3ms`), and every WebSocket gets one as it opens and one as it
+# ends. A request answered with 500 or above always gets one. Off in
+# production, where a reverse proxy usually keeps the access log.
 # requests = false
 
 # The timers the program sets with `Timers` from `@skate.process`, which
@@ -282,31 +290,31 @@ skate = '<current minor>'
 [profiles.production.timers]
 
 # How many timers may wait at once, across every `Timers` value. Setting
-# one more panics in the run that sets it. Each costs its key and its
-# context, a few hundred bytes. Read as the server starts.
+# one more panics in the run that sets it. Each timer costs its key and
+# its context, a few hundred bytes. Read as the server starts.
 # maximum = 100000
 
-# The channels the program subscribes to with `@skate.channel`. The server
-# holds one connection per Redis server for them and always reads it;
-# each message waits its turn in its channel's buffer. Read once, as the
-# server starts. At most they hold `maximum` × `buffer`, if every channel
-# were stalled at once.
+# The channels the program subscribes to with `@skate.channel`. The
+# server holds one connection per Redis server for them, and always
+# reads it. Each message waits its turn in its channel's buffer. Read
+# once, as the server starts. At most they hold `maximum` × `buffer`, if
+# every channel were stalled at once.
 [profiles.production.subscriptions]
 
 # How many channels may be subscribed at once in a process. One more
-# panics in the run that subscribes, so a loop that subscribes per user
-# and never unsubscribes fails loudly instead of growing.
+# panics in the run that subscribes. So a loop that subscribes per user
+# and never unsubscribes gives an error, and doesn't grow without limit.
 # maximum = 10000
 
-# The largest message delivered. A larger one isn't, and counts as
-# lost: the channel's `onMissed` runs. Publish an id and let the handler
-# read the rest, rather than raising this.
+# The largest message delivered. A larger one isn't delivered, and
+# counts as lost: the channel's `onMissed` runs. Don't raise this for
+# large messages. Publish an id, and let the handler read the rest.
 # message = '64KB'
 
 # How much may wait for its turn on one channel while its handler runs
-# for the messages before. Past it, what's waiting is dropped and the
-# channel's `onMissed` runs next, rather than the server's connection
-# being left unread.
+# for the messages before. Past it, the server drops what's waiting, and
+# the channel's `onMissed` runs next. The server does this so that it
+# never leaves its connection unread.
 # buffer = '1MB'
 
 # Running in the background, with `skate serve -d`. Optional, in a profile
@@ -314,33 +322,34 @@ skate = '<current minor>'
 # Relative paths start at the profile's `workingDirectory`.
 [profiles.production.daemon]
 
-# The file holding the server's process id while it runs, written
-# whenever this is set, in the foreground too. The server keeps it
-# locked, so a second one with the same file refuses to start, and
-# removes it when it stops. `skate serve stop` and `skate serve status`
-# find the server through it.
+# The file that holds the server's process id while it runs. The server
+# writes it whenever this is set, in the foreground too, and removes it
+# when it stops. The server keeps the file locked, so a second server
+# with the same file refuses to start. `skate serve stop` and `skate
+# serve status` find the server through it.
 # pidFile = '/run/app/app.pid'
 
 # Where a server started with `-d` writes its log, and anything else on
-# its standard output and error, adding to the end. Made readable by its
-# owner and group only. SIGUSR1 makes the server open it again, after
-# log rotation has moved it away. In the foreground the log stays on
-# standard error.
+# its standard output and error, adding to the end. Only the file's
+# owner and group can read it. After log rotation has moved the file
+# away, SIGUSR1 makes the server open it again. In the foreground, the
+# log stays on standard error.
 # logFile = '/var/log/app/app.log'
 
 # How often a server started with `-d` starts a new `logFile`: `'1h'`,
-# `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'` or `'12h'`, or a whole number of
-# days (`'1d'`, `'7d'`). Boundaries are in UTC, counted from midnight:
-# `'6h'` rotates at 00:00, 06:00, 12:00 and 18:00, `'1d'` at 00:00, and
-# `'7d'` every seven days counted from 1 January 1970. The old file is
-# renamed for the period it holds, `app.log.2026-11-16` (hourly,
-# `app.log.2026-11-16T09`), then compressed to `app.log.2026-11-16.gz`.
-# Needs `keepLogs`. Use this or logrotate, not both. Not set: the server
-# never rotates its log.
+# `'2h'`, `'3h'`, `'4h'`, `'6h'`, `'8h'`, or `'12h'`, or a whole number
+# of days (`'1d'`, `'7d'`). Boundaries are in UTC, counted from
+# midnight: `'6h'` rotates at 00:00, 06:00, 12:00, and 18:00, `'1d'` at
+# 00:00, and `'7d'` every seven days counted from 1 January 1970. The
+# server renames the old file for the period it holds,
+# `app.log.2026-11-16` (hourly, `app.log.2026-11-16T09`), then
+# compresses it to `app.log.2026-11-16.gz`. Needs `keepLogs`. Use this
+# or logrotate, not both. If this isn't set, the server never rotates
+# its log.
 # rotateLog = '1d'
 
-# How many compressed logs `rotateLog` keeps beside `logFile`: older
-# ones are deleted after each rotation, and as the server starts.
+# How many compressed logs `rotateLog` keeps beside `logFile`. The
+# server deletes older ones after each rotation, and as it starts.
 # Required with `rotateLog`.
 # keepLogs = 14
 
@@ -348,12 +357,13 @@ skate = '<current minor>'
 # development. Added to the top-level `[network] destinations`.
 [profiles.production.network]
 
-# Where the program may connect, each a scheme, host and optional port:
-# `'https://api.stripe.com'`, `'http://localhost:4010'`,
+# Where the program may connect, each a scheme, a host, and an optional
+# port: `'https://api.stripe.com'`, `'http://localhost:4010'`,
 # `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.`
-# allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'`
-# any public HTTPS host (never a private address). With none, the
-# program connects nowhere. A profile's list adds to this one.
+# allows every subdomain (`'https://*.amazonaws.com'`), and
+# `'https://*'` allows any public HTTPS host (never a private address).
+# With none, the program connects nowhere. A profile's list adds to this
+# one.
 # destinations = []
 
 # Files this profile may also open, such as a development scratch
@@ -362,104 +372,108 @@ skate = '<current minor>'
 
 # Files and folders the program may read: `'templates/'`,
 # `'/etc/ssl/certs/internal-ca.pem'`. A database listed here is opened
-# for reading only, and never created. A profile's list adds to this one.
+# for reading only, and never created. A profile's list adds to this
+# one.
 # read = []
 
-# Files and folders the program may read, create, change and delete:
+# Files and folders the program may read, create, change, and delete:
 # `'guestbook.sqlite'`, `'uploads/'`. A database's entry covers SQLite's
-# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list adds
-# to this one.
+# own files beside it (`-journal`, `-wal`, `-shm`). A profile's list
+# adds to this one.
 # write = []
 
-# The host names this profile also answers to and the origins it also
-# trusts, added to the top-level `[http] hosts` and `trustedOrigins`,
-# and the proxies in front of it.
+# The host names this profile also answers to, the origins it also
+# trusts, and the proxies in front of it. The names and origins are
+# added to the top-level `[http] hosts` and `trustedOrigins`.
 [profiles.production.http]
 
 # The host names this program answers to, as a browser sends them in
 # `Host`, without the port: `'example.com'`, `'www.example.com'`, or
 # `'*.example.com'` for every subdomain. A request for any other host is
-# answered with 421 Misdirected Request. `skate serve` refuses to start
-# the `production` profile, or one you declare, with none listed. A
-# profile's list adds to this one.
+# answered with 421 Misdirected Request. If none is listed, `skate
+# serve` refuses to start the `production` profile, or one you declare.
+# A profile's list adds to this one.
 # hosts = []
 
 # Other sites whose pages may send this program requests that change
-# something (a `POST` from a form there), each as the browser names it in
-# `Origin`: `'https://admin.example.com'`, `'http://localhost:5173'`.
-# Every other cross-origin request but a `GET`, `HEAD` or `OPTIONS` is
-# refused with 403. A profile's list adds to this one.
+# something (a `POST` from a form there). Write each as the browser
+# names it in `Origin`: `'https://admin.example.com'`,
+# `'http://localhost:5173'`. Every other cross-origin request except a
+# `GET`, `HEAD`, or `OPTIONS` is refused with 403. A profile's list adds
+# to this one.
 # trustedOrigins = []
 
-# Clients answered 403 Forbidden before the program sees them, each
-# entry a CIDR: `'198.51.100.0/24'`, `'2001:db8:42::/64'`, or one
-# address as `'203.0.113.7/32'`. Each request's client is read as
-# `request.clientAddress` is, behind `trustedProxies`. A profile's list
-# adds to this one.
+# Clients that the server answers with 403 Forbidden before the program
+# sees them. Each entry is a CIDR: `'198.51.100.0/24'`,
+# `'2001:db8:42::/64'`, or one address as `'203.0.113.7/32'`. The server
+# reads each request's client as `request.clientAddress` is read, behind
+# `trustedProxies`. A profile's list adds to this one.
 # blockedCidrs = []
 
 # The proxies in front of this server, such as nginx: addresses
 # (`'127.0.0.1'`), ranges (`'10.0.0.0/8'`), or `'unix'` for whatever
-# connects to the server's own Unix socket. A request from one of them
-# has its client read from `forwardedHeader`, right to left, skipping the
-# proxies, and its scheme is `scheme`. From any other peer the header is
-# ignored, since anyone can write it: the client is the peer, and none
-# over a Unix socket. Needs `forwardedHeader` and `scheme`.
+# connects to the server's own Unix socket. When a request comes from
+# one of them, the server reads its client from `forwardedHeader`, right
+# to left, skipping the proxies, and its scheme is `scheme`. From any
+# other peer, the server ignores the header, because anyone can write
+# it: the client is the peer, and over a Unix socket there is none.
+# Needs `forwardedHeader` and `scheme`.
 # trustedProxies = []
 
-# The header `trustedProxies` set to name the client: `'x-forwarded-for'`
-# (nginx, HAProxy, most load balancers) or `'forwarded'` (RFC 7239's
-# `for=`). Only this one is read, since trusting both would let a client
-# send the one the proxy doesn't overwrite. Required with
-# `trustedProxies`, and has no default.
+# The header that the `trustedProxies` set to name the client:
+# `'x-forwarded-for'` (nginx, HAProxy, most load balancers) or
+# `'forwarded'` (RFC 7239's `for=`). The server reads only this one. If
+# it trusted both, a client could send the one that the proxy doesn't
+# overwrite. Required with `trustedProxies`, and has no default.
 # forwardedHeader = 'x-forwarded-for'
 
 # How clients reach the proxies in `trustedProxies`, `'https'` or
-# `'http'`: a request through one of them has this scheme in
-# `request.url`. No header is read for it, since nothing shows who
-# wrote one. Without a trusted proxy, the scheme is the connection's.
-# Required with `trustedProxies`, and has no default.
+# `'http'`. A request through one of them has this scheme in
+# `request.url`. The server reads no header for it, because nothing
+# shows who wrote one. Without a trusted proxy, the scheme is the
+# connection's. Required with `trustedProxies`, and has no default.
 # scheme = 'https'
 
 # Which origins this profile's pages may also load from, added to the
 # top-level `[html] resourceOrigins`.
 [profiles.production.html]
 
-# Other sites a page may load scripts, stylesheets, frames and other
+# Other sites a page may load scripts, stylesheets, frames, and other
 # resources from, each an `https` origin: `'https://cdn.example.com'`.
-# `ResourceUrl.fromString` accepts an `https` URL on one, and a path on
-# this site; a template's `<script src>` and the like take only a
-# `ResourceUrl`. A profile's list adds to this one.
+# `ResourceUrl.fromString` accepts an `https` URL on one of them, and a
+# path on this site. A template's `<script src>` and the like take only
+# a `ResourceUrl`. A profile's list adds to this one.
 # resourceOrigins = []
 
 # The programs this profile may also run, added to the top-level
 # `[commands] run`, and how many may run at once.
 [profiles.production.commands]
 
-# Programs the program may run, each a bare name (`'git'`), found on
-# `PATH` once as the server starts and never looked up again, or an
-# absolute path (`'/usr/bin/convert'`). `Command.configure` must be given
-# exactly an entry. No patterns, `~` or `..`. A listed program that
-# isn't found refuses the start. A profile's list adds to this one.
+# Programs that this program may run. Each is a bare name (`'git'`),
+# which the server finds on `PATH` once as it starts and never looks up
+# again, or an absolute path (`'/usr/bin/convert'`). `Command.configure`
+# must be given exactly an entry. No patterns, `~`, or `..`. If a listed
+# program isn't found, the server refuses to start. A profile's list
+# adds to this one.
 # run = []
 
-# How many programs may run at once in this process. One more is a
-# `StartError` at once, without waiting.
+# How many programs may run at once in this process. Starting one more
+# is a `StartError` at once, without waiting.
 # maximum = 4
 
-# The app's own values for this profile, which it reads with
+# The app's own values for this profile. The app reads them with
 # `ProfileParameters.decode(Parameters, ProfileParameters.read())` from
 # `@skate.process`. Each profile lists its own, and `skate check` reads
-# every profile's against the type. This file is committed, so a
-# secret goes in an environment variable instead.
+# every profile's against the type. This file is committed, so put a
+# secret in an environment variable instead.
 [profiles.production.parameters]
 # payments = 'live'
 
-# A script `skate run` knows by name (`skate run prune`), built into the
-# `.sk8r` with the app. Its grants add to the program's for that script
-# only, from its `main` on: its top level needs none. A script that
-# isn't declared still runs from a checkout, by its path, with the
-# program's grants.
+# A script that `skate run` knows by name (`skate run prune`), built
+# into the `.sk8r` with the app. Its grants add to the program's for
+# that script only, from its `main` on: its top level needs none. A
+# script that isn't declared still runs from a checkout, by its path,
+# with the program's grants.
 # [scripts.prune]
 # The script's file, relative to `[project] source`, as `entrypoint` is:
 # a `.sk8` file that exports `main`. Required.
@@ -482,7 +496,7 @@ skate = '<current minor>'
 
 # Where `skate run -d` keeps this script's files, relative to the
 # profile's `workingDirectory`. Without them, `-d` takes `--log` and
-# `--pid-file`; with them, those flags are refused.
+# `--pid-file`. With them, those flags are refused.
 # [scripts.prune.daemon]
 # logFile = 'prune.log'
 # pidFile = 'prune.pid'

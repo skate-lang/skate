@@ -8,11 +8,11 @@
 
 ## destinations {#destinations}
 
-Where the program may connect, each a scheme, host and optional port: `'https://api.stripe.com'`, `'http://localhost:4010'`, `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.` allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'` any public HTTPS host (never a private address). With none, the program connects nowhere. A profile's list adds to this one.
+Where the program may connect, each a scheme, a host, and an optional port: `'https://api.stripe.com'`, `'http://localhost:4010'`, `'postgres://db.internal'`, `'redis://cache.internal'`. A leading `*.` allows every subdomain (`'https://*.amazonaws.com'`), and `'https://*'` allows any public HTTPS host (never a private address). With none, the program connects nowhere. A profile's list adds to this one.
 
-HTTP and databases alike go through it. It was `[http] destinations`, which is now an error whose fix moves the line; `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). What the program sees when a destination isn't listed is on [*Network*](../grants.md#network).
+This list applies to HTTP and databases alike. It was `[http] destinations`, which is now an error whose fix moves the line. `[http]` keeps [`trustedOrigins`](http.md#trustedOrigins). [*Network*](../grants.md#network) says what the program sees when a destination isn't listed.
 
-- **Value:** A list of text, each a scheme, a host and an optional port: `['https://api.stripe.com', 'postgres://db.internal:5433']`.
+- **Value:** A list of text, each a scheme, a host, and an optional port: `['https://api.stripe.com', 'postgres://db.internal:5433']`.
 - **Default:** `[]`
 - **Where:** `[network]`, `[profiles.<name>.network]` and `[scripts.<name>.network]`. Optional in a profile you declare.
 
