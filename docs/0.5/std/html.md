@@ -6,10 +6,10 @@ import @skate.html [Html, html, ResourceUrl, RefusedUrl, AllowedMetaName, Page];
 
 Needs no [grants](../tools/grants.md).
 
-HTML templates, `` html`<p>{name}</p>` ``, and a whole page built
-from one: [`Page`](#Page) writes the document every page needs, and each route
-gives it a title and a body. The rules for templates themselves, where
-an interpolation sits and how it's escaped, are in
+HTML templates, `` html`<p>{name}</p>` ``, and a whole page built from
+one. [`Page`](#Page) writes the document that every page needs, and each route
+gives it a title and a body. The rules for templates themselves (where
+an interpolation can go, and how it's escaped) are in
 [*Templates*](../language/templates.md).
 
 **On this page:** [Recipes](#recipes) · [Types](#types) · [Functions and constants](#functions-and-constants) · [Errors](#errors)
@@ -20,7 +20,8 @@ an interpolation sits and how it's escaped, are in
 
 #### A whole page {#whole-page}
 
-What every page of a site shares, then what one route adds:
+First the parts that every page of a site shares, then what one route
+adds:
 
 ```sk8
 // Once, for the whole site:
@@ -35,20 +36,20 @@ constant entryPage = (title: string): Html => page
     .finish({ title, body: html`<h1>{title}</h1>` });
 ```
 
-Each addition gives back a `Page` whose head is still open, so tags
-come out in the order they were added. [`Page`](#Page) is written in Skate, in
-this file, as any function returning `Html` could be.
+Each function returns a `Page` that you can still add to, so the tags
+come out in the order you added them. [`Page`](#Page) is written in Skate, in
+this file, as any function that returns `Html` could be.
 
 #### What a page loads {#resource-urls}
 
-A URL a page loads as its own, a script (SVG's `<script href>` and
-`xlink:href` too), a stylesheet or any other `<link>` that loads, a
-frame, a plugin or the page's `<base>`, can't be chosen by a value:
-an interpolation that starts one must be a [`ResourceUrl`](#ResourceUrl), which is
-a path on this site or an `https` URL on an origin `skate.toml`
-lists (E0659 otherwise). A URL written in the template needs nothing,
-and neither does an interpolation after a fixed part, which holds
-one segment:
+A value can't choose a URL that a page loads as its own. These are the
+URL of a script (SVG's `<script href>` and `xlink:href` too), a
+stylesheet or any other `<link>` that loads, a frame, or a plugin, and
+the page's `<base>`. An interpolation that starts one of these URLs
+must be a [`ResourceUrl`](#ResourceUrl), which is a path on this site or an `https`
+URL on an origin that `skate.toml` lists (E0659 otherwise). A URL
+written in the template needs no `ResourceUrl`. An interpolation after
+a fixed part doesn't need one either, and it holds one segment:
 
 ```sk8
 // skate.toml: [html] resourceOrigins = ['https://cdn.example']
@@ -60,26 +61,28 @@ constant embedded = (src: string): Result<Html, Error> =>
     ok(widget(try ResourceUrl.fromString(src), '2'));
 ```
 
-**A `<link>` that only names an address doesn't load it**: one
-whose `rel` is only `canonical`, `alternate`, `prev`, `next`,
-`author`, `license` or `me`, written as fixed lowercase text, takes
-any URL `<a href>` takes, so a page can give its own absolute
-address, `<link rel="canonical" href="{address}" />` with `address`
-a `string`. A `rel` with any other word, a word that loads among
-them (`rel="alternate stylesheet"`), or no `rel`, needs a
-`ResourceUrl`.
+**A `<link>` that only names an address doesn't load it**, so it takes
+any URL that `<a href>` takes. This is a `<link>` whose `rel` is only
+`canonical`, `alternate`, `prev`, `next`, `author`, `license`, or
+`me`, written as fixed lowercase text. A page can therefore give its
+own absolute address, `<link rel="canonical" href="{address}" />`,
+with `address` a `string`. A `<link>` needs a `ResourceUrl` if its
+`rel` has any other word, also beside one of these
+(`rel="alternate stylesheet"`), or if it has no `rel`.
 
-**A path on this site isn't proof of safety**: files people upload,
-served from the site's own origin, pass as `'/uploads/' + name`.
-Serve uploads from another origin, or never load them as a script.
-[`Page`](#Page)'s helpers take text and make the `ResourceUrl` themselves,
-panicking on one that's refused: a page is a top-level constant, so
-that stops the program loading rather than a request. A `ResourceUrl`
-you already have, such as an embedded file's
-[`toHashedPath()`](embed.md#EmbeddedFile.toHashedPath), goes in a
-text template: `` page.addStylesheet(`{css.toHashedPath()}`) ``. Checking the
-file a resource URL loads against a hash (Subresource Integrity) is
-**(later)**.
+**A path on this site isn't proof of safety.** Files that people
+upload, served from the site's own origin, pass as
+`'/uploads/' + name`. Serve uploads from another origin, or never load
+them as a script.
+
+[`Page`](#Page)'s helpers take text and make the `ResourceUrl` themselves, and
+panic if the URL is refused. A page is a top-level constant, so the
+panic stops the program from loading, and doesn't fail a request. If
+you already have a `ResourceUrl`, such as an embedded file's
+[`toHashedPath()`](embed.md#EmbeddedFile.toHashedPath), put it in a
+text template: `` page.addStylesheet(`{css.toHashedPath()}`) ``.
+Checking the file that a resource URL loads against a hash
+(Subresource Integrity) is **(later)**.
 
 ## Types {#types}
 
@@ -90,11 +93,12 @@ type Html<$Placeholders> = native
 ```
 
 Markup, built by an `html` template. `$Placeholders` are the
-placeholders it still has open (`{$title}`), filled with `fill`;
-`Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
-A text template shows its markup as text, `` `{page}` ``; a `string`
-never becomes `Html`, since text is never markup. An array of them
-joins with a page between them: `` items.join(html`<hr />`) ``.
+placeholders that it still has open (`{$title}`), which you fill with
+`fill`. `Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
+A text template shows the markup as text, `` `{page}` ``. A `string`
+never becomes `Html`, because text is never markup. To join an array
+of `Html`, call `join` with the markup to put between the items:
+`` items.join(html`<hr />`) ``.
 
 ### ResourceUrl {#ResourceUrl}
 
@@ -102,13 +106,14 @@ joins with a page between them: `` items.join(html`<hr />`) ``.
 type ResourceUrl = opaque(string)
 ```
 
-A URL a page may load as its own: a path on this site (`/js/app.js`),
-or an `https` URL on an origin listed in `skate.toml`'s `[html]
-resourceOrigins`. Only [`ResourceUrl.fromString`](#ResourceUrl.fromString) makes one, and only a
-`ResourceUrl` may start `<script src>` (and SVG's `<script href>` and
-`xlink:href`), the `href` of a `<link>` that loads, `<base href>`,
-`<iframe src>`, `<object data>` or `<embed src>` in a template. It
-shows as the URL it holds.
+A URL that a page can load as its own: a path on this site
+(`/js/app.js`), or an `https` URL on an origin listed in
+`skate.toml`'s `[html] resourceOrigins`. Only [`ResourceUrl.fromString`](#ResourceUrl.fromString)
+makes one. In a template, only a `ResourceUrl` can start
+`<script src>` (and SVG's `<script href>` and `xlink:href`), the
+`href` of a `<link>` that loads, `<base href>`, `<iframe src>`,
+`<object data>`, or `<embed src>`. As text, it's the URL that it
+holds.
 
 #### ResourceUrl.fromString {#ResourceUrl.fromString}
 
@@ -116,11 +121,12 @@ shows as the URL it holds.
 constant ResourceUrl.fromString = (url: string): Result<ResourceUrl, RefusedUrl>
 ```
 
-`url` as a [`ResourceUrl`](#ResourceUrl), if it's a path on this site (it starts
-with one `/`, not `//` or `/\`) or an `https` URL whose origin, its
-host and port, is listed in `[html] resourceOrigins`; a [`RefusedUrl`](#RefusedUrl)
-saying why otherwise. A space or a control character anywhere is
-refused, since a browser drops or trims them; percent-encode it.
+`url` as a [`ResourceUrl`](#ResourceUrl). It must be a path on this site (it starts
+with one `/`, not `//` or `/\`), or an `https` URL whose origin (its
+host and port) is listed in `[html] resourceOrigins`. Otherwise it
+fails with a [`RefusedUrl`](#RefusedUrl) that says why. A space or a control
+character anywhere is refused, because a browser drops or trims them.
+Percent-encode it instead.
 
 #### @toString(ResourceUrl) {#@toString(ResourceUrl)}
 
@@ -134,8 +140,8 @@ constant @toString = (self: ResourceUrl): string
 type AllowedMetaName = 'description' | 'author' | 'keywords'
 ```
 
-The `<meta>` names [`Page.addMeta`](#Page.addMeta) takes: those whose `content` is text
-for people to read. Any other tag is written with [`Page.addToHead`](#Page.addToHead).
+The `<meta>` names that [`Page.addMeta`](#Page.addMeta) takes: those whose `content` is
+text for people to read. To write any other tag, use [`Page.addToHead`](#Page.addToHead).
 
 ### Page {#Page}
 
@@ -143,10 +149,11 @@ for people to read. Any other tag is written with [`Page.addToHead`](#Page.addTo
 type Page = Html<{ title: string, body: Html, head: Html }>
 ```
 
-A whole HTML document, waiting for its `title`, its `body` and anything
-more its `head` needs: an `html` template of a document, with `{$head}`
-and `{$body}` still open. Build the parts every page shares once, as a
-top-level constant, and finish it in each route:
+A whole HTML document that still needs its `title` and its `body`, and
+that you can add to the `head` of. It's an `html` template of a
+document, with `{$head}` and `{$body}` still open. Build the parts
+that every page shares once, as a top-level constant, and finish the
+page in each route:
 
 ```sk8
 constant page = Page.create(favicon = '/icon.svg').addStylesheet('/site.css');
@@ -159,11 +166,11 @@ constant home = page.finish({ title: 'Home', body: html`<p>Hello</p>` });
 constant Page.create = (language: string = 'en', favicon: string | null = null): Page
 ```
 
-A page with nothing in it yet: the doctype, `<html lang>` with
-`language`, its character set (UTF-8), the viewport phones need, its
-`<title>`, and the favicon's `<link rel="icon" />` when one is given. It
-adds no heading of its own. `favicon` must be one a [`ResourceUrl`](#ResourceUrl) can
-be: anything else panics.
+A page with nothing in it yet. It has the doctype, `<html lang>` with
+`language`, its character set (UTF-8), the viewport that phones need,
+its `<title>`, and, when you give a `favicon`, the
+`<link rel="icon" />`. It adds no heading of its own. `favicon` must
+be a URL that a [`ResourceUrl`](#ResourceUrl) can hold, and anything else panics.
 
 #### addStylesheet {#Page.addStylesheet}
 
@@ -171,8 +178,9 @@ be: anything else panics.
 constant addStylesheet = (self: Page, url: string): Page
 ```
 
-Adds a stylesheet to the page's head, after any added before it. The
-URL must be one a [`ResourceUrl`](#ResourceUrl) can be: anything else panics.
+Adds a stylesheet to the page's head, after any that you added before
+it. The URL must be one that a [`ResourceUrl`](#ResourceUrl) can hold, and anything
+else panics.
 
 #### addScript {#Page.addScript}
 
@@ -180,9 +188,10 @@ URL must be one a [`ResourceUrl`](#ResourceUrl) can be: anything else panics.
 constant addScript = (self: Page, url: string): Page
 ```
 
-Adds a script to the page's head. It loads while the page is read and
-runs once it has been (`defer`), in the order the scripts were added.
-The URL must be one a [`ResourceUrl`](#ResourceUrl) can be: anything else panics.
+Adds a script to the page's head. The browser loads the script while
+it reads the page, and runs it after it has read the page (`defer`),
+in the order you added the scripts. The URL must be one that a
+[`ResourceUrl`](#ResourceUrl) can hold, and anything else panics.
 
 #### addMeta {#Page.addMeta}
 
@@ -191,9 +200,9 @@ constant addMeta = (self: Page, name: AllowedMetaName, content: string): Page
 ```
 
 Adds a `<meta name="…" content="…" />` tag to the page's head: its
-description, which search engines may show under its title, its
-author or its keywords. `content` is escaped. Any other tag is written
-with [`Page.addToHead`](#Page.addToHead).
+description (which search engines can show under its title), its
+author, or its keywords. `content` is escaped. To write any other tag,
+use [`Page.addToHead`](#Page.addToHead).
 
 #### addToHead {#Page.addToHead}
 
@@ -201,7 +210,8 @@ with [`Page.addToHead`](#Page.addToHead).
 constant addToHead = (self: Page, markup: Html): Page
 ```
 
-Adds any other markup to the page's head: an Open Graph tag, a preload.
+Adds any other markup to the page's head, such as an Open Graph tag or
+a preload.
 
 #### finish {#Page.finish}
 
@@ -209,12 +219,13 @@ Adds any other markup to the page's head: an Open Graph tag, a preload.
 constant finish = (self: Page, content: { title: string, body: Html }): Html
 ```
 
-Gives the page its `title` and `body` and closes its head, so it is
-finished and can be sent.
+Gives the page its `title` and `body` and closes its head. The page is
+then finished, and you can send it.
 
-Leaving out `title` or `body` is an error at the call (E0305). A page
-sent without `finish` is refused where a finished one is needed
-(E0604), naming what's still open, with `.finish({ … })` as the fix.
+If you leave out `title` or `body`, it's an error at the call (E0305).
+A page sent without `finish` is refused where a finished one is needed
+(E0604). The error names what's still open, and suggests
+`.finish({ … })`.
 
 ## Functions and constants {#functions-and-constants}
 
@@ -239,6 +250,6 @@ type RefusedUrl extends Error = {
 }
 ```
 
-A URL [`ResourceUrl.fromString`](#ResourceUrl.fromString) refused, and why.
+A URL that [`ResourceUrl.fromString`](#ResourceUrl.fromString) refused, and why.
 
 Source: `packages/skate/html.sk8`

@@ -1,20 +1,20 @@
-//! Text written in Markdown (a README, a comment, a help page) rendered
-//! as [Html] for a page: `import @skate.markdown [renderMarkdown];`.
-//! [listHeadings] gives the same text's headings, for a page's table of
-//! contents.
+//! Text written in Markdown (a README, a comment, or a help page),
+//! rendered as [Html] for a page:
+//! `import @skate.markdown [renderMarkdown];`. [listHeadings] gives the
+//! headings of the same text, for a page's table of contents.
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
-//! Rendering needs no capability: it's work on the text, and nothing in
-//! it is fetched. CommonMark's own examples run against it in
-//! `skate-std`'s tests; those it renders differently are listed with the
-//! reason (mostly raw HTML).
+//! Rendering needs no capability, because it only works on the text and
+//! fetches nothing. The tests of `skate-std` run CommonMark's own
+//! examples against it. They list each example that it renders
+//! differently, with the reason (mostly raw HTML).
 //!
-//! **The defaults are safe for text anyone wrote**: a visitor's comment
-//! renders with no ids of its own (they're the page's to give) and with
-//! `rel="nofollow ugc"` on its links to other sites. The page says when
-//! the text may name its headings (`idPrefix`) and what its links say
-//! (`linkRel`).
+//! **The defaults are safe for text that anyone wrote.** A visitor's
+//! comment renders with no ids of its own, because only the page can give
+//! ids, and its links to other sites have `rel="nofollow ugc"`. Your code
+//! says when the text can name its headings (`idPrefix`) and which `rel`
+//! its links get (`linkRel`).
 //!
 //! **(later):** footnotes, syntax highlighting, a base URL for relative
 //! links (which in a README point into the package, not the page), a
@@ -22,8 +22,9 @@
 //!
 //! ## A visitor's comment {#comment}
 //!
-//! Nothing to remember: no id from the text can clash with the page's,
-//! and a link out tells search engines the site doesn't vouch for it.
+//! You don't have to set anything. No id from the text can clash with the
+//! page's ids, and a link to another site tells search engines that your
+//! site doesn't vouch for it.
 //!
 //! ```sk8
 //! import @skate.html [Html, html];
@@ -34,13 +35,13 @@
 //!
 //! ## A visitor's post with its contents beside it {#contents}
 //!
-//! `idPrefix` gives the text's ids a start of the page's choosing, so
-//! the post's `{#install}` is `post-7-install` on the page, and a link
-//! in it to `#install` goes there. Put the item's own id in the prefix,
-//! so two posts on one page can't write the same id. Each heading with
-//! an id becomes an entry that links to it, and `linkHeadings` gives
-//! the heading itself a link a reader can copy. A heading without an id
-//! has nothing to link to, so it's left out.
+//! `idPrefix` puts a prefix that you choose in front of the text's ids.
+//! The post's `{#install}` is then `post-7-install` on the page, and a
+//! link in the post to `#install` goes there. Put the item's own id in
+//! the prefix, so that two posts on one page can't write the same id.
+//! Each heading with an id becomes an entry that links to it, and
+//! `linkHeadings` gives the heading itself a link that a reader can copy.
+//! A heading without an id has nothing to link to, so it's left out.
 //!
 //! ```sk8
 //! import @skate.html [Html, html];
@@ -62,10 +63,10 @@
 //!
 //! ## The site's own text {#own-text}
 //!
-//! A README the site ships, or its help pages, can keep the ids it
-//! writes as they are and vouch for its links: `idPrefix = ''` hands the
-//! text the page's ids, and `linkRel = ''` writes no `rel`. Never pass
-//! these for text a visitor wrote.
+//! For a README that the site ships, or its help pages, you can keep the
+//! ids as written and vouch for the links. `idPrefix = ''` lets the text
+//! use the page's ids, and `linkRel = ''` writes no `rel`. Never pass
+//! these for text that a visitor wrote.
 //!
 //! ```sk8
 //! import @skate.html [Html, html];
@@ -77,54 +78,59 @@
 import @skate.html [Html];
 
 /// `text`, written in Markdown, as HTML to put in a page. It renders
-/// CommonMark, with GitHub's tables, strikethrough (`~~gone~~`) and task
-/// lists (`- [x] done`): one dialect, with no switches. The result is
-/// [Html], so it goes into an `html` interpolation or a page's `body`
-/// as markup, and isn't escaped again; text in it is escaped once (`&`
-/// and `&amp;` both become `&amp;`).
+/// CommonMark, with GitHub's tables, strikethrough (`~~gone~~`), and task
+/// lists (`- [x] done`). This is the only dialect, and it has no options.
+/// The result is [Html], so it goes into an `html` interpolation or a
+/// page's `body` as markup, and isn't escaped again. Text in it is
+/// escaped once (`&` and `&amp;` both become `&amp;`).
 ///
-/// `topHeading` is the level a `#` becomes, so a README under a page's
-/// own `<h1>` starts at 2: every heading moves down by the same amount
-/// and stops at `<h6>`. Only 1 to 6 are levels, and anything else
+/// `topHeading` is the level that a `#` becomes, so a README under a
+/// page's own `<h1>` starts at 2. Every heading moves down by the same
+/// amount, and stops at `<h6>`. The levels are 1 to 6, and anything else
 /// panics.
 ///
-/// **Ids are the page's.** A heading that ends in `{#id}` asks for that
-/// `id`, and the braces aren't shown. With `idPrefix` left `null` it
-/// gets none: `## Field defaults {#field-defaults}` is
-/// `<h2>Field defaults</h2>`, so nothing a visitor writes can take an
-/// id the page uses, or point the page's own links at the visitor's
-/// text. With a prefix, the id is the prefix and then the one written:
-/// `idPrefix = 'post-7-'` makes it `<h2 id="post-7-field-defaults">`,
-/// at whatever level `topHeading` makes it, and a link in the text to
-/// `#field-defaults` goes to `#post-7-field-defaults`. Put the item's
-/// own id in the prefix (`post-{post.id}-`), so two texts on one page
-/// can't write the same id. `idPrefix = ''` gives the text the page's
-/// ids as written, for the site's own text only. An id is ASCII
-/// letters, digits and `- _ . $ @ ( ) , [ ]`, enough for the ids `skate
-/// doc` gives an item (`{#Message.setHeader}`, `{#$Item[].map}`), and a
-/// prefix holds the same characters (anything else panics); any other
-/// braces at the end (`{#a b}`, `{#a&b}`, `{.class}`, `{key=value}`)
-/// are shown as text, as written, and never become a class or an
-/// attribute. When two headings write the same id, the first keeps it
-/// and the later ones get none. A heading without one gets no `id`: one
-/// made from its words could clash with the page's own.
+/// **The page controls the ids.** A heading that ends in `{#id}` asks for
+/// that `id`, and the braces aren't shown. If `idPrefix` is `null`, the
+/// default, the heading gets no id: `## Field defaults {#field-defaults}`
+/// is `<h2>Field defaults</h2>`. So nothing that a visitor writes can
+/// take an id that the page uses, or point the page's own links at the
+/// visitor's text.
 ///
-/// `linkHeadings = true` ends each heading that has an id with a link
-/// to it, for a reader to follow or copy. It needs an `idPrefix`, since
-/// without one no heading has an id, and panics without one. `## Field
-/// defaults {#field-defaults}` with `idPrefix = ''` becomes
+/// With a prefix, the id is the prefix and then the id as written.
+/// `idPrefix = 'post-7-'` makes the heading
+/// `<h2 id="post-7-field-defaults">`, at the level that `topHeading`
+/// gives. A link in the text to `#field-defaults` goes to
+/// `#post-7-field-defaults`. Put the item's own id in the prefix
+/// (`post-{post.id}-`), so that two texts on one page can't write the
+/// same id. `idPrefix = ''` gives the headings their ids as written. Use
+/// it only for the site's own text.
+///
+/// An id is ASCII letters, digits, and `- _ . $ @ ( ) , [ ]`, which is
+/// enough for the ids that `skate doc` gives an item
+/// (`{#Message.setHeader}`, `{#$Item[].map}`). A prefix holds the same
+/// characters, and anything else panics. Any other braces at the end
+/// (`{#a b}`, `{#a&b}`, `{.class}`, `{key=value}`) are shown as text, as
+/// written, and never become a class or an attribute. When two headings
+/// write the same id, the first keeps it and the later ones get none. A
+/// heading that writes no id gets none, because an id made from its words
+/// could clash with the page's own.
+///
+/// `linkHeadings = true` ends each heading that has an id with a link to
+/// it, for a reader to follow or copy. It needs an `idPrefix`, because no
+/// heading has an id without one, and panics if there is none.
+/// `## Field defaults {#field-defaults}` with `idPrefix = ''` becomes
 ///
 /// ```html
 /// <h2 id="field-defaults">Field defaults <a class="heading-link" href="#field-defaults" aria-label="Link to this section">#</a></h2>
 /// ```
 ///
-/// The label is what a screen reader says in place of the `#`. A
-/// URL's fragment can't hold `[` or `]`, so the link writes them as
-/// `%5B` and `%5D` (`{#$Item[].map}` links to `#$Item%5B%5D.map`), and
-/// the browser decodes them to find the id. A heading without an id
-/// gets no link. To show the link only while the heading is pointed at
-/// or the link has the keyboard's focus, a stylesheet hides it the rest
-/// of the time:
+/// The label is what a screen reader says in place of the `#`. A URL's
+/// fragment can't hold `[` or `]`, so the link writes them as `%5B` and
+/// `%5D` (`{#$Item[].map}` links to `#$Item%5B%5D.map`), and the browser
+/// decodes them to find the id. A heading without an id gets no link. If
+/// you want to show the link only while the pointer is on the heading or
+/// the link has the keyboard's focus, hide it the rest of the time with a
+/// stylesheet:
 ///
 /// ```css
 /// .heading-link { opacity: 0; }
@@ -133,30 +139,34 @@ import @skate.html [Html];
 ///
 /// **Nothing in the text can write markup of its own.** HTML written in
 /// it, a block or a tag in a line (`<script>`, `<img src=x onerror=…>`),
-/// is shown as text, never run. A link's URL passes the check a URL
-/// interpolation applies (`http`, `https`, `mailto`, `tel` or relative,
-/// after entities are decoded, in any case), and a link that fails,
-/// `javascript:` or `data:` say, is shown as its text alone.
-/// `<name@example.com>` links to `mailto:name@example.com`. An image
-/// loads only from an `https` or relative URL, since one from elsewhere
-/// would tell its host who's reading in plain text; any other is shown
-/// as its description, and so is one starting with two of `/` and `\`
-/// (`//host/cat.png`, which a browser loads from that host). An image
-/// from another `https` host still tells it who's reading: a page
-/// showing visitors' text can stop that with an `img-src` in its
-/// content security policy. Images have `loading="lazy"`.
+/// is shown as text and never run. A link's URL must pass the check that
+/// a URL interpolation applies: `http`, `https`, `mailto`, `tel`, or
+/// relative, after entities are decoded, in any case. If a link fails,
+/// such as one with `javascript:` or `data:`, only its text is shown.
+/// `<name@example.com>` links to `mailto:name@example.com`.
 ///
-/// **A link to another site gets `rel="nofollow ugc"`**, telling search
-/// engines the site doesn't vouch for it, so a comment form isn't worth
-/// filling with links: a link with a scheme (`https:`, `http:`) or
-/// starting `//`, not one on this site, to `#` a place on the page,
-/// `mailto:` or `tel:`. `linkRel` sets what it gets: words of ASCII
-/// letters, digits and `-`, one space apart (anything else panics), or
-/// `''` for none, for the site's own text. No link opens a new window,
-/// so none needs `noopener`. A link or image title is escaped as an
-/// attribute. A code block's language becomes `class="language-…"` when
-/// it's letters, digits, `+` and `-` (`rust`, `c++`), and is left out
-/// otherwise.
+/// An image loads only from an `https` or relative URL, because a request
+/// to any other would tell its host, in plain text, who is reading. Any
+/// other image is shown as its description. So is an image whose URL
+/// starts with two of `/` and `\` (`//host/cat.png`, which a browser
+/// loads from that host). An image from another `https` host still tells
+/// that host who is reading. To stop that on a page that shows visitors'
+/// text, put an `img-src` in its content security policy. Images have
+/// `loading="lazy"`.
+///
+/// **A link to another site gets `rel="nofollow ugc"`**, which tells
+/// search engines that your site doesn't vouch for it, so that spammers
+/// gain nothing by filling a comment form with links. This is a link with
+/// a scheme (`https:`, `http:`) or one that starts with `//`. It isn't a
+/// link on this site, a link to a place on the page (`#`), or a `mailto:`
+/// or `tel:` link. `linkRel` sets the link's `rel`. It's words of ASCII
+/// letters, digits, and `-`, one space apart (anything else panics), or
+/// `''` for none, for the site's own text. No link opens a new window, so
+/// none needs `noopener`.
+///
+/// The title of a link or an image is escaped as an attribute. A code
+/// block's language becomes `class="language-…"` when it's letters,
+/// digits, `+`, and `-` (`rust`, `c++`), and is left out otherwise.
 export constant renderMarkdown = (
     text: string,
     topHeading: integer = 1,
@@ -167,29 +177,30 @@ export constant renderMarkdown = (
 
 /// A heading in Markdown text, as [listHeadings] finds it.
 export type Heading = {
-    /// Its level after `topHeading`, from 1 to 6: the `<h…>`
-    /// [renderMarkdown] writes it as.
+    /// Its level after `topHeading`, from 1 to 6. [renderMarkdown] writes
+    /// the heading as the `<h…>` of this level.
     level: integer,
     /// Its words as a reader sees them, without the markup:
-    /// ``## Run `skate` *now*`` is `'Run skate now'`, and `&amp;` is
-    /// `&`. An image in it is its description, and HTML in it is its
-    /// text, as written. It's a `string`, so an interpolation in an
-    /// `html` template escapes it.
+    /// ``## Run `skate` *now*`` is `'Run skate now'`, and `&amp;` is `&`.
+    /// For an image in the heading, it has the image's description, and
+    /// for HTML, the HTML as written. It's a `string`, so an
+    /// interpolation in an `html` template escapes it.
     text: string,
-    /// The id it has on the page: the `idPrefix` and then the one it
-    /// writes as `{#id}`, without the braces. `null` with no `idPrefix`,
-    /// when it writes none, or when a heading before it took the same
-    /// one: the id [renderMarkdown] gives it.
+    /// The id that the heading has on the page, as [renderMarkdown] gives
+    /// it: the `idPrefix` and then the id that the heading writes as
+    /// `{#id}`, without the braces. It's `null` with no `idPrefix`, when
+    /// the heading writes no id, or when a heading before it took the
+    /// same one.
     id: string | null,
 };
 
-/// The headings in `text`, written in Markdown, in the order they come:
-/// for a table of contents beside the text that [renderMarkdown] gives.
-/// Each has the level, words and id [renderMarkdown] gives the same
-/// heading, with the same `topHeading` and `idPrefix`, so an entry's
-/// link goes to its heading. A heading in a quote or a list is listed
-/// too. Only 1 to 6 are levels for `topHeading`, and anything else
-/// panics, as an `idPrefix` [renderMarkdown] refuses does.
+/// The headings in `text`, written in Markdown, in order, for a table of
+/// contents beside the text that [renderMarkdown] gives. With the same
+/// `topHeading` and `idPrefix`, each has the level, words, and id that
+/// [renderMarkdown] gives that heading, so an entry's link goes to its
+/// heading. A heading in a quote or a list is included too. The levels
+/// for `topHeading` are 1 to 6, and anything else panics. An `idPrefix`
+/// that [renderMarkdown] refuses panics here too.
 ///
 /// ```sk8
 /// // [{ level: 2, text: 'Install', id: 'help-install' }, { level: 3, text: 'By hand', id: null }]

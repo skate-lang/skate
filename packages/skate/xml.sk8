@@ -1,14 +1,14 @@
 //! XML templates, `` xml`<loc>{url}</loc>` ``, and the bytes of a whole
 //! document to send: an Atom feed, a sitemap, or an XML API's request
-//! body. An `xml` template is written as an `html` one is, and the rules
-//! for both, where an interpolation sits and how it's escaped, are in
-//! [*Templates*](../language/templates.md#xml).
+//! body. You write an `xml` template as you write an `html` one. The
+//! rules for both (where an interpolation can go, and how it's escaped)
+//! are in [*Templates*](../language/templates.md#xml).
 //!
 //! Needs no [grants](../tools/grants.md).
 //!
 //! ## A feed {#feed}
 //!
-//! Entries are fragments, joined in the feed with an array, and
+//! Each entry is a fragment. An array of them joins in the feed, and
 //! [Xml.toBytes] makes the document:
 //!
 //! ```sk8
@@ -36,68 +36,73 @@
 //!     ok(response.setBody(try renderFeed(posts).toBytes(), 'application/atom+xml'));
 //! ```
 //!
-//! A post's body that is `Html` goes in the same way, shown as its
-//! markup and escaped, which is what Atom's `type="html"` wants.
-//! `setBody` sends any `…+xml` type with `Content-Security-Policy:
-//! sandbox`, which a feed reader ignores.
+//! If a post's body is `Html`, it goes in the same way: the template
+//! shows its markup, escaped, as Atom's `type="html"` needs. `setBody`
+//! sends any `…+xml` type with `Content-Security-Policy: sandbox`, which
+//! a feed reader ignores.
 //!
 //! ## What it guarantees {#guarantees}
 //!
 //! **Every `Xml` is well-formed XML 1.0, whatever its interpolations
-//! hold**, and [Xml.toBytes] gives a well-formed document in UTF-8 or says
-//! what to change: no value can add an element, an attribute, a comment,
-//! or an entity. A literal is checked when the program is, and a
-//! document's namespace prefixes when it's made, since an entry may use a
-//! prefix the feed around it declares.
+//! hold.** [Xml.toBytes] gives a well-formed document in UTF-8, or says
+//! what to change. No value can add an element, an attribute, a comment,
+//! or an entity. `skate check` checks each literal. A document's
+//! namespace prefixes are checked when the document is made, because an
+//! entry can use a prefix that the feed around it declares.
 //!
 //! **It doesn't check**:
 //!
-//! - **validity for a vocabulary**: nothing checks that an Atom entry
-//!   has an `<id>`, or that `<updated>` holds a date;
-//! - **URLs**: XML has no URL attributes, so `href="{url}"` is escaped
-//!   and its scheme isn't checked; check a URL a visitor gave where it's
-//!   made;
-//! - **what a browser does with it**: the label doesn't know SVG or
-//!   XHTML, so `` xml`<svg><script>{code}</script></svg>` `` is
-//!   well-formed and runs `code` in a browser that shows it. Send XML
+//! - **whether it's valid for a vocabulary**: nothing checks that an Atom
+//!   entry has an `<id>`, or that `<updated>` holds a date;
+//! - **URLs**: XML has no URL attributes, so `href="{url}"` is escaped,
+//!   but its scheme isn't checked. If a visitor gave the URL, check it
+//!   where it's made;
+//! - **what a browser does with it**: the `xml` label doesn't know SVG or
+//!   XHTML. So `` xml`<svg><script>{code}</script></svg>` `` is
+//!   well-formed, and runs `code` in a browser that shows it. Send XML
 //!   with `setBody`, which sandboxes it, and make a page's markup with
 //!   `html`.
 //!
-//! Reading XML is **(later)**, and a reader will never make an `Xml`.
+//! Reading XML is **(later)**. A reader will never make an `Xml`.
 
-/// XML, built by an `xml` template: one element or several, with text
-/// around them. `$Placeholders` are the placeholders it still has open
-/// (`{$title}`), filled with `fill`; `Xml` alone (`Xml<{}>`) has none.
-/// A text template shows its markup as text, `` `{feed}` ``, unchecked
-/// and without the declaration [Xml.toBytes] writes; a `string` never
-/// becomes `Xml`. Fragments join with `+`, and an array of them with
-/// another between them: `` entries.join(xml` `) ``.
+/// XML, built by an `xml` template: one or more elements, with text
+/// around them. `$Placeholders` are the placeholders that it still has
+/// open (`{$title}`), which you fill with `fill`. `Xml` alone (`Xml<{}>`)
+/// has none. A text template shows the markup as text, `` `{feed}` ``,
+/// unchecked and without the declaration that [Xml.toBytes] writes. A
+/// `string` never becomes `Xml`. Join fragments with `+`. To join an
+/// array of fragments with another between them, use `join`:
+/// `` entries.join(xml` `) ``.
 export type Xml<$Placeholders> = native;
 
 /// The tag of an XML template: `` xml`<loc>{url}</loc>` `` is an [Xml],
 /// with each interpolation escaped by where it sits.
 export constant xml = native;
 
-/// XML [Xml.toBytes] can't send as a document: `reason` says what to change
-/// and why, and is the message.
+/// XML that [Xml.toBytes] can't send as a document. `reason` says what to
+/// change and why, and is the message.
 export type InvalidDocument extends Error = {
     reason: string,
     getter message: string = (self) => self.reason,
 };
 
-/// The document: `<?xml version="1.0" encoding="UTF-8"?>`, a line
-/// break, and the markup, in UTF-8. An [InvalidDocument] if it isn't one
-/// document: it has more than one root element, or none, or text outside
-/// its root, or a namespace prefix that no element around its use
-/// declares (`xmlns:media="…"`), or it declares XML's own namespace,
-/// `http://www.w3.org/XML/1998/namespace`, which only the prefix `xml`
-/// can name, and without a declaration (`xml:lang="en"`).
+/// The document, in UTF-8: `<?xml version="1.0" encoding="UTF-8"?>`, a
+/// line break, and the markup. It fails with an [InvalidDocument] if the
+/// markup isn't one valid document:
+///
+/// - It has no root element, or more than one.
+/// - It has text outside its root.
+/// - It uses a namespace prefix that no element around the use declares
+///   (`xmlns:media="…"`).
+/// - It declares XML's own namespace,
+///   `http://www.w3.org/XML/1998/namespace`. Only the prefix `xml` can
+///   name that namespace, and it needs no declaration (`xml:lang="en"`).
 export constant toBytes = (self: Xml): Result<bytes, InvalidDocument> => {
     constant declaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
     constant reason = findDocumentProblem(self) ?? return ok(bytes(declaration + `{self}`));
     fail InvalidDocument({ reason });
 };
 
-// What to change for the markup to be one document, or `null` when it's
-// one.
+// What to change for the markup to be one document, or `null` when it
+// already is.
 constant findDocumentProblem = (document: Xml): string | null => native;

@@ -4,16 +4,17 @@ Built in: never imported.
 
 Needs no [grants](../tools/grants.md).
 
-Sensitive values: [`Secret`](#Secret), for passwords, API keys, tokens and
-private keys, held so that they can't leak by accident. It's built
-in, like `Result`.
+Sensitive values: [`Secret`](#Secret), for passwords, API keys, tokens, and
+private keys. A `Secret` holds a value so that it can't leak by
+accident. It's built in, like `Result`.
 
 **On this page:** [Recipes](#recipes) · [Types](#types)
 
 **All names:** [`Secret`](#Secret) · [`Secret.create`](#Secret.create) · [`reveal`](#Secret.reveal)
 
-Nothing reads through a `Secret` except [`Secret.reveal`](#Secret.reveal), so every
-place the value leaves is a word a reviewer can search for.
+Only [`Secret.reveal`](#Secret.reveal) gives the value inside a `Secret`, so a reviewer
+can find every place where the value leaves by searching for that
+word.
 
 ## Recipes {#recipes}
 
@@ -31,38 +32,40 @@ constant authorization = (): string => {
 };
 ```
 
-- **Made by decoding into a field**, from JSON, a form, environment
-  variables or a database row, which read what it holds and wrap it;
-  or in code with [`Secret.create`](#Secret.create). A value that fails to decode into
-  one isn't shown in the error: the issue names the field and the
-  type, never the text.
-- **Never written out.** `Json.encode` and every other encoder
-  refuse a type with a `Secret` anywhere in it (E0416). A template
-  interpolation refuses one too, in text, `html` and SQL text alike
-  (E0606), and the fix is `{value.reveal()}` where the text is meant
-  to hold it. It is refused rather than shown as `[redacted]`: a
-  page reading `[redacted]` is a bug that passes every test.
-- **Bound into a query as its value**:
-  ``sql`…WHERE token = {secret}` `` sends what it holds as a
-  parameter, never as text, and **`db.preview(query)` shows
-  `[redacted]`** in its place.
-- **Shown as `[redacted]`** wherever the runtime shows a value
-  holding one: a record in the log, a development error page, a
-  failed test's `assertEqual` (`apiKey ([redacted] ≠ [redacted])`).
-- **Not compared with `==`** (E0357), whose time says how much of a
-  guess matched: compare with
+- **Decoding into a field makes a `Secret`.** The value can come from
+  JSON, a form, environment variables, or a database row, and decoding
+  reads it and wraps it. In code, use [`Secret.create`](#Secret.create). If a value
+  can't be decoded into a `Secret`, the error doesn't show the value:
+  the issue names the field and the type, never the text.
+- **A `Secret` is never written out.** `Json.encode` and every other
+  encoder refuse a type with a `Secret` anywhere in it (E0416). An
+  interpolation in a text, `html`, or SQL text template refuses one
+  too (E0606). Where the text is meant to hold the value, write
+  `{value.reveal()}`. The template refuses it and doesn't show
+  `[redacted]`, because a page that says `[redacted]` is a bug that
+  passes every test.
+- **In a query, a `Secret` is bound as its value.**
+  ``sql`…WHERE token = {secret}` `` sends the value as a parameter,
+  never as text. **`db.preview(query)` shows `[redacted]`** in its
+  place.
+- **The runtime shows `[redacted]`** wherever it shows a value that
+  holds a `Secret`: a record in the log, a development error page, or
+  a failed test's `assertEqual` (`apiKey ([redacted] ≠ [redacted])`).
+- **You can't compare secrets with `==`** (E0357), because the time it
+  takes says how much of a guess matched. Compare them with
   `isEqualInConstantTime(bytes(a.reveal()), bytes(b.reveal()))` from
-  `@skate.crypto`. Testing a `Secret | null` against `null`
-  (`key == null`) is allowed: it says only whether there is one.
-- **The crypto functions take one:** `hashPassword`,
+  `@skate.crypto`. You can test a `Secret | null` against `null`
+  (`key == null`), because that says only whether there is one.
+- **The crypto functions take a `Secret`:** `hashPassword`,
   `verifyPassword`, `computeHmac`'s key, `EncryptionKey.parse`,
-  `SigningKey.parse` and `Totp.parse`. Read from a form or the
-  environment, the value is already a `Secret`; text in hand is
-  wrapped with `Secret.create(text)`.
-- **Never read from `skate.toml`** (E0358): it is committed with the
-  code, so a type passed to `ProfileParameters.decode` can't have a
-  `Secret` field. Secrets come from the environment.
-- Wiping a secret's memory when it is dropped is **(later)**.
+  `SigningKey.parse`, and `Totp.parse`. A value read from a form or
+  the environment is already a `Secret`. If you have the value as
+  text, wrap it with `Secret.create(text)`.
+- **A `Secret` is never read from `skate.toml`** (E0358). That file is
+  committed with the code, so a type passed to
+  `ProfileParameters.decode` can't have a `Secret` field. Secrets come
+  from the environment.
+- Wiping a secret's memory when it's dropped is **(later)**.
 
 ## Types {#types}
 
@@ -72,10 +75,10 @@ constant authorization = (): string => {
 type Secret<$Value> = opaque($Value)
 ```
 
-A password, an API key, a token or a private key, held so that it
-can't leak by accident: it can be decoded into, bound into a query
-and handed to the crypto functions, but not encoded, shown in a
-template or compared with `==`. [`Secret.reveal`](#Secret.reveal) is the one way to
+A password, an API key, a token, or a private key, held so that it
+can't leak by accident. You can decode into a `Secret`, bind it into a
+query, and give it to the crypto functions. You can't encode it, show
+it in a template, or compare it with `==`. Only [`Secret.reveal`](#Secret.reveal) gives
 the value.
 
 #### Secret.create {#Secret.create}
@@ -84,9 +87,9 @@ the value.
 constant Secret.create = (value: $Value): Secret<$Value>
 ```
 
-A secret holding `value`: for text that isn't read from a body, a
-form, the environment or a column, such as a password in a test or
-text already in hand.
+A secret that holds `value`. Use it for text that isn't read from a
+body, a form, the environment, or a column, such as a password in a
+test or text that you already have.
 
 #### reveal {#Secret.reveal}
 
@@ -94,8 +97,8 @@ text already in hand.
 constant reveal = (self: Secret<$Value>): $Value
 ```
 
-The value the secret holds. Call it only where the value has to leave
-the secret: to compare it with `isEqualInConstantTime`, or to pass it
-to a function that doesn't take a `Secret`.
+The value that the secret holds. Call it only where the value has to
+leave the secret: to compare it with `isEqualInConstantTime`, or to
+pass it to a function that doesn't take a `Secret`.
 
 Source: `packages/skate/secret.sk8`

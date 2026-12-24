@@ -1,15 +1,16 @@
-//! Broadcasting: groups of open connections that reach every process on
-//! a channel, or only this one when given none.
+//! Broadcasting: groups of open connections that reach every process on a
+//! channel, or only this process when you give no channel.
 //! `import @skate.broadcast [Broadcast];`
 //!
-//! Needs no [grants](../tools/grants.md) of its own: the Redis or
-//! Postgres server it uses needs them, given to
+//! Needs no [grants](../tools/grants.md) of its own. The Redis or
+//! Postgres server that it uses needs them, and you give them to
 //! [@skate.redis.Redis.configure] or [@skate.sql.Database.configure].
 //!
-//! **A [Broadcast] is what `ConnectionGroups` does in one process, joined
-//! to every other process's through a `Channel`**, so a send on one
-//! server reaches the pages connected to all of them. Make one at the top
-//! level and pass it in the context, as a `ConnectionGroups` is:
+//! **A [Broadcast] does what `ConnectionGroups` does in one process, and
+//! joins it to every other process through a `Channel`.** A message sent
+//! on one server therefore reaches the pages connected to all of them.
+//! Make a `Broadcast` at the top level and pass it in the context, as you
+//! do a `ConnectionGroups`:
 //!
 //! ```sk8
 //! import @skate.channel [Channel];
@@ -19,75 +20,88 @@
 //! constant watchers = Broadcast.create(Channel.configure(cache, 'progress') ?? panic('the channel'));
 //! ```
 //!
-//! - `watchers.add(connection, group)` in a connection's `onOpen`, and the
-//!   first one in this process starts it listening to the channel.
-//! - `try watchers.sendJson(group, Progress, value)` from anywhere, on any
-//!   server: one publish, and one short run per process to forward it,
-//!   however many connections are in the group.
+//! - Call `watchers.add(connection, group)` in a connection's `onOpen`.
+//!   The first call in this process makes the process listen to the
+//!   channel.
+//! - Call `try watchers.sendJson(group, Progress, value)` from anywhere,
+//!   on any server. It costs one publish, and one short run per process
+//!   to forward it, however many connections are in the group.
 //!
-//! This file is plain Skate, with no `native` in it (a test keeps it so):
-//! everything it does uses `ConnectionGroups` from [@skate.http.groups.sk8] and
-//! `Channel` from [@skate.channel.sk8], which any program can call, and its
-//! source is short enough to read whole.
+//! This file is plain Skate, with no `native` in it (a test checks).
+//! Everything it does uses `ConnectionGroups` from
+//! [@skate.http.groups.sk8] and `Channel` from [@skate.channel.sk8],
+//! which any program can call. Its source is short enough to read
+//! completely.
 //!
 //! ## When messages may have been lost {#gaps}
 //!
-//! When the channel's `onMissed` runs (a dropped connection, a process
-//! that fell behind), **every connection in every group of that
-//! `Broadcast` here is closed**: a WebSocket with 1013 (try again later)
-//! and the reason `missed messages`, a stream ended. A browser's
-//! `EventSource` reconnects by itself, a page's WebSocket code reconnects
-//! when it's closed with 1013, and each reads where things stand. So **a
-//! connection's `onOpen` adds it, then reads the current state, then
-//! sends it** ([Groups of connections](http/groups.md#connection-groups)), and
-//! nothing sent while it was away is needed.
+//! The channel's `onMissed` runs when messages may have been lost (a
+//! dropped connection, or a process that fell behind). **It closes every
+//! connection in every group of that `Broadcast` in this process**: a
+//! WebSocket with 1013 (try again later) and the reason
+//! `missed messages`, and a stream by ending it. A browser's
+//! `EventSource` reconnects by itself, and a page's WebSocket code must
+//! reconnect when it's closed with 1013. Each then reads the current
+//! state. So **a connection's `onOpen` must add the connection, then read
+//! the current state, then send it**
+//! ([Groups of connections](http/groups.md#connection-groups)). The
+//! client then needs nothing that was sent while it was away.
 //!
 //! ## One machine {#one-machine}
 //!
-//! One machine needs no channel: one `skate serve` uses every core, so
+//! One machine needs no channel. One `skate serve` uses every core, so
 //! `Broadcast.create()` reaches every connection there is. With no
-//! channel it's a `ConnectionGroups` whose sends return a `Result`, so a
-//! channel can be added later without changing a caller.
+//! channel, a `Broadcast` is a `ConnectionGroups` whose sends return a
+//! `Result`, so you can add a channel later and not change a caller.
 //!
 //! ## `ConnectionGroups` alone, or a `Broadcast`? {#choosing}
 //!
-//! A `Broadcast` when more than one process serves the site and a send
-//! should reach all their connections. `ConnectionGroups` itself when
-//! every connection that matters is in this process, when closing a
-//! group (`close`, `closeAll`) is wanted, or when the program wants
-//! another policy than the library's. Each policy in it is a line a
-//! program may disagree with: one channel for every group; the JSON
-//! envelope; sending through the channel even to this process's own
-//! connections; listening from the first `add` and staying subscribed;
-//! closing everyone on a gap. A program that wants another copies the
-//! file and changes the line, or builds from the same parts.
+//! Use a `Broadcast` when more than one process serves the site and a
+//! message must reach all their connections. Use `ConnectionGroups`
+//! itself in these cases:
+//!
+//! - every connection that matters is in this process;
+//! - you want to close a group (`close`, `closeAll`);
+//! - you want other choices than this file's.
+//!
+//! A program might not want one of these choices: one channel for every
+//! group; the JSON envelope; sending through the channel even to this
+//! process's own connections; listening from the first `add` and staying
+//! subscribed; or closing every connection when messages may have been
+//! lost. Each is one line of this file. To change one, copy the file and
+//! change the line, or build from the same parts.
 //!
 //! ## A design nothing like it, from the same parts {#inbox}
 //!
-//! Notifications for one user needn't go through a channel every process
-//! hears. One Redis channel per user, `` `inbox:{user}` ``, subscribed in
-//! a connection's `onOpen` only while that user has a connection in this
-//! process (`count` says when the last one has gone, and `unsubscribe`
-//! stops listening), delivers each notification to the processes that
-//! hold the user and no other; and "who is online" can be a Redis key
-//! each connection renews with a timer (`SET online:{user} 1 EX 60`
-//! every 30 seconds), which a server that dies stops renewing. That uses
-//! `Channel`, `ConnectionGroups`, `Timers` and `Lock`, a context that
-//! isn't the app's, and nothing from `@skate.broadcast`;
-//! `examples/inbox` builds it, with tests.
+//! Notifications for one user don't have to go through a channel that
+//! every process listens to. Use one Redis channel per user,
+//! `` `inbox:{user}` ``. Subscribe to it in a connection's `onOpen`, only
+//! while that user has a connection in this process: `count` says when
+//! the last connection has gone, and `unsubscribe` stops listening. Each
+//! notification then reaches only the processes that hold the user's
+//! connections.
+//!
+//! "Who is online" can be a Redis key that each connection renews with a
+//! timer (`SET online:{user} 1 EX 60` every 30 seconds). A server that
+//! dies stops renewing it. This design uses `Channel`,
+//! `ConnectionGroups`, `Timers`, and `Lock`, a context that isn't the
+//! app's, and nothing from `@skate.broadcast`. `examples/inbox` builds
+//! it, with tests.
 //!
 //! ## Testing {#testing}
 //!
-//! Under `interceptChannels()` from [@skate.test.sk8], a send through a
-//! channel runs this test's forwarding at once (on Postgres, when the
-//! database delivers it: a send inside a transaction at commit), so a
-//! `WebSocketClient` or `EventStreamClient` in the group has it when the
-//! test next uses it, and **`loseMessages(channel)`** runs the gap,
-//! closing the connections. A `Broadcast` with no channel needs neither.
+//! Under `interceptChannels()` from [@skate.test.sk8], a message sent
+//! through a channel runs this test's forwarding at once. On Postgres,
+//! the forwarding runs when the database delivers the message, so a
+//! message sent inside a transaction arrives at commit. A
+//! `WebSocketClient` or `EventStreamClient` in the group has the message
+//! when the test next uses the client. **`loseMessages(channel)`** acts
+//! as if messages were lost, and closes the connections. A `Broadcast`
+//! with no channel needs neither function.
 //!
 //! **(later):** an `except` on a send, for a sender that shouldn't get
-//! its own message; and `channel.forward(groups, …)`, forwarding with no
-//! Skate run per process, where measured fan-out needs it.
+//! its own message; and `channel.forward(groups, …)`, which forwards with
+//! no Skate run per process, where measurements show that it's needed.
 
 import @skate.channel [Channel, ChannelMessage, PublishError];
 import @skate.http [EventStream];
@@ -95,36 +109,38 @@ import @skate.http.groups [ConnectionGroups];
 import @skate.http.websocket [CloseCode, WebSocket];
 import @skate.json [Json];
 
-/// Groups of this process's open connections, joined to every other
-/// process's that made a `Broadcast` on the same channel.
+/// Groups of this process's open connections, joined to the groups of
+/// every other process that made a `Broadcast` on the same channel.
 export type Broadcast = { private groups: ConnectionGroups, private channel: Channel | null };
 
-/// Groups of this process's connections. With a `channel`, on Redis or
-/// on a Postgres `Database`, what is sent to a group reaches its
-/// connections in every process that made a `Broadcast` on the same
-/// channel; with none, only this process's, which is all there is when
-/// one `skate serve` serves the site.
+/// A new, empty set of groups for this process's connections. With a
+/// `channel`, on Redis or on a Postgres `Database`, a message sent to a
+/// group reaches the group's connections in every process that made a
+/// `Broadcast` on the same channel. With no channel, it reaches only this
+/// process's connections, which are all the connections when one
+/// `skate serve` serves the site.
 ///
-/// **Make it at the top level and pass it in the context**, as a
-/// `ConnectionGroups` is: it holds one, and one made inside a request
-/// ends with the request. **Give each `Broadcast` a channel of its own**:
-/// one channel carries all its groups, a program listens to a channel
-/// once, and a second `Broadcast` on the same channel would find it
-/// listened to already, and hear nothing.
+/// **Make it at the top level and pass it in the context**, as you do a
+/// `ConnectionGroups`. A `Broadcast` holds a `ConnectionGroups`, and one
+/// made inside a request ends with the request. **Give each `Broadcast` a
+/// channel of its own.** One channel carries all the groups of a
+/// `Broadcast`, and a program listens to a channel once. A second
+/// `Broadcast` on the same channel would find that the program already
+/// listens to it, and would receive nothing.
 export constant Broadcast.create = (channel: Channel | null = null): Broadcast =>
     Broadcast({ groups: ConnectionGroups.create(), channel });
 
-/// What travels on the channel: the group, and the text for it.
+/// What a message on the channel carries: the group, and the text for it.
 type Carried = { group: string, text: string };
 
-/// From now on `connection`, a `WebSocket` or an `EventStream`, receives
-/// what is sent to `group`, until it closes or is removed. **The first
-/// `add` in a process starts it listening** to the channel, and it
-/// listens from then on: nothing is wired in `onStart`, and a process
-/// that never holds a connection never listens. After a reload the new
-/// version listens from its own first connection, while the old
-/// version's `Broadcast` goes on forwarding to the old connections until
-/// they've closed.
+/// Puts `connection`, a `WebSocket` or an `EventStream`, in `group`: from
+/// now on, it receives what is sent to the group, until it closes or is
+/// removed. **The first `add` in a process makes the process listen to
+/// the channel**, and it listens from then on. You add nothing to
+/// `onStart`, and a process that never holds a connection never listens.
+/// After a reload, the new version listens from its own first connection.
+/// The old version's `Broadcast` continues to forward to the old
+/// connections until they've closed.
 export constant add = (
     self: Broadcast,
     connection: WebSocket | EventStream,
@@ -137,27 +153,28 @@ export constant add = (
     }
 };
 
-/// Takes `connection` out of `group`, if it's in it.
+/// Takes `connection` out of `group`, if it's in the group.
 export constant remove = (
     self: Broadcast,
     connection: WebSocket | EventStream,
     group: string,
 ): void => self.groups.remove(connection, group);
 
-/// Sends `text` to every connection in `group`. With a channel it's
-/// published in one JSON envelope, `{"group":"import:7","text":"…"}`,
-/// and every listening process, this one included, forwards it to its
-/// own members in one short run, however many there are: a send costs
-/// one `PUBLISH` (or `pg_notify`) and one run per process, never one per
-/// connection. Going through the channel even to this process's own
-/// members is what gives every process one order. It fails only when the
-/// publish does, and then reaches nobody. With no channel it's sent here
-/// at once, and can't fail.
+/// Sends `text` to every connection in `group`. With a channel, the text
+/// is published in one JSON envelope, `{"group":"import:7","text":"…"}`.
+/// Every process that listens, this one included, forwards it to its own
+/// members in one short run, however many there are. So a send costs one
+/// `PUBLISH` (or `pg_notify`) and one run per process, never one per
+/// connection. The text goes through the channel even to this process's
+/// own members, so that every process gets the messages in the same
+/// order. `sendText` fails only when the publish fails, and the text then
+/// reaches nobody. With no channel, the text is sent in this process at
+/// once, and `sendText` can't fail.
 ///
-/// On Postgres the envelope counts toward a notification's 7,900 bytes,
-/// and a send inside `db.beginTransaction()` on the channel's own
-/// `Database` is delivered when the transaction commits, in the order the
-/// commits happened, and not at all if it rolls back.
+/// On Postgres, the envelope counts toward a notification's 7,900 bytes.
+/// A send inside `db.beginTransaction()` on the channel's own `Database`
+/// is delivered when the transaction commits, in the order of the
+/// commits, and not at all if it rolls back.
 export constant sendText = (
     self: Broadcast,
     group: string,
@@ -171,7 +188,8 @@ export constant sendText = (
     try channel.publish(Json.encode(Carried, Carried({ group, text })));
 };
 
-/// `value` written once as JSON, and sent as [Broadcast.sendText] sends.
+/// Sends `value`, written once as JSON, as [Broadcast.sendText] sends
+/// text.
 export constant sendJson = (
     self: Broadcast,
     group: string,
@@ -179,21 +197,22 @@ export constant sendJson = (
     value: $Value,
 ): Result<void, PublishError> => self.sendText(group, Json.encode($Value, value));
 
-/// How many of this process's open connections are in `group`. A number
-/// across processes is the program's to keep, in a store.
+/// How many of this process's open connections are in `group`. For a
+/// number across processes, the program must keep the count itself, in a
+/// store.
 export constant count = (self: Broadcast, group: string): integer => self.groups.count(group);
 
-/// A message arrived on the channel: one run in this process, however
-/// many connections are in its group.
+/// A message arrived on the channel. It's one run in this process,
+/// however many connections are in its group.
 constant forward = (message: ChannelMessage, broadcast: Broadcast): Result<void, Error> => {
     constant carried = try Json.decode(Carried, message.text);
     broadcast.groups.sendText(carried.group, carried.text);
     return ok();
 };
 
-/// Messages may have been lost. Every connection here is closed with
-/// "try again later", so each client reconnects and reads where things
-/// stand.
+/// Messages may have been lost, so every connection here is closed with
+/// "try again later". Each client then reconnects and reads the current
+/// state.
 constant resynchronise = (channel: string, broadcast: Broadcast): Result<void, Error> => {
     broadcast.groups.closeAll(CloseCode.tryAgainLater, 'missed messages');
     return ok();

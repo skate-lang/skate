@@ -7,8 +7,8 @@ import @skate.http.groups [ConnectionGroups];
 Needs no [grants](../../tools/grants.md).
 
 Connection groups: named groups of this process's open connections,
-WebSockets and event streams alike, for sending one message to many
-of them with no run per connection.
+both WebSockets and event streams. Use them to send one message to
+many connections with no run per connection.
 `import @skate.http.groups [ConnectionGroups];`
 
 **On this page:** [Recipes](#recipes) · [Types](#types)
@@ -24,11 +24,12 @@ WebSockets are in [`@skate.http.websocket`](websocket.md), and event streams in
 
 **[`ConnectionGroups`](#ConnectionGroups) sends one message to many connections, with no
 run per connection.** A group is a name and the open connections in
-it: a group per user (`user:{id}`) is how one user's tabs are reached,
-a group per page how everyone watching it is. Sending to a group
-appends the message to each member's queue on the sending run's
-thread, and the server's own threads write it, so sending to ten
-thousand connections is ten thousand appends, not ten thousand runs.
+it. A group per user (`user:{id}`) reaches all of one user's tabs, and
+a group per page reaches everyone who is watching that page. When you
+send to a group, the sending run's thread appends the message to each
+member's queue, and the server's own threads write it. So sending to
+ten thousand connections is ten thousand appends, not ten thousand
+runs.
 
 ```sk8
 import @skate.http [Application, Request, Response, Routes];
@@ -79,42 +80,46 @@ export constant app = Application.create(
 );
 ```
 
-- **Groups are kept in this process's memory**: no I/O, so nothing
-  here can fail or returns a `Result`, and nothing is shared with
-  another process (the browsers connected to other processes are
-  reached through a channel, by a
-  [`@skate.broadcast.Broadcast`](../broadcast.md#Broadcast)). **Make them at the top
-  level and pass them in the context**, so a request's handler, a
-  timer and a connection's own functions all reach the same groups;
-  ones made while a request, a timer or a connection's event runs go
-  when it's done, and using them after panics. Two `ConnectionGroups` share no names, so two
-  libraries can't collide on one and a test's are its own. **Each
-  version of the program has its own**, as it has its own top-level
-  values: after a reload, the new version's code sends to the new
-  version's groups, and the connections the old version accepted stay
-  in the old one's.
-- **Only the server's code adds a connection to a group**: a client
-  can't name a group and listen; it asks, and a handler decides.
-- **Every member sees one order**, and a sender that's a member gets
-  its own message. A handler that adds its connection, then reads the
-  current state and sends it, may send an update the state already
-  holds, but can't miss one.
-- **A connection leaves every group it's in when it closes**, however
-  it closed, so a group holds only open connections and a send after a
-  member closed reaches the others. A count across processes is the
-  program's to keep, in a store.
+- **Groups are kept in this process's memory.** They do no I/O, so
+  nothing here can fail or returns a `Result`. They share nothing with
+  another process: to reach the browsers connected to other processes,
+  use a channel, through a [`@skate.broadcast.Broadcast`](../broadcast.md#Broadcast).
+- **Make the groups at the top level and pass them in the context.** A
+  request's handler, a timer, and a connection's own functions can
+  then all reach the same groups. Groups made while a request, a
+  timer, or a connection's event runs are gone when it's done, and
+  using them after that panics. Two `ConnectionGroups` share no names,
+  so two libraries can't use the same group by accident, and a test
+  has groups of its own.
+- **Each version of the program has its own groups**, as it has its
+  own top-level values. After a reload, the new version's code sends
+  to the new version's groups, and the connections that the old
+  version accepted stay in the old version's groups.
+- **Only the server's code adds a connection to a group.** A client
+  can't name a group and listen to it: the client asks, and a handler
+  decides.
+- **Every member gets the messages in the same order**, and a sender
+  that is a member gets its own message. If a handler adds its
+  connection, then reads the current state and sends it, it might send
+  an update that the state already holds, but it can't miss one.
+- **A connection leaves all its groups when it closes**, however it
+  closed. So a group holds only open connections, and a message sent
+  after a member closed still reaches the others. To count connections
+  across processes, the program must keep the count itself, in a
+  store.
 - **An event stream is a member like a WebSocket**
-  ([Event streams](../http.md#event-streams)): `add` and `remove` take either,
-  one group may hold both, a send reaches both with no run, and `close`
-  and `closeAll` end a stream (a stream has no code, so the code and
-  reason are a WebSocket's only).
-- **Testing:** a `WebSocketClient` reads what was sent to it, by its
-  own connection's functions or by a group, when the test next uses it
-  (`received`, `closed`, `sendText`, `close`), and a close a group sent
-  closes it then, running `onClose`. So a client the test doesn't use
-  isn't reading, and falls behind as a slow one would. The test's own
-  code can send to a group, and call `app.onRequest(…)` to send from a
-  request.
+  ([Event streams](../http.md#event-streams)). `add` and `remove` take
+  either, and one group can hold both. A message reaches both kinds
+  with no run. `close` and `closeAll` end a stream. A stream has no
+  close code, so the code and the reason are only for WebSockets.
+- **In a test**, a `WebSocketClient` reads what was sent to it when
+  the test next uses the client (`received`, `closed`, `sendText`,
+  `close`). That includes messages from its own connection's functions
+  and from a group. A close that a group sent also closes the client
+  then, and runs `onClose`. So a client that the test doesn't use
+  isn't reading, and falls behind as a slow client would. The test's
+  own code can send to a group, and can call `app.onRequest(…)` to
+  send from a request.
 
 ## Types {#types}
 
@@ -124,19 +129,20 @@ export constant app = Application.create(
 type ConnectionGroups = native
 ```
 
-Named groups of this process's open connections, for sending one
-message to many: a group per user (`user:{id}`), per page, per
-import. They're memory, with no I/O, so nothing here can fail, and
-nothing is shared with another process. Make them at the top level
-and pass them in the context: a request's handler, a timer and a
-connection's own functions all send to the same ones. Each version of
-the program has its own, as it has its own top-level values.
+Named groups of this process's open connections, to send one message
+to many: a group per user (`user:{id}`), per page, or per import.
+Groups are kept in memory and do no I/O, so nothing here can fail, and
+they share nothing with another process. Make them at the top level
+and pass them in the context, so that a request's handler, a timer,
+and a connection's own functions all send to the same groups. Each
+version of the program has its own groups, as it has its own top-level
+values.
 
 A group's name is any text up to 255 bytes of UTF-8 (a longer one
-panics). A connection leaves every group it's in when it closes, so a
-group holds only open connections, and an empty group is no group.
-Only the server's code puts a connection in a group: a client can ask,
-and a handler decides.
+panics). A connection leaves all its groups when it closes, so a group
+holds only open connections. A group with no connections doesn't
+exist. Only the server's code puts a connection in a group: a client
+can ask, and a handler decides.
 
 #### ConnectionGroups.create {#ConnectionGroups.create}
 
@@ -144,8 +150,8 @@ and a handler decides.
 constant ConnectionGroups.create = (): ConnectionGroups
 ```
 
-A new set of groups, with no one in it, sharing no names with any
-other: make it at the top level and pass it in the context.
+A new, empty set of groups, which shares no names with any other. Make
+it at the top level and pass it in the context.
 
 #### add {#ConnectionGroups.add}
 
@@ -154,8 +160,9 @@ constant add = (self: ConnectionGroups, connection: WebSocket | EventStream, nam
 ```
 
 Puts `connection`, a WebSocket or an event stream, in the group `name`
-until it closes or is removed. Adding it again does nothing: it gets
-each message once. One group may hold both kinds.
+until the connection closes or is removed. If you add it again,
+nothing changes: it still gets each message once. One group can hold
+both kinds.
 
 #### remove {#ConnectionGroups.remove}
 
@@ -163,7 +170,7 @@ each message once. One group may hold both kinds.
 constant remove = (self: ConnectionGroups, connection: WebSocket | EventStream, name: string): void
 ```
 
-Takes `connection` out of the group `name`, if it's in it.
+Takes `connection` out of the group `name`, if it's in the group.
 
 #### sendText {#ConnectionGroups.sendText}
 
@@ -171,14 +178,14 @@ Takes `connection` out of the group `name`, if it's in it.
 constant sendText = (self: ConnectionGroups, name: string, text: string): void
 ```
 
-Queues `text` as one message for every connection in the group `name`
-and returns at once, running no code for any of them: each gets it
-as if `sendText(text)` had been called on it, in one order for every
-member. A sender in the group gets its own message. A member more
-than its buffer behind (`websockets.buffer`, `eventStreams.buffer`)
-is closed, a WebSocket with 1013 (try again later), and the others
-still get the message. Sending to a group with no one in it does
-nothing.
+Queues `text` as one message for every connection in the group `name`,
+and returns at once. It runs no code for the connections: each gets
+the message as if you had called `sendText(text)` on it. Every member
+gets the messages in the same order, and a sender in the group gets
+its own message. If a member is more than its buffer behind
+(`websockets.buffer` or `eventStreams.buffer`), the server closes it,
+a WebSocket with 1013 (try again later), and the others still get the
+message. Sending to a group with no one in it does nothing.
 
 #### sendJson {#ConnectionGroups.sendJson}
 
@@ -186,8 +193,8 @@ nothing.
 constant sendJson = (self: ConnectionGroups, name: string, $Value: type extends Data, value: $Value): void
 ```
 
-`value` written once as JSON, as `setJson` writes a body, and sent to
-every connection in the group `name` as `sendText` sends.
+Sends `value` to every connection in the group `name`, as `sendText`
+does. The value is written once as JSON, as `setJson` writes a body.
 
 #### close {#ConnectionGroups.close}
 
@@ -196,11 +203,11 @@ constant close = (self: ConnectionGroups, name: string, code: integer = CloseCod
 ```
 
 Closes every connection in the group `name` with `code` and `reason`,
-after what was already sent to it, as `socket.close` does (an event
-stream, which has no code, is ended); each connection's `onClose`
-runs then. A code that can't be sent or a reason over 123 bytes is a
-mistake, as it is for [`WebSocket.close`](websocket.md#WebSocket.close) (E0433, E0434; a panic when
-built while the program runs).
+after what was already sent to it, as `socket.close` does. An event
+stream has no close code, so it's only ended. Each connection's
+`onClose` runs then. A code that can't be sent, or a reason over 123
+bytes, is a mistake, as it is for [`WebSocket.close`](websocket.md#WebSocket.close) (E0433, E0434; a
+panic when it's built while the program runs).
 
 #### closeAll {#ConnectionGroups.closeAll}
 
@@ -209,7 +216,7 @@ constant closeAll = (self: ConnectionGroups, code: integer, reason: string = '')
 ```
 
 Closes every connection in any of these groups, as `close` closes one
-group's: for a program that's being told to stop serving them.
+group's. Use it when the program must stop serving them.
 
 #### count {#ConnectionGroups.count}
 
@@ -217,10 +224,10 @@ group's: for a program that's being told to stop serving them.
 constant count = (self: ConnectionGroups, name: string): integer
 ```
 
-How many of this process's open connections are in the group `name`:
-each once, however often it was added. A number across processes is
-the program's to keep, in a store. With it a library listens for
-something only while someone's there, or sees that a group has
-emptied.
+How many of this process's open connections are in the group `name`.
+Each counts once, however often it was added. For a number across
+processes, the program must keep the count itself, in a store. A
+library can use this count to listen for something only while the
+group has members, or to see that a group is now empty.
 
 Source: `packages/skate/http/groups.sk8`
