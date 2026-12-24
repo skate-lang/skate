@@ -10,18 +10,19 @@ use skate_bytecode::{Code, TypeDesc, Width};
 use crate::fields::substitute;
 use crate::value::{Key, Value};
 
-/// Whether `value` is a value of `ty`, where every type is one a value
-/// can show: a shape test's, which the checker refuses for a shape this
-/// can't answer (E0523). A type it can't tell (a function's, a type
-/// variable's) holds no value.
+/// Whether `value` is a value of `ty`, for a shape test. The checker
+/// refuses a shape test this can't answer (E0523), so a value can show
+/// whether it's of each type asked for here. For a type a value can't
+/// show (a function's, a type variable's), the answer is no.
 pub fn holds(code: &Code, ty: &TypeDesc, value: &Value) -> bool {
     test_value(code, ty, value, false, &Cell::new(usize::MAX))
 }
 
-/// How many values a checked run looks at to test one argument or
-/// result: a call's cost stays the same whatever its values hold, where
-/// testing all of them made a loop pushing onto an array quadratic. A
-/// value the budget doesn't reach passes, as a type it can't tell does.
+/// How many values a checked run looks at to test one argument or result,
+/// so a call's cost is bounded whatever its values hold. Testing all of
+/// them made a loop that pushes onto an array quadratic. A value the
+/// budget doesn't reach passes, as does a value of a type that a value
+/// can't show.
 const CHECKED_VALUES: usize = 64;
 
 /// Whether `value` can be a value of `ty`, for a checked run: as
@@ -33,8 +34,8 @@ pub(crate) fn fits(code: &Code, ty: &TypeDesc, value: &Value) -> bool {
     test_value(code, ty, value, true, &Cell::new(CHECKED_VALUES))
 }
 
-/// `holds` and `fits`: `unknown` is the answer for a type the value
-/// can't be told apart by, and for a value past the `budget` of values
+/// The test behind `holds` and `fits`. `unknown` is the answer for a type
+/// that a value can't show, and for a value past the `budget` of values
 /// to look at.
 fn test_value(
     code: &Code,

@@ -46,8 +46,8 @@ fn text_from_bytes(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     }
 }
 
-/// `queries.join(separator)`: one query, the separator (itself a query,
-/// so never data) between each two.
+/// `queries.join(separator)`: one query, with the separator (itself a
+/// query, so never data) between each pair.
 fn sql_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let Value::Sql(separator) = vm.arg(args, 1).clone() else {
         return Err(wrong("joined queries with a separator that isn't a query"));
@@ -67,8 +67,8 @@ fn sql_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::sql(joined))
 }
 
-/// `templates.join(separator)`: one template, its placeholders all of
-/// theirs.
+/// `templates.join(separator)`: one template, which has all of their
+/// placeholders.
 fn template_join(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     let separator = vm.arg(args, 1).as_str().to_string();
     let Value::Array(items) = vm.take_arg(args, 0) else {

@@ -773,8 +773,6 @@ impl<'c> Vm<'c> {
         &mut self.regs[args.base + i]
     }
 
-    /// A value of a standard-library record type, its fields by name
-    /// (missing ones `null`); `null` if the program doesn't have the type.
     /// The empty record, `{}`: a request's `params` before a route has
     /// matched it.
     pub fn empty_record(&self) -> Value {
@@ -787,6 +785,8 @@ impl<'c> Vm<'c> {
         Value::record(tag as u16, Vec::new())
     }
 
+    /// A value of a standard-library record type, its fields by name
+    /// (missing ones `null`); `null` if the program doesn't have the type.
     pub fn std_record(&self, type_name: &str, values: &[(&str, Value)]) -> Value {
         let tag = self
             .code
@@ -980,7 +980,6 @@ impl<'c> Vm<'c> {
         }
     }
 
-    /// A record's field by name; `null` if it has none by that name.
     /// A copy of the record with one field replaced, keeping its type
     /// and its other fields. For a native that derives a value from the
     /// one it was given, as a message's header helpers do.
@@ -1001,6 +1000,7 @@ impl<'c> Vm<'c> {
         Value::record(record.tag, fields)
     }
 
+    /// A record's field by name; `null` if it has none by that name.
     pub fn field(&self, record: &Value, name: &str) -> Value {
         let Value::Record(record) = record else {
             return Value::Null;

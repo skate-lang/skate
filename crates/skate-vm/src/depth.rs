@@ -13,22 +13,22 @@
 //!   comparison through keys that hold maps or sets, which can't be
 //!   made without recursing.
 //!
-//! What's made no deeper than [`MAX_DEPTH`] is walked by recursion: a
-//! `Json` tree (read, or made by `Json.fromData`, both stopped there),
-//! a TOML document (its parser stops at 80) and a template (filling one
-//! that would nest past it is a trap).
+//! A value that can't be made deeper than [`MAX_DEPTH`] is walked by
+//! recursion: a `Json` tree (reading one and `Json.fromData` both stop
+//! there), a TOML document (its parser stops at 80), and a template
+//! (filling one that would nest past it is a trap).
 
 use std::cell::Cell;
 
 use crate::trap::{Trap, TrapKind};
 
-/// How many levels a walk that recurses goes into a value, each array,
-/// record, map, set, `Json` array or object, success, failure or secret
-/// one level: the most JSON text Skate reads (`Json.decode`), so what
-/// `Json.encode` writes can be read back. The walk with the largest
-/// frame, writing JSON, takes about 7.5KB of stack a level in a debug
-/// build (measured; a comparison through keys about 1.7KB), so 128
-/// levels take about 1MB of a worker's 16MB, and none of these walks
+/// How many levels a walk that recurses goes into a value. Each array,
+/// record, map, set, `Json` array or object, success, failure, or secret
+/// is one level. `Json.decode` reads JSON text nested this deep and no
+/// deeper, so what `Json.encode` writes can be read back. The walk with
+/// the largest frame, writing JSON, takes about 7.5KB of stack a level in
+/// a debug build (measured; a comparison through keys about 1.7KB), so
+/// 128 levels take about 1MB of a worker's 16MB, and none of these walks
 /// calls back into Skate to start another on top of it.
 pub const MAX_DEPTH: usize = 128;
 
