@@ -902,8 +902,8 @@ pub(crate) fn canonical_integer(text: &str) -> bool {
         && text != "-0"
 }
 
-/// Whether the text is shaped like a JSON number, so that reading it as
-/// one would be reading it rather than guessing.
+/// Whether the text is written as a JSON number is, so that reading it as
+/// a number isn't a guess.
 fn looks_numeric(text: &str) -> bool {
     let mut chars = text.chars().peekable();
     if chars.peek() == Some(&'-') {

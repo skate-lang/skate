@@ -555,11 +555,11 @@ fn checkout(url: &str, deadline: Option<Instant>) -> Result<Pg, String> {
     open(url, deadline)
 }
 
-/// Whether the server closed `pg` while it sat in the pool, found
-/// without sending anything. A connection's other half runs only inside
-/// a `block_on`, so nothing has read what the server sent while it was
-/// idle: letting it run a few turns reads that now, and a server's
-/// goodbye (Postgres's `FATAL` from `pg_terminate_backend`, a restart or
+/// Whether the server closed `pg` while it sat in the pool, found without
+/// sending anything. A connection's other half runs only inside a
+/// `block_on`, so nothing has read what the server sent while it was
+/// idle: letting it run a few turns reads that now, and a server's last
+/// message (Postgres's `FATAL` from `pg_terminate_backend`, a restart or
 /// `idle_session_timeout`, then the end of the stream) ends it, which
 /// closes the client. With no request queued, the other half writes
 /// nothing.
@@ -1236,8 +1236,6 @@ fn be<const N: usize>(raw: &[u8]) -> Result<[u8; N], Failed> {
     })
 }
 
-/// A column read into the shared form. A type Skate doesn't read is a
-/// failed query naming the cast that reads it.
 /// A column as a message names it. Postgres calls a column with no name
 /// `?column?`, which is neither something to look for in the query nor
 /// SQL to write in a fix, so that one is "the column with no name", and
@@ -1319,6 +1317,8 @@ fn read_array(name: &str, item: &Type, raw: &[u8]) -> Result<Vec<SqlValue>, Fail
     Ok(items)
 }
 
+/// A column read into the shared form. A type Skate doesn't read is a
+/// failed query naming the cast that reads it.
 fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
     let Some(raw) = raw else {
         return Ok(SqlValue::Null);

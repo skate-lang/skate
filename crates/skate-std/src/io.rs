@@ -33,8 +33,9 @@ pub(crate) const NATIVES: Natives = &[
 /// What standard output holds back: the end of a line not yet whole.
 static STDOUT: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
-/// Held back past this, it goes out whole line or not, so one long line
-/// with no newline can't grow the buffer without end.
+/// Past this many bytes, what's held back is written even if its line
+/// isn't whole, so one long line with no newline can't grow the buffer
+/// without end.
 const BUFFER: usize = 8 * 1024;
 
 #[derive(Clone, Copy, PartialEq, Eq)]

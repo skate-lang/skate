@@ -117,9 +117,8 @@ fn padded_reason(
         Some('=') => format!(
             "the padding at {at} isn't allowed there: this encoding can end with at most {max_padding} `=`"
         ),
-        // A character of the alphabet where the reader stopped is the
-        // stray-bits case: well formed, but saying more than the
-        // padding leaves room for.
+        // If the reader stopped at a character of the alphabet, the
+        // character is well formed but has bits set past the last byte.
         Some(found) if member(found) => {
             format!("the character at {at} has bits set past the last byte, which mean nothing")
         }
@@ -372,8 +371,8 @@ pub(crate) fn decode_base32(text: &str) -> Result<Vec<u8>, usize> {
             bits &= (1 << held) - 1;
         }
     }
-    // The bits left over must be zero: `MY======` is `f`, and
-    // `MZ======` says more than one byte, so it's refused.
+    // The bits left over must be zero: `MY======` is `f`, and `MZ======`
+    // has a bit set past that one byte, so it's refused.
     if bits != 0 {
         return Err(characters.len() - padding - 1);
     }

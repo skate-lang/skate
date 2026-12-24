@@ -494,8 +494,8 @@ fn end(vm: &mut Vm<'_>, client: &Value) -> Result<(), Trap> {
     }
 }
 
-/// Whether the app answered with a stream: a test that reads one it
-/// didn't has a mistake in it.
+/// A panic unless the app answered with a stream: without one, a test
+/// that reads from it has a mistake in it.
 fn opened(vm: &Vm<'_>, client: &Value, what: &str) -> Result<(), Trap> {
     let (status, open) = with_client(client, |c| {
         (vm.field(&c.response, "status").as_int(), c.open.is_some())

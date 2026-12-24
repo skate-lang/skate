@@ -1473,10 +1473,9 @@ fn message_form(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
 }
 
 /// `decodeForm`'s and `query.decode`'s `maxFields`: the most fields a
-/// form may have, a urlencoded body's or a query's pairs, or a
-/// multipart body's parts. A field costs little to send and something
-/// to keep, so a body of nothing but `a&a&a` is refused rather than
-/// read.
+/// form may have, a urlencoded body's or a query's pairs, or a multipart
+/// body's parts. A field costs little to send but takes memory to keep,
+/// so a body of nothing but `a&a&a` is refused rather than read.
 fn read_max_fields(value: &Value) -> Result<usize, Trap> {
     match value {
         Value::Int(n) if *n >= 1 => Ok(usize::try_from(*n).unwrap_or(usize::MAX)),

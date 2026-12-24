@@ -20,8 +20,8 @@ use rustls::CertificateError;
 /// follow, as rustls orders them.
 ///
 /// The order is written here rather than left to rustls's
-/// `prefer-post-quantum` feature, which `default-features = false`
-/// drops without a word. The tests below and the HTTP client's
+/// `prefer-post-quantum` feature, which `default-features = false` turns
+/// off with no warning. The tests below and the HTTP client's
 /// `tls_offers_the_post_quantum_hybrid_first` pin it.
 ///
 /// A FIPS build would turn on the `fips` features of rustls and

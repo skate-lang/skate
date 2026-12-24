@@ -752,8 +752,8 @@ fn end(vm: &mut Vm<'_>, client: &Value, code: u16, reason: String) -> Result<(),
     }
 }
 
-/// Whether the client can send: open, and not closed. A test that sends
-/// on one that can't has a mistake in it.
+/// A panic unless the client can send: its connection opened, and hasn't
+/// closed. A test that sends on any other has a mistake in it.
 fn sendable(vm: &Vm<'_>, client: &Value, what: &str) -> Result<(), Trap> {
     let (status, open, closed) = with_client_value(client, |c| {
         (

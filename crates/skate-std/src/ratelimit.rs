@@ -57,7 +57,7 @@ struct Limiter {
     windows: HashMap<Key, Window>,
     /// Every key by the end of its window, soonest first.
     by_end: BTreeSet<(i64, Key)>,
-    /// Whether it has said it was full.
+    /// Whether it has logged that it was full.
     told: bool,
 }
 
@@ -242,8 +242,8 @@ mod tests {
         assert_eq!(limiter.by_end.len(), 1);
     }
 
-    /// At capacity, the windows that ended go first, without a word;
-    /// then the entry nearest its end, said.
+    /// At capacity, the windows that ended go first, and aren't reported
+    /// as evicted; then the entry nearest its end goes, and is.
     #[test]
     fn a_full_limiter_forgets_the_window_nearest_its_end() {
         let mut limiter = Limiter::default();
@@ -254,7 +254,8 @@ mod tests {
         assert!(limiter.live(&key(2), 20).is_none(), "nearest its end");
         assert!(limiter.live(&key(1), 20).is_some());
         assert!(limiter.live(&key(3), 20).is_some());
-        // Key 1's window has ended by 600: it makes the room, unsaid.
+        // Key 1's window has ended by 600: dropping it makes the room,
+        // and isn't reported.
         let (_, evicted) = limiter.count(key(4), 1_000, 2, 600);
         assert!(!evicted);
         assert_eq!(limiter.windows.len(), 2);

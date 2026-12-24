@@ -57,9 +57,9 @@ pub fn boundary(content_type: &str) -> Option<String> {
 }
 
 /// The parts of `body`, in the order sent, delimited by `boundary`, and
-/// at most `max_parts` of them. A part costs little to send and
-/// something to keep, so a body of nothing but empty parts is refused
-/// rather than read, as Go's reader learned to.
+/// at most `max_parts` of them. A part costs little to send but takes
+/// memory to keep, so a body of nothing but empty parts is refused rather
+/// than read, as Go's reader does.
 pub fn parse(body: &[u8], boundary: &str, max_parts: usize) -> Result<Vec<Part>, Invalid> {
     let delimiter = format!("--{boundary}").into_bytes();
     // The first delimiter starts the body, or a line after a preamble.
