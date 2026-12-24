@@ -9,7 +9,12 @@ do for you.
 
 ## 0.5 (unreleased)
 
-Nothing yet.
+### Other changes
+
+- **The server stops as soon as its last connection closes.** It could
+  miss that moment and wait for the whole `shutdown_timeout` before it
+  stopped, and then warn that 0 connections were still open.
+
 
 ## 0.4 (2026-12-23)
 
