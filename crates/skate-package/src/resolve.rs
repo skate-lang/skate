@@ -54,8 +54,8 @@ pub fn resolve(
     pinned: &skate_lock::Lock,
 ) -> Result<Resolution, String> {
     let libraries = skate_lock::read_path_libraries_text(root, text)?;
-    // One name, one folder: two libraries may name the same one only
-    // where both reach the same folder.
+    // A library's name means one folder: two libraries may depend on the
+    // same name only if both paths lead to the same folder.
     for (i, library) in libraries.iter().enumerate() {
         if let Some(other) = libraries[i + 1..].iter().find(|o| o.name == library.name) {
             return Err(format!(

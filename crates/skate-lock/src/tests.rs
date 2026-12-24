@@ -1,9 +1,9 @@
 use super::*;
 
 /// The vectors in `tools/lock-file#test-vectors`, computed independently (Python's
-/// `hashlib`). The two-file one discriminates the sort: by bytes,
-/// `lib-x.sk8` (`-` is 0x2d) comes before `lib/money.sk8` (`/` is
-/// 0x2f), where sorting directory by directory would put `lib/` first.
+/// `hashlib`). The one with two files tests the sort order. By bytes,
+/// `lib-x.sk8` (`-` is 0x2d) comes before `lib/money.sk8` (`/` is 0x2f);
+/// a sort that goes directory by directory would put `lib/` first.
 #[test]
 fn the_tree_hash_matches_its_vectors() {
     let empty = tempfile::tempdir().unwrap();

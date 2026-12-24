@@ -318,7 +318,7 @@ impl Compiled {
         } else {
             format!(", {}", count(self.packages.len(), "package"))
         };
-        // So a `.sk8r` that jumped from 40 KB to 9 MB explains itself.
+        // Shows why a `.sk8r` grew, from 40 KB to 9 MB for example.
         let embedded = if self.code.embedded.is_empty() {
             String::new()
         } else {

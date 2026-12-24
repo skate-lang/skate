@@ -4,21 +4,23 @@
 //! again before writing a response, for one that reached them another
 //! way.
 //!
-//! A header the server can't write would otherwise fail where nobody
-//! sees it: the response builder refuses a name or value outside
-//! HTTP's grammar, and a framing header the program wrote would
-//! describe a body other than the one sent.
+//! Without these checks, a header the server can't write would fail with
+//! no message to the program's author. The response builder refuses a
+//! name or value outside HTTP's grammar, and a framing header that the
+//! program wrote could describe a body other than the one sent.
 
 /// Headers the server writes itself and a response may not set: they
 /// frame the body (`content-length`, `transfer-encoding`, `trailer`) or
 /// describe the connection rather than the response (`connection`,
-/// `keep-alive`, `proxy-connection`, `te`). A `content-length` the
-/// program got wrong would have the client read the rest of the body as
-/// the next response. The outbound client leaves the same headers off a
-/// request for the same reason. `upgrade` isn't one: a 426 must carry
-/// it, and it only changes the connection on a 101, which the server
-/// sends itself. Nor is `date`: the server writes one only when the
-/// response has none, and another doesn't frame anything.
+/// `keep-alive`, `proxy-connection`, `te`). If a program set a wrong
+/// `content-length`, the client would read the rest of the body as the
+/// next response. The outbound client leaves the same headers off a
+/// request for the same reason.
+///
+/// Two headers aren't in the list. A 426 must carry `upgrade`, which
+/// changes the connection only on a 101, and the server sends that
+/// itself. The server writes `date` only when the response has none, and
+/// `date` doesn't frame the body.
 pub const SERVER_OWNED: &[&str] = &[
     "connection",
     "content-length",

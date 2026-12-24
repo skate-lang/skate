@@ -368,7 +368,7 @@ fn beside_project(root: &Path, emit: Emit) -> Result<PathBuf, Stop> {
         .and_then(|name| name.to_str())
         .unwrap_or("program");
     let file = format!("{name}.{}", emit.extension());
-    // `./app.sk8r` reads as noise in `wrote …` and the commands after it.
+    // `app.sk8r`, not `./app.sk8r`, in `wrote …` and the commands after it.
     Ok(if directory == Path::new(".") {
         PathBuf::from(file)
     } else {

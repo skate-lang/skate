@@ -190,14 +190,14 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
         return Err(Box::new(said.already_a_project()));
     }
     // Another project's source folder itself can't be a project too:
-    // the two would both claim its files, and the outer one would have
-    // none of its own left.
+    // both would claim its files, and the outer project would have none
+    // left.
     if let Some(outer) = source_folder_of(&real) {
         return Err(Box::new(said.a_source_folder(&outer)));
     }
-    // Inside another project's source folder, the new project is that
-    // project's no longer: a folder holding a `skate.toml` of its own is
-    // left out of it. A `skate.toml` that can't be read says nothing.
+    // Inside another project's source folder, the new project is
+    // separate: a folder with its own `skate.toml` isn't part of the
+    // outer project. A `skate.toml` that can't be read gives no note.
     let separate = skate_config::find_claiming_config(&real)
         .ok()
         .flatten()
@@ -230,8 +230,8 @@ pub fn plan(request: Request) -> Result<Plan, Box<Diagnostic>> {
             });
             return false;
         }
-        // The file itself (a link to nowhere counts), or a folder on its
-        // way that isn't one.
+        // The file itself (a link to nowhere counts), or something in
+        // its path that should be a folder and isn't.
         let mut on_the_way = String::new();
         for part in file.path.split('/') {
             if !on_the_way.is_empty() {

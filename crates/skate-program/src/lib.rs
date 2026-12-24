@@ -369,10 +369,10 @@ fn compile_with(
 /// [`load_with`] compiles it, verified and with its settings as
 /// [`compile`] keeps them: for a caller that has checked the program
 /// for its own reasons and shouldn't check it twice. `whole` is what
-/// [`Program::load`] read and `analysis` what checking it found. When
-/// some file of `whole` is one the build wouldn't reach, the program
-/// the build compiles differs from the one checked, and it's checked
-/// again.
+/// [`Program::load`] read and `analysis` what checking it found. If
+/// `whole` has a file that the build doesn't reach, the build compiles a
+/// smaller program than the one checked, so that program is checked
+/// too.
 pub fn compile_analysed(
     project: &Project,
     whole: Program,
@@ -399,8 +399,9 @@ pub fn compile_analysed(
     Ok((compiled, program))
 }
 
-/// A declared script's file is a root: one that isn't there is a build
-/// with a hole in it, as `skate check` says (E0737).
+/// Checks that each declared script's file exists. The file is a root of
+/// the program, so a build without it would lack the script; `skate
+/// check` reports the same mistake (E0737).
 fn check_scripts(project: &Project, whole: &Program) -> Result<(), LoadError> {
     for script in &project.scripts {
         if !whole

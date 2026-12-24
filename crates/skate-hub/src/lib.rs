@@ -90,7 +90,7 @@ pub struct Hub {
     /// `websockets.maximum`, then `eventStreams.maximum`.
     maxima: [usize; 2],
     table: Mutex<Table>,
-    /// Rung as each connection leaves the table.
+    /// Notified as each connection leaves the table.
     left: Notify,
 }
 
@@ -1265,8 +1265,8 @@ mod tests {
         assert_eq!(groups.count("b"), 0);
     }
 
-    /// Two `Groups` share no names, and one that's gone doesn't trouble
-    /// a member that ends after it.
+    /// Two `Groups` share no names, and a member can end safely after
+    /// its `Groups` has been dropped.
     #[test]
     fn two_groups_values_are_apart() {
         let (mine, theirs) = (Groups::new(), Groups::new());

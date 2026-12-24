@@ -4,7 +4,7 @@
 //!
 //! A key is printed, not written to a file: it belongs in the
 //! deployment's environment or secret store, and where that is isn't
-//! this program's to guess.
+//! known to this program.
 
 use std::process::ExitCode;
 

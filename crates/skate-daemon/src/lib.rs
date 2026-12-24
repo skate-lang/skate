@@ -1,15 +1,15 @@
 //! A process in the background, and the files it keeps: what `skate
 //! serve -d` and `skate run -d` share.
 //!
-//! `skate serve -d` reads `skate.toml`, compiles and binds in the process
-//! that was started, then forks: the child leaves the terminal's session,
+//! `skate serve -d` reads `skate.toml`, compiles, and binds in the process
+//! that was started, then forks. The child leaves the terminal's session,
 //! changes to the working directory, writes its output to `logFile`,
-//! computes the top-level constants and starts serving, and says through
-//! a pipe whether it's serving or why it couldn't. The parent waits for
-//! that and exits with it, so `skate serve -d && curl …` works, and a
-//! server that can't start is reported where it was started. `skate
-//! run -d` does the same for a script, ready once `main` is about to be
-//! called.
+//! computes the top-level constants, and starts serving. It says through
+//! a pipe that it's serving, or why it couldn't start. The parent waits
+//! for that answer and exits with success or failure to match, so `skate
+//! serve -d && curl …` works, and a server that can't start is reported
+//! in the terminal it was started in. `skate run -d` does the same for a
+//! script, which is ready once `main` is about to be called.
 //!
 //! The pid file is held with an exclusive `flock` for as long as the
 //! server runs, in the foreground too, so a second server with the same
@@ -67,9 +67,9 @@ impl PidLock {
                 .map_err(LockError::Io)?;
             match flock(&file, FlockOperation::NonBlockingLockExclusive) {
                 Ok(()) => {
-                    // Locked, but the file may have been removed by the
-                    // server that held it, between opening and locking:
-                    // then this lock is on a file no one else will find.
+                    // The file is locked. But the server that held it may have
+                    // removed it between the open and the lock, and then this
+                    // lock is on a file no one else will find.
                     if !same_file(&file, path) {
                         if started.elapsed() < PATIENCE {
                             continue;
@@ -140,8 +140,9 @@ impl PidLock {
         self.file.flush()
     }
 
-    /// Closes the file without removing it: for the process that forked
-    /// the server, which shares the lock with it and leaves it to it.
+    /// Closes the file without removing it. The process that forked the
+    /// server calls this: it shares the lock with the server, which
+    /// keeps it.
     pub fn disown(mut self) {
         self.owned = false;
     }

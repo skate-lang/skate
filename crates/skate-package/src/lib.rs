@@ -1,8 +1,9 @@
 //! `skate package`: adding, removing, fetching and upgrading a project's
 //! dependencies. Every command ends the same way: the versions are
 //! resolved, each package's capabilities are inferred and checked against
-//! what it declares and what the project granted, young versions are
-//! refused, and only then are `skate.toml` and `skate.lock` written.
+//! what it declares and what the project granted, and versions younger
+//! than `minimumReleaseAge` are refused. Only then are `skate.toml` and
+//! `skate.lock` written.
 
 pub mod git;
 pub mod manifest;
@@ -31,8 +32,8 @@ pub struct Options {
     pub interactive: bool,
 }
 
-/// What a command reports, line by line: it goes to standard error,
-/// and the loud capability block is part of it.
+/// What a command reports, line by line, on standard error. The block
+/// of capability changes is part of it.
 pub struct Outcome {
     pub lines: Vec<String>,
 }
@@ -275,10 +276,10 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
     } = resolve::resolve(root, text, &config, &old)?;
     let mut lines = Vec::new();
 
-    // Capabilities: inferred from each package's code, and each library
-    // read in place. A library's own `capabilities` are its own
-    // `skate check`'s to confirm: it's edited beside this project, and
-    // only the grant here decides what it may do in it.
+    // Capabilities: inferred from the code of each package, and of each
+    // library read in place. A library's own `capabilities` list isn't
+    // checked here: `skate check` in the library's folder does that. In
+    // this project, only the grant decides what the library may do.
     let (inferred, shown) = infer(&resolved, &libraries, &config)?;
     let evidence_of = |chain: &str, used: &skate_semantics::capabilities::Use| {
         let file = shown.get(used.file);
@@ -313,7 +314,7 @@ fn sync(root: &Path, text: &str, options: &Options) -> Result<Outcome, String> {
         }
     }
 
-    // Changes since the lock, said loudly.
+    // Capability changes since the lock, in a block that stands out.
     let mut loud = Vec::new();
     for package in &resolved {
         let now: BTreeSet<&str> = inferred[&package.name]

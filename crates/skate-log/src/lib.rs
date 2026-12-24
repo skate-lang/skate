@@ -61,11 +61,12 @@ const LEVEL_WIDTH: usize = 7;
 
 /// A request's reference: 12 hex digits, made when the request starts and
 /// written on every entry the request makes, and on a production 500 page,
-/// so a reference a user reads out leads to the request's whole story.
+/// so a reference a user reports leads to all of the request's entries.
 ///
-/// Twelve digits because references are random: six (what failures alone
-/// had) repeat with even odds after about 4,800 of them, twelve after
-/// about 20 million. It isn't a secret and grants nothing.
+/// References are random, so two can be the same. With six digits, the
+/// chance of a repeat reaches one half after about 4,800 references;
+/// with twelve, after about 20 million. A reference isn't a secret and
+/// grants nothing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reference(String);
 

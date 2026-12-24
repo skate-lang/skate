@@ -171,15 +171,18 @@ fn explain_hint(diagnostics: &[skate_diagnostics::Diagnostic]) -> Option<String>
     (!hints.is_empty()).then(|| hints.join("\n"))
 }
 
-/// The `.sk8` files named by command-line paths, which belong to one
-/// project, whose source folder is `source` (or to none): a `skate.toml`,
-/// or a folder holding one, means that project's own files, those under
-/// `source`, as it does to `skate serve` and `skate test`; any other
-/// file is taken as given (whatever its extension); any other directory
-/// is searched recursively for `.sk8` files. A search skips hidden
-/// directories, `target`, and a folder holding a `skate.toml` of its
-/// own, which is another project. Each path's files are sorted, so
-/// output is stable.
+/// The `.sk8` files named by command-line paths. The paths belong to one
+/// project, whose source folder is `source`, or to none:
+///
+/// - a `skate.toml`, or a folder holding one, means that project's own
+///   files, those under `source`, as it does to `skate serve` and `skate
+///   test`;
+/// - any other file is taken as given, whatever its extension;
+/// - any other directory is searched recursively for `.sk8` files.
+///
+/// A search skips hidden directories, `target`, and a folder holding a
+/// `skate.toml` of its own, which is another project. Each path's files
+/// are sorted, so output is stable.
 pub fn sk8_files(
     paths: &[std::path::PathBuf],
     source: Option<&std::path::Path>,
@@ -209,9 +212,9 @@ pub fn sk8_files(
     for path in paths {
         let metadata = std::fs::metadata(path)
             .map_err(|error| format!("couldn't read {}: {error}", path.display()))?;
-        // `skate check skate.toml` used to check nothing and say so as a
-        // success: the config file isn't one of the project's sources, so
-        // nothing matched it. It names the project, as its folder does.
+        // A `skate.toml` names its project, as its folder does. It isn't
+        // one of the project's sources, so without this rule `skate check
+        // skate.toml` would check nothing and report success.
         let names_project = if metadata.is_file() {
             path.file_name().is_some_and(|name| name == "skate.toml")
         } else {
