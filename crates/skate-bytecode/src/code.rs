@@ -237,7 +237,7 @@ pub struct Layout {
     /// The stored fields with a setter, by position in `fields`: what a
     /// decoder passes each value through before storing it.
     #[serde(default)]
-    pub gates: Vec<(u16, FunctionId)>,
+    pub field_setters: Vec<(u16, FunctionId)>,
     /// The stored fields with a default, by position in `fields`: what a
     /// decoder calls for a field whose key is absent, as building the
     /// value without it does. A subtype's include those it inherits.

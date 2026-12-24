@@ -361,7 +361,7 @@ fn decoded(vm: &mut Vm<'_>, ty: &TypeDesc, values: &Value) -> Result<Option<Valu
     let Ok(params) = crate::json::decode_path(vm, ty, values)? else {
         return Ok(None);
     };
-    Ok(Some(crate::json::gated(vm, ty, params)?))
+    Ok(Some(crate::json::run_setters(vm, ty, params)?))
 }
 
 /// The request with the route's values in `params`, if the route takes
@@ -701,7 +701,7 @@ impl Reading {
             return None;
         };
         let layout = code.layouts.get(usize::from(tag.0))?;
-        if !defaults.is_empty() || !layout.gates.is_empty() || !layout.defaults.is_empty() {
+        if !defaults.is_empty() || !layout.field_setters.is_empty() || !layout.defaults.is_empty() {
             return None;
         }
         // One shape: no optional part, so the path's segments are the

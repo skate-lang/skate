@@ -319,7 +319,7 @@ impl Checker<'_> {
             // declare a hook in -- and only a finished one has text to
             // show, which is what `shown_as_text` shows. `Text`'s other
             // hooks are not restricted this way: `+` joins templates
-            // whose placeholders are still open.
+            // whose placeholders are still unfilled.
             TypeKind::Text(params)
             | TypeKind::Sql(params)
             | TypeKind::Html(params)
@@ -379,8 +379,8 @@ impl Checker<'_> {
                     && self.sig.types.decl(decl).requirements.is_empty()
                     && !self.sig.types.decl(decl).hooks.is_empty() =>
             {
-                // A bundle of hooks only: satisfied structurally. A named
-                // type with no hooks either is not a bundle, it is an
+                // A type that lists only hooks: satisfied structurally. A named
+                // type with no hooks either doesn't list hooks, it is an
                 // ordinary type that happens to declare nothing, and
                 // treating it as one made the bound a no-op.
                 true

@@ -8,7 +8,7 @@ constant emails = users.filter((user) => user.active).map((user) => user.email);
 ```
 
 - **Arrow syntax only**, bound with `constant`. The return type follows `:`. Top-level functions are fully annotated. Returns are explicit, except in expression lambdas. Parameters are always in parentheses.
-- **Parameters** can have defaults, which Skate evaluates only when the argument is left out. A left-out parameter's default can decide a [type variable](generics.md) that nothing else in the call decides. Parameter names are part of an exported function's interface.
+- **Parameters** can have defaults, which Skate evaluates only when the argument is left out. Skate can infer a [type variable](generics.md) from a left-out parameter's default, if it can't infer it from anything else in the call. Parameter names are part of an exported function's interface.
 - **Named arguments**, `name = value`, come after positional ones, in any order. You can use them only on direct calls to a declared function (**provisional**).
 - **Unused results:** ignoring a `Result` is an error. Ignoring the result of a pure call is a lint warning.
 - **`self` functions** have `self` as their first parameter and are called with `.`: `circle.area()`. You declare them where their type is declared (the type's file, or the block of a local type), and they're available wherever the type is. `x.f(args)` calls a `self` function if there is one, otherwise a function-typed field.

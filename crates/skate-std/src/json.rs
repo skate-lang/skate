@@ -1240,7 +1240,8 @@ impl Decoding<'_, '_> {
                         }
                         Some(member) => self.decode(&field_ty, member, &field_path),
                         // Filled in once the whole value has been read:
-                        // a default is the program's code, run by `gated`.
+                        // a default is the program's code, run by
+                        // `run_setters`.
                         None if defaulted => Some(absent()),
                         // A file input left empty sends no file.
                         None if matches!(&field_ty, TypeDesc::Record { tag, .. } if Some(tag.0) == form_file_tag(self.vm)) =>
@@ -1410,12 +1411,12 @@ fn near_miss<'k>(keys: impl Iterator<Item = &'k str>, field: &str) -> Option<Str
 /// reads: defaults and setters are the program's code, so they may
 /// trap. Every decoder's value goes through here before the program
 /// sees it, since an absent field holds only a marker until then.
-pub fn gated(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
+pub fn run_setters(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap> {
     let any_layout = vm
         .code()
         .layouts
         .iter()
-        .any(|l| !l.gates.is_empty() || !l.defaults.is_empty());
+        .any(|l| !l.field_setters.is_empty() || !l.defaults.is_empty());
     if !any_layout && !carries_defaults(ty) {
         return Ok(value);
     }
@@ -1423,7 +1424,7 @@ pub fn gated(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Trap
 }
 
 /// What a decoder puts in a field whose key is absent and that has a
-/// default, until `gated` calls the default. No decoded value is ever a
+/// default, until `run_setters` calls the default. No decoded value is ever a
 /// type, so the marker can't be mistaken for one.
 pub(crate) fn absent() -> Value {
     Value::Type(std::rc::Rc::new(TypeDesc::Other(ABSENT.to_string())))
@@ -1493,10 +1494,10 @@ fn gate_value(vm: &mut Vm<'_>, ty: &TypeDesc, value: Value) -> Result<Value, Tra
                     gate_value(vm, &substitute(field_ty, args), value)?
                 };
             }
-            for &(at, gate) in &layout.gates {
+            for &(at, setter) in &layout.field_setters {
                 let at = usize::from(at);
                 let value = std::mem::replace(&mut fields[at], Value::Null);
-                fields[at] = vm.call(gate.0, vec![value])?;
+                fields[at] = vm.call(setter.0, vec![value])?;
             }
             Ok(Value::record(tag.0, fields))
         }
@@ -1640,7 +1641,7 @@ fn exact_decimal(text: &str) -> Option<Decimal> {
 }
 
 /// Plain data as JSON: records as objects (fields in declared order),
-/// arrays as arrays, `decimal`s as numbers with their places,
+/// arrays as arrays, `decimal`s as numbers with their decimal places,
 /// `Json` values as they were read.
 ///
 /// `ty` is what the compiler says the value is, passed with it at every
@@ -1917,7 +1918,7 @@ fn json_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         Err(Failed::Invalid(failure)) => Ok(failure),
         Err(Failed::Issues(issues)) => Ok(issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
-            let value = gated(vm, &ty, value)?;
+            let value = run_setters(vm, &ty, value)?;
             checked(vm, value, &rules, max, "DecodeError")
         }
     }
@@ -2003,7 +2004,7 @@ pub(crate) fn read_as_type(
     json: &Value,
 ) -> Result<Option<Value>, Trap> {
     match read(vm, ty, json, Source::Json, Paths::Pointer, Some(1))? {
-        Ok(value) => gated(vm, ty, value).map(Some),
+        Ok(value) => run_setters(vm, ty, value).map(Some),
         Err(_) => Ok(None),
     }
 }

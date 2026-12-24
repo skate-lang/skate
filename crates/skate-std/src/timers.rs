@@ -1019,7 +1019,7 @@ mod tests {
                 field_types: Vec::new(),
                 named: true,
                 opaque: None,
-                gates: Vec::new(),
+                field_setters: Vec::new(),
                 defaults: Vec::new(),
             }],
             ..Code::default()

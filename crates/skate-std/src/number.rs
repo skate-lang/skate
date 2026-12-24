@@ -51,7 +51,7 @@ fn places(vm: &Vm<'_>, args: Args, function: &str) -> Result<u32, Trap> {
         .filter(|&p| p <= 28)
         .ok_or_else(|| {
             panic(format!(
-                "`{function}({places})`: a number is written with 0 to 28 places"
+                "`{function}({places})`: a number is written with 0 to 28 decimal places"
             ))
         })
 }
@@ -74,7 +74,7 @@ fn to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     Ok(Value::str(value.to_string()))
 }
 
-/// A `float` with `places` places: its exact value rounded like a
+/// A `float` with `places` decimal places: its exact value rounded like a
 /// `decimal`'s (halves away from zero), so `2.5.toFixed(0)` is `'3'` for
 /// both types.
 fn float_to_fixed(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {

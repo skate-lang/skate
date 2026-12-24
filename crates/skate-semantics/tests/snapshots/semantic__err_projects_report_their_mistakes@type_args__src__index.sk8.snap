@@ -3,13 +3,13 @@ source: crates/skate-semantics/tests/semantic.rs
 expression: "render_human(&analysis.diagnostics, &program.files, false)"
 input_file: corpus/semantic/err/type_args/src/index.sk8
 ---
-error[E0420]: nothing passed to `nothing` says what `$Item` is
+error[E0420]: `nothing` has no parameter to infer `$Item` from
    ╭▸ src/index.sk8:17:34
    │
 17 │ constant nothing = (text: string): $Item | null => null;
    │                                  ━━━━━━━━━━━━━━ `$Item` appears only in the return type
    │
-   ╰ note: A type variable in a parameter's type is worked out from the argument. If it's only in the return type, the caller chooses it, and passes it as a type: `nothing(User, …)`.
+   ╰ note: Skate infers a type variable in a parameter's type from the argument. If it's only in the return type, the caller chooses it, and passes it as a type: `nothing(User, …)`.
 help: declare `$Item` as a type parameter
    ╭╴
 17 │ constant nothing = ($Item: type, text: string): $Item | null => null;

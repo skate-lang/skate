@@ -236,7 +236,7 @@ fn toml_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     match crate::json::decode_toml(vm, &ty, &tree, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
-            let value = crate::json::gated(vm, &ty, value)?;
+            let value = crate::json::run_setters(vm, &ty, value)?;
             crate::json::checked(vm, value, &rules, max, "DecodeError")
         }
     }

@@ -1,4 +1,4 @@
-// feature: setters: under a stored field a gate every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); under a getter a computed write, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file
+// feature: setters: a stored field's setter, which every value passes through (built, spread, assigned, `+=`, decoded from JSON, a form, a query, the environment and a database row, inherited by a subtype); a getter's setter, with `mutable self`; a stored field providing a required getter; a `private` field read in its own file
 // describes: "language/records#getters-and-setters"
 // expect: { array: 'A-1', assigned: 'X-2', built: 'L-1', compound: 'X-2 Z', computed: '800 8', decoded: 'D-3', environment: 'E-7', form: 'M-4', inherited: 'F-6', private: 3, provided: 'news', query: 'Q-2', row: 'Q-9', spread: 'S-5' }
 
@@ -10,7 +10,7 @@ import @skate.sql [Database, sql];
 type Product = {
     title: string,
     sku: string,
-    // A gate: every `sku` put in a `Product` is tidied on the way in.
+    // A setter: every `sku` put in a `Product` is tidied on the way in.
     setter sku = (sku) => sku.trim().toUpperCase(),
     cents: integer,
 

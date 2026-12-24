@@ -1,14 +1,14 @@
 ---
 source: crates/skate-conformance/tests/features.rs
-description: "a counted repeat written as other languages write it, `\\d{4}`, is refused in a `regex` template with a fix escaping the `{`"
+description: "a quantifier written as other languages write it, `\\d{4}`, is refused in a `regex` template with a fix escaping the `{`"
 ---
-error[E0169]: a counted repeat in a pattern is written `\{2,4}`
+error[E0169]: a quantifier in a pattern is written `\{2,4}`
   ╭▸ src/index.sk8:7:32
   │
 7 │ export constant year = regex`\d{2,4}`;
   │                                ━━━━━ `{` starts an interpolation in a template
   │
-  ╰ note: A template's `{` holds Skate code, so a pattern escapes the `{` of a counted repeat: `\d\{4}` is four digits.
+  ╰ note: A template's `{` holds Skate code, so a pattern escapes the `{` of a quantifier: `\d\{4}` is four digits.
 help: write `\{2,4}` (`skate check --write` can apply this)
   ╭╴
 7 │ export constant year = regex`\d\{2,4}`;

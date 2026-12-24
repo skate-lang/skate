@@ -46,7 +46,7 @@ pub(crate) fn build_provider() -> rustls::crypto::CryptoProvider {
 
 /// A client configuration that verifies the server: the system's roots,
 /// or only the certificates in the PEM file `root`, read through the
-/// file gate. `setting` names where `root` came from (`sslrootcert`,
+/// `[files]` check. `setting` names where `root` came from (`sslrootcert`,
 /// `rootCertificate`), for the messages.
 pub(crate) fn config(root: Option<&str>, setting: &str) -> Result<rustls::ClientConfig, String> {
     let provider = Arc::new(build_provider());

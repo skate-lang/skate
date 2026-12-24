@@ -93,11 +93,11 @@ type Html<$Placeholders> = native
 ```
 
 Markup, built by an `html` template. `$Placeholders` are the
-placeholders that it still has open (`{$title}`), which you fill with
+unfilled placeholders (`{$title}`), which you fill with
 `fill`. `Html` alone (`Html<{}>`) has none, as `string` is `Text<{}>`.
-A text template shows the markup as text, `` `{page}` ``. A `string`
-never becomes `Html`, because text is never markup. To join an array
-of `Html`, call `join` with the markup to put between the items:
+A text template shows the HTML as text, `` `{fragment}` ``. A `string`
+never becomes `Html`, because text is never HTML. To join an array
+of `Html`, call `join` with the HTML to put between the items:
 `` items.join(html`<hr />`) ``.
 
 ### ResourceUrl {#ResourceUrl}
@@ -151,7 +151,7 @@ type Page = Html<{ title: string, body: Html, head: Html }>
 
 A whole HTML document that still needs its `title` and its `body`, and
 that you can add to the `head` of. It's an `html` template of a
-document, with `{$head}` and `{$body}` still open. Build the parts
+document, with `{$head}` and `{$body}` unfilled. Build the parts
 that every page shares once, as a top-level constant, and finish the
 page in each route:
 
@@ -210,7 +210,7 @@ use [`Page.addToHead`](#Page.addToHead).
 constant addToHead = (self: Page, markup: Html): Page
 ```
 
-Adds any other markup to the page's head, such as an Open Graph tag or
+Adds any other HTML to the page's head, such as an Open Graph tag or
 a preload.
 
 #### finish {#Page.finish}
@@ -224,7 +224,7 @@ then finished, and you can send it.
 
 If you leave out `title` or `body`, it's an error at the call (E0305).
 A page sent without `finish` is refused where a finished one is needed
-(E0604). The error names what's still open, and suggests
+(E0604). The error names what's still unfilled, and suggests
 `.finish({ … })`.
 
 ## Functions and constants {#functions-and-constants}

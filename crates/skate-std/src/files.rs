@@ -365,7 +365,7 @@ pub(crate) enum Problem {
     Missing,
     /// `'create'` found a file already there.
     Exists,
-    /// `[files]` doesn't allow it, or the path can't go through the gate
+    /// `[files]` doesn't allow it, or the path can't go through the check
     /// at all: a `..` part, a link out of its grant, other capitals than
     /// the disk's.
     NotAllowed,
@@ -1462,7 +1462,7 @@ fn granted_or_folder(
     Ok(resolved)
 }
 
-/// Refuses a path with a `..` part, which the gate never interprets.
+/// Refuses a path with a `..` part, which the check never interprets.
 fn refuse_dot_dot(text: &str) -> Result<(), Failure> {
     if Path::new(text)
         .components()
@@ -1503,7 +1503,7 @@ pub(crate) fn list(text: &str, recursive: bool) -> Result<Vec<String>, ListFailu
     let folder = listed_folder(text).map_err(ListFailure::Open)?;
     let mut names = Vec::new();
     // A name starting with `.` is listed only when an entry names it, or
-    // something in it, as the gate reaches it only then.
+    // something in it, as the check reaches it only then.
     let files = files();
     let named = |path: &Path| {
         files
@@ -1735,7 +1735,7 @@ pub(crate) fn socket(text: &str) -> Result<PathBuf, String> {
 }
 
 /// Connects to the Unix socket `text` names, by the path [`socket`]
-/// checked: the gate's refusal, or the connection's own outcome.
+/// checked: the `[files]` check's refusal, or the connection's own outcome.
 pub(crate) fn connect_socket(
     text: &str,
 ) -> Result<std::io::Result<std::os::unix::net::UnixStream>, String> {
@@ -2077,7 +2077,7 @@ mod tests {
             says(check("uploads/.other", Access::Write))
                 .contains("add `'uploads/.other'` to `[files] write`")
         );
-        // Inspecting and making a folder are gated alike.
+        // Inspecting and making a folder are checked alike.
         let refused = inspect("public/.env").expect_err("a dotfile");
         assert_eq!(refused.problem, Problem::NotAllowed);
         assert!(refused.reason.contains("`.env`"), "{}", refused.reason);

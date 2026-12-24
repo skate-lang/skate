@@ -190,7 +190,7 @@ password in the URL as `…`.
   `integer` is a [`QueryError`](#QueryError) that names the cast that would make it
   one (`{…}::text`). The value is never converted.
 - Columns read as SQLite's do, and so do these: `numeric` into a
-  `decimal` exactly, with one of more than 28 places or 29 digits
+  `decimal` exactly, with one of more than 28 decimal places or 29 digits
   refused rather than rounded; `timestamptz` into a `Timestamp`;
   `uuid` into a `string` (bound from one, checked); `bytea` and
   `bytes`; `json` and `jsonb` and `Json`, both ways (a `string` for

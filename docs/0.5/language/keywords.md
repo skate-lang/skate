@@ -28,6 +28,6 @@
 | `self`, `Self` | A `self` function's first parameter; in a type's requirements, the extending type |
 | `property` | Declares a computed member of a type without a record body: `property length = (self: bytes): integer => …` |
 | `getter` | A computed member in a record type's body; with no function, a required getter |
-| `setter` | **(later)** Runs when a member is assigned: a gate under a stored field, a computed write under a getter |
+| `setter` | **(later)** Runs when a member is assigned. A stored field's setter gives back the value to store, and a getter's setter changes the record |
 
 `panic`, `ok`, and `failure` are built-in functions, not keywords. `sql` and `html` are ordinary imported names.

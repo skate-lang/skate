@@ -72,7 +72,7 @@ skate-compile ──writes──► Code ──verify──► skate-vm runs it
    - `define_ops!` and the instruction list, grouped by job (loads and
      moves; arithmetic per number kind; comparison; control flow;
      records and type tests; arrays and maps; functions and calls;
-     templates with open placeholders; SQL queries; results and
+     templates with unfilled placeholders; SQL queries; results and
      panics);
    - `Op::jump`, `jump_target`, `set_jump`, and `ends_block`.
    - `const _: () = assert!(std::mem::size_of::<Op>() == 8);`.

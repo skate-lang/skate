@@ -14,7 +14,7 @@ type Page<$Item> = { items: $Item[], total: integer };
 // it is expected is tagged with it.
 constant counted = (items: integer[]): Page<integer> => ({ items: items, total: items.length });
 
-// The same, with the variable still open: the page's item type comes
+// The same, with the variable not yet inferred: the page's item type comes
 // from the argument.
 constant paged = (items: $Item[]): Page<$Item> => ({ items: items, total: items.length });
 
@@ -34,7 +34,7 @@ constant blank = (): Page<integer> => Page({ items: [], total: 0 });
 constant blankOrNone = (wanted: boolean): Page<string> | null =>
     (wanted) ? Page({ items: [], total: 0 }) : null;
 
-// A bundle of hooks, for reuse as a constraint.
+// A type that lists hooks, for reuse as a constraint.
 type Ordered = { @compare };
 
 type Money = { cents: integer };

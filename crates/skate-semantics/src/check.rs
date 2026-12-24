@@ -4,7 +4,7 @@
 //! Checking is bidirectional and local: an expression is checked against
 //! an expected type when its context gives one (an annotation, a
 //! parameter, a field), and its type is inferred otherwise. Type
-//! variables of a generic callee are worked out per call from the
+//! variables of a generic callee are inferred per call from the
 //! arguments, lambdas last.
 //!
 //! Constructs that later checker stages handle (`Result` and `try`,
@@ -179,9 +179,9 @@ struct Checker<'a> {
     /// privacy.
     members: HashMap<crate::types::TypeDeclId, setters::Members>,
     /// The member a place just worked out ends in, when it's a record's
-    /// field: whether assigning it runs a gate.
+    /// field: whether assigning it runs a setter.
     placed: Option<(crate::types::TypeDeclId, String)>,
-    /// The computed write a place just worked out ends in: the place is
+    /// The getter's setter that a place just worked out ends in: the place is
     /// then the record it changes.
     placed_setter: Option<(DefId, TypeId)>,
     /// A function reading a stored field that provides a required getter,
@@ -352,7 +352,7 @@ pub(crate) fn check(
 }
 
 /// Like [`check`], for the program's last files, then fills in what
-/// only the whole program can: the dispatch tables, the hooks and gates
+/// only the whole program can: the dispatch tables, the hooks and setters
 /// the backends look up, every field default, and the route tables.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn check_rest(
@@ -1810,9 +1810,9 @@ impl Checker<'_> {
             return;
         }
         // A stored field with a setter: the value goes through it.
-        let gate = placed.and_then(|(decl, name)| self.gate(decl, &name));
-        let lowered = match gate {
-            Some(gate) => self.through_gate(gate, lowered, ty),
+        let setter = placed.and_then(|(decl, name)| self.field_setter(decl, &name));
+        let lowered = match setter {
+            Some(setter) => self.through_field_setter(setter, lowered, ty),
             None => lowered,
         };
         out.push(Stmt::Assign(place, lowered));
@@ -2646,7 +2646,7 @@ impl Checker<'_> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
         let function = named.then_some(text.as_str());
-        // The last parameter is the context, which `$Context` is fixed to
+        // The last parameter is the context, which `$Context` is inferred as
         // by the `context` argument.
         let last = wanted.params.len() - 1;
         let rest_fit = (0..last.min(given.params.len()))
@@ -2663,7 +2663,7 @@ impl Checker<'_> {
             }
             let argument = context_argument(node);
             // `context = { … }` for a `Context`: the literal's own record
-            // type fixed `$Context`, where the reader meant their type.
+            // type decided `$Context`, where the reader meant their type.
             let named_type = matches!(self.sig.types.kind(takes), TypeKind::Named(..));
             let shape = self.shape_of(takes);
             let literal_fits = self.sig.types.fits(context, shape);
@@ -4104,7 +4104,7 @@ impl Checker<'_> {
                 error,
             );
         }
-        // `+` on templates of one language with open placeholders joins
+        // `+` on templates of one language with unfilled placeholders joins
         // them, merging the placeholders by name.
         let languages = (
             templates::Language::of(types, lt).map(|(l, _)| l),
@@ -5288,7 +5288,7 @@ impl Checker<'_> {
             if let Some(decl) = tag {
                 self.check_private_construction(node, decl);
             }
-            let values = self.gated(tag, values);
+            let values = self.through_field_setters(tag, values);
             let record = self.make(
                 node,
                 ExprKind::MakeRecord {
@@ -5373,7 +5373,7 @@ impl Checker<'_> {
         if let Some(decl) = tag {
             self.check_private_construction(node, decl);
         }
-        let values = self.gated(tag, values);
+        let values = self.through_field_setters(tag, values);
         let record = Expr {
             kind: ExprKind::MakeRecord {
                 tag,
@@ -6133,7 +6133,7 @@ impl Checker<'_> {
             }
             return self.error_expr(node);
         }
-        // Type variables: worked out from the non-lambda arguments, then
+        // Type variables: inferred from the non-lambda arguments, then
         // the lambdas are checked against the result.
         let vars = self.sig.functions[&def].vars.clone();
         let mut bound: HashMap<TypeParamId, TypeId> = HashMap::new();
@@ -6272,7 +6272,7 @@ impl Checker<'_> {
                         self.expr(arg, Some(wanted))
                     } else if phase {
                         // What the lambda returns is worked out from its
-                        // body when it fixes a variable (`$Result` of
+                        // body when it shows a variable (`$Result` of
                         // `map`).
                         let lambda_type = self.infer_unbound_return(wanted, &vars, &bound);
                         self.expr(arg, Some(lambda_type))
@@ -6306,7 +6306,7 @@ impl Checker<'_> {
             return self.error_expr(node);
         }
         // What's still open after the lambdas, from the defaults: a
-        // lambda that could have fixed a variable and didn't.
+        // lambda that could have shown a variable and didn't.
         self.bind_omitted_defaults(def, &function, &slots, &vars, &mut bound, false);
         // A variable only the expected type determines.
         let ret_generic = self.sig.types.substitute(function.ret, &bound);
@@ -6315,7 +6315,7 @@ impl Checker<'_> {
         {
             self.bind(ret_generic, expected, &mut bound);
         }
-        // Last, a variable nothing in the call decided, from the default
+        // Last, a variable not inferred from the call, from the default
         // its place in the result's type has.
         self.bind_result_defaults(&function, &vars, &mut bound);
         for &var in &vars {
@@ -6332,7 +6332,7 @@ impl Checker<'_> {
                 Some(&ty) => self.mentions_param(ty, var),
             };
             // An argument that couldn't be checked (an unknown name,
-            // already reported) is why nothing fixed the variable.
+            // already reported) is why the variable wasn't inferred.
             let file_now = self.file();
             let argument_failed = erroneous_argument
                 || values
@@ -7051,7 +7051,7 @@ impl Checker<'_> {
         }
     }
 
-    /// A variable that nothing in the call decided (no argument, no
+    /// A variable that can't be inferred from the call (no argument, no
     /// left-out parameter's default, not the type the result is expected
     /// to have), standing for a type variable with a default in the
     /// function's result type, takes that default:
@@ -7256,8 +7256,8 @@ impl Checker<'_> {
     /// A generic function used as a value: its types come from where it
     /// goes, as a direct call's come from its arguments. `[1, 2].map(show)`
     /// uses `show` with `$V = integer`, since `map` wants an `(item:
-    /// integer) => …`. A variable nothing fixes is an error (E0432): Skate
-    /// has no values that stay generic and choose their types at each call.
+    /// integer) =>
+    /// …`. A variable that can't be inferred is an error (E0432): Skate has no values that stay generic and choose their types at each call.
     fn generic_function_value(
         &mut self,
         node: &SyntaxNode,
@@ -7653,7 +7653,7 @@ impl Checker<'_> {
                 })
                 .collect();
             self.check_private_construction(node, decl);
-            let values = self.gated(Some(decl), values);
+            let values = self.through_field_setters(Some(decl), values);
             let record = self.make(
                 node,
                 ExprKind::MakeRecord {
@@ -7755,11 +7755,11 @@ impl Checker<'_> {
         }
     }
 
-    /// The type arguments of `decl` for `TypeName(value)`, worked out
+    /// The type arguments of `decl` for `TypeName(value)`, inferred
     /// from the value's own fields: `Page({ items: [1], total: 1 })` is a
     /// `Page<integer>` because `items` is an `integer[]` where the
     /// declaration has `$Item[]`. An expected type naming the same
-    /// declaration fixes them first, which is what says `$Item` is an
+    /// declaration gives them first, which is what says `$Item` is an
     /// `integer` in `constant page: Page<integer> = Page({ items: [], … })`.
     fn constructed_type(
         &mut self,

@@ -1537,7 +1537,7 @@ fn template_body(p: &mut Parser<'_>) {
 }
 
 /// A `` regex`…` `` template: as any other, except that an interpolation
-/// holding only a count (`{4}`, `{2,4}`, `{2,}`) is a counted repeat
+/// holding only a count (`{4}`, `{2,4}`, `{2,}`) is a quantifier
 /// written the way other languages write it, and gets its own error and
 /// fix.
 fn regex_template_body(p: &mut Parser<'_>) {
@@ -1600,11 +1600,11 @@ fn regex_count(p: &mut Parser<'_>) {
     p.error(
         SyntaxError::new(
             "E0169",
-            format!("a counted repeat in a pattern is written `\\{count}`"),
+            format!("a quantifier in a pattern is written `\\{count}`"),
             start..end,
             "`{` starts an interpolation in a template",
         )
-        .note("A template's `{` holds Skate code, so a pattern escapes the `{` of a counted repeat: `\\d\\{4}` is four digits.")
+        .note("A template's `{` holds Skate code, so a pattern escapes the `{` of a quantifier: `\\d\\{4}` is four digits.")
         .fix(format!("write `\\{count}`"), start..start, "\\", true),
     );
     m.complete(p, ERROR);

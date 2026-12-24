@@ -2569,7 +2569,7 @@ fn quotient_places(quotient: Decimal, ideal: i64, dividend_was_zero: bool) -> De
     at_least_places(quotient.normalize(), ideal)
 }
 
-/// `value` with trailing zeros out to `ideal` places. Scaling up never
+/// `value` with trailing zeros out to `ideal` decimal places. Scaling up never
 /// changes the value: it stops at the most places the mantissa holds.
 fn at_least_places(value: Decimal, ideal: i64) -> Decimal {
     let Ok(ideal) = u32::try_from(ideal) else {
@@ -2592,7 +2592,7 @@ fn divide_ints(a: &Value, b: &Value, w: Width) -> Result<Value, Trap> {
     let too_large = || overflow(a, b, Width::Decimal, Arith::Div);
     let x = Decimal::try_from_i128_with_scale(x, 0).map_err(|_| too_large())?;
     let y = Decimal::try_from_i128_with_scale(y, 0).map_err(|_| too_large())?;
-    // Whole numbers have no places, so the quotient's preferred scale
+    // Whole numbers have no decimal places, so the quotient's preferred scale
     // is zero: `7 / 2` is `3.5`, not `3.50`.
     x.checked_div(y)
         .map(|d| Value::Decimal(Dec::from_decimal(quotient_places(d, 0, x.is_zero()))))
@@ -3156,7 +3156,7 @@ mod checked_calls {
             field_types: vec![TypeDesc::String],
             named: true,
             opaque: None,
-            gates: Vec::new(),
+            field_setters: Vec::new(),
             defaults: Vec::new(),
         };
         Code {

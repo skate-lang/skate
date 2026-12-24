@@ -126,7 +126,7 @@ constant Json.encode = ($Value: type extends Data, value: $Value): string
 
 `value` written as a `$Value`, as JSON text: a record as an object
 (fields in declared order), an array as an array, and a `decimal`
-with its places (`1.50`). A record is written with the fields that
+with its decimal places (`1.50`). A record is written with the fields that
 `$Value` lists and no others, so `Json.encode(Public, user)` leaves
 out a field that only a `User extends Public` has. The type in the
 call decides what leaves the program.

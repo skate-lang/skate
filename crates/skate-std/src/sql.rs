@@ -53,7 +53,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 static POOL: Mutex<Vec<(String, Connection)>> = Mutex::new(Vec::new());
 
 /// Each file database's path as the program wrote it, by resource: what
-/// the gate checks again against the disk when a connection is opened,
+/// the `[files]` check looks again against the disk when a connection is opened,
 /// and the resource's settings, for [`kept`].
 static WRITTEN: Mutex<Vec<(u64, String, String)>> = Mutex::new(Vec::new());
 
@@ -248,7 +248,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
             return Ok(Value::failure(error, Vec::new()));
         }
         // A relative `sslrootcert` is found in the working directory, as
-        // a relative SQLite path is below: the gate reads it from there.
+        // a relative SQLite path is below: the `[files]` check reads it from there.
         if let Some(description) = crate::postgres::check(&url) {
             let error = vm.std_record("ConfigurationError", &[("reason", Value::str(description))]);
             return Ok(Value::failure(error, Vec::new()));
@@ -288,7 +288,7 @@ fn configure(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
         })));
     }
     // The file must be in `skate.toml`'s `[files]`. A relative path is
-    // relative to the working directory, which the gate holds: `skate
+    // relative to the working directory, which the `[files]` check holds: `skate
     // serve` and `skate test` set it to the profile's, so it doesn't
     // depend on where the server was started. No disk access here.
     let (path, _) = match files::check(written, Access::Write) {
@@ -1104,7 +1104,7 @@ fn fetch_all(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     for row in found {
         vm.check_limits()?;
         match decode_row(vm, &ty, &names, &row)? {
-            Ok(value) => decoded.push(crate::json::gated(vm, &ty, value)?),
+            Ok(value) => decoded.push(crate::json::run_setters(vm, &ty, value)?),
             Err(failure) => return Ok(failure),
         }
     }
@@ -1130,7 +1130,7 @@ fn single(vm: &mut Vm<'_>, args: Args, none_is_null: bool) -> Result<Value, Trap
     match found.as_slice() {
         [] if none_is_null => Ok(Value::Null),
         [row] => match decode_row(vm, &ty, &names, row)? {
-            Ok(value) => crate::json::gated(vm, &ty, value),
+            Ok(value) => crate::json::run_setters(vm, &ty, value),
             Err(failure) => Ok(failure),
         },
         rows => {
@@ -1190,7 +1190,7 @@ fn decode_row(
             let field_ty = substitute(field_ty, args);
             let Some(index) = names.iter().position(|n| n == name) else {
                 // A column the query doesn't return takes the field's
-                // default, filled in by `gated`.
+                // default, filled in by `run_setters`.
                 if crate::json::default_of(layout, defaults, at).is_some() {
                     fields.push(crate::json::absent());
                 } else {

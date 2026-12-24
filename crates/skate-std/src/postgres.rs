@@ -1386,7 +1386,7 @@ fn read(name: &str, ty: &Type, raw: Option<&[u8]>) -> Result<SqlValue, Failed> {
 }
 
 /// A `numeric` written out exactly, or refused when a `decimal` can't
-/// hold it (more than 28 places, or 29 digits in all): never rounded.
+/// hold it (more than 28 decimal places, or 29 digits in all): never rounded.
 fn numeric_text(name: &str, raw: &[u8]) -> Result<String, Failed> {
     let refuse = |reason: String| Failed::Query { reason, code: None };
     if raw.len() < 8 {
@@ -1438,7 +1438,7 @@ fn numeric_text(name: &str, raw: &[u8]) -> Result<String, Failed> {
     let digits = whole.trim_start_matches('0').len() + fraction.len();
     if scale > 28 || digits > 29 {
         return Err(refuse(format!(
-            "{} has more digits than a `decimal` holds (28 places, 29 digits); round it in the query, such as `round({}, 2)`",
+            "{} has more digits than a `decimal` holds (28 decimal places, 29 digits); round it in the query, such as `round({}, 2)`",
             named(name).subject,
             named(name).expression
         )));

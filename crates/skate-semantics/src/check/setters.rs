@@ -20,7 +20,7 @@ pub(super) enum Privacy {
 pub(super) struct Members {
     pub(super) privacy: HashMap<String, Privacy>,
     /// A stored field's setter: every value put in it passes through.
-    pub(super) gates: HashMap<String, DefId>,
+    pub(super) field_setters: HashMap<String, DefId>,
     /// A getter's setter: what assigning it does.
     pub(super) setters: HashMap<String, DefId>,
     /// Where each stored field is declared.
@@ -139,7 +139,7 @@ impl Checker<'_> {
                 continue;
             };
             let table = if member.kind() == RECORD_TYPE_FIELD {
-                &mut members.gates
+                &mut members.field_setters
             } else {
                 &mut members.setters
             };
@@ -191,8 +191,8 @@ impl Checker<'_> {
         self.member_info(decl, |m| m.privacy.get(name).copied())
     }
 
-    pub(super) fn gate(&self, decl: TypeDeclId, name: &str) -> Option<DefId> {
-        self.member_info(decl, |m| m.gates.get(name).copied())
+    pub(super) fn field_setter(&self, decl: TypeDeclId, name: &str) -> Option<DefId> {
+        self.member_info(decl, |m| m.field_setters.get(name).copied())
             .map(|(_, def)| def)
     }
 
@@ -554,30 +554,34 @@ impl Checker<'_> {
         ));
     }
 
-    /// Every stored field's gate, for the decoders: a decoded value is
+    /// Every stored field's setter, for the decoders: a decoded value is
     /// put in its field as a built one is.
     pub(super) fn fill_gates(&mut self) {
         let decls: Vec<TypeDeclId> = self.members.keys().copied().collect();
-        let mut gates = Vec::new();
+        let mut field_setters = Vec::new();
         for decl in self.sig.types.decls().map(|(id, _)| id).collect::<Vec<_>>() {
             let ancestors = &self.sig.types.decl(decl).ancestors;
             if !ancestors.iter().any(|a| decls.contains(a)) {
                 continue;
             }
             for (index, field) in self.sig.types.decl(decl).fields.clone().iter().enumerate() {
-                if let Some(def) = self.gate(decl, &field.name)
+                if let Some(def) = self.field_setter(decl, &field.name)
                     && let Some(&function) = self.functions.get(&def)
                 {
-                    gates.push((decl, index as u32, function));
+                    field_setters.push((decl, index as u32, function));
                 }
             }
         }
-        gates.sort_by_key(|&(decl, index, _)| (decl.0, index));
-        self.module.gates = gates;
+        field_setters.sort_by_key(|&(decl, index, _)| (decl.0, index));
+        self.module.field_setters = field_setters;
     }
 
-    /// The fields of a value being built, each through its gate.
-    pub(super) fn gated(&mut self, tag: Option<TypeDeclId>, values: Vec<Expr>) -> Vec<Expr> {
+    /// The fields of a value being built, each through its setter.
+    pub(super) fn through_field_setters(
+        &mut self,
+        tag: Option<TypeDeclId>,
+        values: Vec<Expr>,
+    ) -> Vec<Expr> {
         let Some(decl) = tag else {
             return values;
         };
@@ -585,15 +589,17 @@ impl Checker<'_> {
         values
             .into_iter()
             .zip(fields)
-            .map(|(value, field)| match self.gate(decl, &field.name) {
-                Some(def) => self.through_gate(def, value, field.ty),
-                None => value,
-            })
+            .map(
+                |(value, field)| match self.field_setter(decl, &field.name) {
+                    Some(def) => self.through_field_setter(def, value, field.ty),
+                    None => value,
+                },
+            )
             .collect()
     }
 
-    /// A value put through a stored field's gate.
-    pub(super) fn through_gate(&mut self, def: DefId, value: Expr, ty: TypeId) -> Expr {
+    /// A value put through a stored field's setter.
+    pub(super) fn through_field_setter(&mut self, def: DefId, value: Expr, ty: TypeId) -> Expr {
         let Some(&callee) = self.functions.get(&def) else {
             return value;
         };
@@ -644,15 +650,15 @@ impl Checker<'_> {
             .push(partial_write(file, trimmed_range(base), &name, &whole));
     }
 
-    /// E0227 for a place that changes part of a gated field, or of a
+    /// E0227 for a place that changes part of a field with a setter, or of a
     /// computed member, without assigning it whole: neither setter would
     /// run.
     pub(super) fn refuse_partial_write(&mut self, at: &SyntaxNode) -> bool {
         let Some((decl, name)) = self.placed.take() else {
             return true;
         };
-        let gated = self.gate(decl, &name).is_some();
-        if !gated {
+        let has_setter = self.field_setter(decl, &name).is_some();
+        if !has_setter {
             return true;
         }
         let file = self.file();
@@ -664,7 +670,7 @@ impl Checker<'_> {
     }
 
     /// The checks on a setter's function: its parameters are fixed by
-    /// the member it's under, and a computed write's `self` is `mutable`.
+    /// the member it's under, and the `self` of a getter's setter is `mutable`.
     pub(super) fn check_setter_lambda(
         &mut self,
         id: DefId,
@@ -706,18 +712,18 @@ impl Checker<'_> {
         }
         .unwrap_or_default();
         if !signature.mutable_self {
-            // A gate: given the new value only.
+            // A stored field's setter: given the new value only.
             if params.len() != 1 || is_self(&params[0]) {
                 self.analysis
                     .diagnostics
-                    .push(gate_shape(file, at, &name, &shown));
+                    .push(field_setter_shape(file, at, &name, &shown));
             }
             return;
         }
         if params.len() != 2 || !is_self(&params[0]) {
             self.analysis
                 .diagnostics
-                .push(computed_write_shape(file, at, &name, &type_name, &shown));
+                .push(getter_setter_shape(file, at, &name, &type_name, &shown));
             return;
         }
         let first = &params[0];
@@ -888,17 +894,17 @@ fn setter_apart(
     }
 }
 
-fn gate_shape(file: FileId, at: Range<usize>, name: &str, ty: &str) -> Diagnostic {
+fn field_setter_shape(file: FileId, at: Range<usize>, name: &str, ty: &str) -> Diagnostic {
     Diagnostic::error(
         "E0222",
         format!("`{name}` is stored, so its setter is given only the new `{ty}`"),
     )
     .primary(span(file, at), "these parameters")
-    .note(format!("A setter under a stored field is a gate: every value put in `{name}` passes through it, and what it gives back is stored."))
+    .note(format!("Every value put in `{name}` passes through its setter, and what the setter gives back is stored."))
     .help(format!("take the new value and give back the one to store: `setter {name} = ({name}) => {name}`"))
 }
 
-fn computed_write_shape(
+fn getter_setter_shape(
     file: FileId,
     at: Range<usize>,
     name: &str,

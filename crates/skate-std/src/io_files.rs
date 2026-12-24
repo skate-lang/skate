@@ -2,7 +2,7 @@
 //! functions on a path. `File.read` and `File.write` are Skate, over
 //! `FileReader` and `FileWriter`.
 //!
-//! Every path goes through the gate in [`crate::files`], so `[files]`
+//! Every path goes through the check in [`crate::files`], so `[files]`
 //! decides what may be opened, and a relative path starts at the
 //! profile's working directory (a test's own folder under `skate test`).
 //!

@@ -83,7 +83,7 @@ impl Checker<'_> {
 
     pub(super) fn regex_template(&mut self, node: &SyntaxNode) -> Expr {
         let file = self.file();
-        // A counted repeat written `{4}` was reported by the parser, and
+        // A quantifier written `{4}` was reported by the parser, and
         // `sources` reads it as the `\{4}` meant.
         let sources = sources(node);
         let string = self.sig.types.string;
@@ -177,7 +177,7 @@ impl Checker<'_> {
                         .note("A `string` is matched exactly as written, and a `Regex` is spliced in. Any other value has to be written as text first, so the code says how it's written.");
                         diagnostic = if count {
                             diagnostic.suggest(
-                                "a counted repeat escapes its `{`",
+                                "a quantifier escapes its `{`",
                                 [Edit::insert(span(file, at.start..at.start), "\\")],
                                 Applicability::Mechanical,
                             )

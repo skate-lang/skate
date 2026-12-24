@@ -164,16 +164,16 @@ pub enum TypeKind {
     Bytes,
     /// A one-value type: `'paid'`, `42`, `true`.
     Literal(Lit),
-    /// A text template with open placeholders `P` (an anonymous record).
+    /// A text template with unfilled placeholders `P` (an anonymous record).
     /// `string` is `Text<{}>`.
     Text(TypeId),
-    /// An HTML template with open placeholders `P` (an anonymous record),
+    /// An HTML template with unfilled placeholders `P` (an anonymous record),
     /// from `@skate.html`. `Html` alone is `Html<{}>`.
     Html(TypeId),
-    /// An XML template with open placeholders `P`, from `@skate.xml`.
+    /// An XML template with unfilled placeholders `P`, from `@skate.xml`.
     /// `Xml` alone is `Xml<{}>`.
     Xml(TypeId),
-    /// A SQL query with open placeholders `P`, from `@skate.sql`. `Sql`
+    /// A SQL query with unfilled placeholders `P`, from `@skate.sql`. `Sql`
     /// alone is `Sql<{}>`.
     Sql(TypeId),
     Array(TypeId),
@@ -1157,7 +1157,7 @@ impl Types {
             return true;
         }
         let (sub_kind, sup_kind) = (self.kind(sub).clone(), self.kind(sup).clone());
-        // A shape of hooks only (`{ @toString }`, an open placeholder's
+        // A shape of hooks only (`{ @toString }`, an unfilled placeholder's
         // type) asks for what a value can do; where it's used checks it.
         if let TypeKind::Record(wanted) = &sup_kind
             && !wanted.is_empty()

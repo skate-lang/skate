@@ -279,7 +279,7 @@ fn environment_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     match crate::json::decode_environment(vm, &ty, &Value::json(Json::Object(shape)), max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
-            let value = crate::json::gated(vm, &ty, value)?;
+            let value = crate::json::run_setters(vm, &ty, value)?;
             crate::json::checked(vm, value, &rules, max, "DecodeError")
         }
     }
@@ -305,7 +305,7 @@ fn parameters_decode(vm: &mut Vm<'_>, args: Args) -> Result<Value, Trap> {
     match crate::json::decode_parameters(vm, &ty, &parameters, max)? {
         Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
         Ok(value) => {
-            let value = crate::json::gated(vm, &ty, value)?;
+            let value = crate::json::run_setters(vm, &ty, value)?;
             crate::json::checked(vm, value, &rules, max, "DecodeError")
         }
     }

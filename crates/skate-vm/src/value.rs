@@ -53,7 +53,7 @@ pub enum Value {
     /// A type passed as an argument, for natives that decode into it.
     /// (Not counted: from the program's constants.)
     Type(Rc<TypeDesc>),
-    /// A template with open placeholders. (Without any, a template is a
+    /// A template with unfilled placeholders. (Without any, a template is a
     /// `Str`: text, or HTML markup.)
     Template(Shared<Template>),
     /// A SQL query: text, bound values and placeholders.
@@ -197,7 +197,7 @@ impl Query {
     /// Binds `value`, of type `ty`, to the placeholders named `name`.
     pub fn fill(&mut self, name: &str, value: &Value, ty: &TypeDesc) {
         // A query given to a placeholder is spliced in, with its own
-        // values and open placeholders, as an interpolation splices it.
+        // values and unfilled placeholders, as an interpolation splices it.
         if let Value::Sql(other) = value {
             let pieces = std::mem::take(&mut self.pieces);
             for piece in pieces {
@@ -490,7 +490,7 @@ impl Template {
         }
     }
 
-    /// Puts `other`'s parts, its open placeholders among them, where
+    /// Puts `other`'s parts, its unfilled placeholders among them, where
     /// each placeholder named `name` was: a template of the same language
     /// given to `fill`, merged as an interpolation merges it. A placeholder
     /// of `other`'s with the same name stays open, not filled again.
@@ -560,7 +560,7 @@ impl Template {
         filled.finish().unwrap_or_default()
     }
 
-    /// The names of the open placeholders, each once, selectors' and
+    /// The names of the unfilled placeholders, each once, selectors' and
     /// variants' included.
     pub fn list_names(&self, names: &mut Vec<String>) {
         for piece in &self.pieces {

@@ -5,7 +5,7 @@ type User = { id: string, email: string, displayName: string | null };
 type Admin extends User = { permissions: string[] };
 ```
 
-- Named record types are **nominal** and carry a runtime type tag. Anonymous records are structural.
+- Named record types are **nominal**: two types with different names are different types, even with the same fields. Each value carries a runtime type tag. Anonymous records are structural: only their fields count.
 - **`type Point = { … };` is the one spelling of a record type's declaration.** Parentheses only group. So a body in them, `type Point = ({ … });`, is refused (E0233) with a fix that removes them; it isn't read as an alias of a record with no name. The same goes for `native` and `opaque(…)`.
 - **Every encoder takes the type it writes, first, and writes exactly that type's fields.** `Json.encode(Public, user)` mirrors `Json.decode(Public, text)`. So do `Json.fromData(Public, user)`, `message.setJson(Public, user)`, `message.setForm(Public, user)`, and every `sendJson` (`socket.sendJson(Public, user)`, `groups.sendJson(name, Public, user)`).
   - **What leaves the program is the type written at the call, never whatever the value happens to hold.** A `User extends Public` written as `Public` leaves out the fields only `User` has. A value held as `{ name: string }` with a `passwordHash` writes `type { name: string }`'s `{"name":"ann"}`.
@@ -155,13 +155,13 @@ A record type's body lists every member, one entry each. An entry says where the
   - It follows the property rules: no `Result`, and no change to the value. It should be cheap.
   - You always write the member's type.
 - **`setter name = function` runs when the member is assigned.** It takes its type from the member it sits under, so you write no type after its name (E0170).
-  - **Under a stored field it's a gate**: it's given the new value and gives back the one to store, `setter sku = (sku) => sku.trim().toUpperCase()`. A gate that takes `self` is E0222. Every value put in the field passes through the gate:
+  - **A stored field's setter** is given the new value and gives back the one to store, `setter sku = (sku) => sku.trim().toUpperCase()`. One that takes `self` is E0222. Every value put in the field passes through its setter:
     - at construction (`Product({ … })`, a spread into one, a subtype's construction);
     - on assignment (`=` and `+=`);
     - when a value is decoded (JSON, a form, a query, the environment, a database row, a route's parameters);
     - when a field takes its default.
-  - **You can't change part of a gated field in place** (E0227): `order.tags.push(tag)` would skip the gate. Copy the field out, change the copy, and assign it back.
-  - **Under a getter it's a computed write**: `setter price = (self: mutable Product, value) => { self.cents = value * 100; }`. Assigning the member runs it, and it writes the members the getter reads. `+=` reads through the getter and writes through the setter. The setter changes the record, so you write its `self` as `mutable`, as for any function that changes the value it's called on (E0223, with a fix that adds it). A getter with no setter can't be assigned (E0424).
+  - **You can't change part of a field that has a setter in place** (E0227): `order.tags.push(tag)` would skip the setter. Copy the field out, change the copy, and assign it back.
+  - **A getter's setter** changes the record: `setter price = (self: mutable Product, value) => { self.cents = value * 100; }`. Assigning the member runs it, and it writes the members the getter reads. `+=` reads through the getter and writes through the setter. The setter changes the record, so you write its `self` as `mutable`, as for any function that changes the value it's called on (E0223, with a fix that adds it). A getter with no setter can't be assigned (E0424).
   - **A setter can't fail.** For a write that can refuse, use an ordinary `set…` function that returns a `Result` (`try booking.setEnd(later)`).
   - Put a setter's entry directly under its field or getter (E0224, with a fix that moves it). A member has at most one setter. A setter with no function would ask subtypes for one, which isn't built (E0168).
 - **`private` at the start of a field's or getter's entry hides the member outside the type's file.** It never goes on a setter's entry (E0170).

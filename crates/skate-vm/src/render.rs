@@ -12,7 +12,7 @@ use crate::value::{Json, Value};
 
 /// A built-in value as a text template shows it: text as itself, `null`
 /// as nothing, numbers in their shortest exact form (a `decimal` keeps
-/// its places: `1.50`), a query as its parameterised SQL. `w` is a
+/// its decimal places: `1.50`), a query as its parameterised SQL. `w` is a
 /// number's type, for `u64` and `f32`.
 pub fn text(value: &Value, w: Width) -> String {
     match value {
@@ -385,7 +385,7 @@ fn is_invisible(c: char) -> bool {
         | '\u{feff}')
 }
 
-/// A selector's value as a template shows it: its open placeholders.
+/// A selector's value as a template shows it: its unfilled placeholders.
 fn render_template_names(template: &crate::value::Template) -> String {
     let mut names = Vec::new();
     template.list_names(&mut names);

@@ -297,7 +297,7 @@ impl Checker<'_> {
     }
 
     /// `language`'s markup (`Html` or `Xml`, or an array of it, or either
-    /// or `null`) as markup with its open placeholders; any other value
+    /// or `null`) as HTML with its unfilled placeholders; any other value
     /// back, the other language's markup included.
     fn as_markup(&mut self, value: Expr, language: Language) -> Result<(Expr, TypeId), Expr> {
         let span = value.span;

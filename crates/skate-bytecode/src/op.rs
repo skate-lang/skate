@@ -369,7 +369,7 @@ define_ops! {
     /// width (for `u64` and `f32`).
     ToText { d: Reg, a: Reg, w: Width }
 
-    // ---- templates with open placeholders ----
+    // ---- templates with unfilled placeholders ----
     /// An empty template, to build up part by part.
     TemplateNew { d: Reg }
     /// Adds the constant text `k`.

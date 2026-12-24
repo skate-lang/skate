@@ -2,7 +2,7 @@
 
 <!-- fragment: lines from different files, shown together -->
 ```sk8
-type Id<$Entity> = { value: integer };                                    // a phantom parameter
+type Id<$Entity> = { value: integer };                                    // `$Entity` only tells ids apart
 
 export constant loadUser = (db: Database, id: Id<User>): Result<User, NotFound | DatabaseError> => {
     constant user = try db.fetchOneOrNull(User, sql`SELECT * FROM users WHERE id = {id}`);

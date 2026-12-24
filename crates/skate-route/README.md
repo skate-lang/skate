@@ -147,7 +147,7 @@ then both wordings: `describe_prefix_problem` / `FolderProblem::describe`
   `cargo nextest run -p skate-route`. `regex` is a dev-dependency, so
   that the tests match paths with the same engine as the runtime.
 - End to end: the `corpus/features` cases `routes`, `route_fill_segments`,
-  `route_gates`, `route_index`, `route_listing`, `route_literals_encoded`,
+  `route_setters`, `route_index`, `route_listing`, `route_literals_encoded`,
   `routes_default_context`, `embedded_file_routes`, and `static_files`,
   run at every stage by `skate-conformance`.
 - Bench: `crates/skate-program/benches/programs/routing`, run by

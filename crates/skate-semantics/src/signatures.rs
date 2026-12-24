@@ -898,7 +898,7 @@ impl Signatures {
     /// A constraint, refused (E0425) when it mentions a type variable.
     ///
     /// A constraint is checked as written and never substituted, so a
-    /// variable inside one is never worked out: `$T extends Pair<$Item>`
+    /// variable inside one is never inferred: `$T extends Pair<$Item>`
     /// accepts nothing, because every argument is compared against
     /// `Pair<$Item>` with `$Item` still a variable. The bound becomes an
     /// error type so one diagnostic stands in for the cascade.
@@ -1097,7 +1097,7 @@ impl Signatures {
         args: Vec<TypeId>,
     ) -> TypeId {
         match self.entry(analysis, key) {
-            // `Html` alone has no open placeholders.
+            // `Html` alone has no unfilled placeholders.
             Some(TypeEntry::Decl(decl)) if Some(decl) == self.html_decl && args.len() <= 1 => {
                 let params = args.first().copied().unwrap_or(self.types.empty_record);
                 self.types.intern(TypeKind::Html(params))
@@ -2025,11 +2025,10 @@ pub(crate) fn opaque_member_names(signatures: &Signatures, analysis: &mut Analys
 /// The record type a getter entry is in, and its `self` type.
 impl Signatures {
     /// A setter's signature, from the member it sits under. Under a
-    /// stored field it's a gate, given the value and giving the value to
-    /// store: `(sku: string) => string`. Under a getter it's a computed
-    /// write, changing the record: `(self: mutable Product, value:
-    /// decimal) => void`. A setter under neither has no signature; the
-    /// body check reports it.
+    /// stored field it's given the value and gives the value to store:
+    /// `(sku: string) => string`. Under a getter it changes the record:
+    /// `(self: mutable Product, value: decimal) => void`. A setter under
+    /// neither has no signature; the body check reports it.
     fn setter_signature(
         &mut self,
         analysis: &mut Analysis,

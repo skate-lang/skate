@@ -584,7 +584,7 @@ impl Checker<'_> {
     }
 
     /// Whether a value is a template of any language: text, a query, a
-    /// page, or XML, with or without open placeholders.
+    /// page, or XML, with or without unfilled placeholders.
     fn is_template(&self, ty: TypeId) -> bool {
         ty == self.sig.types.string
             || matches!(

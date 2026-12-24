@@ -128,7 +128,7 @@ constant clamp = (self: decimal, minimum: decimal, maximum: decimal): decimal
 ```
 
 This number held between `minimum` and `maximum`, as an `integer`'s
-`clamp` holds it. The result has the places of whichever number it
+`clamp` holds it. The result has the decimal places of whichever number it
 gives: `12.345.clamp(0.00, 9.99)` is `9.99`. A `minimum` above the
 `maximum` panics.
 

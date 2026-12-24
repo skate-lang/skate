@@ -280,7 +280,7 @@ impl Checker<'_> {
             .iter()
             .any(|&m| matches!(types.kind(m), TypeKind::Text(_) | TypeKind::Html(_)))
         {
-            return "a template with open placeholders or `Html` isn't a value: fill it first, or bind the text you mean".to_string();
+            return "a template with unfilled placeholders or `Html` isn't a value: fill it first, or bind the text you mean".to_string();
         }
         if members
             .iter()

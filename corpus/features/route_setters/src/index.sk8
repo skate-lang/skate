@@ -1,4 +1,4 @@
-// feature: a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the gated value, not the one in the path
+// feature: a route's parameters pass through their fields' setters, as every decoder's do: the handler and `route.match` see the setter's value, not the one in the path
 // describes: "language/records#getters-and-setters"
 // expect: { byHand: 'L-1', dispatched: 'order L-1', plain: 'order L-2' }
 
@@ -8,7 +8,7 @@ import @skate.test [createResponse];
 type Context = { site: string };
 
 type Order = {
-    // A gate: an order code is tidied however it arrives.
+    // A setter: an order code is tidied however it arrives.
     code: string,
     setter code = (code) => code.trim().toUpperCase(),
 };
@@ -31,7 +31,7 @@ constant dispatched = (path: string): string => {
 };
 
 export constant main = (): { byHand: string, dispatched: string, plain: string } => {
-    // `  l-1 ` in the path: the gate trims and capitalises it.
+    // `  l-1 ` in the path: the setter trims and capitalises it.
     constant route = Route.create('/orders/:code', Order);
     constant matched = route.match(Request.create('GET', '/orders/%20%20l-1%20')) ??
         panic('the route matches');

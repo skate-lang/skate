@@ -399,10 +399,10 @@ fn mismatch_by_shape(
             let ty = markup_type(label);
             diagnostic
                 .note(format!(
-                    "`{ty}` is markup, not a `string`. A text template shows the markup as text."
+                    "`{ty}` isn't a `string`. A text template shows it as text."
                 ))
                 .help(format!(
-                    "show its markup as text in a template: `` `{{{text}}}` ``"
+                    "show it as text in a template: `` `{{{text}}}` ``"
                 ))
         }
         Shape::TextToMarkup {
@@ -412,7 +412,7 @@ fn mismatch_by_shape(
         } => {
             let language = if label == "xml" { "XML" } else { "HTML" };
             let diagnostic = diagnostic.note(format!(
-                "A `string` is never markup, so text can't become {language} by accident. An `{label}` template escapes it.",
+                "A `string` is never {language}, so text can't become {language} by accident. An `{label}` template escapes it.",
             ));
             // A literal's text as an `html` template, when nothing in it
             // means something else there.
@@ -422,7 +422,7 @@ fn mismatch_by_shape(
                 .filter(|t| literal && !t.contains(['\\', '{', '`', '\'']));
             match written {
                 Some(markup) => {
-                    diagnostic.help(format!("write it as markup: `` {label}`{markup}` ``"))
+                    diagnostic.help(format!("write it as {language}: `` {label}`{markup}` ``"))
                 }
                 None => diagnostic.help(format!(
                     "put it in an `{label}` template, where it's escaped: `` {label}`{{{text}}}` ``"
@@ -1715,10 +1715,10 @@ pub(crate) fn cannot_infer(
 ) -> Diagnostic {
     Diagnostic::error(
         "E0405",
-        format!("can't tell what `{var}` is in this call to `{function}`"),
+        format!("can't infer `{var}` in this call to `{function}`"),
     )
-    .primary(span(file, at), format!("nothing here shows what `{var}` is"))
-    .note("A type variable is worked out from the arguments. Here, none of them says what it is.")
+    .primary(span(file, at), format!("Skate can't infer `{var}` from this"))
+    .note("Skate infers a type variable from the arguments. Here, none of them shows what it is.")
     .help("write the type in an argument, such as `(value: string) => …` for a function. If only the result uses the type variable, annotate where the result goes")
 }
 
@@ -3397,9 +3397,9 @@ pub(crate) fn return_only_variable(
     insert: usize,
     text: &str,
 ) -> Diagnostic {
-    Diagnostic::error("E0420", format!("nothing passed to `{function}` says what `{var}` is"))
+    Diagnostic::error("E0420", format!("`{function}` has no parameter to infer `{var}` from"))
         .primary(span(file, at), format!("`{var}` appears only in the return type"))
-        .note(format!("A type variable in a parameter's type is worked out from the argument. If it's only in the return type, the caller chooses it, and passes it as a type: `{function}(User, …)`."))
+        .note(format!("Skate infers a type variable in a parameter's type from the argument. If it's only in the return type, the caller chooses it, and passes it as a type: `{function}(User, …)`."))
         .suggest(
             format!("declare `{var}` as a type parameter"),
             [Edit::insert(span(file, insert..insert), text)],
@@ -3717,7 +3717,7 @@ pub(crate) fn type_not_available(
         format!("`{function}` needs the type `{var}` when it runs, and nothing passes it"),
     )
     .primary(span(file, at), format!("`{var}` is needed here as a type"))
-    .note(format!("A type is passed to a function as a `$Name: type` parameter, or worked out at each call from the arguments when the function itself writes `{var}` as a type argument. Here, only `{function}`'s callers know `{var}`, from the type of an argument. `{function}` doesn't write it as a type argument, so it can't pass the type on."))
+    .note(format!("A type is passed to a function as a `$Name: type` parameter, or inferred at each call from the arguments when the function itself writes `{var}` as a type argument. Here, only `{function}`'s callers know `{var}`, from the type of an argument. `{function}` doesn't write it as a type argument, so it can't pass the type on."))
     .help(format!("add a `{var}: type` parameter to `{function}` and pass the type at each call, or write `{var}` as a type argument in `{function}`'s own body"))
 }
 
@@ -3817,7 +3817,7 @@ pub(crate) fn not_shown(
 ) -> Diagnostic {
     Diagnostic::error("E0600", format!("`{ty}` can't be shown in a template"))
         .primary(span(file, at), label.to_string())
-        .note("A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.")
+        .note("A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query, `Html`, or `Xml` (as its own text), and record types with a `@toString` hook, which it calls.")
         .help(hint.to_string())
 }
 
@@ -3846,11 +3846,11 @@ pub(crate) fn placeholder_clash(
 }
 
 /// E0760: a translated message's markup given something other than a
-/// page template whose `{$content}` is in element text.
+/// `html` template whose `{$content}` is in element text.
 pub(crate) fn not_wrapping(file: FileId, at: Range<usize>, name: &str, found: &str) -> Diagnostic {
     Diagnostic::error(
         "E0760",
-        format!("`{name}` is markup in the message, so it takes a page template with `{{$content}}` in it"),
+        format!("`{name}` is markup in the message, so it takes an `html` template with `{{$content}}` in it"),
     )
     .primary(span(file, at), format!("this is `{found}`"))
     .note(format!(
@@ -3871,7 +3871,7 @@ pub(crate) fn fill_keys(file: FileId, at: Range<usize>, extra: &[String]) -> Dia
         format!("`fill` is given {list}, which the template doesn't have"),
     )
     .primary(span(file, at), "the values for the placeholders")
-    .note("`fill` gives values to the template's open placeholders, by name. A name the template doesn't have is usually misspelt.")
+    .note("`fill` gives values to the template's unfilled placeholders, by name. A name the template doesn't have is usually misspelt.")
     .help(format!("remove {list}, or correct its name"))
 }
 
@@ -3884,7 +3884,7 @@ pub(crate) fn render_needs_record(
 ) -> Diagnostic {
     Diagnostic::error("E0603", "`fill` takes a record of the placeholders' values")
         .primary(span(file, at), format!("this is `{found}`"))
-        .note("Each open placeholder is filled by the field of the same name.")
+        .note("Each unfilled placeholder is filled by the field of the same name.")
         .help(format!(
             "pass a record: `.fill({{ {} }})`",
             names
@@ -3895,7 +3895,7 @@ pub(crate) fn render_needs_record(
         ))
 }
 
-/// E0604: a template with open placeholders used as text. `fill` is
+/// E0604: a template with unfilled placeholders used as text. `fill` is
 /// where the missing names go when the value is a `fill` with its record
 /// written out; otherwise the fix adds a `fill`. A page from
 /// `Page.create` (`finish`) is finished with `.finish({ … })`, which
@@ -3928,7 +3928,7 @@ pub(crate) fn unrendered(
             format!("{placeholders} not filled yet"),
         )
         .note(
-            "A template with open placeholders is unfinished: text that isn't whole, a page that can't be sent, or a query that can't run. `fill` gives each placeholder a value.",
+            "A template with unfilled placeholders is unfinished: text that isn't whole, HTML that can't be sent, or a query that can't run. `fill` gives each placeholder a value.",
         );
     if finish {
         let rest: Vec<&String> = names.iter().filter(|n| *n != "head").collect();
@@ -4355,11 +4355,11 @@ pub(crate) fn markup_separator(
     let (message, what, example) = if label == "xml" {
         ("XML is joined with XML", "the XML", "xml` `")
     } else {
-        ("pages are joined with a page", "the page", "html`<hr />`")
+        ("HTML is joined with HTML", "the HTML", "html`<hr />`")
     };
     let diagnostic = Diagnostic::error("E0670", message)
         .primary(span(file, at.clone()), format!("this is `{ty}`"))
-        .note(format!("The separator goes into {what} as markup, so it must be an `{label}` template, where text is escaped, never a `string`."));
+        .note(format!("The separator goes into {what} as it is, so it must be an `{label}` template, where text is escaped, never a `string`."));
     match literal {
         Some(text) if !text.contains(['`', '{', '\\']) => diagnostic.suggest(
             format!("write it as an `{label}` template"),
@@ -4479,12 +4479,12 @@ pub(crate) fn already_finished(
     // Text is finished as text; a page or a query is a finished one.
     let what = match noun {
         "text" => "text".to_string(),
-        "XML" => "finished XML".to_string(),
+        "XML" | "HTML" => format!("finished {noun}"),
         other => format!("a finished {other}"),
     };
     Diagnostic::error("E0605", format!("this has no placeholders to fill: it's already {what}"))
         .primary(span(file, at.clone()), format!("`{function}` has nothing to fill"))
-        .note(format!("A template is {what} as soon as it has no open placeholders (`{{$name}}`), so there's nothing left for `fill` to do."))
+        .note(format!("A template is {what} as soon as it has no unfilled placeholders (`{{$name}}`), so there's nothing left for `fill` to do."))
         .suggest(
             format!("remove the `.{function}(…)`"),
             [Edit::replace(span(file, at), "")],

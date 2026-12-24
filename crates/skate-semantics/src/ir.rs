@@ -58,7 +58,7 @@ pub struct Module {
     pub test_top_levels: Vec<(FileId, FunctionId)>,
     /// Stored fields with a setter, by type and field position: the
     /// function every decoded value passes through, as a built one does.
-    pub gates: Vec<(TypeDeclId, u32, FunctionId)>,
+    pub field_setters: Vec<(TypeDeclId, u32, FunctionId)>,
     /// Every field default, by where it's written, sorted: the function
     /// a decoder calls for a field whose key is absent, as a
     /// construction leaving the field out does.
@@ -272,7 +272,7 @@ pub enum PrimOp {
     /// A built-in value (a number, `boolean`, `string` or `null`) as text:
     /// what a template interpolation shows. `null` shows as nothing.
     ToText,
-    /// `templates.join(separator)` on text templates with open
+    /// `templates.join(separator)` on text templates with unfilled
     /// placeholders, or on pages with a page between them: one template,
     /// the separator between them.
     TemplateJoin,
@@ -417,7 +417,7 @@ pub enum ExprKind {
     /// second (`?? fail`, `.catch`): if it failed, its error return
     /// trace starts with the handled failure's.
     ContinueTrace(Box<Expr>, Box<Expr>),
-    /// A template with open placeholders, in order: its text, the
+    /// A template with unfilled placeholders, in order: its text, the
     /// values of its interpolations (each a `string`, or a template whose
     /// placeholders it takes on) and its placeholders.
     Template(Vec<TemplatePart>),
@@ -439,7 +439,7 @@ pub enum ExprKind {
     Error,
 }
 
-/// A part of a template with open placeholders.
+/// A part of a template with unfilled placeholders.
 #[derive(Debug, Clone)]
 pub enum TemplatePart {
     Text(String),

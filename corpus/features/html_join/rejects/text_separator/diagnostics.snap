@@ -2,13 +2,13 @@
 source: crates/skate-conformance/tests/features.rs
 description: "pages don't join with a `string` between them, which would go in as markup unescaped; the fix writes the separator as an `html` template"
 ---
-error[E0670]: pages are joined with a page
+error[E0670]: HTML is joined with HTML
   ╭▸ src/index.sk8:8:51
   │
 8 │     texts.map((text) => html`<p>{text}</p>`).join('<hr />');
   │                                                   ━━━━━━━━ this is `string`
   │
-  ╰ note: The separator goes into the page as markup, so it must be an `html` template, where text is escaped, never a `string`.
+  ╰ note: The separator goes into the HTML as it is, so it must be an `html` template, where text is escaped, never a `string`.
 help: write it as an `html` template
   ╭╴
 8 -     texts.map((text) => html`<p>{text}</p>`).join('<hr />');

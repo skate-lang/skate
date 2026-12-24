@@ -252,13 +252,13 @@ help: write `—` (`skate check --write` can apply this)
 36 + constant namedReference = html`<p>a — b</p>`;
    ╰╴
 
-error[E0670]: pages are joined with a page
+error[E0670]: HTML is joined with HTML
    ╭▸ src/index.sk8:39:41
    │
 39 │ constant joinedWithText = [markup].join('<hr />');
    │                                         ━━━━━━━━ this is `string`
    │
-   ╰ note: The separator goes into the page as markup, so it must be an `html` template, where text is escaped, never a `string`.
+   ╰ note: The separator goes into the HTML as it is, so it must be an `html` template, where text is escaped, never a `string`.
 help: write it as an `html` template
    ╭╴
 39 - constant joinedWithText = [markup].join('<hr />');
@@ -528,7 +528,7 @@ error[E0600]: `string[]` can't be shown in a template
 81 │ constant list = html`<p>{['a', 'b']}</p>`;
    │                          ━━━━━━━━━━ this is `string[]`
    │
-   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query or page (as its own text), and record types with a `@toString` hook, which it calls.
+   ├ note: A template interpolation shows text, numbers, `boolean`s, `null` (as nothing), a finished query, `Html`, or `Xml` (as its own text), and record types with a `@toString` hook, which it calls.
    ╰ help: join the items into text first: `{['a', 'b'].join(', ')}`
 
 error[E0644]: `Html` can't fill `{$name}`

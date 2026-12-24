@@ -171,10 +171,10 @@ impl<'a> Compiler<'a> {
             let file = self.file(file);
             self.code.test_files.push((file, self.ids[&function]));
         }
-        for &(decl, index, function) in &module.gates {
+        for &(decl, index, function) in &module.field_setters {
             if let Some(&id) = self.ids.get(&function) {
                 self.code.layouts[decl.0 as usize]
-                    .gates
+                    .field_setters
                     .push((index as u16, id));
             }
         }
@@ -504,7 +504,7 @@ impl<'a> Compiler<'a> {
                 field_types: Vec::new(),
                 named: true,
                 opaque: None,
-                gates: Vec::new(),
+                field_setters: Vec::new(),
                 defaults: Vec::new(),
             });
         }
@@ -573,7 +573,7 @@ impl<'a> Compiler<'a> {
             field_types: Vec::new(),
             named: false,
             opaque: None,
-            gates: Vec::new(),
+            field_setters: Vec::new(),
             defaults: Vec::new(),
         });
         self.shapes.insert(names, tag);

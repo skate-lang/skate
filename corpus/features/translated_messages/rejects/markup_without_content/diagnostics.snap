@@ -2,7 +2,7 @@
 source: crates/skate-conformance/tests/features.rs
 description: "a message's markup given a template without `{$content}` in element text is refused with the tag to write"
 ---
-error[E0760]: `link` is markup in the message, so it takes a page template with `{$content}` in it
+error[E0760]: `link` is markup in the message, so it takes an `html` template with `{$content}` in it
    ╭▸ src/index.sk8:14:15
    │
 14 │         link: html`<a title="{$content}" href="/rules">rules</a>`,
@@ -11,7 +11,7 @@ error[E0760]: `link` is markup in the message, so it takes a page template with 
    ├ note: `{#link}…{/link}` marks words in the message, and the code gives the tag around them. The tag is an `html` template, and the message fills its `{$content}` with those words. So `{$content}` has to be its only placeholder, in an element's text, where words go.
    ╰ help: give it the tag, with `{$content}` where the words go: `link: html`<a href="/rules">{$content}</a>``
 
-error[E0760]: `link` is markup in the message, so it takes a page template with `{$content}` in it
+error[E0760]: `link` is markup in the message, so it takes an `html` template with `{$content}` in it
    ╭▸ src/index.sk8:16:47
    │
 16 │     constant noContent = t.rules.fill({ link: html`<a href="/rules">rules</a>` });

@@ -384,7 +384,7 @@ fn host_and_port(text: &str) -> Result<(String, u16), String> {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Settings {
     pub url: Url,
-    /// Read when a `rediss://` connection is opened, through the gate.
+    /// Read when a `rediss://` connection is opened, through the `[files]` check.
     pub root_certificate: Option<String>,
     pub timeout: Duration,
     pub max_reply_bytes: u64,
@@ -799,7 +799,7 @@ fn exchange_failed(
 /// fit.
 fn read_reply(vm: &mut Vm<'_>, ty: &TypeDesc, reply: &Frame) -> Result<Value, Trap> {
     match reply::read(vm, ty, reply) {
-        Ok(value) => crate::json::gated(vm, ty, value),
+        Ok(value) => crate::json::run_setters(vm, ty, value),
         Err(issues) => Ok(crate::json::issues_failure(vm, "DecodeError", issues)),
     }
 }

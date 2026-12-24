@@ -3,10 +3,10 @@
 //!
 //! The template languages share this: a language parses its template
 //! and decides what each interpolation and placeholder accepts (text here,
-//! HTML in `html.rs`); interpolations, `+` and `join` merge open
+//! HTML in `html.rs`); interpolations, `+` and `join` merge unfilled
 //! placeholders by name, and `fill` fills them.
 //!
-//! A text template with no open placeholders is a `string` (`Text<{}>`),
+//! A text template with no unfilled placeholders is a `string` (`Text<{}>`),
 //! built by joining its text and its interpolations' values as text. One
 //! with placeholders is a `Text<{ … }>` value the VM keeps in parts until
 //! it's rendered. HTML is the same with `Html<{ … }>`, and XML with
@@ -29,7 +29,7 @@ pub(super) enum Language {
 }
 
 impl Language {
-    /// The language of a template type, and its open placeholders.
+    /// The language of a template type, and its unfilled placeholders.
     pub(super) fn of(types: &Types, ty: TypeId) -> Option<(Language, TypeId)> {
         match types.kind(ty) {
             TypeKind::Text(params) => Some((Language::Text, *params)),
@@ -71,14 +71,14 @@ impl Language {
     pub(super) fn noun(self) -> &'static str {
         match self {
             Language::Text => "text",
-            Language::Html => "page",
+            Language::Html => "HTML",
             Language::Xml => "XML",
             Language::Sql => "query",
         }
     }
 }
 
-/// A template's open placeholders while they're merged by name, each
+/// A template's unfilled placeholders while they're merged by name, each
 /// with where it came from, for a clash to point at both.
 #[derive(Default)]
 pub(super) struct Placeholders {
@@ -167,7 +167,7 @@ impl Checker<'_> {
         self.make(node, ExprKind::Template(parts), ty)
     }
 
-    /// A template with no open placeholders: its parts joined into a
+    /// A template with no unfilled placeholders: its parts joined into a
     /// `string` (or, for `ty` `Html`, its markup).
     pub(super) fn joined_text(
         &mut self,
@@ -218,7 +218,7 @@ impl Checker<'_> {
         self.make(node, joined.kind, ty)
     }
 
-    /// The type an open placeholder has unless an annotation says more:
+    /// The type an unfilled placeholder has unless an annotation says more:
     /// anything a template can show, `{ @toString }`.
     pub(super) fn displayable(&mut self) -> TypeId {
         let void = self.sig.types.void;
@@ -229,7 +229,7 @@ impl Checker<'_> {
         }]))
     }
 
-    /// A template's open placeholders, if it has any.
+    /// A template's unfilled placeholders, if it has any.
     pub(super) fn open_placeholders(&mut self, ty: TypeId) -> Option<Vec<Field>> {
         match Language::of(&self.sig.types, ty) {
             Some((_, params)) if params != self.sig.types.empty_record => {
@@ -311,7 +311,7 @@ impl Checker<'_> {
         false
     }
 
-    /// Whether `ty` is a page template whose only placeholder is
+    /// Whether `ty` is an `html` template whose only placeholder is
     /// `content`, in element text, where a message's words can go.
     fn wraps_content(&mut self, ty: TypeId) -> bool {
         let Some((Language::Html, params)) = Language::of(&self.sig.types, ty) else {
@@ -332,7 +332,7 @@ impl Checker<'_> {
             || ty == self.bindable_values()
     }
 
-    /// The open placeholders of a template of `language` (for HTML, also
+    /// The unfilled placeholders of a template of `language` (for HTML, also
     /// an array of pages, or either or `null`, as an interpolation takes
     /// them), or `None` when `ty` isn't one.
     fn same_language_open(&mut self, language: Language, ty: TypeId) -> Option<Vec<Field>> {
@@ -383,7 +383,7 @@ impl Checker<'_> {
         self.sig.types.union(finished)
     }
 
-    /// A template with open placeholders where one without is wanted:
+    /// A template with unfilled placeholders where one without is wanted:
     /// reported with the `fill` it needs. Returns whether it reported.
     pub(super) fn unrendered(&mut self, node: &SyntaxNode, found: TypeId, wanted: TypeId) -> bool {
         let finished = match Language::of(&self.sig.types, wanted) {
@@ -412,7 +412,7 @@ impl Checker<'_> {
         true
     }
 
-    /// `a + b` where either is a template with open placeholders.
+    /// `a + b` where either is a template with unfilled placeholders.
     pub(super) fn join_templates(
         &mut self,
         node: &SyntaxNode,
@@ -511,7 +511,7 @@ impl Checker<'_> {
             .find(|c| c.kind() == FIELD_EXPR)
             .and_then(|callee| callee.children().find(|c| super::is_expr(c.kind())))
             .unwrap_or_else(|| node.clone());
-        // What's left open: what it wasn't given, and then the open
+        // What's left open: what it wasn't given, and then the unfilled
         // placeholders of any template of its own language it was given,
         // merged by name as an interpolation merges them.
         let mut rest = Placeholders::default();
@@ -543,9 +543,9 @@ impl Checker<'_> {
                 continue;
             }
             // A translated message's markup, `Html<{ content: Html }>`:
-            // filled with a page template whose `{$content}` the message
+            // filled with an `html` template whose `{$content}` the message
             // gives the words it wraps, so nothing the value brings stays
-            // open.
+            // unfilled.
             if language == Language::Html
                 && let Some(wanted) = wanted
                 && self.sig.types.is_wrapping(wanted)
@@ -583,7 +583,7 @@ impl Checker<'_> {
                 continue;
             }
             // A template of the same language is put in as code, as in an
-            // interpolation, and brings its open placeholders. What the
+            // interpolation, and brings its unfilled placeholders. What the
             // placeholder was declared to take is checked against it as if
             // finished: `Html` takes any page, and its placeholders stay
             // open. (Finished text and pages are shown as they always were;
@@ -731,7 +731,7 @@ impl Checker<'_> {
             // The compiler provides these the way it provides `string`'s
             // and `boolean`'s `@toString`, since they are its own types
             // and have no file to declare a hook in. One with
-            // placeholders still open is not a finished thing to show:
+            // placeholders still unfilled is not a finished thing to show:
             // in an interpolation of its own language it is merged into the
             // template being built, and anywhere else it is refused.
             TypeKind::Text(params)
@@ -806,7 +806,7 @@ impl Checker<'_> {
     }
 
     /// What to put in an interpolation that holds a template with
-    /// placeholders still open. Only a text template's are merged into the
+    /// placeholders still unfilled. Only a text template's are merged into the
     /// interpolation's own (it is the same language, so it is still being
     /// built); every other template is a finished thing being shown, and
     /// has to be finished.
@@ -1134,7 +1134,7 @@ pub(super) fn sources(node: &SyntaxNode) -> Vec<Source> {
                 gap(&mut sources, start);
                 sources.push(Source::Interpolation(child.clone()));
             }
-            // A pattern's counted repeat written `{2,4}`: the parser
+            // A pattern's quantifier written `{2,4}`: the parser
             // reported it (E0169) and it reads as the `\{2,4}` meant.
             ERROR => {
                 sources.push(Source::Text {

@@ -65,7 +65,7 @@ skate-semantics ──(Analysis.module: ir::Module, Types)──► skate-compil
    function that doesn't take types, so that calls can refer to
    functions compiled later; field types; globals; the worklist of
    `(function, substitution, id)`, which `emit::function` empties; then
-   test files, gates, field defaults, and dispatch tables.
+   test files, setters, field defaults, and dispatch tables.
    - `Compiler::callee` is where a call to a function taking types
      creates (or reuses) an instance and queues it.
    - `Compiler::type_desc` turns a checker `TypeId` into the bytecode's

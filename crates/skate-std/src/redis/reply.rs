@@ -152,8 +152,8 @@ impl Reading<'_, '_> {
                 Some(f) => Some(Value::Float(f)),
                 None => self.mismatch(path, ty, frame),
             },
-            // From the text, so `1.50` keeps its places; `inf` and `nan`
-            // aren't decimals.
+            // From the text, so `1.50` keeps its decimal places; `inf` and
+            // `nan` aren't decimals.
             (TypeDesc::Decimal, Frame::Bulk(text)) => {
                 match std::str::from_utf8(text).ok().and_then(exact_decimal) {
                     Some(d) => Some(Value::decimal(d)),
@@ -253,7 +253,7 @@ impl Reading<'_, '_> {
                             None
                         }
                         Some(value) => self.read(&field_ty, value, &field_path),
-                        // Filled in by `gated`, which runs the default.
+                        // Filled in by `run_setters`, which runs the default.
                         None if defaulted => Some(crate::json::absent()),
                         None => {
                             self.wanted(&field_path, &field_ty, "missing");

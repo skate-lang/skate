@@ -298,7 +298,7 @@ language as currently designed; this file lists what comes after it.
   schema isn't a language question. An `@skate` package could do it, as
   packages do for Laravel, Rails, and Go (goose).
 
-- **Bulk queries.** A database function would prepare one query with open
+- **Bulk queries.** A database function would prepare one query with unfilled
   placeholders once, and run it for each set of values
   (`Sql<$Placeholders>` with `$Placeholders[]`). Its name, and whether the
   rows run in one transaction, are undecided. Python's `executemany` and

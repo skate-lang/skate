@@ -14,11 +14,11 @@ Their rules:
 
 - **Literals take the expected type.** Without one, a whole number is an `integer` and a fractional one is a `decimal` (**provisional**). For a float, write an annotation (`constant pi: float = 3.14159;`).
 - `7 / 2` is `3.5`; `.divideWhole()` truncates. Overflow and division by zero panic. **No implicit conversions.**
-- **A `decimal` carries its places** (the digits after its point). Every operator says how many places the result has, from how many its operands had:
-  - `+`, `-`, and `%` keep the larger number of places (`1.50 + 1.5` is `3.00`).
+- **A `decimal` keeps its decimal places** (the digits after its point). Every operator says how many decimal places the result has, from how many its operands had:
+  - `+`, `-`, and `%` keep the larger number of decimal places (`1.50 + 1.5` is `3.00`).
   - `*` adds them (`1.50 * 2.00` is `3.0000`).
-  - **A quotient keeps as few places as show it exactly, and no fewer than the dividend's places less the divisor's.** So `10.00 / 4` is `2.50` (an amount in cents divided by a count), `10.00 / 4.00` is `2.5`, and `7 / 2` is `3.5` (whole numbers have no places).
-  - A quotient that doesn't come out exactly fills every place a `decimal` holds (`10.00 / 3` is `3.3333333333333333333333333333`), and one too small to represent is `0`.
+  - **A quotient keeps as few decimal places as show it exactly, and no fewer than the dividend's decimal places less the divisor's.** So `10.00 / 4` is `2.50` (an amount in cents divided by a count), `10.00 / 4.00` is `2.5`, and `7 / 2` is `3.5` (whole numbers have no decimal places).
+  - A quotient that doesn't come out exactly fills every decimal place that a `decimal` holds (`10.00 / 3` is `3.3333333333333333333333333333`), and one too small to represent is `0`.
 
   These are IEEE 754-2008's preferred exponents, the same results C#'s `decimal` gives. Places don't affect comparison: `1.0 == 1.00`.
 - **To take part of a `string`, use `slice(start, end)`, which counts in code points** as `.length` and `indexOf` do. So `'héllo wörld'.slice(1, 4)` is `'éll'` and `'a😀b'.slice(1, 2)` is `'😀'`.

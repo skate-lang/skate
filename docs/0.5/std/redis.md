@@ -115,7 +115,7 @@ destinations = ['rediss://cache.example.com']
   byte that's wrong, with `bytes` as the fix.
 - A number reads as an integer type, `float`, or `decimal`. A number
   out of an integer type's range is an issue, and is never wrapped.
-  A `decimal` keeps its places (`1.50`), and `inf` isn't one.
+  A `decimal` keeps its decimal places (`1.50`), and `inf` isn't one.
 - `T | null` reads a reply that may be null, as `GET` of a missing
   key is. `T[]` or `Set<T>` reads an array or a set. `Map<K, V>`
   reads a map, with its keys read as `K`. A literal type such as
