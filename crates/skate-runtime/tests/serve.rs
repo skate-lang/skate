@@ -628,12 +628,11 @@ fn a_handler_that_never_replies_gives_500() {
     running.stop();
 }
 
-/// The runtime's own check on what a handler answers, behind the
-/// standard library's: a header the server writes itself is left off,
-/// so a `content-length` shorter than the body can't make the rest of
-/// it the next response on the connection; a header it can't write
-/// is a 500 and a line in the log naming it, not a 500 nobody hears
-/// of.
+/// The runtime's own check on what a handler answers, behind the standard
+/// library's: a header the server writes itself is left off, so a
+/// `content-length` shorter than the body can't make the rest of it the
+/// next response on the connection; a header it can't write is a 500 and
+/// a line in the log naming it, not a 500 with no line.
 #[test]
 fn a_handler_s_headers_are_checked_before_they_are_written() {
     struct Headed;

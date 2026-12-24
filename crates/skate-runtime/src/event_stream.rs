@@ -10,11 +10,11 @@
 //! `retry:`, different for each stream, then each message, and a comment
 //! line whenever nothing has been written for `eventStreams.ping`. It
 //! ends the body, and so the stream, when the handler or a group closes
-//! it, when a reload retires its version (after its event in flight),
-//! or at shutdown; the browser's `EventSource` then reconnects by
-//! itself, after the `retry:`. The client going is found when the body
-//! is dropped, which a write to a closed socket does, so the comment
-//! line finds a client that went quietly.
+//! it, when a reload retires its version (after its event in flight), or
+//! at shutdown; the browser's `EventSource` then reconnects by itself,
+//! after the `retry:`. The task learns that the client has gone when
+//! hyper drops the body, which it does on a write to a closed socket. So
+//! the comment line also finds a client that left without closing.
 //!
 //! hyper owns the socket, and writes the body only as the client reads
 //! it, so a client that stops reading is given up on by dropping its
@@ -22,9 +22,10 @@
 //! that hasn't read what's waiting for `eventStreams.ping`, and one that
 //! hasn't read a stream's last messages within five seconds of its end.
 //!
-//! As for a WebSocket, each end the server chose for a reason the app
-//! can't see is logged as it's made, and, when the handler logs every
-//! request, the stream's end too, with how many messages it was sent.
+//! As for a WebSocket, when the server ends a stream for a reason the app
+//! can't see, it logs the reason at once. When the handler logs every
+//! request, the stream's end is logged too, with how many messages it was
+//! sent.
 
 use std::convert::Infallible;
 use std::pin::Pin;

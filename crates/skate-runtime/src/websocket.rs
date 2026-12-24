@@ -17,10 +17,11 @@
 //! its event in flight), and 1001 when it shuts down. `permessage-deflate`
 //! is never offered.
 //!
-//! Each close the server chose for a reason the app can't see is logged
-//! as it's made, and, when the handler logs every request, the
-//! connection's end too, with how many messages went each way (decisions:
-//! *WebSockets and pub/sub*, logging). Never a message's text.
+//! When the server closes a connection for a reason the app can't see, it
+//! logs the reason at once. When the handler logs every request, the
+//! connection's end is logged too, with how many messages went each way
+//! (decisions: *WebSockets and pub/sub*, logging). A message's text is
+//! never logged.
 
 use std::io::{self, Read, Write};
 use std::sync::Arc;
@@ -350,7 +351,8 @@ impl Connection {
         if let Some(pending) = self.submit(EventKind::Closed { code, reason }).await {
             let _ = tokio::time::timeout_at(pending.patience, pending.reply).await;
         }
-        // After `onClose`, so the connection's story ends with it.
+        // After `onClose`, so this is the connection's last line in the
+        // log.
         if self.accepted.handler.logs_requests() {
             let message = format!(
                 "{} closed {code} after {}: {} received, {} sent",
@@ -570,8 +572,8 @@ impl Connection {
         };
     }
 
-    /// The connection has gone from under the server, or is given up
-    /// on: nothing more is written.
+    /// The connection was lost, or the server has given up on it: nothing
+    /// more is written.
     fn gone(&mut self) {
         if self.ended.is_none() {
             self.ended = Some((1006, String::new()));
@@ -589,7 +591,8 @@ impl Connection {
         }
         self.wire.outgoing.clear();
         self.wire.written = 0;
-        // A burst doesn't stay with the connection once it's gone out.
+        // Once a burst is written, the connection doesn't keep the memory
+        // it took.
         self.wire.outgoing.shrink_to(IDLE_BUFFER);
         if self.taking {
             self.taking = false;

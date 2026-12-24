@@ -406,8 +406,8 @@ async fn accept(
     Some(deadline)
 }
 
-/// Turns on TCP keepalive for `stream`, so a client gone without a word
-/// is found: [`KEEPALIVE`].
+/// Turns on TCP keepalive for `stream`, so the server finds a client that
+/// left without closing: [`KEEPALIVE`].
 fn keep_alive(stream: &tokio::net::TcpStream) {
     let keepalive = socket2::TcpKeepalive::new()
         .with_time(KEEPALIVE)
