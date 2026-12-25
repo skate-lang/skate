@@ -101,7 +101,7 @@ pub enum ItemKind {
     Field,
     Getter,
     Setter,
-    Alternative,
+    Member,
 }
 
 impl ItemKind {
@@ -118,7 +118,7 @@ impl ItemKind {
             ItemKind::Field => "field",
             ItemKind::Getter => "getter",
             ItemKind::Setter => "setter",
-            ItemKind::Alternative => "alternative",
+            ItemKind::Member => "member",
         }
     }
 }
@@ -585,7 +585,7 @@ fn type_items(
                 items.push(Item {
                     id: String::new(),
                     path: vec![type_name.clone(), written.replace(' ', "")],
-                    kind: ItemKind::Alternative,
+                    kind: ItemKind::Member,
                     exported,
                     signature: written,
                     doc: doc_of(&member),
@@ -1110,8 +1110,8 @@ constant helper = (
                 false,
                 "type Kind = 'circle' | 'square'",
             ),
-            ("lib.shapes.Kind.'circle'", "alternative", false, "'circle'"),
-            ("lib.shapes.Kind.'square'", "alternative", false, "'square'"),
+            ("lib.shapes.Kind.'circle'", "member", false, "'circle'"),
+            ("lib.shapes.Kind.'square'", "member", false, "'square'"),
             (
                 "lib.shapes.Shape.unit",
                 "associated",

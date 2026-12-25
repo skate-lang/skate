@@ -764,7 +764,7 @@ impl<'a> PageWriter<'a> {
             match (item.kind, owner) {
                 (ItemKind::Type, _) => {}
                 (
-                    ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Alternative,
+                    ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Member,
                     Some(at),
                 ) => types[at].members.push(item),
                 _ if !item.exported => {}
@@ -841,7 +841,7 @@ impl<'a> PageWriter<'a> {
         let members: Vec<&&Item> = entry
             .members
             .iter()
-            .filter(|member| member.kind == ItemKind::Alternative)
+            .filter(|member| member.kind == ItemKind::Member)
             .collect();
         !members.is_empty()
             && members.iter().all(|member| {
@@ -1113,7 +1113,7 @@ impl<'a> PageWriter<'a> {
         self.analysis.docs.item(id).is_some_and(|item| {
             matches!(
                 item.kind,
-                ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Alternative
+                ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Member
             )
         })
     }
@@ -1162,7 +1162,7 @@ impl<'a> PageWriter<'a> {
             .filter(|item| item.exported)
             .ok_or_else(|| self.show_module(module))?;
         let anchor = match item.kind {
-            ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Alternative => {
+            ItemKind::Field | ItemKind::Getter | ItemKind::Setter | ItemKind::Member => {
                 item.path[0].clone()
             }
             _ => item.path.join("."),
@@ -1255,7 +1255,7 @@ fn write_type_signature(entry: &TypeEntry) -> String {
     let shown: Vec<&&Item> = entry
         .members
         .iter()
-        .filter(|m| m.kind != ItemKind::Alternative && m.exported)
+        .filter(|m| m.kind != ItemKind::Member && m.exported)
         .collect();
     if shown.is_empty() {
         return signature.clone();

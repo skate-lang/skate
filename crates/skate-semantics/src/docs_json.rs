@@ -8,7 +8,7 @@
 //!
 //! ```json
 //! {
-//!   "schemaVersion": 2,
+//!   "schemaVersion": 3,
 //!   "files": [
 //!     {
 //!       "id": "@skate.timestamp.sk8",
@@ -41,7 +41,7 @@
 //!   has to split an id (a file's id has dots of its own).
 //! - **`kind`** is `type`, `constant`, `function`, `selfFunction`,
 //!   `property`, `associated`, `hook`, `field`, `getter`, `setter` or
-//!   `alternative`.
+//!   `member` (of a union).
 //! - **`exported`** says whether other files can use the item: an
 //!   exported declaration, or a member of an exported type that isn't
 //!   `private`.
@@ -63,8 +63,9 @@ use crate::docs::{DocText, FileDocs, Item};
 
 /// Version of the JSON shape produced by [`render`]. 2: a file's `id`,
 /// and a link's `target` that names a whole file, end in `.sk8`
-/// (`@skate.http.sk8`).
-pub const SCHEMA_VERSION: u32 = 2;
+/// (`@skate.http.sk8`). 3: the `kind` of a union's member is `member`,
+/// where it was `alternative`.
+pub const SCHEMA_VERSION: u32 = 3;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -183,7 +184,7 @@ export type Money = {
         assert_eq!(
             json,
             serde_json::json!({
-                "schemaVersion": 2,
+                "schemaVersion": 3,
                 "files": [{
                     "id": "lib.money.sk8",
                     "doc": {
