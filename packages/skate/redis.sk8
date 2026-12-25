@@ -413,11 +413,12 @@ export constant sendPipeline = (
 /// 10 to 50 ms until `wait` or the request's deadline. Between
 /// processes, there's no order.
 ///
-/// The lease is the request's remaining time plus five seconds. So
-/// Redis frees the key by itself if the process dies, but never while
-/// the request still runs. To give the lock back, a script deletes the
-/// key only if it still holds this request's token. So a request whose
-/// lease ran out can't delete the next holder's.
+/// The lease is the request's remaining time plus five seconds. When it
+/// runs out, Redis frees the key by itself, even if the process died. A
+/// request that runs past its deadline by more than that loses the lock
+/// too. To give the lock back, a script deletes the key only if it still
+/// holds this request's token. So a request whose lease ran out can't
+/// delete the next holder's.
 ///
 /// `Duration.fromSeconds(0)` takes the lock only if it's free, and a
 /// key that this request already holds isn't. Waiting for a key that
