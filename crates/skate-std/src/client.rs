@@ -714,7 +714,8 @@ fn once(
     let url = format!("{}{target}", client.destination);
     let mut builder = ureq::http::Request::builder().method(method).uri(&url);
     for (name, value) in headers {
-        builder = builder.header(name.as_str(), value.as_str());
+        // As bytes: `http` takes text only in ASCII.
+        builder = builder.header(name.as_str(), value.as_bytes());
     }
     let request = match builder.body(body.to_vec()) {
         Ok(request) => request,

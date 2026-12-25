@@ -1227,7 +1227,8 @@ fn accept_event_stream(
     );
     let mut builder = hyper::Response::builder().status(response.status);
     for (name, value) in &headers {
-        builder = builder.header(name, value);
+        // As bytes: `http` takes text only in ASCII.
+        builder = builder.header(name, value.as_bytes());
     }
     // A head that can't be written ends the stream: its task finds the
     // body dropped.
@@ -1286,7 +1287,8 @@ fn reply_to(
 fn build(response: Response) -> Result<hyper::Response<Body>, hyper::http::Error> {
     let mut builder = hyper::Response::builder().status(response.status);
     for (name, value) in &response.headers {
-        builder = builder.header(name, value);
+        // As bytes: `http` takes text only in ASCII.
+        builder = builder.header(name, value.as_bytes());
     }
     builder.body(Either::Left(Full::new(response.body)))
 }

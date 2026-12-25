@@ -68,7 +68,7 @@ impl Handler for Streams {
         match path {
             "/stream" => reply.send(Response {
                 status: 200,
-                headers: vec![("x-own".to_string(), "kept".to_string())],
+                headers: vec![("x-own".to_string(), "kept café".to_string())],
                 body: Default::default(),
                 hold: Some(Hold {
                     held: Arc::new(query(&request.target, "say").unwrap_or_default()),
@@ -463,7 +463,8 @@ fn a_stream_is_answered_with_its_headers_then_its_events() {
         ("cache-control", "no-store"),
         ("x-accel-buffering", "no"),
         ("transfer-encoding", "chunked"),
-        ("x-own", "kept"),
+        // Text beyond ASCII too, as in any response's header.
+        ("x-own", "kept café"),
     ] {
         assert_eq!(header(&client.head, name), Some(value), "{}", client.head);
     }

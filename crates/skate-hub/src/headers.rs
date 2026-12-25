@@ -243,7 +243,7 @@ mod tests {
             let text = format!("a{c}b");
             assert_eq!(
                 check_value(&text).is_ok(),
-                http::HeaderValue::from_str(&text).is_ok(),
+                http::HeaderValue::from_bytes(text.as_bytes()).is_ok(),
                 "value {byte:#x}"
             );
             assert_eq!(

@@ -209,6 +209,20 @@ fn a_request_carries_the_clients_headers_and_never_the_visitors_cookie() {
     assert!(request.ends_with("\r\n\r\nnote"), "{request}");
 }
 
+/// A header's value may hold a tab and text beyond ASCII, sent as UTF-8.
+/// A response's are in `skate-serve`'s `tests/cli.rs`.
+#[test]
+fn a_header_with_text_beyond_ascii_is_sent_as_it_is() {
+    let (port, seen) = serve(|_, _| reply("200 OK", "", b"hello"));
+    let outcome = quick(&Call {
+        request: "Request.create('GET', '/').setHeader('x-note', 'a\\tcafé ☕')",
+        ..Call::to(local(port))
+    });
+    assert_eq!(outcome, "ok 200 hello");
+    let request = seen.lock().unwrap()[0].clone();
+    assert!(request.contains("x-note: a\tcafé ☕\r\n"), "{request}");
+}
+
 /// How long `serve_too_slowly` takes to reply: longer than any timeout
 /// these tests set, so a client that waited for the reply is caught.
 const NEVER: Duration = Duration::from_secs(60);
