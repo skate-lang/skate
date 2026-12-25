@@ -82,6 +82,17 @@ language as currently designed; this file lists what comes after it.
   holds a function, and the server calls it after `onRequest` returns. A
   large body then needs no second signature for `onRequest`. [`@skate.io`](../std/io.md)
   has the `Writer` that it needs.
+- **Waiting for several things at once.** Two standard functions,
+  `parallel([…])` and `race([…])`, will return ordinary values: Skate will
+  have no async functions. The group that they start will own the timeout and
+  the cancellation. The names aren't final.
+
+  A request runs on one VM, so its Skate code never runs in parallel. What
+  these functions can do is wait for several things at the same time, as
+  JavaScript's `Promise.all` does. We haven't decided what a program may
+  pass in: only operations on handles, which the runtime can start, or any
+  function, which would need a VM of its own. That decides whether
+  `parallel` is an honest name.
 - **Long-lived connections and background jobs.** A worker will run jobs
   from a database-backed queue. WebSockets (with binary messages), event
   streams, and their groups are already built
@@ -106,7 +117,7 @@ language as currently designed; this file lists what comes after it.
   [`[http] blockedCidrs`](../tools/skate-toml/http.md#blockedCidrs).
   To come:
   - a token bucket for API quotas;
-  - a ready-made step for a route;
+  - ready-made middleware for a route;
   - `RateBackend.fromDatabase`, for several servers with Postgres and no
     Redis;
   - the counts in `skate serve status`;

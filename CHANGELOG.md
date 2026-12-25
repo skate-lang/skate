@@ -25,7 +25,8 @@ file says what the command can't do for you.
 - **The documentation JSON calls a union's member `member`**, not
   `alternative`, and its `schemaVersion` is 3.
 - **The documentation page *What a program may reach*** moved from
-  `tools/grants` to `tools/permissions`.
+  `tools/grants` to `tools/permissions`. The page *Concurrency (later)*
+  is now an entry in *Planned features*.
 
 ## 0.4.1 (2026-12-24)
 

@@ -153,16 +153,9 @@ for the parser's own output, `corpus/semantic` for the checker's
 diagnostics, and `corpus/vm` for the runtime's behaviour under limits
 and failure. This corpus proves that a feature works end to end.
 
-Two parts of `docs/<minor>/` have no case here, deliberately:
+One part of `docs/<minor>/` has no case here, deliberately:
 
 - **`skate test`** and **`skate check`** (`tools/test`, `tools/check`)
   describe the tools, which their own crates test (`corpus/test`,
   `corpus/lint`). The one part a case can show is `// allow L0002: …`,
   which one case uses.
-- **Concurrency** (`language/concurrency`) describes features that don't
-  exist yet: there is no `parallel` or `race`. We can write a case only
-  when they run. (*Schemas and validation* was in this list until the
-  section was removed: `@validate`, `@decode`, and `@encode` were never
-  checked, and a declared `@validate` hook was accepted but never
-  called. Instead, an associated function that returns a `Result` builds
-  a validated type.)
