@@ -34,7 +34,7 @@ use std::io::Write;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
-/// How much an entry matters. A profile's `log.minimum_level` says which
+/// How much an entry matters. A profile's `log.minimumLevel` says which
 /// reach the log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -264,7 +264,7 @@ impl Log {
     }
 
     /// Writes entries from `minimum` up from now on: a server's reload
-    /// applies a changed `log.minimum_level` with it.
+    /// applies a changed `log.minimumLevel` with it.
     pub fn set_minimum(&self, minimum: Level) {
         self.minimum.store(minimum as u8, Ordering::Relaxed);
     }

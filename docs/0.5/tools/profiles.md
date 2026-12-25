@@ -9,7 +9,7 @@
 
   The server reads all five only as it starts, like `server.address`. A declared profile sets them as it sets the rest.
 
-  **The server speaks the protocol itself.** It answers pings. It closes with 1002 for a frame that the protocol forbids, and with 1007 for text that isn't UTF-8. It offers no compression (`permessage-deflate`). On shutdown, it sends every connection 1001, and waits for the clients' replies within `shutdown_timeout`.
+  **The server speaks the protocol itself.** It answers pings. It closes with 1002 for a frame that the protocol forbids, and with 1007 for text that isn't UTF-8. It offers no compression (`permessage-deflate`). On shutdown, it sends every connection 1001, and waits for the clients' replies within `shutdownTimeout`.
 
   **Each connection is an open file.** As the server starts, it checks that the process may open enough files for `maximum`, the connections that `server.connections.maximum` allows, the event streams, and the workers' own files. It raises its own limit as far as the system allows, and logs this. If that's still too few, the server refuses to start (E0735). The error names both numbers and the `ulimit -n` or systemd `LimitNOFILE=` line that fixes it.
 

@@ -1105,7 +1105,7 @@ fn a_failed_on_start_leaves_no_subscription() {
 
 /// At shutdown the connection closes first and nothing more runs: the
 /// message running finishes, the ones waiting are counted in one line,
-/// and the process exits well inside `shutdown_timeout`.
+/// and the process exits well inside `shutdownTimeout`.
 #[test]
 fn shutdown_drops_what_waits_and_says_how_many() {
     let Some(bin) = redis_bin() else { return };

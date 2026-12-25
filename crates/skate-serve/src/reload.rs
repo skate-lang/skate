@@ -91,7 +91,7 @@ pub(crate) fn fixed(profile: &Profile, directory: &Path) -> Vec<(String, String)
             ),
         ),
         (
-            "server.shutdown_timeout".into(),
+            "server.shutdownTimeout".into(),
             duration(profile.server.shutdown_timeout),
         ),
         // Both parts: the I/O threads wait for a request by its maximum.
@@ -201,7 +201,7 @@ fn live_changes(old: &Profile, new: &Profile) -> Vec<&'static str> {
     check("limits.memory", old.limits.memory != new.limits.memory);
     check("limits.shared", old.limits.shared != new.limits.shared);
     check(
-        "log.minimum_level",
+        "log.minimumLevel",
         old.log.minimum_level != new.log.minimum_level,
     );
     check("log.requests", old.log.requests != new.log.requests);
@@ -959,8 +959,8 @@ mod tests {
                     .to_string(),
             ),
             (
-                "[profiles.production.server]\nshutdown_timeout = '5s'\n",
-                "server.shutdown_timeout: '30s' → '5s'".to_string(),
+                "[profiles.production.server]\nshutdownTimeout = '5s'\n",
+                "server.shutdownTimeout: '30s' → '5s'".to_string(),
             ),
             (
                 "[profiles.production.limits]\ntime = '5s'\n",
@@ -1080,8 +1080,8 @@ mod tests {
                 "limits.shared",
             ),
             (
-                "[profiles.production.log]\nminimum_level = 'debug'\n",
-                "log.minimum_level",
+                "[profiles.production.log]\nminimumLevel = 'debug'\n",
+                "log.minimumLevel",
             ),
             (
                 "[profiles.production.log]\nrequests = true\n",

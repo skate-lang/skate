@@ -29,7 +29,7 @@ It is **not** responsible for:
 - deciding what to log or when: the VM (`skate-vm`'s `Vm::log` and its
   `Logging`), the server (`skate-runtime`, `skate-serve`), and `skate run`;
 - the `@skate.log` native: `skate-std`'s `src/log.rs`;
-- reading `log.minimum_level` and `log.requests` from `skate.toml`:
+- reading `log.minimumLevel` and `log.requests` from `skate.toml`:
   `skate-config` (which re-exports `Level`);
 - rotating log files: `skate-serve`'s `src/rotate.rs`.
 
@@ -90,7 +90,7 @@ list it in `escape`'s doc comment.
 **Add a level:** add the variant in order, its `name` and `LEVEL_WIDTH` if
 it's longer than `warning`; then `skate-std`'s `src/log.rs` mapping,
 `Level` in `packages/skate/log.sk8`, `skate-config`'s parsing of
-`minimum_level`, the generated `skate.toml` reference (`make docs`) and
+`minimumLevel`, the generated `skate.toml` reference (`make docs`) and
 `CHANGELOG.md`.
 
 ## Testing it

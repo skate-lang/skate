@@ -631,7 +631,7 @@ not reloading: nothing was sent to process {pid}, which goes on serving as it wa
 
 /// The settings a reload applies take effect for the requests after it:
 /// a changed profile parameter reaches the program, `log.requests`
-/// turned on writes an entry for each request, and `log.minimum_level`
+/// turned on writes an entry for each request, and `log.minimumLevel`
 /// lowered to `debug` lets the app's `debug` entries through. The log
 /// names exactly what changed, and the code didn't.
 #[test]
@@ -659,7 +659,7 @@ export constant app = Application.create(onRequest = respond, context = {});
     let server = project.foreground();
     assert_eq!(project.get("/before"), (200, "hello".into()));
     project.configure(&project.socket,
-        "[profiles.production.parameters]\ngreeting = 'bonjour'\n\n[profiles.production.log]\nminimum_level = 'debug'\nrequests = true\n",
+        "[profiles.production.parameters]\ngreeting = 'bonjour'\n\n[profiles.production.log]\nminimumLevel = 'debug'\nrequests = true\n",
     );
     signal("HUP", server.pid());
     server.wait_for("reloaded: version 2");
@@ -669,7 +669,7 @@ export constant app = Application.create(onRequest = respond, context = {});
     let messages = read_messages(&log);
     assert!(
         messages.contains(&format!(
-            "reloaded: version 2 (code {code}) serves new requests, and requests already running finish on version 1; changed: parameters, log.minimum_level, log.requests"
+            "reloaded: version 2 (code {code}) serves new requests, and requests already running finish on version 1; changed: parameters, log.minimumLevel, log.requests"
         )),
         "{log}"
     );
@@ -1044,7 +1044,7 @@ fn reload_without_a_server_says_so() {
         )
     );
     let project = Project::new(
-        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
+        "[profiles.qa.server]\naddress = '127.0.0.1:0'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdownTimeout = '5s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimumLevel = 'debug'\nrequests = true\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
         &make_answering_app("one"),
     );
     for args in [["reload", "--profile", "qa"], ["--profile", "qa", "reload"]] {

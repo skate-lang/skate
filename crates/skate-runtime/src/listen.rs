@@ -301,7 +301,7 @@ where
     if !pool.shutdown(deadline) {
         log.line(
             Level::Warning,
-            "stopping with requests still running (shutdown_timeout passed)",
+            "stopping with requests still running (shutdownTimeout passed)",
         );
     }
     if let Bound::Unix(path) = &bound {
@@ -398,7 +398,7 @@ async fn accept(
         server.settings.log.line(
             Level::Warning,
             &format!(
-                "closing {} still open after shutdown_timeout",
+                "closing {} still open after shutdownTimeout",
                 count(open.count() + server.hub.count(), "connection")
             ),
         );

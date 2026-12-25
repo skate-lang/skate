@@ -399,7 +399,7 @@ fn development_differs_from_production_only_in_its_log() {
 #[test]
 fn settings_are_read() {
     let (config, problems) = check(
-        "[project]\nsource = 'app'\n\n[profiles.production.server]\naddress = 'unix:/run/app.sock'\nworkers = { minimum = 2, maximum = 16 }\nqueue = { wait = '500ms' }\n\n[profiles.production.limits]\ntime = '2m'\nmemory = '1GB'\nshared = '3GB'\nbody = '512KB'\n\n[profiles.production.log]\nminimum_level = 'warning'\nrequests = true\n",
+        "[project]\nsource = 'app'\n\n[profiles.production.server]\naddress = 'unix:/run/app.sock'\nworkers = { minimum = 2, maximum = 16 }\nqueue = { wait = '500ms' }\n\n[profiles.production.limits]\ntime = '2m'\nmemory = '1GB'\nshared = '3GB'\nbody = '512KB'\n\n[profiles.production.log]\nminimumLevel = 'warning'\nrequests = true\n",
     );
     assert_eq!(problems, "");
     assert_eq!(config.project.source, "app");
@@ -563,7 +563,7 @@ fn a_body_is_checked_against_the_memory_a_request_starts_with() {
 }
 
 /// Every setting a declared profile must write, in TOML.
-const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '7s' }\nshutdown_timeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '20MB'\nminimumUploadPerSecond = '2KB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.eventStreams]\nmaximum = 96\nbuffer = '48KB'\nping = '15s'\n\n[profiles.qa.log]\nminimum_level = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
+const QA: &str = "[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 16, wait = '5s' }\nconnections = { maximum = 64, stall = '7s' }\nshutdownTimeout = '10s'\n\n[profiles.qa.limits]\ntime = '10s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '20MB'\nminimumUploadPerSecond = '2KB'\n\n[profiles.qa.websockets]\nmaximum = 512\nmessage = '32KB'\nstate = '8KB'\nbuffer = '128KB'\nping = '20s'\n\n[profiles.qa.eventStreams]\nmaximum = 96\nbuffer = '48KB'\nping = '15s'\n\n[profiles.qa.log]\nminimumLevel = 'debug'\nrequests = true\n\n[profiles.qa.timers]\nmaximum = 500\n\n[profiles.qa.subscriptions]\nmaximum = 300\nmessage = '16KB'\nbuffer = '256KB'\n";
 
 #[test]
 fn a_declared_profile_that_sets_everything_is_read() {
@@ -645,7 +645,7 @@ fn a_declared_profile_must_set_every_setting() {
         "server.queue.wait = '10s'",
         "server.connections.maximum = 1024",
         "server.connections.stall = '30s'",
-        "server.shutdown_timeout = '30s'",
+        "server.shutdownTimeout = '30s'",
         "limits.time = '30s'",
         "limits.memory = '128MB'",
         "limits.shared = '256MB'",
@@ -660,7 +660,7 @@ fn a_declared_profile_must_set_every_setting() {
         "eventStreams.maximum = 1024",
         "eventStreams.buffer = '256KB'",
         "eventStreams.ping = '30s'",
-        "log.minimum_level = 'info'",
+        "log.minimumLevel = 'info'",
         "log.requests = false",
         "timers.maximum = 100000",
         "subscriptions.maximum = 10000",
@@ -672,10 +672,37 @@ fn a_declared_profile_must_set_every_setting() {
     assert!(!problems.contains("server.workers ="), "{problems}");
     // A setting written but wrong is reported for being wrong, not again
     // for being missing.
-    let wrong = QA.replace("minimum_level = 'debug'", "minimum_level = 'loud'");
+    let wrong = QA.replace("minimumLevel = 'debug'", "minimumLevel = 'loud'");
     let (_, problems) = check(&wrong);
     assert!(problems.contains("E0703"), "{problems}");
     assert!(!problems.contains("E0705"), "{problems}");
+}
+
+/// A setting's old name is refused with its new one, which the safe fix
+/// writes, and a declared profile isn't told that it's missing too.
+#[test]
+fn an_old_setting_name_is_refused_and_the_fix_renames_it() {
+    let old = QA
+        .replace("minimumLevel", "minimum_level")
+        .replace("shutdownTimeout", "shutdown_timeout");
+    let file = Files::new().add(FILE_NAME, old.clone());
+    let (_, mut diagnostics) = parse_as(&old, file, read_current_minor());
+    diagnostics.retain(|d| d.code != "E0718");
+    // Last in the file first, so one fix doesn't move the next.
+    diagnostics.sort_by_key(|d| std::cmp::Reverse(d.help[0].edits[0].span.start));
+    let mut messages: Vec<&str> = diagnostics.iter().map(|d| d.message.as_str()).collect();
+    // The order depends on how the TOML library was built.
+    messages.sort_unstable();
+    assert_eq!(
+        messages,
+        [
+            "the setting `minimum_level` is now `minimumLevel`",
+            "the setting `shutdown_timeout` is now `shutdownTimeout`",
+        ]
+    );
+    let mut texts = std::collections::BTreeMap::from([(file, old)]);
+    skate_fix_apply(&mut texts, &diagnostics);
+    assert_eq!(texts[&file], QA);
 }
 
 // describes: "tools/skate-toml#profiles"
@@ -945,7 +972,8 @@ fn mistakes() {
         "[profiles.production.server]\nworkers = { minimum = 8, maximum = 2 }\n",
         "[profiles.production.server]\nworkers = { minimum = 2 }\n",
         "[profiles.production.sever]\n",
-        "[profiles.production.log]\nminimum_level = 'warn'\n",
+        "[profiles.production.log]\nminimumLevel = 'warn'\n",
+        "[profiles.production.log]\nminimum_level = 'info'\n",
         "[profiles.production.log]\nrequests = 'yes'\n",
         "[profiles.prodution.server]\nworkers = 2\n",
         "profiles = 1\n",
@@ -1144,7 +1172,7 @@ fn destinations_are_listed_once_and_added_to_by_a_profile() {
     assert_eq!(problems, "");
     assert!(production(&empty).destinations.is_empty());
     let (config, problems) = check(
-        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
+        "[network]\ndestinations = ['https://api.stripe.com', 'HTTPS://*.AmazonAWS.com', 'https://api.example.com:8443']\n\n[profiles.development.network]\ndestinations = ['http://localhost:4010']\n\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '5s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdownTimeout = '5s'\n[profiles.qa.limits]\ntime = '5s'\nmemory = '64MB'\nshared = '96MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n[profiles.qa.websockets]\nmaximum = 16\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimumLevel = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n",
     );
     assert_eq!(problems, "");
     assert_eq!(
@@ -1492,7 +1520,7 @@ fn working_directory_is_optional_and_resolved_from_the_default() {
 
 /// Every setting of a declared profile but `workingDirectory`, so a test
 /// of that one isn't also told what it left out.
-const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
+const DECLARED_QA_SECTIONS: &str = "\n[profiles.qa.server]\naddress = '127.0.0.1:9000'\nworkers = 2\nqueue = { capacity = 8, wait = '1s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdownTimeout = '1s'\n\n[profiles.qa.limits]\ntime = '1s'\nmemory = '8MB'\nshared = '64MB'\nbody = '1MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '4KB'\nstate = '1KB'\nbuffer = '16KB'\nping = '5s'\n\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimumLevel = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
 
 /// A `workingDirectory` that can't be one is refused with what to write:
 /// empty, `~` (never expanded) or not text.

@@ -17,7 +17,7 @@ The log: messages from a program to the people who run it.
 entry. Under `skate serve`, the entry goes to the server's log on
 standard error, beside the server's own lines. It carries the
 request's reference, and the place in the code that wrote it. The
-profile's `log.minimum_level` in `skate.toml` says which levels are
+profile's `log.minimumLevel` in `skate.toml` says which levels are
 kept ([The log](../tools/log.md) describes the server's side). Under
 `skate test`, each test's entries are kept, and a test reads them
 with [`@skate.test.readLog`](test.md#readLog).
@@ -52,7 +52,7 @@ type Level = 'debug' | 'info' | 'warning' | 'error'
 ```
 
 How much an entry matters, from least to most. A profile's
-`log.minimum_level` drops the entries below that level: development
+`log.minimumLevel` drops the entries below that level: development
 keeps `'debug'` and up, and production keeps `'info'` and up.
 
 ### Log {#Log}

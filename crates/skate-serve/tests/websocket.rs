@@ -671,7 +671,7 @@ fn closed_at(mut client: Client) -> (u16, Instant) {
 }
 
 /// A reload with two WebSockets open closes both with 1012, spread
-/// evenly over the window (here `shutdown_timeout`, 2s, shorter than ten
+/// evenly over the window (here `shutdownTimeout`, 2s, shorter than ten
 /// seconds): the second a second after the first, not both at once and
 /// not two seconds apart. Each `onClose` runs on the old code; a
 /// handshake made after the reload, while the second is still open, runs
@@ -681,7 +681,7 @@ fn closed_at(mut client: Client) -> (u16, Instant) {
 /// startup & reload*).
 #[test]
 fn a_reload_closes_the_old_versions_websockets_1012_spread_out() {
-    let project = Project::new("shutdown_timeout = '2s'\n", &chat("old"));
+    let project = Project::new("shutdownTimeout = '2s'\n", &chat("old"));
     let server = project.serve();
     let mut first = open(&project, "/first");
     first.text("hi");

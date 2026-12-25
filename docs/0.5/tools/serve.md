@@ -32,7 +32,7 @@
     ExecStart=/usr/local/bin/skate serve /srv/guestbook/guestbook.sk8r
     ExecReload=/bin/kill -HUP $MAINPID
     Restart=on-failure
-    # Longer than the profile's shutdown_timeout, so requests can finish.
+    # Longer than the profile's shutdownTimeout, so requests can finish.
     TimeoutStopSec=40
 
     [Install]

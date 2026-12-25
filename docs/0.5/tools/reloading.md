@@ -1,6 +1,6 @@
 # Reloading and stopping
 
-- **SIGTERM (or Ctrl-C) stops the server.** The server stops accepting connections, and lets running and waiting requests finish. It sends 1001 (going away) to each WebSocket it holds, and runs its `onClose`. All of this must end within `shutdown_timeout`, and then the server exits. It drops any connection that is still open, and the log counts them (`closing 12 connections still open after shutdown_timeout`).
+- **SIGTERM (or Ctrl-C) stops the server.** The server stops accepting connections, and lets running and waiting requests finish. It sends 1001 (going away) to each WebSocket it holds, and runs its `onClose`. All of this must end within `shutdownTimeout`, and then the server exits. It drops any connection that is still open, and the log counts them (`closing 12 connections still open after shutdownTimeout`).
 - **SIGUSR1 makes the server open `logFile` again**, as in nginx and Gunicorn. Log rotation can therefore move the file away and then send the signal.
 - **SIGHUP reloads** (below), in the foreground too. There, a supervisor sends it to reload (systemd's `ExecReload`), not to say that a terminal has gone.
 - **The server accepts connections only once it handles signals.** Until then, while it compiles and computes the top-level constants, it refuses connections. So if a program waits until the server's port accepts a connection, it can then signal the server safely.
@@ -14,9 +14,9 @@
   - an `onStart` that fails.
 
   If a check refuses the program ([`refuse`](../std/diagnostics.md#refuse), or the router's E0692), the log shows it with the lines it's about, both in a top-level constant and in `onStart`.
-- **What the new `skate.toml` changes applies with the reload**: the profile's `parameters`, `limits.memory` and `limits.shared`, `log.minimum_level` and `log.requests`, `[daemon]`'s `rotateLog` and `keepLogs` (from the next boundary), `[files]`, `[network] destinations`, `[http]`'s `hosts`, `trustedOrigins`, `trustedProxies`, `forwardedHeader`, `scheme`, and `blockedCidrs`, and `[html] resourceOrigins`.
+- **What the new `skate.toml` changes applies with the reload**: the profile's `parameters`, `limits.memory` and `limits.shared`, `log.minimumLevel` and `log.requests`, `[daemon]`'s `rotateLog` and `keepLogs` (from the next boundary), `[files]`, `[network] destinations`, `[http]`'s `hosts`, `trustedOrigins`, `trustedProxies`, `forwardedHeader`, `scheme`, and `blockedCidrs`, and `[html] resourceOrigins`.
 - **The server reads a few settings only as it starts:**
-  - `server.address`, `server.workers`, `server.queue`, `server.connections`, and `server.shutdown_timeout`;
+  - `server.address`, `server.workers`, `server.queue`, `server.connections`, and `server.shutdownTimeout`;
   - `limits.time`, `limits.body`, `limits.bodies`, and `limits.minimumUploadPerSecond`, which the I/O threads apply before a request reaches a worker;
   - `timers.maximum`, `[websockets]`'s five, `[eventStreams]`'s three, and `[subscriptions]`'s three;
   - `commands.run` and `commands.maximum`;
@@ -25,7 +25,7 @@
   If a new `skate.toml` changes one of these, the server refuses the reload, names each setting with its old and new values, and keeps serving the old version. Restart the server to change those settings, or change them back to reload the rest.
 - **A WebSocket belongs to the version that accepted it.** That version's code, constants, and permissions handle its events, and a reload doesn't move it. After a reload succeeds, new handshakes go to the new version at once, and **the server closes the old version's connections with 1012** (service restart, which a client takes as "reconnect").
 
-  **The server spreads these closes evenly over 10 seconds**, or over `shutdown_timeout` if that's shorter. For 10,000 connections, that's one every millisecond. Every client reconnects at once, and 10,000 handshakes in one instant would overflow the queue and get 503s.
+  **The server spreads these closes evenly over 10 seconds**, or over `shutdownTimeout` if that's shorter. For 10,000 connections, that's one every millisecond. Every client reconnects at once, and 10,000 handshakes in one instant would overflow the queue and get 503s.
 
   The server closes each connection once the event it's running has ended, so what that event sends still arrives. The connection's `onClose` runs on the old version. The server releases the old version only when its last connection has closed and its last request has ended. A reload that fails closes nothing.
 - **The log says each step**, at `info` unless it's an error:
@@ -52,7 +52,7 @@
   - If there's no server to reload, the command exits with 3.
 
   Without running the project, the command can't check for a top-level constant that fails, or for constants over `[limits] shared`. Only the log reports those. Reporting the outcome back to the command, through a control socket, is **(later)**.
-- **`skate serve stop`** sends SIGTERM and waits until the server has gone, for up to `shutdown_timeout` and ten seconds. It succeeds when no server was running.
+- **`skate serve stop`** sends SIGTERM and waits until the server has gone, for up to `shutdownTimeout` and ten seconds. It succeeds when no server was running.
 - **`skate serve status`** says whether the server is running, its process id, since when (the time it wrote the pid file), and the profile and the address that `skate.toml` gives. It then says **what the server is doing**. With `--format json`, it writes the same as a `server` object beside the empty `diagnostics`. It exits with 0 when the server is running, with 3 when it isn't, as LSB init scripts do, and with 1 when it can't tell.
 
   The command can't ask the server anything. Instead, **the server writes its counts beside the pid file every 5 seconds**, as `<pidFile>.status`, and `status` prints the last ones. The server writes the file under another name and then renames it over the last one, so a reader never finds half a file. It removes the file when it stops:

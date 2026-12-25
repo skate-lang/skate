@@ -349,7 +349,7 @@ pub struct Settings {
 pub const GRACE: Duration = Duration::from_secs(5);
 
 /// How long a reload takes to close the old version's connections, one
-/// after another at even intervals, unless `shutdown_timeout` is
+/// after another at even intervals, unless `shutdownTimeout` is
 /// shorter: every client reconnects on 1012, and ten thousand
 /// handshakes in one instant would overflow the queue into 503s, where
 /// over ten seconds they're a thousand a second (decisions: *WebSockets
@@ -377,7 +377,7 @@ struct Connections {
     hub: Weak<Hub>,
     io: tokio::runtime::Handle,
     clock: Clock,
-    /// [`SPREAD`], or `shutdown_timeout` if that's shorter.
+    /// [`SPREAD`], or `shutdownTimeout` if that's shorter.
     spread: Duration,
 }
 

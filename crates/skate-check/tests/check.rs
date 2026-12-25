@@ -928,7 +928,7 @@ export constant parameters = try ProfileParameters.decode(Parameters, ProfilePar
 /// mistake, so each code must come from its own profile.
 #[test]
 fn every_profiles_parameters_are_checked_against_the_type() {
-    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdown_timeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimum_level = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
+    let runtime = "[profiles.qa.server]\naddress = '127.0.0.1:8080'\nworkers = 2\nqueue = { capacity = 256, wait = '10s' }\nconnections = { maximum = 64, stall = '30s' }\nshutdownTimeout = '30s'\n[profiles.qa.limits]\ntime = '30s'\nmemory = '128MB'\nshared = '256MB'\nbody = '8MB'\nbodies = '256MB'\nminimumUploadPerSecond = '8KB'\n[profiles.qa.websockets]\nmaximum = 64\nmessage = '16KB'\nstate = '4KB'\nbuffer = '64KB'\nping = '30s'\n[profiles.qa.eventStreams]\nmaximum = 64\nbuffer = '64KB'\nping = '30s'\n\n[profiles.qa.log]\nminimumLevel = 'info'\nrequests = false\n[profiles.qa.timers]\nmaximum = 100000\n[profiles.qa.subscriptions]\nmaximum = 10000\nmessage = '64KB'\nbuffer = '1MB'\n";
     let config = format!(
         "[profiles.development.parameters]\npayments = 'sandbox'\npage_size = '20'\n\n[profiles.production.parameters]\npayments = 'live'\n\n[profiles.qa.parameters]\npayments = 'sandbox'\npage_size = 5\nbaner = 'QA'\n\n{runtime}"
     );
@@ -1739,6 +1739,25 @@ fn write_moves_a_project_from_an_older_minor_and_checks_its_code() {
         shown.lines().any(|line| line
             == "Skate 0.2 lets a program open only the files `skate.toml` lists under `[files]`, and none when it has no `[files]` section. Now list each file the program opens under `[files]`, such as `write = ['guestbook.sqlite']`: `skate check` names each database file written in the code (E0719), and a path the program builds while it runs is refused when it's opened."),
         "{shown}"
+    );
+}
+
+/// The same `--write` renames the settings that have new names.
+#[test]
+fn write_renames_the_settings_of_a_project_from_an_older_minor() {
+    let running = skate_config::read_current_minor();
+    let dir = write_project(
+        "[project]\nskate = '0.4'\nsource = 'src'\n\n[profiles.production.server]\nshutdown_timeout = '5s'\n\n[profiles.production.log]\nminimum_level = 'error'\n",
+        "export constant main = (): integer => 1;\n",
+    );
+    let output = check(&[dir.path().as_os_str(), std::ffi::OsStr::new("--write")]);
+    let shown = read_stderr(&output);
+    assert!(output.status.success(), "{shown}");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("skate.toml")).unwrap(),
+        format!(
+            "[project]\nskate = '{running}'\nsource = 'src'\n\n[profiles.production.server]\nshutdownTimeout = '5s'\n\n[profiles.production.log]\nminimumLevel = 'error'\n"
+        )
     );
 }
 

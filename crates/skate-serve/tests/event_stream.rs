@@ -356,7 +356,7 @@ fn one_stream_past_the_maximum_is_answered_503_and_websockets_still_open() {
 }
 
 /// A reload ends the old version's two streams, spread over the window
-/// (here `shutdown_timeout`, 2s): the second a second after the first.
+/// (here `shutdownTimeout`, 2s): the second a second after the first.
 /// Each was told a `retry:` of one to five seconds as it opened, the two
 /// different, so their browsers reconnect, and not at once; each
 /// `onClose` runs on the old code; a stream opened after the reload
@@ -365,7 +365,7 @@ fn one_stream_past_the_maximum_is_answered_503_and_websockets_still_open() {
 /// 30).
 #[test]
 fn a_reload_ends_the_old_versions_streams_spread_out() {
-    let project = Project::new("shutdown_timeout = '2s'\n");
+    let project = Project::new("shutdownTimeout = '2s'\n");
     let server = project.serve();
     let (first, first_wait) = server.watch("old");
     let (second, second_wait) = server.watch("old");

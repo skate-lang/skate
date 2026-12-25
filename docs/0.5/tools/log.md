@@ -1,6 +1,6 @@
 # The log
 
-- **What the log holds.** The log has the server's own lines, an entry for every request when `log.requests` is on, and the app's own entries. All of them have the format below, one entry per line, and all go to standard error. Each profile's `log.minimum_level` drops the entries below it: development keeps `'debug'` and up, and production keeps `'info'` and up.
+- **What the log holds.** The log has the server's own lines, an entry for every request when `log.requests` is on, and the app's own entries. All of them have the format below, one entry per line, and all go to standard error. Each profile's `log.minimumLevel` drops the entries below it: development keeps `'debug'` and up, and production keeps `'info'` and up.
 - **To write an entry, call `log(level, message)`**, the one function that `import @skate.log [log, Log];` gives. `Level` is `'debug' | 'info' | 'warning' | 'error'`, and the message is a `string`: `` log('debug', `read {entries.length} entries`) ``. Its type `Log` is an ordinary function type. By convention, pass it down in the app's context like the database (`type Context = { db: Database, log: Log }`, then `context.log(…)`), though a file may also import it.
 - **The format:**
 

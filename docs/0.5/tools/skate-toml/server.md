@@ -4,7 +4,7 @@ How `skate serve` listens and runs requests.
 
 Each profile has its own, `[profiles.<name>.server]`: `[profiles.production.server]` for the built-in `production` profile ([*Profiles*](../skate-toml.md#profiles)). Written at the top of the file, `[server]` is refused (E0704), since it would belong to no profile in particular.
 
-**On this page:** [`address`](#address) · [`workers`](#workers) · [`queue`](#queue) · [`connections`](#connections) · [`shutdown_timeout`](#shutdown_timeout)
+**On this page:** [`address`](#address) · [`workers`](#workers) · [`queue`](#queue) · [`connections`](#connections) · [`shutdownTimeout`](#shutdownTimeout)
 
 ## address {#address}
 
@@ -129,7 +129,7 @@ How long the server waits for a client to read what it's sending. If the client 
 connections.stall = '30s'
 ```
 
-## shutdown_timeout {#shutdown_timeout}
+## shutdownTimeout {#shutdownTimeout}
 
 On shutdown, how long the server lets running and waiting requests finish before it stops anyway.
 
@@ -139,5 +139,5 @@ On shutdown, how long the server lets running and waiting requests finish before
 
 ```toml
 [profiles.production.server]
-shutdown_timeout = '30s'
+shutdownTimeout = '30s'
 ```

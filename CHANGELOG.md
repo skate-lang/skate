@@ -18,6 +18,10 @@ file says what the command can't do for you.
 - **`addStep` is now `addMiddleware`**, on `Routes` in `@skate.http`, and
   its parameter `step` is now `middleware`. A route that `router.routes`
   lists has `middleware`, not `steps`. Rename both in your code.
+- **Two settings in `skate.toml` have new names**, in camelCase as the
+  others are: `log.minimum_level` is now `log.minimumLevel`, and
+  `server.shutdown_timeout` is now `server.shutdownTimeout`. The old
+  names are refused (E0701), and `skate check --write` renames them.
 - **The documentation page *What a program may reach*** moved from
   `tools/grants` to `tools/permissions`.
 

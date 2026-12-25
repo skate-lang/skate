@@ -879,7 +879,7 @@ fn a_client_that_never_reads_is_closed_1013_and_another_is_unaffected() {
 }
 
 /// Shutdown (SIGTERM) sends every connection 1001 and waits for the
-/// clients' replies, then stops well inside `shutdown_timeout`, each
+/// clients' replies, then stops well inside `shutdownTimeout`, each
 /// connection's `Closed` event having run (decisions: *WebSockets and
 /// pub/sub*, 18). Before the server kept its own table, an upgraded
 /// connection was forgotten and never told.
@@ -908,7 +908,7 @@ fn shutdown_closes_every_connection_1001() {
 }
 
 /// A client that never answers the 1001 doesn't hold the server past
-/// `shutdown_timeout`, and the warning counts it.
+/// `shutdownTimeout`, and the warning counts it.
 #[test]
 fn shutdown_stops_within_its_timeout_with_a_client_that_never_answers() {
     let running = server(websockets(), Clock::System, Duration::from_secs(1));
@@ -921,7 +921,7 @@ fn shutdown_stops_within_its_timeout_with_a_client_that_never_answers() {
     assert!(took < Duration::from_secs(3), "{took:?}");
     assert!(
         log.text()
-            .contains("closing 1 connection still open after shutdown_timeout"),
+            .contains("closing 1 connection still open after shutdownTimeout"),
         "{}",
         log.text()
     );
@@ -1055,7 +1055,7 @@ fn a_reload_closes_the_old_versions_connections_1012_spread_over_ten_seconds() {
     running.stop();
 }
 
-/// The spread is `shutdown_timeout` when that's shorter than ten
+/// The spread is `shutdownTimeout` when that's shorter than ten
 /// seconds, so a reload's closes are done before a shutdown would give
 /// up on them.
 #[test]

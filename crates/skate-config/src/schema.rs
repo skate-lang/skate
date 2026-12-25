@@ -635,7 +635,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
                 details: "A WebSocket or an event stream doesn't count here once the server holds it. Those have their own maximums, [`websockets.maximum`](websockets.md#maximum) and [`eventStreams.maximum`](event-streams.md#maximum). An event stream's connection closes when its stream ends.\n\n`stall` is the only limit on how long the server waits to write. If a client stops reading a response, an event stream, or a WebSocket's messages for that long, the server closes its connection. TCP keepalive is on for every connection, so the server finds one whose client vanished without closing it.",
             },
             Setting {
-                name: "shutdown_timeout",
+                name: "shutdownTimeout",
                 kind: Kind::Duration,
                 default: Some("'30s'"),
                 development: None,
@@ -783,7 +783,7 @@ pub(crate) const PROFILE_SECTIONS: &[Section] = &[
         details: "",
         settings: &[
             Setting {
-                name: "minimum_level",
+                name: "minimumLevel",
                 kind: Kind::Level,
                 default: Some("'info'"),
                 development: Some("'debug'"),

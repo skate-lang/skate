@@ -15,7 +15,7 @@ use crate::{Control, command, find};
 /// tell", as every other skate command uses it.
 const NOT_RUNNING: u8 = 3;
 
-/// How much longer than the profile's `shutdown_timeout` `stop` waits:
+/// How much longer than the profile's `shutdownTimeout` `stop` waits:
 /// the server gives a request stuck in a native function its own grace
 /// beyond its time limit.
 const MARGIN: Duration = Duration::from_secs(10);
@@ -347,7 +347,7 @@ fn timestamp(time: std::time::SystemTime) -> Option<String> {
 }
 
 /// Sends the server SIGTERM and waits for it to finish its running
-/// requests and stop: up to its `shutdown_timeout`, and a margin.
+/// requests and stop: up to its `shutdownTimeout`, and a margin.
 #[cfg(unix)]
 fn stop(path: &Path, profile: &skate_config::Profile, project: &Path, output: &Output) -> ExitCode {
     use skate_daemon::{Probe, probe, terminate};
@@ -422,7 +422,7 @@ fn stop(path: &Path, profile: &skate_config::Profile, project: &Path, output: &O
         }
         if started.elapsed() >= patience {
             return failed(&format!(
-                "process {pid} is still running {} after SIGTERM, and its `shutdown_timeout` gives requests only {} to finish. Its log says what it's doing. To stop it at once, and end the requests it's running, use `kill -KILL {pid}`",
+                "process {pid} is still running {} after SIGTERM, and its `shutdownTimeout` gives requests only {} to finish. Its log says what it's doing. To stop it at once, and end the requests it's running, use `kill -KILL {pid}`",
                 skate_config::show_duration(patience),
                 skate_config::show_duration(timeout)
             ));

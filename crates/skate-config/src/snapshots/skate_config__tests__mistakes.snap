@@ -35,7 +35,7 @@ error[E0701]: `[profiles.production.server]` has no setting `adress`
 2 │ adress = '127.0.0.1:80'
   │ ━━━━━━ unknown setting
   │
-  ╰ note: The settings in `[profiles.production.server]` are `address`, `workers`, `queue`, `connections`, `shutdown_timeout`.
+  ╰ note: The settings in `[profiles.production.server]` are `address`, `workers`, `queue`, `connections`, `shutdownTimeout`.
 help: did you mean `address`?
   ╭╴
 2 │ address = '127.0.0.1:80'
@@ -210,14 +210,29 @@ help: did you mean `server`?
 
 
 === [profiles.production.log]
-minimum_level = 'warn'
+minimumLevel = 'warn'
 error[E0703]: `'warn'` isn't a level
-  ╭▸ skate.toml:2:17
+  ╭▸ skate.toml:2:16
   │
-2 │ minimum_level = 'warn'
-  │                 ━━━━━━ the value of `minimum_level`
+2 │ minimumLevel = 'warn'
+  │                ━━━━━━ the value of `minimumLevel`
   │
   ╰ help: did you mean `'warning'`? The levels are `'debug'`, `'info'`, `'warning'`, and `'error'`
+
+
+=== [profiles.production.log]
+minimum_level = 'info'
+error[E0701]: the setting `minimum_level` is now `minimumLevel`
+  ╭▸ skate.toml:2:1
+  │
+2 │ minimum_level = 'info'
+  │ ━━━━━━━━━━━━━ written with its old name
+  ╰╴
+help: rename it to `minimumLevel` (`skate check --write` can apply this)
+  ╭╴
+2 - minimum_level = 'info'
+2 + minimumLevel = 'info'
+  ╰╴
 
 
 === [profiles.production.log]
@@ -246,7 +261,7 @@ error[E0705]: profile `prodution` doesn't set 26 settings
               server.queue.wait = '10s'
               server.connections.maximum = 1024
               server.connections.stall = '30s'
-              server.shutdown_timeout = '30s'
+              server.shutdownTimeout = '30s'
               limits.time = '30s'
               limits.memory = '128MB'
               limits.shared = '256MB'
@@ -261,7 +276,7 @@ error[E0705]: profile `prodution` doesn't set 26 settings
               eventStreams.maximum = 1024
               eventStreams.buffer = '256KB'
               eventStreams.ping = '30s'
-              log.minimum_level = 'info'
+              log.minimumLevel = 'info'
               log.requests = false
               timers.maximum = 100000
               subscriptions.maximum = 10000

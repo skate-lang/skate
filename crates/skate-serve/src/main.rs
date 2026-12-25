@@ -73,7 +73,7 @@ static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// the server never watches files.
 ///
 /// SIGTERM or Ctrl-C stops the server, and running requests have up to
-/// the profile's `shutdown_timeout` to finish. SIGUSR1 opens `logFile`
+/// the profile's `shutdownTimeout` to finish. SIGUSR1 opens `logFile`
 /// again, after another program's log rotation has moved it. With
 /// `rotateLog` under `[daemon]`, a server started with `-d` rotates
 /// `logFile` itself.
@@ -864,7 +864,7 @@ fn serve(args: &Args, project: &Path, output: &Output) -> ExitCode {
         counts,
         watching,
     );
-    // A program a request still waits for, past `shutdown_timeout`,
+    // A program a request still waits for, past `shutdownTimeout`,
     // doesn't outlive the server.
     skate_std::command::stop_all();
     // The pid file goes before the last line, so a script waiting for

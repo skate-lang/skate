@@ -3068,6 +3068,24 @@ impl Reader {
 
     /// E0701: a section or setting that doesn't exist.
     fn unknown(&mut self, at: Range<usize>, name: &str, section: Option<&str>, names: &[&str]) {
+        if let Some((old, new)) = RENAMED.iter().find(|(old, _)| *old == name)
+            && names.contains(new)
+        {
+            // Written, so a declared profile isn't told to add it too.
+            if let Some(section) = section {
+                self.written.insert(format!("{section}.{new}"));
+            }
+            self.diagnostics.push(
+                Diagnostic::error("E0701", format!("the setting `{old}` is now `{new}`"))
+                    .primary(self.span(at.clone()), "written with its old name")
+                    .suggest(
+                        format!("rename it to `{new}`"),
+                        [Edit::replace(self.span(at), *new)],
+                        Applicability::Mechanical,
+                    ),
+            );
+            return;
+        }
         let (message, label) = match section {
             None => (
                 format!("{FILE_NAME} has no section `[{name}]`"),
@@ -3411,7 +3429,7 @@ impl Reader {
                     },
                     stall: duration("server.connections.stall"),
                 },
-                shutdown_timeout: duration("server.shutdown_timeout"),
+                shutdown_timeout: duration("server.shutdownTimeout"),
             },
             limits: LimitSettings {
                 time: match get("limits.time") {
@@ -3611,7 +3629,7 @@ impl Reader {
                 }
             },
             log: LogSettings {
-                minimum_level: match get("log.minimum_level") {
+                minimum_level: match get("log.minimumLevel") {
                     Value::Level(level) => level,
                     other => unreachable!("{other:?}"),
                 },
@@ -3874,6 +3892,12 @@ pub fn parse_size(text: &str) -> Result<u64, String> {
     };
     Ok(number.saturating_mul(per))
 }
+
+/// Settings that a version of Skate renamed: the old name and the new.
+const RENAMED: &[(&str, &str)] = &[
+    ("minimum_level", "minimumLevel"),
+    ("shutdown_timeout", "shutdownTimeout"),
+];
 
 /// Whether `a` is close enough to `b` to be offered as a "did you mean".
 pub fn close_enough(a: &str, b: &str) -> bool {

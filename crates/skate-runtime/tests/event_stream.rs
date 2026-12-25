@@ -678,7 +678,7 @@ fn a_client_that_reads_nothing_for_ping_is_given_up_on() {
 }
 
 /// Shutdown ends every stream, each `Closed` event running, well inside
-/// `shutdown_timeout`.
+/// `shutdownTimeout`.
 #[test]
 fn shutdown_ends_every_stream() {
     let running = server(event_streams(), Clock::System, Duration::from_secs(10));

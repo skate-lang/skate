@@ -4,9 +4,9 @@ The log: one entry per line on standard error.
 
 Each profile has its own, `[profiles.<name>.log]`: `[profiles.production.log]` for the built-in `production` profile ([*Profiles*](../skate-toml.md#profiles)). Written at the top of the file, `[log]` is refused (E0704), since it would belong to no profile in particular.
 
-**On this page:** [`minimum_level`](#minimum_level) · [`requests`](#requests)
+**On this page:** [`minimumLevel`](#minimumLevel) · [`requests`](#requests)
 
-## minimum_level {#minimum_level}
+## minimumLevel {#minimumLevel}
 
 The lowest level of entry that the log keeps: `'debug'`, `'info'`, `'warning'`, or `'error'`. The development profile keeps everything.
 
@@ -16,7 +16,7 @@ The lowest level of entry that the log keeps: `'debug'`, `'info'`, `'warning'`, 
 
 ```toml
 [profiles.production.log]
-minimum_level = 'info'
+minimumLevel = 'info'
 ```
 
 ## requests {#requests}
