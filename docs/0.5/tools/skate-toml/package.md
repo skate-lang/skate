@@ -1,6 +1,6 @@
 # [package]
 
-`[package]` makes the project a library that other projects can depend on: its name, its version, the files a dependent may import, and the permissions its own code needs. It's written once, at the top of the file, never per profile. How a library is fetched, allowed and locked is on [*Packages*](../packages.md). A mistake in it is refused (E0712), saying what to write.
+`[package]` makes the project a library that other projects can depend on: its name, its version, the files that other projects may import, and the permissions that its own code needs. Write it once, at the top of the file, never per profile. Skate refuses a mistake in it (E0712), and says what to write. For how Skate fetches, allows, and locks a library, read [*Packages*](../packages.md).
 
 ```toml
 [package]
@@ -14,28 +14,32 @@ capabilities = ['network']
 
 ## name {#name}
 
-The name dependents import the library by, and list it under in their [`[dependencies]`](dependencies.md): `@scope.name`. `@skate` is the standard library's, so it's refused. Name code that's never published `@local.<name>`, by convention ([*Path dependencies*](../packages.md#path-dependencies)).
+The library's name, `@scope.name`. Other projects import the library by this name, and list it in their [`[dependencies]`](dependencies.md). The scope `@skate` belongs to the standard library, so Skate refuses it. By convention, name code that you never publish `@local.<name>` ([*Path dependencies*](../packages.md#path-dependencies)).
 
-- **Value:** Text: `@` and two parts joined by a `.`, each lowercase letters, digits and dashes with a letter first: `'@acme.billing'`.
+- **Value:** Text: `@` and two parts joined by a `.`. Each part has lowercase letters, digits, and dashes, and starts with a letter: `'@acme.billing'`.
 - **Required.**
 
 ## version {#version}
 
-The library's version, one exact version. `0.x` is allowed: below `1.0` a minor change may break, above it only a major one may.
+The library's exact version. Before `1.0`, a new minor version may break the code that uses the library. From `1.0` on, only a new major version may.
 
 - **Value:** Text: three numbers without leading zeros, `MAJOR.MINOR.PATCH`: `'1.4.0'`.
 - **Required.**
 
 ## exports {#exports}
 
-The files a dependent may import, by their paths relative to `[project] source`, without `.sk8` and with `.` between folders: `'index'` is what `import @acme.billing [total];` reaches, `'money'` is `import @acme.billing.money [Money];`, and `'lib.money'` is the file `lib/money.sk8`. Nothing else can be imported.
+The files that other projects may import. They can't import any other file. Write each file's path relative to `[project] source`, without `.sk8`, and with `.` between folders:
+
+- `'index'` is the file that `import @acme.billing [total];` reads.
+- `'money'` is the file that `import @acme.billing.money [Money];` reads.
+- `'lib.money'` is the file `lib/money.sk8`.
 
 - **Value:** A list of text, at least one: `['index', 'money']`.
 - **Required.**
 
 ## capabilities {#capabilities}
 
-What the library's own code needs, which `skate check` and `skate package` confirm from the code: what each one covers is on [*Packages*](../packages.md).
+The permissions that the library's own code needs. `skate check` and `skate package` compare this list with the code. For what each permission covers, read [*Packages*](../packages.md).
 
-- **Value:** A list of text, each `'environment'`, `'network'`, `'files'`, `'commands'`, `'log'` or `'crypto'`.
+- **Value:** A list of text, each `'environment'`, `'network'`, `'files'`, `'commands'`, `'log'`, or `'crypto'`.
 - **Default:** `[]`, for code that needs none of them.
