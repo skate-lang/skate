@@ -1078,7 +1078,7 @@ fn the_server_rotates_and_trims_what_an_earlier_run_left_as_it_starts() {
         .write(true)
         .open(project.file("app.log"))
         .unwrap()
-        .set_modified(fourth.into())
+        .set_modified(fourth.try_into().unwrap())
         .unwrap();
     // A file it renamed and was stopped before it compressed it.
     std::fs::write(project.file("app.log.2020-03-03"), "the third\n").unwrap();
