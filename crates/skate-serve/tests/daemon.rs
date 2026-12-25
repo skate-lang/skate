@@ -440,6 +440,11 @@ fn status_says_whether_the_server_is_running() {
 
     let before = jiff::Timestamp::now();
     let pid = project.start();
+    // The server may answer before it writes its first counts, and
+    // `status` then says that there are none yet.
+    eventually("the first counts", || {
+        !status(&[]).1.contains("counted        none yet")
+    });
     let (code, stdout, stderr) = status(&[]);
     assert_eq!(code, Some(0), "{stderr}");
     let (first, rest) = stdout.split_once('\n').unwrap();
