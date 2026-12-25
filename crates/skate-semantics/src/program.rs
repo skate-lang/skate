@@ -98,6 +98,10 @@ pub struct Program {
     /// with them so a diagnostic can point into one: see
     /// [`Program::add_message_files`].
     pub message_files: Vec<MessageFile>,
+    /// The files its calls embed, for a program read from a `.sk8r`,
+    /// which holds them; `None` for one read from a project, whose calls
+    /// read the disk. See [`Program::embed_source`].
+    pub recorded: Option<std::sync::Arc<Vec<crate::embed::Embedded>>>,
 }
 
 impl Default for Program {
@@ -121,6 +125,7 @@ impl Program {
             packages_in_place: Vec::new(),
             std_docs: false,
             message_files: Vec::new(),
+            recorded: None,
         };
         for (module, text) in STD_FILES {
             let display = format!("<{module}>");
@@ -191,6 +196,16 @@ impl Program {
                 .find(|(name, _)| name == package)
                 .map(|(_, root)| root.as_path()),
             None => self.root.as_deref(),
+        }
+    }
+
+    /// Where the files that calls in `id` embed are found: in its
+    /// [`embed_root`](Self::embed_root), or, in a built program, among
+    /// the files it holds.
+    pub fn embed_source(&self, id: FileId) -> crate::embed::Source<'_> {
+        match &self.recorded {
+            Some(files) => crate::embed::Source::Recorded(files, self.info(id).package.as_deref()),
+            None => crate::embed::Source::Folder(self.embed_root(id)),
         }
     }
 
@@ -303,6 +318,7 @@ impl Program {
         program.package_roots = self.package_roots.clone();
         program.packages_in_place = self.packages_in_place.clone();
         program.std_docs = self.std_docs;
+        program.recorded = self.recorded.clone();
         for info in &self.infos {
             if info.is_std || !keep(info) {
                 continue;

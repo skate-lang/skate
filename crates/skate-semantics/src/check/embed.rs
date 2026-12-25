@@ -85,7 +85,7 @@ impl Checker<'_> {
         };
         let file = self.file();
         let nearby = self.nearby_folders(file);
-        let root = self.program.embed_root(file).map(Path::to_path_buf);
+        let source = self.program.embed_source(file);
         let package = self.program.info(file).package.clone();
         // One read per file and package: two calls naming it share the
         // entry. A pattern `embedFiles` read into several is looked for
@@ -94,8 +94,8 @@ impl Checker<'_> {
             [index] => index,
             // A pattern's one match is then read as a path written out,
             // and what's wrong with it is said under its own name.
-            _ => match embed::find(root.as_deref(), &path).map(|found| {
-                let read = embed::read(root.as_deref(), &found, &nearby);
+            _ => match source.find(&path).map(|found| {
+                let read = source.read(&found, &nearby);
                 (found, read)
             }) {
                 Err(problem) => {
@@ -167,11 +167,11 @@ impl Checker<'_> {
             Err(error) => return Some(error),
         };
         let file = self.file();
-        let root = self.program.embed_root(file).map(Path::to_path_buf);
+        let source = self.program.embed_source(file);
         let package = self.program.info(file).package.clone();
         let mut indices = self.embedded_in(package.as_deref(), &pattern);
         if indices.is_empty() {
-            let found = match embed::find_all(root.as_deref(), &pattern) {
+            let found = match source.find_all(&pattern) {
                 Ok(found) => found,
                 Err(problem) => {
                     let diagnostic =
@@ -188,7 +188,7 @@ impl Checker<'_> {
             };
             let mut read = Vec::new();
             for path in &found {
-                match embed::read(root.as_deref(), path, &nearby) {
+                match source.read(path, &nearby) {
                     Ok(one) => read.push(one),
                     Err(problem) => {
                         let diagnostic =
@@ -387,8 +387,7 @@ impl Checker<'_> {
         // one served. One that matches no single file is reported at
         // the call.
         let path = if embed::is_pattern(&path) {
-            let root = self.program.embed_root(call_file);
-            embed::find(root, &path).ok()?
+            self.program.embed_source(call_file).find(&path).ok()?
         } else {
             path
         };
@@ -408,8 +407,8 @@ impl Checker<'_> {
         {
             return Some(found.hash);
         }
-        let root = self.program.embed_root(call_file);
-        embed::read(root, path, &[]).ok().map(|read| read.hash)
+        let source = self.program.embed_source(call_file);
+        source.read(path, &[]).ok().map(|read| read.hash)
     }
 
     /// `file.toHashedPath(prefix)` in `file`, read as the checker can

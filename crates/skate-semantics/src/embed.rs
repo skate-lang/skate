@@ -2,8 +2,8 @@
 //! it's compiled. This is the one reader: `skate check`, `skate serve`
 //! from source, `skate test` and `skate build` all reach the file
 //! through [`read`], so they refuse the same paths with the same
-//! diagnostics, and a built `.sk8r` holds what was read here and never
-//! opens the file again.
+//! diagnostics. A built `.sk8r` holds what was read here: compiling it
+//! finds each file there ([`Source::Recorded`]) and never opens one.
 //!
 //! A path starts from the folder holding `skate.toml` (a package's own,
 //! for a package's files) and is refused by its text before the disk is
@@ -125,6 +125,69 @@ pub enum Problem {
     /// A pattern given to `embedFile` that matches more than one entry:
     /// each, sorted.
     SeveralMatches(Vec<String>),
+    /// A built program doesn't hold it: its build read no such file.
+    NotRecorded,
+}
+
+/// Where the files that a program's calls embed are found.
+#[derive(Debug, Clone, Copy)]
+pub enum Source<'a> {
+    /// On the disk, under this folder; `None` with no project.
+    Folder(Option<&'a Path>),
+    /// In a built program, among the files its build read for this
+    /// package's calls (`None`: the project's). The disk is never read:
+    /// the machine it runs on may have other files at the same paths.
+    Recorded(&'a [Embedded], Option<&'a str>),
+}
+
+impl Source<'_> {
+    /// The files the build recorded for a package's calls.
+    fn recorded<'b>(
+        files: &'b [Embedded],
+        package: Option<&str>,
+    ) -> impl Iterator<Item = &'b Embedded> {
+        files
+            .iter()
+            .filter(move |file| file.package.as_deref() == package)
+    }
+
+    /// [`find`], here.
+    pub fn find(&self, pattern: &str) -> Result<String, Problem> {
+        let mut found = self.find_all(pattern)?;
+        if found.len() > 1 {
+            return Err(Problem::SeveralMatches(found));
+        }
+        Ok(found.remove(0))
+    }
+
+    /// [`find_all`], here: in a built program, what the pattern matched
+    /// when it was built.
+    pub fn find_all(&self, pattern: &str) -> Result<Vec<String>, Problem> {
+        match *self {
+            Source::Folder(root) => find_all(root, pattern),
+            Source::Recorded(files, package) => {
+                let found: Vec<String> = Source::recorded(files, package)
+                    .filter(|file| file.written == pattern)
+                    .map(|file| file.path.clone())
+                    .collect();
+                if found.is_empty() {
+                    return Err(Problem::NotRecorded);
+                }
+                Ok(found)
+            }
+        }
+    }
+
+    /// [`read`], here.
+    pub fn read(&self, path: &str, nearby: &[String]) -> Result<Embedded, Problem> {
+        match *self {
+            Source::Folder(root) => read(root, path, nearby),
+            Source::Recorded(files, package) => Source::recorded(files, package)
+                .find(|file| file.path == path)
+                .cloned()
+                .ok_or(Problem::NotRecorded),
+        }
+    }
 }
 
 /// How many files a call embeds: what its diagnostics say.
@@ -775,6 +838,13 @@ pub(crate) fn diagnostic(
                 Applicability::Mechanical,
             )
         }
+        Problem::NotRecorded => Diagnostic::error(
+            "E0651",
+            format!("this built program doesn't hold `{path}`"),
+        )
+        .primary(here, "not among the files it was built with")
+        .note("`skate build` puts every embedded file in the `.sk8r`, so the program never reads one from this computer.")
+        .help("run `skate build` again in the project's folder"),
         Problem::Unreadable(reason) => Diagnostic::error(
             "E0651",
             format!("`{path}` couldn't be read"),
