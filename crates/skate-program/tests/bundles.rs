@@ -250,7 +250,9 @@ fn a_file_whose_parts_do_not_agree_is_damaged() {
 #[test]
 fn the_format_has_not_changed() {
     let contents = Contents {
-        config: CompiledConfig::new("[project]\nskate = '0.5'\n".into()),
+        // It names no version, since a release rewrites those that name
+        // the running one, and the file kept wouldn't match.
+        config: CompiledConfig::new("[project]\nsource = 'site'\n".into()),
         dependencies: vec!["@acme.ui".into()],
         packages: vec![BundledPackage {
             name: "@acme.ui".into(),
