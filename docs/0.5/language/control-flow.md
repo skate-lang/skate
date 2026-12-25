@@ -30,7 +30,7 @@ for (constant order in orders) {
   - The whole statement runs then, and sees values as they are at that point. There's no way to cancel a `defer`. If a cleanup should sometimes be skipped, put the condition in the statement: `defer if (kept == false) { remove(path); }`.
   - A deferred statement can't itself leave the block: `return`, `fail`, `try`, `break`, and `continue` in it are E0521. A deferred `Result` is E0518, so a deferred cleanup can't fail.
   - It can't be a declaration (E0522).
-  - It doesn't run on a panic, which ends the request.
+  - It doesn't run on a panic.
   - You can use `defer` only inside a function body.
 - **Loops:** `for (constant x in iterable)` (anything with an `@iterate` hook, a function that the language calls for you) and `while (condition)`. There is no C-style `for`, `do … while`, or `loop`. There are no ranges yet (`0..3` is E0010): to count, use `while`; for an array's positions, use `enumerate()` ([*Collections and lookup*](collections.md)).
 - **Compound assignment** is `+=`, `-=`, `*=`, and `%=`. **There is no `/=`** (E0347): `integer / integer` is a `decimal`, so it could never work on the commonest number type. Write `x = x.divideWhole(2)` for a whole number, or `x = x / 2` for a `decimal` or `float`. There is no `++` or `--`.

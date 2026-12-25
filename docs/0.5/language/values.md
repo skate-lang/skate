@@ -11,8 +11,8 @@
 - Parameters, `match` bindings and `is` bindings are constants; loop variables say `constant` or `mutable`.
 - **Closures** can read but not modify captured variables, and capture their values when created.
 - **A file's top level** holds `import`, `type`, and `constant` declarations.
-  - Skate computes top-level constants once per load (at startup, and on each reload). All requests share them read-only: a request that changes its copy of one (`mutable rows = allRows;`, then `rows.push(…)`) changes only its own.
+  - Skate computes top-level constants once per load (at startup, and on each reload). Everything that runs later shares them read-only: code that changes its copy of one (`mutable rows = allRows;`, then `rows.push(…)`) changes only that copy.
   - Their initialisers may do I/O and hold resource handles.
-  - The top level behaves like a function that returns `Result<void, Error>`: `constant config = try loadConfig('config.json');`. A failure there stops that version from loading: the server doesn't start, or a reload keeps the version already serving.
+  - The top level behaves like a function that returns `Result<void, Error>`: `constant config = try loadConfig('config.json');`. A failure there stops that version of the program from loading. The program doesn't start, or a reload keeps the version that's already running.
 - **Destructuring:** `constant { id, email } = user;`. You can rename a field with `as` (`{ email as address }`), take the rest of a record (`{ passwordHash, ...publicUser }`), and destructure a map's entries in a `for` loop (`for (constant { key, value } in prices)`, see below). Arrays of unknown length destructure only in `match`.
 - **Object literals** have a shorthand, `{ id }` for `{ id: id }`. **Spread:** `{ ...user, email: newEmail }`, `[...a, ...b]`.

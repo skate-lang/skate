@@ -75,7 +75,7 @@
   - **`\d` is `[0-9]`** and `\D` its complement, so a pattern can't accept digits `integer.parse` refuses. For a digit in any script, write `\p\{Nd}`. `\w`, `\s`, `\b`, `.`, and `(?i)` are Unicode.
   - Write flags in the pattern: `(?i)`, `(?m)`, `(?s)`, `(?x)`.
 - **Named groups are typed:** `(?<year>…)` makes `isoDate` a `Regex<{ day: string, month: string, year: string }>`. A group that may not take part (under `?` or `*`, or in one branch of `|`) is `string | null`. `(…)` only groups; there are no numbered groups. A group's name is a field name, and each names one group (E0684).
-- **An interpolation in a pattern** that holds a `string` matches that text exactly, as one unit, never as pattern syntax. So text from a request can't change what a pattern does. One that holds a `Regex` inserts it as code, with its groups and its own flags.
+- **An interpolation in a pattern** that holds a `string` matches that text exactly, as one unit, never as pattern syntax. So text that a user typed can't change what a pattern does. One that holds a `Regex` inserts it as code, with its groups and its own flags.
   - Anything else is an error (E0685), as are an interpolation inside `[…]` (E0686, for now) and a placeholder (E0687).
   - `Regex.compile(text)`, for a pattern whose syntax arrives at run time, is **(later)**.
   - A pattern that can match empty text gets a warning (L0010).
