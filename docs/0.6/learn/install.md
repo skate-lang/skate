@@ -16,10 +16,10 @@ To build Skate from source, you need:
 
 ## Get the source {#source}
 
-Clone the Skate repository at the release that this documentation describes, and go into it:
+Clone the Skate repository and go into it. Its `main` branch is the version this documentation describes, which isn't released yet:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/skate-lang/skate.git
+git clone https://github.com/skate-lang/skate.git
 cd skate
 ```
 
